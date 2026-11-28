@@ -1,4 +1,4 @@
-/** Same shape as the server label: `v2.1.21 Azimuth`. */
+/** Same shape as the server label: `v2.5.0 Crossstaff`. */
 const CODENAME_RE = /^[A-Z][A-Za-z0-9]{1,31}$/;
 
 export function knownCodeName(codename: string | null | undefined): string | null {

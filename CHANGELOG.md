@@ -6,12 +6,18 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.5.0 "Crossstaff" - 2026-11-28
+
+First release on the Crossstaff line. 2.1.y stays Azimuth.
+
 - **Changed:** The dashboard auto-refresh control shows a refresh icon and the words Auto-refresh inside its pill. On a narrow window only the icon stays (#355).
 - **Added:** A flowchart can turn on layered views. Tags on nodes and links dim the preview to L1, L2, L3, a VLAN, a VRF, or a site. The choice stays in this browser. Layers stay on while any view except L1 still has tags (#357).
 - **Added:** Generate from data can build a layered network diagram. It draws the Layer 2 links and the Layer 3 edges together and tags nodes and links for the layer picker (#359).
 - **Added:** The editor can trace a path between two nodes on a flowchart. A routing-table diagram uses that data. Anything else follows the links drawn in the diagram (#358).
 - **Fixed:** An L1, L2, or L3 view no longer includes a link tagged for a different layer. A link with no layer tag is still shown when both ends are in the view, and the path trace uses that same set (#363).
-- **Docs:** The roadmap marks 2.5.0 Crossstaff done. That work is on main and is not released. 2.5.5 Theodolite is the next planned line. Path tracing stays in the editor. CLI and MCP path tracing is not planned.
+- **Docs:** The roadmap marks 2.5.0 Crossstaff released. 2.5.5 Theodolite is the next planned line. Path tracing stays in the editor. CLI and MCP path tracing is not planned.
 
 ## 2.1.28 "Azimuth" - 2026-11-28
 

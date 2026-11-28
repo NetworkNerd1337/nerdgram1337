@@ -4,12 +4,12 @@ NerdGram handles API tokens, GitHub sync credentials, and network inventory on y
 
 ## Supported versions
 
-Support covers the life of a major.minor line. The supported line is 2.1. Every 2.1.x patch is supported until the next minor or major release, for example 2.2.0 or 3.0.0. After that release, 2.1.x gets no support and no fixes. Within the line, only the newest patch is published. That patch is 2.1.28. Security fixes land there. 2.1.28 is published to npm, Docker and GHCR, and the GitHub Release. 2.1.27 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. When a milestone release is published, the previous release is deprecated immediately and loses support that same day. Its npm version and GHCR version tag stay published for 30 days. After 30 days, that GHCR version tag is removed. Only the previous release gets that grace period. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. 2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. Git tags stay for history. The version list is [Versioning and releases](docs/releases.md). How Actions and npm publishing are pinned is in [Repository supply chain](docs/security.md#repository-supply-chain).
+Support covers the life of a major.minor line. The supported line is 2.5. Every 2.5.x patch is supported until the next minor or major release, for example 2.6.0 or 3.0.0. After that release, 2.5.x gets no support and no fixes. Within the line, only the newest patch is published. That patch is 2.5.0. Security fixes land there. 2.5.0 is published to npm, Docker and GHCR, and the GitHub Release. 2.1.28 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. When a milestone release is published, the previous release is deprecated immediately and loses support that same day. Its npm version and GHCR version tag stay published for 30 days. After 30 days, that GHCR version tag is removed. Only the previous release gets that grace period. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. 2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.y is Crossstaff. Git tags stay for history. The version list is [Versioning and releases](docs/releases.md). How Actions and npm publishing are pinned is in [Repository supply chain](docs/security.md#repository-supply-chain).
 
 | Version | Supported |
 | --- | --- |
-| 2.1.x | Yes |
-| Everything below 2.1 | No |
+| 2.5.x | Yes |
+| Everything below 2.5 | No |
 
 ## How to report
 
