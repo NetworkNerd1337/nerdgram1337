@@ -2,7 +2,6 @@ import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { edgeKey, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { parseDiagram } from "./frontMatter";
 import { readLayerChoice, shownFor } from "./layerPreview";
-import { flowchartNodes } from "./nodeFind";
 import { previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 
 export function clearTraceClasses(root: ParentNode): void {
@@ -15,19 +14,11 @@ export function clearTraceClasses(root: ParentNode): void {
  * Links the current layer view still shows. Null when layers are off or the
  * choice is All, so the link walk uses every drawn link.
  */
-export function shownTraceLinks(
-  source: string,
-  path: string,
-  edges: readonly { from: string; to: string }[],
-): Set<string> | null {
+export function shownTraceLinks(source: string, path: string, facts: AstFacts): Set<string> | null {
   if (parseDiagram(source).layers !== true) return null;
   const choice = readLayerChoice(path);
   if (choice.kind === "all") return null;
-  const facts: AstFacts = {
-    kind: "flowchart",
-    nodes: flowchartNodes(source).map((node) => ({ id: node.id, label: node.label })),
-    edges: [...edges],
-  };
+  if (facts.kind !== "flowchart") return null;
   const shown = shownFor(source, facts, choice);
   if (!shown) return null;
   return new Set(shown.edges.map((edge) => edgeKey(edge.from, edge.to, edge.n)));

@@ -4,9 +4,10 @@ import { parseRouteTables, type RouteTables } from "../../../server/src/routing/
 import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { api } from "../api";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
+import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
-import { flowchartNodes, type NodeMatch } from "../lib/nodeFind";
+import type { NodeMatch } from "../lib/nodeFind";
 import { hopsWithNotes, markTrace, shownTraceLinks } from "../lib/tracePreview";
 
 type TraceResult = RouteTrace | LinkTrace;
@@ -29,7 +30,29 @@ export function TracePathPanel({
   edges?: { from: string; to: string }[];
 }) {
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
-  const nodes = useMemo(() => flowchartNodes(source), [source]);
+  const [facts, setFacts] = useState<AstFacts | null>(null);
+  const nodes = useMemo(
+    () => (facts?.nodes ?? []).map((node) => ({ id: node.id, label: node.label?.trim() || node.id })),
+    [facts],
+  );
+
+  useEffect(() => {
+    if (!flowchart) return;
+    let cancelled = false;
+    void inspectMermaid(source).then(
+      (result) => {
+        if (cancelled) return;
+        const next = result.ok ? readAstFacts(result.diagram) : null;
+        setFacts(next && next.kind === "flowchart" ? next : null);
+      },
+      () => {
+        if (!cancelled) setFacts(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [flowchart, source]);
   const [open, setOpen] = useState(false);
   const [fromQuery, setFromQuery] = useState("");
   const [toQuery, setToQuery] = useState("");
@@ -75,10 +98,12 @@ export function TracePathPanel({
 
   const run = async () => {
     if (!fromId || !toId) return;
-    const diagram = edges ?? (await diagramEdges(source));
+    const parsed = facts ?? (await diagramFacts(source));
+    const diagram = edges ?? parsed?.edges ?? [];
+    const used: AstFacts = { kind: "flowchart", nodes: parsed?.nodes ?? [], edges: diagram };
     const tables = await routingTables(source, path, routeText);
     const routed = tables ? traceRoute(tables, fromId, toId) : null;
-    const result = routed ?? traceLinks(diagram, fromId, toId, shownTraceLinks(source, path, diagram));
+    const result = routed ?? traceLinks(diagram, fromId, toId, shownTraceLinks(source, path, used));
     setHeld({ path, result, edges: diagram });
   };
 
@@ -172,13 +197,14 @@ function NodePick({
   );
 }
 
-async function diagramEdges(source: string): Promise<{ from: string; to: string }[]> {
+async function diagramFacts(source: string): Promise<AstFacts | null> {
   try {
     const inspected = await inspectMermaid(source);
-    if (!inspected.ok) return [];
-    return readAstFacts(inspected.diagram)?.edges ?? [];
+    if (!inspected.ok) return null;
+    const facts = readAstFacts(inspected.diagram);
+    return facts && facts.kind === "flowchart" ? facts : null;
   } catch {
-    return [];
+    return null;
   }
 }
 

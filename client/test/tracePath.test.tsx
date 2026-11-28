@@ -36,7 +36,7 @@ describe("trace path", () => {
     localStorage.clear();
   });
 
-  function render(source: string, edges: { from: string; to: string }[], routeText?: string) {
+  function render(source: string, edges?: { from: string; to: string }[], routeText?: string) {
     host = document.createElement("div");
     document.body.appendChild(host);
     const preview = document.createElement("div");
@@ -81,7 +81,19 @@ describe("trace path", () => {
     });
   }
 
+  async function waitForNode(id: string) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const ready = [...(host?.querySelectorAll("button") ?? [])].some((item) => item.textContent?.includes(id));
+      if (ready) return;
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
+    throw new Error(`node ${id} was not listed`);
+  }
+
   async function pick(label: string, id: string) {
+    await waitForNode(id);
     type(label, id);
     const button = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.includes(id));
     await act(async () => {
@@ -172,5 +184,69 @@ flowchart LR
     expect(text).toContain("B (B)");
     expect(text.indexOf("B (B)")).toBeGreaterThan(text.indexOf("A (A)"));
     expect(text.indexOf("C (C)")).toBeGreaterThan(text.indexOf("B (B)"));
+  });
+
+  it("traces a chained flowchart through every node Mermaid parsed", async () => {
+    const source = `---
+nerdgram:
+  layers: true
+---
+flowchart LR
+  A --> B --> C
+%% nerdgram:tag A l2
+%% nerdgram:tag B l2
+%% nerdgram:tag C l2
+`;
+    localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "l2" }));
+    render(source);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "C");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const text = host?.querySelector(".trace-result")?.textContent ?? "";
+    expect(text).toMatch(/Drawn from the links/);
+    expect(text).toContain("B (B)");
+    expect(text.indexOf("C (C)")).toBeGreaterThan(text.indexOf("B (B)"));
+  });
+
+  it("uses every link when the layer choice is All or layers are off", async () => {
+    const body = `flowchart LR
+  A --> C
+  A --> B --> C
+%% nerdgram:tag A l2
+%% nerdgram:tag B l2
+%% nerdgram:tag B>C#0 l2
+`;
+    const layered = `---
+nerdgram:
+  layers: true
+---
+${body}`;
+    localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "all" }));
+    render(layered);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "C");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const allText = host?.querySelector(".trace-result")?.textContent ?? "";
+    expect(allText).toMatch(/Drawn from the links/);
+    expect(allText).not.toContain("B (B)");
+
+    act(() => root?.unmount());
+    host?.remove();
+    render(body);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "C");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const offText = host?.querySelector(".trace-result")?.textContent ?? "";
+    expect(offText).toMatch(/Drawn from the links/);
+    expect(offText).not.toContain("B (B)");
   });
 });
