@@ -32,6 +32,7 @@ import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
 import { LayerControls } from "../components/LayerControls";
+import { TracePathPanel } from "../components/TracePathPanel";
 import { previewNode } from "../lib/previewMarks";
 import { RenderProgress } from "../components/RenderProgress";
 import {
@@ -1693,6 +1694,7 @@ export function EditorPage() {
               onClose={() => setNodeQuery(null)}
             />
           ) : null}
+          <TracePathPanel source={code} path={filePath} previewRef={previewStageRef} svgMark={svgHtml ?? ""} />
           <div
             className={`preview-stage${previewStale ? " is-stale" : ""}${previewGestures.panning ? " is-panning" : ""}`}
             ref={previewStageRef}

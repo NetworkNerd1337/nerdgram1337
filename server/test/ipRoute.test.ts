@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DATA_MAX_CHARS, importDiagramData } from "../src/diagramData.js";
 import { hubLeafCount } from "../src/hubLayout.js";
@@ -275,5 +278,60 @@ Internet  10.2.0.10               4   0011.2233.4401  ARPA   Vlan20
     const juniper = `router> show route\ninet.0: 2 destinations, 2 routes\n0.0.0.0/0 *[Static/5] 00:01:00\n                    > to 192.0.2.1 via ge-0/0/0.0\n`;
     expect(buildRouteDiagram(juniper).errors[0]?.message).toMatch(/not Cisco IOS, IOS-XE, or NX-OS/);
     expect(buildRouteDiagram("core#show cdp neighbors detail\nDevice ID: dist\n").errors[0]?.message).toMatch(/not Cisco/);
+  });
+});
+
+const sampleDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/samples/routes");
+
+const sampleDiagrams: Record<string, { errors: string[]; nodes: string[]; edges: string[]; unknown: number }> = {
+  "campus-arp-mac.arpmac": {
+    errors: ["This is not Cisco IOS, IOS-XE, or NX-OS show ip route output. Other routing-table formats are not parsed."],
+    nodes: [],
+    edges: [],
+    unknown: 0,
+  },
+  "campus-arp-mac.route": {
+    errors: [],
+    nodes: ["dist-sw|dist-sw|", "n_10_2_0_0_24|10.2.0.0/24|segment", "n_10_2_0_10|10.2.0.10|host", "n_10_2_0_11|10.2.0.11|host"],
+    edges: ["dist-sw>n_10_2_0_0_24|Vlan20", "dist-sw>n_10_2_0_10|Gi1/0/5 vlan 20", "dist-sw>n_10_2_0_11|Gi1/0/6 vlan 20"],
+    unknown: 0,
+  },
+  "cisco-ios-routes.route": {
+    errors: [],
+    nodes: ["core-rtr|core-rtr|", "dist-sw|dist-sw|", "access-sw|access-sw|", "unknown_next_hop_192_0_2_1|unknown next hop 192.0.2.1|stub"],
+    edges: [
+      "core-rtr>dist-sw|10.1.0.0/30",
+      "core-rtr>dist-sw|10.2.0.0/16 OSPF",
+      "core-rtr>unknown_next_hop_192_0_2_1|0.0.0.0/0 static",
+      "dist-sw>core-rtr|0.0.0.0/0 OSPF",
+      "access-sw>dist-sw|10.2.0.0/16 OSPF",
+    ],
+    unknown: 1,
+  },
+  "cisco-iosxe-routes.route": {
+    errors: [],
+    nodes: ["iosxe-rtr|iosxe-rtr|", "peer-rtr|peer-rtr|"],
+    edges: ["iosxe-rtr>peer-rtr|10.9.0.0/31", "iosxe-rtr>peer-rtr|10.9.9.0/24 OSPF"],
+    unknown: 0,
+  },
+  "cisco-nxos-routes.route": {
+    errors: [],
+    nodes: ["nx-core|nx-core|", "nx-dist|nx-dist|", "unknown_next_hop_198_51_100_1|unknown next hop 198.51.100.1|stub"],
+    edges: ["nx-core>nx-dist|10.4.0.0/30", "nx-core>nx-dist|10.8.0.0/16 OSPF", "nx-core>unknown_next_hop_198_51_100_1|0.0.0.0/0 static"],
+    unknown: 1,
+  },
+};
+
+describe("sample route diagrams", () => {
+  it("keeps the diagram for every file in docs/samples/routes", () => {
+    for (const name of Object.keys(sampleDiagrams).sort()) {
+      const text = fs.readFileSync(path.join(sampleDir, name), "utf8");
+      const diagram = buildRouteDiagram(text);
+      const expected = sampleDiagrams[name];
+      expect(diagram.errors.map((error) => error.message), name).toEqual(expected?.errors);
+      expect(diagram.nodes.map((node) => `${node.id}|${node.label}|${node.className}`), name).toEqual(expected?.nodes);
+      expect(diagram.edges.map((edge) => `${edge.source}>${edge.target}|${edge.label}`), name).toEqual(expected?.edges);
+      expect(diagram.unknownNextHops, name).toBe(expected?.unknown);
+    }
   });
 });
