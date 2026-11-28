@@ -37,6 +37,9 @@ jobs:
           npm ci --prefix client
           npm ci --prefix server
 
+      - name: Check installed dependency licenses
+        run: node scripts/check-supply-chain.mjs
+
       - name: Lockfiles stay clean
         run: |
           dirty="$(git status --porcelain)"
