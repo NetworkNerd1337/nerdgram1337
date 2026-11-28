@@ -107,15 +107,98 @@ export function resolveRouteHosts(value: string | undefined): RouteHosts {
   throw new Error("Hosts must be ports, port-counts, or vlan-counts.");
 }
 
+export type RouteTableDevice = {
+  name: string;
+  id: string;
+  locals: { ip: string; iface: string }[];
+  connected: { prefix: string; iface: string }[];
+  routes: { prefix: string; protocol: string; nextHop: string }[];
+};
+
+export type RouteTableHost = {
+  ip: string;
+  id: string;
+  deviceName: string;
+  deviceId: string;
+  port: string;
+  vlan: string;
+};
+
+export type RouteTableUnknown = {
+  ip: string;
+  id: string;
+  label: string;
+};
+
+export type RouteTables = {
+  devices: RouteTableDevice[];
+  hosts: RouteTableHost[];
+  unknown: RouteTableUnknown[];
+};
+
+type RouteIdSink = {
+  devices: Map<string, string>;
+  hosts: RouteTableHost[];
+  unknown: Map<string, { id: string; label: string }>;
+};
+
+/**
+ * The same parse `buildRouteDiagram` uses, plus the node id it gives each
+ * device, host, and unknown next hop. A failed parse returns the same error
+ * the diagram builder would.
+ */
+export function parseRouteTables(
+  text: string,
+  options: { localDevice?: string; hosts?: RouteHosts } = {},
+): { ok: true; tables: RouteTables } | { ok: false; error: string } {
+  const loaded = loadActiveDevices(text, options);
+  if ("error" in loaded) return { ok: false, error: loaded.error };
+  const sink: RouteIdSink = { devices: new Map(), hosts: [], unknown: new Map() };
+  assemble(loaded.devices, loaded.hosts, sink);
+  return {
+    ok: true,
+    tables: {
+      devices: loaded.devices.flatMap((device) => {
+        const id = sink.devices.get(device.name);
+        if (!id) return [];
+        return [
+          {
+            name: device.name,
+            id,
+            locals: device.locals.map((entry) => ({ ip: entry.ip, iface: entry.iface })),
+            connected: device.connected.map((entry) => ({ prefix: entry.prefix, iface: entry.iface })),
+            routes: device.routes.map((entry) => ({
+              prefix: entry.prefix,
+              protocol: entry.protocol,
+              nextHop: entry.nextHop,
+            })),
+          },
+        ];
+      }),
+      hosts: sink.hosts,
+      unknown: [...sink.unknown.entries()].map(([ip, entry]) => ({ ip, id: entry.id, label: entry.label })),
+    },
+  };
+}
+
 export function buildRouteDiagram(
   text: string,
   options: { localDevice?: string; hosts?: RouteHosts } = {},
 ): RouteDiagram {
+  const loaded = loadActiveDevices(text, options);
+  if ("error" in loaded) return empty(loaded.error);
+  const diagram = assemble(loaded.devices, loaded.hosts);
+  if (looksLikeArpMac(text)) diagram.warnings.push({ message: MIXED_LAYER_NOTE });
+  return diagram;
+}
+
+function loadActiveDevices(
+  text: string,
+  options: { localDevice?: string; hosts?: RouteHosts },
+): { devices: Device[]; hosts: RouteHosts } | { error: string } {
   const hosts = options.hosts ?? "ports";
   const localName = cleanName(options.localDevice ?? "");
-  if (isForeignRouteTable(text) && !looksLikeIpRoute(text)) {
-    return empty(UNSUPPORTED);
-  }
+  if (isForeignRouteTable(text) && !looksLikeIpRoute(text)) return { error: UNSUPPORTED };
   const devices = splitDevices(text, localName);
   parseDevices(devices);
   const active = devices.filter(
@@ -123,11 +206,9 @@ export function buildRouteDiagram(
   );
   const routeCount = active.reduce((sum, device) => sum + device.connected.length + device.routes.length + device.locals.length, 0);
   if (!looksLikeIpRoute(text) || routeCount === 0) {
-    return empty(looksLikeIpRoute(text) ? "No routes were found in that Cisco show ip route paste." : UNSUPPORTED);
+    return { error: looksLikeIpRoute(text) ? "No routes were found in that Cisco show ip route paste." : UNSUPPORTED };
   }
-  const diagram = assemble(active, hosts);
-  if (looksLikeArpMac(text)) diagram.warnings.push({ message: MIXED_LAYER_NOTE });
-  return diagram;
+  return { devices: active, hosts };
 }
 
 const ARP_MAC_UNSUPPORTED =
@@ -398,7 +479,7 @@ function parseMacLines(device: Device, lines: string[]): void {
   }
 }
 
-function assemble(devices: Device[], hosts: RouteHosts): RouteDiagram {
+function assemble(devices: Device[], hosts: RouteHosts, sink?: RouteIdSink): RouteDiagram {
   const warnings: RouteIssue[] = [];
   if (devices.some((device) => device.unnamed)) {
     warnings.push({ message: "No CLI prompt was found, so this paste is one unnamed device." });
@@ -420,6 +501,8 @@ function assemble(devices: Device[], hosts: RouteHosts): RouteDiagram {
     const id = fresh(label, used);
     idOf.set(key, id);
     nodes.push({ id, label, className });
+    if (sink && key.startsWith("device:")) sink.devices.set(key.slice("device:".length), id);
+    if (sink && key.startsWith("unknown:")) sink.unknown.set(key.slice("unknown:".length), { id, label });
     return id;
   };
   const ref = (value: string): string => idOf.get(value) ?? value;
@@ -443,7 +526,7 @@ function assemble(devices: Device[], hosts: RouteHosts): RouteDiagram {
           : `${unknown} next hops did not match any pasted device.`,
     });
   }
-  drawHosts(devices, hosts, addNode, addEdge, warnings);
+  drawHosts(devices, hosts, addNode, addEdge, warnings, sink);
   return { errors: [], warnings, nodes, edges, unknownNextHops: unknown };
 }
 
@@ -646,6 +729,7 @@ function drawHosts(
   addNode: (key: string, label: string, className: string) => string,
   addEdge: (source: string, target: string, label: string) => void,
   warnings: RouteIssue[],
+  sink?: RouteIdSink,
 ): void {
   const arp = devices.flatMap((device) => device.arp);
   const macs = devices.flatMap((device) => device.macs.map((entry) => ({ ...entry, device: device.name })));
@@ -681,6 +765,14 @@ function drawHosts(
     for (const host of placed) {
       const node = addNode(`host:${host.ip}`, host.ip, "host");
       addEdge(`device:${host.device}`, node, host.vlan ? `${host.port} vlan ${host.vlan}` : host.port);
+      sink?.hosts.push({
+        ip: host.ip,
+        id: node,
+        deviceName: host.device,
+        deviceId: sink.devices.get(host.device) ?? "",
+        port: host.port,
+        vlan: host.vlan,
+      });
     }
     return;
   }

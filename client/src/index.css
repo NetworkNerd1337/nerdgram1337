@@ -5718,3 +5718,72 @@ button.breadcrumb-current {
   }
 }
 
+.trace-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: flex-start;
+  padding: 0.35rem 0.75rem 0;
+}
+
+.trace-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.trace-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.trace-pick input {
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.25rem 0.4rem;
+}
+
+.trace-pick ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.trace-result {
+  flex: 1 1 16rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.trace-result p,
+.trace-result ol {
+  margin: 0.15rem 0;
+}
+
+.node.is-untraced,
+g.edgeLabel.is-untraced,
+path.is-untraced {
+  opacity: 0.22;
+}
+
+.node.is-traced rect,
+.node.is-traced polygon,
+.node.is-traced circle,
+.node.is-traced path,
+path.is-traced {
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+
+g.edgeLabel.is-traced {
+  opacity: 1;
+}
+

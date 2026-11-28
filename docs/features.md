@@ -20,6 +20,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Thumbnails, find, and shortcuts](#thumbnails-find-and-shortcuts)
 - [Search](#search)
 - [Presentation](#presentation)
+- [Path tracing](#path-tracing)
 - [Template gallery](#template-gallery)
 - [Syntax reference](#syntax-reference)
 - [Generate from data](#generate-from-data)
@@ -349,6 +350,16 @@ A very wide diagram in portrait shows a short note under the diagram: turn the p
 | Leave | Esc or **Exit** |
 
 Zoom from the keys and buttons stays between 10% and 800% of the diagram's own size. **Fit page** can go outside that range so the whole diagram is visible. **Fit width** and **Fit height** stop at 200%, and they never go above 800%. A quarter turn uses the rotated size, so a tall diagram turned sideways fills a landscape screen. If fullscreen is unavailable, the diagram still fills the window. **Full screen** tries again after a click. A bad header or a diagram that cannot be drawn shows the error. The last good picture stays up when a later refresh fails. Animated fades are skipped when the system asks for reduced motion.
+
+## Path tracing
+
+**Trace path** on a flowchart opens **From** and **To**. Each lists the nodes Mermaid parsed, by label and id, including a node that is only named in a chain such as `A --> B --> C`. The box filters that list. **Trace** highlights the path. **Clear**, or Escape, removes the highlight. The file, `<data>/.meta/`, and the server are not changed. Switching to another diagram drops the pick. Present, thumbnails, and the exports are not affected. The node search and Source-jump stay as they are.
+
+When the diagram was generated from a routing table and both nodes are in that table, the path is the route. The saved paste is read again with the same parser that built the diagram. A host uses its IP. A device tries each of its local addresses in the order they appear in the file, and the first one that is delivered is the one shown. At each device the longest matching prefix is used. A local address ends the walk. A connected subnet continues to the device that owns the address, or to the host that ARP and MAC data placed on a port. Several next hops of that same length are all followed. The walk stops on a loop, or after 16 hops. The list shows each hop with the prefix, the protocol, and the next hop. A hop that has no drawn link is still listed, with a note. A destination with no route says where the walk stopped. A next hop that belongs to no pasted device stops at that unknown-next-hop node, for example **Stopped at unknown next hop 192.0.2.1**. That is not a delivered path, so another local address on the destination is still tried. Neither result is replaced with a path along the drawn links.
+
+Anything else uses the links in the diagram: no routing file, a file that is not a routing table, or a node that is not in the table, such as a subnet, a stub, or a box you added. The result says it was drawn from the links, not from routing data. Each hop in that list shows the node label and its id. The path is the shortest by the number of links. Every link can be followed in either direction. When two paths are the same length, the one that uses the earlier link in the source is kept. If there is no path, the preview says so. When layers are on and a view other than All is chosen, this walk uses only the links that view shows.
+
+IPv6, VRFs, metrics, administrative distance, and tracing to an address that is not a node are not supported. Nothing is fetched from the network.
 
 ## Template gallery
 
