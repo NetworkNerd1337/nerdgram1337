@@ -44,9 +44,10 @@ vi.mock("../src/api", async () => {
   };
 });
 
-vi.mock("../src/lib/mermaidRender", () => ({
-  renderMermaid,
-}));
+vi.mock("../src/lib/mermaidRender", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lib/mermaidRender")>();
+  return { ...actual, renderMermaid };
+});
 
 vi.mock("../src/lib/exportDiagram", () => ({
   exportDiagram: vi.fn(),
