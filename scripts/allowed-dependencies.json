@@ -1,0 +1,88 @@
+{
+  "licenses": [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT"
+  ],
+  "packages": {
+    "package.json": {
+      "devDependencies": [
+        "concurrently",
+        "esbuild"
+      ]
+    },
+    "client/package.json": {
+      "dependencies": [
+        "@codemirror/autocomplete",
+        "@codemirror/commands",
+        "@codemirror/language",
+        "@codemirror/lint",
+        "@codemirror/search",
+        "@codemirror/state",
+        "@codemirror/theme-one-dark",
+        "@codemirror/view",
+        "@uiw/react-codemirror",
+        "codemirror-lang-mermaid",
+        "jspdf",
+        "mermaid",
+        "react",
+        "react-dom",
+        "react-markdown",
+        "react-router-dom",
+        "svg2pdf.js"
+      ],
+      "devDependencies": [
+        "@types/node",
+        "@types/react",
+        "@types/react-dom",
+        "@vitejs/plugin-react",
+        "happy-dom",
+        "oxlint",
+        "typescript",
+        "vite",
+        "vitest"
+      ]
+    },
+    "server/package.json": {
+      "dependencies": [
+        "@modelcontextprotocol/sdk",
+        "cheerio",
+        "cors",
+        "express",
+        "isomorphic-git",
+        "mermaid",
+        "puppeteer",
+        "turndown",
+        "yaml",
+        "zod"
+      ],
+      "devDependencies": [
+        "@redocly/cli",
+        "@types/cors",
+        "@types/express",
+        "@types/node",
+        "@types/supertest",
+        "@types/turndown",
+        "ajv",
+        "openapi-schema-validator",
+        "supertest",
+        "tsx",
+        "typescript",
+        "vitest"
+      ]
+    },
+    "cli/package.json": {
+      "dependencies": [
+        "@modelcontextprotocol/sdk",
+        "cheerio",
+        "mermaid",
+        "puppeteer",
+        "yaml",
+        "zod"
+      ]
+    }
+  }
+}

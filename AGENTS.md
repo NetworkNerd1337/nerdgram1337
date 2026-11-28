@@ -153,7 +153,7 @@ In your final report, list each command you ran and whether it passed. If you co
 
 ### Dependencies and stack
 
-- MUST NOT add a dependency, language, runtime, framework, database, or external service without the maintainer's written approval in the issue. That includes devDependencies and replacing one package with another. Use what is already installed, or write a small function.
+- MUST NOT add a dependency, language, runtime, framework, database, or external service without the maintainer's written approval in the issue. That includes devDependencies and replacing one package with another. Use what is already installed, or write a small function. The allowed list is `scripts/allowed-dependencies.json`. `node scripts/check-supply-chain.mjs` fails when a direct dependency is not on it, or when its license is not permissive. The stack and the policy are in [Technology stack](docs/developing.md#technology-stack).
 - Only permissive licenses are allowed (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0). No GPL, LGPL, AGPL, SSPL, or similar.
 - MUST NOT add a `preinstall`, `install`, or `postinstall` script to any `package.json`. `check-supply-chain.mjs` fails on them.
 - Every `uses:` in a workflow MUST be pinned to a 40-character commit SHA with a version comment, for example `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`.
