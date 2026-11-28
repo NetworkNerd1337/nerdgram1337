@@ -10,20 +10,29 @@ export function useWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const applyTree = useCallback(async () => {
+    const [treeRes, bookRes] = await Promise.all([api.tree(), api.bookmarks()]);
+    setTree(treeRes.tree);
+    setBookmarks(normalizeBookmarks(bookRes));
+    setRevision((value) => value + 1);
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [treeRes, bookRes] = await Promise.all([api.tree(), api.bookmarks()]);
-      setTree(treeRes.tree);
-      setBookmarks(normalizeBookmarks(bookRes));
-      setRevision((value) => value + 1);
+      await applyTree();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workspace");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyTree]);
+
+  /** Re-read the list without the loading state, so the open view stays put. */
+  const refreshQuiet = useCallback(async () => {
+    await applyTree();
+  }, [applyTree]);
 
   useEffect(() => {
     void refresh();
@@ -49,6 +58,7 @@ export function useWorkspace() {
     loading,
     error,
     refresh,
+    refreshQuiet,
     toggleFavorite,
     saveBookmarks,
   };

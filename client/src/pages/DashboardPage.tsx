@@ -17,9 +17,11 @@ import { MoveDialog } from "../components/MoveDialog";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
+import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { confirmChoice } from "../lib/confirmChoice";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
 import {
   classifyDrag,
@@ -104,7 +106,7 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, toggleFavorite } = useWorkspace();
+  const { tree, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -884,6 +886,45 @@ export function DashboardPage() {
   const heading = showTrash ? "Trash" : search.trim() ? "Search" : title;
   usePageTitle(pageTitle(heading));
 
+  const quietRefresh = useCallback(async () => {
+    const main = document.querySelector("main.main");
+    const scrollTop = main instanceof HTMLElement ? main.scrollTop : window.scrollY;
+    const scrollLeft = main instanceof HTMLElement ? main.scrollLeft : window.scrollX;
+    const focus = document.activeElement;
+    await refreshQuiet();
+    if (showTrash) setTrash((await api.trash()).items);
+    if (main instanceof HTMLElement) {
+      main.scrollTop = scrollTop;
+      main.scrollLeft = scrollLeft;
+    } else {
+      window.scrollTo(scrollLeft, scrollTop);
+    }
+    if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
+  }, [refreshQuiet, showTrash]);
+
+  const refreshBlocked = useCallback(
+    () => ({
+      dialogOpen:
+        modal !== null ||
+        linkPrompt !== null ||
+        dataPrompt !== null ||
+        collision !== null ||
+        moveTarget !== null ||
+        importDrafts !== null ||
+        document.querySelector("[role='dialog'], [role='menu']") !== null,
+      renameOpen: modal?.type === "rename",
+      dragActive: dragPath !== null,
+      bulkBusy: linkBusy || dataBusy || importDrafts !== null,
+    }),
+    [modal, linkPrompt, dataPrompt, collision, moveTarget, importDrafts, dragPath, linkBusy, dataBusy],
+  );
+
+  const autoRefresh = useDashboardAutoRefresh({
+    active: true,
+    blocked: refreshBlocked,
+    refresh: quietRefresh,
+  });
+
   return (
     <WorkspaceShell
       width={sidebar}
@@ -1010,6 +1051,7 @@ export function DashboardPage() {
               />
             </>
           )}
+          <div className="toolbar-end">
           {!showTrash && (
             <div className="view-toggle" role="group" aria-label="View mode">
               <button
@@ -1028,6 +1070,13 @@ export function DashboardPage() {
               </button>
             </div>
           )}
+          <DashboardAutoRefresh
+            choice={autoRefresh.choice}
+            onChange={autoRefresh.setChoice}
+            updatedAt={autoRefresh.updatedAt}
+            note={autoRefresh.note}
+          />
+          </div>
         </div>
 
         {loading ? <p>Loading workspace…</p> : null}
@@ -1529,6 +1578,7 @@ export function DiagramCard({
   return (
     <article
       className={`card${diagramHealthClass(health)}${dragging ? " is-dragging" : ""}`}
+      data-path={path}
       draggable
       aria-describedby="drag-help"
       onDragStart={onDragStart}

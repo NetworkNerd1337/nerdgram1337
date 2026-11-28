@@ -9,6 +9,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Preview](#preview)
 - [Editing](#editing)
 - [Files](#files)
+- [Dashboard refresh](#dashboard-refresh)
 - [Trash and history](#trash-and-history)
 - [Titles, themes, and notes](#titles-themes-and-notes)
 - [Style presets](#style-presets)
@@ -23,7 +24,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Generate from data](#generate-from-data)
 - [New release notice](#new-release-notice)
 
-The dashboard lists folders and diagrams in a tree, with search and grid or list view. You can create, rename, and delete folders and diagrams. Delete moves them to trash. Bookmarks are stored in `<data>/.meta/favorites.json` and return when you restore a diagram from trash. An older favorites list in that same file is kept. The paste flow is `/new`, and it uses the same folder picker as move and import.
+The dashboard lists folders and diagrams in a tree, with search and grid or list view. **Auto-refresh** on the toolbar can re-read that list. You can create, rename, and delete folders and diagrams. Delete moves them to trash. Bookmarks are stored in `<data>/.meta/favorites.json` and return when you restore a diagram from trash. An older favorites list in that same file is kept. The paste flow is `/new`, and it uses the same folder picker as move and import.
 
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
@@ -48,6 +49,14 @@ Opening a diagram takes a lock for that browser tab. Another tab, or a second Ne
 Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first. Creating a diagram does not need a baseline. Saving over a file that already exists does: a second write with no baseline is refused, so a new diagram will not silently replace one that is already there.
 
 From the dashboard, you cannot rename, move, or trash a diagram, or a folder that contains it, while an editor still holds its lock. Close that editor first. The editor that holds the lock can rename the open file from its header.
+
+## Dashboard refresh
+
+**Auto-refresh** sits on the dashboard toolbar: **Off**, **30 s**, **60 s**, or **5 min**. Off is the default. The choice stays in this browser and is not written to the data folder. The timer runs only while the dashboard is open. The editor, Present, and the other pages do not start it.
+
+A tick re-reads the folder list in place. The open folder, the search text, the tag filter, grid or list, the scroll position, and keyboard focus stay. A diagram that is gone leaves the recent list. A thumbnail is fetched again only when that file's modified time changed. The control's tooltip says when the list last refreshed, such as **Updated 12 s ago**.
+
+The timer waits while the browser tab is hidden, and refreshes once when the tab is visible again. It also waits while a dialog, a menu, a rename, a drag, or a bulk action such as move, trash, or replace is open, and while the previous refresh has not finished. A failed refresh leaves the list that is already on screen and shows a short note. The next try waits longer. Reloading the page still loads the list the same way it does today.
 
 ## Files
 
