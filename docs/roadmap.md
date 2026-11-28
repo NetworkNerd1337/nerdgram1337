@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work from 2.5.0 through 3.0.0. This is a plan, not a commitment. Scope and order can change.
+Planned work from 2.5.5 through 3.0.0. 2.5.0 Crossstaff is done and is not released yet. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -16,7 +16,7 @@ Planned work from 2.5.0 through 3.0.0. This is a plan, not a commitment. Scope a
 
 ## Where we are
 
-The current release is 2.1.28, code name Azimuth. It is published to npm, Docker and GHCR, and the GitHub Release. 2.1.27 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line starts at 2.5.0.
+The current release is 2.1.28, code name Azimuth. It is published to npm, Docker and GHCR, and the GitHub Release. 2.1.27 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.5.0 Crossstaff is done on `main` and is not released yet. The next planned line is 2.5.5 Theodolite.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -32,7 +32,7 @@ The code names below are the names planned for those milestones. They are not in
 
 | Version | Code name | Planned features |
 | --- | --- | --- |
-| 2.5.0 | Crossstaff | Layered views. Path tracing. |
+| 2.5.0 | Crossstaff | Done. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Better sharing. Multi-language support. |
 | 2.6.0 | Astrolabe | Features to be determined. |
 | 2.6.5 | Quadrant | Features to be determined. |
@@ -46,15 +46,15 @@ The code names below are the names planned for those milestones. They are not in
 
 ## 2.5.0 Crossstaff
 
-Two features are planned. Neither is a commitment, and either can move or shrink.
+Done. The work is on `main`. It is not a release yet. The version, the tag, npm, and the container image stay on 2.1.28 until that milestone is called.
 
 ### Layered views
 
-One diagram can switch between Layer 2, Layer 3, VLAN, VRF, and site views. Tags filter the topology, so the same diagram shows the slice you asked for.
+A flowchart can turn layered views on in the editor. The toggle, the picker, the lock, and clear are there (#357/#360). Generate from data can build a layered network diagram and write those tags (#359/#362). An L1, L2, or L3 view shows a link that is tagged for a layer only when the link carries that view's tag (#363/#364).
 
 ### Path tracing
 
-Pick a source and a destination. The diagram highlights the path, using routing and ARP data that has already been imported.
+The editor can trace a path between two nodes (#358/#361). Path tracing stays in the editor. CLI and MCP path tracing was dropped by decision and is not planned.
 
 ## 2.5.5 Theodolite
 
