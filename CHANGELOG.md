@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.1.28 "Azimuth" - 2026-11-28
+
+Patch on the Azimuth line. The code name stays Azimuth.
+
 - **Added:** The dashboard toolbar can auto-refresh the diagram list every 30 seconds, 60 seconds, or 5 minutes. Off is the default, and the choice stays in this browser. The editor and Present do not refresh on that timer (#349).
 - **Added:** The allowed stack and dependency policy are in the developing guide. CI fails when a direct dependency is not on `scripts/allowed-dependencies.json`, or when its license is not permissive (#348).
 - **Added:** `AGENTS.md` at the repo root with commands, rules, and a definition of done for coding agents. Closes #350.
