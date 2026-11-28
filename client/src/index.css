@@ -1956,6 +1956,61 @@ body.is-col-resizing * {
   stroke-width: 3px;
 }
 
+.layer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.35rem 0.75rem 0;
+}
+
+.layer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.layer-vlan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.layer-vlan input {
+  width: 4.5rem;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.25rem 0.4rem;
+}
+
+.layer-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.layer-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.layer-confirm p {
+  margin: 0;
+}
+
+.node.is-dimmed,
+g.is-dimmed,
+path.is-dimmed {
+  opacity: 0.22;
+}
+
 .preview-stage {
   position: relative;
   flex: 1;

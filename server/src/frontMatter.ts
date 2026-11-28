@@ -1,4 +1,5 @@
 import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { layersLockMessage } from "./diagramLayers.js";
 
 /**
  * Mermaid-native YAML front matter for `.mmd` files.
@@ -113,6 +114,8 @@ export type DiagramPatch = {
   flowchartCurve?: string | null;
   /** Opt-in hub-and-spoke layout. Stored under `nerdgram`, which Mermaid ignores. */
   hubLayout?: string | null;
+  /** Opt-in layered views. `true` stores the key. Any other value removes it. */
+  layers?: boolean | null;
 };
 
 export type DiagramDocument = {
@@ -140,6 +143,8 @@ export type DiagramDocument = {
   flowchartCurve: string | null;
   /** `compact` or `radial` when the file asks for a hub layout. Null otherwise. */
   hubLayout: string | null;
+  /** True only when `nerdgram.layers` is the boolean `true`. */
+  layers: boolean;
   elk: Record<string, Scalar>;
   /** Parsed `config` object. Empty when the header failed or was absent. */
   config: Record<string, unknown>;
@@ -395,6 +400,7 @@ function emptyDocument(): DiagramDocument {
     themeVariables: {},
     flowchartCurve: null,
     hubLayout: null,
+    layers: false,
     elk: {},
     config: {},
     initConfig: {},
@@ -530,6 +536,7 @@ export function parseDiagram(source: string): DiagramDocument {
     tags: asTags(nerdgram.tags),
     category: (asString(nerdgram.category) ?? "").trim(),
     hubLayout: asString(nerdgram.hubLayout),
+    layers: nerdgram.layers === true,
     displayMode: asString(data.displayMode),
     ...config,
   };
@@ -713,6 +720,10 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
     const value = patch.hubLayout?.trim() ?? "";
     setOrClear(doc, [NERDGRAM, "hubLayout"], value === "compact" || value === "radial" ? value : null);
   }
+  if ("layers" in patch) {
+    if (patch.layers === true) setOrClear(doc, [NERDGRAM, "layers"], true);
+    else if (doc.getIn([NERDGRAM, "layers"]) != null) setOrClear(doc, [NERDGRAM, "layers"], null);
+  }
   if ("theme" in patch) setOrClear(doc, ["config", "theme"], patch.theme?.trim() ?? null);
   if ("look" in patch) setOrClear(doc, ["config", "look"], patch.look?.trim() ?? null);
   if ("layout" in patch) setOrClear(doc, ["config", "layout"], patch.layout?.trim() ?? null);
@@ -748,6 +759,10 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
  */
 export function applyDiagramPatch(source: string, patch: DiagramPatch): ApplyResult {
   const text = source.startsWith("\uFEFF") ? source.slice(1) : source;
+  if ("layers" in patch && patch.layers !== true) {
+    const blocked = layersLockMessage(text);
+    if (blocked) return { ok: false, error: blocked, source };
+  }
   const match = matchFrontMatter(text);
   if (match) {
     const loaded = loadDocument(yamlText(match));

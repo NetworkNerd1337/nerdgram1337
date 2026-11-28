@@ -8,6 +8,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 - [Preview](#preview)
 - [Editing](#editing)
+- [Layered views](#layered-views)
 - [Files](#files)
 - [Dashboard refresh](#dashboard-refresh)
 - [Trash and history](#trash-and-history)
@@ -49,6 +50,28 @@ Opening a diagram takes a lock for that browser tab. Another tab, or a second Ne
 Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first. Creating a diagram does not need a baseline. Saving over a file that already exists does: a second write with no baseline is refused, so a new diagram will not silently replace one that is already there.
 
 From the dashboard, you cannot rename, move, or trash a diagram, or a folder that contains it, while an editor still holds its lock. Close that editor first. The editor that holds the lock can rename the open file from its header.
+
+## Layered views
+
+**Layers** sits under the preview toolbar on a flowchart. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+
+With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. The choice is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
+
+Tags are comment lines in the diagram body:
+
+```text
+%% nerdgram:tag core-rtr l1 l3 site:atl
+%% nerdgram:tag core-rtr>dist-sw#0 l1 l2 vlan:10,20,30-40
+%% nerdgram:tag core-rtr>dist-sw#1 l3 vrf:GUEST
+```
+
+The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, and `site:<name>`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
+
+A link is in a view when it carries a matching tag. A link with no tag of that kind is in the view only when both ends are in it by their own tags. A node is in the view when it carries a matching tag, or it is an end of a link that is in the view. `vlan:35` matches a tag such as `vlan:30-40`. **L1** is the base diagram. It does not keep the toggle locked.
+
+**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, or a free tag still has content. The button stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear all layers** removes every tag except `l1`. A line that has no tags left is dropped. Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
+
+The dashboard, thumbnails, Present, and the exports draw the full diagram. The dashboard tag filter and `nerdgram.tags` are unchanged. A diagram generated with a layered view rewrites its tag lines on **Refresh from data**, so a view you cleared can come back and lock the toggle again.
 
 ## Dashboard refresh
 
