@@ -119,7 +119,8 @@ Flags
   --view <l3|l2|layered>
                   generate --format network only. l3 is subnets. l2 is VLANs,
                   trunks, and LAGs. layered draws both and tags nodes and links.
-                  --group-by and --vlan are not used with layered. refresh rejects
+                  --group-by none is accepted with layered. Any other group and
+                  --vlan are not. refresh rejects
                   --view. The view is stored
                   in the diagram.
 Rename and move also move a CSV, JSON, network JSON, CDP, LLDP, or routing-table file that
@@ -812,8 +813,12 @@ async function generateCommand(parsed: Parsed, io: Io): Promise<void> {
   if (format === "network" && view !== "l3" && view !== "l2" && view !== "layered") {
     throw new CliError("generate --format network needs --view l3, --view l2, or --view layered.");
   }
-  if (view === "layered" && (parsed.flags.has("group-by") || parsed.flags.has("vlan"))) {
-    throw new CliError("Site, VRF, and VLAN are tags in the layered view, so --group-by and --vlan are not used.");
+  const groupBy = flagString(parsed.flags, "group-by")?.trim().toLowerCase() ?? "";
+  if (view === "layered" && groupBy && groupBy !== "none") {
+    throw new CliError("Site, VRF, and VLAN are tags in the layered view, so --group-by is not used. --group-by none is accepted.");
+  }
+  if (view === "layered" && parsed.flags.has("vlan")) {
+    throw new CliError("Site, VRF, and VLAN are tags in the layered view, so --vlan is not used.");
   }
   const vlanText = flagString(parsed.flags, "vlan");
   if (vlanText != null && !/^\d+$/.test(vlanText)) throw new CliError("vlan must be an integer from 1 to 4094.");

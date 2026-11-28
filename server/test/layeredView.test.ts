@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { diffDiagrams } from "../src/diagramDiff.js";
 import {
+  DATA_LIMITS,
   extractGenerated,
   importDiagramData,
   readDataSource,
@@ -95,5 +96,24 @@ describe("layered network view", () => {
   it("rejects groupBy and vlan for the layered view", () => {
     expect(() => generated("layered", { groupBy: "site" })).toThrow(/tags in the layered view/);
     expect(() => generated("layered", { vlan: 20 })).toThrow(/tags in the layered view/);
+    expect(generated("layered", { groupBy: "none" }).errors).toEqual([]);
+    expect(generated("layered", { groupBy: "" }).errors).toEqual([]);
+  });
+
+  it("counts a segment node toward the layered limit when Layer 2 is still under it", () => {
+    const count = DATA_LIMITS.maxNodes;
+    const devices = Array.from({ length: count }, (_, index) => ({ name: `d${index}` }));
+    const interfaces = devices.map((device, index) => ({
+      device: device.name,
+      name: "Gi0/1",
+      ipv4: [{ address: `10.8.${Math.floor(index / 254)}.${(index % 254) + 1}`, prefix: 16 }],
+    }));
+    const text = JSON.stringify({ schemaVersion: 1, devices, interfaces, links: [] });
+    const layer2 = importDiagramData({ text, format: "network", view: "l2", sourceFile: "wide.network.json" });
+    expect(layer2.errors).toEqual([]);
+    expect(layer2.model.nodes.length).toBe(count);
+    expect(() => importDiagramData({ text, format: "network", view: "layered", sourceFile: "wide.network.json" })).toThrow(
+      /layered view can have at most/,
+    );
   });
 });

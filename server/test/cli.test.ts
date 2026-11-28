@@ -326,6 +326,23 @@ describe("nerdgram CLI", () => {
       ).toBe(0);
       expect(JSON.parse(stdout.join("")).dataPath).toBe("Campus-L3.network.json");
       stdout.length = 0;
+      stderr.length = 0;
+      expect(
+        await main(
+          ["generate", "--path", "Campus-Layered.mmd", "--data", network, "--format", "network", "--view", "layered", "--group-by", "none", ...flags],
+          io,
+        ),
+      ).toBe(0);
+      expect(await fs.readFile(path.join(dir, "Campus-Layered.mmd"), "utf8")).toContain("layers: true");
+      stderr.length = 0;
+      expect(
+        await main(
+          ["generate", "--path", "Campus-Bad.mmd", "--data", network, "--format", "network", "--view", "layered", "--group-by", "site", ...flags],
+          io,
+        ),
+      ).toBe(1);
+      expect(stdout.join("")).toMatch(/layered view/);
+      stdout.length = 0;
       expect(await main(["refresh", "Campus-L3.mmd", ...flags], io)).toBe(0);
       expect(JSON.parse(stdout.join("")).saved).toBe(true);
 
