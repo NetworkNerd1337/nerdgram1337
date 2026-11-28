@@ -6,3 +6,5 @@
 /client/package.json @NetworkNerd1337
 /server/package.json @NetworkNerd1337
 /cli/package.json @NetworkNerd1337
+/scripts/allowed-dependencies.json @NetworkNerd1337
+/scripts/check-supply-chain.mjs @NetworkNerd1337
