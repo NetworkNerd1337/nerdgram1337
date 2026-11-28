@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { importDiagramData } from "../../server/src/diagramData.ts";
+import { parseElementTags } from "../../server/src/diagramLayers.ts";
 import { TracePathPanel } from "../src/components/TracePathPanel";
 
 const routeFile = readFileSync(
@@ -248,5 +250,38 @@ ${body}`;
     const offText = host?.querySelector(".trace-result")?.textContent ?? "";
     expect(offText).toMatch(/Drawn from the links/);
     expect(offText).not.toContain("B (B)");
+  });
+
+  it("traces L3 on the generated campus diagram without an L2-only cable", async () => {
+    const text = readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/samples/network/campus.network.json"),
+      "utf8",
+    );
+    const generated = importDiagramData({ text, format: "network", view: "layered", sourceFile: "campus.network.json" });
+    expect(generated.errors).toEqual([]);
+    const tags = parseElementTags(generated.mermaid);
+    localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "l3" }));
+    render(generated.mermaid);
+    clickText("Trace path");
+    await pick("From", "access-a");
+    await pick("To", "access-b");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const items = [...(host?.querySelectorAll(".trace-result li") ?? [])].map((item) => item.textContent ?? "");
+    const ids = items.map((item) => /\(([^)]+)\)/.exec(item)?.[1] ?? "");
+    expect(host?.querySelector(".trace-result")?.textContent).toMatch(/Drawn from the links/);
+    expect(ids[0]).toBe("access-a");
+    expect(ids.at(-1)).toBe("access-b");
+    expect(ids.length).toBeGreaterThan(2);
+    for (let index = 1; index < ids.length; index += 1) {
+      const left = ids[index - 1] ?? "";
+      const right = ids[index] ?? "";
+      const carried = [...tags.links.entries()].some(
+        ([key, list]) =>
+          list.includes("l3") && (key.startsWith(`${left}>${right}#`) || key.startsWith(`${right}>${left}#`)),
+      );
+      expect(carried).toBe(true);
+    }
   });
 });

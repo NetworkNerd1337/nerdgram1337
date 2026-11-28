@@ -56,6 +56,43 @@ describe("layered network view", () => {
     expect(applyLayer(tags, nodes, edges, { kind: "vrf", name: "GUEST" }).edges.length).toBeGreaterThan(0);
   });
 
+  it("shows only the links tagged for the chosen layer on the campus diagram", () => {
+    const result = generated("layered");
+    const tags = parseElementTags(result.mermaid);
+    const nodes = [...tags.nodes.keys()].map((id) => ({ id }));
+    const edges = result.model.edges.map((edge) => ({ from: edge.source, to: edge.target }));
+    const shown = (id: "l2" | "l3") =>
+      new Set(
+        applyLayer(tags, nodes, edges, { kind: "layer", id }).edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`),
+      );
+    const l2 = shown("l2");
+    const l3 = shown("l3");
+    const all = applyLayer(tags, nodes, edges, { kind: "all" }).edges;
+    const l2Only: string[] = [];
+    const l3Only: string[] = [];
+    for (const edge of all) {
+      const key = `${edge.from}>${edge.to}#${edge.n}`;
+      const list = tags.links.get(key) ?? [];
+      if (list.includes("l2") && !list.includes("l3")) l2Only.push(key);
+      if (list.includes("l3") && !list.includes("l2")) l3Only.push(key);
+    }
+    const deviceL3 = l3Only.filter((key) => {
+      const pair = key.slice(0, key.lastIndexOf("#"));
+      const [from, to] = pair.split(">");
+      return from && to && !from.startsWith("net_") && !to.startsWith("net_");
+    });
+    expect(l2Only).toHaveLength(6);
+    expect(deviceL3).toHaveLength(3);
+    for (const key of l2Only) expect(l3.has(key)).toBe(false);
+    for (const key of l3Only) expect(l2.has(key)).toBe(false);
+    for (const key of l2) expect(tags.links.get(key)).toContain("l2");
+    for (const key of l3) expect(tags.links.get(key)).toContain("l3");
+    const branch = applyLayer(tags, nodes, edges, { kind: "site", name: "branch" });
+    expect(branch.nodes).toContain("access-b");
+    expect(applyLayer(tags, nodes, edges, { kind: "vlan", id: 35 }).edges.length).toBeGreaterThan(0);
+    expect(applyLayer(tags, nodes, edges, { kind: "vrf", name: "GUEST" }).edges.length).toBeGreaterThan(0);
+  });
+
   it("keeps a hand tag outside the markers and leaves layers as the user set it", () => {
     const created = generated("layered");
     const noted = created.mermaid.replace("%% nerdgram:generated\n", "%% nerdgram:tag hand-node l1\n%% nerdgram:generated\n");

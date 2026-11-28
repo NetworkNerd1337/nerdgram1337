@@ -149,6 +149,10 @@ export function applyLayer(
   const shownEdges = numbered.filter((edge) => {
     const list = tags.links.get(linkKey(edge.from, edge.to, edge.n)) ?? [];
     if (list.some((tag) => tagMatches(tag, choice))) return true;
+    // l1, l2, and l3 are one kind. A link that names a layer is in a layer
+    // view only when it carries that view. A link with no layer tag stays
+    // when both ends are shown.
+    if (choice.kind === "layer" && list.some((tag) => isLayerKind(tagKind(tag)))) return false;
     return !list.some((tag) => tagKind(tag) === kind) && own.has(edge.from) && own.has(edge.to);
   });
   const shownNodes = new Set(own);
@@ -241,6 +245,10 @@ function tagCleared(tag: string, kind: ClearKind): boolean {
   const found = tagKind(tag);
   if (kind === "all") return found !== "l1";
   return found === kind;
+}
+
+function isLayerKind(kind: "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "free"): boolean {
+  return kind === "l1" || kind === "l2" || kind === "l3";
 }
 
 function tagKind(tag: string): "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "free" {

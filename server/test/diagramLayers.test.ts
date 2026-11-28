@@ -67,6 +67,34 @@ describe("element tags", () => {
     expect(all.edges).toHaveLength(3);
   });
 
+  it("shows a layer-tagged link only in the layer it names, and keeps a node-only diagram", () => {
+    const tags = parseElementTags(
+      [
+        "%% nerdgram:tag A l1 l2 l3",
+        "%% nerdgram:tag B l1 l2 l3",
+        "%% nerdgram:tag C l3",
+        "%% nerdgram:tag A>B#0 l1 l2 vlan:10",
+        "%% nerdgram:tag A>B#1 l3 vrf:default",
+      ].join("\n"),
+    );
+    const nodes = [{ id: "A" }, { id: "B" }, { id: "C" }];
+    const edges = [
+      { from: "A", to: "B" },
+      { from: "A", to: "B" },
+      { from: "A", to: "C" },
+    ];
+    const keys = (id: "l1" | "l2" | "l3") =>
+      applyLayer(tags, nodes, edges, { kind: "layer", id }).edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`);
+    expect(keys("l2")).toEqual(["A>B#0"]);
+    expect(keys("l3")).toEqual(["A>B#1", "A>C#0"]);
+    expect(keys("l1")).toEqual(["A>B#0"]);
+
+    const hand = parseElementTags(["%% nerdgram:tag A l3", "%% nerdgram:tag B l3"].join("\n"));
+    expect(applyLayer(hand, nodes, [{ from: "A", to: "B" }], { kind: "layer", id: "l3" }).edges).toEqual([
+      { from: "A", to: "B", n: 0 },
+    ]);
+  });
+
   it("refuses to turn layers off while a view has content, and allows l1 alone", () => {
     const samples = [
       ["L2", "%% nerdgram:tag A l2"],
