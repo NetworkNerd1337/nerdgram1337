@@ -114,10 +114,11 @@ The sample [docs/samples/network/campus.network.json](samples/network/campus.net
 ```bash
 nerdgram generate --path Campus-L3.mmd --data docs/samples/network/campus.network.json --format network --view l3
 nerdgram generate --path Campus-L2.mmd --data docs/samples/network/campus.network.json --format network --view l2 --group-by site --vlan 20
+nerdgram generate --path Campus.mmd --data docs/samples/network/campus.network.json --format network --view layered
 nerdgram refresh Campus-L3.mmd
 ```
 
-`--include-down` draws shutdown and down interfaces. `--group-by vrf` is the Layer 3 grouping. `--group-by site`, `--group-by role`, and `--group-by platform` are the Layer 2 grouping. Refresh does not take `--view`. The view and the options are already in the diagram.
+`--include-down` draws shutdown and down interfaces. `--group-by vrf` is the Layer 3 grouping. `--group-by site`, `--group-by role`, and `--group-by platform` are the Layer 2 grouping. `--view layered` draws the Layer 2 links and the Layer 3 edges in one diagram and writes `%% nerdgram:tag` lines for L1, L2, L3, VLAN, VRF, and site. It also sets `nerdgram.layers: true`. `--group-by` and `--vlan` are not used with layered, because those values are tags. Refresh of a layered diagram rewrites the tag lines inside the generated block. A tag line you add outside that block stays. Refresh leaves `nerdgram.layers` as you set it, so tags that come back can lock the Layers toggle again. Refresh does not take `--view`. The view and the options are already in the diagram.
 
 A cron job can preview and upsert the campus sample in one script. [docs/samples/push-campus.sh](samples/push-campus.sh) posts `POST /api/v1/generate/preview`, then `POST /api/v1/generate/upsert`. The first run creates `Campus-L3.mmd`. The next run updates that diagram. It does not call create-only generate, and it does not fall back to refresh. It reads the served OpenAPI document and both JSON Schemas before the post. The copy-paste curl lines are in the script header. The crontab line is [docs/samples/push-campus.cron](samples/push-campus.cron).
 

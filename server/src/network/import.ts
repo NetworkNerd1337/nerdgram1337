@@ -1,4 +1,5 @@
 import {
+  DATA_LIMITS,
   dataFail,
   graphNodeId,
   presentedIssue,
@@ -16,14 +17,15 @@ import { buildNetwork, type BuiltEdge, type BuiltNode } from "./generate.js";
 import { trimSlashes } from "../trim.js";
 import { validateNetwork } from "./validate.js";
 
-const VIEWS = new Set<NetworkView>(["l3", "l2"]);
+const VIEWS = new Set<NetworkView>(["l3", "l2", "layered"]);
 const GROUPS = new Set<NetworkGroupBy>(["vrf", "site", "role", "platform"]);
 
 export function importNetworkFormat(input: ImportInput, text: string): ImportResult {
   const view = resolveView(input.view);
-  const groupBy = resolveNetworkGroup(input.groupBy);
+  rejectLayeredFilters(view, input.groupBy, input.vlan);
+  const groupBy = view === "layered" ? "" : resolveNetworkGroup(input.groupBy);
   const includeDown = input.includeDown === true;
-  const vlan = resolveVlan(input.vlan, view);
+  const vlan = view === "layered" ? null : resolveVlan(input.vlan, view);
   const direction = resolveDirection(input.direction);
   const grouping = input.grouping !== false;
   let parsed: unknown;
@@ -48,6 +50,13 @@ export function importNetworkFormat(input: ImportInput, text: string): ImportRes
     errors.push(...built.errors.map(presentedIssue));
     warnings.push(...built.warnings.map(presentedIssue));
     if (errors.length === 0) model = toModel(built.nodes, built.edges);
+    if (view === "layered" && errors.length === 0 && (model.nodes.length > DATA_LIMITS.maxNodes || model.edges.length > DATA_LIMITS.maxEdges)) {
+      throw dataFail(
+        400,
+        `The layered view can have at most ${DATA_LIMITS.maxNodes} nodes and ${DATA_LIMITS.maxEdges} edges.`,
+        "invalid",
+      );
+    }
   }
   if (errors.length === 0 && model.nodes.length === 0 && model.edges.length === 0) {
     errors.push({ message: "No devices were found." });
@@ -97,12 +106,14 @@ function toModel(nodes: BuiltNode[], edges: BuiltEdge[]): GraphModel {
       group: node.group,
       className: node.className,
       diagram: node.diagram,
+      ...(node.tags && node.tags.length > 0 ? { tags: node.tags } : {}),
     })),
     edges: edges.map((edge) => ({
       source: ids.get(edge.source) ?? edge.source,
       target: ids.get(edge.target) ?? edge.target,
       label: edge.label,
       ...(edge.dashed ? { dashed: true } : {}),
+      ...(edge.tags && edge.tags.length > 0 ? { tags: edge.tags } : {}),
     })),
   };
 }
@@ -138,8 +149,19 @@ function networkSource(
 
 function resolveView(value: string | undefined): NetworkView {
   const raw = value?.trim().toLowerCase() ?? "";
-  if (!VIEWS.has(raw as NetworkView)) throw dataFail(400, "view must be l3 or l2.", "invalid");
+  if (!VIEWS.has(raw as NetworkView)) throw dataFail(400, "view must be l3, l2, or layered.", "invalid");
   return raw as NetworkView;
+}
+
+function rejectLayeredFilters(view: NetworkView, groupBy: string | undefined, vlan: number | undefined): void {
+  if (view !== "layered") return;
+  const group = groupBy?.trim().toLowerCase() ?? "";
+  if (group && group !== "none") {
+    throw dataFail(400, "Site, VRF, and VLAN are tags in the layered view, so groupBy is not used.", "invalid");
+  }
+  if (vlan != null) {
+    throw dataFail(400, "Site, VRF, and VLAN are tags in the layered view, so vlan is not used.", "invalid");
+  }
 }
 
 function resolveNetworkGroup(value: string | undefined): NetworkGroupBy | "" {

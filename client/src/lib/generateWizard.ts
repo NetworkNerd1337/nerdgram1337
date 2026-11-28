@@ -352,7 +352,7 @@ export function previewRequest(state: WizardState): {
     edgesMapping: state.edgesMapping,
     direction: state.direction,
     grouping: state.grouping,
-    groupBy: state.groupBy || undefined,
+    groupBy: network && state.view === "layered" ? undefined : state.groupBy || undefined,
     localDevice: state.localDevice.trim() || undefined,
     view: network ? state.view : undefined,
     includeDown: network ? state.includeDown : undefined,

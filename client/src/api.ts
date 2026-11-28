@@ -367,7 +367,7 @@ export const api = {
     grouping?: boolean;
     groupBy?: string;
     localDevice?: string;
-    view?: "l3" | "l2";
+    view?: "l3" | "l2" | "layered";
     includeDown?: boolean;
     vlan?: number;
     hosts?: string;
@@ -404,7 +404,7 @@ export const api = {
     grouping?: boolean;
     groupBy?: string;
     localDevice?: string;
-    view?: "l3" | "l2";
+    view?: "l3" | "l2" | "layered";
     includeDown?: boolean;
     vlan?: number;
     hosts?: string;

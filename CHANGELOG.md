@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Changed:** The dashboard auto-refresh control shows a refresh icon and the words Auto-refresh inside its pill. On a narrow window only the icon stays (#355).
 - **Added:** A flowchart can turn on layered views. Tags on nodes and links dim the preview to L1, L2, L3, a VLAN, a VRF, or a site. The choice stays in this browser. Layers stay on while any view except L1 still has tags (#357).
+- **Added:** Generate from data can build a layered network diagram. It draws the Layer 2 links and the Layer 3 edges together and tags nodes and links for the layer picker (#359).
 
 ## 2.1.28 "Azimuth" - 2026-11-28
 

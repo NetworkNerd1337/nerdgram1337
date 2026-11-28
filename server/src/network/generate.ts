@@ -16,7 +16,7 @@ export type NetIssue = {
 };
 
 export type NetworkGenerateOptions = {
-  view: "l3" | "l2";
+  view: "l3" | "l2" | "layered";
   includeDown: boolean;
   groupBy: "" | "vrf" | "site" | "role" | "platform";
   vlan: number | null;
@@ -30,6 +30,8 @@ export type BuiltNode = {
   group: string;
   className: string;
   diagram: string;
+  /** Element tags for the layered view. Absent on an l2 or l3 build. */
+  tags?: string[];
 };
 
 export type BuiltEdge = {
@@ -38,6 +40,8 @@ export type BuiltEdge = {
   label: string;
   /** Drawn as a dashed Mermaid edge when true. */
   dashed?: boolean;
+  /** Element tags for the layered view. Absent on an l2 or l3 build. */
+  tags?: string[];
 };
 
 type DeviceRecord = NetworkDevice & { key: string };
@@ -98,6 +102,10 @@ export function buildNetwork(
   }
   const links = collectLinks(document, devices, interfaces, options, errors, warnings);
   if (errors.length > 0) return { nodes: [], edges: [], errors, warnings };
+  if (options.view === "layered") {
+    const layered = buildLayered(document, devices, interfaces, links, vlanNames, options, warnings);
+    return { ...layered, errors, warnings };
+  }
   const layer2 = buildLayer2(devices, interfaces, links, vlanNames, options, warnings);
   return { ...layer2, errors, warnings };
 }
@@ -185,12 +193,96 @@ function inferredPairs(document: NetworkDocument): Set<string> {
   return inferred;
 }
 
+function buildLayered(
+  document: NetworkDocument,
+  devices: Map<string, DeviceRecord>,
+  interfaces: Map<string, IfaceRecord>,
+  links: LinkEnd[],
+  vlanNames: Map<number, string>,
+  options: NetworkGenerateOptions,
+  warnings: NetIssue[],
+): { nodes: BuiltNode[]; edges: BuiltEdge[] } {
+  const plain: NetworkGenerateOptions = { ...options, view: "layered", groupBy: "", vlan: null, grouping: false };
+  const linkPairs = new Set(document.links.map((link) => pairKey(link.a.device, link.b.device)));
+  const layer3 = buildLayer3(devices, interfaces, plain, warnings, inferredPairs(document), linkPairs);
+  const layer2 = buildLayer2(devices, interfaces, links, vlanNames, plain, warnings);
+  const linked = new Set<string>();
+  for (const link of links) {
+    linked.add(link.a.deviceKey);
+    linked.add(link.b.deviceKey);
+  }
+  const layer2ByKey = new Map(layer2.nodes.map((node) => [node.key, node]));
+  const deviceKeys = new Set(devices.keys());
+  const nodes: BuiltNode[] = [...devices.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((device) => {
+      const fromLayer2 = layer2ByKey.get(device.key);
+      const tags = ["l2", "l3"];
+      if (linked.has(device.key)) tags.unshift("l1");
+      const site = tagToken(device.site);
+      if (site) tags.push(`site:${site}`);
+      return {
+        key: device.key,
+        label: fromLayer2?.label ?? device.name,
+        group: "",
+        className: fromLayer2?.className ?? "",
+        diagram: fromLayer2?.diagram ?? device.diagram,
+        tags,
+      };
+    });
+  for (const node of layer3.nodes) {
+    if (deviceKeys.has(node.key)) continue;
+    nodes.push({ ...node, group: "", tags: ["l3"] });
+  }
+  return { nodes, edges: [...layer2.edges, ...layer3.edges] };
+}
+
+function layer3EdgeTags(
+  options: NetworkGenerateOptions,
+  vrf: string,
+  fromLink: boolean,
+): { tags: string[] } | Record<string, never> {
+  if (options.view !== "layered") return {};
+  const tags = ["l3", `vrf:${tagToken(vrfLabel(vrf))}`];
+  if (fromLink) tags.unshift("l1");
+  return { tags };
+}
+
+function layer2LinkTags(members: LinkEnd[], interfaces: Map<string, IfaceRecord>): string[] {
+  const tags = ["l1", "l2"];
+  const compressed = compressVlans(carriedVlans(members, interfaces));
+  if (compressed) tags.push(`vlan:${compressed}`);
+  return tags;
+}
+
+function carriedVlans(members: LinkEnd[], interfaces: Map<string, IfaceRecord>): number[] {
+  const first = members[0];
+  if (!first) return [];
+  const ends = [switchportFor(first.a, interfaces), switchportFor(first.b, interfaces)];
+  const ids = new Set<number>();
+  for (const item of ends) {
+    if (effectiveMode(item) === "access" && item.access) ids.add(item.access);
+    if (item.native) ids.add(item.native);
+  }
+  const trunks = ends.filter((item) => effectiveMode(item) === "trunk");
+  if (trunks.length > 0) {
+    const allowed = intersectTrunks(trunks);
+    if (allowed !== "all") for (const id of allowed) ids.add(id);
+  }
+  return [...ids];
+}
+
+function tagToken(value: string): string {
+  return value.trim().replace(/\s+/g, "-");
+}
+
 function buildLayer3(
   devices: Map<string, DeviceRecord>,
   interfaces: Map<string, IfaceRecord>,
   options: NetworkGenerateOptions,
   warnings: NetIssue[],
   inferred: Set<string>,
+  linkPairs: Set<string> = new Set(),
 ): { nodes: BuiltNode[]; edges: BuiltEdge[] } {
   type Member = {
     deviceKey: string;
@@ -278,6 +370,7 @@ function buildLayer3(
         target: right.deviceKey,
         label: p2pLabel(left, right, network),
         ...(dashed ? { dashed: true } : {}),
+        ...layer3EdgeTags(options, left.vrf, linkPairs.has(pairKey(left.deviceKey, right.deviceKey))),
       });
       touchVrf(vrfsByDevice, left.deviceKey, left.vrf);
       touchVrf(vrfsByDevice, right.deviceKey, right.vrf);
@@ -298,6 +391,7 @@ function buildLayer3(
           source: member.deviceKey,
           target: key,
           label: endpointText(member.ifaceDisplay, member.address, member.speed),
+          ...layer3EdgeTags(options, member.vrf, false),
         });
         touchVrf(vrfsByDevice, member.deviceKey, member.vrf);
       }
@@ -349,6 +443,7 @@ function buildLayer2(
       target: first.b.deviceKey,
       label,
       ...(dashed ? { dashed: true } : {}),
+      ...(options.view === "layered" ? { tags: layer2LinkTags(sorted, interfaces) } : {}),
     });
   }
 

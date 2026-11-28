@@ -69,7 +69,7 @@ export type DataFormat = "csv" | "json" | "cdp" | "lldp" | "network" | "route" |
 export type DataShape = "links" | "nodes" | "edges" | "graph";
 export type FlowDirection = "TD" | "TB" | "LR" | "RL" | "BT";
 export type GroupBy = "platform" | "capability";
-export type NetworkView = "l3" | "l2";
+export type NetworkView = "l3" | "l2" | "layered";
 export type NetworkGroupBy = "vrf" | "site" | "role" | "platform";
 
 export type RowIssue = {
@@ -99,6 +99,8 @@ export type GraphNode = {
   className: string;
   /** Workspace path of a child diagram, without the nerdgram: prefix. */
   diagram: string;
+  /** Element tags written as `%% nerdgram:tag` lines. Absent unless the view is layered. */
+  tags?: string[];
 };
 
 export type GraphEdge = {
@@ -107,6 +109,8 @@ export type GraphEdge = {
   label: string;
   /** Dashed Mermaid edge. Omitted on a solid edge so older diagrams stay the same. */
   dashed?: boolean;
+  /** Element tags written as `%% nerdgram:tag` lines. Absent unless the view is layered. */
+  tags?: string[];
 };
 
 export type GraphModel = {
@@ -459,6 +463,7 @@ export function renderNewDiagram(options: {
   if (options.title) doc.set("title", options.title);
   if (options.description) doc.setIn(["nerdgram", "description"], options.description);
   doc.setIn(["nerdgram", "source"], sourceToPlain(options.source));
+  if (options.source.view === "layered") doc.setIn(["nerdgram", "layers"], true);
   const block = wrapGenerated(generateBody(options.model, options.source));
   return fence(doc, `\n${block}`);
 }
@@ -500,6 +505,7 @@ export function generateBody(model: GraphModel, options: { direction: FlowDirect
     if (edge.label) lines.push(`  ${edge.source} ${arrow}|"${escapeLabel(edge.label)}"| ${edge.target}`);
     else lines.push(`  ${edge.source} ${arrow} ${edge.target}`);
   }
+  appendElementTags(lines, model);
   const byClass = new Map<string, string[]>();
   for (const node of model.nodes) {
     if (!node.className) continue;
@@ -518,6 +524,23 @@ export function generateBody(model: GraphModel, options: { direction: FlowDirect
     lines.push(`  click ${node.id} "nerdgram:${node.diagram}" "${clickTooltip(node.label)}"`);
   }
   return lines.join("\n");
+}
+
+function appendElementTags(lines: string[], model: GraphModel): void {
+  const tags: string[] = [];
+  for (const node of model.nodes) {
+    if (node.tags && node.tags.length > 0) tags.push(`  %% nerdgram:tag ${node.id} ${node.tags.join(" ")}`);
+  }
+  const seen = new Map<string, number>();
+  for (const edge of model.edges) {
+    const pair = `${edge.source}>${edge.target}`;
+    const index = seen.get(pair) ?? 0;
+    seen.set(pair, index + 1);
+    if (edge.tags && edge.tags.length > 0) {
+      tags.push(`  %% nerdgram:tag ${edge.source}>${edge.target}#${index} ${edge.tags.join(" ")}`);
+    }
+  }
+  lines.push(...tags);
 }
 
 export function wrapGenerated(body: string): string {
@@ -1788,7 +1811,7 @@ function configFromPlain(block: Record<string, unknown>): DataSourceConfig | nul
   if (block.edgesMapping != null && !edgesMapping) return null;
   if (edgesMapping && Object.keys(edgesMapping).length > 0) config.edgesMapping = edgesMapping;
   if (block.format === "network") {
-    if (block.view !== "l3" && block.view !== "l2") return null;
+    if (block.view !== "l3" && block.view !== "l2" && block.view !== "layered") return null;
     config.view = block.view;
     config.includeDown = block.includeDown === true;
     if (block.vlan != null && block.vlan !== "") {
