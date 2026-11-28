@@ -589,6 +589,10 @@ export const REQUEST_EXAMPLES: Record<string, Record<string, { summary: string; 
       summary: "Layer 2 grouped by site",
       value: { path: "Campus-L2.mmd", format: "network", view: "l2", groupBy: "site", text: networkText },
     },
+    layered: {
+      summary: "Layer 2 and Layer 3 in one diagram, with element tags",
+      value: { path: "Campus.mmd", format: "network", view: "layered", text: networkText },
+    },
   },
   refreshDiagram: {
     save: {

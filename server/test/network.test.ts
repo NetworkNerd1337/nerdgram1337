@@ -98,7 +98,7 @@ describe("network schema", () => {
     expect(JSON.stringify(imported.errors)).not.toContain('"row"');
 
     expect(() => importDiagramData({ text: "{", format: "network", view: "l3" })).toThrow(/not valid JSON/);
-    expect(() => importDiagramData({ text: sampleText, format: "network" })).toThrow(/view must be l3 or l2/);
+    expect(() => importDiagramData({ text: sampleText, format: "network" })).toThrow(/view must be l3, l2, or layered/);
     expect(() => importDiagramData({ text: sampleText, format: "network", view: "l3", vlan: 10 })).toThrow(/Layer 2/);
   });
 });

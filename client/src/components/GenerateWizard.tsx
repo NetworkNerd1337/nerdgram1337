@@ -515,16 +515,25 @@ function LargeImportChoice({ state, dispatch }: { state: WizardState; dispatch: 
 
 function NetworkOptions({ state, dispatch }: { state: WizardState; dispatch: Dispatch<WizardAction> }) {
   const layer3 = state.view === "l3";
+  const layered = state.view === "layered";
   return (
     <>
       <label htmlFor="generate-view">View</label>
       <select
         id="generate-view"
         value={state.view}
-        onChange={(event) => dispatch({ type: "view", view: event.target.value as NetworkView })}
+        onChange={(event) => {
+          const view = event.target.value as NetworkView;
+          dispatch({ type: "view", view });
+          if (view === "layered") {
+            dispatch({ type: "groupBy", groupBy: "" });
+            dispatch({ type: "vlan", vlan: "" });
+          }
+        }}
       >
         <option value="l3">Layer 3 (subnets)</option>
         <option value="l2">Layer 2 (VLANs and trunks)</option>
+        <option value="layered">Layered (L2 and L3)</option>
       </select>
       <label className="generate-check" htmlFor="generate-include-down">
         <input
@@ -538,8 +547,8 @@ function NetworkOptions({ state, dispatch }: { state: WizardState; dispatch: Dis
       <label htmlFor="generate-network-group">Group by</label>
       <select
         id="generate-network-group"
-        value={state.groupBy}
-        disabled={!state.grouping}
+        value={layered ? "" : state.groupBy}
+        disabled={!state.grouping || layered}
         onChange={(event) => dispatch({ type: "groupBy", groupBy: event.target.value as WizardGroupBy })}
       >
         <option value="">None</option>
@@ -548,7 +557,7 @@ function NetworkOptions({ state, dispatch }: { state: WizardState; dispatch: Dis
         {layer3 ? null : <option value="role">Role</option>}
         {layer3 ? null : <option value="platform">Platform</option>}
       </select>
-      {layer3 ? null : (
+      {layer3 || layered ? null : (
         <label htmlFor="generate-vlan">
           VLAN filter
           <input

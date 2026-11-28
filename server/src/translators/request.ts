@@ -56,7 +56,7 @@ export async function prepareConvert(options: {
   }
   if (pathValue || view) {
     if (!pathValue) throw translatorFail(400, "path is required.");
-    if (view !== "l3" && view !== "l2") throw translatorFail(400, "view must be l3 or l2.");
+    if (view !== "l3" && view !== "l2" && view !== "layered") throw translatorFail(400, "view must be l3, l2, or layered.");
   }
 
   const converted = await convertExport(options.source, input);

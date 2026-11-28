@@ -66,7 +66,7 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/convert/librenms?path=Campus-L3.
   -d @docs/samples/translators/librenms/campus.json
 ```
 
-`view` is `l3` or `l2`. A read token that sends `path` or `view` gets **403**. A read-write token gets **201** when the diagram is created and **200** when it is updated. The upsert is the existing generate upsert. It stores the network JSON beside the diagram. It does not store a token for NetBox or LibreNMS. An unknown id is **404**.
+`view` is `l3`, `l2`, or `layered`. A read token that sends `path` or `view` gets **403**. A read-write token gets **201** when the diagram is created and **200** when it is updated. The upsert is the existing generate upsert. It stores the network JSON beside the diagram. It does not store a token for NetBox or LibreNMS. An unknown id is **404**.
 
 `path`, `view`, `input`, and `text` are reserved on a convert body that asks for an upsert. A source whose own export uses those names at the top level should be posted as `input`.
 

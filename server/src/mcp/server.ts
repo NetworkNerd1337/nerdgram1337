@@ -86,7 +86,7 @@ const generateFields = {
   path: z.string().describe(`Diagram path to create. ${PATH_RULES}`),
   data: z.string().describe("The raw CSV, JSON, CDP, LLDP, or network JSON text. Paste command output here. This is not a file path."),
   format: formatSchema,
-  view: z.enum(["l3", "l2"]).optional().describe("Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. Ignored for other formats."),
+  view: z.enum(["l3", "l2", "layered"]).optional().describe("Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. layered draws both and tags nodes and links. groupBy and vlan are not used with layered. Ignored for other formats."),
   includeDown: z.boolean().optional().describe("Draw shutdown and down interfaces. Off by default."),
   vlan: z.number().int().optional().describe("Layer 2 only. Keep links that carry this VLAN id, from 1 to 4094."),
   direction: z.string().optional().describe("Mermaid flowchart direction, such as LR or TB."),

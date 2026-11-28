@@ -263,6 +263,15 @@ describe("generate wizard flow", () => {
     render();
     expect(previewRequest(state).groupBy).toBe("platform");
     expect(previewRequest(state).view).toBe("l2");
+    setValue(document.querySelector<HTMLSelectElement>("#generate-view")!, "layered");
+    render();
+    expect(state.view).toBe("layered");
+    expect(document.querySelector("#generate-vlan")).toBeNull();
+    expect(document.querySelector<HTMLSelectElement>("#generate-network-group")?.disabled).toBe(true);
+    expect([...document.querySelector<HTMLSelectElement>("#generate-view")!.options].map((option) => option.value)).toContain("layered");
+    expect(previewRequest(state).view).toBe("layered");
+    expect(previewRequest(state).groupBy).toBeUndefined();
+    expect(previewRequest(state).vlan).toBeUndefined();
   });
 
   it("keeps create disabled when a row is invalid", () => {
