@@ -11,6 +11,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Added:** Generate from data can build a layered network diagram. It draws the Layer 2 links and the Layer 3 edges together and tags nodes and links for the layer picker (#359).
 - **Added:** The editor can trace a path between two nodes on a flowchart. A routing-table diagram uses that data. Anything else follows the links drawn in the diagram (#358).
 - **Fixed:** An L1, L2, or L3 view no longer includes a link tagged for a different layer. A link with no layer tag is still shown when both ends are in the view, and the path trace uses that same set (#363).
+- **Docs:** The roadmap marks 2.5.0 Crossstaff done. That work is on main and is not released. 2.5.5 Theodolite is the next planned line. Path tracing stays in the editor. CLI and MCP path tracing is not planned.
 
 ## 2.1.28 "Azimuth" - 2026-11-28
 
