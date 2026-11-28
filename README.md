@@ -96,6 +96,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 - **[Preview](docs/features.md#preview).** Drag the preview to pan, and use the wheel to zoom toward the pointer. **Fit** keeps a readable zoom on a very tall or wide diagram.
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab.
+- **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
 - **[Files](docs/features.md#files).** **Your space** lists Dashboard, Recent, Bookmarks, Template gallery, Diagram health, Syntax reference, Settings, and Trash, then a Folders heading and the folder tree. Drag the edge of the sidebar to widen it. **Move to…** is on every diagram and folder, next to Rename and Delete.
 - **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. Mermaid files are copied in. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.
 - **[Trash and history](docs/features.md#trash-and-history).** Delete moves a diagram or a folder into the trash. The confirm follows the theme. Compare stays on screen, and side-by-side and text mark what changed.

@@ -1,0 +1,84 @@
+import {
+  applyLayer,
+  parseChoiceId,
+  parseElementTags,
+  type LayerChoice,
+  type ShownLayer,
+} from "../../../server/src/diagramLayers.ts";
+import type { CommandContext, PaletteCommand } from "./commands";
+import type { AstFacts } from "../../../server/src/diagramLint.ts";
+import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
+
+const STORAGE = "nerdgram.layerView";
+
+export function layersPaletteCommand(input: {
+  lockMessage: string | null;
+  readOnly: boolean;
+  onToggle: () => void;
+}): PaletteCommand {
+  return {
+    id: "editor.toggleLayers",
+    title: "Toggle layers",
+    section: "Editor",
+    keywords: ["layer", "l1", "l2", "l3", "vlan", "vrf", "site"],
+    order: 126,
+    detail: input.lockMessage ?? undefined,
+    when: (ctx: CommandContext) => ctx.route === "editor",
+    run: () => {
+      if (input.readOnly || input.lockMessage) return;
+      input.onToggle();
+    },
+  };
+}
+
+export function readLayerChoice(path: string): LayerChoice {
+  try {
+    const raw = localStorage.getItem(STORAGE);
+    if (!raw) return { kind: "all" };
+    const stored = JSON.parse(raw) as unknown;
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return { kind: "all" };
+    const value = (stored as Record<string, unknown>)[path];
+    return typeof value === "string" ? parseChoiceId(value) : { kind: "all" };
+  } catch {
+    return { kind: "all" };
+  }
+}
+
+export function writeLayerChoice(path: string, choice: LayerChoice): void {
+  let stored: Record<string, string> = {};
+  try {
+    const raw = localStorage.getItem(STORAGE);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stored = parsed as Record<string, string>;
+  } catch {
+    stored = {};
+  }
+  stored[path] = choice.kind === "all" ? "all" : choice.kind === "layer" ? choice.id : choice.kind === "vlan" ? `vlan:${choice.id}` : choice.kind === "vrf" ? `vrf:${choice.name}` : `site:${choice.name}`;
+  localStorage.setItem(STORAGE, JSON.stringify(stored));
+}
+
+/** Dim everything the view hides. `null` clears the marks, which All and layers-off do. */
+export function markLayerPreview(root: ParentNode, facts: AstFacts, shown: ShownLayer | null): void {
+  clearPreviewClass(root, "is-dimmed");
+  if (!shown || facts.kind !== "flowchart") return;
+  const nodes = new Set(shown.nodes);
+  for (const node of facts.nodes) {
+    if (nodes.has(node.id)) continue;
+    previewNode(root, node.id)?.classList.add("is-dimmed");
+  }
+  const edges = new Set(shown.edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`));
+  const seen = new Map<string, number>();
+  for (const edge of facts.edges) {
+    const pair = `${edge.from}>${edge.to}`;
+    const n = seen.get(pair) ?? 0;
+    seen.set(pair, n + 1);
+    if (edges.has(`${edge.from}>${edge.to}#${n}`)) continue;
+    previewEdge(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
+    previewEdgeLabel(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
+  }
+}
+
+export function shownFor(source: string, facts: AstFacts, choice: LayerChoice): ShownLayer | null {
+  if (choice.kind === "all" || facts.kind !== "flowchart") return null;
+  return applyLayer(parseElementTags(source), facts.nodes, facts.edges, choice);
+}

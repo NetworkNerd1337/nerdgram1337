@@ -493,3 +493,21 @@ describe("GET /api/diagram-meta", () => {
     expect(revision.body.content).toContain("theme: forest");
   });
 });
+
+describe("layers front matter", () => {
+  const body = "flowchart LR\n  A[A] --> B[B]\n";
+
+  it("parses only a boolean true, sets the key, and removes it on the way back", () => {
+    expect(parseDiagram(body).layers).toBe(false);
+    expect(parseDiagram("---\nnerdgram:\n  layers: yes\n---\n" + body).layers).toBe(false);
+    expect(parseDiagram("---\nnerdgram:\n  layers: false\n---\n" + body).layers).toBe(false);
+    const on = applyDiagramPatch(body, { layers: true });
+    expect(on.ok).toBe(true);
+    if (!on.ok) return;
+    expect(on.source).toContain("layers: true");
+    expect(parseDiagram(on.source).layers).toBe(true);
+    expect(on.source.endsWith(body)).toBe(true);
+    const off = applyDiagramPatch(on.source, { layers: false });
+    expect(off).toEqual({ ok: true, source: body });
+  });
+});

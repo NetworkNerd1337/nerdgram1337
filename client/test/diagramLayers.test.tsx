@@ -1,0 +1,151 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+import { LayerControls } from "../src/components/LayerControls";
+import { layersPaletteCommand } from "../src/lib/layerPreview";
+import { applyDiagramPatch } from "../src/lib/frontMatter";
+import { markLayerPreview } from "../src/lib/layerPreview";
+import type { AstFacts } from "../../server/src/diagramLint.ts";
+
+const body = "flowchart LR\n  A[A] --> B[B]\n";
+
+function withLayers(extra: string): string {
+  const on = applyDiagramPatch(body, { layers: true });
+  if (!on.ok) throw new Error(on.error);
+  return `${on.source}${extra}`;
+}
+
+describe("layer controls", () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+    localStorage.clear();
+  });
+
+  function render(source: string, onSource: (next: string) => void = () => undefined) {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    const preview = document.createElement("div");
+    preview.className = "preview";
+    host.appendChild(preview);
+    const mount = document.createElement("div");
+    host.appendChild(mount);
+    const previewRef = { current: preview };
+    root = createRoot(mount);
+    act(() => {
+      root?.render(
+        <LayerControls source={source} path="Lab/One.mmd" readOnly={false} previewRef={previewRef} svgMark="" onSource={onSource} />,
+      );
+    });
+    return { preview };
+  }
+
+  it("hides the picker while layers are off, even when tag lines are present", () => {
+    render(`${body}%% nerdgram:tag A l2\n`);
+    expect(host?.querySelector(".layer-picker")).toBeNull();
+    expect(host?.querySelector("button")?.textContent).toBe("Layers");
+    expect(host?.querySelector("button")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows the picker when layers are on, and a choice does not change the file", () => {
+    let text = withLayers("%% nerdgram:tag A l3\n%% nerdgram:tag B l3\n");
+    render(text, (next) => {
+      text = next;
+    });
+    expect(host?.querySelector(".layer-picker")).toBeTruthy();
+    const l3 = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "L3");
+    act(() => l3?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(text).toBe(withLayers("%% nerdgram:tag A l3\n%% nerdgram:tag B l3\n"));
+    expect(l3?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("disables the toggle with the blocking views, and unlocks after Clear all layers", () => {
+    let text = withLayers("%% nerdgram:tag A l2\n%% nerdgram:tag B vlan:10\n");
+    const draw = () => {
+      act(() => root?.unmount());
+      host?.remove();
+      render(text, (next) => {
+        text = next;
+      });
+    };
+    draw();
+    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Layers");
+    expect(toggle?.getAttribute("aria-disabled")).toBe("true");
+    expect(toggle?.getAttribute("title")).toMatch(/L2/);
+    expect(toggle?.getAttribute("title")).toMatch(/VLAN/);
+    const clearAll = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Clear all layers");
+    act(() => clearAll?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const remove = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Remove");
+    act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(text).not.toContain("l2");
+    expect(text).not.toContain("vlan:");
+    draw();
+    const unlocked = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Layers");
+    expect(unlocked?.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("clears free tags without removing the other views", () => {
+    let text = withLayers("%% nerdgram:tag A l2 campus\n");
+    render(text, (next) => {
+      text = next;
+    });
+    const clearFree = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Clear free tags");
+    act(() => clearFree?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const remove = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Remove");
+    act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(text).toContain("%% nerdgram:tag A l2");
+    expect(text).not.toContain("campus");
+  });
+
+  it("does nothing from the palette while layers are locked", () => {
+    let called = false;
+    const command = layersPaletteCommand({
+      lockMessage: "Layers can't be turned off while L2 has content. Clear them first.",
+      readOnly: false,
+      onToggle: () => {
+        called = true;
+      },
+    });
+    void command.run({} as never);
+    expect(called).toBe(false);
+    expect(command.detail).toMatch(/L2/);
+  });
+});
+
+describe("layer preview classes", () => {
+  it("dims the nodes and links the view hides and leaves the source alone", () => {
+    const source = withLayers("%% nerdgram:tag A l3\n");
+    const host = document.createElement("div");
+    host.innerHTML = `
+      <g class="node" id="r-flowchart-A-0"></g>
+      <g class="node" id="r-flowchart-B-0"></g>
+      <path id="r-L_A_B_0"></path>
+    `;
+    const facts: AstFacts = {
+      kind: "flowchart",
+      nodes: [
+        { id: "A", label: "A" },
+        { id: "B", label: "B" },
+      ],
+      edges: [{ from: "A", to: "B" }],
+    };
+    markLayerPreview(host, facts, {
+      nodes: ["A"],
+      edges: [],
+    });
+    expect(host.querySelector("#r-flowchart-A-0")?.classList.contains("is-dimmed")).toBe(false);
+    expect(host.querySelector("#r-flowchart-B-0")?.classList.contains("is-dimmed")).toBe(true);
+    expect(host.querySelector("#r-L_A_B_0")?.classList.contains("is-dimmed")).toBe(true);
+    markLayerPreview(host, facts, null);
+    expect(host.querySelector(".is-dimmed")).toBeNull();
+    expect(source).toBe(withLayers("%% nerdgram:tag A l3\n"));
+  });
+});

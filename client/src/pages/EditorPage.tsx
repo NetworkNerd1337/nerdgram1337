@@ -31,6 +31,8 @@ import { anchorsFromElement, sourceLocationForElement } from "../lib/sourceJump"
 import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib/drillTrail";
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
+import { LayerControls } from "../components/LayerControls";
+import { previewNode } from "../lib/previewMarks";
 import { RenderProgress } from "../components/RenderProgress";
 import {
   RENDER_CANCELLED_MESSAGE,
@@ -709,9 +711,7 @@ export function EditorPage() {
       const svg = root?.querySelector("svg");
       if (!root || !svg || !match) return;
       root.querySelectorAll(".node.is-found").forEach((node) => node.classList.remove("is-found"));
-      const node = [...root.querySelectorAll<SVGGElement>(".node")].find((item) =>
-        item.id.includes(`flowchart-${match.id}-`),
-      );
+      const node = previewNode(root, match.id);
       if (!node) return;
       node.classList.add("is-found");
       const moved = node.getAttribute("transform")?.match(/translate\(\s*([-0-9.]+)[,\s]+([-0-9.]+)/);
@@ -1649,6 +1649,14 @@ export function EditorPage() {
               </button>
             </div>
           </div>
+          <LayerControls
+            source={code}
+            path={filePath}
+            readOnly={readOnly || !loaded}
+            previewRef={previewStageRef}
+            svgMark={svgHtml ?? ""}
+            onSource={setCode}
+          />
           <DrillTrail
             trail={trail}
             onBack={() => {
