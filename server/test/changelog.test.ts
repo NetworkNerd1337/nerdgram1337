@@ -35,20 +35,19 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 }
 
 describe("changelog notes", () => {
-  it("prints the Azimuth title and the 2.1.28 section without the heading", () => {
-    const title = notes(["--title", "v2.1.28"]);
+  it("prints the Crossstaff title and the 2.5.0 section without the heading", () => {
+    const title = notes(["--title", "v2.5.0"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.1.28 Azimuth\n");
-    const body = notes(["v2.1.28"]);
+    expect(title.stdout).toBe("v2.5.0 Crossstaff\n");
+    const body = notes(["v2.5.0"]);
     expect(body.code).toBe(0);
-    expect(body.stdout.startsWith("Patch on the Azimuth line.")).toBe(true);
-    expect(body.stdout).toContain("auto-refresh");
-    expect(body.stdout).toContain("allowed-dependencies.json");
-    expect(body.stdout).toContain("AGENTS.md");
-    expect(body.stdout).toContain(":latest");
+    expect(body.stdout.startsWith("First release on the Crossstaff line.")).toBe(true);
+    expect(body.stdout).toContain("layered views");
+    expect(body.stdout).toContain("trace a path");
+    expect(body.stdout).toContain("CLI and MCP path tracing is not planned");
     expect(body.stdout).not.toContain("New release available!");
-    expect(body.stdout).not.toContain('## 2.1.28 "Azimuth"');
-    expect(body.stdout).not.toContain("case-insensitive disk");
+    expect(body.stdout).not.toContain('## 2.5.0 "Crossstaff"');
+    expect(body.stdout).not.toContain("Patch on the Azimuth line.");
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
@@ -108,7 +107,7 @@ describe("changelog notes", () => {
     const still = notes(["--title", "v1.8.5"], '## 1.8.5 "Meridian" - 2026-12-01\n\nStill that minor.\n');
     expect(still.code).toBe(0);
     expect(still.stdout).toBe("v1.8.5 Meridian\n");
-    const unmapped = notes(["--title", "v2.2.0"], "## 2.2.0 - 2026-12-01\n\nNext line.\n");
+    const unmapped = notes(["--title", "v2.6.0"], "## 2.6.0 - 2026-12-01\n\nNext line.\n");
     expect(unmapped.code).toBe(2);
     expect(unmapped.stderr).toMatch(/no entry/);
     const wrong = notes(["--title", "v1.0.5"], '## 1.0.5 "Wrong" - 2026-11-13\n\nBody.\n');

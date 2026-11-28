@@ -23,8 +23,8 @@ Guides for installing NerdGram1337, using it, and working on it.
 - [Questions and ideas](https://github.com/NetworkNerd1337/NerdGram1337/discussions). Discussions is where questions and ideas go. Issues stay bugs and features.
 - [Data and backups](data-and-backups.md). By default, diagrams live in `diagrams/` inside the project.
 - [Upgrading](upgrading.md). Stop the app before you replace it.
-- [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.1 line is supported until the next minor or major release. Only the newest patch is published. The previous release stays published for 30 days after it is deprecated, then it is removed. Pinning an older version is not supported long term. A pull request adds to Unreleased and does not bump the version.
-- [Roadmap](roadmap.md). Planned work from 2.5.5 Theodolite through 3.0.0 Horizon. 2.5.0 Crossstaff is done and is not released yet. 2.5.5 names the next work. Later milestones are not planned yet. Future ideas at the end are not committed.
+- [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.5 line is supported until the next minor or major release. Only the newest patch is published. The previous release stays published for 30 days after it is deprecated, then it is removed. Pinning an older version is not supported long term. A pull request adds to Unreleased and does not bump the version.
+- [Roadmap](roadmap.md). Planned work from 2.5.5 Theodolite through 3.0.0 Horizon. 2.5.0 Crossstaff is released. 2.5.5 names the next work. Later milestones are not planned yet. Future ideas at the end are not committed.
 - [Troubleshooting](troubleshooting.md). If the API port is taken, the server exits and prints the listen error.
 - [Developing](developing.md). The project folders, the npm scripts, and what CI runs.
 
