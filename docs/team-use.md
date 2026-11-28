@@ -21,7 +21,7 @@ NerdGram has no accounts and no roles. Two or three engineers can still share di
 
 One NerdGram process listens on the LAN. Set Host to that machine's address, or to `0.0.0.0` or `::`, and open a browser at that address. [Configuration](configuration.md#configuration) has the bind, the Host allow-list, and the restart note. Everyone shares that one process. The editor lock is the lock that was already there: a second browser on the same server is "another window on this computer". The save still checks the file hash, so a diagram that changed on disk opens the usual conflict.
 
-What this protects: a live lock inside that one process, and the save-conflict check.
+What this protects: a live lock inside that one process, and the save-conflict check. A browser that turns on [dashboard auto-refresh](features.md#dashboard-refresh) sees a diagram opened or changed from another browser on that same server without reloading the page.
 
 What this does not do: it does not keep working when that computer is off, and it is not a copy on each laptop.
 
@@ -39,7 +39,7 @@ The hash check is unchanged. A save that lost a race still reports that the file
 
 Docker installs that share this folder should run the same image tag. [Pin a version](upgrading.md#pin-a-version) shows `:vX.Y.Z`. `:latest` moves only after `docker pull` or `docker compose pull`.
 
-What this protects: a live "open on another instance" lock across installs that share the folder, and the existing save-conflict check.
+What this protects: a live "open on another instance" lock across installs that share the folder, and the existing save-conflict check. [Dashboard auto-refresh](features.md#dashboard-refresh) shows a diagram another install added, renamed, moved, or trashed, without reloading the page.
 
 What this does not do: it does not merge two edits. The share has to report new and removed files promptly. Use a share that does not heavily cache file metadata. A stale cache can hide a lock that was just written, or keep showing a lock that was released. A folder that syncs after the fact is not this setup. See [Synced folders](#synced-folders).
 
