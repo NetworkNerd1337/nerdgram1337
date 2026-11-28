@@ -7,7 +7,7 @@ import {
 } from "../../../server/src/diagramLayers.ts";
 import type { CommandContext, PaletteCommand } from "./commands";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
-import { clearPreviewClass, previewEdge, previewNode } from "./previewMarks";
+import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 
 const STORAGE = "nerdgram.layerView";
 
@@ -73,9 +73,8 @@ export function markLayerPreview(root: ParentNode, facts: AstFacts, shown: Shown
     const n = seen.get(pair) ?? 0;
     seen.set(pair, n + 1);
     if (edges.has(`${edge.from}>${edge.to}#${n}`)) continue;
-    const mark = previewEdge(root, edge.from, edge.to, n);
-    mark?.classList.add("is-dimmed");
-    if (mark?.parentElement && mark.parentElement !== root) mark.parentElement.classList.add("is-dimmed");
+    previewEdge(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
+    previewEdgeLabel(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
   }
 }
 

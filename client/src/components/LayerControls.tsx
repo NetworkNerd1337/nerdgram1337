@@ -140,6 +140,11 @@ export function LayerControls({
               <button type="button" className="btn btn-ghost" disabled={!clearKind} onClick={() => askClear(path, source, clearKind, setPending)}>
                 Clear view
               </button>
+              {catalog.free ? (
+                <button type="button" className="btn btn-ghost" onClick={() => askClear(path, source, "free", setPending)}>
+                  Clear free tags
+                </button>
+              ) : null}
               <button type="button" className="btn btn-ghost" onClick={() => askClear(path, source, "all", setPending)}>
                 Clear all layers
               </button>

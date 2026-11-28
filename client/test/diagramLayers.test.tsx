@@ -92,6 +92,19 @@ describe("layer controls", () => {
     expect(unlocked?.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("clears free tags without removing the other views", () => {
+    let text = withLayers("%% nerdgram:tag A l2 campus\n");
+    render(text, (next) => {
+      text = next;
+    });
+    const clearFree = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Clear free tags");
+    act(() => clearFree?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const remove = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Remove");
+    act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(text).toContain("%% nerdgram:tag A l2");
+    expect(text).not.toContain("campus");
+  });
+
   it("does nothing from the palette while layers are locked", () => {
     let called = false;
     const command = layersPaletteCommand({

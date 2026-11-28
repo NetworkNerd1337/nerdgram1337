@@ -2006,7 +2006,7 @@ body.is-col-resizing * {
 }
 
 .node.is-dimmed,
-g.is-dimmed,
+g.edgeLabel.is-dimmed,
 path.is-dimmed {
   opacity: 0.22;
 }
