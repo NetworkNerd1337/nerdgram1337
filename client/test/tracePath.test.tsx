@@ -118,7 +118,7 @@ describe("trace path", () => {
   });
 
   it("highlights the link path and clears it without changing the file", async () => {
-    const source = "flowchart LR\n  A[A]\n  B[B]\n  A --> B\n";
+    const source = "flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n";
     render(source, [{ from: "A", to: "B" }]);
     clickText("Trace path");
     await pick("From", "A");
@@ -128,9 +128,11 @@ describe("trace path", () => {
     });
     expect(host?.querySelector("#r-flowchart-A-0")?.classList.contains("is-traced")).toBe(true);
     expect(host?.querySelector("#r-L_A_B_0")?.classList.contains("is-traced")).toBe(true);
+    expect(host?.querySelector(".trace-result")?.textContent).toContain("Access (A)");
+    expect(host?.querySelector(".trace-result")?.textContent).toContain("Border (B)");
     clickText("Clear");
     expect(host?.querySelector(".is-traced")).toBeNull();
     expect(host?.querySelector(".is-untraced")).toBeNull();
-    expect(source).toBe("flowchart LR\n  A[A]\n  B[B]\n  A --> B\n");
+    expect(source).toBe("flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n");
   });
 });

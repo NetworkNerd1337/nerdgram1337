@@ -18,7 +18,7 @@ export type TraceHop = {
   note?: string;
 };
 
-export type TraceStatus = "delivered" | "no-route" | "loop" | "hop-limit";
+export type TraceStatus = "delivered" | "no-route" | "loop" | "hop-limit" | "unknown-next-hop";
 
 export type RouteTrace = {
   mode: "route";
@@ -70,6 +70,7 @@ export function traceRoute(
   for (const address of addresses) {
     const traced = walkAddress(tables, start, address, labelOf(to), hopLimit);
     if (traced.status === "delivered") return traced;
+    // An unknown next hop is not delivery. A later local address may still be.
     if (!fallback) fallback = traced;
   }
   return fallback;
@@ -296,10 +297,10 @@ function step(tables: RouteTables, branch: { device: RouteTableDevice | null; ho
   const unknown = tables.unknown.find((item) => item.ip === option.nextHop);
   if (unknown) {
     hops.push({ nodeId: unknown.id, label: unknown.label });
-    return { device: null, hops, seen: branch.seen, status: "delivered" };
+    return { device: null, hops, seen: branch.seen, status: "unknown-next-hop" };
   }
   hops.push({ nodeId: "", label: option.nextHop, note: "No link is drawn for this hop." });
-  return { device: null, hops, seen: branch.seen, status: "delivered" };
+  return { device: null, hops, seen: branch.seen, status: "unknown-next-hop" };
 }
 
 function moveTo(
@@ -320,9 +321,14 @@ function moveTo(
 
 function routeMessage(status: TraceStatus, address: string, destLabel: string, hops: TraceHop[], hopLimit: number): string {
   if (status === "delivered") return `Delivered to ${destLabel} using ${address}.`;
+  if (status === "unknown-next-hop") return `Stopped at ${hops.at(-1)?.label || optionLabel(hops) || address}.`;
   if (status === "loop") return `The route loops at ${hops.at(-1)?.label ?? destLabel}.`;
   if (status === "hop-limit") return `The route stopped after ${hopLimit} hops.`;
   return `No route to ${address} from ${hops[0]?.label ?? "the source"}.`;
+}
+
+function optionLabel(hops: TraceHop[]): string {
+  return hops.at(-1)?.nextHop ?? "";
 }
 
 function prefixLength(prefix: string): number | null {

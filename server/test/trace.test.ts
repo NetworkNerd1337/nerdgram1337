@@ -43,11 +43,34 @@ describe("routing walk", () => {
     expect(traced?.hops.map((hop) => hop.label)).toEqual(["core-rtr", "dist-sw"]);
   });
 
-  it("follows dist-sw's default route to the unknown next hop", () => {
+  it("follows dist-sw's default route and stops at the unknown next hop", () => {
     const traced = traceRoute(tables(ios), idOf(ios, "dist-sw"), idOf(ios, "access-sw"));
-    expect(traced?.status).toBe("delivered");
+    expect(traced?.status).toBe("unknown-next-hop");
+    expect(traced?.message).toBe("Stopped at unknown next hop 192.0.2.1.");
     expect(traced?.hops.map((hop) => hop.label)).toEqual(["dist-sw", "core-rtr", "unknown next hop 192.0.2.1"]);
     expect(traced?.hops[0]?.prefix).toBe("0.0.0.0/0");
+  });
+
+  it("keeps trying a device's later addresses when an earlier one ends at an unknown next hop", () => {
+    const text = `src#show ip route
+L        10.0.0.1/32 is directly connected, Loopback0
+O        10.9.9.9/32 [110/1] via 192.0.2.9, 00:00:01, GigabitEthernet0/0
+C        10.1.0.0/30 is directly connected, GigabitEthernet0/1
+L        10.1.0.1/32 is directly connected, GigabitEthernet0/1
+dst#show ip route
+L        10.9.9.9/32 is directly connected, Loopback0
+C        10.1.0.0/30 is directly connected, GigabitEthernet0/1
+L        10.1.0.2/32 is directly connected, GigabitEthernet0/1
+`;
+    const parsed = parseRouteTables(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const from = parsed.tables.devices.find((device) => device.name === "src")?.id ?? "";
+    const to = parsed.tables.devices.find((device) => device.name === "dst")?.id ?? "";
+    const traced = traceRoute(parsed.tables, from, to);
+    expect(traced?.status).toBe("delivered");
+    expect(traced?.address).toBe("10.1.0.2");
+    expect(traced?.message).toMatch(/Delivered to dst using 10\.1\.0\.2/);
   });
 
   it("stops access-sw to core-rtr with no route and does not invent a link path", () => {

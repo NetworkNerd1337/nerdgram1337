@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { readDataSource } from "../../../server/src/diagramData.ts";
 import { parseRouteTables, type RouteTables } from "../../../server/src/routing/ipRoute.ts";
-import { traceLinks, traceRoute, type LinkTrace, type RouteTrace } from "../../../server/src/routing/trace.ts";
+import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { api } from "../api";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { readAstFacts } from "../lib/mermaidFacts";
@@ -112,7 +112,7 @@ export function TracePathPanel({
                 <ol>
                   {listed.map((hop, index) => (
                     <li key={`${hop.nodeId}-${index}`}>
-                      {hop.label}
+                      {hopTitle(hop, active.result.mode, nodes)}
                       {hop.prefix ? ` — ${hop.prefix}` : ""}
                       {hop.protocol ? ` ${hop.protocol}` : ""}
                       {hop.nextHop ? ` via ${hop.nextHop}` : ""}
@@ -129,6 +129,13 @@ export function TracePathPanel({
       ) : null}
     </div>
   );
+}
+
+function hopTitle(hop: TraceHop, mode: TraceResult["mode"], nodes: readonly NodeMatch[]): string {
+  if (mode !== "link") return hop.label;
+  const match = nodes.find((node) => node.id === hop.nodeId);
+  const label = match?.label?.trim() || hop.label;
+  return `${label} (${hop.nodeId})`;
 }
 
 function NodePick({

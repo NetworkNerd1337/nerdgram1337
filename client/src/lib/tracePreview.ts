@@ -5,15 +5,37 @@ export function mermaidEdgeIndex(order: number): number {
   return order <= 0 ? 0 : order + 1;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Mermaid node ids look like `<render>-flowchart-<id>-<n>`. `sw` must not match `sw-1`. */
 export function previewNode(root: ParentNode, id: string): Element | null {
-  return [...root.querySelectorAll(".node")].find((node) => node.id.includes(`flowchart-${id}-`)) ?? null;
+  const pattern = new RegExp(`(?:^|-)${escapeRegExp(`flowchart-${id}-`)}\\d+$`);
+  return [...root.querySelectorAll(".node")].find((node) => pattern.test(node.id)) ?? null;
+}
+
+export function edgeIdNeedle(from: string, to: string, n: number): string {
+  return `L_${from}_${to}_${mermaidEdgeIndex(n)}`;
 }
 
 export function previewEdge(root: ParentNode, from: string, to: string, n: number): Element | null {
-  const needle = `L_${from}_${to}_${mermaidEdgeIndex(n)}`;
+  const needle = edgeIdNeedle(from, to, n);
   return (
-    [...root.querySelectorAll("[id]")].find((element) => element.id === needle || element.id.endsWith(`-${needle}`)) ??
+    [...root.querySelectorAll("path[id]")].find((element) => element.id === needle || element.id.endsWith(`-${needle}`)) ??
     null
+  );
+}
+
+/** The label group for one edge. Mermaid puts `data-id` on the inner `g.label`. */
+export function previewEdgeLabel(root: ParentNode, from: string, to: string, n: number): Element | null {
+  const needle = edgeIdNeedle(from, to, n);
+  return (
+    [...root.querySelectorAll("g.edgeLabel")].find((label) => {
+      const marked = label.querySelector("[data-id]");
+      const dataId = marked?.getAttribute("data-id") ?? label.getAttribute("data-id") ?? "";
+      return dataId === needle || dataId.endsWith(`-${needle}`);
+    }) ?? null
   );
 }
 
@@ -42,12 +64,10 @@ export function markTrace(
     const pair = `${edge.from}>${edge.to}`;
     const n = seen.get(pair) ?? 0;
     seen.set(pair, n + 1);
-    const mark = previewEdge(root, edge.from, edge.to, n);
     const onPath = tracedEdges.has(`${edge.from}>${edge.to}#${n}`);
-    mark?.classList.add(onPath ? "is-traced" : "is-untraced");
-    if (mark?.parentElement && mark.parentElement !== root) {
-      mark.parentElement.classList.add(onPath ? "is-traced" : "is-untraced");
-    }
+    const name = onPath ? "is-traced" : "is-untraced";
+    previewEdge(root, edge.from, edge.to, n)?.classList.add(name);
+    previewEdgeLabel(root, edge.from, edge.to, n)?.classList.add(name);
   }
 }
 

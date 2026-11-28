@@ -5769,7 +5769,7 @@ button.breadcrumb-current {
 }
 
 .node.is-untraced,
-g.is-untraced,
+g.edgeLabel.is-untraced,
 path.is-untraced {
   opacity: 0.22;
 }
@@ -5781,5 +5781,9 @@ path.is-untraced {
 path.is-traced {
   stroke: var(--accent);
   stroke-width: 3px;
+}
+
+g.edgeLabel.is-traced {
+  opacity: 1;
 }
 
