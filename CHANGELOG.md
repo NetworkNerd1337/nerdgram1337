@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** The dashboard auto-refresh control shows a refresh icon and the words Auto-refresh inside its pill. On a narrow window only the icon stays (#355).
 
 ## 2.1.28 "Azimuth" - 2026-11-28
 

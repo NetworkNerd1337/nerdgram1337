@@ -52,7 +52,7 @@ From the dashboard, you cannot rename, move, or trash a diagram, or a folder tha
 
 ## Dashboard refresh
 
-**Auto-refresh** sits on the dashboard toolbar: **Off**, **30 s**, **60 s**, or **5 min**. Off is the default. The choice stays in this browser and is not written to the data folder. The timer runs only while the dashboard is open. The editor, Present, and the other pages do not start it.
+**Auto-refresh** sits in its toolbar pill, with a refresh icon and the words Auto-refresh to the left of **Off**, **30 s**, **60 s**, and **5 min**. Off is the default. The choice stays in this browser and is not written to the data folder. The timer runs only while the dashboard is open. The editor, Present, and the other pages do not start it.
 
 A tick re-reads the folder list in place. The open folder, the search text, the tag filter, grid or list, the scroll position, and keyboard focus stay. A diagram that is gone leaves the recent list. A thumbnail is fetched again only when that file's modified time changed. The control's tooltip says when the list last refreshed, such as **Updated 12 s ago**.
 
