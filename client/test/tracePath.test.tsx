@@ -33,6 +33,7 @@ describe("trace path", () => {
   afterEach(() => {
     act(() => root?.unmount());
     host?.remove();
+    localStorage.clear();
   });
 
   function render(source: string, edges: { from: string; to: string }[], routeText?: string) {
@@ -134,5 +135,42 @@ describe("trace path", () => {
     expect(host?.querySelector(".is-traced")).toBeNull();
     expect(host?.querySelector(".is-untraced")).toBeNull();
     expect(source).toBe("flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n");
+  });
+
+  it("follows only the links the chosen layer view shows", async () => {
+    const source = `---
+nerdgram:
+  layers: true
+---
+flowchart LR
+  A[A]
+  B[B]
+  C[C]
+  A --> C
+  A --> B
+  B --> C
+%% nerdgram:tag A l2
+%% nerdgram:tag B l2
+%% nerdgram:tag A>B#0 l2
+%% nerdgram:tag B>C#0 l2
+`;
+    localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "l2" }));
+    const edges = [
+      { from: "A", to: "C" },
+      { from: "A", to: "B" },
+      { from: "B", to: "C" },
+    ];
+    render(source, edges);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "C");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const text = host?.querySelector(".trace-result")?.textContent ?? "";
+    expect(text).toMatch(/Drawn from the links/);
+    expect(text).toContain("B (B)");
+    expect(text.indexOf("B (B)")).toBeGreaterThan(text.indexOf("A (A)"));
+    expect(text.indexOf("C (C)")).toBeGreaterThan(text.indexOf("B (B)"));
   });
 });

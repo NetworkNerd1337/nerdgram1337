@@ -1,48 +1,36 @@
-import type { TraceHop } from "../../../server/src/routing/trace.ts";
-
-/** Mermaid numbers the second parallel edge `2`, then `3`. Tag and path order stay 0-based. */
-export function mermaidEdgeIndex(order: number): number {
-  return order <= 0 ? 0 : order + 1;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Mermaid node ids look like `<render>-flowchart-<id>-<n>`. `sw` must not match `sw-1`. */
-export function previewNode(root: ParentNode, id: string): Element | null {
-  const pattern = new RegExp(`(?:^|-)${escapeRegExp(`flowchart-${id}-`)}\\d+$`);
-  return [...root.querySelectorAll(".node")].find((node) => pattern.test(node.id)) ?? null;
-}
-
-export function edgeIdNeedle(from: string, to: string, n: number): string {
-  return `L_${from}_${to}_${mermaidEdgeIndex(n)}`;
-}
-
-export function previewEdge(root: ParentNode, from: string, to: string, n: number): Element | null {
-  const needle = edgeIdNeedle(from, to, n);
-  return (
-    [...root.querySelectorAll("path[id]")].find((element) => element.id === needle || element.id.endsWith(`-${needle}`)) ??
-    null
-  );
-}
-
-/** The label group for one edge. Mermaid puts `data-id` on the inner `g.label`. */
-export function previewEdgeLabel(root: ParentNode, from: string, to: string, n: number): Element | null {
-  const needle = edgeIdNeedle(from, to, n);
-  return (
-    [...root.querySelectorAll("g.edgeLabel")].find((label) => {
-      const marked = label.querySelector("[data-id]");
-      const dataId = marked?.getAttribute("data-id") ?? label.getAttribute("data-id") ?? "";
-      return dataId === needle || dataId.endsWith(`-${needle}`);
-    }) ?? null
-  );
-}
+import type { AstFacts } from "../../../server/src/diagramLint.ts";
+import { edgeKey, type TraceHop } from "../../../server/src/routing/trace.ts";
+import { parseDiagram } from "./frontMatter";
+import { readLayerChoice, shownFor } from "./layerPreview";
+import { flowchartNodes } from "./nodeFind";
+import { previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 
 export function clearTraceClasses(root: ParentNode): void {
   root.querySelectorAll(".is-traced, .is-untraced").forEach((element) => {
     element.classList.remove("is-traced", "is-untraced");
   });
+}
+
+/**
+ * Links the current layer view still shows. Null when layers are off or the
+ * choice is All, so the link walk uses every drawn link.
+ */
+export function shownTraceLinks(
+  source: string,
+  path: string,
+  edges: readonly { from: string; to: string }[],
+): Set<string> | null {
+  if (parseDiagram(source).layers !== true) return null;
+  const choice = readLayerChoice(path);
+  if (choice.kind === "all") return null;
+  const facts: AstFacts = {
+    kind: "flowchart",
+    nodes: flowchartNodes(source).map((node) => ({ id: node.id, label: node.label })),
+    edges: [...edges],
+  };
+  const shown = shownFor(source, facts, choice);
+  if (!shown) return null;
+  return new Set(shown.edges.map((edge) => edgeKey(edge.from, edge.to, edge.n)));
 }
 
 /** Highlight the traced nodes and links. Null clears both classes. */

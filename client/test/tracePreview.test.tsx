@@ -3,7 +3,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMermaid } from "../src/lib/mermaidRender";
-import { markTrace, previewNode } from "../src/lib/tracePreview";
+import { previewNode } from "../src/lib/previewMarks";
+import { markTrace } from "../src/lib/tracePreview";
 
 const source = `flowchart LR
   sw[Switch]

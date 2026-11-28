@@ -7,7 +7,7 @@ import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
 import { flowchartNodes, type NodeMatch } from "../lib/nodeFind";
-import { hopsWithNotes, markTrace } from "../lib/tracePreview";
+import { hopsWithNotes, markTrace, shownTraceLinks } from "../lib/tracePreview";
 
 type TraceResult = RouteTrace | LinkTrace;
 
@@ -78,7 +78,7 @@ export function TracePathPanel({
     const diagram = edges ?? (await diagramEdges(source));
     const tables = await routingTables(source, path, routeText);
     const routed = tables ? traceRoute(tables, fromId, toId) : null;
-    const result = routed ?? traceLinks(diagram, fromId, toId, null);
+    const result = routed ?? traceLinks(diagram, fromId, toId, shownTraceLinks(source, path, diagram));
     setHeld({ path, result, edges: diagram });
   };
 
