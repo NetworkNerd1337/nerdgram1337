@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AboutSummary, versionStatusWord } from "../src/components/UpdateHost";
+import { AboutSummary, installStatusLine, versionStatusWord } from "../src/components/UpdateHost";
+import { releaseNoticeVersion } from "../src/components/ReleaseNotice";
 import { SupportLink } from "../src/components/SupportLink";
 import { mermaidEngineLabel, mermaidEngineReleaseUrl } from "../src/lib/mermaidVersion";
 import { KOFI_URL } from "../src/lib/support";
@@ -286,5 +287,51 @@ describe("About dialog content", () => {
     );
     expect(html).toContain("upgrade available");
     expect(html).toContain('class="about-version-status is-upgrade"');
+  });
+
+  it("uses upgrade available, latest, or nothing for the badge and the sidebar card", () => {
+    const release256 = {
+      tag: "v2.5.6",
+      version: "2.5.6",
+      codename: "Theodolite",
+      name: "v2.5.6 Theodolite",
+      body: "",
+      htmlUrl: "https://github.com/NetworkNerd1337/NerdGram1337/releases/tag/v2.5.6",
+      publishedAt: null,
+      prerelease: false,
+    };
+    const available = status({
+      currentVersion: "2.5.5",
+      codename: "Theodolite",
+      phase: "available",
+      matchesLatest: false,
+      updateAvailable: true,
+      latest: release256,
+    });
+    const current = status({
+      currentVersion: "2.5.6",
+      codename: "Theodolite",
+      phase: "current",
+      matchesLatest: true,
+      updateAvailable: false,
+      latest: release256,
+    });
+    const ahead = status({
+      currentVersion: "2.5.6",
+      codename: "Theodolite",
+      phase: "ahead",
+      matchesLatest: false,
+      updateAvailable: false,
+      latest: { ...release256, tag: "v2.1.28", version: "2.1.28", codename: "Azimuth", name: "v2.1.28 Azimuth" },
+    });
+    expect(versionStatusWord(available)).toBe("upgrade available");
+    expect(versionStatusWord(current)).toBe("latest");
+    expect(versionStatusWord(ahead)).toBeNull();
+    expect(releaseNoticeVersion(available)).toBe("v2.5.6");
+    expect(releaseNoticeVersion(ahead)).toBeNull();
+    expect(releaseNoticeVersion(current)).toBeNull();
+    expect(installStatusLine(available)).toBe(
+      "This install is running v2.5.5 Theodolite. The latest release is v2.5.6 Theodolite.",
+    );
   });
 });

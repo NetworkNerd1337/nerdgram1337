@@ -21,11 +21,12 @@ import {
   saveUpdateSettings,
   setUpdateClock,
   setUpdateFetch,
+  setUpdateVersion,
   skipCurrentRelease,
   startUpdateChecker,
   stopUpdateChecker,
 } from "../src/updates/service.js";
-import { updatesPath } from "../src/updates/state.js";
+import { loadUpdateFile, updatesPath } from "../src/updates/state.js";
 import { readGitHead } from "../src/updates/versionInfo.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -262,6 +263,7 @@ describe("update check API", () => {
   });
 
   it("recovers an empty, invalid, or unreadable updates.json", async () => {
+    useEnv("NERDGRAM_UPDATE_CHECK", "false");
     const cases: { contents: string; mode: number; reason: string }[] = [
       { contents: "", mode: 0o644, reason: "empty" },
       { contents: "{", mode: 0o644, reason: "invalid JSON" },
@@ -703,6 +705,188 @@ describe("update check API", () => {
     );
     const status = await manualCheck();
     expect(status.latest?.htmlUrl).toBe("https://github.com/NetworkNerd1337/NerdGram1337/releases/tag/v1.2.0");
+  });
+
+  async function writeCache(
+    tag: string,
+    options: { clock: number; ageMs: number; checkedByVersion?: string | null; etag?: string; automatic?: boolean },
+  ) {
+    const version = tag.replace(/^v/, "");
+    const file = updatesPath();
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        automatic: options.automatic !== false,
+        includePrerelease: false,
+        skipped: [],
+        laterVersion: null,
+        laterCheckedAt: null,
+        manualError: null,
+        cache: {
+          url: LATEST,
+          etag: options.etag ?? '"rel"',
+          fetchedAt: new Date(options.clock - options.ageMs).toISOString(),
+          notFound: false,
+          checkedByVersion: options.checkedByVersion === undefined ? version : options.checkedByVersion,
+          release: {
+            tag,
+            version,
+            name: version,
+            body: "Notes",
+            htmlUrl: `https://github.com/NetworkNerd1337/NerdGram1337/releases/tag/${tag}`,
+            publishedAt: "2026-11-01T00:00:00Z",
+            prerelease: false,
+          },
+        },
+      }),
+    );
+  }
+
+  it("refetches a cache that names an older release than this install", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 2 * 60 * 60 * 1000, checkedByVersion: null });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    expect(status.phase).not.toBe("ahead");
+    expect(status.phase === "current" || status.phase === "available").toBe(true);
+    expect(status.latest?.version).toBe("2.5.6");
+  });
+
+  it("refetches when the cache was written by another version", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.5.6", { clock, ageMs: 60 * 1000, checkedByVersion: "2.5.5" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    expect(status.phase).toBe("current");
+    expect(status.latest?.tag).toBe("v2.5.6");
+  });
+
+  it("keeps a fresh cache that this version already checked", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.5.6", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.5.6" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.7")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).toBe("current");
+    expect(status.latest?.version).toBe("2.5.6");
+  });
+
+  it("serves a newer cached release without asking again", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.5.7", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.5.6" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v9.9.9")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).toBe("available");
+    expect(status.updateAvailable).toBe(true);
+    expect(status.latest?.tag).toBe("v2.5.7");
+  });
+
+  it("does not reuse a stale release when GitHub answers 304", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 2 * 60 * 60 * 1000, checkedByVersion: "2.1.28" });
+    let attempts = 0;
+    const calls = mockFetch((_url, _init, headers) => {
+      attempts += 1;
+      if (headers.get("if-none-match") || attempts === 1) return jsonResponse(304, null);
+      return jsonResponse(200, releaseBody("v2.5.6"));
+    });
+    const status = await runAutomaticCheck();
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls.at(-1)?.etag).toBeNull();
+    expect(status.phase).not.toBe("ahead");
+    expect(status.latest?.version).toBe("2.5.6");
+    expect(status.latest?.tag).not.toBe("v2.1.28");
+  });
+
+  it("sends the saved ETag when a same-version cache is older than 12 hours", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.5.6", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "2.5.6", etag: '"rel"' });
+    const calls = mockFetch(() => jsonResponse(304, null));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.etag).toBe('"rel"');
+    expect(status.phase).toBe("current");
+    expect(status.latest?.version).toBe("2.5.6");
+  });
+
+  it("does not call a pre-upgrade cache ahead when automatic checks are off", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 60 * 1000, checkedByVersion: "2.5.5", automatic: false });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).toBe("unknown");
+    expect(status.phase).not.toBe("ahead");
+    expect(status.latest).toBeNull();
+    expect(status.updateAvailable).toBe(false);
+  });
+
+  it("keeps a prerelease version on the cache so the next hour does not ask again", async () => {
+    setUpdateVersion("2.6.0-rc.1");
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.6.0-rc.1", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.6.0-rc.1" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.6.0-rc.1")));
+    const loaded = await loadUpdateFile();
+    expect(loaded.cache?.checkedByVersion).toBe("2.6.0-rc.1");
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).not.toBe("ahead");
+    expect(status.latest?.tag).not.toBe("v2.1.28");
+  });
+
+  it("asks again within an hour after the cached answer is 12 hours old", async () => {
+    let clock = Date.parse("2026-11-01T00:00:00Z");
+    setUpdateClock(() => clock);
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    clock += 12 * 60 * 60 * 1000 - 60 * 1000;
+    await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    clock += 60 * 60 * 1000;
+    await runAutomaticCheck();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("replaces a stale v2.1.28 cache on 2.5.5 with the published v2.5.6", async () => {
+    setUpdateVersion("2.5.5");
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 2 * 60 * 60 * 1000, checkedByVersion: "2.1.28" });
+    mockFetch(() => jsonResponse(200, releaseBody("v2.5.6", "Notes", { name: 'v2.5.6 "Theodolite"' })));
+    const status = await runAutomaticCheck();
+    expect(status.currentVersion).toBe("2.5.5");
+    expect(status.phase).toBe("available");
+    expect(status.updateAvailable).toBe(true);
+    expect(status.latest?.tag).toBe("v2.5.6");
+  });
+
+  it("GET /api/updates only reads the cache", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "2.1.28" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    const first = await request(app()).get("/api/updates").set("Host", HOST);
+    expect(first.status).toBe(200);
+    expect(first.body.phase).toBe("unknown");
+    expect(first.body.latest).toBeNull();
+    expect(calls).toHaveLength(0);
+    const checked = await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    expect(checked.phase).toBe("current");
+    expect(checked.latest?.tag).toBe("v2.5.6");
   });
 });
 
