@@ -1,3 +1,6 @@
+import { useEffect, useRef } from "react";
+import { useCloseOnEscape } from "./useCloseOnEscape";
+
 type AffectedLinksDialogProps = {
   title: string;
   intro: string;
@@ -18,6 +21,14 @@ export function AffectedLinksDialog({
   onClose,
   onConfirm,
 }: AffectedLinksDialogProps) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useCloseOnEscape(() => {
+    if (!busy) onClose();
+  });
+  useEffect(() => {
+    confirmRef.current?.focus();
+  }, []);
+
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
@@ -44,7 +55,7 @@ export function AffectedLinksDialog({
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button ref={confirmRef} type="submit" className="btn btn-primary" disabled={busy}>
             {confirmLabel}
           </button>
         </div>

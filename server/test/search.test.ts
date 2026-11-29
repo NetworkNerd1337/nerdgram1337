@@ -318,6 +318,38 @@ describe("diagram search", () => {
     }
   });
 
+  it("returns the same tag and diagram-text matches for the dashboard and the link picker", async () => {
+    const tagged = `---
+title: Core
+nerdgram:
+  tags:
+    - lab-core
+---
+flowchart LR
+  Core[Core]
+`;
+    const body = `flowchart LR
+  Access[access-switch-42]
+`;
+    await writeNew("Sites/Core.mmd", tagged);
+    await writeNew("Sites/Access.mmd", body);
+
+    const dashboardTag = await search("lab-core");
+    const pickerTag = await search("lab-core");
+    expect(pickerTag.body).toEqual(dashboardTag.body);
+    expect(hitPaths(dashboardTag.body)).toEqual(["Sites/Core.mmd"]);
+    expect(dashboardTag.body.hits[0].field).toBe("tag");
+
+    const dashboardText = await search("access-switch-42");
+    const pickerText = await search("access-switch-42");
+    expect(pickerText.body).toEqual(dashboardText.body);
+    expect(hitPaths(dashboardText.body)).toEqual(["Sites/Access.mmd"]);
+    expect(dashboardText.body.hits[0].field).toBe("text");
+
+    const namesOnly = await search("lab-core", { names: "1" });
+    expect(hitPaths(namesOnly.body)).toEqual([]);
+  });
+
   it("searches a warm index of many diagrams quickly", async () => {
     await Promise.all(
       Array.from({ length: 400 }, (_, index) =>

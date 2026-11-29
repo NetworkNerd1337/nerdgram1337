@@ -1106,7 +1106,7 @@ export function EditorPage() {
   }, [loaded, heading, trail, navigate, location.pathname, location.search]);
 
   useEffect(() => {
-    if (!infoOpen || !filePath) return;
+    if ((!infoOpen && !linksOpen) || !filePath) return;
     let cancelled = false;
     void api.diagramLinks(filePath).then(
       (result) => {
@@ -1119,7 +1119,7 @@ export function EditorPage() {
     return () => {
       cancelled = true;
     };
-  }, [infoOpen, filePath, savedCode]);
+  }, [infoOpen, linksOpen, filePath, savedCode]);
 
   const openDiagram = (path: string, title?: string) => {
     if (!path || path === filePath) return;

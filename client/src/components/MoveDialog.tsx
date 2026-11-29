@@ -45,7 +45,11 @@ export function MoveDialog({
   const [pending, setPending] = useState<null | { kind: "move" } | { kind: "rename"; to: string }>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const taken = useMemo(() => collectPaths(tree), [tree]);
-  useCloseOnEscape(onClose);
+  const confirmingLinks = linkFiles != null;
+  useCloseOnEscape(() => {
+    if (confirmingLinks) return;
+    onClose();
+  });
   useEffect(() => {
     const root = pickerRef.current;
     if (!root) return;
@@ -128,12 +132,11 @@ export function MoveDialog({
     }
   };
 
-  return (
-    <>
-    {linkFiles ? (
+  if (linkFiles) {
+    return (
       <AffectedLinksDialog
         title="Update diagram links?"
-        intro="These diagrams have click links that point here. Moving updates those links."
+        intro="These diagrams in this library have click links that point here. Moving updates those links. A diagram that is open in an editor is left unchanged and named afterward."
         files={linkFiles}
         confirmLabel="Move and update links"
         busy={busy}
@@ -144,7 +147,10 @@ export function MoveDialog({
         }}
         onConfirm={() => void confirmLinks()}
       />
-    ) : null}
+    );
+  }
+
+  return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
         className="modal wide"
@@ -203,6 +209,5 @@ export function MoveDialog({
         </div>
       </form>
     </div>
-    </>
   );
 }

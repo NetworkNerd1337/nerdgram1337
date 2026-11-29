@@ -1505,26 +1505,30 @@ a {
   pointer-events: none;
 }
 
-.nerdgram-link-badge circle {
-  fill: var(--accent);
-  stroke: var(--panel);
+/* Mermaid styles every .node circle and path under the svg id. These selectors
+   have to win so the mark follows the app theme. */
+svg .node .nerdgram-link-badge > circle {
+  fill: var(--accent) !important;
+  stroke: var(--bg-elevated) !important;
   stroke-width: 1.5;
 }
 
-.nerdgram-link-badge path {
-  fill: none;
-  stroke: #fff;
+svg .node .nerdgram-link-badge > path {
+  fill: none !important;
+  stroke: var(--bg) !important;
   stroke-width: 1.4;
   stroke-linecap: round;
 }
 
-.nerdgram-link-badge.is-unavailable circle {
-  fill: var(--ink-soft);
-  opacity: 0.72;
+svg .node .nerdgram-link-badge.is-unavailable > circle {
+  fill: var(--bg-muted) !important;
+  stroke: var(--ink-soft) !important;
+  stroke-dasharray: 2.2 1.6;
+  opacity: 1;
 }
 
-.nerdgram-link-badge.is-unavailable path {
-  stroke: var(--panel);
+svg .node .nerdgram-link-badge.is-unavailable > path {
+  stroke: var(--ink-soft) !important;
 }
 
 .drill-trail {
@@ -1586,6 +1590,42 @@ a {
 
 .link-note {
   margin: 0.35rem 0.75rem 0;
+}
+
+.link-library-tree {
+  max-height: min(16rem, 40vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.link-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  border-radius: 8px;
+  padding: 0.28rem 0.4rem;
+  font: inherit;
+}
+
+.link-tree-item:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.link-tree-item:focus-visible,
+.link-tree-item.is-chosen {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.link-tree-item.is-current {
+  color: var(--ink-soft);
 }
 
 .affected-links,
