@@ -6,62 +6,270 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 ## Contents
 
+- [Dashboard](#dashboard)
+- [Placeholders](#placeholders)
+- [Editor at a glance](#editor-at-a-glance)
 - [Preview](#preview)
+  - [Pan, zoom, and Fit](#pan-zoom-and-fit)
+  - [Code and preview split](#code-and-preview-split)
+  - [Preview toolbar](#preview-toolbar)
+  - [Long node labels](#long-node-labels)
 - [Editing](#editing)
+  - [Header and rename](#header-and-rename)
+  - [Editor lock](#editor-lock)
+  - [Save conflict](#save-conflict)
 - [Layered views](#layered-views)
-- [Files](#files)
+  - [Turning layers on](#turning-layers-on)
+  - [Layer picker](#layer-picker)
+  - [Tag lines](#tag-lines)
+  - [Tag syntax](#tag-syntax)
+  - [Which elements a view shows](#which-elements-a-view-shows)
+  - [Clear and the layers lock](#clear-and-the-layers-lock)
 - [Dashboard refresh](#dashboard-refresh)
+- [Files](#files)
+  - [Sidebar navigation](#sidebar-navigation)
+  - [Folders header and tree](#folders-header-and-tree)
+  - [Folder cards and counts](#folder-cards-and-counts)
+  - [Sidebar width](#sidebar-width)
+  - [Recent](#recent)
+  - [Bookmarks](#bookmarks)
+    - [Actions menu](#actions-menu)
+    - [Reordering](#reordering)
+  - [Diagram health count](#diagram-health-count)
+  - [Move to](#move-to)
+  - [Duplicate](#duplicate)
+  - [Rename, move, and data files](#rename-move-and-data-files)
+  - [Import](#import)
+    - [Lucid and Visio](#lucid-and-visio)
+    - [Name already taken](#name-already-taken)
 - [Trash and history](#trash-and-history)
+  - [Trash](#trash)
+  - [Restore](#restore)
+  - [Revisions](#revisions)
+  - [Baselines](#baselines)
+  - [Compare](#compare)
+  - [Confirmations](#confirmations)
+  - [History API](#history-api)
+  - [Where bookkeeping is stored](#where-bookkeeping-is-stored)
 - [Titles, themes, and notes](#titles-themes-and-notes)
+  - [Front matter](#front-matter)
+  - [Diagram info](#diagram-info)
+  - [Font family](#font-family)
+  - [Built-in values](#built-in-values)
+  - [Dashboard create row](#dashboard-create-row)
+  - [Choosing a file name](#choosing-a-file-name)
+  - [File name and title](#file-name-and-title)
+  - [Notes and comments](#notes-and-comments)
 - [Style presets](#style-presets)
+  - [What a preset stores](#what-a-preset-stores)
+  - [Apply and undo](#apply-and-undo)
+  - [Names](#names)
+  - [Preset file](#preset-file)
+  - [New diagrams](#new-diagrams)
+  - [Style preset API](#style-preset-api)
+  - [Command palette](#command-palette)
+  - [Custom font suggestions](#custom-font-suggestions)
+  - [Color swatches](#color-swatches)
 - [Appearance](#appearance)
+  - [Settings page](#settings-page)
+  - [What follows the choice](#what-follows-the-choice)
 - [Date and time format](#date-and-time-format)
+  - [Choices](#choices)
+  - [Where the format is used](#where-the-format-is-used)
 - [Diagram checks](#diagram-checks)
+  - [Diagram health page](#diagram-health-page)
+  - [Check cache](#check-cache)
+  - [Problem-count badge](#problem-count-badge)
+  - [The open diagram](#the-open-diagram)
+  - [Mute warnings](#mute-warnings)
+  - [Checks while you type](#checks-while-you-type)
+  - [Quick fixes](#quick-fixes)
+  - [Warning rules](#warning-rules)
+  - [Cards and badges](#cards-and-badges)
 - [Linked diagrams](#linked-diagrams)
+  - [Link to diagram](#link-to-diagram)
+  - [The click line](#the-click-line)
+  - [Paths](#paths)
+  - [Opening a link](#opening-a-link)
+  - [Links panel](#links-panel)
+  - [Autocomplete and warnings](#autocomplete-and-warnings)
+  - [What is not a diagram link](#what-is-not-a-diagram-link)
+  - [Repair links](#repair-links)
+  - [What can navigate](#what-can-navigate)
 - [Thumbnails, find, and shortcuts](#thumbnails-find-and-shortcuts)
+  - [Thumbnails](#thumbnails)
+  - [Shortcuts](#shortcuts)
+  - [Find in the preview](#find-in-the-preview)
+  - [Large diagrams](#large-diagrams)
+  - [Find and replace in the editor](#find-and-replace-in-the-editor)
+  - [Palette actions](#palette-actions)
 - [Search](#search)
+  - [Sidebar search](#sidebar-search)
+  - [Replace across diagrams](#replace-across-diagrams)
+  - [Replace API](#replace-api)
 - [Presentation](#presentation)
+  - [Opening Present](#opening-present)
+  - [Leaving and drill-down](#leaving-and-drill-down)
+  - [Control bar](#control-bar)
+  - [Fit modes](#fit-modes)
+  - [Phone](#phone)
+  - [Zoom limits](#zoom-limits)
 - [Path tracing](#path-tracing)
+  - [Trace path panel](#trace-path-panel)
+  - [Routing tables](#routing-tables)
+  - [Drawn links](#drawn-links)
+  - [Not supported](#not-supported)
 - [Share a diagram](#share-a-diagram)
+  - [HTML file](#html-file)
+  - [Other formats](#other-formats)
 - [Suggest groups](#suggest-groups)
+  - [In the editor](#in-the-editor)
+  - [Nodes already grouped](#nodes-already-grouped)
+  - [Command line](#command-line)
 - [Template gallery](#template-gallery)
+  - [Opening the gallery](#opening-the-gallery)
+  - [Categories](#categories)
+  - [Cards](#cards)
+  - [Use template](#use-template)
+  - [Create as template](#create-as-template)
+  - [Shipped templates](#shipped-templates)
+  - [User templates](#user-templates)
 - [Syntax reference](#syntax-reference)
+  - [Where the mirror lives](#where-the-mirror-lives)
+  - [Sync](#sync)
 - [Generate from data](#generate-from-data)
 - [New release notice](#new-release-notice)
+- [See also](#see-also)
 
-The dashboard lists folders and diagrams in a tree, with search and grid or list view. A flowchart with layered views turned on shows a **Layered** tag in the tree and in the list, and that tag plus an accent border on its grid card. The tag's tooltip says layered views are on. A grid card that already has a warning or error border keeps that border. The Layered accent does not replace it, and the two are not mixed. The Layered tag still shows. An error border is a parse error, a broken settings block, or one or more diagram errors. A warning border is one or more warnings that are not muted. Muted warnings do not draw a border. **Layered only**, next to Grid and List, hides every other diagram. Folders with no layered diagram drop out of the tree. Search still narrows that set. The choice lasts for this visit. A reload starts with it off. Turning layers on or off in the editor shows up the next time the dashboard loads or refreshes the list. **Auto-refresh** on the toolbar can re-read that list. You can create, rename, and delete folders and diagrams. Delete moves them to trash. Bookmarks are stored in `<data>/.meta/favorites.json` and return when you restore a diagram from trash. An older favorites list in that same file is kept. The paste flow is `/new`, and it uses the same folder picker as move and import.
+## Dashboard
 
-Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
+You can create, rename, and delete folders and diagrams. Delete moves them to trash. The paste flow is `/new`, and it uses the same folder picker as move and import.
 
-The editor is split code and live preview, with autosave about **500 ms** after you stop typing and an **Auto-Update** preview. The code pane has Mermaid syntax highlighting, autocomplete (diagram types, keywords, arrows, snippets, and existing node IDs), bracket matching, and inline parse errors. A long file scrolls inside the code pane, and the view follows the caret. A parse error underlines the line and column Mermaid reported, and the last diagram that rendered stays on screen, marked out of date. Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inventory file under **Lab and automation**. That group is enabled when the diagram has network JSON beside it. When it does not, the entries stay visible and disabled, and the menu says to generate the diagram from data. If that export returns warnings, a dismissible note lists them after the download. No warnings means no note. Each picture uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu. PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used. SVG, PDF, and HTML are drawn again with SVG text labels so the words are in the file, not only in an HTML label. If that PDF cannot be built, the PDF is the same picture as the PNG. The HTML file is one page you can send to someone who does not have NerdGram. The dashboard **Share** button writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file. [Share a diagram](#share-a-diagram) and [Suggest groups](#suggest-groups) are the two 2.5.5 pieces. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
+A flowchart with layered views turned on shows a **Layered** tag in the tree and in the list, and that tag plus an accent border on its grid card.
+
+- The tag's tooltip says layered views are on.
+- A grid card that already has a warning or error border keeps that border. The Layered accent does not replace it, and the two are not mixed. The Layered tag still shows.
+- An error border is a parse error, a broken settings block, or one or more diagram errors.
+- A warning border is one or more warnings that are not muted. Muted warnings do not draw a border.
+- **Layered only**, next to Grid and List, hides every other diagram. Folders with no layered diagram drop out of the tree. Search still narrows that set.
+- The choice lasts for this visit. A reload starts with it off.
+- Turning layers on or off in the editor shows up the next time the dashboard loads or refreshes the list. **Auto-refresh** on the toolbar can re-read that list.
+
+Bookmarks are stored in `<data>/.meta/favorites.json` and return when you restore a diagram from trash. An older favorites list in that same file is kept.
+
+## Placeholders
+
+Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags.
+
+| Placeholder | Meaning |
+| --- | --- |
+| `<data>` | The data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. |
+| `<repo>` | The project folder, the git clone or the extracted ZIP. |
+
+## Editor at a glance
+
+The editor is split code and live preview, with autosave about **500 ms** after you stop typing and an **Auto-Update** preview.
+
+The code pane has Mermaid syntax highlighting, autocomplete (diagram types, keywords, arrows, snippets, and existing node IDs), bracket matching, and inline parse errors. A long file scrolls inside the code pane, and the view follows the caret. A parse error underlines the line and column Mermaid reported, and the last diagram that rendered stays on screen, marked out of date.
+
+Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inventory file under **Lab and automation**.
+
+- That group is enabled when the diagram has network JSON beside it. When it does not, the entries stay visible and disabled, and the menu says to generate the diagram from data.
+- If that export returns warnings, a dismissible note lists them after the download. No warnings means no note.
+- Each picture uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu.
+- PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used.
+- SVG, PDF, and HTML are drawn again with SVG text labels so the words are in the file, not only in an HTML label. If that PDF cannot be built, the PDF is the same picture as the PNG.
+- The HTML file is one page you can send to someone who does not have NerdGram. The dashboard **Share** button writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file.
+
+[Share a diagram](#share-a-diagram) and [Suggest groups](#suggest-groups) are the two 2.5.5 pieces. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
 
 ## Preview
 
-The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans. **Fit** clears the pan. Its tooltip and screen-reader name are **Fit diagram to view**. It shows the whole diagram when that zoom stays at least 25%, and it does not open past 200%. A diagram that would shrink below 25% fits the shorter side instead, and you pan along the long side. The percent next to **Fit** is the zoom. Typing in the code pane does not reset that view.
+### Pan, zoom, and Fit
 
-Drag the divider between the code pane and the preview to give either side more room. The preview fits again as the pane changes size, while you are still on the fitted view. Double-click the divider to put the split back. The choice is saved in this browser when you drag it or move it with the keyboard. Resizing the window only clamps what you see, and the saved split comes back when there is room. The divider is a separator: arrow keys move it when it is focused, and the value it reports is a whole number. A narrow window stacks the panes and hides the divider.
+The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans.
 
-The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**. At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row. **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down. **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
+**Fit** clears the pan. Its tooltip and screen-reader name are **Fit diagram to view**.
+
+- It shows the whole diagram when that zoom stays at least 25%, and it does not open past 200%.
+- A diagram that would shrink below 25% fits the shorter side instead, and you pan along the long side.
+- The percent next to **Fit** is the zoom.
+- Typing in the code pane does not reset that view.
+
+### Code and preview split
+
+Drag the divider between the code pane and the preview to give either side more room. The preview fits again as the pane changes size, while you are still on the fitted view.
+
+- Double-click the divider to put the split back.
+- The choice is saved in this browser when you drag it or move it with the keyboard.
+- Resizing the window only clamps what you see, and the saved split comes back when there is room.
+- The divider is a separator: arrow keys move it when it is focused, and the value it reports is a whole number.
+- A narrow window stacks the panes and hides the divider.
+
+### Preview toolbar
+
+The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**.
+
+- At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row.
+- **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down.
+- **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header.
+- Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
+
+### Long node labels
 
 A flowchart node keeps the same inner padding when a line is a long address, such as `2001:db8::1/128`. The preview, presentation, and SVG and PNG exports all do this, in the light and dark themes. A label that already has a line break still shows every line. Edge labels are unchanged. A file that sets `flowchart.wrappingWidth` keeps that width.
 
 ## Editing
 
-The editor header is the folder path: **Local files**, then each folder, then the file name without `.mmd`, then the save state. That state reads **Saving…**, **Saved to disk**, **Save failed**, **Autosave paused**, or **Read-only**. Each folder is a link to that folder on the dashboard, and **Local files** returns to the dashboard root. Click the file name, or run **Rename file** from the command palette, to rename the file in place. That does not change the front matter title, and renaming the title does not rename the file. Unsaved edits are saved first. The editor that holds the lock can rename the open file. The address changes to the new path, the editor stays on that file, and edits that were not saved yet stay in the editor. A second window that has the same diagram open is still told it is open elsewhere. A long path collapses the middle folders to an ellipsis, and the tooltip is the full path. The logo leaves the editor for the folder that contains the diagram. A diagram at the root returns to the dashboard root. If that folder is gone, the link opens the nearest folder that is still there. The browser tab is the diagram name, for example **Campus · NerdGram1337**. Renaming the file updates it. Other pages name themselves the same way: **Dashboard · NerdGram1337**, **Diagram health · NerdGram1337**, **Settings · NerdGram1337**, and the page you are on. The browser Back button is unchanged. The buttons on the right of that header are **About**, **Support**, **Commands**, **Back to dashboard**, **More**, and **Export**. **More** holds **Diagram info**, which toggles the info panel and stays marked while the panel is open. **History**, **Create as template**, and **Syntax reference** are in that menu too. **Refresh from data** is there when the diagram has a data file. **Export** opens image, document, and lab formats. The command palette command **Edit diagram info** still opens the panel. The other commands are still in the palette.
+### Header and rename
 
-Opening a diagram takes a lock for that browser tab. Another tab, or a second NerdGram process pointed at the same data directory with a different `PORT`, can open it read-only and is told that it is already open. The editor sends a heartbeat every **15 seconds**. If the heartbeat is missing for **90 seconds**, or the server process that held the lock has exited, the lock is stale. The read-only banner then offers **Take over editing**. After you confirm, that window takes the lock. A window that is still sending heartbeats keeps the lock, so two editors do not write the same file. Closing the tab, or leaving the editor, releases the lock with a beacon the browser can deliver while the page is going away. If that release does not arrive, the lock still expires on the heartbeat timer. These locks are not accounts, and they do not stop you from editing the `.mmd` file in another program.
+The editor header is the folder path: **Local files**, then each folder, then the file name without `.mmd`, then the save state. That state reads **Saving…**, **Saved to disk**, **Save failed**, **Autosave paused**, or **Read-only**.
+
+- Each folder is a link to that folder on the dashboard, and **Local files** returns to the dashboard root.
+- Click the file name, or run **Rename file** from the command palette, to rename the file in place. That does not change the front matter title, and renaming the title does not rename the file. Unsaved edits are saved first.
+- The editor that holds the lock can rename the open file. The address changes to the new path, the editor stays on that file, and edits that were not saved yet stay in the editor. A second window that has the same diagram open is still told it is open elsewhere.
+- A long path collapses the middle folders to an ellipsis, and the tooltip is the full path.
+- The logo leaves the editor for the folder that contains the diagram. A diagram at the root returns to the dashboard root. If that folder is gone, the link opens the nearest folder that is still there.
+- The browser tab is the diagram name, for example **Campus · NerdGram1337**. Renaming the file updates it. Other pages name themselves the same way: **Dashboard · NerdGram1337**, **Diagram health · NerdGram1337**, **Settings · NerdGram1337**, and the page you are on. The browser Back button is unchanged.
+
+The buttons on the right of that header are **About**, **Support**, **Commands**, **Back to dashboard**, **More**, and **Export**.
+
+| Control | What it does |
+| --- | --- |
+| **More** | Holds **Diagram info**, which toggles the info panel and stays marked while the panel is open. **History**, **Create as template**, and **Syntax reference** are in that menu too. **Refresh from data** is there when the diagram has a data file. |
+| **Export** | Opens image, document, and lab formats. |
+| **Edit diagram info** | The command palette command still opens the panel. The other commands are still in the palette. |
+
+### Editor lock
+
+Opening a diagram takes a lock for that browser tab. Another tab, or a second NerdGram process pointed at the same data directory with a different `PORT`, can open it read-only and is told that it is already open.
+
+- The editor sends a heartbeat every **15 seconds**. If the heartbeat is missing for **90 seconds**, or the server process that held the lock has exited, the lock is stale.
+- The read-only banner then offers **Take over editing**. After you confirm, that window takes the lock. A window that is still sending heartbeats keeps the lock, so two editors do not write the same file.
+- Closing the tab, or leaving the editor, releases the lock with a beacon the browser can deliver while the page is going away. If that release does not arrive, the lock still expires on the heartbeat timer.
+- These locks are not accounts, and they do not stop you from editing the `.mmd` file in another program.
 
 A lock from another instance names that instance and when the diagram was opened. The server sends `acquiredAt` as an ISO timestamp and does not put a clock time in the error. The banner formats that timestamp with [Date and time format](#date-and-time-format). A lock on this computer still says the diagram is open in another window, with no clock time.
 
-Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first. Creating a diagram does not need a baseline. Saving over a file that already exists does: a second write with no baseline is refused, so a new diagram will not silently replace one that is already there.
-
 From the dashboard, you cannot rename, move, or trash a diagram, or a folder that contains it, while an editor still holds its lock. Close that editor first. The editor that holds the lock can rename the open file from its header.
+
+### Save conflict
+
+Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first.
+
+Creating a diagram does not need a baseline. Saving over a file that already exists does: a second write with no baseline is refused, so a new diagram will not silently replace one that is already there.
 
 ## Layered views
 
+### Turning layers on
+
 **Layers** is in **Diagram tools** on the preview header of a flowchart, with **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
+### Layer picker
+
 With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. The choice is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
+
+### Tag lines
 
 Tags are comment lines in the diagram body:
 
@@ -87,9 +295,15 @@ After L3 is added and L1 is removed:
 
 Deleting `layers: true` turns the picker off. Tag lines that remain stay as comments.
 
+### Tag syntax
+
 The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, and `site:<name>`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
 
+### Which elements a view shows
+
 A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one kind. A link that carries any of them is in an L1, L2, or L3 view only when it carries that view's tag. A link with no `l1`, `l2`, or `l3` tag is in one of those views when both ends are in it by their own tags. A VLAN, VRF, or site view still includes a link that has no tag of that kind when both ends are in the view. A node is in the view when it carries a matching tag, or it is an end of a link that is in the view. `vlan:35` matches a tag such as `vlan:30-40`. **L1** is the base diagram. It does not keep the toggle locked.
+
+### Clear and the layers lock
 
 **Layers** cannot be turned off while L2, L3, VLAN, VRF, site, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`. A line that has no tags left is dropped. Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
@@ -105,53 +319,245 @@ The timer waits while the browser tab is hidden, and refreshes once when the tab
 
 ## Files
 
-**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar is the workspace root. Trash is not a drop target.
+### Sidebar navigation
+
+The sidebar navigation is, from top to bottom:
+
+1. Dashboard
+2. Recent
+3. Bookmarks
+4. Template gallery
+5. Diagram health
+6. Syntax reference
+7. Settings
+8. Trash
+
+A divider separates that list from the folder tree. Recent and Bookmarks keep their section titles. The navigation keeps its own accessible name.
+
+### Folders header and tree
+
+When the workspace has at least one folder, a Folders header sits under the divider. It is a small uppercase label in the accent color, with a folder icon, the folder count, a New folder button, and a collapse caret. This browser remembers whether that section is open, the same way it remembers Recent and Bookmarks. The tree under the header is labeled by it.
+
+With no folders, or when the folder list cannot be loaded, the header and the tree are not shown, and the empty bar is not drawn. The divider stays.
+
+In the sidebar, a folder that contains a diagram or another folder has a chevron.
+
+- The chevron expands or collapses that branch, including a branch you currently have open. The folder name still opens the folder.
+- Empty folders have no chevron, and the names stay lined up.
+- **Expand all** and **Collapse all** sit together above the tree when any folder has something inside it. **Expand all** opens every branch. **Collapse all** closes every branch except the folders you need to see the one you have open.
+- The choice is saved in this browser. Opening a folder expands the folders above it so the current one stays visible. A later click on a caret can close that branch again.
+- A button that would change nothing stays visible and is marked disabled.
+
+### Folder cards and counts
 
 A folder card counts the diagrams and folders directly inside it, for example **0 diagrams · 2 folders**. A folder with no subfolders shows only the diagram count. The count is not a total of everything nested further down. The same line is used in every folder you open.
 
-The sidebar navigation is, from top to bottom, Dashboard, Recent, Bookmarks, Template gallery, Diagram health, Syntax reference, Settings, and Trash. A divider separates that list from the folder tree. Recent and Bookmarks keep their section titles. When the workspace has at least one folder, a Folders header sits under the divider. It is a small uppercase label in the accent color, with a folder icon, the folder count, a New folder button, and a collapse caret. This browser remembers whether that section is open, the same way it remembers Recent and Bookmarks. The tree under the header is labeled by it. With no folders, or when the folder list cannot be loaded, the header and the tree are not shown, and the empty bar is not drawn. The divider stays. The navigation keeps its own accessible name. Recent is the last 10 diagrams opened in this browser. It is stored in the browser, not on the server. A rename or move keeps the row. A deleted or trashed diagram drops off. **Clear** empties the list. Bookmarks are the old favorites, with folders that can sit inside other folders. The section collapses, and the list scrolls inside a fixed height. A row is one line, the file name, with the full name on the tooltip. The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder expands and collapses, and a folder inside another is indented the same way as the diagram tree. **New folder** adds one at the top and lines up with the other sidebar actions. **New subfolder** adds one inside the folder you have open. **Actions** on a bookmark or a bookmark folder opens over the list, so the other rows stay put. With one menu open, one click on another row's **Actions** switches to that menu. Escape closes it and returns to the button. The menu has Up, Down, Move, Rename, Delete, and Remove, so the name keeps the width. Move lists nested folders as a path, such as `Sites / Lab`. Up and Down reorder within the same folder. You can also drag a bookmark to reorder it, or to drop it into a folder at a chosen spot. A line shows where it will land. The line is drawn over the list, so the row under the pointer stays put, and no line is drawn when the item would stay where it is. While a bookmark is dragging, the list does not change height. The top level and each folder, including one that is empty or collapsed, highlight with an outline when the bookmark is over them. The end of each list is a small drop area the whole time. The bookmark box scrolls when the pointer is near its top or bottom. You can drag a bookmark folder in the sidebar and in **Settings → Bookmarks**. Dragging a folder does not change the list height in either place. The middle of another folder's row nests the folder you are dragging, and that row highlights. The top or bottom edge of the row reorders it among the folders beside it, and the same line shows where it will land. Dropping it on the top level, outside a folder, moves it back to the top. A drop on the folder itself, or on a folder inside it, is refused and does not highlight. **Actions → Move…** still moves a folder from the keyboard. **Manage** opens `/settings#bookmarks`. Deleting a bookmark folder keeps its bookmarks and the folders inside it, and moves them up to that folder's parent. A folder at the top level still sends them to the top level. Moving a folder into itself, or into a folder inside it, is refused. An older bookmarks file that has no parent on a folder still loads. A parent that is missing is treated as the top level. A bookmark whose file is gone is marked Missing and can be removed. The **Diagram health** link carries the problem count. It reads `GET /api/diagram-lint/summary`. The count is hidden until a check has run, and a zero is shown only after a check that found nothing. The count is the number of diagrams with a problem, not each problem. A warning that is muted on that diagram is left out of the count. An error is not. An old `?attention=1` link opens Diagram health. There is no separate Needs attention view.
+### Sidebar width
 
-Drag the divider between the sidebar and the page to widen or narrow the sidebar. The main area takes the space that is left. The divider matches the editor split: the pointer is a column resize, a hover shows the grab, and the drag does not select text. The width stays between 200 pixels and the smaller of 560 pixels and half the window. Double-click, Home, or Enter puts it back to 280 pixels. Arrow keys move it when the divider is focused. The width is saved in this browser and kept across pages that use this sidebar, which are the dashboard, a folder, and Diagram health. A window that is too narrow for the saved width clamps what you see and does not replace the saved width. A narrow window, the same 960 pixel width that stacks the editor, stacks the sidebar and hides this divider. The editor's code and preview split keeps its own saved ratio. Presentation does not use this divider.
+Drag the divider between the sidebar and the page to widen or narrow the sidebar. The main area takes the space that is left. The divider matches the editor split: the pointer is a column resize, a hover shows the grab, and the drag does not select text.
 
-In the sidebar, a folder that contains a diagram or another folder has a chevron. The chevron expands or collapses that branch, including a branch you currently have open. The folder name still opens the folder. Empty folders have no chevron, and the names stay lined up. **Expand all** and **Collapse all** sit together above the tree when any folder has something inside it. **Expand all** opens every branch. **Collapse all** closes every branch except the folders you need to see the one you have open. The choice is saved in this browser. Opening a folder expands the folders above it so the current one stays visible. A later click on a caret can close that branch again. A button that would change nothing stays visible and is marked disabled.
+- The width stays between 200 pixels and the smaller of 560 pixels and half the window.
+- Double-click, Home, or Enter puts it back to 280 pixels. Arrow keys move it when the divider is focused.
+- The width is saved in this browser and kept across pages that use this sidebar, which are the dashboard, a folder, and Diagram health.
+- A window that is too narrow for the saved width clamps what you see and does not replace the saved width.
+- A narrow window, the same 960 pixel width that stacks the editor, stacks the sidebar and hides this divider.
+- The editor's code and preview split keeps its own saved ratio. Presentation does not use this divider.
+
+### Recent
+
+Recent is the last 10 diagrams opened in this browser. It is stored in the browser, not on the server.
+
+- A rename or move keeps the row.
+- A deleted or trashed diagram drops off.
+- **Clear** empties the list.
+
+### Bookmarks
+
+Bookmarks are the old favorites, with folders that can sit inside other folders. The section collapses, and the list scrolls inside a fixed height. A row is one line, the file name, with the full name on the tooltip.
+
+The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder expands and collapses, and a folder inside another is indented the same way as the diagram tree.
+
+- **New folder** adds one at the top and lines up with the other sidebar actions.
+- **New subfolder** adds one inside the folder you have open.
+- **Manage** opens `/settings#bookmarks`.
+- Deleting a bookmark folder keeps its bookmarks and the folders inside it, and moves them up to that folder's parent. A folder at the top level still sends them to the top level.
+- Moving a folder into itself, or into a folder inside it, is refused.
+- An older bookmarks file that has no parent on a folder still loads. A parent that is missing is treated as the top level.
+- A bookmark whose file is gone is marked Missing and can be removed.
+
+#### Actions menu
+
+**Actions** on a bookmark or a bookmark folder opens over the list, so the other rows stay put. With one menu open, one click on another row's **Actions** switches to that menu. Escape closes it and returns to the button. The menu has Up, Down, Move, Rename, Delete, and Remove, so the name keeps the width.
+
+| Item | What it does |
+| --- | --- |
+| Up, Down | Reorder within the same folder. |
+| Move | Lists nested folders as a path, such as `Sites / Lab`. **Actions → Move…** still moves a folder from the keyboard. |
+| Rename, Delete, Remove | On the same menu. Delete on a folder, and Remove on a missing bookmark, are described above. |
+
+#### Reordering
+
+You can also drag a bookmark to reorder it, or to drop it into a folder at a chosen spot.
+
+- A line shows where it will land. The line is drawn over the list, so the row under the pointer stays put, and no line is drawn when the item would stay where it is.
+- While a bookmark is dragging, the list does not change height.
+- The top level and each folder, including one that is empty or collapsed, highlight with an outline when the bookmark is over them.
+- The end of each list is a small drop area the whole time.
+- The bookmark box scrolls when the pointer is near its top or bottom.
+
+You can drag a bookmark folder in the sidebar and in **Settings → Bookmarks**. Dragging a folder does not change the list height in either place.
+
+- The middle of another folder's row nests the folder you are dragging, and that row highlights.
+- The top or bottom edge of the row reorders it among the folders beside it, and the same line shows where it will land.
+- Dropping it on the top level, outside a folder, moves it back to the top.
+- A drop on the folder itself, or on a folder inside it, is refused and does not highlight.
+
+### Diagram health count
+
+The **Diagram health** link carries the problem count. It reads `GET /api/diagram-lint/summary`.
+
+- The count is hidden until a check has run, and a zero is shown only after a check that found nothing.
+- The count is the number of diagrams with a problem, not each problem.
+- A warning that is muted on that diagram is left out of the count. An error is not.
+- An old `?attention=1` link opens Diagram health. There is no separate Needs attention view.
+
+### Move to
+
+**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar is the workspace root. Trash is not a drop target.
 
 A move that would land in the item's current folder, or put a folder inside itself or one of its subfolders, is refused. Dragging onto a diagram does nothing. If the destination already has that name, the drag is refused and nothing is overwritten. Move to… offers **Move as Name (copy)** (then **Name (copy 2)**, and so on). Bookmarks and revision history follow the file or folder.
 
-**Duplicate** copies a diagram or a whole folder. The first copy is `Name (copy).mmd` (or `Name (copy)` for a folder), then `Name (copy 2)`. It never overwrites an existing item. The copy is not favorited, it does not share the source's editor lock, and it starts with no revision history. Other files in the folder are copied with it, including notes, images, and nested folders. Hidden files, including anything under `.meta` or `.git`, are not copied. A symlink is not followed. A file that cannot be read is left out of the copy. If the diagram was generated from a data file that sits next to it, duplicate asks whether to copy that file or keep sharing the original. Copying writes `Name (copy).csv` (or `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and an edges file when there is one) and points only the duplicate at it. Sharing leaves both diagrams on the original file. The original file is left unchanged either way.
+### Duplicate
 
-Renaming or moving a diagram asks first when other diagrams link to it, then updates those `click` targets and lists the files it changed. A relative link inside a diagram that moved is updated too, so it still points at the same file. A data file that sits in the same folder moves with the diagram, and `nerdgram.source` is updated so **Refresh from data** still finds it. Renaming `Campus.mmd` to `Core.mmd` also renames `Campus.csv` to `Core.csv` and `Campus.lldp` to `Core.lldp`. A data file that lives in a different folder stays where it is. If another diagram already shares that file, the move copies it for the diagram that left and leaves the original bytes in place. A rename or move made outside the app does not do this by itself. **Repair links** can fix the `click` targets after you confirm a preview, and it updates `nerdgram.source` when the data file moved with the diagram. See [Linked diagrams](#linked-diagrams).
+**Duplicate** copies a diagram or a whole folder. The first copy is `Name (copy).mmd` (or `Name (copy)` for a folder), then `Name (copy 2)`. It never overwrites an existing item.
 
-**Import** copies a diagram into the folder you are viewing, or into a folder you pick. Use **Import**, or drop a file onto the dashboard or a folder. The button lists Mermaid (`.mmd`, `.mermaid`, `.md`, `.markdown`, `.txt`), Lucid CSV or JSON, and Visio `.vsdx`. The app looks at the contents, and uses the extension only as a hint. Mermaid is stored as `.mmd`, including a `.txt` paste and a Markdown file that contains a `mermaid` fence. CSV, JSON, Cisco CDP, LLDP, a Cisco `show ip route` paste, ARP and MAC tables, and `.network.json` open in **From data**. A NerdGram style-preset JSON file opens in **Style presets**. draw.io, PlantUML, Graphviz, D2, Excalidraw, SVG, PNG, JPEG, and PDF are named and left as not supported yet. Anything else says it is not a recognized format. Those messages list the supported types and link to From data. A Mermaid file can be up to 512 KB. A Lucid or Visio file can be up to 4 MiB, the same cap as From data. One import is at most 25 files and 3 MB of Mermaid text. A dropped folder is not imported as a tree.
+- The copy is not favorited, it does not share the source's editor lock, and it starts with no revision history.
+- Other files in the folder are copied with it, including notes, images, and nested folders.
+- Hidden files, including anything under `.meta` or `.git`, are not copied. A symlink is not followed. A file that cannot be read is left out of the copy.
+- If the diagram was generated from a data file that sits next to it, duplicate asks whether to copy that file or keep sharing the original.
+- Copying writes `Name (copy).csv` (or `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and an edges file when there is one) and points only the duplicate at it. Sharing leaves both diagrams on the original file. The original file is left unchanged either way.
 
-Lucid is the CSV of shape data (File, Export, CSV of shape data) or the Lucid JSON export. Rows with a line source and destination become edges. Other rows become nodes, labeled from the text area, then the name. A name that ends in `.N`, such as `Rectangle.15`, drops that suffix. A shape with no text and no name is labelled `(no text)`. A container named in Contained By becomes a subgraph. Visio is a `.vsdx` file, a zip of XML. Each page's shapes become nodes and the Connects section becomes edges, with the connector text as the label. A group becomes a subgraph. Exact positions, colors, and stencil art are dropped, and NerdGram lays the diagram out. A file with more than one page can come in as one diagram per page, or you pick a page. A shape with no text, a connector with no ends, and anything else that cannot be mapped is listed in the dialog. A connector with one free end is a stub labelled `unconnected`, and the connector text stays on the edge. The dialog says the line is missing one end. A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
+### Rename, move, and data files
+
+Renaming or moving a diagram asks first when other diagrams link to it, then updates those `click` targets and lists the files it changed. A relative link inside a diagram that moved is updated too, so it still points at the same file.
+
+A data file that sits in the same folder moves with the diagram, and `nerdgram.source` is updated so **Refresh from data** still finds it. Renaming `Campus.mmd` to `Core.mmd` also renames `Campus.csv` to `Core.csv` and `Campus.lldp` to `Core.lldp`.
+
+- A data file that lives in a different folder stays where it is.
+- If another diagram already shares that file, the move copies it for the diagram that left and leaves the original bytes in place.
+- A rename or move made outside the app does not do this by itself.
+- **Repair links** can fix the `click` targets after you confirm a preview, and it updates `nerdgram.source` when the data file moved with the diagram. See [Linked diagrams](#linked-diagrams).
+
+### Import
+
+**Import** copies a diagram into the folder you are viewing, or into a folder you pick. Use **Import**, or drop a file onto the dashboard or a folder. The button lists Mermaid (`.mmd`, `.mermaid`, `.md`, `.markdown`, `.txt`), Lucid CSV or JSON, and Visio `.vsdx`. The app looks at the contents, and uses the extension only as a hint.
+
+| What you drop | What happens |
+| --- | --- |
+| Mermaid, including a `.txt` paste and a Markdown file that contains a `mermaid` fence | Stored as `.mmd`. |
+| CSV, JSON, Cisco CDP, LLDP, a Cisco `show ip route` paste, ARP and MAC tables, and `.network.json` | Open in **From data**. |
+| A NerdGram style-preset JSON file | Opens in **Style presets**. |
+| draw.io, PlantUML, Graphviz, D2, Excalidraw, SVG, PNG, JPEG, and PDF | Named and left as not supported yet. |
+| Anything else | Says it is not a recognized format. |
+
+Those messages list the supported types and link to From data.
+
+A Mermaid file can be up to 512 KB. A Lucid or Visio file can be up to 4 MiB, the same cap as From data. One import is at most 25 files and 3 MB of Mermaid text. A dropped folder is not imported as a tree.
+
+#### Lucid and Visio
+
+Lucid is the CSV of shape data (File, Export, CSV of shape data) or the Lucid JSON export. Rows with a line source and destination become edges. Other rows become nodes, labeled from the text area, then the name. A name that ends in `.N`, such as `Rectangle.15`, drops that suffix. A shape with no text and no name is labelled `(no text)`. A container named in Contained By becomes a subgraph.
+
+Visio is a `.vsdx` file, a zip of XML. Each page's shapes become nodes and the Connects section becomes edges, with the connector text as the label. A group becomes a subgraph. Exact positions, colors, and stencil art are dropped, and NerdGram lays the diagram out. A file with more than one page can come in as one diagram per page, or you pick a page. A shape with no text, a connector with no ends, and anything else that cannot be mapped is listed in the dialog. A connector with one free end is a stub labelled `unconnected`, and the connector text stays on the edge. The dialog says the line is missing one end.
+
+A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
+
+#### Name already taken
 
 If a name is already in that folder, choose **Skip**, **Rename** (`Name 2.mmd`, then `Name 3.mmd`), or **Replace**. Nothing is overwritten unless you choose Replace. Replace keeps the previous text as a revision. A diagram that is open in an editor is not replaced. If Mermaid cannot parse a file, the dialog warns you and still lets you import it. The imported file is a normal diagram, not a link back to the original path.
 
 ## Trash and history
 
-Delete moves a diagram or a folder into the trash. It does not erase the files. If other diagrams link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you. If a data file sits next to the diagram, delete asks whether to move that file to the trash too or leave it in the workspace. Trash takes the data file with the diagram, and restore puts it back beside the diagram. Keep leaves the file where it is. **Trash** in the sidebar restores an item or deletes it permanently. The row shows when it was deleted, using [Date and time format](#date-and-time-format). **Empty trash** removes everything in the trash for good.
+### Trash
+
+Delete moves a diagram or a folder into the trash. It does not erase the files.
+
+- If other diagrams link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you.
+- If a data file sits next to the diagram, delete asks whether to move that file to the trash too or leave it in the workspace. Trash takes the data file with the diagram, and restore puts it back beside the diagram. Keep leaves the file where it is.
+- **Trash** in the sidebar restores an item or deletes it permanently. The row shows when it was deleted, using [Date and time format](#date-and-time-format).
+- **Empty trash** removes everything in the trash for good.
+
+### Restore
 
 Restore puts the item back at its original path. If something is already there, the app asks you to restore a copy (`Name (restored).mmd`, or `Name (restored 2)` and so on) or to replace the current item. Replacing moves that current item to the trash first. A folder is one trash entry. Restore puts the whole folder back.
 
 Bookmarks come off the sidebar while an item is in the trash and go back when you restore it. If you restore to a different path, the bookmark follows that path. A move or rename does the same.
 
-Every save that changes a diagram keeps the previous contents as a revision. **History** in the editor lists those revisions, shows the old text, and can restore one. Each new revision stores the instance name from **Instance name** in Settings, when one is set. The list shows that name next to the time. That time, and the times in Compare, follow [Date and time format](#date-and-time-format). A revision with no name, including one saved before this, says Unknown instance. Restoring writes the text you are replacing into history first. The last **20** unnamed revisions are kept for each diagram. Older unnamed ones are dropped. There is no age limit. Rename, move, and trash carry that history. Permanently deleting an item deletes its history. A duplicate starts with no history, including no baselines.
+### Revisions
 
-A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit. Each diagram keeps up to **20** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 200; anything else stays at 20). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 20-revision limit, and an older one can then be dropped. The name, note, and the time it was named live in the same `.meta` revision index as the rest of history. They follow rename, move, and trash, and they are deleted with the history on a permanent delete.
+Every save that changes a diagram keeps the previous contents as a revision. **History** in the editor lists those revisions, shows the old text, and can restore one.
 
-**Compare** in History shows what changed between two revisions, or between a revision and the current diagram. **Compare with baseline** starts from a named one. The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. Export and **Back to history** stay at the bottom. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme. Flowcharts get a node and edge diff. Other diagram types get the text diff, and the panel says so. The merged picture colours added items green, removed items red and dashed, and changed items amber, with a legend. Side by side scales each diagram to its column and uses those same colours. Text names the left column From (older) and the right column To (newer), with the version label and time, and colours added, removed, and changed lines the same way. Unchanged lines stay quieter. The summary lists the changes in words. Export writes an SVG, PNG, JPG, or PDF of the merged picture, or a Markdown summary. **Present** shows the same picture full screen. None of this writes the diagram. Restore is still the way to put an old revision back.
+- Each new revision stores the instance name from **Instance name** in Settings, when one is set. The list shows that name next to the time.
+- That time, and the times in Compare, follow [Date and time format](#date-and-time-format).
+- A revision with no name, including one saved before this, says Unknown instance.
+- Restoring writes the text you are replacing into history first.
+- The last **20** unnamed revisions are kept for each diagram. Older unnamed ones are dropped. There is no age limit.
+- Rename, move, and trash carry that history. Permanently deleting an item deletes its history. A duplicate starts with no history, including no baselines.
+
+### Baselines
+
+A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit.
+
+Each diagram keeps up to **20** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 200; anything else stays at 20). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 20-revision limit, and an older one can then be dropped.
+
+The name, note, and the time it was named live in the same `.meta` revision index as the rest of history. They follow rename, move, and trash, and they are deleted with the history on a permanent delete.
+
+### Compare
+
+**Compare** in History shows what changed between two revisions, or between a revision and the current diagram. **Compare with baseline** starts from a named one.
+
+The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. Export and **Back to history** stay at the bottom. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme.
+
+| View | What you see |
+| --- | --- |
+| Flowcharts | A node and edge diff. |
+| Other diagram types | The text diff, and the panel says so. |
+| Merged picture | Added items green, removed items red and dashed, and changed items amber, with a legend. |
+| Side by side | Scales each diagram to its column and uses those same colours. |
+| Text | The left column is From (older) and the right column is To (newer), with the version label and time. Added, removed, and changed lines use the same colours. Unchanged lines stay quieter. |
+
+The summary lists the changes in words. Export writes an SVG, PNG, JPG, or PDF of the merged picture, or a Markdown summary. **Present** shows the same picture full screen. None of this writes the diagram. Restore is still the way to put an old revision back.
+
+### Confirmations
 
 Delete, permanent delete, empty trash, and a reload that would close a presentation or drop unsaved edits ask in that same themed dialog. Escape cancels. Enter confirms. A destructive action uses the danger button. The reload warning does not.
 
-History for scripts is on `/api`, and the same calls are on `/api/v1` with a bearer token. `GET /api/history?path=Welcome.mmd` returns `path`, `retention`, `baselineCap`, `baselineCount`, and `revisions`. Each revision's id is the field `id`, alongside `createdAt`, `mtimeMs`, `size`, `hash`, `name`, `note`, `namedAt`, and `instanceName`. `name`, `note`, and `namedAt` are null when the revision is not a baseline. `instanceName` is the configured instance name that saved that revision, or null when none was set. `POST /api/history/restore` expects `{"path","id"}`, and `id` is that revision id. A body that names `revisionId` instead is **400** (`path and id are required`). A save can return `revisionId` for the previous bytes it just archived. That value is a revision id, and the restore body still names the field `id`.
+### History API
 
-`GET /api/history/diff?path=Welcome.mmd&from=<id|name|current>&to=<id|name|current>` returns the text diff, front matter changes, and, for a flowchart, nodes and edges that were added, removed, or changed. `from` and `to` accept a revision id, a baseline name, or `current`. The response includes `summary`, `markdown`, and `visualSource`. `from` and `to` include `label` and `createdAt`, the revision time or the current file's modification time. `visualSource` is a Mermaid document for the coloured picture. It is not written to the file. `POST /api/history/baseline` with `{"path","name","note"?}` saves the current diagram as a baseline. Add `"id"` to name an existing revision instead. `PATCH /api/history/baseline` with `{"path","id"}` and `name` or `note` renames it or edits the note. `DELETE /api/history/baseline` with `{"path","id"}` removes the name. Mutating calls need `Content-Type: application/json`. The same paths are under `/api/v1` (`/api/v1/history`, `/api/v1/history/diff`, `/api/v1/history/baseline`). Listing and diff need a read token. Creating, renaming, and removing a baseline need a read-write token.
+History for scripts is on `/api`, and the same calls are on `/api/v1` with a bearer token.
+
+`GET /api/history?path=Welcome.mmd` returns `path`, `retention`, `baselineCap`, `baselineCount`, and `revisions`. Each revision's id is the field `id`, alongside `createdAt`, `mtimeMs`, `size`, `hash`, `name`, `note`, `namedAt`, and `instanceName`. `name`, `note`, and `namedAt` are null when the revision is not a baseline. `instanceName` is the configured instance name that saved that revision, or null when none was set.
+
+`POST /api/history/restore` expects `{"path","id"}`, and `id` is that revision id. A body that names `revisionId` instead is **400** (`path and id are required`). A save can return `revisionId` for the previous bytes it just archived. That value is a revision id, and the restore body still names the field `id`.
+
+`GET /api/history/diff?path=Welcome.mmd&from=<id|name|current>&to=<id|name|current>` returns the text diff, front matter changes, and, for a flowchart, nodes and edges that were added, removed, or changed. `from` and `to` accept a revision id, a baseline name, or `current`. The response includes `summary`, `markdown`, and `visualSource`. `from` and `to` include `label` and `createdAt`, the revision time or the current file's modification time. `visualSource` is a Mermaid document for the coloured picture. It is not written to the file.
+
+| Call | Body | Token |
+| --- | --- | --- |
+| `POST /api/history/baseline` | `{"path","name","note"?}` saves the current diagram as a baseline. Add `"id"` to name an existing revision instead. | Read-write |
+| `PATCH /api/history/baseline` | `{"path","id"}` and `name` or `note` renames it or edits the note. | Read-write |
+| `DELETE /api/history/baseline` | `{"path","id"}` removes the name. | Read-write |
+| Listing and diff | `GET` on `/api/history` and `/api/history/diff`. | Read |
+
+Mutating calls need `Content-Type: application/json`. The same paths are under `/api/v1` (`/api/v1/history`, `/api/v1/history/diff`, `/api/v1/history/baseline`). Creating, renaming, and removing a baseline need a read-write token. Listing and diff need a read token.
 
 ```bash
 curl -fsS -X POST "http://127.0.0.1:8787/api/history/restore" \
   -H "Content-Type: application/json" \
   -d '{"path":"Welcome.mmd","id":"REVISION_ID"}'
 ```
+
+### Where bookkeeping is stored
 
 The file you edit stays a plain `.mmd` file. Bookkeeping lives under the data directory:
 
@@ -161,6 +567,8 @@ The file you edit stays a plain `.mmd` file. Bookkeeping lives under the data di
 - `.meta/style-presets.json` — named style presets and the optional default for new diagrams. The values are copied into each diagram. The preset file is not a diagram.
 
 ## Titles, themes, and notes
+
+### Front matter
 
 A diagram can start with [Mermaid's YAML front matter](https://mermaid.js.org/config/configuration.html). The title, theme, look, and layout are stored in the `.mmd` file, so they stay with it when you duplicate, import, or copy the folder.
 
@@ -182,17 +590,31 @@ flowchart LR
   Internet --> Firewall
 ```
 
+### Diagram info
+
 **Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged. The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined. An empty field, once focused, lists the most-used tags. Tags already on this diagram are left out. Up and Down move through the list. Enter or Tab uses the highlighted tag. Escape closes the list. Enter or a comma with nothing highlighted adds the text you typed. When that text is not an existing spelling, the last row is **Create** followed by the text. If you type a different case of a tag that already exists, that existing spelling is the first suggestion, so `Firewall` offers `firewall` before a new variant. `GET /api/tags` returns each stored spelling and how many diagrams use it. Trash is not included. The same spelling on one diagram counts once, and `firewall` and `Firewall` stay two tags. The dashboard tag row uses the same suggestions to filter. The chips stay. The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar. The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
+
+### Font family
 
 Font family is a list: **Default**, **System UI**, **Sans-serif**, **Serif**, **Monospace**, and **Custom…**. Default clears `config.fontFamily` and the diagram uses the engine font. Custom is a CSS font list. It is saved when you leave the box or press Enter, and spaces between words stay. The fonts have to be installed on the computer that views or renders the diagram. Separate fallbacks with commas. A file that already names one of the presets opens on that preset. Any other value opens as Custom. Custom suggests families already stored on diagrams in this workspace. Theme variable color fields show swatches of colors those diagrams already use. **Save as preset** and **Apply preset** are in the same panel. [Style presets](#style-presets) describes both.
 
+### Built-in values
+
 The built-in Mermaid themes are `default`, `neutral`, `dark`, `forest`, `base`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`, and `redux-dark-color`. Looks are `classic`, `handDrawn`, and `neo`. Layouts are `dagre` and `elk`.
+
+### Dashboard create row
 
 On the dashboard the create row is **New diagram**, **New folder**, **Templates**, **From data**, **Paste Mermaid**, **Import**, then a divider and **Replace across…**. **Paste Mermaid** uses the same style as the other create buttons. The top-right of that page is **About**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**. The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar. If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About. The command palette still lists **Paste Mermaid**. The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
 
+### Choosing a file name
+
 **New diagram**, **Paste Mermaid**, **From data**, and **Use template** ask for a **File name** before the `.mmd` file is written. The field starts empty. Paste Mermaid fills it from the front matter title, then a leading `%%` comment, then the first node label, and stops filling it once you type. An empty name is not saved as `Untitled.mmd`. If the folder already has that name, the page says so and offers the next free name, such as `Name 2`. Those screens also offer a style preset. New diagram, Paste Mermaid, and From data start on the default preset when one is set, and can choose **No preset**. Use template starts on **Keep template style**.
 
+### File name and title
+
 The editor header and the dashboard show the file name, without `.mmd`. A front matter title does not replace that name. When a title is set and it is not the same as the file name, the card shows it on a smaller second line. A title that matches the file name does not repeat. The rendered diagram and **Present** still use the title, as Mermaid does. A description is shown under the name. Tags are chips. Click a chip, or use the tag row, to filter the dashboard. Search matches the file name and the title, and also the description, notes, and tags. A file name match is listed before a title, tag, description, note, or label match.
+
+### Notes and comments
 
 Description, notes, and tags live under `nerdgram:` because Mermaid has no field for them. Mermaid still reads `title` and `config` from the same header. A diagram with no front matter previews the same way as before. An older `%%{init: ...}%%` line still renders. The editor can move that config into the front matter. If the header is not valid YAML, the editor shows the error and leaves the file text alone.
 
@@ -200,29 +622,51 @@ Description, notes, and tags live under `nerdgram:` because Mermaid has no field
 
 ## Style presets
 
+### What a preset stores
+
 A style preset is a named copy of the style fields in Diagram info: theme, look, hand-drawn seed, layout, font family, theme variables, theme CSS, flowchart curve, ELK options (`mergeEdges` and node placement), and Gantt display. Title, description, notes, and tags stay on the diagram and are not part of a preset.
+
+### Apply and undo
 
 **Save as preset** in Diagram info stores the style of the diagram that is open. **Apply preset** lists what will change. **Apply** copies those values into the file's front matter. **Undo** puts that file text back. The file does not store the preset name or id, so editing or deleting a preset does not change diagrams that already used it. The diagram still renders the same way in GitHub or any other Mermaid tool. `config.flowchart.wrappingWidth` is not part of a preset. Applying one leaves that width as it is. A file that does not set it still uses the 480px default when the diagram is drawn. A file that sets its own width keeps that width.
 
+### Names
+
 A name you type for a new preset, or when you rename one, is at most 40 characters. The field shows a count. A preset file that already has a longer name still loads, and importing that file does not reject it or cut the name. Duplicating a preset builds `Copy of …` and trims that generated name so it fits in 40 characters. A token name you type is 1 to 40 characters. A token that was saved with a longer name still works. Long names in the History badge, the instance hostname line, the token list, and the preset list are shortened with an ellipsis. The full name is in the tooltip.
+
+### Preset file
 
 Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. GitHub sync does not copy it. **Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file. Check **Replace the presets on this computer** to use the file as the whole list instead. Diagrams are not changed either way. The file is version 1. A field it does not recognize is rejected.
 
+### New diagrams
+
 **New diagram**, **Paste Mermaid**, and **From data** start on the default preset when one is set. Each of those screens can choose another preset or **No preset**. **Use template** starts on **Keep template style**. Choosing a preset copies it into the new file and leaves the template itself alone.
+
+### Style preset API
 
 `GET /api/style-presets` returns `version`, `defaultId`, and `presets`. `POST /api/style-presets` creates one from `name` and `style`. `default: true` makes it the default. `PUT /api/style-presets/<id>` changes `name`, `style`, or `default`. `DELETE /api/style-presets/<id>` removes it and, if it was the default, clears the default. `POST /api/style-presets/import` reads a version 1 document. `mode` is `add` or `replace`. Unknown fields are rejected. These routes are for this computer. They are not under `/api/v1`.
 
+### Command palette
+
 The command palette commands **Apply style preset** and **Save style as preset** open Diagram info on those controls.
 
+### Custom font suggestions
+
 When Font family is **Custom…**, the box suggests font families already stored in the workspace, with how many diagrams use each one. The list works like the tag field. A prefix match comes before a match later in the text, a more-used family comes first, and the matching letters are underlined. An empty box, once focused, lists the most-used families. Up and Down move. Enter or Tab uses the highlighted family. Enter with nothing highlighted saves the text you typed. Escape closes the list. A comma stays in the value, because a font list uses commas between fallbacks. `GET /api/fonts` returns each stored spelling and the count. Trash is not included. The same spelling on one diagram counts once. `IBM Plex Sans` and `ibm plex sans` stay two families.
+
+### Color swatches
 
 Color fields under Theme variables show a row of swatches. Workspace colors come first, most-used first, then colors picked in this browser that are not already in that row. A swatch is a button. Arrow keys move between them. Enter or Space uses the focused swatch. `GET /api/colors` returns each color and how many diagrams use it. A color counts once per diagram. Trash is not included. `#fff` and `#ffffff` are the same swatch. Recent picks stay in this browser, not on the server.
 
 ## Appearance
 
+### Settings page
+
 **Appearance** on the settings page (`/settings#appearance`) is **Light**, **Dark**, or **Match system**. Match system is the default. The choice is saved in this browser. It is not an account, and it is not stored on the server. Each settings card collapses to its title, a one-line summary, and a chevron that points right when closed and down when open. Appearance starts open. The other cards start collapsed. This browser remembers which ones you opened. **Expand all** and **Collapse all** sit with the jump links. Those links stay pinned while you scroll and mark the section in view. Opening a link for a collapsed card expands it, highlights it, and scrolls it into view. A deep link such as `/settings#host` does the same. On a wide window the cards sit in two columns of about the same height, so a tall card does not leave a large empty gap. **GitHub sync** is the full-width card at the bottom, after that block. Below about 1100 pixels every card stacks in one column, and GitHub sync is still last.
 
 ![Settings cards in two columns, with GitHub sync full width at the bottom.](images/settings.png)
+
+### What follows the choice
 
 The dashboard, sidebar, settings, dialogs, the reference, and the editor, including the code pane, follow that choice. The page is painted with the saved choice before the first frame, so a dark choice does not flash light. Match system follows the computer, including when the computer changes.
 
@@ -230,19 +674,33 @@ A diagram's theme, look, and layout stay in the file. Presentation uses that dia
 
 ## Date and time format
 
+### Choices
+
 **Date and time format** on the settings page (`/settings#date-time`) is **Browser default**, **24-hour**, **12-hour**, or **ISO**. Browser default is the default. It is this browser's own date and time, from `toLocaleString`, in this browser's time zone. **24-hour** looks like `29 Nov 2026, 14:05`. **12-hour** looks like `Nov 29, 2026, 2:05 PM`. **ISO** looks like `2026-11-29 14:05`. Every choice uses this browser's time zone. The choice is saved in this browser. It is not an account, and it is not stored on the server. There is no environment variable for it. Changing it updates the times already on screen. A reload is not required.
+
+### Where the format is used
 
 History, Compare, trash, Diagram health's last checked line, GitHub sync's last sync, an automation token's created and last used times, the syntax reference's last sync, and an editor lock from another instance all use that choice. A large-diagram count, such as the render wait and the import note, uses this browser's number format. The server keeps a lock time as an ISO timestamp in `acquiredAt`. The lock error names the instance and does not include a clock time. `nerdgram` prints that same sentence. The time stays in the lock details, and the editor formats it.
 
 ## Diagram checks
 
+### Diagram health page
+
 **Diagram health** (`/health`) is the library-wide check. Its link is in the sidebar, after Template gallery. The page header is **About**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window. Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**. Filters narrow the list by severity, by folder, and by name. Findings are grouped by diagram. A line link opens the editor on that line. Groups collapse, and **Expand all** and **Collapse all** use the same control as the folder tree. **Repair links** is there when a diagram link is broken. Files that could not be read are listed in plain words. Muted diagrams are named without repeating the warning text. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**. **Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+
+### Check cache
 
 The check keeps a memory cache. A second pass over an unchanged library does not re-read or re-parse the files. Editing one diagram parses that diagram again. Renaming or deleting a diagram updates broken-link findings from the click targets already parsed. An edit made outside the app, in a file manager or `git pull`, is seen on the next full check, and on the check that runs when the server starts, because the file's size or modification time changed. The cache is discarded when the process stops. It is not written under `.meta`. `GET /api/diagram-lint` returns `checked`, `relinted`, `durationMs`, and `cachedAt`. `relinted` is how many files were parsed on that pass. `GET /api/diagram-lint/summary` is what the dashboard reads. When diagrams were saved, renamed, moved, or deleted in NerdGram, that request re-parses only those files and patches the last result. It does not parse the rest of the library.
 
+### Problem-count badge
+
 The problem-count badge on **Diagram health** does not run a library-wide check. It reads `GET /api/diagram-lint/summary`. Mute, unmute, and other edits show up on the next read, including after a reload, without opening Diagram health. If no check has run since the server started, or a check found nothing, the link is just **Diagram health**. After a check that found problems, it shows that number, such as **Diagram health (3)**. The number is how many diagrams are in that list. It appears and disappears as that number changes, and the row stays one line. The accessible name is **Diagram health** when there is no count, and **Diagram health, 3 issues** when there is one.
 
+### The open diagram
+
 The code pane still checks the diagram you are editing. That check is not the library-wide pass.
+
+### Mute warnings
 
 **Mute warnings** on the problems list under the code pane hides that diagram's warnings. **Unmute** puts them back. The switch is there when the diagram has warnings, or when warnings are already muted. While they are muted, the editor shows **Warnings muted** and **Unmute**, and it does not show a warning count or warning marks in the code. The dashboard counts and the Diagram health badge drop that diagram's warnings. `nerdgram lint`, `POST /api/lint`, and `GET /api/diagram-lint` omit them too. Other diagrams are unchanged. Errors are never muted. A muted diagram that gains a parse error still shows that error, and it still appears in Diagram health for the error. The open checks panel and Diagram health can say how many diagrams have muted warnings and name those files. They do not repeat the warning text.
 
@@ -254,9 +712,15 @@ The mute is a Mermaid comment, so the rendered picture does not change:
 
 The editor writes that line near the top of the file, after the YAML front matter when the file has a header, and saves it like any other edit. Undo, history, and GitHub sync see it. Deleting the line unmutes. A rename or a move keeps the line because it is in the file. The mute is the whole diagram. It is not one warning, and it is not every diagram.
 
+### Checks while you type
+
 The code pane checks the diagram while you type. The check waits about **400 ms** after the last key so a large file does not lag. Mermaid's parser supplies the syntax error, including the line and column. Each problem shows that place once, as **Line N, column M:**. A broken settings block is only that one error. It says **Settings error** in the editor banner, the preview, the problems list, Diagram health, Diagram info, and Present. The tooltip names the settings block (front matter) and includes the parser message, the line, and the column. It is not also reported as invalid Mermaid. The other checks are warnings. They do not block the preview or autosave. A warning is a gutter mark and a row in the problems list under the code. Click a row to jump to that line. `nerdgram lint` runs the same checks on a file, or on the workspace when you point it at a running server. A Mermaid syntax error is reported as an error, with the line and column, and the command exits non-zero. `POST /api/lint` and `POST /api/v1/lint` do the same for one diagram. `GET /api/diagram-lint` and `GET /api/v1/lint` run the checks on the workspace.
 
+### Quick fixes
+
 The problems list can also offer a fix. **Rename** gives a duplicate id, or a class defined again with a different label, a new name. **Remove unused class** deletes a `classDef` nothing uses. **Create class** inserts a `classDef` for a name you already applied. **Declare class** and **Declare entity** insert the missing name. **Remove duplicate attribute** deletes the extra attribute line. **Remove duplicate** and **Remove empty node** delete a repeated or blank mindmap node, or a repeated or blank timeline event, when that line has no children. **Jump to definition** moves the cursor to the first definition of a duplicate id or class. Each of those can be undone with Ctrl+Z (Cmd+Z on a Mac). **Repair links** on a broken diagram link opens a preview of the rewrites. Confirming it saves the diagrams. Nothing is written before that confirmation.
+
+### Warning rules
 
 Turn a warning off under **Check rules** on the settings page (`/settings#diagram-checks`). The sidebar has one **Settings** link to `/settings`. The page's own links still jump to each card. The switches are saved in this browser. A diagram Mermaid cannot parse is always marked. **Repair links** stays disabled when no renamed diagram matches a broken link.
 
@@ -278,11 +742,15 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | Duplicate siblings | A mindmap repeats a label under the same parent, or a timeline repeats an event in one period. The same label under a different parent, or the same event in a different period, is left alone. |
 | Empty nodes | A mindmap node or a timeline event has no text. An icon line (`::icon(...)`) is not a node. |
 
+### Cards and badges
+
 **Diagram health** is that list for the whole library. It is not a box on the dashboard. A thumbnail whose file could not be read still shows **Can't read file**, with the reason and **Retry**. A thumbnail whose diagram cannot be drawn shows a **Parse error** badge, and the card border is the same red as that badge. A diagram that still draws, but has error-level check problems, shows a red error count and the same red border. Warnings that are not muted show a yellow pill, such as **3 warnings**, and a yellow border. The yellow is the warning color already used for checks, and the pill text is dark in the light theme and the dark theme. Muted warnings add no pill and no yellow border. An error hides the warning pill. The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment. A header that cannot be parsed shows **Settings error** on the grid and in the list, with that same red border. Hovering the pill says the settings block at the top of the file (front matter) has an error, and it includes the line when the file has one. It does not say **Parse error**. **Parse error** stays the badge when Mermaid cannot draw the diagram, on the card and in the list. A syntax error is not shown as a count such as **1 error**. When the header is the only problem and the diagram body can still be drawn, the thumbnail draws the body and leaves the broken header out, so the card is not left on Preview unavailable. One unreadable diagram does not stop the server, the dashboard, search, sync, or link checks. The log names that file in one line, and those walks skip it. The diagram list, the tag list, and **Repair links** name it as unreadable and still return the rest. Opening the file itself, or asking for its thumbnail, still reports the error.
 
 ![Diagram health lists findings for the library, with a summary strip and filters.](images/diagram-health.png)
 
 ## Linked diagrams
+
+### Link to diagram
 
 A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. **Link to diagram…** in **Diagram tools**, and the same command in the command palette, picks a diagram from this library and inserts a path relative to the diagram you are editing. The finder uses the same search as the dashboard: file name, path, title, tags, description, notes, and the words in the diagram. The library is a folder tree under that box. Folders open and close, the current diagram is marked, and the tree scrolls on its own so the dialog stays on the screen. Arrow keys, Home, and End move through it, and Enter picks a diagram. Escape closes the picker. The link mark uses the same Light, Dark, and Match system colors as the rest of the app. A missing target stays a quieter dashed mark.
 
@@ -291,6 +759,8 @@ flowchart LR
   Core[Core] --> Atlanta[Atlanta]
   click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"
 ```
+
+### The click line
 
 The link is that `click` line in the code editor. There is no Remove button. The file stays plain Mermaid. Delete the line to remove the link. The link mark and the drill-down go away. Change the target by editing the path in the quotes.
 
@@ -306,32 +776,54 @@ After the node opens the core site instead:
 click Atlanta "Sites/Core.mmd" "Open Core"
 ```
 
+### Paths
+
 The path is counted from the folder that holds the current diagram. `Sites/Atlanta.mmd` written in `WAN.mmd` is that file. `../WAN.mmd` written in `Sites/Atlanta.mmd` is the overview. The last quoted string is an optional tooltip. An older `nerdgram:Sites/Atlanta.mmd` line, and the older `diagram:` prefix, still open. Those are counted from the library root, which is the data directory. The strings are in the `.mmd` file, so GitHub sync copies them with the diagram and they still resolve after a pull.
+
+### Opening a link
 
 A linked node shows a small link mark in the preview and in presentation. Clicking it opens that diagram in this window. The trail along the top of the preview, and again in presentation, is the path you took, for example **WAN > Atlanta > Rack 3**, with **Back** and **Forward**. It does not open a new tab. Presentation keeps that drill-down in the same full-screen view.
 
 The sample pair is `WAN.mmd` and `Sites/Atlanta.mmd`. Click Atlanta on the overview to open the site.
 
+### Links panel
+
 **Links** in **Diagram tools** lists **Links to** and **Linked from** for this diagram, including when Diagram info is closed. A missing file, or a path that leaves the library, is named there in the same quiet words as the preview. **Diagram info** lists those links too. The panel, the health finding, and the rename and move confirmation follow Light, Dark, and Match system. A link you can open, a missing target, and the confirmation buttons keep a readable color when you point, press, focus, or disable them.
 
+### Autocomplete and warnings
+
 On a `click` line, autocomplete offers the diagrams in the workspace, with the relative path first. A missing target is a warning in the problems list and on **Diagram health**, with a hint to use **Link to diagram…** or **Repair links** when the file was renamed. Clicking it shows that message on the current diagram instead of opening a blank page.
+
+### What is not a diagram link
 
 Only a library-relative `.mmd` path is a diagram link. An absolute path, and a `..` that leaves the library, are refused. `javascript:`, `data:`, `file:`, and an `http` or `https` address are not opened. The node shows a quieter mark, and a short note says the link stays in this library. There is no error banner. Mermaid's security level is unchanged.
 
 **Links stay inside one library.** A link is part of the files in that folder, so it still works when you copy the library, share it on one process (Mode A), or share the folder across installs (Mode B). It also cannot point at a path or address outside that folder.
 
+### Repair links
+
 Renaming or moving a diagram inside the app asks first, and lists the diagrams whose click lines would change. The folder list is hidden while that confirmation is open. Escape returns to the list and moves nothing. Confirming updates those lines. A diagram that is open in an editor is skipped and named afterward, on one shared process and on a shared folder. A rename from the file manager, `git mv`, or a GitHub sync pull does not, so those links break. NerdGram remembers the path and content hash of each diagram it has seen, in `<data>/.meta/diagram-sightings.json`. **Repair links** compares that memory with the files now on disk. A path that disappeared and a new file that appeared in the same gap are a match when the content is the same, or, if the content is not, when the file name is the same and only one file fits. The dialog lists every rewrite. When the data file moved into the diagram's new folder, the same confirmation updates `nerdgram.source`. Confirming it saves those diagrams the same way an edit does, including revision history. Cancel, a dry run, or a preview writes nothing. If two files fit equally well, both are listed and neither is chosen. The same preview is `GET /api/link-repairs`, `GET /api/v1/link-repairs`, and `nerdgram repair-links`.
+
+### What can navigate
 
 Only `nerdgram:`, `diagram:`, and a relative `.mmd` path navigate inside the app. An absolute path does not. `javascript:`, `data:`, `file:`, `http`, and `https` stay on the current diagram, with a short note. A path that would leave the data directory is blocked the same way as a file operation. Links stay inside one library so a copied or shared folder still resolves, in both a shared process and a shared folder, and so a click cannot leave that folder.
 
 
 ## Thumbnails, find, and shortcuts
 
+### Thumbnails
+
 Dashboard cards keep a thumbnail of each diagram. The first time a card is on screen, the app draws it. After that, the picture is saved under `.meta/thumbs` and reused until the diagram changes. Scrolling a large folder only draws the cards you are about to see. A diagram that cannot be drawn shows “Preview unavailable” and a **Parse error** badge, and the card border turns the same red. A broken YAML header is not that failure. The grid and the list both say **Settings error**, the border stays red, and the thumbnail still draws the diagram when the body can be drawn. Under the name, the card and the list row also say **Settings need a fix**. Hovering that pill names the settings block (front matter) and the line when one is known. A diagram Mermaid cannot parse says **Parse error** in the list, with the same red pill and red border as the card. Unmuted warnings show a yellow pill and a yellow border in both views. Muted warnings and a clean diagram stay plain. Those counts come from the workspace check in [Diagram checks](#diagram-checks), not from a separate check on each card. The rest of the grid stays up.
+
+### Shortcuts
 
 **Ctrl** below means **Cmd** on a Mac. Find and go-to-line apply while the code pane is focused. The command palette applies everywhere except during presentation.
 
+### Find in the preview
+
 **Ctrl+F** in the diagram preview, or in Present, finds a node by its name or id. An IP, platform, or interface matches when the diagram names a data file in its own folder (`.cdp`, `.lldp`, `.route`, `.csv`, `.json`, `.network.json`, or `.txt`). The picture usually shows hostnames only, so those values are read from that file and mapped back to the node. The read returns only the file named in `nerdgram.source.file`, in that same folder. `GET /api/file` still accepts only `.mmd`. A diagram with no data file does not match an IP. The match is centered, zoomed in, and outlined. **Next** and **Previous**, or Down and Up, move through the matches. Enter moves to the next one. **Esc** closes the box and leaves Present open. In Present the box sits in the top-right corner, including on a narrow phone, and does not take a column beside the diagram. The same Ctrl+F while the code pane is focused stays with the code editor's own find.
+
+### Large diagrams
 
 A diagram of about 200 nodes or more shows **Rendering 1,001 nodes…** with **Cancel** on the preview, in Present, and during export, before the draw starts. Mermaid draws on the page's main thread, so the elapsed time does not tick during that draw. Cancel during the draw is kept and applied when the draw returns: the picture is dropped, and the editor says the render was cancelled. That notice stays on top of a preview that was already drawn, and the next successful render clears it. Leaving Present with Esc, or leaving fullscreen, while a draw is still running does the same thing. A smaller diagram shows no overlay.
 
@@ -348,15 +840,23 @@ A diagram of about 200 nodes or more shows **Rendering 1,001 nodes…** with **C
 | Present | F5, or Ctrl+Shift+Enter |
 | Address bar | Ctrl+L stays with the browser. The app does not bind it. |
 
+### Find and replace in the editor
+
 The find panel can match case, whole words, or a regular expression, and it can replace one match or all of them in the open diagram. **Replace in all diagrams…** on that panel opens the workspace replace with the same search filled in. The editor does not change any other file.
 
 On Windows, AltGr is reported as Ctrl+Alt. On a layout where AltGr+G types a character, Ctrl+Alt+G can type that character instead of opening Go to line. Use **Go to line** in the command palette.
+
+### Palette actions
 
 The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
 
 ## Search
 
+### Sidebar search
+
 The sidebar search box matches file names and paths, titles, tags, descriptions, notes, and the visible text in a diagram: node and edge labels, subgraph titles, sequence messages, and similar labels. It does not match a diagram only because the file says `flowchart` or `sequenceDiagram`. Results show the matching text. Opening a result jumps to that line in the editor. The command palette uses the same search. **Names only**, under the search box, limits the dashboard to file names and paths. Diagrams in the trash are not included. The gallery has its own search. Dashboard search does not list the bundled templates.
+
+### Replace across diagrams
 
 **Replace across…** on the dashboard, and **Replace across diagrams…** in the command palette, replace text in more than one diagram. The default scope is every diagram. You can limit it to the current folder, with or without subfolders, and uncheck diagrams or individual matches in the preview. Match case, whole word, and regular expressions (including `$1` in the replacement) match the editor's find bar. The default search is the diagram body. **Include front matter** also searches the YAML header. Hidden files, `.meta`, the trash, and templates are never changed.
 
@@ -364,13 +864,19 @@ Nothing is written until you preview and then replace. The preview shows each ma
 
 Replace saves each selected diagram the usual way, so the previous text is a revision first. Thumbnails, search, link sightings, and GitHub sync then update as they do for any save. A diagram open in an editor is skipped. A file that changed after the preview is skipped. The summary lists what changed and what was skipped. **Undo this replace** restores that batch and skips any file edited since. One diagram can also be restored from History.
 
+### Replace API
+
 `POST /api/replace/preview`, `POST /api/replace/apply`, and `POST /api/replace/undo` do the same work. Apply sends each file's preview hash and any match ids to skip. The same paths are under `/api/v1` (`/api/v1/replace/preview`, `/api/v1/replace/apply`, `/api/v1/replace/undo`). Preview needs a read token. Apply and undo need a read-write token. Mutating calls need `Content-Type: application/json`. `nerdgram replace` prints the preview. `--yes` applies it. See [docs/cli.md](cli.md).
 
 ## Presentation
 
+### Opening Present
+
 **Present** shows the diagram on its own, using the theme, look, and layout stored in the file. The title is the front-matter title when the file has one, and the file name otherwise. The control bar can hide the title. Node labels use the same inner padding as the preview, including a long IPv6 address.
 
 In the editor, use **Present** on the preview toolbar, press **F5**, or press **Ctrl+Shift+Enter** (**Cmd+Shift+Enter** on a Mac). **Present diagram** is also in the command palette. On the dashboard, the palette lists **Present:** and the diagram name next to **Open**. That opens `/present/` for that file. The browser tab reads **Present ·** the diagram name. **F5** is the browser reload key. NerdGram uses it for presentation only when a diagram is open and the cursor is not in a form field (search, rename, diagram info, go to line, or the command palette). It does work from the code pane. On the dashboard, the new-diagram page, and the reference, F5 still reloads the page. Ctrl+F5, Alt+F5, and Shift+F5 stay a reload. Pan and zoom keys do not run while you are typing in the editor. They run only during presentation.
+
+### Leaving and drill-down
 
 **Esc** or **Exit** leaves presentation and returns to the editor or the dashboard. If the browser is showing its own fullscreen and blocks the first Esc, press Esc again or use **Exit**.
 
@@ -378,9 +884,15 @@ A linked node drills into that diagram without leaving full screen. **Back**, **
 
 On the dashboard, **Present** on a card or a list row opens that diagram without the editor. The address looks like `/present/Welcome.mmd`. Presentation does not save the file and does not take the editor lock. A template opens at `/templates/present/<id>` and is not copied.
 
+### Control bar
+
 The bar hides after about 2.5 seconds. Move the pointer, or press Tab, to bring it back. It has zoom in, zoom out, the zoom percent, rotate left, rotate right, fit, title, full screen, and exit. On a narrow window, about 520 pixels and below, the bar is one row under the diagram. Rotate, title, and full screen move into **More**. Fit uses the height above that bar. A wider window keeps every control on the bar, over the diagram.
 
+### Fit modes
+
 **Fit** cycles the sizes that change the picture. **Fit page** shows the whole diagram. **Fit height** matches the height, up to 200%, and lets you pan sideways. That is the readable size for a wide diagram on a phone. **Fit width** matches the width, up to 200%, and lets you pan up and down. That is the readable size for a tall diagram. The first click leaves **Fit page** for whichever of those two shows more. **Fit** skips a mode that matches **Fit page**, and it skips one that would only stop at 200% without showing more than **Fit page**. The button name is the mode you are in. **0** or **F** still clears zoom, pan, and rotation and returns to **Fit page**.
+
+### Phone
 
 On a phone, a pinch zooms around the point between your fingers. One finger pans once you have left the page fit, including after **Fit height** or **Fit width**. A double-tap switches between **Fit page** and 100% at the place you tapped. A mouse wheel, keyboard, and **Rotate** stay as they are on a desktop.
 
@@ -398,52 +910,88 @@ A very wide diagram in portrait shows a short note under the diagram: turn the p
 | Fit page, and clear zoom, pan, and rotation | 0 or F |
 | Leave | Esc or **Exit** |
 
+### Zoom limits
+
 Zoom from the keys and buttons stays between 10% and 800% of the diagram's own size. **Fit page** can go outside that range so the whole diagram is visible. **Fit width** and **Fit height** stop at 200%, and they never go above 800%. A quarter turn uses the rotated size, so a tall diagram turned sideways fills a landscape screen. If fullscreen is unavailable, the diagram still fills the window. **Full screen** tries again after a click. A bad header or a diagram that cannot be drawn shows the error. The last good picture stays up when a later refresh fails. Animated fades are skipped when the system asks for reduced motion.
 
 ## Path tracing
 
+### Trace path panel
+
 **Trace path** is in **Diagram tools** on a flowchart. It opens over the canvas. **From** and **To** each list the nodes Mermaid parsed. A chip shows the label once, and the id only when it is not the same as the label. That includes a node that is only named in a chain such as `A --> B --> C`. Clicking a chip fills that field with the label and marks the chip. The same node is outlined in the preview. Typing narrows the list. Up and Down move through it, and Enter uses the highlighted chip. **Trace** highlights the path. **Clear** empties From and To and removes the highlight and the outlines. **Cancel**, or a click outside the panel, closes it and leaves that highlight. Escape closes the panel. **Trace path** is also in the command palette. The file, `<data>/.meta/`, and the server are not changed. Switching to another diagram drops the pick. Present, thumbnails, and the exports are not affected. The node search and Source-jump stay as they are.
+
+### Routing tables
 
 When the diagram was generated from a routing table and both nodes are in that table, the path is the route. The saved paste is read again with the same parser that built the diagram. A host uses its IP. A device tries each of its local addresses in the order they appear in the file, and the first one that is delivered is the one shown. At each device the longest matching prefix is used. A local address ends the walk. A connected subnet continues to the device that owns the address, or to the host that ARP and MAC data placed on a port. Several next hops of that same length are all followed. The walk stops on a loop, or after 16 hops. The list shows each hop with the prefix, the protocol, and the next hop. A hop that has no drawn link is still listed, with a note. A destination with no route says where the walk stopped. A next hop that belongs to no pasted device stops at that unknown-next-hop node, for example **Stopped at unknown next hop 192.0.2.1**. That is not a delivered path, so another local address on the destination is still tried. Neither result is replaced with a path along the drawn links.
 
+### Drawn links
+
 Anything else uses the links in the diagram: no routing file, a file that is not a routing table, or a node that is not in the table, such as a subnet, a stub, or a box you added. The result says it was drawn from the links, not from routing data. Each hop in that list shows the node label and its id. The path is the shortest by the number of links. Every link can be followed in either direction. When two paths are the same length, the one that uses the earlier link in the source is kept. If there is no path, the preview says so. When layers are on and a view other than All is chosen, this walk uses only the links that view shows.
+
+### Not supported
 
 IPv6, VRFs, metrics, administrative distance, and tracing to an address that is not a node are not supported. Nothing is fetched from the network.
 
 ## Share a diagram
 
+### HTML file
+
 **HTML** in the editor's Export menu, and **Share** on a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. Node labels and subgraph titles are SVG text, not HTML inside the picture. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A `url()` or an `@import` in the diagram's theme CSS that points off the page is removed. A diagram that is not ready to draw is not exported.
+
+### Other formats
 
 The API still renders SVG or PNG. HTML is built from that SVG on this computer. JPG and PDF stay in the browser export menu.
 
 ## Suggest groups
 
+### In the editor
+
 **Suggest groups** is in **Diagram tools** on the preview header. On a flowchart it opens a preview. It can propose a site, a tier (core, distribution, or access), a zone or VLAN, or a shared name prefix. Each node is offered once, in that order. A group needs two nodes. Nothing is written until you accept, and you can uncheck a group first. Accepted groups are ordinary Mermaid subgraphs. Cancel leaves the file as it is.
 
+### Nodes already grouped
+
 A node that is already in a subgraph stays there. That includes a subgraph you wrote, a group column from generate-from-data, a CDP or LLDP group, and a Visio group or Lucid container that came in as a subgraph. If the suggested title matches a top-level subgraph, the new nodes are added to that subgraph instead of starting a second one with the same title. A nested subgraph with that title is left alone, and those nodes stay ungrouped. A diagram that is not a flowchart explains that and does not change.
+
+### Command line
 
 `nerdgram cluster file.mmd` prints the same preview and does not write. `nerdgram cluster file.mmd --accept site:Atlanta -o grouped.mmd` writes a copy. `--accept all` takes every suggestion. The original file stays put unless you name it with `-o`.
 
 ## Template gallery
 
+### Opening the gallery
+
 **New diagram** on the dashboard, **Browse templates** on the Paste Mermaid page, **Template gallery** in the sidebar, and the command palette all open the gallery at `/templates`. The gallery header is **About**, **Support**, **Commands**, and **Back to dashboard**. It does not include **Paste Mermaid**. The command palette still lists **Paste Mermaid**. **Expand all** and **Collapse all** sit with the category filters and open or close the sections that are showing, including while a search or filter is active. The palette lists **Open template gallery** and **New from template:** plus each template name. Those commands do not add a shortcut.
+
+### Categories
 
 The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
 
+### Cards
+
 Each card shows a preview, the name, a short description, a category, and the diagram type. Search matches the name, description, tags, category, and diagram type. The category, type, and tag menus narrow the grid further. **Present** opens the template full screen without copying it. Shipped templates have no Edit, Rename, or Delete.
+
+### Use template
 
 **Use template** asks for a **File name** and a folder. The folder list is the same picker used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
 
+### Create as template
+
 **Create as template** in the editor, and the same command in the palette, saves a copy of the open diagram under User created. The original diagram is not changed. The dialog starts from the title, description, and tags. The category is always User created. A matching user template asks whether to rename or replace it. **Edit** opens that template in the editor. The header says **Editing template**, and the path reads Templates / User created / the name. Saving writes the template, not a diagram folder. **Rename** and **Delete** are on the card. Delete asks first and does not change diagrams already created from the template.
+
+### Shipped templates
 
 Shipped templates include a network topology and a home lab (Network), a flowchart and a sequence (Software), a firewall rule policy (Security), and a rack elevation (Data Center), plus starters for WAN, cloud, security, industrial, data center, and planning diagrams. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737).
 
 Shipped files live in `templates/` at the project root, next to `reference/`. They are not in `diagrams/`, and they are not under `.meta`. To add a shipped template, drop a `.mmd` file in `templates/` and refresh the gallery. The file name is lowercase letters, numbers, and hyphens, such as `lab-wireless.mmd`. Files in subfolders are skipped. Start the file with Mermaid front matter: `title`, `config.theme` set to a built-in Mermaid theme, and a `nerdgram` block with `description`, `tags`, and `category`. The diagram has to be valid Mermaid or the preview shows “Preview unavailable.” No manifest is required. Put `category` in one of the section names above.
 
+### User templates
+
 `templates/` is part of the app. The image copies that folder in and leaves it read-only, the same way it copies `reference/`. User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and search skip that hidden folder. They stay on the data volume across a container rebuild. GitHub sync does not copy hidden paths, so user templates stay on this computer. `POST /api/templates` creates one from diagram content or a workspace path. `PUT /api/templates/:id` saves it. `POST /api/templates/:id/rename` renames it. `DELETE /api/templates/:id` deletes it. A shipped id answers **403**. `nerdgram template save <diagram>` and `nerdgram template rm <id>` do the same on this computer. They do not call the API. `--replace` overwrites a user template with the same id.
 
 
 ## Syntax reference
+
+### Where the mirror lives
 
 NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits after **Diagram health**. The same link in the editor top bar, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was.
 
@@ -451,6 +999,8 @@ NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can 
 - When `NERDGRAM_DATA_DIR` is set, a sync writes to `<data>/.meta/reference`. Reads use that copy when it has a manifest, and the bundled tree otherwise.
 - When `NERDGRAM_DATA_DIR` is unset, sync replaces `reference/` at the repo root.
 - Local annotations: `diagrams/.meta/syntax-overrides.json`, or `<data>/.meta/syntax-overrides.json` when `NERDGRAM_DATA_DIR` is set. These notes are per page and are not part of the replace.
+
+### Sync
 
 While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and the linked `/syntax/*.html` diagram pages, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
 
