@@ -117,7 +117,7 @@ CSV and JSON still use the [Generate from data](generate-from-data.md#generate-f
 A network script can post `show cdp neighbors detail` and NerdGram builds the diagram. This paste is two devices in one call:
 
 ```bash
-curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate" \
+curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate/upsert" \
   -H "Authorization: Bearer ng_your_token" \
   -H "Content-Type: application/json" \
   -d '{"path":"Network/Core.mmd","format":"cdp","groupBy":"platform","text":"core-sw#show cdp neighbors detail\n-------------------------\nDevice ID: dist-sw\nPlatform: cisco WS-C3750X-48, Capabilities: Switch\nInterface: GigabitEthernet1/0/1, Port ID (outgoing port): GigabitEthernet1/0/48\n-------------------------\nDevice ID: access-sw\nPlatform: cisco WS-C2960-24TT-L, Capabilities: Switch\nInterface: GigabitEthernet1/0/2, Port ID (outgoing port): GigabitEthernet0/1\n"}'
@@ -148,7 +148,7 @@ nerdgram refresh Campus-L3.mmd
 Network JSON is the same one-call shape. `text` is the whole document. A later refresh of `Campus-L3.mmd` rebuilds the Layer 3 view from the new document and leaves notes outside the markers.
 
 ```bash
-curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate" \
+curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate/upsert" \
   -H "Authorization: Bearer ng_your_token" \
   -H "Content-Type: application/json" \
   -d '{"path":"Campus-L3.mmd","format":"network","view":"l3","text":"{\"schemaVersion\":1,\"devices\":[{\"name\":\"core\"},{\"name\":\"dist\"}],\"interfaces\":[{\"device\":\"core\",\"name\":\"Gi0/0\",\"ipv4\":[{\"address\":\"10.0.0.1\",\"prefix\":30}]},{\"device\":\"dist\",\"name\":\"Gi0/1\",\"ipv4\":[{\"address\":\"10.0.0.2\",\"prefix\":30}]}]}"}'
@@ -157,7 +157,7 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate" \
 `nerdgram refresh` sends `save: true`, and `writeData: true` when `--data` is set. CSV still works:
 
 ```bash
-curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate" \
+curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate/upsert" \
   -H "Authorization: Bearer ng_your_token" \
   -H "Content-Type: application/json" \
   -d '{"path":"Campus.mmd","text":"Local Device,Remote Device\nCore,Atlanta\n"}'

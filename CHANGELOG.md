@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Fixed:** Token and GitHub sign-in routes accept only a connection from the machine that runs NerdGram. The check is the TCP address, not the Host header. GET `/mcp` rejects a foreign Origin the same way POST does (#408).
 - **Added:** `/mcp` accepts a Host when `/api/v1` accepts that Host. A loopback bind with no allowed hosts stays localhost only. A LAN call still needs an automation token (#408).
+- **Fixed:** Install samples set `NERDGRAM_INSTALL_HINT`, generate examples use upsert, Diagram tools lists Links, and `nerdgram --help` includes `template` and optional duplicate and delete data flags (#406).
 - **Fixed:** The automation API table lists `route` and `arpmac` on generate preview, create, and upsert, and it lists `hosts` (`ports`, `port-counts`, `vlan-counts`). `view` is required for network on those calls, and `direction` and `groupBy` name the values the server accepts (#404).
 
 ## 2.6.0 "Astrolabe" - 2026-11-29

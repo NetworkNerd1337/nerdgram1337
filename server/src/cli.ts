@@ -72,8 +72,10 @@ Usage
   nerdgram lint [path|file] [--strict]
   nerdgram rename <from> <to>
   nerdgram move <from> [folder]
-  nerdgram duplicate <path> (--copy-data | --share-data)
-  nerdgram delete <path> (--with-data | --keep-data)
+  nerdgram duplicate <path> [--copy-data | --share-data]
+  nerdgram delete <path> [--with-data | --keep-data]
+  nerdgram template save <diagram> [--name <name>] [--replace]
+  nerdgram template rm <id>
   nerdgram token create --name <name> --scope read|read-write
   nerdgram token list
   nerdgram token revoke <id>
