@@ -23,7 +23,7 @@ const HTML_LABEL_KEYS = [
 ];
 
 export function withSvgTextLabels(config: Record<string, unknown>): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...config };
+  const next: Record<string, unknown> = { ...config, htmlLabels: false };
   for (const key of HTML_LABEL_KEYS) {
     const current = next[key];
     const block =

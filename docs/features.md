@@ -365,7 +365,7 @@ IPv6, VRFs, metrics, administrative distance, and tracing to an address that is 
 
 ## Share a diagram
 
-**HTML** in the editor's Export as menu, and **Share** on a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A diagram that is not ready to draw is not exported.
+**HTML** in the editor's Export as menu, and **Share** on a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. Node labels and subgraph titles are SVG text, not HTML inside the picture. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A `url()` or an `@import` in the diagram's theme CSS that points off the page is removed. A diagram that is not ready to draw is not exported.
 
 The API still renders SVG or PNG. HTML is built from that SVG on this computer. JPG and PDF stay in the browser export menu.
 

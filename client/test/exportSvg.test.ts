@@ -12,6 +12,7 @@ describe("export background and svg text labels", () => {
   it("turns html labels off without dropping a diagram's other options", () => {
     const config = withSvgTextLabels({ theme: "neo-dark", flowchart: { curve: "basis" } });
     expect(config.theme).toBe("neo-dark");
+    expect(config.htmlLabels).toBe(false);
     expect(config.flowchart).toMatchObject({ curve: "basis", htmlLabels: false });
     expect((config.sequence as { htmlLabels: boolean }).htmlLabels).toBe(false);
   });

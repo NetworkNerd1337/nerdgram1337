@@ -36,82 +36,165 @@ function isSpace(char: string): boolean {
   return char === " " || char === "\n" || char === "\r" || char === "\t";
 }
 
-/** Drop `on…=` attributes, including a second `on` glued to the name. */
+function isOnAttributeAt(value: string, index: number): boolean {
+  if ((value[index] ?? "").toLowerCase() !== "o" || (value[index + 1] ?? "").toLowerCase() !== "n") return false;
+  if (index > 0 && isNameChar(value[index - 1] ?? "")) return false;
+  return isNameChar(value[index + 2] ?? "");
+}
+
+/**
+ * Drop `on…=` attributes. The name may follow whitespace or a slash, as in
+ * `<svg/onload=alert(1)>`.
+ */
 function stripOnAttributes(value: string): string {
   let out = "";
   let index = 0;
   while (index < value.length) {
-    if (!isSpace(value[index] ?? "")) {
+    if (!isOnAttributeAt(value, index)) {
       out += value[index];
       index += 1;
       continue;
     }
-    const spaceAt = index;
-    while (index < value.length && isSpace(value[index] ?? "")) index += 1;
-    const nameAt = index;
-    if ((value[index] ?? "").toLowerCase() !== "o" || (value[index + 1] ?? "").toLowerCase() !== "n") {
-      out += value.slice(spaceAt, nameAt);
-      continue;
-    }
-    while (index < value.length && isNameChar(value[index] ?? "")) index += 1;
-    while (index < value.length && isSpace(value[index] ?? "")) index += 1;
-    if (value[index] !== "=") {
-      out += value.slice(spaceAt, nameAt);
-      index = nameAt;
-      continue;
-    }
-    index += 1;
-    while (index < value.length && isSpace(value[index] ?? "")) index += 1;
-    const quote = value[index];
-    if (quote === '"' || quote === "'") {
+    let cursor = index + 2;
+    while (cursor < value.length && isNameChar(value[cursor] ?? "")) cursor += 1;
+    while (cursor < value.length && isSpace(value[cursor] ?? "")) cursor += 1;
+    if (value[cursor] !== "=") {
+      out += value[index];
       index += 1;
-      while (index < value.length && value[index] !== quote) index += 1;
-      if (index < value.length) index += 1;
-    } else {
-      while (index < value.length && !isSpace(value[index] ?? "") && value[index] !== ">") index += 1;
+      continue;
     }
+    cursor += 1;
+    while (cursor < value.length && isSpace(value[cursor] ?? "")) cursor += 1;
+    const quote = value[cursor];
+    if (quote === '"' || quote === "'") {
+      cursor += 1;
+      while (cursor < value.length && value[cursor] !== quote) cursor += 1;
+      if (cursor < value.length) cursor += 1;
+    } else {
+      while (
+        cursor < value.length &&
+        !isSpace(value[cursor] ?? "") &&
+        value[cursor] !== ">" &&
+        value[cursor] !== "/"
+      ) {
+        cursor += 1;
+      }
+    }
+    index = cursor;
   }
   return out;
 }
 
 function stripElement(value: string, tag: string): string {
   let current = value;
-  const open = `<${tag}`;
-  const close = `</${tag}`;
+  let from = 0;
   let guard = 0;
-  while (guard < 20) {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  while (guard < 40) {
     guard += 1;
     const lower = current.toLowerCase();
-    const start = lower.indexOf(open);
+    const start = lower.indexOf(open, from);
     if (start < 0) break;
-    const end = lower.indexOf(`${close}>`, start);
-    current = end < 0 ? current.slice(0, start) : current.slice(0, start) + current.slice(end + close.length + 1);
+    const next = lower[start + open.length] ?? "";
+    if (/[a-z0-9]/.test(next)) {
+      from = start + open.length;
+      continue;
+    }
+    const endTag = lower.indexOf(close, start);
+    const self = lower.indexOf("/>", start);
+    const gt = lower.indexOf(">", start);
+    if (self !== -1 && (endTag === -1 || self < endTag) && gt !== -1 && self <= gt + 1) {
+      current = current.slice(0, start) + current.slice(self + 2);
+      from = start;
+      continue;
+    }
+    if (endTag !== -1) {
+      current = current.slice(0, start) + current.slice(endTag + close.length);
+      from = start;
+      continue;
+    }
+    current = gt === -1 ? current.slice(0, start) : current.slice(0, start) + current.slice(gt + 1);
+    from = start;
   }
   return current;
 }
 
-/** Keep fragment links. Every other URL becomes `#` so the file does not fetch. */
-function neutralizeUrls(value: string): string {
+function fragmentUrl(raw: string): boolean {
+  const trimmed = raw.trim().replace(/^['"]|['"]$/g, "").trim();
+  const decoded = decodeUrl(trimmed);
+  const lower = decoded.toLowerCase();
+  if (
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("http:") ||
+    lower.startsWith("https:") ||
+    lower.startsWith("//")
+  ) {
+    return false;
+  }
+  return decoded.startsWith("#") && !decoded.startsWith("#//");
+}
+
+/** Drop `@import` and any `url()` that is not a local `#fragment`. */
+function sanitizeCss(css: string): string {
+  const withoutImport = css.replace(/@import\b[^;]*;?/gi, "");
+  return withoutImport.replace(/url\(\s*([^)]*?)\s*\)/gi, (match, inner: string) => (fragmentUrl(inner) ? match : "none"));
+}
+
+function sanitizeStyleBlocks(value: string): string {
+  return value.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, (block) => {
+    const openEnd = block.indexOf(">");
+    const closeAt = block.toLowerCase().lastIndexOf("</style>");
+    if (openEnd < 0 || closeAt < openEnd) return block;
+    return block.slice(0, openEnd + 1) + sanitizeCss(block.slice(openEnd + 1, closeAt)) + block.slice(closeAt);
+  });
+}
+
+function sanitizeStyleAttributes(value: string): string {
   return value.replace(
-    /(\s(?:href|xlink:href|src)\s*=\s*)(["'])([^"']*)\2/gi,
-    (_match, prefix: string, quote: string, url: string) => {
-      const decoded = decodeUrl(url);
-      if (decoded.startsWith("#") && !decoded.startsWith("#//")) return `${prefix}${quote}${url}${quote}`;
-      return `${prefix}${quote}#${quote}`;
+    /((?:^|[\s/])style\s*=\s*)(?:(["'])([\s\S]*?)\2|([^\s>]+))/gi,
+    (_match, prefix: string, quote: string | undefined, quoted: string | undefined, bare: string | undefined) => {
+      const css = sanitizeCss(quote ? (quoted ?? "") : (bare ?? ""));
+      return quote ? `${prefix}${quote}${css}${quote}` : `${prefix}${css}`;
     },
   );
 }
 
-/** SVG for the share file. Script, foreign HTML, event handlers, and remote URLs are removed. */
+/** Keep fragment links. Every other href, including an unquoted `javascript:`, becomes `#`. */
+function neutralizeUrls(value: string): string {
+  return value.replace(
+    /((?:xlink:)?href|src)\s*=\s*(?:(["'])([^"']*)\2|([^\s>"']+))/gi,
+    (match, name: string, quote: string | undefined, quoted: string | undefined, bare: string | undefined) => {
+      const url = quote ? (quoted ?? "") : (bare ?? "");
+      if (fragmentUrl(url)) return match;
+      return quote ? `${name}=${quote}#${quote}` : `${name}=#`;
+    },
+  );
+}
+
+/** Mermaid splits one label across several tspans. Join them so the words stay one string. */
+function joinSplitLabelText(svg: string): string {
+  return svg.replace(/(?:<tspan\b[^>]*text-inner-tspan[^>]*>[^<]*<\/tspan>\s*){2,}/gi, (group) => {
+    const parts = [...group.matchAll(/<tspan\b[^>]*>([^<]*)<\/tspan>/gi)].map((match) => match[1] ?? "");
+    const text = parts
+      .join("")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    return `<tspan class="text-inner-tspan">${text}</tspan>`;
+  });
+}
 export function sanitizeShareSvg(svg: string): string {
   const start = svg.toLowerCase().indexOf("<svg");
   if (start < 0) return "";
   const end = svg.toLowerCase().lastIndexOf("</svg>");
   const slice = end > start ? svg.slice(start, end + "</svg>".length) : svg.slice(start);
-  let current = slice;
-  for (const tag of ["script", "foreignobject", "iframe", "object", "embed"]) {
+  let current = joinSplitLabelText(slice);
+  for (const tag of ["script", "foreignobject", "iframe", "object", "embed", "animate", "animatetransform", "set"]) {
     current = stripElement(current, tag);
   }
+  current = sanitizeStyleAttributes(sanitizeStyleBlocks(current));
   return neutralizeUrls(stripOnAttributes(current));
 }
 

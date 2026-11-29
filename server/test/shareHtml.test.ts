@@ -23,6 +23,36 @@ describe("share html", () => {
     expect(html).toContain("Drag to pan");
   });
 
+  it("drops remote css, unquoted script urls, slash event handlers, and animation elements", () => {
+    const html = buildShareHtml({
+      title: "Campus",
+      svg: [
+        "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+        "<style>@import url(https://evil.example/a.css); rect { fill: url(https://evil.example/p.png); } .ok { fill: url(#shade); }</style>",
+        "<rect style=\"fill: url(https://evil.example/q.png)\" width=\"4\" height=\"4\"/>",
+        "<rect/onload=alert(1) width=\"2\" height=\"2\"/>",
+        "<a href=javascript:alert(1)><text>Core Switch</text></a>",
+        "<a xlink:href=https://evil.example/r><text>Edge Routers</text></a>",
+        "<animate attributeName=\"href\" values=\"https://evil.example/s\"/>",
+        "<set attributeName=\"onload\" to=\"alert(1)\"/>",
+        "<animateTransform attributeName=\"href\" to=\"https://evil.example/t\"/>",
+        "</svg>",
+      ].join(""),
+    });
+    expect(html).toContain("Core Switch");
+    expect(html).toContain("Edge Routers");
+    expect(html).not.toContain("https://evil.example");
+    expect(html).not.toContain("@import");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("onload");
+    expect(html.toLowerCase()).not.toContain("<animate");
+    expect(html.toLowerCase()).not.toContain("<set");
+    expect(html.toLowerCase()).not.toContain("<animatetransform");
+    expect(html).toContain("url(#shade)");
+    expect(html).toContain("href=#");
+    expect(html).toContain("xlink:href=#");
+  });
+
   it("omits an empty description and returns nothing for a string that is not SVG", () => {
     const html = buildShareHtml({ title: "Only", svg: "not a picture" });
     expect(html).not.toContain("<p></p>");

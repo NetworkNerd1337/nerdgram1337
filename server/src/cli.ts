@@ -405,19 +405,24 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
   const outputFormat = formatOf(output);
   const format: RenderFormat = outputFormat === "html" ? "svg" : outputFormat;
   const server = parsed.flags.get("server") === true;
-  if (server && (await pathExists(target))) {
+  const onDisk = await pathExists(target);
+  if (server && onDisk && outputFormat !== "html") {
     throw new CliError(
       `${target} is a file on this computer. Drop --server to render it here. --server renders a workspace path such as Sites/Campus.mmd on the NerdGram server.`,
     );
   }
-  const local = !server && (await pathExists(target));
+  const local = onDisk && (outputFormat === "html" || !server);
   let bytes: Buffer;
-  if (local) {
+  if (outputFormat === "html") {
+    const source = onDisk ? await fs.readFile(target, "utf8") : await workspaceSource(parsed, io, target);
+    const { renderDiagram } = await loadRender();
+    const rendered = await renderDiagram({ source, format: "svg", textLabels: true });
+    bytes = Buffer.from(await shareHtml(rendered.body.toString("utf8"), source, target), "utf8");
+  } else if (local) {
     const source = await fs.readFile(target, "utf8");
     const { renderDiagram } = await loadRender();
     const rendered = await renderDiagram({ source, format });
     bytes = rendered.body;
-    if (outputFormat === "html") bytes = Buffer.from(await shareHtml(bytes.toString("utf8"), source, target), "utf8");
   } else {
     const { base, token } = configOf(parsed.flags, io.env);
     let result: Awaited<ReturnType<typeof callApi>>;
@@ -433,13 +438,34 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
       throw err;
     }
     bytes = result.bytes;
-    if (outputFormat === "html") {
-      bytes = Buffer.from(await shareHtml(bytes.toString("utf8"), "", target), "utf8");
-    }
   }
   await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
   await fs.writeFile(output, bytes);
   writeOut(io, isJson(parsed.flags), { output, format: outputFormat, bytes: bytes.length, offline: local }, `Wrote ${output}`);
+}
+
+async function workspaceSource(parsed: Parsed, io: Io, target: string): Promise<string> {
+  const { base, token } = configOf(parsed.flags, io.env);
+  let result: Awaited<ReturnType<typeof callApi>>;
+  try {
+    result = await callApi(
+      base,
+      requireToken(token),
+      "GET",
+      `/api/v1/diagrams/content?path=${encodeURIComponent(target)}`,
+    );
+  } catch (err) {
+    if (err instanceof CliError && err.status === 404) {
+      throw new CliError(
+        `No diagram named ${target} is in the workspace. --server uses a workspace path such as Sites/Campus.mmd. To render a file on this computer, drop --server.`,
+        404,
+      );
+    }
+    throw err;
+  }
+  const content = (result.json as { content?: unknown }).content;
+  if (typeof content !== "string") throw new CliError(`No diagram named ${target} is in the workspace.`, 404);
+  return content;
 }
 
 async function shareHtml(svg: string, source: string, target: string): Promise<string> {
@@ -489,14 +515,16 @@ async function clusterCommand(parsed: Parsed, io: Io): Promise<void> {
   const known = new Set(suggestion.proposals.map((proposal) => proposal.id));
   const unknown = ids.filter((id) => !known.has(id));
   if (unknown.length > 0) throw new CliError(`Unknown group ${unknown.join(", ")}.`);
-  const next = applyClusters(source, ids);
+  const applied = applyClusters(source, ids);
   await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
-  await fs.writeFile(output, next.endsWith("\n") ? next : `${next}\n`, "utf8");
+  await fs.writeFile(output, applied.source.endsWith("\n") ? applied.source : `${applied.source}\n`, "utf8");
+  const skippedLines = applied.skipped.map((item) => `Skipped ${item.id}. ${item.reason}`);
+  const wrote = applied.accepted.length > 0 ? `Wrote ${output}` : `Nothing was added. Wrote ${output} unchanged.`;
   writeOut(
     io,
     isJson(parsed.flags),
-    { ...suggestion, accepted: ids, output },
-    `Wrote ${output}`,
+    { ...suggestion, accepted: applied.accepted, skipped: applied.skipped, output },
+    [wrote, ...skippedLines].filter(Boolean).join("\n"),
   );
 }
 

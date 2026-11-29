@@ -31,6 +31,20 @@ export type ClusterSuggestion = {
   note: string;
 };
 
+export type ClusterSkip = {
+  id: string;
+  reason: string;
+};
+
+export type ClusterApplyResult = {
+  source: string;
+  accepted: string[];
+  skipped: ClusterSkip[];
+};
+
+const NESTED_TITLE_REASON =
+  "A nested subgraph already uses that title, so those nodes were left where they are.";
+
 type Member = {
   id: string;
   label: string;
@@ -270,13 +284,26 @@ function newBlock(proposal: ClusterProposal, used: Set<string>): string[] {
   return [`  subgraph ${id}["${mermaidLabel(proposal.title)}"]`, ...nodeLines(proposal, "    "), "  end"];
 }
 
-export function applyClusters(source: string, acceptIds: readonly string[]): string {
-  if (acceptIds.length === 0) return source;
+export function applyClusters(source: string, acceptIds: readonly string[]): ClusterApplyResult {
+  if (acceptIds.length === 0) return { source, accepted: [], skipped: [] };
   const suggestion = suggestClusters(source);
-  if (!suggestion.flowchart) return source;
+  if (!suggestion.flowchart) {
+    return {
+      source,
+      accepted: [],
+      skipped: acceptIds.map((id) => ({ id, reason: suggestion.note })),
+    };
+  }
   const wanted = new Set(acceptIds);
   const chosen = suggestion.proposals.filter((proposal) => wanted.has(proposal.id));
-  if (chosen.length === 0) return source;
+  const unknown = acceptIds.filter((id) => !suggestion.proposals.some((proposal) => proposal.id === id));
+  if (chosen.length === 0) {
+    return {
+      source,
+      accepted: [],
+      skipped: unknown.map((id) => ({ id, reason: "That group is not in the preview." })),
+    };
+  }
   const ended = /\n$/.test(source);
   const lines = source.split(/\r?\n/);
   const start = bodyStart(lines);
@@ -290,18 +317,25 @@ export function applyClusters(source: string, acceptIds: readonly string[]): str
   const moved = new Set<number>();
   const blocks: string[][] = [];
   const fresh: ClusterProposal[] = [];
+  const skipped: ClusterSkip[] = unknown.map((id) => ({ id, reason: "That group is not in the preview." }));
+  const accepted: string[] = [];
   for (const proposal of chosen) {
     const span = spans.find((item) => item.title.toLowerCase() === proposal.title.toLowerCase() && !moved.has(item.start));
     if (span) {
       moved.add(span.start);
       blocks.push(withMembers(span, proposal));
+      accepted.push(proposal.id);
       continue;
     }
     const nested = outline?.subgraphs.some(
       (item) => !item.topLevel && item.title.toLowerCase() === proposal.title.toLowerCase(),
     );
-    if (nested) continue;
+    if (nested) {
+      skipped.push({ id: proposal.id, reason: NESTED_TITLE_REASON });
+      continue;
+    }
     fresh.push(proposal);
+    accepted.push(proposal.id);
   }
   const kept: string[] = [];
   for (let index = 0; index < lines.length; index += 1) {
@@ -313,11 +347,11 @@ export function applyClusters(source: string, acceptIds: readonly string[]): str
     kept.push(lines[index] ?? "");
   }
   for (const proposal of fresh) blocks.push(newBlock(proposal, used));
-  if (blocks.length === 0) return source;
+  if (blocks.length === 0) return { source, accepted: [], skipped };
   const at = directionIndex(kept, bodyStart(kept));
   const inserted = blocks.flatMap((block) => ["", ...block]);
   kept.splice(at + 1, 0, ...inserted);
   let next = kept.join("\n");
   if (ended && !next.endsWith("\n")) next += "\n";
-  return next;
+  return { source: next, accepted, skipped };
 }

@@ -27,8 +27,8 @@ describe("suggest groups", () => {
     expect(suggestion.flowchart).toBe(true);
     expect(suggestion.proposals.map((item) => item.id)).toEqual(["site:Atlanta", "tier:Core"]);
     expect(suggestion.proposals[0]?.nodeIds).toEqual(["A", "B"]);
-    expect(applyClusters(source, [])).toBe(source);
-    const next = applyClusters(source, ["site:Atlanta"]);
+    expect(applyClusters(source, []).source).toBe(source);
+    const next = applyClusters(source, ["site:Atlanta"]).source;
     expect(next).toContain('subgraph g_Atlanta["Atlanta"]');
     expect(next).toContain("%% nerdgram:tag A site:Atlanta");
     expect(next).not.toContain('subgraph g_Core["Core"]');
@@ -48,7 +48,7 @@ describe("suggest groups", () => {
     expect(suggestion.alreadyGrouped).toBe(2);
     expect(suggestion.proposals.map((item) => item.id)).toEqual(["tier:Access"]);
     expect(suggestion.proposals[0]?.nodeIds).toEqual(["C", "D"]);
-    const next = applyClusters(source, ["tier:Access"]);
+    const next = applyClusters(source, ["tier:Access"]).source;
     expect(next.match(/subgraph/g)).toHaveLength(1);
     expect(next).toContain('C["Access 3"]');
     expect(next).toContain('D["Access 4"]');
@@ -63,18 +63,28 @@ describe("suggest groups", () => {
     const sequence = suggestClusters("sequenceDiagram\n  Alice->>Bob: hi");
     expect(sequence.flowchart).toBe(false);
     expect(sequence.proposals).toEqual([]);
-    expect(applyClusters(sequence.note, ["name:nyc"])).toBe(sequence.note);
+    expect(applyClusters(sequence.note, ["name:nyc"]).source).toBe(sequence.note);
     const nested = [
       "flowchart LR",
       "  subgraph outer[Site]",
-      "    subgraph inner[Core]",
-      "      A[Core 1]",
+      "    subgraph inner[BR]",
+      "      A[BR one]",
       "    end",
       "  end",
-      "  C[Core 2]",
-      "  D[Core 3]",
+      "  %% nerdgram:tag C site:BR",
+      "  %% nerdgram:tag D site:BR",
+      "  C[North]",
+      "  D[South]",
     ].join("\n");
-    expect(applyClusters(nested, ["tier:Core"])).toBe(nested);
+    const skipped = applyClusters(nested, ["site:BR"]);
+    expect(skipped.source).toBe(nested);
+    expect(skipped.accepted).toEqual([]);
+    expect(skipped.skipped).toEqual([
+      {
+        id: "site:BR",
+        reason: "A nested subgraph already uses that title, so those nodes were left where they are.",
+      },
+    ]);
   });
 
   it("prints a preview without changing the file, then writes only the accepted copy", async () => {
@@ -102,5 +112,29 @@ describe("suggest groups", () => {
     expect(await main(["cluster", file, "--accept", "name:nyc", "-o", copy], io)).toBe(0);
     expect(await fs.readFile(file, "utf8")).toBe(source);
     expect(await fs.readFile(copy, "utf8")).toContain('subgraph g_nyc["nyc"]');
+    const nested = path.join(dir, "Nested.mmd");
+    await fs.writeFile(
+      nested,
+      [
+        "flowchart LR",
+        "  subgraph outer[Site]",
+        "    subgraph inner[BR]",
+        "      A[BR one]",
+        "    end",
+        "  end",
+        "  %% nerdgram:tag C site:BR",
+        "  %% nerdgram:tag D site:BR",
+        "  C[North]",
+        "  D[South]",
+      ].join("\n"),
+    );
+    const nestedOut = path.join(dir, "Nested-out.mmd");
+    stdout.length = 0;
+    expect(await main(["cluster", nested, "--accept", "site:BR", "-o", nestedOut, "--json"], io)).toBe(0);
+    const reported = JSON.parse(stdout.join("")) as { accepted: string[]; skipped: { id: string; reason: string }[] };
+    expect(reported.accepted).toEqual([]);
+    expect(reported.skipped[0]?.id).toBe("site:BR");
+    expect(reported.skipped[0]?.reason).toMatch(/nested subgraph/);
+    expect(await fs.readFile(nested, "utf8")).toContain("subgraph inner[BR]");
   });
 });

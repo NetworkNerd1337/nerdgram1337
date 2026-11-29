@@ -233,14 +233,54 @@ describe("nerdgram CLI", () => {
       const svgText = await fs.readFile(svg, "utf8");
       expect(svgText).toContain("<svg");
       expect(svgText).toContain("Alpha");
-      const html = path.join(dir, "Local.html");
+      const htmlFile = path.join(dir, "Share.mmd");
+      const html = path.join(dir, "Share.html");
+      await fs.writeFile(
+        htmlFile,
+        [
+          "---",
+          "title: Campus edge",
+          "nerdgram:",
+          "  description: Shared view",
+          "config:",
+          "  themeCSS: \"rect { fill: url(https://evil.example/p.png); }\"",
+          "---",
+          "flowchart LR",
+          "  subgraph edge[Edge Routers]",
+          "    sw1[Core Switch]",
+          "  end",
+        ].join("\n"),
+      );
       stdout.length = 0;
-      expect(await main(["render", source, "-o", html, "--json"], io)).toBe(0);
+      expect(await main(["render", htmlFile, "-o", html, "--json"], io)).toBe(0);
       const page = await fs.readFile(html, "utf8");
-      expect(page).toContain("<!DOCTYPE html>");
-      expect(page).toContain("<svg");
-      expect(page).toContain("Alpha");
+      expect(page).toContain("<title>Campus edge</title>");
+      expect(page).toContain("Shared view");
+      expect(page).toContain("Core Switch");
+      expect(page).toContain("Edge Routers");
+      expect(page.toLowerCase()).not.toContain("<foreignobject");
+      expect(page).not.toContain("https://evil.example");
       expect(page).not.toContain("fetch(");
+      const serverHtml = path.join(dir, "Share-server.html");
+      stdout.length = 0;
+      stderr.length = 0;
+      expect(await main(["render", htmlFile, "--server", "-o", serverHtml, ...flags], io)).toBe(0);
+      const fromLocal = await fs.readFile(serverHtml, "utf8");
+      expect(fromLocal).toContain("<title>Campus edge</title>");
+      expect(fromLocal).toContain("Shared view");
+      expect(fromLocal).toContain("Core Switch");
+      expect(fromLocal).toContain("Edge Routers");
+      expect(fromLocal.toLowerCase()).not.toContain("<foreignobject");
+      stdout.length = 0;
+      expect(await main(["put", "ShareRemote.mmd", htmlFile, ...flags], io)).toBe(0);
+      const remoteHtml = path.join(dir, "Share-remote.html");
+      stdout.length = 0;
+      expect(await main(["render", "ShareRemote.mmd", "--server", "-o", remoteHtml, ...flags], io)).toBe(0);
+      const fromServer = await fs.readFile(remoteHtml, "utf8");
+      expect(fromServer).toContain("<title>Campus edge</title>");
+      expect(fromServer).toContain("Shared view");
+      expect(fromServer).toContain("Core Switch");
+      expect(fromServer).not.toContain("https://evil.example");
 
       const bad = path.join(dir, "Bad.mmd");
       await fs.writeFile(bad, "flowchart LR\n  A -->\n");

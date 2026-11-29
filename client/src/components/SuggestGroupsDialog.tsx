@@ -24,7 +24,7 @@ export function SuggestGroupsDialog({ source, onClose, onAccept }: SuggestGroups
         onSubmit={(event) => {
           event.preventDefault();
           if (!canAccept) return;
-          onAccept(applyClusters(source, checked));
+          onAccept(applyClusters(source, checked).source);
         }}
       >
         <h3 id="suggest-groups-title">Suggest groups</h3>
