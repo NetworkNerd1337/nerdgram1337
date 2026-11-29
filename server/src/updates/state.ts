@@ -25,6 +25,8 @@ export type UpdateFile = {
     etag: string | null;
     fetchedAt: string;
     notFound: boolean;
+    /** Running version that stored this answer. Null on a cache written before that field existed. */
+    checkedByVersion: string | null;
     release: StoredRelease | null;
   } | null;
   manualError: { code: string; message: string } | null;
@@ -95,11 +97,13 @@ function sanitizeCache(value: unknown): UpdateFile["cache"] {
     return null;
   }
   const etag = typeof record.etag === "string" && record.etag.length < 200 ? record.etag : null;
+  const checked = typeof record.checkedByVersion === "string" ? normalizeVersion(record.checkedByVersion) : null;
   return {
     url: record.url,
     etag,
     fetchedAt: record.fetchedAt,
     notFound: record.notFound === true,
+    checkedByVersion: checked && !checked.includes("-") ? checked : null,
     release: sanitizeRelease(record.release),
   };
 }
