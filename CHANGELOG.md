@@ -6,6 +6,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Token routes and the GitHub steps that save a client ID, start the device flow, or disconnect accept only a connection from the machine that runs NerdGram. The guard is on those routes, so a different case or a trailing slash does not skip it. Creating the repository does not take or return a credential, so that route stays open for a Docker browser. Sync status stays readable and does not include the device code for a remote caller (#408).
+- **Added:** `nerdgram token create`, `nerdgram token list`, and `nerdgram token revoke`, and `nerdgram sync status`, `nerdgram sync login`, `nerdgram sync connect`, and `nerdgram sync disconnect` (#408).
+- **Changed:** Docker Settings no longer creates tokens or starts GitHub sign-in. Use `docker exec`. Creating the repository still works in the browser. Disconnect stays on `nerdgram sync disconnect` (#408).
+- **Added:** `/mcp` accepts a Host when `/api/v1` accepts that Host. A loopback bind with no allowed hosts stays localhost only. A LAN call still needs an automation token (#408).
+- **Docs:** MCP use cases cover the same machine, a Node LAN client, Docker on the LAN, Docker on the host only, token scope, revoke, CORS, and a non-default port (#408).
 - **Fixed:** Install samples set `NERDGRAM_INSTALL_HINT`, generate examples use upsert, Diagram tools lists Links, and `nerdgram --help` includes `template` and optional duplicate and delete data flags (#406).
 - **Fixed:** The automation API table lists `route` and `arpmac` on generate preview, create, and upsert, and it lists `hosts` (`ports`, `port-counts`, `vlan-counts`). `view` is required for network on those calls, and `direction` and `groupBy` name the values the server accepts (#404).
 

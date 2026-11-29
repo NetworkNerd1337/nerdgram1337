@@ -5,6 +5,7 @@ import { safeReadState } from "./dataHealth.js";
 import { getMetaPath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import { sendError } from "./httpError.js";
+import { requireLocalPeer } from "./security.js";
 import { writePrivateFile } from "./sync/layout.js";
 
 /**
@@ -276,7 +277,7 @@ function jsonObject(req: Request, res: Response): boolean {
 
 /** Settings routes. These stay on the UI guards and do not accept a bearer token as a substitute. */
 export function registerTokenRoutes(app: Express): void {
-  app.get("/api/tokens", async (_req, res) => {
+  app.get("/api/tokens", requireLocalPeer("token"), async (_req, res) => {
     try {
       res.json({ tokens: await listTokens() });
     } catch (err) {
@@ -284,7 +285,7 @@ export function registerTokenRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/tokens", async (req, res) => {
+  app.post("/api/tokens", requireLocalPeer("token"), async (req, res) => {
     try {
       if (!jsonObject(req, res)) return;
       const created = await createToken({ name: req.body?.name, scope: req.body?.scope });
@@ -294,7 +295,7 @@ export function registerTokenRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/tokens/clear-revoked", async (req, res) => {
+  app.post("/api/tokens/clear-revoked", requireLocalPeer("token"), async (req, res) => {
     try {
       if (!jsonObject(req, res)) return;
       res.json(await clearRevokedTokens());
@@ -303,7 +304,7 @@ export function registerTokenRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/tokens/:id/delete", async (req, res) => {
+  app.post("/api/tokens/:id/delete", requireLocalPeer("token"), async (req, res) => {
     try {
       if (!jsonObject(req, res)) return;
       res.json(await deleteRevokedToken(String(req.params.id || "")));
@@ -312,7 +313,7 @@ export function registerTokenRoutes(app: Express): void {
     }
   });
 
-  app.delete("/api/tokens/:id", async (req, res) => {
+  app.delete("/api/tokens/:id", requireLocalPeer("token"), async (req, res) => {
     try {
       const revoked = await revokeToken(String(req.params.id || ""));
       res.json({ token: revoked });

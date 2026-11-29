@@ -131,12 +131,11 @@ for _ in $(seq 1 120); do
 done
 curl -fsS "http://127.0.0.1:${PORT}/api/health" -H "Host: 127.0.0.1:${PORT}" >/dev/null || fail "health check did not pass"
 
-TOKEN_JSON="$(curl -fsS -X POST "http://127.0.0.1:${PORT}/api/tokens" \
-  -H "Host: 127.0.0.1:${PORT}" \
-  -H "Origin: http://127.0.0.1:${PORT}" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"render-smoke","scope":"read-write"}')"
-SMOKE_TOKEN="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.token || !b.token.startsWith("ng_")) process.exit(1); process.stdout.write(b.token)' "$TOKEN_JSON")"
+SMOKE_TOKEN="$(docker exec -e NERDGRAM_URL=http://127.0.0.1:8787 "$NAME" nerdgram token create --name render-smoke --scope read-write)"
+case "$SMOKE_TOKEN" in
+  ng_*) ;;
+  *) fail "token create did not print a token" ;;
+esac
 
 curl -fsS -X POST "http://127.0.0.1:${PORT}/api/v1/render" \
   -H "Host: 127.0.0.1:${PORT}" \

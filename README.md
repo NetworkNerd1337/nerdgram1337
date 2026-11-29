@@ -117,7 +117,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[GitHub sync](docs/github-sync.md).** GitHub sync is optional.
 - **[In-app updates](docs/upgrading.md#in-app-updates).** The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette.
 - **[Syntax reference](docs/features.md#syntax-reference).** NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs. **Syntax reference** in **Your space** opens it in a new tab.
-- **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams.
+- **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams on this machine or from the LAN. The setups are [Use cases](docs/mcp.md#use-cases).
 
 ## Documentation
 
@@ -134,7 +134,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Configuration](docs/configuration.md).** Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
 - **[Team use](docs/team-use.md).** NerdGram has no accounts and no roles.
 - **[Automation API](docs/api.md).** `/api/v1` is for scripts, CI, and other tools.
-- **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams. `/mcp` is streamable HTTP. `nerdgram mcp` is the stdio proxy.
+- **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams. `/mcp` is streamable HTTP. `nerdgram mcp` is the stdio proxy. Same-machine, Docker, and LAN setups are [Use cases](docs/mcp.md#use-cases).
 - **[Command-line tool](docs/cli.md).** `nerdgram` is the command-line client for NerdGram1337.
 - **[Security model](docs/security.md).** NerdGram1337 is a local, single-user personal tool.
 - **[Data and backups](docs/data-and-backups.md).** By default, diagrams live in `diagrams/` inside the project.

@@ -154,12 +154,12 @@ while IFS= read -r rel; do
   docker exec "$NAME" test -f "/data/$rel"
 done < <(find diagrams -name '*.mmd' -printf '%P\n' | sort)
 
-TOKEN_JSON="$(http -X POST "http://127.0.0.1:${PORT}/api/tokens" \
-  -H "Host: 127.0.0.1:${PORT}" \
-  -H "Origin: http://127.0.0.1:${PORT}" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"smoke","scope":"read-write"}')"
-SMOKE_TOKEN="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.token || !b.token.startsWith("ng_")) process.exit(1); process.stdout.write(b.token)' "$TOKEN_JSON")"
+# The published port is the Docker bridge, not loopback, so token routes refuse it.
+SMOKE_TOKEN="$(docker exec -e NERDGRAM_URL=http://127.0.0.1:8787 "$NAME" nerdgram token create --name smoke --scope read-write)"
+case "$SMOKE_TOKEN" in
+  ng_*) ;;
+  *) echo "token create did not print a token" >&2; exit 1 ;;
+esac
 test "$(code_of "http://127.0.0.1:${PORT}/api/v1/diagrams" -H "Host: 127.0.0.1:${PORT}")" = "401"
 http "http://127.0.0.1:${PORT}/api/v1/openapi.json" -H "Host: 127.0.0.1:${PORT}" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const b=JSON.parse(s); if (b.openapi !== "3.0.3" || !b.paths["/api/v1/diagrams"]) process.exit(1)})'
 http -X POST "http://127.0.0.1:${PORT}/api/v1/render" \

@@ -6,7 +6,6 @@ import type { createRateLimiter } from "../renderDiagram.js";
 import { sendError } from "../httpError.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "../tokens.js";
 import { createLocalBackend } from "./localBackend.js";
-import { mcpLoopbackRejection } from "./guard.js";
 import { createNerdgramMcpServer } from "./server.js";
 
 type Session = {
@@ -40,16 +39,6 @@ async function handleMcp(
   sessions: Map<string, Session>,
   options: MountMcpOptions,
 ): Promise<void> {
-  const loopback = mcpLoopbackRejection(req);
-  if (loopback === "host") {
-    res.status(403).json({ error: "Forbidden host" });
-    return;
-  }
-  if (loopback === "origin") {
-    res.status(403).json({ error: "Forbidden origin" });
-    return;
-  }
-
   const presented = bearerValue(req.header("authorization"));
   if (!presented) {
     res.status(401).json({ error: "Unauthorized", code: "unauthorized" });

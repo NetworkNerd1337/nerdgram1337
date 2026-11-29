@@ -50,6 +50,17 @@ You can set the client ID in the environment instead of the form. On macOS or Li
 
 Leave the client ID box empty and choose **Save client ID** to clear a client ID stored on this computer. An empty value is accepted. A value that is not a client ID is still rejected. `POST /api/sync/connect` before any GitHub account is connected answers **401** with code `not_connected`. Nothing was authorized, so the code is not `auth_revoked`. `auth_revoked` is reserved for a token GitHub has rejected.
 
+In Docker, the browser arrives from the bridge, including when you publish `127.0.0.1:8787:8787`. Settings does not start the device flow and does not show **Disconnect**. Sign in from the host, then create the repository. **Create repository and sync** on the settings page also works after sign-in, because that call does not take a token and does not return one. Disconnect deletes the saved token, so use the command. The user code is printed in the login terminal, not on the page. `GET /api/sync/status` still works from the browser and does not include the access token or that code. `nerdgram` uses `http://127.0.0.1` and the container `PORT` (the image sets `8787`). `--url` overrides it.
+
+```bash
+docker exec nerdgram1337 nerdgram sync login --client-id Iv1.yourClientId
+docker exec nerdgram1337 nerdgram sync connect --name nerdgram-diagrams
+docker exec nerdgram1337 nerdgram sync status
+docker exec nerdgram1337 nerdgram sync disconnect
+```
+
+On Node.js the same commands work when you run them on the machine that runs NerdGram. Settings on `http://127.0.0.1:8787` still signs in from the browser.
+
 **3. Where the token is stored**
 
 | What | Where |

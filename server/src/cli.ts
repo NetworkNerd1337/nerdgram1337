@@ -14,7 +14,8 @@ import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./upd
  * of a file that is already on disk, `convert` of a saved export, and
  * `export <target>` of a network document. Those run in this process.
  *
- * NERDGRAM_URL defaults to http://127.0.0.1:8787. NERDGRAM_TOKEN is the
+ * When NERDGRAM_URL is unset, the URL is http://127.0.0.1 and PORT, or
+ * 8787 when PORT is unset. --url overrides that. NERDGRAM_TOKEN is the
  * automation token from Settings. Flags win over the environment.
  */
 
@@ -76,6 +77,13 @@ Usage
   nerdgram delete <path> [--with-data | --keep-data]
   nerdgram template save <diagram> [--name <name>] [--replace]
   nerdgram template rm <id>
+  nerdgram token create --name <name> --scope read|read-write
+  nerdgram token list
+  nerdgram token revoke <id>
+  nerdgram sync status
+  nerdgram sync login [--client-id <id>]
+  nerdgram sync connect [--name <repo>]
+  nerdgram sync disconnect
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
   nerdgram generate --path Diagram.mmd --data neighbors.lldp --format lldp --local-device edge-sw
@@ -94,7 +102,7 @@ A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
 talks to the server. Anything else uses
-NERDGRAM_URL (default http://127.0.0.1:8787) and NERDGRAM_TOKEN.
+NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787) and NERDGRAM_TOKEN.
 --url and --token override those. --server forces render to use a workspace
 path on the API, not a file on this computer. Exit status is 1 on errors.
 
@@ -150,14 +158,28 @@ User created template. It does not change the diagram. --name sets the
 template name. --replace overwrites a user template with the same id.
 template rm <id> deletes a user template. Built-in templates are refused.
 These two write the data directory on this computer. They do not call the API.
+token create, list, and revoke talk to this machine over loopback. They do
+not use NERDGRAM_TOKEN. create prints the token once, on this terminal.
+In Docker, run them with docker exec so the connection stays inside the
+container. A browser on another machine cannot create a token.
+sync status, sync login, sync connect, and sync disconnect do not use
+NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
+then waits. sync connect creates the repository. Omit --name to use
+nerdgram-diagrams. login and disconnect accept only a connection from this
+machine. In Docker, run them with docker exec. sync connect does not take or
+return a token, so the settings page can create the repository too.
+NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
+or 8787 when PORT is unset. --url overrides that.
 replace prints a preview. --yes applies it and saves each diagram, so the
 previous text is a revision. --dry-run is the default. --folder limits the
 scope. --no-recursive stays in that folder. The diagram body is searched
 unless --front-matter is set. Hidden files, .meta, trash, and templates are
 not changed. --undo restores that replace and skips a file edited since.
 mcp speaks MCP on stdin and stdout and proxies tool calls to /api/v1.
-NERDGRAM_URL defaults to http://127.0.0.1:8787. NERDGRAM_TOKEN is required.
---url and --token override those. Do not pass --json. stdout is the protocol.
+NERDGRAM_URL overrides the default. When it is unset, the URL is
+http://127.0.0.1 and the PORT environment variable, or 8787 when PORT is
+unset. --url overrides both. NERDGRAM_TOKEN is required for mcp.
+--token overrides it. Do not pass --json. stdout is the protocol.
 doctor reads the data folder on this computer. It exits 0 when the folder is
 fine, 1 for a warning, and 2 when the folder is not writable. It does not
 take the instance lock. A server that is already running is not a second
@@ -187,7 +209,115 @@ async function mcpCommand(parsed: Parsed, io: Io): Promise<void> {
   await runMcpStdio({ base, token: requireToken(token) });
 }
 
-export async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
+export async function tokenCommand(parsed: Parsed, io: Io): Promise<void> {
+  const sub = parsed.positionals[0];
+  const { base } = configOf(parsed.flags, io.env);
+  if (sub === "create") {
+    const name = flagString(parsed.flags, "name")?.trim() ?? "";
+    const scope = flagString(parsed.flags, "scope")?.trim() ?? "";
+    if (!name) throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write");
+    if (scope !== "read" && scope !== "read-write") {
+      throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write");
+    }
+    const result = await callApi(base, "", "POST", "/api/tokens", { name, scope });
+    const body = result.json as { token?: string; tokenMeta?: { id?: string; scope?: string } };
+    const token = body.token ?? "";
+    if (!token) throw new CliError("The server did not return a token.");
+    writeOut(
+      io,
+      isJson(parsed.flags),
+      { token, id: body.tokenMeta?.id, scope: body.tokenMeta?.scope },
+      `${token}\n`,
+    );
+    return;
+  }
+  if (sub === "list") {
+    const result = await callApi(base, "", "GET", "/api/tokens");
+    const body = result.json as { tokens?: { id?: string; name?: string; prefix?: string; scope?: string; revokedAt?: string | null }[] };
+    const tokens = body.tokens ?? [];
+    const lines = tokens.map((item) => {
+      const state = item.revokedAt ? "revoked" : "active";
+      return `${item.id}\t${item.scope}\t${state}\t${item.prefix}\t${item.name}`;
+    });
+    writeOut(io, isJson(parsed.flags), { tokens }, lines.length > 0 ? `${lines.join("\n")}\n` : "No tokens yet.\n");
+    return;
+  }
+  if (sub === "revoke") {
+    const id = parsed.positionals[1]?.trim() ?? "";
+    if (!id) throw new CliError("Usage: nerdgram token revoke <id>");
+    await callApi(base, "", "DELETE", `/api/tokens/${encodeURIComponent(id)}`);
+    writeOut(io, isJson(parsed.flags), { id, revoked: true }, `Revoked ${id}\n`);
+    return;
+  }
+  throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write | nerdgram token list | nerdgram token revoke <id>");
+}
+
+async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
+  const sub = parsed.positionals[0];
+  const { base } = configOf(parsed.flags, io.env);
+  if (sub === "status") {
+    const result = await callApi(base, "", "GET", "/api/sync/status");
+    const body = result.json as {
+      enabled?: boolean;
+      login?: string | null;
+      tokenSource?: string | null;
+      repo?: { htmlUrl?: string } | null;
+      device?: { userCode?: string; verificationUri?: string } | null;
+    };
+    const lines = [
+      body.enabled ? "Sync is on." : "Sync is off.",
+      body.login ? `Signed in as ${body.login}.` : "Not signed in.",
+      body.repo?.htmlUrl ? body.repo.htmlUrl : "",
+      body.device?.userCode ? `Open ${body.device.verificationUri} and enter ${body.device.userCode}.` : "",
+    ].filter((line) => line.length > 0);
+    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, `${lines.join("\n")}\n`);
+    return;
+  }
+  if (sub === "login") {
+    const clientId = flagString(parsed.flags, "client-id")?.trim();
+    if (clientId) await callApi(base, "", "POST", "/api/sync/client-id", { clientId });
+    const started = await callApi(base, "", "POST", "/api/sync/device/start", {});
+    const first = started.json as { device?: { userCode?: string; verificationUri?: string } | null; error?: { message?: string } | null };
+    const code = first.device?.userCode ?? "";
+    const uri = first.device?.verificationUri ?? "";
+    if (!code || !uri) throw new CliError(first.error?.message || "GitHub did not return a device code.");
+    io.stdout(`Open ${uri}\n`);
+    io.stdout(`Enter this code: ${code}\n`);
+    io.stdout("Waiting for approval. This terminal is the only place the code is printed.\n");
+    const deadline = Date.now() + 15 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      const polled = await callApi(base, "", "GET", "/api/sync/status");
+      const current = polled.json as {
+        tokenSource?: string | null;
+        device?: { userCode?: string } | null;
+        error?: { message?: string } | null;
+      };
+      if (current.tokenSource && !current.device?.userCode) {
+        io.stdout("Signed in. The token stays on this computer and is not printed.\n");
+        return;
+      }
+      if (current.error && !current.device?.userCode) throw new CliError(current.error.message || "GitHub sign-in failed.");
+    }
+    throw new CliError("GitHub sign-in timed out. Run nerdgram sync login again.");
+  }
+  if (sub === "connect") {
+    const name = flagString(parsed.flags, "name")?.trim();
+    const result = await callApi(base, "", "POST", "/api/sync/connect", name ? { name } : {});
+    const body = result.json as { repo?: { htmlUrl?: string } | null };
+    const line = body.repo?.htmlUrl ? `Sync is on. ${body.repo.htmlUrl}` : "Sync is on.";
+    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, `${line}\n`);
+    return;
+  }
+  if (sub === "disconnect") {
+    await callApi(base, "", "POST", "/api/sync/disable", { confirm: true });
+    writeOut(io, isJson(parsed.flags), { disconnected: true }, "Disconnected. The GitHub repository stays in your account.\n");
+    return;
+  }
+  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync connect [--name <repo>] | nerdgram sync disconnect");
+}
+
+async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
   const sub = parsed.positionals[0] ?? "";
   const target = parsed.positionals[1] ?? "";
   const templates = await import("./templates.js");
@@ -331,7 +461,10 @@ function writeOut(io: Io, json: boolean, payload: Record<string, unknown>, human
 }
 
 function configOf(flags: Parsed["flags"], env: NodeJS.ProcessEnv): { base: string; token: string } {
-  const base = (flagString(flags, "url") ?? env.NERDGRAM_URL ?? "http://127.0.0.1:8787").replace(/\/+$/, "");
+  const explicit = flagString(flags, "url") ?? env.NERDGRAM_URL?.trim();
+  const port = env.PORT?.trim();
+  const fallbackPort = port && /^[0-9]+$/.test(port) ? port : "8787";
+  const base = (explicit && explicit.length > 0 ? explicit : `http://127.0.0.1:${fallbackPort}`).replace(/\/+$/, "");
   const token = flagString(flags, "token") ?? env.NERDGRAM_TOKEN ?? "";
   return { base, token };
 }
@@ -1507,6 +1640,12 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "template":
         await templateCommand(parsed, streams);
+        return 0;
+      case "token":
+        await tokenCommand(parsed, streams);
+        return 0;
+      case "sync":
+        await syncCommand(parsed, streams);
         return 0;
       case "doctor":
         return await doctorCommand(streams, parsed.flags);

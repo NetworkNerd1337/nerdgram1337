@@ -90,6 +90,14 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("vrf");
     expect(help.stdout).toContain("site, role, or platform");
     expect(help.stdout).toContain('{"ok":true');
+    expect(help.stdout).toContain("nerdgram token create --name <name> --scope read|read-write");
+    expect(help.stdout).toContain("nerdgram token list");
+    expect(help.stdout).toContain("nerdgram token revoke <id>");
+    expect(help.stdout).toContain("nerdgram sync login [--client-id <id>]");
+    expect(help.stdout).toContain("nerdgram sync connect [--name <repo>]");
+    expect(help.stdout).toContain("nerdgram sync disconnect");
+    expect(help.stdout).toContain("NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787)");
+    expect(help.stdout).toContain("--url");
 
     const version = await runCli(["--version"]);
     expect(version.code).toBe(0);
@@ -438,4 +446,48 @@ describe("nerdgram CLI", () => {
       await running.close();
     }
   }, 60_000);
+
+  it("creates, lists, and revokes a token over loopback", async () => {
+    const server = createApp({ mode: "production", port: 8787, bindHosts: ["127.0.0.1", "::1"] });
+    const running = await listen(server);
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const io = {
+      stdout: (chunk: string) => stdout.push(chunk),
+      stderr: (chunk: string) => stderr.push(chunk),
+      env: {} as NodeJS.ProcessEnv,
+    };
+    const url = ["--url", `http://127.0.0.1:${running.port}`];
+    try {
+      expect(await main(["token", "create", "--name", "ci", "--scope", "read-write", ...url], io)).toBe(0);
+      const token = stdout.join("").trim();
+      expect(token.startsWith("ng_")).toBe(true);
+      expect(stderr.join("")).not.toContain(token);
+      stdout.length = 0;
+      expect(await main(["token", "list", ...url], io)).toBe(0);
+      const listed = stdout.join("");
+      const id = listed.split("\t")[0]?.trim() ?? "";
+      expect(listed.trim().split("\t")).toEqual([id, "read-write", "active", token.slice(0, 11), "ci"]);
+      expect(listed).not.toContain(token);
+      stdout.length = 0;
+      expect(await main(["token", "revoke", id, ...url], io)).toBe(0);
+      expect(stdout.join("")).toContain(`Revoked ${id}`);
+      stdout.length = 0;
+      expect(await main(["token", "list", ...url], io)).toBe(0);
+      expect(stdout.join("")).toContain("revoked");
+      stdout.length = 0;
+      expect(await main(["token", "list"], { ...io, env: { PORT: String(running.port) } })).toBe(0);
+      expect(stdout.join("")).toContain("revoked");
+      stdout.length = 0;
+      expect(await main(["sync", "status"], { ...io, env: { PORT: String(running.port) } })).toBe(0);
+      expect(stdout.join("")).toContain("Sync is off.");
+      stdout.length = 0;
+      stderr.length = 0;
+      expect(await main(["sync", "connect", "--name", "diagrams", ...url], io)).toBe(1);
+      expect(stderr.join("")).toContain("Connect a GitHub account");
+      expect(stderr.join("")).not.toContain("local_only");
+    } finally {
+      await running.close();
+    }
+  });
 });
