@@ -94,7 +94,9 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("nerdgram token list");
     expect(help.stdout).toContain("nerdgram token revoke <id>");
     expect(help.stdout).toContain("nerdgram sync login [--client-id <id>]");
+    expect(help.stdout).toContain("nerdgram sync connect [--name <repo>]");
     expect(help.stdout).toContain("nerdgram sync disconnect");
+    expect(help.stdout).toContain("NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787)");
     expect(help.stdout).toContain("--url");
 
     const version = await runCli(["--version"]);
@@ -464,11 +466,9 @@ describe("nerdgram CLI", () => {
       stdout.length = 0;
       expect(await main(["token", "list", ...url], io)).toBe(0);
       const listed = stdout.join("");
-      expect(listed).toContain("read-write");
-      expect(listed).toContain("ci");
-      expect(listed).not.toContain(token);
       const id = listed.split("\t")[0]?.trim() ?? "";
-      expect(id.length).toBeGreaterThan(8);
+      expect(listed.trim().split("\t")).toEqual([id, "read-write", "active", token.slice(0, 11), "ci"]);
+      expect(listed).not.toContain(token);
       stdout.length = 0;
       expect(await main(["token", "revoke", id, ...url], io)).toBe(0);
       expect(stdout.join("")).toContain(`Revoked ${id}`);
@@ -481,6 +481,11 @@ describe("nerdgram CLI", () => {
       stdout.length = 0;
       expect(await main(["sync", "status"], { ...io, env: { PORT: String(running.port) } })).toBe(0);
       expect(stdout.join("")).toContain("Sync is off.");
+      stdout.length = 0;
+      stderr.length = 0;
+      expect(await main(["sync", "connect", "--name", "diagrams", ...url], io)).toBe(1);
+      expect(stderr.join("")).toContain("Connect a GitHub account");
+      expect(stderr.join("")).not.toContain("local_only");
     } finally {
       await running.close();
     }

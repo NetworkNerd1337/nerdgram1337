@@ -1348,7 +1348,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/connect", requireLocalPeer("github"), async (req, res) => {
+  app.post("/api/sync/connect", async (req, res) => {
     try {
       if (req.body?.name != null && typeof req.body.name !== "string") {
         res.status(400).json({ error: "name must be a string", code: "invalid" });

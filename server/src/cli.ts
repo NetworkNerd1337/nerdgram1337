@@ -82,6 +82,7 @@ Usage
   nerdgram token revoke <id>
   nerdgram sync status
   nerdgram sync login [--client-id <id>]
+  nerdgram sync connect [--name <repo>]
   nerdgram sync disconnect
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
@@ -101,7 +102,7 @@ A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
 talks to the server. Anything else uses
-NERDGRAM_URL (default http://127.0.0.1:8787) and NERDGRAM_TOKEN.
+NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787) and NERDGRAM_TOKEN.
 --url and --token override those. --server forces render to use a workspace
 path on the API, not a file on this computer. Exit status is 1 on errors.
 
@@ -161,9 +162,12 @@ token create, list, and revoke talk to this machine over loopback. They do
 not use NERDGRAM_TOKEN. create prints the token once, on this terminal.
 In Docker, run them with docker exec so the connection stays inside the
 container. A browser on another machine cannot create a token.
-sync status, sync login, and sync disconnect also talk to this machine over
-loopback and do not use NERDGRAM_TOKEN. sync login prints the GitHub device
-URL and the user code, then waits. In Docker, run them with docker exec.
+sync status, sync login, sync connect, and sync disconnect do not use
+NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
+then waits. sync connect creates the repository. Omit --name to use
+nerdgram-diagrams. login and disconnect accept only a connection from this
+machine. In Docker, run them with docker exec. sync connect does not take or
+return a token, so the settings page can create the repository too.
 NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
 or 8787 when PORT is unset. --url overrides that.
 replace prints a preview. --yes applies it and saves each diagram, so the
@@ -297,12 +301,20 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
     }
     throw new CliError("GitHub sign-in timed out. Run nerdgram sync login again.");
   }
+  if (sub === "connect") {
+    const name = flagString(parsed.flags, "name")?.trim();
+    const result = await callApi(base, "", "POST", "/api/sync/connect", name ? { name } : {});
+    const body = result.json as { repo?: { htmlUrl?: string } | null };
+    const line = body.repo?.htmlUrl ? `Sync is on. ${body.repo.htmlUrl}` : "Sync is on.";
+    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, `${line}\n`);
+    return;
+  }
   if (sub === "disconnect") {
     await callApi(base, "", "POST", "/api/sync/disable", { confirm: true });
     writeOut(io, isJson(parsed.flags), { disconnected: true }, "Disconnected. The GitHub repository stays in your account.\n");
     return;
   }
-  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync disconnect");
+  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync connect [--name <repo>] | nerdgram sync disconnect");
 }
 
 async function templateCommand(parsed: Parsed, io: Io): Promise<void> {

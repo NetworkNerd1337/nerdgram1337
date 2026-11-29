@@ -22,7 +22,7 @@ The install also downloads Mermaid and Puppeteer's chrome-headless-shell. Offlin
 
 ## Use
 
-`NERDGRAM_URL` defaults to `http://127.0.0.1:8787`. `NERDGRAM_TOKEN` is an automation token from Settings in the app. `--url` and `--token` override those. `--json` prints one JSON object. The process exits `1` when the command fails.
+When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that. `NERDGRAM_TOKEN` is an automation token from Settings, or from `nerdgram token create` on that machine. `--token` overrides it. `--json` prints one JSON object. The process exits `1` when the command fails.
 
 ```bash
 export NERDGRAM_URL=http://127.0.0.1:8787
@@ -41,7 +41,16 @@ nerdgram baseline Welcome.mmd --name "Baseline"
 nerdgram replace CORE-SW1 ATL-CORE-01 --dry-run
 nerdgram replace CORE-SW1 ATL-CORE-01 --yes
 nerdgram render Welcome.mmd -o Welcome.svg
+nerdgram token create --name ci --scope read-write
+nerdgram token list
+nerdgram token revoke <id>
+nerdgram sync status
+nerdgram sync login --client-id Iv1.yourClientId
+nerdgram sync connect --name nerdgram-diagrams
+nerdgram sync disconnect
 ```
+
+`nerdgram token` and `nerdgram sync` do not use `NERDGRAM_TOKEN`. `token create` prints the token once. `token list` prints the id, the scope, the state, the token prefix, and the name. `sync login` prints the GitHub device code and waits. `sync connect` creates the repository. `sync login` and `sync disconnect` have to reach this machine. In Docker, run those with `docker exec nerdgram1337`.
 
 `render` of a local `.mmd` file does not need a server. `--server` sends it to the API instead. `lint` of a local file does not need a server either. `lint` exits `1` when a diagnostic is an error.
 

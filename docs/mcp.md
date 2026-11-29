@@ -86,7 +86,7 @@ docker exec nerdgram1337 nerdgram token create --name ci --scope read-write
 
 The server stores a SHA-256 hash in `<data>/.meta/api-tokens.json` and does not store the token again for MCP. Revoke and rotate are [Revoke or rotate a token](#6-revoke-or-rotate-a-token).
 
-A **read** token can list, search, get, export, lint, render, and read history. A **read-write** token can also create, overwrite, rename, move, duplicate, trash, generate, refresh, replace, and save a baseline. `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused.
+A **read** token can list, search, get, export, lint, render, read history, and diff. A **read-write** token can also create, overwrite, rename, move, duplicate, trash, generate, refresh, replace, and save a baseline. `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused.
 
 Use a read-write token when the client should create and update diagrams. Use a read token when it should only look.
 
@@ -167,7 +167,7 @@ Lint with `nerdgram_lint` before `nerdgram_create` or `nerdgram_put`. `content` 
 | `nerdgram_replace_apply` | read-write | `destructiveHint` |
 | `nerdgram_baseline` | read-write | |
 
-`readOnlyHint` means the tool does not change a diagram. `destructiveHint` means a client should be able to ask before it runs. The other write tools are not marked destructive. `openWorldHint` is false on every tool. None of them call out to the network.
+`readOnlyHint` means the tool does not change a diagram. `destructiveHint` means a client should be able to ask before it runs. The other write tools are not marked destructive. `idempotentHint` is true on the read tools and on `nerdgram_replace_preview`. Calling those again does not change a diagram. It is false on the write tools. `openWorldHint` is false on every tool. None of them call out to the network.
 
 Exporters, translators, and baseline rename or delete are not tools.
 
@@ -277,7 +277,7 @@ docker exec nerdgram1337 nerdgram token revoke <id>
 docker exec nerdgram1337 nerdgram token create --name ci --scope read-write
 ```
 
-`nerdgram token list` prints the id, the scope, and the name. It does not print the token again.
+`nerdgram token list` prints the id, the scope, the state, the token prefix, and the name. The state is `active` or `revoked`. It does not print the token again.
 
 ### 7. When a CORS origin is needed
 
@@ -299,11 +299,11 @@ Inside a container whose `PORT` is `8790`:
 docker exec nerdgram1337 nerdgram token create --name ci --scope read-write
 ```
 
-That command follows `PORT`. From the host, or from another device, the client URL is `http://<lan-ip>:8790/mcp`. A stdio client on another device uses `--url http://<lan-ip>:8790`.
+That command follows `PORT`. From the host, `http://127.0.0.1:8790/mcp`. From another device, `http://<lan-ip>:8790/mcp`. A stdio client on another device uses `--url http://<lan-ip>:8790`.
 
 ## What does not work
 
-Token management and GitHub sign-in accept only a TCP connection from the machine that runs NerdGram. The check is the socket address. A `Host: 127.0.0.1` header from another machine does not pass, and a different case or a trailing slash does not skip the route. In Docker, both a browser on the host and a browser on the LAN arrive from the bridge, so Settings cannot create a token or start the device flow. Use `docker exec nerdgram1337 nerdgram token create`. Sign in with `docker exec nerdgram1337 nerdgram sync login --client-id <id>`. `nerdgram sync status` and `nerdgram sync disconnect` use the same `docker exec`. The steps are also in [GitHub sync](github-sync.md).
+Token management and GitHub sign-in accept only a TCP connection from the machine that runs NerdGram. The check is the socket address. A `Host: 127.0.0.1` header from another machine does not pass, and a different case or a trailing slash does not skip the route. In Docker, both a browser on the host and a browser on the LAN arrive from the bridge, so Settings cannot create a token or start the device flow. Use `docker exec nerdgram1337 nerdgram token create`. Sign in with `docker exec nerdgram1337 nerdgram sync login --client-id <id>`. Creating the repository does not take or return a token, so **Create repository and sync** works in that browser after sign-in. `nerdgram sync connect --name <repo>` is the same call from the terminal. Disconnect deletes the saved token, so that stays on `docker exec nerdgram1337 nerdgram sync disconnect`. The steps are also in [GitHub sync](github-sync.md).
 
 `/mcp` is plain HTTP, the same as the rest of this tool port. Do not put it on the public internet. A reverse proxy can terminate HTTPS in front of NerdGram and forward to `127.0.0.1:8787`. NerdGram does not serve TLS itself, and it does not trust `X-Forwarded-For` unless trust proxy is turned on. It is not turned on. The Host the proxy sends still has to be allowed.
 
@@ -315,7 +315,7 @@ The older SSE transport is not served. A client that only speaks SSE cannot conn
 
 **401.** The `Authorization: Bearer` value is missing, unknown, or revoked. Create a new token on the NerdGram machine and put that value in the client. A read token that calls a write tool is not a 401. That call is refused because the tool is not in the read list.
 
-**403, code `local_only`.** The request hit a token route or a GitHub sign-in route from another machine. Create the token or run `nerdgram sync login` on the NerdGram machine, or with `docker exec`. Diagram edits through `/api` are not this error.
+**403, code `local_only`.** The request hit a token route, the GitHub client ID, the device flow, or disconnect, from another machine. Create the token, run `nerdgram sync login`, or run `nerdgram sync disconnect` on the NerdGram machine, or with `docker exec`. Creating the repository is not this error. Diagram edits through `/api` are not this error.
 
 **403, `Forbidden host`.** The Host header is not a loopback name, not a discovered address, and not in `NERDGRAM_ALLOWED_HOSTS`. On Docker, set `NERDGRAM_ALLOWED_HOSTS` to the address in the client's URL. On Node.js, `HOST=0.0.0.0` already allows discovered addresses. A browser page with this error is HTML. `/mcp` stays JSON.
 

@@ -66,7 +66,6 @@ const TOKEN_CALLS: { method: string; path: string; body?: string }[] = [
   { method: "POST", path: "/api/tokens/clear-revoked", body: "{}" },
   { method: "POST", path: "/api/sync/client-id", body: JSON.stringify({ clientId: "Iv1.abcdefgh" }) },
   { method: "POST", path: "/api/sync/device/start", body: "{}" },
-  { method: "POST", path: "/api/sync/connect", body: "{}" },
   { method: "POST", path: "/api/sync/disable", body: JSON.stringify({ confirm: true }) },
 ];
 
@@ -137,6 +136,16 @@ describe("local credential routes", () => {
 
     const health = await raw(peer, address.port, "GET", "/api/health", spoofedHost);
     expect(health.status).toBe(200);
+
+    const connect = await raw(peer, address.port, "POST", "/api/sync/connect", spoofedHost, "{}");
+    expect(connect.status).toBe(401);
+    expect(connect.json.code).toBe("not_connected");
+    expect(leaked(connect.json)).toBe(false);
+    for (const path of spellings("/api/sync/connect")) {
+      const variant = await raw(peer, address.port, "POST", path, spoofedHost, "{}");
+      expect(leaked(variant.json), `${path} ${variant.status}`).toBe(false);
+      expect(variant.json.code, path).not.toBe("local_only");
+    }
 
     const created = await raw(
       "127.0.0.1",

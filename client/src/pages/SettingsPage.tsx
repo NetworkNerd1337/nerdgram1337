@@ -198,12 +198,18 @@ export function SettingsPage() {
           {docker ? (
             <div data-testid="docker-sync-note">
               <p>
-                This container cannot tell your browser from a browser on the LAN. Sign-in,
-                the client ID, and disconnect stay inside the container. The device code is
-                printed once, in that terminal. Status on this page does not include it.
+                This container cannot tell your browser from a browser on the LAN. Sign-in
+                and the client ID stay inside the container. The device code is printed
+                once, in that terminal. Status on this page does not include it. After you
+                are signed in, <strong>Create repository and sync</strong> on this page
+                works. It does not take a token and it does not return one. Disconnect
+                deletes the saved token, so that button is not shown here.
               </p>
               <p>
                 <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt;</code>
               </p>
               <p>
                 <code>docker exec nerdgram1337 nerdgram sync status</code>
@@ -318,7 +324,7 @@ export function SettingsPage() {
           </section>
         ) : null}
 
-        {status?.tokenSource && !status.enabled && !docker ? (
+        {status?.tokenSource && !status.enabled ? (
           <section className="sync-card">
             <h2>Create the repository</h2>
             <p>
