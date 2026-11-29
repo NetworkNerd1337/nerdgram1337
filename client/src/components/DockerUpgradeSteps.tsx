@@ -1,4 +1,5 @@
 import type { UpdateStatus } from "../types";
+import { DocsLink } from "./DocsLink";
 
 const WATCHTOWER_DOCS = "https://containrrr.dev/watchtower/";
 
@@ -44,9 +45,7 @@ export function DockerUpgradeSteps({
       {guide.watchtowerNote ? (
         <p className="update-watchtower">
           {guide.watchtowerNote}{" "}
-          <a href={WATCHTOWER_DOCS} target="_blank" rel="noreferrer noopener">
-            Watchtower
-          </a>
+          <DocsLink href={WATCHTOWER_DOCS}>Watchtower</DocsLink>
         </p>
       ) : null}
     </>

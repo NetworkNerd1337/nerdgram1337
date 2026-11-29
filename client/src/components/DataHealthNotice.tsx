@@ -3,6 +3,7 @@ import { api } from "../api";
 import { dismissDataFolder, isDataFolderDismissed, problemIssues, problemSignature } from "../lib/dataFolderNotice";
 import type { DataDoctorReport, DataHealthIssue } from "../types";
 import { CLOUD_SYNC_DOCS_LINK_TEXT, CLOUD_SYNC_DOCS_URL } from "../../../server/src/syncFolderHint.ts";
+import { DocsLink } from "./DocsLink";
 import { ClashList, QuarantineList } from "./DataFolderExtras";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
@@ -34,9 +35,7 @@ export function DataIssueText({ issue }: { issue: DataHealthIssue }) {
   return (
     <>
       {issue.file ? <code>{issue.file}</code> : null} {before}
-      <a href={CLOUD_SYNC_DOCS_URL} target="_blank" rel="noopener noreferrer">
-        {CLOUD_SYNC_DOCS_LINK_TEXT}
-      </a>
+      <DocsLink href={CLOUD_SYNC_DOCS_URL}>{CLOUD_SYNC_DOCS_LINK_TEXT}</DocsLink>
       {after}
     </>
   );

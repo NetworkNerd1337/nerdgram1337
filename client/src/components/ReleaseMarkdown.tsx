@@ -7,7 +7,7 @@ const components: Components = {
     const safe = safeReleaseHref(typeof href === "string" ? href : undefined);
     if (!safe) return <span>{children}</span>;
     return (
-      <a href={safe} target="_blank" rel="noreferrer noopener">
+      <a className="docs-link" href={safe} target="_blank" rel="noreferrer noopener">
         {children}
       </a>
     );

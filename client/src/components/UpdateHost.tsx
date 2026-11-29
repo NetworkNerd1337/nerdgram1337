@@ -20,6 +20,7 @@ import { DockerUpgradeSteps } from "./DockerUpgradeSteps";
 import { UpgradeBlockers } from "./DataFolderExtras";
 import type { DataDoctorReport } from "../types";
 import { ReleaseMarkdown } from "./ReleaseMarkdown";
+import { DocsLink } from "./DocsLink";
 import { ExternalLink, SupportLink } from "./SupportLink";
 import { updateToastVisible } from "./ReleaseNotice";
 import { UpdateContext, useUpdate, type CheckFeedback, type UpdatePanel } from "./updateContext";
@@ -397,9 +398,7 @@ export function UpdateHost({ children }: { children: ReactNode }) {
             {releaseLabel(status.latest)}.
           </p>
           <p>
-            <a href={status.latest.htmlUrl} target="_blank" rel="noreferrer noopener">
-              Open this release on GitHub
-            </a>
+            <DocsLink href={status.latest.htmlUrl}>Open this release on GitHub</DocsLink>
           </p>
           <ReleaseMarkdown markdown={status.latest.body || "This release has no notes."} />
         </Dialog>
@@ -411,9 +410,7 @@ export function UpdateHost({ children }: { children: ReactNode }) {
           {status.latest ? <ReleaseMarkdown markdown={status.latest.body || "This release has no notes."} /> : null}
           {status.latest ? (
             <p>
-              <a href={status.latest.htmlUrl} target="_blank" rel="noreferrer noopener">
-                Open this release on GitHub
-              </a>
+              <DocsLink href={status.latest.htmlUrl}>Open this release on GitHub</DocsLink>
             </p>
           ) : null}
           <DockerUpgradeSteps guide={dockerGuide} copied={copied} onCopy={copy} />
@@ -877,9 +874,7 @@ function ManualCopy({ status }: { status: UpdateStatus }) {
       )}
       {latest ? (
         <p>
-          <a href={latest.htmlUrl} target="_blank" rel="noreferrer noopener">
-            Open this release on GitHub
-          </a>
+          <DocsLink href={latest.htmlUrl}>Open this release on GitHub</DocsLink>
         </p>
       ) : null}
       {latest?.body ? <ReleaseMarkdown markdown={latest.body} /> : null}

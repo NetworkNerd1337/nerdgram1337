@@ -13,6 +13,7 @@ import { inspectMermaid } from "../lib/mermaidRender";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
+import { DocsLink } from "./DocsLink";
 
 const DOCS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#layered-views";
 
@@ -156,9 +157,7 @@ export function LayerControls({
           <ViewButton current={choice} choice={{ kind: "all" }} label="All" onSelect={select} />
           <p className="layer-hint">
             Tag a node or a link to filter this diagram.{" "}
-            <a href={DOCS} target="_blank" rel="noreferrer">
-              Docs
-            </a>
+            <DocsLink href={DOCS}>Learn about layers</DocsLink>
           </p>
         </>
       )}

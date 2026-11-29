@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode } from "react";
 import { planDiagramSplit } from "../../../server/src/diagramSplit.ts";
+import { DocsLink } from "./DocsLink";
 import { SplitPlanDialog } from "./SplitPlanDialog";
 import { SPLIT_SAMPLE_CSV, SPLIT_SAMPLE_NAME } from "../lib/splitSample";
 import { largeImportAdvice } from "../lib/largeImport";
@@ -670,9 +671,7 @@ function DataNotice({ notice }: { notice: SourceNotice }) {
       </div>
       <p>{notice.body}</p>
       <div className="data-notice-actions">
-        <a href={notice.href} target="_blank" rel="noopener noreferrer">
-          {notice.tipsLabel}
-        </a>
+        <DocsLink href={notice.href}>{notice.tipsLabel}</DocsLink>
         <button
           type="button"
           className="btn btn-ghost"

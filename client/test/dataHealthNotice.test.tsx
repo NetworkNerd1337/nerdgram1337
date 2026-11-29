@@ -134,6 +134,7 @@ describe("data folder banner", () => {
     expect(dialog?.textContent).toContain("use GitHub sync to share diagrams");
     const link = dialog?.querySelector("a");
     expect(link?.textContent).toBe("Why cloud-synced folders are unsupported");
+    expect(link?.classList.contains("docs-link")).toBe(true);
     expect(link?.getAttribute("href")).toBe(CLOUD_SYNC_DOCS_URL);
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");

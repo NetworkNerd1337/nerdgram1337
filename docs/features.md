@@ -71,6 +71,22 @@ Tags are comment lines in the diagram body:
 %% nerdgram:tag core-rtr>dist-sw#1 l3 vrf:GUEST
 ```
 
+Those comment lines are the layer. Turning layers on also writes `layers: true` under `nerdgram:` in the front matter. There is no separate layers file. Add a view by writing another `%% nerdgram:tag` line. Removing a layer means deleting its tag line, or the tokens on that line, in the code. **Clear view**, **Clear free tags**, and **Clear all layers**, described below, delete those tokens for you and drop a line that has nothing left. You can edit the same lines by hand. Change which views a node or a link belongs to by editing its tokens.
+
+Before:
+
+```text
+%% nerdgram:tag core-rtr l1
+```
+
+After L3 is added and L1 is removed:
+
+```text
+%% nerdgram:tag core-rtr l3
+```
+
+Deleting `layers: true` turns the picker off. Tag lines that remain stay as comments.
+
 The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, and `site:<name>`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
 
 A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one kind. A link that carries any of them is in an L1, L2, or L3 view only when it carries that view's tag. A link with no `l1`, `l2`, or `l3` tag is in one of those views when both ends are in it by their own tags. A VLAN, VRF, or site view still includes a link that has no tag of that kind when both ends are in the view. A node is in the view when it carries a matching tag, or it is an end of a link that is in the view. `vlan:35` matches a tag such as `vlan:30-40`. **L1** is the base diagram. It does not keep the toggle locked.
@@ -274,6 +290,20 @@ A node can open another diagram. The link is Mermaid's own `click` line, so the 
 flowchart LR
   Core[Core] --> Atlanta[Atlanta]
   click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"
+```
+
+The link is that `click` line in the code editor. There is no Remove button. The file stays plain Mermaid. Delete the line to remove the link. The link mark and the drill-down go away. Change the target by editing the path in the quotes.
+
+Before:
+
+```text
+click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"
+```
+
+After the node opens the core site instead:
+
+```text
+click Atlanta "Sites/Core.mmd" "Open Core"
 ```
 
 The path is counted from the folder that holds the current diagram. `Sites/Atlanta.mmd` written in `WAN.mmd` is that file. `../WAN.mmd` written in `Sites/Atlanta.mmd` is the overview. The last quoted string is an optional tooltip. An older `nerdgram:Sites/Atlanta.mmd` line, and the older `diagram:` prefix, still open. Those are counted from the library root, which is the data directory. The strings are in the `.mmd` file, so GitHub sync copies them with the diagram and they still resolve after a pull.
