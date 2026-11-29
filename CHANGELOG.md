@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Docs:** The roadmap adds linked diagrams to 2.6.0 Astrolabe. A large topology can be split across diagrams and followed from one to the next. How a link is written, and how you move between diagrams, are not decided.
 - **Added:** The dashboard shows a Layered tag on a diagram with layered views turned on, an accent border on that grid card, and a Layered only filter that works with search (#367).
+- **Removed:** The root `AGENTS.md` file is gone. The application does not use it.
 
 ## 2.5.0 "Crossstaff" - 2026-11-28
 
