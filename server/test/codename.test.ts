@@ -21,6 +21,7 @@ describe("code names", () => {
       "2.5": "Crossstaff",
       "2.5.5": "Theodolite",
       "2.5.6": "Theodolite",
+      "2.5.7": "Theodolite",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");

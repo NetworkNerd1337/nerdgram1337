@@ -35,19 +35,19 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 }
 
 describe("changelog notes", () => {
-  it("prints the Theodolite title and the 2.5.6 section without the heading", () => {
-    const title = notes(["--title", "v2.5.6"]);
+  it("prints the Theodolite title and the 2.5.7 section without the heading", () => {
+    const title = notes(["--title", "v2.5.7"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.5.6 Theodolite\n");
-    const body = notes(["v2.5.6"]);
+    expect(title.stdout).toBe("v2.5.7 Theodolite\n");
+    const body = notes(["v2.5.7"]);
     expect(body.code).toBe(0);
-    expect(body.stdout.startsWith("Patch on the Theodolite line.")).toBe(true);
-    expect(body.stdout).toContain("folder caret");
-    expect(body.stdout).toContain("More");
-    expect(body.stdout).toContain("command palette");
+    expect(body.stdout.startsWith("Maintenance release on the Theodolite line.")).toBe(true);
+    expect(body.stdout).toContain("Show upgrade steps");
+    expect(body.stdout).toContain("Export button");
+    expect(body.stdout).toContain("update check");
     expect(body.stdout).not.toContain("New release available!");
-    expect(body.stdout).not.toContain('## 2.5.6 "Theodolite"');
-    expect(body.stdout).not.toContain("First release on the Theodolite line.");
+    expect(body.stdout).not.toContain('## 2.5.7 "Theodolite"');
+    expect(body.stdout).not.toContain("Patch on the Theodolite line.");
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 

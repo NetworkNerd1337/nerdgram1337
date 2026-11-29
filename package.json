@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "codenames": {
     "1.0": "Atlas",
     "1.5": "Compass",
@@ -11,7 +11,8 @@
     "2.1.5": "Azimuth",
     "2.5": "Crossstaff",
     "2.5.5": "Theodolite",
-    "2.5.6": "Theodolite"
+    "2.5.6": "Theodolite",
+    "2.5.7": "Theodolite"
   },
   "private": true,
   "description": "Local-first Mermaid diagramming app by NetworkNerd1337",
