@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildShareHtml, sanitizeShareSvg } from "../src/shareHtml.js";
+import { buildShareHtml, fitShareView, sanitizeShareSvg, shareForeground, sharePageBackground } from "../src/shareHtml.js";
 
 describe("share html", () => {
   it("escapes the title and drops script, event handlers, and remote URLs from the SVG", () => {
@@ -21,6 +21,10 @@ describe("share html", () => {
     expect(html).not.toContain("fetch(");
     expect(html).not.toContain("XMLHttpRequest");
     expect(html).toContain("Drag to pan");
+    expect(html).toContain("press 0 to fit");
+    expect(html).toContain("dblclick");
+    expect(html).toContain('event.key === "0"');
+    expect(html).toContain("max-width: none");
   });
 
   it("drops remote css, unquoted script urls, slash event handlers, and animation elements", () => {
@@ -60,5 +64,68 @@ describe("share html", () => {
     expect(html).not.toContain("<p></p>");
     expect(html.match(/<p>/g)).toHaveLength(1);
     expect(sanitizeShareSvg("nope")).toBe("");
+  });
+
+  it("keeps a light page unless a dark theme background is passed", () => {
+    const light = buildShareHtml({
+      title: "Share",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg"><style>.edge { stroke: lightgrey; }</style></svg>`,
+    });
+    expect(light).toContain("background: #f4f6f8");
+    expect(light).toContain("color: #1b1e27");
+    const dark = buildShareHtml({
+      title: "Share",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg"><style>.edge { stroke: lightgrey; }</style></svg>`,
+      background: "#333333",
+      foreground: shareForeground("#333333"),
+    });
+    expect(dark).toContain("background: #333333");
+    expect(dark).toContain("color: #f4f6f8");
+    expect(dark).not.toContain("background: #f4f6f8");
+  });
+
+  it("uses the theme page color, including a hex theme variable, and not an edge-label chip", () => {
+    expect(sharePageBackground("dark")).toBe("#333333");
+    expect(sharePageBackground("forest")).toBe("#ffffff");
+    expect(sharePageBackground(undefined)).toBe("#ffffff");
+    expect(sharePageBackground("dark", { background: "#112233" })).toBe("#112233");
+    expect(sharePageBackground("dark", { background: "hsl(0, 0%, 34.4%)" })).toBe("#333333");
+  });
+
+  it("fits wide, tall, and small diagrams inside the window and centres both axes", () => {
+    const html = buildShareHtml({
+      title: "Share",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 744 58"></svg>`,
+    });
+    expect(html).toContain('svg.setAttribute("width"');
+    expect(html).toContain("svg.style.width");
+    expect(html).toContain("Math.max(0.2, next)");
+    expect(html).not.toContain("Math.max(0.2, raw)");
+    expect(html).toContain("flex-direction: column");
+    expect(html).toContain("flex: 1");
+    expect(html).toContain("min-height: 0");
+    expect(html).not.toContain("calc(100% - 72px)");
+
+    const cases = [
+      { viewWidth: 1440, viewHeight: 900, contentWidth: 744, contentHeight: 58 },
+      { viewWidth: 1440, viewHeight: 900, contentWidth: 120, contentHeight: 7097 },
+      { viewWidth: 1440, viewHeight: 900, contentWidth: 80, contentHeight: 40 },
+    ];
+    for (const item of cases) {
+      const fitted = fitShareView(item);
+      const width = item.contentWidth * fitted.scale;
+      const height = item.contentHeight * fitted.scale;
+      expect(fitted.scale).toBeGreaterThan(0);
+      expect(fitted.scale).toBeLessThanOrEqual(8);
+      expect(fitted.x).toBeGreaterThanOrEqual(-1e-6);
+      expect(fitted.y).toBeGreaterThanOrEqual(-1e-6);
+      expect(fitted.x + width).toBeLessThanOrEqual(item.viewWidth + 1e-6);
+      expect(fitted.y + height).toBeLessThanOrEqual(item.viewHeight + 1e-6);
+      expect(fitted.x).toBeCloseTo((item.viewWidth - width) / 2, 5);
+      expect(fitted.y).toBeCloseTo((item.viewHeight - height) / 2, 5);
+    }
+    const tall = fitShareView({ viewWidth: 1440, viewHeight: 900, contentWidth: 120, contentHeight: 7097 });
+    expect(tall.scale).toBeLessThan(0.2);
+    expect(tall.scale).toBeCloseTo(900 / 7097, 5);
   });
 });

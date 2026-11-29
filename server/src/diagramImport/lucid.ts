@@ -1,5 +1,5 @@
 import type { DraftEdge, DraftNode, DraftPage, ForeignImport } from "./model.js";
-import { finishPages } from "./model.js";
+import { fallbackLabel, finishPages, masterName } from "./model.js";
 
 const TEXT_AREAS = ["textarea1", "textarea2", "textarea3"];
 
@@ -40,7 +40,7 @@ export function importLucidCsv(text: string): ForeignImport {
     }
     const extra = header.findIndex((name) => name.startsWith("textarea") && name !== "textarea1");
     if (extra >= 0 && row[extra]?.trim()) return row[extra].trim();
-    return cell(row, "name");
+    return "";
   };
   const byPage = new Map<string, { title: string; rows: { row: string[]; number: number }[] }>();
   rows.slice(1).forEach((row, offset) => {
@@ -83,9 +83,10 @@ function pageFromRows(
     const target = cell(item.row, "linedestination");
     if (source || target) continue;
     const key = cell(item.row, "id") || `row-${item.number}`;
-    const label = textAt(item.row);
-    if (!label) warnings.push(`Shape ${key} has no text.`);
-    labels.set(key, label || key);
+    const text = textAt(item.row);
+    const name = masterName(cell(item.row, "name"));
+    if (!text) warnings.push(`Shape ${key} has no text.`);
+    labels.set(key, fallbackLabel(text, name));
     const contained = cell(item.row, "containedby");
     const group = cell(item.row, "group");
     if (contained) groups.set(key, contained);
@@ -121,9 +122,10 @@ function pageFromJson(page: Record<string, unknown>, index: number): DraftPage {
   const parents = new Map<string, string>();
   shapes.forEach((shape, shapeIndex) => {
     const key = textValue(shape.id) || `shape-${shapeIndex + 1}`;
-    const label = shapeText(shape);
-    if (!label) warnings.push(`Shape ${key} has no text.`);
-    labels.set(key, label || key);
+    const text = shapeBody(shape);
+    const name = masterName(textValue(shape.name));
+    if (!text) warnings.push(`Shape ${key} has no text.`);
+    labels.set(key, fallbackLabel(text, name));
     const parent = textValue(shape.containedBy) || textValue(shape.container) || textValue(shape.parent);
     if (parent) parents.set(key, parent);
   });
@@ -136,7 +138,7 @@ function pageFromJson(page: Record<string, unknown>, index: number): DraftPage {
   lines.forEach((line, lineIndex) => {
     const key = textValue(line.id) || `line-${lineIndex + 1}`;
     const ends = lineEnds(line);
-    pushLine(nodes, edges, warnings, key, ends.source, ends.target, shapeText(line));
+    pushLine(nodes, edges, warnings, key, ends.source, ends.target, shapeBody(line));
   });
   if (shapes.length === 0 && lines.length === 0) warnings.push(`${title} has no shapes.`);
   return { id, title, nodes, edges, warnings };
@@ -160,8 +162,8 @@ function pushLine(
     return;
   }
   const stub = `stub-${key}`;
-  nodes.push({ key: stub, label: label || "unconnected", group: "" });
-  edges.push(source ? { source, target: stub, label } : { source: stub, target, label: "" });
+  nodes.push({ key: stub, label: "unconnected", group: "" });
+  edges.push(source ? { source, target: stub, label } : { source: stub, target, label });
   warnings.push(`Line ${key} is missing one end. It was drawn as a stub.`);
 }
 
@@ -180,8 +182,8 @@ function endpoint(line: Record<string, unknown>, which: "1" | "2", fromKey: stri
   return textValue(line[which === "1" ? fromKey : which === "2" ? "to" : ""]) || textValue(line[sourceKey]);
 }
 
-function shapeText(shape: Record<string, unknown>): string {
-  const direct = textValue(shape.text) || textValue(shape.name);
+function shapeBody(shape: Record<string, unknown>): string {
+  const direct = textValue(shape.text);
   if (direct) return direct;
   if (Array.isArray(shape.text)) {
     const joined = shape.text.map(textValue).filter(Boolean).join(" ");

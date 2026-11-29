@@ -9,7 +9,103 @@ export type ShareHtmlInput = {
   title: string;
   description?: string;
   svg: string;
+  /** Page color. Omitted, the page stays the light default. */
+  background?: string;
+  /** Header text color. Omitted, it is chosen from the background. */
+  foreground?: string;
 };
+
+const LIGHT_BACKGROUND = "#f4f6f8";
+const LIGHT_FOREGROUND = "#1b1e27";
+const DARK_FOREGROUND = "#f4f6f8";
+
+/** Floor for scroll-wheel zoom. Fit may go smaller so a tall diagram still sits in the window. */
+export const SHARE_MIN_SCALE = 0.2;
+export const SHARE_MAX_SCALE = 8;
+
+/** Same page colors the browser uses for an SVG or PNG export. Dark matches Mermaid's `#333`. */
+const THEME_PAGE: Record<string, string> = {
+  default: "#f4f4f4",
+  neutral: "#ffffff",
+  dark: "#333333",
+  forest: "#ffffff",
+  base: "#ffffff",
+  neo: "#ffffff",
+  "neo-dark": "#141414",
+  redux: "#ffffff",
+  "redux-dark": "#333333",
+  "redux-color": "#ffffff",
+  "redux-dark-color": "#333333",
+};
+
+/**
+ * Page color for a shared HTML file. A `themeVariables.background` hex wins.
+ * Otherwise the theme name is used. This does not read the SVG stylesheet:
+ * its first `background` is an edge-label chip, not the page.
+ */
+export function sharePageBackground(
+  theme: string | null | undefined,
+  variables?: Record<string, unknown> | null,
+): string {
+  const fromVar = variables?.background;
+  if (typeof fromVar === "string") {
+    const hex = hexColor(fromVar, "");
+    if (hex) return hex;
+  }
+  const name = theme?.trim() ?? "";
+  if (THEME_PAGE[name]) return THEME_PAGE[name];
+  if (name.toLowerCase().includes("dark")) return THEME_PAGE.dark;
+  return "#ffffff";
+}
+
+function hexColor(value: string | undefined, fallback: string): string {
+  const color = value?.trim() ?? "";
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(color) ? color : fallback;
+}
+
+/** Light text on a dark page, dark text on a light page. */
+export function shareForeground(background: string): string {
+  const color = hexColor(background, LIGHT_BACKGROUND).slice(1);
+  const full = color.length === 3 ? color.split("").map((part) => part + part).join("") : color.slice(0, 6);
+  const red = Number.parseInt(full.slice(0, 2), 16);
+  const green = Number.parseInt(full.slice(2, 4), 16);
+  const blue = Number.parseInt(full.slice(4, 6), 16);
+  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+  return luminance < 0.55 ? DARK_FOREGROUND : LIGHT_FOREGROUND;
+}
+
+/** Scale that fits the diagram in the viewport, then the offset that centres it. */
+export function fitShareView(input: {
+  viewWidth: number;
+  viewHeight: number;
+  contentWidth: number;
+  contentHeight: number;
+}): { scale: number; x: number; y: number } {
+  const viewWidth = Math.max(1, input.viewWidth);
+  const viewHeight = Math.max(1, input.viewHeight);
+  const contentWidth = Math.max(1, input.contentWidth);
+  const contentHeight = Math.max(1, input.contentHeight);
+  const raw = Math.min(viewWidth / contentWidth, viewHeight / contentHeight);
+  const scale = Math.min(SHARE_MAX_SCALE, raw);
+  return {
+    scale,
+    x: (viewWidth - contentWidth * scale) / 2,
+    y: (viewHeight - contentHeight * scale) / 2,
+  };
+}
+
+function pageStyle(background: string, foreground: string): string {
+  return `
+  html, body { margin: 0; height: 100%; background: ${background}; color: ${foreground}; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  header { padding: 12px 16px 8px; flex: none; }
+  h1 { font-size: 1.15rem; margin: 0; font-weight: 650; }
+  header p { margin: 6px 0 0; line-height: 1.4; }
+  #viewport { flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; }
+  #stage { transform-origin: 0 0; }
+  #stage svg { display: block; max-width: none !important; width: auto; height: auto; }
+`.trim();
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -199,16 +295,6 @@ export function sanitizeShareSvg(svg: string): string {
   return neutralizeUrls(stripOnAttributes(current));
 }
 
-const PAGE_STYLE = `
-  html, body { margin: 0; height: 100%; background: #f4f6f8; color: #1b1e27; font-family: sans-serif; }
-  header { padding: 12px 16px 8px; }
-  h1 { font-size: 1.15rem; margin: 0; font-weight: 650; }
-  header p { margin: 6px 0 0; line-height: 1.4; }
-  #viewport { height: calc(100% - 72px); overflow: hidden; cursor: grab; touch-action: none; }
-  #stage { transform-origin: 0 0; }
-  #stage svg { display: block; }
-`.trim();
-
 const PAGE_SCRIPT = `
 (function () {
   var stage = document.getElementById("stage");
@@ -221,6 +307,40 @@ const PAGE_SCRIPT = `
   function apply() {
     stage.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
   }
+  function contentSize(svg) {
+    var box = svg && svg.viewBox && svg.viewBox.baseVal;
+    if (box && box.width > 0 && box.height > 0) return { w: box.width, h: box.height };
+    if (!svg) return { w: Math.max(1, stage.offsetWidth), h: Math.max(1, stage.offsetHeight) };
+    var bounds = svg.getBoundingClientRect();
+    var laid = scale > 0 ? scale : 1;
+    return { w: Math.max(1, bounds.width / laid), h: Math.max(1, bounds.height / laid) };
+  }
+  function fit() {
+    var svg = stage.querySelector("svg");
+    var size = contentSize(svg);
+    if (svg) {
+      svg.setAttribute("width", String(size.w));
+      svg.setAttribute("height", String(size.h));
+      svg.style.width = size.w + "px";
+      svg.style.height = size.h + "px";
+    }
+    var viewWidth = Math.max(1, viewport.clientWidth);
+    var viewHeight = Math.max(1, viewport.clientHeight);
+    var raw = Math.min(viewWidth / size.w, viewHeight / size.h);
+    scale = Math.min(8, raw > 0 ? raw : 1);
+    x = (viewWidth - size.w * scale) / 2;
+    y = (viewHeight - size.h * scale) / 2;
+    apply();
+  }
+  fit();
+  window.addEventListener("resize", fit);
+  viewport.addEventListener("dblclick", function (event) {
+    event.preventDefault();
+    fit();
+  });
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "0" && !event.metaKey && !event.ctrlKey && !event.altKey) fit();
+  });
   viewport.addEventListener("wheel", function (event) {
     event.preventDefault();
     var next = scale * (event.deltaY < 0 ? 1.1 : 0.9);
@@ -246,6 +366,8 @@ export function buildShareHtml(input: ShareHtmlInput): string {
   const title = input.title.trim() || "Diagram";
   const description = (input.description ?? "").trim();
   const svg = sanitizeShareSvg(input.svg);
+  const background = hexColor(input.background, LIGHT_BACKGROUND);
+  const foreground = hexColor(input.foreground, shareForeground(background));
   const descriptionBlock = description ? `\n  <p>${escapeHtml(description)}</p>` : "";
   return `<!DOCTYPE html>
 <html lang="en">
@@ -254,13 +376,13 @@ export function buildShareHtml(input: ShareHtmlInput): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-${PAGE_STYLE}
+${pageStyle(background, foreground)}
 </style>
 </head>
 <body>
 <header>
   <h1>${escapeHtml(title)}</h1>${descriptionBlock}
-  <p>Read-only. Drag to pan. Scroll to zoom.</p>
+  <p>Read-only. Drag to pan. Scroll to zoom. Double-click or press 0 to fit.</p>
 </header>
 <div id="viewport"><div id="stage">
 ${svg}
