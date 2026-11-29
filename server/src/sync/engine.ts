@@ -358,7 +358,7 @@ async function connectRepoBody(input: {
       if (!empty && input.confirmNonEmpty !== true) {
         throw httpFail(
           409,
-          `The repository ${user.login}/${name} already has commits. NerdGram will not push into it unless you confirm. Confirming adds your diagrams as new commits on top of that history. It does not erase the history and it does not force-push.`,
+          `The repository ${user.login}/${name} already has commits. NerdGram will not push into it unless you pass --confirm-non-empty. Confirming adds your diagrams as new commits on top of that history. It does not erase the history and it does not force-push.`,
           "repo_not_empty",
           { htmlUrl: existing.htmlUrl, repo: `${user.login}/${name}` },
         );

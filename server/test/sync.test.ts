@@ -562,7 +562,7 @@ describe("GitHub sync", () => {
     const blocked = await request(app).post("/api/sync/connect").set(json).send({ name: "nerdgram-diagrams" });
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe("repo_not_empty");
-    expect(blocked.body.error).toMatch(/does not force-push/i);
+    expect(blocked.body.error).toMatch(/--confirm-non-empty/);
     expect(blocked.body.error).toMatch(/already has commits/i);
 
     const allowed = await request(app)

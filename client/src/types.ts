@@ -258,6 +258,8 @@ export type VersionInfo = {
   codename: string | null;
   commit: string | null;
   installKind: InstallKind;
+  /** True when this TCP connection is loopback. Host and forwarding headers do not change it. */
+  isLocalPeer?: boolean;
 };
 
 export type UpdateRelease = {

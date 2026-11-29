@@ -96,6 +96,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [docker, setDocker] = useState(false);
+  const [localPeer, setLocalPeer] = useState<boolean | null>(null);
 
   useCommandHost({
     route: "other",
@@ -122,7 +123,13 @@ export function SettingsPage() {
   const location = useLocation();
 
   useEffect(() => {
-    void api.version().then((version) => setDocker(version.installKind === "docker")).catch(() => undefined);
+    void api
+      .version()
+      .then((version) => {
+        setDocker(version.installKind === "docker");
+        setLocalPeer(version.isLocalPeer === true);
+      })
+      .catch(() => setLocalPeer(false));
     void refresh();
     const timer = window.setInterval(() => void refresh(), 2000);
     return () => window.clearInterval(timer);
@@ -195,28 +202,33 @@ export function SettingsPage() {
             GitHub sync keeps a private repository you own as a backup of the diagrams on this
             computer. You keep editing the local copies.
           </p>
-          {docker ? (
-            <div data-testid="docker-sync-note">
-              <p>
-                This container cannot tell your browser from a browser on the LAN. Sign-in
-                and the client ID stay inside the container. The device code is printed
-                once, in that terminal. Status on this page does not include it. After you
-                are signed in, <strong>Create repository and sync</strong> on this page
-                works. It does not take a token and it does not return one. Disconnect
-                deletes the saved token, so that button is not shown here.
-              </p>
-              <p>
-                <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
-              </p>
-              <p>
-                <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt;</code>
-              </p>
-              <p>
-                <code>docker exec nerdgram1337 nerdgram sync status</code>
-              </p>
-              <p>
-                <code>docker exec nerdgram1337 nerdgram sync disconnect</code>
-              </p>
+          {localPeer === false ? (
+            <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
+              <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
+              {docker ? (
+                <>
+                  <p>
+                    This container cannot tell your browser from a browser on the LAN. Sign-in
+                    and the client ID stay inside the container. The device code is printed
+                    once, in that terminal. After you are signed in, <strong>Create repository and sync</strong> can
+                    create the first private repository, or reconnect the one already configured.
+                    A different repository, or a public one, uses the command below. Disconnect
+                    deletes the saved token, so that button is not shown here.
+                  </p>
+                  <p>
+                    <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
+                  </p>
+                  <p>
+                    <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt; --confirm-non-empty</code>
+                  </p>
+                  <p>
+                    <code>docker exec nerdgram1337 nerdgram sync status</code>
+                  </p>
+                  <p>
+                    <code>docker exec nerdgram1337 nerdgram sync disconnect</code>
+                  </p>
+                </>
+              ) : null}
             </div>
           ) : null}
           {syncCopy ? (
@@ -235,7 +247,7 @@ export function SettingsPage() {
           ) : (
             <p>No client secret is needed. NerdGram does not ship one, and this page does not ask for one.</p>
           )}
-          {!docker && !status?.tokenSource && !status?.device ? (
+          {localPeer === true && !status?.tokenSource && !status?.device ? (
             <>
               <ol className="sync-steps">
                 <li>
@@ -313,7 +325,7 @@ export function SettingsPage() {
         {error ? <div className="error-banner">{error}</div> : null}
         {notice ? <div className="status-banner">{notice}</div> : null}
 
-        {status?.device && !docker ? (
+        {status?.device && localPeer === true ? (
           <section className="sync-card">
             <h2>Confirm on GitHub</h2>
             <p>
@@ -336,18 +348,23 @@ export function SettingsPage() {
             <label htmlFor="github-repo-name">Repository name</label>
             <input
               id="github-repo-name"
-              value={repoName}
+              value={localPeer === false && status.repo?.name ? status.repo.name : repoName}
               onChange={(event) => setRepoName(event.target.value)}
               spellCheck={false}
+              disabled={localPeer === false && Boolean(status.repo?.name)}
             />
             <label className="sync-check">
               <input
                 type="checkbox"
-                checked={isPrivate}
+                checked={localPeer === false ? true : isPrivate}
+                disabled={localPeer === false}
                 onChange={(event) => setIsPrivate(event.target.checked)}
               />
               Private repository
             </label>
+            {localPeer === false ? (
+              <p>From another machine this stays private. A different repository is chosen on the NerdGram machine.</p>
+            ) : null}
             {needsConfirm ? (
               <label className="sync-check">
                 <input
@@ -367,8 +384,11 @@ export function SettingsPage() {
                 onClick={() =>
                   void run(async () => {
                     await api.connectGithub({
-                      name: repoName.trim() || "nerdgram-diagrams",
-                      private: isPrivate,
+                      name:
+                        localPeer === false && status.repo?.name
+                          ? status.repo.name
+                          : repoName.trim() || "nerdgram-diagrams",
+                      private: localPeer === false ? true : isPrivate,
                       confirmNonEmpty,
                     });
                     setNotice("GitHub sync is on. The first copy has been pushed.");
@@ -447,11 +467,11 @@ export function SettingsPage() {
               >
                 Pull
               </button>
-              {docker ? null : (
+              {localPeer === true ? (
               <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setDisconnectOpen(true)}>
                 Disconnect
               </button>
-              )}
+              ) : null}
             </div>
           </section>
         ) : null}
