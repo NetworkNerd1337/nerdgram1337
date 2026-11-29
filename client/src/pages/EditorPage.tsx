@@ -23,6 +23,7 @@ import { RepairLinksDialog } from "../components/RepairLinksDialog";
 import { PresentationView } from "../components/PresentationView";
 import { actionForClickTarget, clickTargetOnElement, openExternalLink } from "../lib/diagramClicks";
 import { EditorDivider } from "../components/EditorDivider";
+import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { useEditorSplit } from "../hooks/useEditorSplit";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -1326,43 +1327,49 @@ export function EditorPage() {
           <span className="status-pill" aria-live="polite">
             {saveLabel}
           </span>
-          <button
-            type="button"
-            className={`btn btn-ghost${infoOpen ? " is-active" : ""}`}
-            onClick={() => setInfoOpen(!infoOpen)}
-            disabled={!loaded}
-            aria-expanded={infoOpen}
-            aria-pressed={infoOpen}
-            aria-controls="diagram-info-panel"
-          >
-            Diagram info
-          </button>
-          {dataSource && !readOnly ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={refreshFromData}
-              disabled={!loaded}
-            >
-              Refresh from data
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => setHistoryOpen(true)}
-            disabled={!loaded}
-          >
-            History
-          </button>
-          {templateId ? null : (
-            <button type="button" className="btn btn-ghost" onClick={openCreateTemplate} disabled={!loaded}>
-              Create as template
-            </button>
-          )}
-          <Link className="btn btn-ghost" to="/reference" target="_blank" rel="noopener">
-            Syntax reference
-          </Link>
+          <EditorMoreMenu
+            items={[
+              {
+                id: "info",
+                label: "Diagram info",
+                disabled: !loaded,
+                pressed: infoOpen,
+                onSelect: () => setInfoOpen(!infoOpen),
+              },
+              ...(dataSource && !readOnly
+                ? [
+                    {
+                      id: "refresh",
+                      label: "Refresh from data",
+                      disabled: !loaded,
+                      onSelect: refreshFromData,
+                    },
+                  ]
+                : []),
+              {
+                id: "history",
+                label: "History",
+                disabled: !loaded,
+                onSelect: () => setHistoryOpen(true),
+              },
+              ...(templateId
+                ? []
+                : [
+                    {
+                      id: "template",
+                      label: "Create as template",
+                      disabled: !loaded,
+                      onSelect: openCreateTemplate,
+                    },
+                  ]),
+              {
+                id: "reference",
+                label: "Syntax reference",
+                href: "/reference",
+                external: true,
+              },
+            ]}
+          />
           <ExportFormatMenu
             exporters={exporters}
             enabled={hasNetwork}
@@ -1601,7 +1608,7 @@ export function EditorPage() {
         )}
 
         <section className="panel preview-panel">
-          <div className="panel-header">
+          <div className="panel-header preview-header">
             <h2>Preview</h2>
             <div className={`preview-toolbar${previewSingleRow ? " is-single-row" : ""}`}>
               <AppearanceSelect
@@ -1653,23 +1660,27 @@ export function EditorPage() {
                 Present
               </button>
             </div>
+            <div className="preview-tools">
+              <LayerControls
+                source={code}
+                path={filePath}
+                readOnly={readOnly || !loaded}
+                previewRef={previewStageRef}
+                svgMark={svgHtml ?? ""}
+                onSource={setCode}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-testid="suggest-groups"
+                disabled={readOnly || !loaded}
+                onClick={() => setGroupsOpen(true)}
+              >
+                Suggest groups
+              </button>
+              <TracePathPanel source={code} path={filePath} previewRef={previewStageRef} svgMark={svgHtml ?? ""} />
+            </div>
           </div>
-          <LayerControls
-            source={code}
-            path={filePath}
-            readOnly={readOnly || !loaded}
-            previewRef={previewStageRef}
-            svgMark={svgHtml ?? ""}
-            onSource={setCode}
-          />
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={readOnly || !loaded}
-            onClick={() => setGroupsOpen(true)}
-          >
-            Suggest groups
-          </button>
           <DrillTrail
             trail={trail}
             onBack={() => {
@@ -1706,7 +1717,6 @@ export function EditorPage() {
               onClose={() => setNodeQuery(null)}
             />
           ) : null}
-          <TracePathPanel source={code} path={filePath} previewRef={previewStageRef} svgMark={svgHtml ?? ""} />
           <div
             className={`preview-stage${previewStale ? " is-stale" : ""}${previewGestures.panning ? " is-panning" : ""}`}
             ref={previewStageRef}

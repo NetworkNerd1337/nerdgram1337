@@ -47,6 +47,8 @@ describe("trace path", () => {
       <g class="node" id="r-flowchart-B-0"></g>
       <g class="node" id="r-flowchart-access-sw-0"></g>
       <g class="node" id="r-flowchart-core-rtr-0"></g>
+      <g class="node" id="r-flowchart-inet-0"></g>
+      <g class="node" id="r-flowchart-fw-0"></g>
       <path id="r-L_A_B_0"></path>
       <path id="r-L_access-sw_core-rtr_0"></path>
     `;
@@ -85,8 +87,7 @@ describe("trace path", () => {
 
   async function waitForNode(id: string) {
     for (let attempt = 0; attempt < 30; attempt += 1) {
-      const ready = [...(host?.querySelectorAll("button") ?? [])].some((item) => item.textContent?.includes(id));
-      if (ready) return;
+      if (host?.querySelector(`[data-node-id="${CSS.escape(id)}"]`)) return;
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       });
@@ -97,7 +98,7 @@ describe("trace path", () => {
   async function pick(label: string, id: string) {
     await waitForNode(id);
     type(label, id);
-    const button = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.includes(id));
+    const button = host?.querySelector(`[data-node-id="${CSS.escape(id)}"]`);
     await act(async () => {
       button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -283,5 +284,50 @@ ${body}`;
       );
       expect(carried).toBe(true);
     }
+  });
+
+  it("fills From from a chip, marks it, and shows the id only when it differs", async () => {
+    const source = "flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n";
+    render(source, [
+      { from: "inet", to: "fw" },
+    ]);
+    clickText("Trace path");
+    await waitForNode("inet");
+    const internet = host?.querySelector('[data-node-id="inet"]');
+    const firewall = host?.querySelector('[data-node-id="fw"]');
+    expect(internet?.textContent).toBe("Internetinet");
+    expect(internet?.querySelector(".trace-chip-id")?.textContent).toBe("inet");
+    expect(firewall?.textContent).toBe("Firewallfw");
+    await act(async () => {
+      internet?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const from = host?.querySelector('input[aria-label="From"]') as HTMLInputElement | null;
+    expect(from?.value).toBe("Internet");
+    expect(internet?.getAttribute("aria-pressed")).toBe("true");
+    expect(internet?.classList.contains("is-selected")).toBe(true);
+    expect(host?.querySelector("#r-flowchart-inet-0")?.classList.contains("is-trace-end")).toBe(true);
+
+    type("From", "Fire");
+    const fromPick = host?.querySelector('input[aria-label="From"]')?.closest(".trace-pick");
+    expect(fromPick?.querySelector('[data-node-id="inet"]')).toBeNull();
+    expect(fromPick?.querySelector('[data-node-id="fw"]')).not.toBeNull();
+    expect((host?.querySelector('input[aria-label="From"]') as HTMLInputElement | null)?.value).toBe("Fire");
+
+    const same = "flowchart LR\n  Internet[Internet]\n";
+    act(() => root?.unmount());
+    host?.remove();
+    render(same);
+    clickText("Trace path");
+    await waitForNode("Internet");
+    const once = host?.querySelector('[data-node-id="Internet"]');
+    expect(once?.textContent).toBe("Internet");
+    expect(once?.querySelector(".trace-chip-id")).toBeNull();
+    const input = host?.querySelector('input[aria-label="From"]') as HTMLInputElement | null;
+    await act(async () => {
+      input?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(input?.value).toBe("Internet");
+    expect(once?.getAttribute("aria-pressed")).toBe("true");
   });
 });

@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { FolderTree } from "../src/components/FolderTree";
 import { COLLAPSED_FOLDERS_KEY } from "../src/lib/folderTreeState";
 import type { TreeNode } from "../src/types";
@@ -49,13 +50,17 @@ describe("sidebar folder tree", () => {
   async function render(currentPath = "") {
     await act(async () => {
       root?.render(
-        createElement(FolderTree, {
-          nodes: tree,
-          currentPath,
-          onSelectFolder: (path: string) => {
-            selected.push(path);
-          },
-        }),
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(FolderTree, {
+            nodes: tree,
+            currentPath,
+            onSelectFolder: (path: string) => {
+              selected.push(path);
+            },
+          }),
+        ),
       );
     });
   }
@@ -69,14 +74,18 @@ describe("sidebar folder tree", () => {
   async function renderNodes(nodes: TreeNode[], extras: { onNewFolder?: () => void } = {}) {
     await act(async () => {
       root?.render(
-        createElement(FolderTree, {
-          nodes,
-          currentPath: "",
-          onSelectFolder: (path: string) => {
-            selected.push(path);
-          },
-          onNewFolder: extras.onNewFolder,
-        }),
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(FolderTree, {
+            nodes,
+            currentPath: "",
+            onSelectFolder: (path: string) => {
+              selected.push(path);
+            },
+            onNewFolder: extras.onNewFolder,
+          }),
+        ),
       );
     });
   }
@@ -206,5 +215,40 @@ describe("sidebar folder tree", () => {
     expect(document.querySelector('[data-testid="folder-link-Sites/Atlanta"]')).not.toBeNull();
     expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).toEqual([]);
     expect(expand.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("toggles a folder that only holds a diagram, and keeps that closed", async () => {
+    const nodes: TreeNode[] = [
+      folder("Examples", [{ name: "Sequence.mmd", path: "Examples/Sequence.mmd", type: "file", mtimeMs: 0 }]),
+      folder("Sites", [{ name: "Lab.mmd", path: "Sites/Lab.mmd", type: "file", mtimeMs: 0 }]),
+    ];
+    await renderNodes(nodes);
+    expect(document.querySelector(".tree-fold-control")).not.toBeNull();
+    expect(toggle("Examples").getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector('[data-testid="diagram-link-Examples/Sequence.mmd"]')).not.toBeNull();
+
+    await act(async () => {
+      toggle("Examples").click();
+    });
+    expect(toggle("Examples").getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector('[data-testid="diagram-link-Examples/Sequence.mmd"]')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).toContain("Examples");
+
+    await act(async () => {
+      toggle("Examples").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(toggle("Examples").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("closes a branch you are inside when the caret is clicked", async () => {
+    localStorage.setItem(COLLAPSED_FOLDERS_KEY, JSON.stringify(["Field Sites"]));
+    await render("Field Sites/MTJ/Racks");
+    expect(toggle("Field Sites").getAttribute("aria-expanded")).toBe("true");
+    await act(async () => {
+      toggle("Field Sites").click();
+    });
+    expect(toggle("Field Sites").getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector('[data-testid="folder-link-Field Sites/MTJ"]')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).toContain("Field Sites");
   });
 });
