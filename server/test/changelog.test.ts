@@ -35,19 +35,19 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 }
 
 describe("changelog notes", () => {
-  it("prints the Crossstaff title and the 2.5.1 section without the heading", () => {
-    const title = notes(["--title", "v2.5.1"]);
+  it("prints the Theodolite title and the 2.5.5 section without the heading", () => {
+    const title = notes(["--title", "v2.5.5"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.5.1 Crossstaff\n");
-    const body = notes(["v2.5.1"]);
+    expect(title.stdout).toBe("v2.5.5 Theodolite\n");
+    const body = notes(["v2.5.5"]);
     expect(body.code).toBe(0);
-    expect(body.stdout.startsWith("Patch on the Crossstaff line.")).toBe(true);
-    expect(body.stdout).toContain("linked diagrams");
-    expect(body.stdout).toContain("Layered tag");
-    expect(body.stdout).toContain("AGENTS.md");
+    expect(body.stdout.startsWith("First release on the Theodolite line.")).toBe(true);
+    expect(body.stdout).toContain("HTML file");
+    expect(body.stdout).toContain("Suggest groups");
+    expect(body.stdout).toContain("automatic clustering");
     expect(body.stdout).not.toContain("New release available!");
-    expect(body.stdout).not.toContain('## 2.5.1 "Crossstaff"');
-    expect(body.stdout).not.toContain("First release on the Crossstaff line.");
+    expect(body.stdout).not.toContain('## 2.5.5 "Theodolite"');
+    expect(body.stdout).not.toContain("Patch on the Crossstaff line.");
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
