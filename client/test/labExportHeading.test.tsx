@@ -6,11 +6,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { LAB_EXPORT_HINT_ID, ExportFormatMenu } from "../src/components/LabExportGroup";
+import { ExportFormatMenu } from "../src/components/LabExportGroup";
 
 const exporters = [
-  { id: "pyats", name: "pyATS testbed", description: "Testbed YAML" },
+  { id: "ansible", name: "Ansible inventory", description: "Inventory" },
+  { id: "cml", name: "CML lab", description: "Lab" },
   { id: "containerlab", name: "containerlab topology", description: "Lab file" },
+  { id: "eve-ng", name: "EVE-NG lab", description: "Lab" },
+  { id: "gns3", name: "GNS3 project", description: "Project" },
+  { id: "nornir", name: "Nornir inventory", description: "Inventory" },
+  { id: "pyats", name: "pyATS testbed", description: "Testbed YAML" },
 ];
 
 let root: Root | null = null;
@@ -41,16 +46,22 @@ function renderMenu(
   });
 }
 
-function choose(value: string) {
-  const select = host?.querySelector("select");
-  if (!select) throw new Error("missing export menu");
-  select.value = value;
+function openMenu() {
+  const button = host?.querySelector("button");
+  if (!(button instanceof HTMLButtonElement)) throw new Error("missing Export");
   act(() => {
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
+  return button;
 }
 
-describe("editor Lab and automation heading", () => {
+function item(name: string): HTMLButtonElement {
+  const found = [...(host?.querySelectorAll('[role="menuitem"]') ?? [])].find((entry) => entry.textContent === name);
+  if (!(found instanceof HTMLButtonElement)) throw new Error(`missing ${name}`);
+  return found;
+}
+
+describe("editor Export menu", () => {
   afterEach(() => {
     act(() => root?.unmount());
     root = null;
@@ -58,75 +69,126 @@ describe("editor Lab and automation heading", () => {
     host = null;
   });
 
-  it("enables the installed exporters when the diagram has network JSON", () => {
+  it("lists image formats and enabled lab files when the diagram has network data", () => {
     const labs: string[] = [];
     const images: string[] = [];
-    renderMenu(true, (id) => labs.push(id), (format) => images.push(format));
-    const select = host?.querySelector("select");
-    expect(select?.getAttribute("aria-describedby")).toBeNull();
-    expect(host?.querySelector("optgroup")?.getAttribute("label")).toBe("Lab and automation");
-    expect(host?.querySelector(`#${LAB_EXPORT_HINT_ID}`)).toBeNull();
+    renderMenu(true, (id) => labs.push(id), (format, transparent) => images.push(transparent ? `${format}-transparent` : format));
+    expect(host?.textContent).toBe("Export");
+    expect(host?.querySelector("select")).toBeNull();
+    const button = openMenu();
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(host?.textContent).toContain("Image and document");
+    expect(host?.textContent).toContain("Lab and automation");
+    expect(host?.textContent).not.toContain("Available for diagrams built from network data.");
     expect(host?.textContent).not.toContain("Needs network data");
-    const pyats = host?.querySelector("option[value='lab:pyats']") as HTMLOptionElement;
-    const containerlab = host?.querySelector("option[value='lab:containerlab']") as HTMLOptionElement;
-    expect(pyats.disabled).toBe(false);
-    expect(pyats.textContent).toBe("pyATS testbed");
-    expect(containerlab.disabled).toBe(false);
-    choose("lab:containerlab");
+    for (const name of ["SVG", "PNG", "PNG (transparent)", "JPG", "PDF", "HTML"]) {
+      expect(item(name).getAttribute("aria-disabled")).toBeNull();
+    }
+    for (const exporter of exporters) {
+      expect(item(exporter.name).getAttribute("aria-disabled")).toBeNull();
+    }
+    act(() => {
+      item("containerlab topology").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
     expect(labs).toEqual(["containerlab"]);
-    expect(select?.value).toBe("");
-    choose("svg");
-    expect(images).toEqual(["svg"]);
-    choose("html");
+    openMenu();
+    act(() => {
+      item("SVG").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    openMenu();
+    act(() => {
+      item("HTML").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
     expect(images).toEqual(["svg", "html"]);
   });
 
-  it("shows the group disabled, with a hint, when the diagram has no network JSON", () => {
+  it("disables lab files and offers Generate from data when the diagram has no network data", () => {
     const labs: string[] = [];
     const images: string[] = [];
-    renderMenu(false, (id) => labs.push(id), (format, transparent) => images.push(transparent ? `${format}-transparent` : format));
-    const select = host?.querySelector("select");
-    expect(select?.getAttribute("aria-describedby")).toBe(LAB_EXPORT_HINT_ID);
-    expect(host?.querySelector("optgroup")?.getAttribute("label")).toBe("Lab and automation");
-    const hint = host?.querySelector(`#${LAB_EXPORT_HINT_ID}`);
-    expect(hint?.textContent).toContain("Needs network data.");
-    expect(hint?.textContent).toContain("Generate the diagram from data");
-    expect(hint?.textContent).toContain("to enable.");
-    const link = hint?.querySelector("a");
+    const clicks: number[] = [];
+    renderMenu(
+      false,
+      (id) => labs.push(id),
+      (format, transparent) => images.push(transparent ? `${format}-transparent` : format),
+      exporters,
+      (event) => {
+        clicks.push(event.button);
+        event.preventDefault();
+      },
+    );
+    openMenu();
+    const note = host?.querySelector(".export-menu-note");
+    expect(note?.textContent).toContain("Available for diagrams built from network data.");
+    const link = note?.querySelector("a");
+    expect(link?.textContent).toBe("Generate from data…");
     expect(link?.getAttribute("href")).toBe("/generate");
-    const pyats = host?.querySelector("option[value='unavailable:pyats']") as HTMLOptionElement;
-    const containerlab = host?.querySelector("option[value='unavailable:containerlab']") as HTMLOptionElement;
-    const note = host?.querySelector("option[value='unavailable']") as HTMLOptionElement;
-    expect(pyats.disabled).toBe(true);
-    expect(containerlab.disabled).toBe(true);
-    expect(note.disabled).toBe(true);
-    expect(note.textContent).toContain("Needs network data");
-    choose("unavailable:pyats");
-    choose("unavailable");
+    act(() => {
+      link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(clicks).toEqual([0]);
+    expect(item("pyATS testbed").getAttribute("aria-disabled")).toBe("true");
+    act(() => {
+      item("pyATS testbed").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
     expect(labs).toEqual([]);
-    expect(select?.value).toBe("");
-    choose("png-transparent");
+    act(() => {
+      item("pyATS testbed").focus();
+      host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    });
+    expect(labs).toEqual([]);
+    expect(host?.querySelector('[role="menu"]')).not.toBeNull();
+    act(() => {
+      item("PNG (transparent)").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
     expect(images).toEqual(["png-transparent"]);
   });
 
-  it("leaves the group out when no exporters are installed", () => {
-    renderMenu(false, () => undefined, () => undefined, []);
-    expect(host?.querySelector("optgroup")).toBeNull();
-    expect(host?.querySelector(`#${LAB_EXPORT_HINT_ID}`)).toBeNull();
+  it("closes on a pointer outside the menu and leaves focus there", () => {
+    renderMenu(true);
+    openMenu();
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    outside.focus();
+    act(() => {
+      outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 
-  it("points From data at /generate and lets the editor save before leaving", () => {
-    const clicks: number[] = [];
-    renderMenu(false, () => undefined, () => undefined, exporters, (event) => {
-      clicks.push(event.button);
-      event.preventDefault();
-    });
-    const link = host?.querySelector(`#${LAB_EXPORT_HINT_ID} a`) as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("/generate");
+  it("moves with the arrow keys and closes on Escape", () => {
+    renderMenu(true);
+    const button = host?.querySelector("button");
+    if (!(button instanceof HTMLButtonElement)) throw new Error("missing Export");
     act(() => {
-      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
-    expect(clicks).toEqual([0]);
-    expect(host?.querySelector(`#${LAB_EXPORT_HINT_ID}`)).toBeTruthy();
+    expect(host?.querySelector('[role="menu"]')).not.toBeNull();
+    expect(document.activeElement).toBe(item("SVG"));
+    const menu = host?.querySelector('[role="menu"]');
+    act(() => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(item("PNG"));
+    act(() => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    openMenu();
+    act(() => {
+      host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("leaves Lab and automation out when no exporters are installed", () => {
+    renderMenu(false, () => undefined, () => undefined, []);
+    openMenu();
+    expect(host?.textContent).toContain("Image and document");
+    expect(host?.textContent).not.toContain("Lab and automation");
+    expect(host?.querySelector(".export-menu-note")).toBeNull();
   });
 });

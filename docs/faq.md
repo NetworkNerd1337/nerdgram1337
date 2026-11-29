@@ -45,7 +45,7 @@ You produce the file. **From data** accepts CSV, JSON, network JSON, and CDP or 
 
 ## Why is a lab export disabled?
 
-**Export as** lists **Lab and automation** for every installed exporter. The entries are disabled when the open diagram has no sibling `.network.json`. A line under the menu says to generate the diagram from data. That link opens **From data** at `/generate` and does not discard unsaved edits. A diagram that has network JSON keeps the entries enabled. See [Design exports](exports.md).
+**Export** lists **Lab and automation** for every installed exporter. The entries are disabled when the open diagram has no sibling `.network.json`. A note under that section says the files are available for diagrams built from network data, and **Generate from data…** opens **From data** at `/generate` without discarding unsaved edits. A diagram that has network JSON keeps the entries enabled and hides that note. See [Design exports](exports.md).
 
 ## Will a refresh overwrite hand edits?
 

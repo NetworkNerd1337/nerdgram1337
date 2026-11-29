@@ -1,0 +1,163 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { layersLockMessage } from "../../../server/src/diagramLayers.ts";
+import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
+import { toggleLayers } from "../lib/layerPreview";
+import { TracePathPanel } from "./TracePathPanel";
+
+/** Layers, Suggest groups, and Trace path. The same menu pattern as More. */
+export function DiagramToolsMenu({
+  source,
+  path,
+  readOnly,
+  loaded,
+  previewRef,
+  svgMark,
+  onSource,
+  onSuggest,
+}: {
+  source: string;
+  path: string;
+  readOnly: boolean;
+  loaded: boolean;
+  previewRef: { current: HTMLElement | null };
+  svgMark: string;
+  onSource: (source: string) => void;
+  onSuggest: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [traceOpen, setTraceOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
+  const layersOn = flowchart && parseDiagram(source).layers === true;
+  const lockMessage = layersOn ? layersLockMessage(source) : null;
+
+  const close = (restoreFocus: boolean) => {
+    setOpen(false);
+    if (restoreFocus) buttonRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointer);
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => window.removeEventListener("pointerdown", onPointer);
+  }, [open]);
+
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (items.length === 0) return;
+      const next =
+        event.key === "ArrowDown" ? (index + 1 + items.length) % items.length : (index - 1 + items.length) % items.length;
+      items[index < 0 ? 0 : next]?.focus();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const current = document.activeElement;
+    if (!(current instanceof HTMLElement) || !menuRef.current?.contains(current)) return;
+    event.preventDefault();
+    if (current.getAttribute("aria-disabled") === "true" || current.hasAttribute("disabled")) return;
+    current.click();
+  };
+
+  return (
+    <div className="editor-more diagram-tools" ref={rootRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`btn btn-ghost${open || traceOpen ? " is-active" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" || open) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        Diagram tools
+      </button>
+      {open ? (
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="editor-more-menu"
+          role="menu"
+          aria-label="Diagram tools"
+          onKeyDown={onMenuKey}
+        >
+          {flowchart ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={`editor-more-item${layersOn ? " is-active" : ""}`}
+              aria-pressed={layersOn}
+              aria-disabled={lockMessage ? true : undefined}
+              title={lockMessage ?? "Turn layered views on or off for this diagram"}
+              disabled={readOnly && !lockMessage}
+              onClick={() => {
+                if (readOnly || lockMessage) return;
+                toggleLayers(source, onSource);
+                close(false);
+              }}
+            >
+              Layers
+            </button>
+          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            className="editor-more-item"
+            data-testid="suggest-groups"
+            disabled={readOnly || !loaded}
+            onClick={() => {
+              if (readOnly || !loaded) return;
+              close(false);
+              onSuggest();
+            }}
+          >
+            Suggest groups
+          </button>
+          {flowchart ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={`editor-more-item${traceOpen ? " is-active" : ""}`}
+              aria-pressed={traceOpen}
+              onClick={() => {
+                close(false);
+                setTraceOpen((current) => !current);
+              }}
+            >
+              Trace path
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <TracePathPanel
+        source={source}
+        path={path}
+        previewRef={previewRef}
+        svgMark={svgMark}
+        open={traceOpen}
+        onOpenChange={setTraceOpen}
+        showButton={false}
+      />
+    </div>
+  );
+}

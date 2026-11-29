@@ -6,7 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** The editor header uses an Export button instead of the wide Export as list. Image and document formats, and lab files, open in that menu. Lab files stay disabled until the diagram is built from network data (#389).
+- **Changed:** The save state sits beside the path in the editor header. **Layers**, **Suggest groups**, and **Trace path** are in **Diagram tools** on the preview header. **Fit** names the diagram view.
 
 ## 2.5.6 "Theodolite" - 2026-11-29
 

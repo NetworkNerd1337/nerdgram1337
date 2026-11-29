@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { readDataSource } from "../../../server/src/diagramData.ts";
 import { parseRouteTables, type RouteTables } from "../../../server/src/routing/ipRoute.ts";
 import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
@@ -21,6 +21,9 @@ export function TracePathPanel({
   svgMark,
   routeText,
   edges,
+  open: openProp,
+  onOpenChange,
+  showButton = true,
 }: {
   source: string;
   path: string;
@@ -30,6 +33,11 @@ export function TracePathPanel({
   routeText?: string;
   /** Set in tests. Undefined reads the edges from the Mermaid parse. */
   edges?: { from: string; to: string }[];
+  /** Controlled open state. Omit it and the panel keeps its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** False when a parent menu owns the Trace path entry. */
+  showButton?: boolean;
 }) {
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
   const [facts, setFacts] = useState<AstFacts | null>(null);
@@ -55,7 +63,19 @@ export function TracePathPanel({
       cancelled = true;
     };
   }, [flowchart, source]);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = onOpenChange ? Boolean(openProp) : internalOpen;
+  const openState = useRef(open);
+  const onOpenChangeRef = useRef(onOpenChange);
+  useEffect(() => {
+    openState.current = open;
+    onOpenChangeRef.current = onOpenChange;
+  });
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(openState.current) : next;
+    if (onOpenChangeRef.current) onOpenChangeRef.current(value);
+    else setInternalOpen(value);
+  };
   const [fromQuery, setFromQuery] = useState("");
   const [toQuery, setToQuery] = useState("");
   const [fromId, setFromId] = useState("");
@@ -73,7 +93,11 @@ export function TracePathPanel({
         keywords: ["route", "from", "to", "path"],
         order: 166,
         when: (ctx) => ctx.route === "editor",
-        run: () => setOpen((current) => !current),
+        run: () => {
+          const value = !openState.current;
+          if (onOpenChangeRef.current) onOpenChangeRef.current(value);
+          else setInternalOpen(value);
+        },
       },
     ]);
   }, [flowchart]);
@@ -141,9 +165,11 @@ export function TracePathPanel({
 
   return (
     <div className="trace-path">
-      <button type="button" className={`btn btn-ghost${open ? " is-active" : ""}`} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        Trace path
-      </button>
+      {showButton ? (
+        <button type="button" className={`btn btn-ghost${open ? " is-active" : ""}`} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+          Trace path
+        </button>
+      ) : null}
       {open ? (
         <div className="trace-panel" role="group" aria-label="Trace path">
           <NodePick label="From" query={fromQuery} onQuery={setFromQuery} nodes={nodes} selected={fromId} onSelect={setFromId} />

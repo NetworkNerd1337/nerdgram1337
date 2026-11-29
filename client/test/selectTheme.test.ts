@@ -24,8 +24,8 @@ function block(selector: string): string {
 }
 
 describe("select theme colors", () => {
-  it("gives Export as the same surface and text tokens as Theme and Look", () => {
-    const shared = block(".preview-toolbar select,\n.export-label select");
+  it("gives Theme and Look the same surface and text tokens", () => {
+    const shared = block(".preview-toolbar select {");
     expect(shared).toContain("background-color: var(--bg-muted)");
     expect(shared).toContain("color: var(--ink)");
     expect(shared).not.toContain("var(--accent)");

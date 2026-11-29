@@ -203,7 +203,7 @@ A link can set optional `inferred`. `true` draws a dashed edge. A file that omit
 
 ## Design exports
 
-1.8.5 is the first Meridian release. It includes the 1.8.0 export framework. There was no separate 1.8.0 release. **Export as** can write a lab or inventory file from a diagram that has network JSON beside it. The exporters store no credentials and do not connect to a device. Diagrams you already have are left as they are.
+1.8.5 is the first Meridian release. It includes the 1.8.0 export framework. There was no separate 1.8.0 release. **Export** can write a lab or inventory file from a diagram that has network JSON beside it. The exporters store no credentials and do not connect to a device. Diagrams you already have are left as they are.
 
 ## See also
 
