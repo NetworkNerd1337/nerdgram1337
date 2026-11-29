@@ -71,11 +71,17 @@ Suggest groups is a preview. Nothing is written until the person accepts. Accept
 
 ## 2.6.0 Astrolabe
 
-One feature is planned. It is not a commitment, and it can move or shrink.
+Linked diagrams. This is what shipped on this line.
 
-### Linked diagrams
+**Date and time format** (#395). Settings has Browser default, 24-hour, 12-hour, and ISO. The choice is in this browser and updates the clocks already on screen. A lock from another instance names the holder and formats the open time with that choice. The server sends the time as an ISO timestamp.
 
-A person can link several diagrams so a large topology can be split across them and followed from one to the next. A device with many CDP neighbors is easier to work with when those neighbors are spread across several linked diagrams instead of drawn in one. Links stay inside one library, so the folder stays portable when it is shared on one process or across installs, and a click cannot leave that folder. The editor lists the diagrams a file opens and the diagrams that link to it. Diagram health names a missing target. How a link is written, and how you move from one diagram to another, are not decided.
+**Diagram links** (#399). A Mermaid `click` line with a path relative to the current diagram opens that file in this window. The trail keeps Back and Forward. The link mark says the diagram is in this library. A path that leaves the library, or a file that is not there, is a quieter mark and a short note. Links stay inside one library.
+
+**Link picker** (#400). **Link to diagram…** searches with the same finder as the dashboard and lists the library as a folder tree. Arrow keys, Home, and End move through it. Enter picks a diagram. Escape closes the picker. The link mark follows Light, Dark, and Match system.
+
+**Link awareness** (#401). **Links** lists **Links to** and **Linked from**, including when Diagram info is closed. Diagram health names a missing target and how to fix it. Renaming or moving asks first, lists the files that would change, and skips a diagram that is open in an editor.
+
+**Generate from data split** (#398). An optional diagram column puts each device in a child diagram. The same name is one file. The overview links to every child, and a link that crosses files becomes a click to the other diagram. The plan lists the files, the links, and any problem with the exact fix. Nothing is written until you confirm. Without the column, a device with 50 or more neighbors only proposes a split. A sample CSV is on the generate page and in [docs/samples/split/campus-split.csv](samples/split/campus-split.csv).
 
 ## Later milestones
 

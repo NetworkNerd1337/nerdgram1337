@@ -1,10 +1,14 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode } from "react";
+import { planDiagramSplit } from "../../../server/src/diagramSplit.ts";
+import { SplitPlanDialog } from "./SplitPlanDialog";
+import { SPLIT_SAMPLE_CSV, SPLIT_SAMPLE_NAME } from "../lib/splitSample";
 import { largeImportAdvice } from "../lib/largeImport";
 import { builtinSourceNotice, translatorSourceNotice, type SourceNotice } from "../lib/sourceNotice";
 import type { FlowDirection, NetworkView } from "../../../server/src/diagramData.ts";
 import {
   canCreate,
   canInspect,
+  diagramFilePath,
   edgeFields,
   mermaidPreviewScrollLines,
   fieldsFor,
@@ -40,7 +44,8 @@ type GenerateWizardProps = {
   styleControl?: ReactNode;
   onConvert?: (id: string, text: string) => Promise<{ documentText: string; mapperWarnings: MapperWarning[] }>;
   onInspect: (step: "map" | "preview", patch?: { documentText: string; mapperWarnings: MapperWarning[] }) => void;
-  onCreate: () => void;
+  libraryPaths?: readonly string[];
+  onCreate: (split?: { acceptProposal: boolean; childName: string }) => void;
 };
 
 const STEP_ORDER: WizardStep[] = ["input", "map", "preview"];
@@ -92,6 +97,7 @@ export function GenerateWizard({
   styleControl,
   onConvert,
   onInspect,
+  libraryPaths = [],
   onCreate,
 }: GenerateWizardProps) {
   const fields = fieldsFor(state);
@@ -101,6 +107,19 @@ export function GenerateWizard({
   const network = isNetworkSource(state);
   const translator = translators.find((item) => item.id === state.translatorId) ?? null;
   const [converting, setConverting] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [childName, setChildName] = useState("");
+  const [acceptProposal, setAcceptProposal] = useState(false);
+  const splitPlan = useMemo(() => {
+    if (!state.model || state.step !== "preview") return null;
+    return planDiagramSplit(state.model, {
+      overviewPath: diagramFilePath(state),
+      existingPaths: libraryPaths,
+      acceptProposal,
+      childName: childName || undefined,
+      direction: state.direction,
+    }).plan;
+  }, [acceptProposal, childName, libraryPaths, state]);
 
   const continueFromData = () => {
     void (async () => {
@@ -199,6 +218,12 @@ export function GenerateWizard({
               <span className="generate-hint">Upload a .arpmac file, or paste show ip arp and show mac address-table.</span>
             ) : null}
           </label>
+          <button type="button" className="btn btn-ghost split-sample" onClick={downloadSplitSample}>
+            Download split sample
+          </button>
+          <p className="generate-hint">
+            An optional diagram column names the child diagram for that device. The same name is one file. Without that column, a device with 50 or more neighbors only proposes a split.
+          </p>
           {state.format === "route" ? (
             <p className="generate-hint">
               Layer 3. Prompts such as core-rtr#show ip route name each device. A paste that also includes ARP or a MAC table still works, and the preview says so.
@@ -427,20 +452,69 @@ export function GenerateWizard({
             {state.counts.groups > 0 ? `, ${state.counts.groups} groups` : ""}
           </p>
           <LargeImportChoice state={state} dispatch={dispatch} />
+          {splitPlan && splitPlan.mode !== "none" ? (
+            <p className="generate-hint">
+              {splitPlan.note} Create diagram shows the files, the links, and any problem with the exact fix. Nothing is written until you confirm.
+            </p>
+          ) : null}
           <label htmlFor="generate-preview">Mermaid preview</label>
           <MermaidPreview value={state.mermaid} />
           <div className="generate-actions">
             <button type="button" className="btn btn-ghost" onClick={() => dispatch({ type: "back" })}>
               Back
             </button>
-            <button type="button" className="btn btn-primary" disabled={!canCreate(state) || busy} onClick={onCreate}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!canCreate(state) || busy}
+              onClick={() => {
+                if (splitPlan && splitPlan.mode !== "none") {
+                  if (!childName && splitPlan.childName) setChildName(splitPlan.childName);
+                  setSplitOpen(true);
+                  return;
+                }
+                onCreate();
+              }}
+            >
               {busy ? "Creating…" : "Create diagram"}
             </button>
           </div>
         </div>
       ) : null}
+      {splitOpen && splitPlan && splitPlan.mode !== "none" ? (
+        <SplitPlanDialog
+          plan={splitPlan}
+          childName={childName || splitPlan.childName}
+          acceptProposal={acceptProposal || splitPlan.mode === "data"}
+          busy={busy}
+          onChildName={setChildName}
+          onAcceptProposal={setAcceptProposal}
+          onClose={() => setSplitOpen(false)}
+          onKeepOne={() => {
+            setSplitOpen(false);
+            onCreate();
+          }}
+          onConfirm={() => {
+            setSplitOpen(false);
+            onCreate({
+              acceptProposal: acceptProposal || splitPlan.mode === "data",
+              childName: childName || splitPlan.childName,
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
+}
+
+function downloadSplitSample(): void {
+  const blob = new Blob([SPLIT_SAMPLE_CSV], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = SPLIT_SAMPLE_NAME;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function previewScrollTop(node: HTMLElement, value: string): number {

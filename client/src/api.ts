@@ -388,6 +388,7 @@ export const api = {
       counts: { nodes: number; edges: number; groups: number };
       direction: "TD" | "TB" | "LR" | "RL" | "BT";
       grouping: boolean;
+      model?: import("../../server/src/diagramData.ts").GraphModel;
     }>("/api/generate/preview", {
       method: "POST",
       body: JSON.stringify(body),
@@ -413,6 +414,9 @@ export const api = {
     sourceFile?: string;
     storeData?: boolean;
     dataName?: string;
+    split?: boolean;
+    acceptProposal?: boolean;
+    childName?: string;
   }) =>
     request<{ path: string; dataPath: string; edgesPath: string; mermaid: string }>("/api/generate", {
       method: "POST",

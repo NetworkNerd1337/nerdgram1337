@@ -828,6 +828,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         path: req.body.path,
         storeData: req.body.storeData,
         dataName: req.body.dataName,
+        split: req.body.split === true,
+        acceptProposal: req.body.acceptProposal === true,
+        childName: typeof req.body.childName === "string" ? req.body.childName : undefined,
       });
       res.status(201).json(created);
     } catch (err) {

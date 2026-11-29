@@ -99,6 +99,10 @@ export type GraphNode = {
   className: string;
   /** Workspace path of a child diagram, without the nerdgram: prefix. */
   diagram: string;
+  /** Name of the child diagram this device belongs in. Absent when the row has no diagram name. */
+  splitGroup?: string;
+  /** Source row that set splitGroup. */
+  splitRow?: number;
   /** Element tags written as `%% nerdgram:tag` lines. Absent unless the view is layered. */
   tags?: string[];
 };
@@ -113,9 +117,19 @@ export type GraphEdge = {
   tags?: string[];
 };
 
+export type SplitFieldIssue = {
+  row?: number;
+  device: string;
+  kind: "invalid" | "conflict";
+  value: string;
+  kept?: string;
+};
+
 export type GraphModel = {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** Problems in the per-device diagram field. Empty when every name agrees. */
+  splitIssues?: SplitFieldIssue[];
 };
 
 export type DataSourceConfig = {
@@ -310,6 +324,8 @@ type DraftNode = {
   typeName: string;
   styleClass: string;
   diagram: string;
+  splitGroup: string;
+  splitRow: number;
 };
 
 export function dataFail(
@@ -458,13 +474,15 @@ export function renderNewDiagram(options: {
   source: DataSourceConfig;
   title?: string;
   description?: string;
+  /** Replaces the generated flowchart. Used when one import becomes several linked diagrams. */
+  body?: string;
 }): string {
   const doc = new Document({});
   if (options.title) doc.set("title", options.title);
   if (options.description) doc.setIn(["nerdgram", "description"], options.description);
   doc.setIn(["nerdgram", "source"], sourceToPlain(options.source));
   if (options.source.view === "layered") doc.setIn(["nerdgram", "layers"], true);
-  const block = wrapGenerated(generateBody(options.model, options.source));
+  const block = wrapGenerated(options.body ?? generateBody(options.model, options.source));
   return fence(doc, `\n${block}`);
 }
 
@@ -1405,6 +1423,7 @@ function buildModel(
   const drafts: DraftNode[] = [];
   const byKey = new Map<string, DraftNode>();
   const edgeDrafts: { sourceKey: string; targetKey: string; label: string }[] = [];
+  const splitIssues: SplitFieldIssue[] = [];
 
   const touch = (
     key: string,
@@ -1423,10 +1442,10 @@ function buildModel(
         typeName: patch.typeName?.trim() || "",
         styleClass: patch.styleClass?.trim() || "",
         diagram: "",
+        splitGroup: "",
+        splitRow: 0,
       };
-      const diagram = acceptDiagram(patch.diagram ?? "", row, section, errors);
-      if (diagram == null) return;
-      created.diagram = diagram;
+      if (!applyDiagramField(created, patch.diagram ?? "", row, name, section, errors, splitIssues)) return;
       byKey.set(name, created);
       drafts.push(created);
       return;
@@ -1435,10 +1454,7 @@ function buildModel(
     fill(existing, "group", patch.group, row, section, warnings, "group");
     fill(existing, "typeName", patch.typeName, row, section, warnings, "type");
     fill(existing, "styleClass", patch.styleClass, row, section, warnings, "style class");
-    if (patch.diagram?.trim() && !existing.diagram) {
-      const diagram = acceptDiagram(patch.diagram, row, section, errors);
-      if (diagram) existing.diagram = diagram;
-    }
+    if (patch.diagram?.trim()) applyDiagramField(existing, patch.diagram, row, name, section, errors, splitIssues);
   };
 
   if (shape === "links") {
@@ -1536,6 +1552,7 @@ function buildModel(
     group: draft.group,
     className: classNameFor(draft),
     diagram: draft.diagram,
+    ...(draft.splitGroup ? { splitGroup: draft.splitGroup, splitRow: draft.splitRow } : {}),
   }));
   const seenEdges = new Set<string>();
   const edges: GraphEdge[] = [];
@@ -1548,7 +1565,57 @@ function buildModel(
     seenEdges.add(key);
     edges.push({ source, target, label: edge.label });
   }
-  return { nodes, edges };
+  return splitIssues.length > 0 ? { nodes, edges, splitIssues } : { nodes, edges };
+}
+
+function applyDiagramField(
+  node: DraftNode,
+  raw: string,
+  row: number,
+  device: string,
+  section: string | undefined,
+  errors: RowIssue[],
+  splitIssues: SplitFieldIssue[],
+): boolean {
+  const kind = classifyDiagramField(raw);
+  if (kind.kind === "empty") return true;
+  if (kind.kind === "invalid") {
+    splitIssues.push({ row: row > 0 ? row : undefined, device, kind: "invalid", value: raw.trim() });
+    return true;
+  }
+  if (kind.kind === "group") {
+    if (node.splitGroup && node.splitGroup !== kind.name) {
+      splitIssues.push({
+        row: row > 0 ? row : undefined,
+        device,
+        kind: "conflict",
+        value: kind.name,
+        kept: node.splitGroup,
+      });
+      return true;
+    }
+    if (!node.splitGroup) {
+      node.splitGroup = kind.name;
+      node.splitRow = row;
+    }
+    return true;
+  }
+  const diagram = acceptDiagram(raw, row, section, errors);
+  if (diagram == null) return false;
+  if (!node.diagram) node.diagram = diagram;
+  return true;
+}
+
+/** A `.mmd` path stays a click target. A plain name is a child diagram in a split. */
+export function classifyDiagramField(
+  raw: string,
+): { kind: "empty" } | { kind: "path" } | { kind: "group"; name: string } | { kind: "invalid" } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { kind: "empty" };
+  if (/\.mmd$/i.test(trimmed) || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return { kind: "path" };
+  if (/[\\/:*?"<>|]/.test(trimmed) || /[\u0000-\u001f]/.test(trimmed) || trimmed.length > 60) return { kind: "invalid" };
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]{0,59}$/u.test(trimmed)) return { kind: "invalid" };
+  return { kind: "group", name: trimmed };
 }
 
 function appendEdges(

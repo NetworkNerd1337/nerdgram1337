@@ -365,6 +365,16 @@ function childDiagram(value: unknown, path: string, issues: SchemaIssue[]): stri
   }
   const trimmed = value.trim();
   if (!trimmed) return "";
+  if (!/\.mmd$/i.test(trimmed) && !/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    if (/[\\/:*?"<>|]/.test(trimmed) || /[\u0000-\u001f]/.test(trimmed) || trimmed.length > 60) {
+      issues.push({
+        path,
+        message: `diagram name "${trimmed}" has a character a file name cannot use. Use letters, numbers, spaces, and hyphens, such as Core.`,
+      });
+      return null;
+    }
+    return trimmed;
+  }
   if (/[\u0000-\u001f"\\?#]/.test(trimmed) || clickTargetKind(trimmed) === "unsafe" || clickTargetKind(trimmed) === "external") {
     issues.push({ path, message: "diagram must be a workspace .mmd path." });
     return null;

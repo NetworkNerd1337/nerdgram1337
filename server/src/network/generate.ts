@@ -30,6 +30,8 @@ export type BuiltNode = {
   group: string;
   className: string;
   diagram: string;
+  /** Child diagram name from a per-device diagram field that is not a .mmd path. */
+  splitGroup?: string;
   /** Element tags for the layered view. Absent on an l2 or l3 build. */
   tags?: string[];
 };
@@ -786,12 +788,15 @@ function deviceNodes(
       const platform = device.platform.trim();
       const model = device.model.trim();
       const lines = [device.name, ...(platform ? [platform] : []), ...(model ? [model] : []), ...(management ? [management] : []), ...notes];
+      const diagram = device.diagram.trim();
+      const pathDiagram = /\.mmd$/i.test(diagram);
       return {
         key: device.key,
         label: lines.join("\n"),
         group: groupOf(device),
         className: className(device.role),
-        diagram: device.diagram,
+        diagram: pathDiagram ? diagram : "",
+        ...(diagram && !pathDiagram ? { splitGroup: diagram } : {}),
       };
     });
 }

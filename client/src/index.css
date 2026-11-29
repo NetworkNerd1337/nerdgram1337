@@ -1753,6 +1753,98 @@ svg .node .nerdgram-link-badge.is-unavailable > path {
   color: var(--accent);
 }
 
+.split-sample {
+  margin-top: 0.6rem;
+}
+
+.split-sample:hover:not(:disabled) {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.split-sample:focus-visible,
+.split-plan-dialog .btn:focus-visible,
+.split-plan-dialog input:focus-visible {
+  outline: 2px solid var(--checks-focus);
+  outline-offset: 2px;
+}
+
+.split-plan-dialog h4 {
+  margin: 0.8rem 0 0.3rem;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.split-plan-dialog p,
+.split-plan-list {
+  color: var(--ink);
+}
+
+.split-plan-list {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 1.1rem;
+}
+
+.split-plan-list li {
+  margin: 0.2rem 0;
+}
+
+.split-plan-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink);
+}
+
+.split-plan-dialog input[type="text"],
+.split-plan-dialog input:not([type]) {
+  background: var(--bg-muted);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.split-plan-problems {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+
+.split-plan-problems li {
+  margin: 0.4rem 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 8px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+
+.split-plan-problems p {
+  margin: 0.15rem 0;
+  color: var(--banner-warn-ink);
+}
+
+.split-plan-dialog .btn:hover:not(:disabled) {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.split-plan-dialog .btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.split-plan-dialog .btn:active:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.split-plan-dialog .btn:disabled {
+  background: var(--bg-muted);
+  color: var(--ink-soft);
+  border-color: var(--line);
+  opacity: 1;
+}
+
 .editor-panels {
   display: flex;
   height: 100%;
