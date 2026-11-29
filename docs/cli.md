@@ -207,7 +207,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 
 ## MCP
 
-`nerdgram mcp` speaks MCP on stdin and stdout. It is a proxy to `/api/v1` on a NerdGram that is already running. `NERDGRAM_URL` defaults to `http://127.0.0.1:8787`. `NERDGRAM_TOKEN` is required. `--url` and `--token` override those. Do not pass `--json`. stdout is the protocol, and log lines go to stderr.
+`nerdgram mcp` speaks MCP on stdin and stdout. It is a proxy to `/api/v1` on a NerdGram that is already running. When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that. `NERDGRAM_TOKEN` is required. `--token` overrides it. Do not pass `--json`. stdout is the protocol, and log lines go to stderr. Same-machine HTTP, a LAN device, and Docker are [Use cases](mcp.md#use-cases).
 
 ```bash
 export NERDGRAM_URL=http://127.0.0.1:8787

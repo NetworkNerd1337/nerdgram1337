@@ -14,7 +14,8 @@ import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./upd
  * of a file that is already on disk, `convert` of a saved export, and
  * `export <target>` of a network document. Those run in this process.
  *
- * NERDGRAM_URL defaults to http://127.0.0.1:8787. NERDGRAM_TOKEN is the
+ * When NERDGRAM_URL is unset, the URL is http://127.0.0.1 and PORT, or
+ * 8787 when PORT is unset. --url overrides that. NERDGRAM_TOKEN is the
  * automation token from Settings. Flags win over the environment.
  */
 

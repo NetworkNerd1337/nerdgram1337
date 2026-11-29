@@ -129,9 +129,9 @@ environment:
   NERDGRAM_CORS_ORIGINS: "http://<lan-ip>:8787"
 ```
 
-The same two lines can live in `.env` next to `compose.yaml` when the compose file already interpolates them. The blocked-address page fills in the host and port from the request so those lines can be copied as they are.
+The same two lines can live in `.env` next to `compose.yaml` when the compose file already interpolates them. The blocked-address page fills in the host and port from the request so those lines can be copied as they are. An MCP client uses this same publish and the same `NERDGRAM_ALLOWED_HOSTS` value. Create the automation token on the host with `docker exec nerdgram1337 nerdgram token create`. A client that does not send `Origin` does not need `NERDGRAM_CORS_ORIGINS`. The steps for each setup are [Use cases](mcp.md#use-cases). The image line stays `:latest`.
 
-There is no environment variable for the automation token. Create that in Settings. It is stored as a hash under `/data`. MCP uses the same token. Do not put it in the compose file.
+There is no environment variable for the automation token. On Node.js, create it in Settings. In Docker, create it with `docker exec nerdgram1337 nerdgram token create`. It is stored as a hash under `/data`. MCP uses the same token. Do not put it in the compose file.
 
 Optional values can live in a `.env` file next to `compose.yaml`. Compose reads `${NERDGRAM_GITHUB_TOKEN:-}` from that file. The file is gitignored. Use placeholders, and do not commit a real token:
 
