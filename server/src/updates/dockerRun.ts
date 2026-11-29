@@ -21,8 +21,6 @@ export type DockerRunFacts = {
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const HEX_ID = /^[0-9a-f]{12}$/i;
 const PATH_SEGMENT = /^[A-Za-z0-9._-]+$/;
-const HOST_PART = /^[a-z0-9]+$/i;
-const HOST_TAIL = /-\d+$/;
 
 export function safeToken(value: string | null | undefined, fallback: string): string {
   const text = value?.trim() ?? "";
@@ -66,13 +64,6 @@ export function volumeFromMountinfo(mountinfo: string, dataDir: string): string 
   return null;
 }
 
-function isComposeHostname(hostname: string): boolean {
-  if (!hostname || hostname.length > 128 || HEX_ID.test(hostname) || !HOST_TAIL.test(hostname)) return false;
-  const body = hostname.slice(0, hostname.lastIndexOf("-"));
-  const parts = body.split(/[._-]/);
-  return parts.length > 0 && parts.every((part) => HOST_PART.test(part));
-}
-
 function unescapeMount(value: string): string {
   return value.replace(/\\040/g, " ").replace(/\\011/g, "\t").replace(/\\012/g, "\n").replace(/\\134/g, "\\");
 }
@@ -85,7 +76,8 @@ function hintOf(value: string | undefined): DockerStart | null {
 
 /**
  * Read-only signals. This does not open the Docker socket and does not run a host command.
- * Compose labels are not visible inside the container, so Compose is a hint or a hostname pattern.
+ * Compose and `docker run` both use the container id as the hostname unless `hostname:` is set,
+ * so the hostname is not used to choose between them. Set `NERDGRAM_INSTALL_HINT`.
  */
 export function detectDockerRun(input: {
   env?: NodeJS.ProcessEnv;
@@ -102,17 +94,10 @@ export function detectDockerRun(input: {
   const port = safePort(input.port ?? env.PORT);
   const imageTag = imageTagFrom(env.NERDGRAM_IMAGE_TAG);
   const hint = hintOf(env.NERDGRAM_INSTALL_HINT);
-  const podman = input.containerenv === true || env.container?.trim().toLowerCase() === "podman";
-  const inDocker = input.dockerenv === true || env.NERDGRAM_INSTALL?.trim().toLowerCase() === "docker" || podman;
-  let start: DockerStart = "unknown";
-  if (hint) start = hint;
-  else if (podman) start = "podman";
-  else if (inDocker && isComposeHostname(hostname)) start = "compose";
-  else if (inDocker && HEX_ID.test(hostname)) start = "run";
-
-  const runtime: DockerRunFacts["runtime"] = start === "podman" || podman ? "podman" : "docker";
+  const start: DockerStart = hint ?? "unknown";
+  const runtime: DockerRunFacts["runtime"] = start === "podman" ? "podman" : "docker";
   const namedHost = SAFE_TOKEN.test(hostname) && !HEX_ID.test(hostname) ? hostname : null;
-  const containerName = start === "compose" || start === "run" || start === "podman" ? namedHost : null;
+  const containerName = hint ? namedHost : null;
   return {
     start,
     imageTag,

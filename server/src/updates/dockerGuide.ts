@@ -69,6 +69,7 @@ export function dockerGuideForTag(tag: string, facts?: DockerRunFacts | null): D
     `-p ${publish}`,
     `-e NERDGRAM_DATA_DIR=${dataDir}`,
     "-e NERDGRAM_INSTALL=docker",
+    `-e NERDGRAM_INSTALL_HINT=${seen.runtime === "podman" ? "podman" : "run"}`,
     `-v ${volumeName}:${dataDir}`,
     image,
   ].join(" ");

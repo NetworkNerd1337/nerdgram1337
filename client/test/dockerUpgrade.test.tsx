@@ -55,6 +55,44 @@ describe("Docker upgrade steps", () => {
     expect(host?.textContent).toContain("Diagrams in the /data volume are kept.");
     expect(host?.querySelector("a")?.getAttribute("href")).toBe("https://containrrr.dev/watchtower/");
     expect(host?.querySelectorAll("button").length).toBeGreaterThan(0);
+    expect(host?.querySelector(".is-detected")).toBeNull();
+  });
+
+  it("keeps both command sets and highlights only a pinned tag when the start method is unknown", () => {
+    render(
+      guide({
+        unsureLabel: "We couldn't tell how this container was started.",
+        detected: "unknown",
+        variants: [
+          {
+            id: "compose",
+            title: "Docker Compose",
+            highlighted: false,
+            note: "",
+            steps: [{ title: "Pull and recreate", command: "docker compose pull && docker compose up -d" }],
+          },
+          {
+            id: "run",
+            title: "docker run",
+            highlighted: false,
+            note: "",
+            steps,
+          },
+          {
+            id: "pin",
+            title: "Pinned tag",
+            highlighted: true,
+            note: "Change that tag to v2.5.7.",
+            steps: [{ title: "Pull v2.5.7", command: "docker pull ghcr.io/networknerd1337/nerdgram1337:v2.5.7" }],
+          },
+        ],
+      }),
+    );
+    expect(host?.textContent).toContain("We couldn't tell how this container was started.");
+    expect(host?.textContent).toContain("docker run");
+    expect(host?.textContent).toContain("Docker Compose");
+    expect(host?.querySelector(".is-detected")?.textContent).toContain("Pinned tag");
+    expect(host?.querySelector(".is-detected")?.textContent).toContain("Change that tag to v2.5.7.");
   });
 
   it("opens the detected variant and collapses the others", () => {

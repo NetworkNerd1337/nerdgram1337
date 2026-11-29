@@ -20,6 +20,11 @@ export function DockerUpgradeSteps({
       {guide.unsureLabel ? <p className="update-unsure">{guide.unsureLabel}</p> : null}
       {generic ? (
         <>
+          {guide.variants
+            ?.filter((variant) => variant.id === "pin" && variant.highlighted)
+            .map((variant) => (
+              <Variant key={variant.id} variant={variant} copied={copied} onCopy={onCopy} />
+            ))}
           <h4>docker run</h4>
           {guide.steps.map((step) => (
             <CommandBlock key={step.title} title={step.title} command={step.command} copied={copied} onCopy={onCopy} />

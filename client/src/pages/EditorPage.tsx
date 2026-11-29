@@ -32,9 +32,10 @@ import { anchorsFromElement, sourceLocationForElement } from "../lib/sourceJump"
 import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib/drillTrail";
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
+import { DiagramToolsMenu } from "../components/DiagramToolsMenu";
 import { LayerControls } from "../components/LayerControls";
 import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
-import { TracePathPanel } from "../components/TracePathPanel";
+import { saveStatusLabel } from "../lib/saveStatus";
 import { previewNode } from "../lib/previewMarks";
 import { RenderProgress } from "../components/RenderProgress";
 import {
@@ -1282,18 +1283,7 @@ export function EditorPage() {
       delete document.body.dataset.unsaved;
     };
   }, [dirty]);
-  const saveLabel =
-    saveState === "saving"
-      ? "Saving…"
-      : saveState === "saved"
-        ? "Saved to disk"
-        : saveState === "error"
-          ? "Save failed"
-          : saveState === "paused"
-            ? "Autosave paused"
-            : access === "readonly"
-              ? "Read-only"
-              : "";
+  const saveLabel = saveStatusLabel(saveState, access === "readonly");
 
   return (
     <div className="editor-layout">
@@ -1317,6 +1307,11 @@ export function EditorPage() {
               setRenamingFile(false);
             }}
           />
+          {saveLabel ? (
+            <span className="status-pill" data-state={saveState === "idle" ? "readonly" : saveState} aria-live="polite">
+              {saveLabel}
+            </span>
+          ) : null}
         </div>
         <div className="editor-top-actions">
           {presenting ? (
@@ -1324,9 +1319,6 @@ export function EditorPage() {
           ) : (
             <HeaderActions className="header-actions" backToDashboard />
           )}
-          <span className="status-pill" aria-live="polite">
-            {saveLabel}
-          </span>
           <EditorMoreMenu
             items={[
               {
@@ -1646,7 +1638,8 @@ export function EditorPage() {
                 className="btn btn-ghost"
                 onClick={() => preview.camera.reset()}
                 disabled={!svgHtml}
-                aria-label="Reset pan and zoom"
+                title="Fit diagram to view"
+                aria-label="Fit diagram to view"
               >
                 Fit
               </button>
@@ -1656,30 +1649,34 @@ export function EditorPage() {
                 onClick={() => startPresentation(() => setPresenting(true))}
                 disabled={!loaded}
                 aria-keyshortcuts="F5"
+                aria-label="Present"
+                title="Present"
               >
-                Present
+                <svg className="preview-present-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M4.2 2.4v11.2L13.2 8 4.2 2.4z" fill="currentColor" />
+                </svg>
+                <span className="preview-present-label">Present</span>
               </button>
-            </div>
-            <div className="preview-tools">
-              <LayerControls
+              <DiagramToolsMenu
                 source={code}
                 path={filePath}
-                readOnly={readOnly || !loaded}
+                readOnly={readOnly}
+                loaded={loaded}
                 previewRef={previewStageRef}
                 svgMark={svgHtml ?? ""}
+                onSuggest={() => setGroupsOpen(true)}
                 onSource={setCode}
               />
-              <button
-                type="button"
-                className="btn btn-ghost"
-                data-testid="suggest-groups"
-                disabled={readOnly || !loaded}
-                onClick={() => setGroupsOpen(true)}
-              >
-                Suggest groups
-              </button>
-              <TracePathPanel source={code} path={filePath} previewRef={previewStageRef} svgMark={svgHtml ?? ""} />
             </div>
+            <LayerControls
+              source={code}
+              path={filePath}
+              readOnly={readOnly || !loaded}
+              previewRef={previewStageRef}
+              svgMark={svgHtml ?? ""}
+            onSource={setCode}
+            showToggle={false}
+          />
           </div>
           <DrillTrail
             trail={trail}
