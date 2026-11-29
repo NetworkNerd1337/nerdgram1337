@@ -78,4 +78,62 @@ describe("diagram split plan", () => {
     expect(accepted.files.map((file) => file.path).sort()).toEqual(["Campus.mmd", "Leaves.mmd"]);
     expect(accepted.files.find((file) => file.path === "Campus.mmd")?.body).toContain('"Leaves.mmd"');
   });
+
+  it("links a device to an existing library path and keeps the device in its diagram", () => {
+    const imported = importDiagramData({
+      text: `localDevice,remoteDevice,diagram
+core,dist,Core
+dist,core,Access
+dist,core,Existing.mmd
+`,
+      format: "csv",
+    });
+    const built = planDiagramSplit(imported.model, {
+      overviewPath: "Campus.mmd",
+      existingPaths: ["Existing.mmd"],
+    });
+    expect(built.plan.ready).toBe(true);
+    expect(built.plan.problems).toEqual([]);
+    const link = built.plan.links.find((item) => item.target === "Existing.mmd");
+    expect(link?.label).toBe("dist → Existing.mmd (already in this library)");
+    expect(link?.from).toBe("Access.mmd");
+    const access = built.files.find((file) => file.path === "Access.mmd");
+    expect(access?.body).toContain('click dist "Existing.mmd" "Open Existing"');
+    expect(access?.body).toContain('dist["dist"]');
+
+    const nested = importDiagramData({
+      text: `localDevice,remoteDevice,diagram
+core,dist,Core
+dist,core,Access
+dist,core,Library/Existing.mmd
+`,
+      format: "csv",
+    });
+    const nestedPlan = planDiagramSplit(nested.model, {
+      overviewPath: "Sites/Campus.mmd",
+      existingPaths: ["Library/Existing.mmd"],
+    });
+    expect(nestedPlan.files.find((file) => file.path === "Sites/Access.mmd")?.body).toContain(
+      'click dist "../Library/Existing.mmd" "Open Existing"',
+    );
+  });
+
+  it("reports a .mmd path that is not in the library and does not write", () => {
+    const imported = importDiagramData({
+      text: `localDevice,remoteDevice,diagram
+core,dist,Core
+dist,core,Missing.mmd
+`,
+      format: "csv",
+    });
+    const built = planDiagramSplit(imported.model, { overviewPath: "Campus.mmd", existingPaths: [] });
+    expect(built.plan.ready).toBe(false);
+    expect(built.files).toEqual([]);
+    const problem = built.plan.problems.find((item) => item.message.includes("Missing.mmd"));
+    expect(problem?.message).toBe("Missing.mmd isn't in this library.");
+    expect(problem?.fix).toBe(
+      "Add that diagram first, fix the path, or use a plain name like Missing to create it in this split.",
+    );
+    expect(built.plan.problems.some((item) => item.message.includes("no diagram name"))).toBe(false);
+  });
 });

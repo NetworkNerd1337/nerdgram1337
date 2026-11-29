@@ -90,7 +90,13 @@ export function SplitPlanDialog({
           <ul className="split-plan-list">
             {plan.links.map((link) => (
               <li key={`${link.from}:${link.nodeId}:${link.target}`}>
-                {link.nodeLabel} in <code>{link.from}</code> opens <code>{link.target}</code>
+                {link.label.includes("already in this library") ? (
+                  link.label
+                ) : (
+                  <>
+                    {link.nodeLabel} in <code>{link.from}</code> opens <code>{link.target}</code>
+                  </>
+                )}
               </li>
             ))}
           </ul>

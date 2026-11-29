@@ -12,7 +12,7 @@ Sample files are [docs/samples/campus-links.csv](samples/campus-links.csv) and [
 
 ## Split into linked diagrams
 
-An optional `diagram` column names the child diagram for that device. The same name is the same file. A value that ends in `.mmd` stays a click to a diagram that is already in the library. A plain name, such as `Core`, is a file this import will create. **Download split sample** on the generate page saves [docs/samples/split/campus-split.csv](samples/split/campus-split.csv). The help next to that button says what the column does.
+An optional `diagram` column names the child diagram for that device. The same name is the same file. A value that ends in `.mmd` and is already in this library stays a click from that device, and the device stays in its child diagram, or on the overview when it has no plain name. The plan lists it as `dist-a → Existing.mmd (already in this library)`, and the file that contains the device gets `click dist-a "Existing.mmd" "Open Existing"`, with the path relative to that file. A `.mmd` path that is not in the library is a problem: `Missing.mmd isn't in this library. Add that diagram first, fix the path, or use a plain name like Missing to create it in this split.` Confirm stays off until that is fixed. A plain name, such as `Core`, is a file this import will create. **Download split sample** on the generate page saves [docs/samples/split/campus-split.csv](samples/split/campus-split.csv). The help next to that button says what the column does.
 
 Before the split, every device is in one flowchart:
 
@@ -31,7 +31,7 @@ flowchart LR
   click Access "Access.mmd" "Open Access"
 ```
 
-Create diagram opens the plan first. It lists each file, each click, and any problem with the exact fix: a device with no diagram name, two names for the same device, a character a file name cannot use, or a file that is already in the library. Nothing is written until you confirm. An existing file is not replaced. Escape closes the plan and leaves the library as it was. Without the column, a device with 50 or more neighbors only proposes a split. You can accept that proposal, change the child name, or keep one diagram.
+Create diagram opens the plan first. It lists each file, each click, and any problem with the exact fix: a device with no diagram name, two names for the same device, a character a file name cannot use, a new file that is already in the library, or a `.mmd` path that is not there yet. Nothing is written until you confirm. An existing file is not replaced. Escape closes the plan and leaves the library as it was. Without the column, a device with 50 or more neighbors only proposes a split. You can accept that proposal, change the child name, or keep one diagram.
 
 Network JSON can use the same plain `diagram` name on a device. A `.mmd` path there is still a click to an existing file. See [Translators](translators.md).
 

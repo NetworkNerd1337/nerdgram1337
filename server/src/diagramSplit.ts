@@ -130,7 +130,7 @@ export function planDiagramSplit(
   const assignment: Assignment = new Map();
   for (const node of grouped) assignment.set(node.id, node.splitGroup ?? "");
   for (const node of model.nodes) {
-    if (assignment.has(node.id)) continue;
+    if (assignment.has(node.id) || isDiagramPath(node.diagram)) continue;
     problems.push({
       row: node.splitRow,
       device: firstLine(node.label),
@@ -138,6 +138,7 @@ export function planDiagramSplit(
       fix: `Put a diagram name on every row for ${firstLine(node.label)}. Use the same name as the other devices that belong in that file.`,
     });
   }
+  problems.push(...missingLibraryPaths(model.nodes, existing));
   const titles = new Map<string, string>();
   for (const name of new Set(assignment.values())) titles.set(name, name);
   const built = layout({ model, assignment, overviewPath, existing, direction, childTitles: titles });
@@ -169,6 +170,47 @@ function emptyPlan(threshold: number): SplitPlan {
     links: [],
     problems: [],
   };
+}
+
+function isDiagramPath(value: string | undefined): boolean {
+  return /\.mmd$/i.test((value ?? "").trim());
+}
+
+function missingLibraryPaths(nodes: readonly GraphNode[], existing: Set<string>): SplitProblem[] {
+  const problems: SplitProblem[] = [];
+  for (const node of nodes) {
+    const target = (node.diagram ?? "").replace(/\\/g, "/").trim();
+    if (!isDiagramPath(target) || existing.has(target)) continue;
+    const stem = fileTitle(target);
+    problems.push({
+      row: node.linkRow,
+      device: firstLine(node.label),
+      message: `${target} isn't in this library.`,
+      fix: `Add that diagram first, fix the path, or use a plain name like ${stem} to create it in this split.`,
+    });
+  }
+  return problems;
+}
+
+function addExistingLibraryClick(
+  node: GraphNode,
+  nodeId: string,
+  from: string,
+  existing: Set<string>,
+  clicks: { nodeId: string; target: string; title: string }[],
+  links: SplitLinkPlan[],
+): void {
+  const target = (node.diagram ?? "").replace(/\\/g, "/").trim();
+  if (!isDiagramPath(target) || !existing.has(target)) return;
+  const title = `Open ${fileTitle(target)}`;
+  clicks.push({ nodeId, target, title });
+  links.push({
+    nodeId,
+    nodeLabel: firstLine(node.label),
+    from,
+    target,
+    label: `${firstLine(node.label)} → ${target} (already in this library)`,
+  });
 }
 
 function missingMessage(node: GraphNode): string {
@@ -309,6 +351,7 @@ function layout(options: {
     const id = graphNodeId(firstLine(node.label), usedOverview);
     looseId.set(node.id, id);
     overviewNodes.push({ id, label: firstLine(node.label) });
+    addExistingLibraryClick(node, id, options.overviewPath, options.existing, overviewClicks, links);
   }
 
   const seenOverviewEdges = new Set<string>();
@@ -349,6 +392,10 @@ function layout(options: {
     const idOf = new Map(nodes.map((node) => [node.device, node.id]));
     const edges: { source: string; target: string }[] = [];
     const clicks: { nodeId: string; target: string; title: string }[] = [];
+    for (const node of members) {
+      const id = idOf.get(node.id);
+      if (id) addExistingLibraryClick(node, id, path, options.existing, clicks, links);
+    }
     const stubs = new Map<string, string>();
     const ensureStub = (deviceId: string) => {
       const existing = stubs.get(deviceId);

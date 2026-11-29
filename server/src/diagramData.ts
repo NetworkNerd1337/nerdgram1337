@@ -99,6 +99,8 @@ export type GraphNode = {
   className: string;
   /** Workspace path of a child diagram, without the nerdgram: prefix. */
   diagram: string;
+  /** Row that set `diagram`, when it is a library path. */
+  linkRow?: number;
   /** Name of the child diagram this device belongs in. Absent when the row has no diagram name. */
   splitGroup?: string;
   /** Source row that set splitGroup. */
@@ -326,6 +328,7 @@ type DraftNode = {
   diagram: string;
   splitGroup: string;
   splitRow: number;
+  linkRow: number;
 };
 
 export function dataFail(
@@ -1444,6 +1447,7 @@ function buildModel(
         diagram: "",
         splitGroup: "",
         splitRow: 0,
+        linkRow: 0,
       };
       if (!applyDiagramField(created, patch.diagram ?? "", row, name, section, errors, splitIssues)) return;
       byKey.set(name, created);
@@ -1552,6 +1556,7 @@ function buildModel(
     group: draft.group,
     className: classNameFor(draft),
     diagram: draft.diagram,
+    ...(draft.linkRow > 0 ? { linkRow: draft.linkRow } : {}),
     ...(draft.splitGroup ? { splitGroup: draft.splitGroup, splitRow: draft.splitRow } : {}),
   }));
   const seenEdges = new Set<string>();
@@ -1602,7 +1607,10 @@ function applyDiagramField(
   }
   const diagram = acceptDiagram(raw, row, section, errors);
   if (diagram == null) return false;
-  if (!node.diagram) node.diagram = diagram;
+  if (!node.diagram) {
+    node.diagram = diagram;
+    if (row > 0) node.linkRow = row;
+  }
   return true;
 }
 
