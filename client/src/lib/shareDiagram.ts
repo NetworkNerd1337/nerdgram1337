@@ -1,13 +1,13 @@
 import { api } from "../api";
 import { buildShareHtml } from "../../../server/src/shareHtml.ts";
 import { parseDiagram } from "./frontMatter";
-import { renderForExport } from "./mermaidRender";
+import { renderForShare } from "./mermaidRender";
 
 /** Read a saved diagram, render it, and download one offline HTML file. */
 export async function downloadShareHtml(path: string, title: string): Promise<void> {
   const file = await api.readFile(path);
   const parsed = parseDiagram(file.content);
-  const svg = await renderForExport(file.content);
+  const svg = await renderForShare(file.content);
   const heading = parsed.title?.trim() || title || "diagram";
   const html = buildShareHtml({ title: heading, description: parsed.description, svg });
   const safe = heading.replace(/[^\w.-]+/g, "_") || "diagram";

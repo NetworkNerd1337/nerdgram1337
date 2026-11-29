@@ -1,7 +1,7 @@
 import mermaid from "mermaid";
 import { padEdgeLabelSvg } from "../../../server/src/edgeLabelPadding.ts";
 import { relayoutHubSvg } from "../../../server/src/hubLayout.ts";
-import { withSvgTextLabels } from "./exportSvg";
+import { withShareTextLabels, withSvgTextLabels } from "./exportSvg";
 import { diagramInitConfig, FALLBACK_THEME, withNodeLabelRoom } from "./frontMatter";
 import { stripDangerousSvgUrls } from "./svgClickUrls";
 
@@ -92,6 +92,33 @@ export async function renderForExport(
       const { svg } = await mermaid.render(id, trimmed);
       return relayoutHubSvg(padRenderedSvg(svg), code);
     } finally {
+      removeMermaidTemp(id);
+    }
+  });
+}
+
+/**
+ * Render for the HTML share file. Labels are SVG text, because the share
+ * sanitizer removes `foreignObject`. The preview config is put back afterwards
+ * so a later preview does not inherit `htmlLabels: false`.
+ */
+export async function renderForShare(
+  code: string,
+  fallbackTheme: string = FALLBACK_THEME,
+): Promise<string> {
+  return enqueue(async () => {
+    const trimmed = code.trim();
+    if (!trimmed) throw new Error("Nothing to export yet.");
+    const id = `nerdgram-share-${++renderSeq}`;
+    try {
+      const config = withShareTextLabels(withNodeLabelRoom(diagramInitConfig(trimmed, fallbackTheme)));
+      mermaid.initialize(config as Parameters<typeof mermaid.initialize>[0]);
+      const { svg } = await mermaid.render(id, trimmed);
+      return relayoutHubSvg(padRenderedSvg(svg), code);
+    } finally {
+      const restored = withNodeLabelRoom(diagramInitConfig(trimmed || code, fallbackTheme));
+      if (restored.htmlLabels == null) restored.htmlLabels = true;
+      mermaid.initialize(restored as Parameters<typeof mermaid.initialize>[0]);
       removeMermaidTemp(id);
     }
   });

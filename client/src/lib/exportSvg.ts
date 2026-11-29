@@ -23,7 +23,7 @@ const HTML_LABEL_KEYS = [
 ];
 
 export function withSvgTextLabels(config: Record<string, unknown>): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...config, htmlLabels: false };
+  const next: Record<string, unknown> = { ...config };
   for (const key of HTML_LABEL_KEYS) {
     const current = next[key];
     const block =
@@ -34,6 +34,11 @@ export function withSvgTextLabels(config: Record<string, unknown>): Record<strin
     next[key] = block;
   }
   return next;
+}
+
+/** HTML share only. SVG export and the editor preview keep Mermaid's HTML labels. */
+export function withShareTextLabels(config: Record<string, unknown>): Record<string, unknown> {
+  return { ...withSvgTextLabels(config), htmlLabels: false };
 }
 
 /**

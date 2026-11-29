@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
-import { renderForExport } from "./mermaidRender";
+import { renderForExport, renderForShare } from "./mermaidRender";
 import { buildShareHtml } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
 import { rasterExportScale, rasterScaleNote } from "./rasterScale";
@@ -217,7 +217,7 @@ export async function exportDiagram(
     let svgText = liveText;
     if (options.source?.trim()) {
       try {
-        svgText = await renderForExport(options.source, options.fallbackTheme);
+        svgText = await renderForShare(options.source, options.fallbackTheme);
       } catch {
         svgText = liveText;
       }
