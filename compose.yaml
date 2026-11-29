@@ -45,6 +45,9 @@ services:
     environment:
       NERDGRAM_DATA_DIR: /data
       NERDGRAM_INSTALL: docker
+      # Compose and docker run share the same default hostname, so this is how
+      # Show upgrade steps knows to open the Compose commands.
+      NERDGRAM_INSTALL_HINT: compose
       # Optional. An empty value is treated as unset.
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}

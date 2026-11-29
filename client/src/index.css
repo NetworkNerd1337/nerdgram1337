@@ -4958,6 +4958,27 @@ body[data-presenting="true"] .support-link {
   overflow: auto;
 }
 
+.update-variant {
+  margin: 0.75rem 0;
+}
+
+.update-variant.is-detected {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-muted);
+}
+
+.update-variant summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.update-unsure,
+.update-watchtower {
+  color: var(--ink-soft);
+}
+
 .update-command {
   margin: 0.7rem 0;
 }

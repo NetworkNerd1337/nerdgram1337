@@ -85,7 +85,7 @@ image: ghcr.io/networknerd1337/nerdgram1337:v2.5.6
 
 ## Update a Docker install
 
-The in-app **Show upgrade steps** dialog uses the release tag, the container name `nerdgram1337`, the volume `nerdgram-data`, and `127.0.0.1:8787:8787`. The examples below use `:latest`. A cached `:latest` moves when you pull. To stay on one release, see [Pin a version](#pin-a-version). The previous release stays for 30 days after it is deprecated, then its tag is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. If your names differ, keep the names you already use.
+The in-app **Show upgrade steps** dialog reads what this container can see without the Docker socket. It does not run a host command. `NERDGRAM_INSTALL_HINT` is `compose`, `run`, or `podman`. `compose.yaml` sets `compose`. `NERDGRAM_IMAGE_TAG` can be `latest` or a stable `vX.Y.Z`. Compose and `docker run` both use the container id as the hostname unless `hostname:` is set, so the dialog does not guess from the hostname. The data directory, the listen port, and a named volume on that directory are filled in when they are visible. The hinted way is open. The other ways are collapsed. A pinned `NERDGRAM_IMAGE_TAG` stays open even when the hint is unset. Each command has **Copy**. Without the hint, the dialog says **We couldn't tell how this container was started** and shows both the `docker run` steps and the Compose steps. Those use the release tag, the container name `nerdgram1337`, the volume `nerdgram-data`, and `127.0.0.1:8787:8787`. The examples below use `:latest`. A cached `:latest` moves when you pull. To stay on one release, see [Pin a version](#pin-a-version). The previous release stays for 30 days after it is deprecated, then its tag is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. If your names differ, keep the names you already use. Diagrams in the `/data` volume are kept. Watchtower can recreate the container for you, and it needs the Docker socket. NerdGram does not mount that socket. See [Watchtower](https://containrrr.dev/watchtower/).
 
 1. Pull the new image.
 
@@ -114,6 +114,7 @@ docker run -d \
   -p 127.0.0.1:8787:8787 \
   -e NERDGRAM_DATA_DIR=/data \
   -e NERDGRAM_INSTALL=docker \
+  -e NERDGRAM_INSTALL_HINT=run \
   -v nerdgram-data:/data \
   ghcr.io/networknerd1337/nerdgram1337:latest
 ```

@@ -3,6 +3,7 @@ import path from "node:path";
 import { backgroundWritersPaused } from "../instanceLock.js";
 import { httpFail } from "../storage.js";
 import { dockerGuideForTag, type DockerGuide } from "./dockerGuide.js";
+import { readDockerRunFacts } from "./dockerRun.js";
 import { applyGitUpdate, type ApplyOutcome } from "./gitApply.js";
 import type { InstallKind } from "./installKind.js";
 import { setCommandRunner } from "./commands.js";
@@ -509,8 +510,8 @@ function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
     info.installKind !== "docker"
       ? null
       : release && stable === release.tag && relation === "newer"
-        ? dockerGuideForTag(release.tag)
-        : dockerGuideForTag(`v${info.version}`);
+        ? dockerGuideForTag(release.tag, readDockerRunFacts())
+        : dockerGuideForTag(`v${info.version}`, readDockerRunFacts());
 
   return {
     enabled,

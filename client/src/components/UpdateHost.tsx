@@ -16,6 +16,7 @@ import { mermaidEngineLabel, mermaidEngineReleaseUrl } from "../lib/mermaidVersi
 import { formatVersionLabel, knownCodeName } from "../lib/versionLabel";
 import type { UpdateJob, UpdateRelease, UpdateStatus, VersionInfo } from "../types";
 import { Brand } from "./Brand";
+import { DockerUpgradeSteps } from "./DockerUpgradeSteps";
 import { UpgradeBlockers } from "./DataFolderExtras";
 import type { DataDoctorReport } from "../types";
 import { ReleaseMarkdown } from "./ReleaseMarkdown";
@@ -415,16 +416,7 @@ export function UpdateHost({ children }: { children: ReactNode }) {
               </a>
             </p>
           ) : null}
-          <h4>docker run</h4>
-          {dockerGuide.steps.map((step) => (
-            <CommandBlock key={step.title} title={step.title} command={step.command} copied={copied} onCopy={copy} />
-          ))}
-          <h4>Docker Compose</h4>
-          <p>{dockerGuide.composeNote}</p>
-          {dockerGuide.compose.map((step) => (
-            <CommandBlock key={step.title} title={step.title} command={step.command} copied={copied} onCopy={copy} />
-          ))}
-          <p className="update-persist">{dockerGuide.persistNote}</p>
+          <DockerUpgradeSteps guide={dockerGuide} copied={copied} onCopy={copy} />
           <div className="update-banner-actions">
             <button type="button" className="btn btn-primary" disabled={busy} aria-busy={checking} onClick={() => void checkNow({ keepPanel: true })}>
               {checking ? "Checking…" : "Check again"}
@@ -822,9 +814,9 @@ export function AboutSummary({
         <>
           <p>
             This is a Docker install. NerdGram does not change the container from the inside. Pull a new image and
-            start it again with the same /data volume. The steps use{" "}
-            <code>ghcr.io/networknerd1337/nerdgram1337</code>, container <code>nerdgram1337</code>, volume{" "}
-            <code>nerdgram-data</code>, and <code>127.0.0.1:8787:8787</code>.
+            start it again. Diagrams in the /data volume are kept. The steps use the container name, volume, port,
+            and image tag this process can see. When it cannot tell how the container was started, they use{" "}
+            <code>nerdgram1337</code>, <code>nerdgram-data</code>, and <code>127.0.0.1:8787:8787</code>.
           </p>
           {status.docker && onShowUpgrade ? (
             <p>
@@ -892,32 +884,6 @@ function ManualCopy({ status }: { status: UpdateStatus }) {
       ) : null}
       {latest?.body ? <ReleaseMarkdown markdown={latest.body} /> : null}
     </>
-  );
-}
-
-function CommandBlock({
-  title,
-  command,
-  copied,
-  onCopy,
-}: {
-  title: string;
-  command: string;
-  copied: string | null;
-  onCopy: (command: string) => Promise<void>;
-}) {
-  return (
-    <div className="update-command">
-      <div className="update-command-head">
-        <span>{title}</span>
-        <button type="button" className="btn" onClick={() => void onCopy(command)}>
-          {copied === command ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <pre>
-        <code>{command}</code>
-      </pre>
-    </div>
   );
 }
 
