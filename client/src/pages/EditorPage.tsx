@@ -1649,8 +1649,13 @@ export function EditorPage() {
                 onClick={() => startPresentation(() => setPresenting(true))}
                 disabled={!loaded}
                 aria-keyshortcuts="F5"
+                aria-label="Present"
+                title="Present"
               >
-                Present
+                <svg className="preview-present-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M4.2 2.4v11.2L13.2 8 4.2 2.4z" fill="currentColor" />
+                </svg>
+                <span className="preview-present-label">Present</span>
               </button>
               <DiagramToolsMenu
                 source={code}
