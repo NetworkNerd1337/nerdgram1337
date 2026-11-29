@@ -180,6 +180,45 @@ describe("trace path", () => {
     expect(source).toBe("flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n");
   });
 
+  it("closes from Cancel and keeps the current trace", async () => {
+    const source = "flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n";
+    render(source, [{ from: "A", to: "B" }]);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "B");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector(".is-traced")).not.toBeNull();
+    const cancel = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Cancel");
+    expect(cancel?.classList.contains("btn-ghost")).toBe(true);
+    act(() => {
+      cancel?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector(".trace-panel")).toBeNull();
+    expect(host?.querySelector(".is-traced")).not.toBeNull();
+    expect(host?.querySelector(".trace-result")).toBeNull();
+  });
+
+  it("closes on a pointer outside the panel and keeps the trace", async () => {
+    const source = "flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n";
+    render(source, [{ from: "A", to: "B" }]);
+    clickText("Trace path");
+    await pick("From", "A");
+    await pick("To", "B");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    act(() => {
+      outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(host?.querySelector(".trace-panel")).toBeNull();
+    expect(host?.querySelector(".is-traced")).not.toBeNull();
+    outside.remove();
+  });
+
   it("toggles the trace panel from the command palette", async () => {
     render("flowchart LR\n  A[A]\n  B[B]\n  A --> B\n");
     const ctx: CommandContext = { ...EMPTY_COMMAND_HOST, query: "", navigate: () => undefined, route: "editor" };
