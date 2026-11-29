@@ -72,8 +72,10 @@ Usage
   nerdgram lint [path|file] [--strict]
   nerdgram rename <from> <to>
   nerdgram move <from> [folder]
-  nerdgram duplicate <path> (--copy-data | --share-data)
-  nerdgram delete <path> (--with-data | --keep-data)
+  nerdgram duplicate <path> [--copy-data | --share-data]
+  nerdgram delete <path> [--with-data | --keep-data]
+  nerdgram template save <diagram> [--name <name>] [--replace]
+  nerdgram template rm <id>
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
   nerdgram generate --path Diagram.mmd --data neighbors.lldp --format lldp --local-device edge-sw
