@@ -93,6 +93,9 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("nerdgram token create --name <name> --scope read|read-write");
     expect(help.stdout).toContain("nerdgram token list");
     expect(help.stdout).toContain("nerdgram token revoke <id>");
+    expect(help.stdout).toContain("nerdgram sync login [--client-id <id>]");
+    expect(help.stdout).toContain("nerdgram sync disconnect");
+    expect(help.stdout).toContain("--url");
 
     const version = await runCli(["--version"]);
     expect(version.code).toBe(0);
@@ -472,6 +475,12 @@ describe("nerdgram CLI", () => {
       stdout.length = 0;
       expect(await main(["token", "list", ...url], io)).toBe(0);
       expect(stdout.join("")).toContain("revoked");
+      stdout.length = 0;
+      expect(await main(["token", "list"], { ...io, env: { PORT: String(running.port) } })).toBe(0);
+      expect(stdout.join("")).toContain("revoked");
+      stdout.length = 0;
+      expect(await main(["sync", "status"], { ...io, env: { PORT: String(running.port) } })).toBe(0);
+      expect(stdout.join("")).toContain("Sync is off.");
     } finally {
       await running.close();
     }

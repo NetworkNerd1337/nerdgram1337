@@ -95,6 +95,7 @@ export function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [docker, setDocker] = useState(false);
 
   useCommandHost({
     route: "other",
@@ -121,6 +122,7 @@ export function SettingsPage() {
   const location = useLocation();
 
   useEffect(() => {
+    void api.version().then((version) => setDocker(version.installKind === "docker")).catch(() => undefined);
     void refresh();
     const timer = window.setInterval(() => void refresh(), 2000);
     return () => window.clearInterval(timer);
@@ -193,6 +195,24 @@ export function SettingsPage() {
             GitHub sync keeps a private repository you own as a backup of the diagrams on this
             computer. You keep editing the local copies.
           </p>
+          {docker ? (
+            <div data-testid="docker-sync-note">
+              <p>
+                This container cannot tell your browser from a browser on the LAN. Sign-in,
+                the client ID, and disconnect stay inside the container. The device code is
+                printed once, in that terminal. Status on this page does not include it.
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram sync status</code>
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram sync disconnect</code>
+              </p>
+            </div>
+          ) : null}
           {syncCopy ? (
             <p className="sync-status" data-state={syncCopy.state} data-testid="github-sync-status">
               <span className="sync-status-label">{syncCopy.label}</span>
@@ -209,7 +229,7 @@ export function SettingsPage() {
           ) : (
             <p>No client secret is needed. NerdGram does not ship one, and this page does not ask for one.</p>
           )}
-          {!status?.tokenSource && !status?.device ? (
+          {!docker && !status?.tokenSource && !status?.device ? (
             <>
               <ol className="sync-steps">
                 <li>
@@ -287,7 +307,7 @@ export function SettingsPage() {
         {error ? <div className="error-banner">{error}</div> : null}
         {notice ? <div className="status-banner">{notice}</div> : null}
 
-        {status?.device ? (
+        {status?.device && !docker ? (
           <section className="sync-card">
             <h2>Confirm on GitHub</h2>
             <p>
@@ -298,7 +318,7 @@ export function SettingsPage() {
           </section>
         ) : null}
 
-        {status?.tokenSource && !status.enabled ? (
+        {status?.tokenSource && !status.enabled && !docker ? (
           <section className="sync-card">
             <h2>Create the repository</h2>
             <p>
@@ -421,9 +441,11 @@ export function SettingsPage() {
               >
                 Pull
               </button>
+              {docker ? null : (
               <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setDisconnectOpen(true)}>
                 Disconnect
               </button>
+              )}
             </div>
           </section>
         ) : null}

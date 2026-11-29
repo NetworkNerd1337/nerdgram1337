@@ -14,9 +14,11 @@ import {
   createDevCors,
   createHostGuard,
   createMutationGuard,
-  localCredentialGuard,
   inferRuntimeMode,
+  isLoopbackPeerAddress,
   parseCsv,
+  requestPeerAddress,
+  requireLocalPeer,
   resolveBindHosts,
   type RuntimeMode,
 } from "./security.js";
@@ -192,7 +194,6 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   }
   app.use(createMutationGuard({ getPort, mode, extraOrigins, extraHosts: originHosts }));
   app.use(express.json({ limit: "5mb" }));
-  app.use(localCredentialGuard);
 
   const listenHostStatus = async () => {
     const saved = await readSavedListenHost();
@@ -1311,15 +1312,23 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.get("/api/sync/status", async (_req, res) => {
+  app.get("/api/sync/status", async (req, res) => {
     try {
-      res.json(await sync.getSyncStatus());
+      const status = await sync.getSyncStatus();
+      if (!isLoopbackPeerAddress(requestPeerAddress(req)) && status.device) {
+        status.device = {
+          verificationUri: status.device.verificationUri,
+          expiresAt: status.device.expiresAt,
+          userCode: "",
+        };
+      }
+      res.json(status);
     } catch (err) {
       sendError(res, err);
     }
   });
 
-  app.post("/api/sync/client-id", async (req, res) => {
+  app.post("/api/sync/client-id", requireLocalPeer("github"), async (req, res) => {
     try {
       if (typeof req.body?.clientId !== "string") {
         res.status(400).json({ error: "clientId is required", code: "invalid" });
@@ -1331,7 +1340,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/device/start", async (_req, res) => {
+  app.post("/api/sync/device/start", requireLocalPeer("github"), async (_req, res) => {
     try {
       res.json(await sync.startDeviceFlow());
     } catch (err) {
@@ -1339,7 +1348,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/connect", async (req, res) => {
+  app.post("/api/sync/connect", requireLocalPeer("github"), async (req, res) => {
     try {
       if (req.body?.name != null && typeof req.body.name !== "string") {
         res.status(400).json({ error: "name must be a string", code: "invalid" });
@@ -1408,7 +1417,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/disable", async (req, res) => {
+  app.post("/api/sync/disable", requireLocalPeer("github"), async (req, res) => {
     try {
       if (req.body?.confirm != null && typeof req.body.confirm !== "boolean") {
         res.status(400).json({ error: "confirm must be a boolean", code: "invalid" });

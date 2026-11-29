@@ -179,7 +179,7 @@ The default is unchanged. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, 
 
    On Node.js, open [http://127.0.0.1:8787/settings#tokens](http://127.0.0.1:8787/settings#tokens) on that machine. Choose a name and a scope, then copy the token. It is shown once.
 
-   In Docker, the browser arrives from the bridge, even when the published port is `127.0.0.1`. Settings cannot tell that apart from a LAN browser, so it does not create the token. Run this on the host. The token is printed once, in that terminal:
+   In Docker, the browser arrives from the bridge, even when the published port is `127.0.0.1`. Settings cannot tell that apart from a LAN browser, so it does not create the token. Run this on the host. The token is printed once, in that terminal. `nerdgram` calls `http://127.0.0.1` and the container `PORT`, which the image sets to `8787`. If you change `PORT`, the command follows it. `--url` overrides that.
 
    ```bash
    docker exec nerdgram1337 nerdgram token create --name ci --scope read-write

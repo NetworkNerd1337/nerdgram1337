@@ -119,35 +119,27 @@ export function requestPeerAddress(req: Request): string | undefined {
   return req.socket?.remoteAddress;
 }
 
-const SYNC_LOCAL_PATHS = new Set([
-  "/api/sync/status",
-  "/api/sync/client-id",
-  "/api/sync/device/start",
-  "/api/sync/connect",
-  "/api/sync/disable",
-]);
-
-export function localCredentialMessage(req: Request): string {
+export function localCredentialMessage(req: Request, kind: "token" | "github"): string {
   const port = req.socket?.localPort;
   const shown = typeof port === "number" && port > 0 ? String(port) : "8787";
-  if (req.path.startsWith("/api/tokens")) {
+  if (kind === "token") {
     return `Create tokens on the machine that runs NerdGram. On that machine, open http://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
   }
-  return `GitHub sign-in is only available on the machine that runs NerdGram. Open http://127.0.0.1:${shown}/settings#github-sync on that machine. A Host header does not make another machine local.`;
+  return `GitHub sign-in is only available on the machine that runs NerdGram. On Node.js, open http://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id>. A Host header does not make another machine local.`;
 }
 
-/** Token and GitHub credential routes. Loopback TCP peer only. */
-export function localCredentialGuard(req: Request, res: Response, next: NextFunction): void {
-  const credential = req.path.startsWith("/api/tokens") || SYNC_LOCAL_PATHS.has(req.path);
-  if (!credential) {
-    next();
-    return;
-  }
-  if (isLoopbackPeerAddress(requestPeerAddress(req))) {
-    next();
-    return;
-  }
-  res.status(403).json({ error: localCredentialMessage(req), code: "local_only" });
+/**
+ * Attach this to a route. Express then runs it for every URL that route
+ * matches, including a different case or a trailing slash.
+ */
+export function requireLocalPeer(kind: "token" | "github"): (req: Request, res: Response, next: NextFunction) => void {
+  return (req, res, next) => {
+    if (isLoopbackPeerAddress(requestPeerAddress(req))) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: localCredentialMessage(req, kind), code: "local_only" });
+  };
 }
 
 export function isLoopbackBindHost(host: string): boolean {

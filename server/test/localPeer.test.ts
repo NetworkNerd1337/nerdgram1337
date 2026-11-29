@@ -64,12 +64,27 @@ const TOKEN_CALLS: { method: string; path: string; body?: string }[] = [
   { method: "DELETE", path: "/api/tokens/not-an-id" },
   { method: "POST", path: "/api/tokens/not-an-id/delete", body: "{}" },
   { method: "POST", path: "/api/tokens/clear-revoked", body: "{}" },
-  { method: "GET", path: "/api/sync/status" },
   { method: "POST", path: "/api/sync/client-id", body: JSON.stringify({ clientId: "Iv1.abcdefgh" }) },
   { method: "POST", path: "/api/sync/device/start", body: "{}" },
   { method: "POST", path: "/api/sync/connect", body: "{}" },
   { method: "POST", path: "/api/sync/disable", body: JSON.stringify({ confirm: true }) },
 ];
+
+function spellings(path: string): string[] {
+  const splitAt = path.indexOf("/", 1);
+  const rest = path.slice(splitAt + 1);
+  const encoded = `${path.slice(0, splitAt + 1)}%${rest.charCodeAt(0).toString(16)}${rest.slice(1)}`;
+  const doubled = `${path.slice(0, splitAt + 1)}/${rest}`;
+  const mixed = `${path.slice(0, 5)}${path.charAt(5).toUpperCase()}${path.slice(6)}`;
+  return [path.toUpperCase(), mixed, `${path}/`, doubled, encoded, `${path}%2F`];
+}
+
+function leaked(json: Record<string, unknown>): boolean {
+  if (typeof json.token === "string" && json.token.startsWith("ng_")) return true;
+  if (Array.isArray(json.tokens)) return true;
+  const text = JSON.stringify(json);
+  return /ghp_|github_pat_|deviceCode|device_code/.test(text);
+}
 
 describe("local credential routes", () => {
   let cleanup = async () => {};
@@ -104,6 +119,20 @@ describe("local credential routes", () => {
       expect(denied.status, `${call.method} ${call.path}`).toBe(403);
       expect(denied.json.code, `${call.method} ${call.path}`).toBe("local_only");
       expect(String(denied.json.error)).toContain("machine that runs NerdGram");
+      expect(leaked(denied.json), `${call.method} ${call.path}`).toBe(false);
+      for (const path of spellings(call.path)) {
+        const variant = await raw(peer, address.port, call.method, path, spoofedHost, call.body ?? "");
+        expect(leaked(variant.json), `${call.method} ${path} ${variant.status}`).toBe(false);
+        expect([403, 404], `${call.method} ${path}`).toContain(variant.status);
+      }
+    }
+
+    for (const path of ["/api/sync/status", "/api/sync/status/", "/API/SYNC/STATUS"]) {
+      const status = await raw(peer, address.port, "GET", path, spoofedHost);
+      expect(status.status, path).toBe(200);
+      expect(leaked(status.json), path).toBe(false);
+      const device = status.json.device as { userCode?: string } | null;
+      expect(device?.userCode ?? "").toBe("");
     }
 
     const health = await raw(peer, address.port, "GET", "/api/health", spoofedHost);
