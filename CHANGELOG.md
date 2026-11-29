@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.5.7 "Theodolite" - 2026-11-29
+
+Maintenance release on the Theodolite line. The code name stays Theodolite.
+
 - **Added:** **Show upgrade steps** for a Docker install uses the container name, volume, port, and image tag it can see without the Docker socket. Compose, docker run, and a pinned tag are separate. Set `NERDGRAM_INSTALL_HINT` to open the matching steps. Without it, both ways are shown. **Copy** is on each command. Diagrams in the /data volume are kept (#391).
 - **Changed:** The editor header uses an Export button instead of the wide Export as list. Image and document formats, and lab files, open in that menu. Lab files stay disabled until the diagram is built from network data (#389).
 - **Changed:** The save state sits beside the path in the editor header. **Layers**, **Suggest groups**, and **Trace path** are in **Diagram tools** on the preview header. **Fit** names the diagram view. At 1280 pixels, **Preview** stays on the same row as that toolbar, and **Present** is a play icon.

@@ -57,7 +57,7 @@ function milestonesForMajor(major: number, map: CodenameMap): Milestone[] {
  * same major until the next key. The last key of a major covers only its own
  * minor. 1.5.y stays Compass. 1.9.y and 2.0.y stay unnamed. 2.1.0 through
  * 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through
- * 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite.
+ * 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite, including 2.5.6 and 2.5.7.
  */
 export function codenameForVersion(version: string, map: CodenameMap = readCodenames()): string | null {
   const parsed = parseSemver(version);
