@@ -183,7 +183,3 @@ function mmdPaths(nodes: readonly TreeNode[]): string[] {
   }
   return paths;
 }
-      </div>
-    </div>
-  );
-}
