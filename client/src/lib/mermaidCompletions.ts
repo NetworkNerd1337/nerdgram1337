@@ -233,19 +233,16 @@ export function clickPathCompletions(
     if (path === sourcePath) continue;
     const absolute = `nerdgram:${path}`;
     const relative = sourcePath ? relativeDiagramPath(sourcePath, path) : path;
-    const detail = relative === path ? "Diagram in this workspace" : relative;
     if (quoted) {
-      options.push({ label: absolute, type: "text", detail, boost: 8 });
-      if (relative !== absolute) {
-        options.push({ label: relative, type: "text", detail: "Relative path", boost: 7 });
+      options.push({ label: relative, type: "text", detail: "Relative path", boost: 9 });
+      if (absolute !== relative) {
+        options.push({ label: absolute, type: "text", detail: "From the library root", boost: 6 });
       }
     } else {
-      options.push({
-        label: `"${absolute}"`,
-        type: "text",
-        detail,
-        boost: 8,
-      });
+      options.push({ label: `"${relative}"`, type: "text", detail: "Relative path", boost: 9 });
+      if (absolute !== relative) {
+        options.push({ label: `"${absolute}"`, type: "text", detail: "From the library root", boost: 6 });
+      }
     }
   }
   if (options.length === 0) return null;

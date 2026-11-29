@@ -102,12 +102,21 @@ describe("breadcrumbs and presentation drill-down", () => {
 });
 
 describe("authoring a click link", () => {
-  it("inserts a nerdgram click line and offers diagram paths", () => {
-    const next = insertDiagramLink("flowchart LR\n  Atlanta[Atlanta]\n", "Atlanta", "Sites/Atlanta.mmd", "Open Atlanta");
-    expect(next).toContain('click Atlanta "nerdgram:Sites/Atlanta.mmd" "Open Atlanta"');
-    const replaced = insertDiagramLink(next, "Atlanta", "Sites/Rack.mmd", "Open Rack 3");
-    expect(replaced).toContain('click Atlanta "nerdgram:Sites/Rack.mmd" "Open Rack 3"');
+  it("inserts a path relative to the current diagram", () => {
+    const next = insertDiagramLink(
+      "flowchart LR\n  Atlanta[Atlanta]\n",
+      "Atlanta",
+      "Sites/Atlanta.mmd",
+      "Open Atlanta",
+      "WAN.mmd",
+    );
+    expect(next).toContain('click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"');
+    expect(next).not.toContain("nerdgram:");
+    const replaced = insertDiagramLink(next, "Atlanta", "Sites/Rack.mmd", "Open Rack 3", "WAN.mmd");
+    expect(replaced).toContain('click Atlanta "Sites/Rack.mmd" "Open Rack 3"');
     expect(replaced).not.toContain("Sites/Atlanta.mmd");
+    const up = insertDiagramLink(replaced, "Atlanta", "WAN.mmd", undefined, "Sites/Atlanta.mmd");
+    expect(up).toContain('click Atlanta "../WAN.mmd"');
 
     const line = '  click Atlanta "nerd';
     const completions = clickPathCompletions(line, line.length, known, "WAN.mmd");

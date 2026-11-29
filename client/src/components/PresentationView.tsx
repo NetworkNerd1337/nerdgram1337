@@ -15,6 +15,7 @@ import { presentTitle } from "../lib/pageTitle";
 import { PRESENTATION_NARROW_QUERY, ROTATE_HINT_KEY } from "../lib/presentationLayout";
 import { settingsBlockTooltip } from "../lib/problemText";
 import { renderMermaid } from "../lib/mermaidRender";
+import { applyLinkBadges } from "../lib/linkBadge";
 import { countDiagramNodes, leaveCancelsRender, renderGuarded } from "../lib/renderWait";
 import {
   flowchartNodes,
@@ -167,6 +168,11 @@ export function PresentationView({
   }, [camera, content, nodeIndex, nodeMatches, nodeQuery]);
   const parsed = useMemo(() => (frame.source == null ? null : parseDiagram(frame.source)), [frame.source]);
   const heading = frame.title || diagramHeading(parsed?.title, frame.path || "diagram");
+
+  useEffect(() => {
+    const svgNode = canvasRef.current?.querySelector("svg");
+    if (svgNode instanceof SVGSVGElement && source) applyLinkBadges(svgNode, source, path);
+  }, [svg, source, path]);
   const effectiveTheme = parsed?.malformed ? FALLBACK_THEME : (parsed?.theme ?? FALLBACK_THEME);
   const background =
     backgroundFromSvg(svg) ??

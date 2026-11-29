@@ -66,6 +66,9 @@ describe("diagram link resolution", () => {
     expect(resolveDiagramTarget("./Atlanta.mmd", "Sites/WAN.mmd")).toEqual({ ok: true, path: "Sites/Atlanta.mmd" });
     expect(resolveDiagramTarget("nerdgram:../secret.mmd", "WAN.mmd")).toEqual({ ok: false, reason: "escape" });
     expect(resolveDiagramTarget("../../etc/passwd.mmd", "Sites/Atlanta.mmd")).toEqual({ ok: false, reason: "escape" });
+    expect(resolveDiagramTarget("/Sites/Atlanta.mmd", "WAN.mmd")).toEqual({ ok: false, reason: "invalid" });
+    expect(resolveDiagramTarget("C:/diagrams/Atlanta.mmd", "WAN.mmd")).toEqual({ ok: false, reason: "not-diagram" });
+    expect(resolveDiagramTarget("file:///tmp/Atlanta.mmd", "WAN.mmd")).toEqual({ ok: false, reason: "not-diagram" });
     expect(resolveDiagramTarget("nerdgram:.meta/lock.mmd", "WAN.mmd")).toEqual({ ok: false, reason: "invalid" });
     expect(resolveDiagramTarget("Sites/Atlanta.mmd\0.mmd", "WAN.mmd").ok).toBe(false);
 
@@ -95,6 +98,10 @@ describe("diagram link resolution", () => {
       url: "https://example.com/net",
     });
     expect(actionForClickTarget("javascript:alert(1)", "WAN.mmd", known).type).toBe("broken");
+    expect(actionForClickTarget("data:text/html,hi", "WAN.mmd", known).type).toBe("broken");
+    expect(actionForClickTarget("file:///tmp/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
+    expect(actionForClickTarget("C:/diagrams/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
+    expect(actionForClickTarget("/Sites/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
     expect(actionForClickTarget("nerdgram:Missing.mmd", "WAN.mmd", known).type).toBe("broken");
     expect(actionForClickTarget("../secret.mmd", "WAN.mmd", known).type).toBe("broken");
   });

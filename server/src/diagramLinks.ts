@@ -146,6 +146,12 @@ function parentPath(filePath: string): string {
   return parts.join("/");
 }
 
+/** A filesystem absolute path, not a path counted from the library root. */
+function isFilesystemAbsolute(value: string): boolean {
+  const normalized = value.trim().replace(/\\/g, "/");
+  return normalized.startsWith("/") || /^[A-Za-z]:\//.test(normalized);
+}
+
 /**
  * Resolve a click target against the diagram that contains it.
  * `nerdgram:` and `diagram:` are workspace-absolute. Anything else is
@@ -157,6 +163,7 @@ export function resolveDiagramTarget(raw: string, sourcePath = ""): ResolvedDiag
   if (!isDiagramLink(trimmed)) return { ok: false, reason: "not-diagram" };
   let target = trimmed.replace(/\\/g, "/");
   const scheme = DIAGRAM_SCHEME.exec(target);
+  if (!scheme && isFilesystemAbsolute(target)) return { ok: false, reason: "invalid" };
   if (scheme) target = target.slice(scheme[0].length);
   const cut = target.search(/[?#]/);
   if (cut >= 0) target = target.slice(0, cut);
@@ -478,18 +485,34 @@ export function planLinkRewrites(
 
 const NODE_ID = /^[A-Za-z_][\w-]*$/;
 
-/** Mermaid line inserted by "Link node to diagram...". */
-export function diagramLinkLine(nodeId: string, diagramPath: string, title?: string): string {
+/**
+ * Mermaid line inserted by Link to diagram.
+ * The path is relative to `sourcePath`, inside the library. An older
+ * `nerdgram:` line is left as it was until this node is linked again.
+ */
+export function diagramLinkLine(nodeId: string, diagramPath: string, title?: string, sourcePath = ""): string {
   if (!NODE_ID.test(nodeId)) throw new Error("Node id must start with a letter or underscore.");
-  const path = normalizeWorkspacePath(diagramPath);
-  if (!path.toLowerCase().endsWith(".mmd")) throw new Error("Choose a .mmd diagram.");
+  const libraryPath = normalizeWorkspacePath(diagramPath);
+  if (!libraryPath.toLowerCase().endsWith(".mmd")) throw new Error("Choose a .mmd diagram.");
+  const from = sourcePath.trim() || "diagram.mmd";
+  const relative = relativeDiagramPath(from, libraryPath);
+  const resolved = resolveDiagramTarget(relative, from);
+  if (!relative || isFilesystemAbsolute(relative) || !resolved.ok || resolved.path !== libraryPath) {
+    throw new Error("Choose a diagram in this library.");
+  }
   const tip = title?.trim() ? ` "${title.trim().replace(/"/g, "")}"` : "";
-  return `click ${nodeId} "nerdgram:${path}"${tip}`;
+  return `click ${nodeId} "${relative}"${tip}`;
 }
 
 /** Replace an existing `click` for the same node, or append one. */
-export function insertDiagramLink(source: string, nodeId: string, diagramPath: string, title?: string): string {
-  const statement = diagramLinkLine(nodeId, diagramPath, title);
+export function insertDiagramLink(
+  source: string,
+  nodeId: string,
+  diagramPath: string,
+  title?: string,
+  sourcePath = "",
+): string {
+  const statement = diagramLinkLine(nodeId, diagramPath, title, sourcePath);
   const pattern = new RegExp(`^(\\s*)click\\s+${nodeId}\\b`, "i");
   const lines = source.split("\n");
   let replaced = false;

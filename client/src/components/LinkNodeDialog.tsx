@@ -44,7 +44,7 @@ export function LinkNodeDialog({
           if (!busy && nodeOk && chosen) onConfirm(nodeId.trim(), chosen);
         }}
       >
-        <h3 id="link-node-title">Link node to diagram</h3>
+        <h3 id="link-node-title">Link to diagram…</h3>
         <div className="modal-scroll">
         <p>Inserts a Mermaid <code>click</code> line. The node opens that diagram in NerdGram.</p>
         <label>

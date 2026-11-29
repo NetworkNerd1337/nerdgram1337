@@ -1501,6 +1501,23 @@ a {
   color: var(--ink);
 }
 
+.nerdgram-link-badge {
+  pointer-events: none;
+}
+
+.nerdgram-link-badge circle {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+
+.nerdgram-link-badge path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
 .drill-trail {
   display: flex;
   flex-wrap: wrap;
