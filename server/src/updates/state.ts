@@ -103,7 +103,7 @@ function sanitizeCache(value: unknown): UpdateFile["cache"] {
     etag,
     fetchedAt: record.fetchedAt,
     notFound: record.notFound === true,
-    checkedByVersion: checked && !checked.includes("-") ? checked : null,
+    checkedByVersion: checked,
     release: sanitizeRelease(record.release),
   };
 }

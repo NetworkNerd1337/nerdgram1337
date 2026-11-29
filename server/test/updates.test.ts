@@ -26,7 +26,7 @@ import {
   startUpdateChecker,
   stopUpdateChecker,
 } from "../src/updates/service.js";
-import { updatesPath } from "../src/updates/state.js";
+import { loadUpdateFile, updatesPath } from "../src/updates/state.js";
 import { readGitHead } from "../src/updates/versionInfo.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -709,7 +709,7 @@ describe("update check API", () => {
 
   async function writeCache(
     tag: string,
-    options: { clock: number; ageMs: number; checkedByVersion?: string | null; etag?: string },
+    options: { clock: number; ageMs: number; checkedByVersion?: string | null; etag?: string; automatic?: boolean },
   ) {
     const version = tag.replace(/^v/, "");
     const file = updatesPath();
@@ -717,7 +717,7 @@ describe("update check API", () => {
     await fs.writeFile(
       file,
       JSON.stringify({
-        automatic: true,
+        automatic: options.automatic !== false,
         includePrerelease: false,
         skipped: [],
         laterVersion: null,
@@ -807,6 +807,45 @@ describe("update check API", () => {
     expect(status.latest?.tag).not.toBe("v2.1.28");
   });
 
+  it("sends the saved ETag when a same-version cache is older than 12 hours", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.5.6", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "2.5.6", etag: '"rel"' });
+    const calls = mockFetch(() => jsonResponse(304, null));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.etag).toBe('"rel"');
+    expect(status.phase).toBe("current");
+    expect(status.latest?.version).toBe("2.5.6");
+  });
+
+  it("does not call a pre-upgrade cache ahead when automatic checks are off", async () => {
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.1.28", { clock, ageMs: 60 * 1000, checkedByVersion: "2.5.5", automatic: false });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).toBe("unknown");
+    expect(status.phase).not.toBe("ahead");
+    expect(status.latest).toBeNull();
+    expect(status.updateAvailable).toBe(false);
+  });
+
+  it("keeps a prerelease version on the cache so the next hour does not ask again", async () => {
+    setUpdateVersion("2.6.0-rc.1");
+    const clock = Date.parse("2026-11-20T00:00:00Z");
+    setUpdateClock(() => clock);
+    await writeCache("v2.6.0-rc.1", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.6.0-rc.1" });
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.6.0-rc.1")));
+    const loaded = await loadUpdateFile();
+    expect(loaded.cache?.checkedByVersion).toBe("2.6.0-rc.1");
+    const status = await runAutomaticCheck();
+    expect(calls).toHaveLength(0);
+    expect(status.phase).not.toBe("ahead");
+    expect(status.latest?.tag).not.toBe("v2.1.28");
+  });
+
   it("asks again within an hour after the cached answer is 12 hours old", async () => {
     let clock = Date.parse("2026-11-01T00:00:00Z");
     setUpdateClock(() => clock);
@@ -841,7 +880,8 @@ describe("update check API", () => {
     const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.5.6")));
     const first = await request(app()).get("/api/updates").set("Host", HOST);
     expect(first.status).toBe(200);
-    expect(first.body.phase).toBe("ahead");
+    expect(first.body.phase).toBe("unknown");
+    expect(first.body.latest).toBeNull();
     expect(calls).toHaveLength(0);
     const checked = await runAutomaticCheck();
     expect(calls).toHaveLength(1);

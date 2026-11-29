@@ -166,7 +166,7 @@ export async function runAutomaticCheck(): Promise<UpdateStatus> {
       await saveUpdateFile(next);
       return statusOf(next, info);
     }
-    const next = await refresh(file, false, includePrerelease, true);
+    const next = await refresh(file, false, includePrerelease, !cacheUsable(file, info.version));
     await saveUpdateFile(next);
     return statusOf(next, info);
   });
@@ -487,7 +487,8 @@ function currentInfo(): VersionInfo {
 function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
   const enabled = checksEnabled();
   const includePrerelease = prereleaseForced() || file.includePrerelease;
-  const release = file.cache?.release ?? null;
+  const owned = !file.cache || file.cache.checkedByVersion === info.version;
+  const release = owned ? (file.cache?.release ?? null) : null;
   const relation = release ? relationToRelease(info.version, release.tag, includePrerelease) : "incomparable";
   const skipped = Boolean(release && file.skipped.includes(release.version));
   const dismissed = Boolean(
@@ -495,6 +496,7 @@ function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
   );
   let phase: UpdatePhase = "unknown";
   if (!enabled) phase = "disabled";
+  else if (file.cache && !owned) phase = "unknown";
   else if (file.cache?.notFound) phase = "no_release";
   else if (relation === "newer") phase = "available";
   else if (relation === "ahead") phase = "ahead";
@@ -523,7 +525,7 @@ function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
     skipped,
     dismissed,
     skippedVersions: file.skipped,
-    latest: relation === "incomparable" && release?.prerelease && !includePrerelease ? null : presentRelease(release),
+    latest: !owned ? null : relation === "incomparable" && release?.prerelease && !includePrerelease ? null : presentRelease(release),
     checkedAt: file.cache?.fetchedAt ?? null,
     error: enabled ? file.manualError : null,
     canApply,
