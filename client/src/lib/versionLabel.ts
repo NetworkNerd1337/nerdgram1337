@@ -1,4 +1,4 @@
-/** Same shape as the server label: `v2.5.5 Theodolite`. */
+/** Same shape as the server label: `v2.5.6 Theodolite`. */
 const CODENAME_RE = /^[A-Z][A-Za-z0-9]{1,31}$/;
 
 export function knownCodeName(codename: string | null | undefined): string | null {

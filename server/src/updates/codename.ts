@@ -100,7 +100,7 @@ export function releaseCodename(
   return codenameFromReleaseTitle(version, title);
 }
 
-/** `v2.5.5 Theodolite`, or `v2.5.5` when this version has no code name. */
+/** `v2.5.6 Theodolite`, or `v2.5.6` when this version has no code name. */
 export function formatVersionLabel(version: string, codename: string | null | undefined): string {
   const trimmed = version.trim();
   const base = trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
