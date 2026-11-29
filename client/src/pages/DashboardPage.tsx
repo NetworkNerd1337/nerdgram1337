@@ -7,6 +7,7 @@ import { ItemActions } from "../components/ItemActions";
 import { HighlightedText } from "../components/HighlightedText";
 import { MermaidThumbnail, type ThumbnailStatus } from "../components/MermaidThumbnail";
 import { DiagramHealthBadge } from "../components/DiagramHealthBadge";
+import { LayeredTag } from "../components/LayeredTag";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { DataFileDialog } from "../components/DataFileDialog";
 import { FileNameField } from "../components/FileNameField";
@@ -46,6 +47,7 @@ import type { WorkspaceItem } from "../lib/commands";
 import { editorHref, searchDiagrams } from "../lib/diagramSearch";
 import { openWorkspaceReplace, setWorkspaceReplaceFolder } from "../lib/workspaceReplace";
 import { diagramCardLabel, folderCountLabel } from "../lib/diagramLabel";
+import { includeWhenLayered, pruneLayeredTree } from "../lib/layeredDiagrams";
 import { SETTINGS_FIX_LINE, diagramHealthClass, diagramSurfaceHealth } from "../lib/diagramCardHealth";
 import { contentWithStyle } from "../lib/stylePresets";
 import { nearestExistingFolder } from "../lib/editorBreadcrumb";
@@ -158,6 +160,7 @@ export function DashboardPage() {
   } | null>(null);
   const [diagramMeta, setDiagramMeta] = useState<DiagramMeta[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [layeredOnly, setLayeredOnly] = useState(false);
   const [tagCatalog, setTagCatalog] = useState<TagCount[]>([]);
   const [moveTarget, setMoveTarget] = useState<{ path: string; isFolder: boolean } | null>(null);
   const [importDrafts, setImportDrafts] = useState<ImportDraft[] | null>(null);
@@ -310,13 +313,18 @@ export function DashboardPage() {
     return tagFilter.some((tag) => tags.includes(tag));
   };
 
+  const layeredOn = (itemPath: string) =>
+    filesByPath.get(itemPath)?.layers === true || metaByPath.get(itemPath)?.layers === true;
+
+  const visibleTree = useMemo(() => (layeredOnly ? pruneLayeredTree(tree) : tree), [layeredOnly, tree]);
+
   const toggleTag = (tag: string) => {
     setTagFilter((current) =>
       current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag],
     );
   };
 
-  const folderNodes = useMemo(() => findFolder(tree, folder), [tree, folder]);
+  const folderNodes = useMemo(() => findFolder(visibleTree, folder), [visibleTree, folder]);
   const folders = folderNodes.filter((n) => n.type === "folder");
   const files = folderNodes.filter((n) => n.type === "file");
 
@@ -374,9 +382,9 @@ export function DashboardPage() {
       ? searchState
       : null;
   const shownSearch = freshSearch
-    ? freshSearch.hits.filter((hit) => tagAllowed(hit.path))
+    ? freshSearch.hits.filter((hit) => tagAllowed(hit.path) && includeWhenLayered(layeredOn(hit.path), layeredOnly))
     : null;
-  const shownFiles = files.filter((file) => tagAllowed(file.path));
+  const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -930,7 +938,7 @@ export function DashboardPage() {
       width={sidebar}
       sidebar={
       <Sidebar
-        tree={tree}
+        tree={visibleTree}
         bookmarks={bookmarks}
         onBookmarks={(next) => void saveBookmarks(next)}
         knownPaths={knownPaths}
@@ -1052,6 +1060,16 @@ export function DashboardPage() {
             </>
           )}
           <div className="toolbar-end">
+          {!showTrash && (
+            <label className="search-option">
+              <input
+                type="checkbox"
+                checked={layeredOnly}
+                onChange={(event) => setLayeredOnly(event.target.checked)}
+              />
+              Layered only
+            </label>
+          )}
           {!showTrash && (
             <div className="view-toggle" role="group" aria-label="View mode">
               <button
@@ -1230,7 +1248,9 @@ export function DashboardPage() {
               <div className="empty-state">
                 {tagFilter.length > 0 && files.length > 0
                   ? "No diagrams with the selected tags."
-                  : "No diagrams here yet. Create one, import a .mmd file, or paste Mermaid markdown."}
+                  : layeredOnly && files.length > 0
+                    ? "No layered diagrams here."
+                    : "No diagrams here yet. Create one, import a .mmd file, or paste Mermaid markdown."}
               </div>
             ) : view === "grid" ? (
               <div className="card-grid">
@@ -1577,7 +1597,7 @@ export function DiagramCard({
   });
   return (
     <article
-      className={`card${diagramHealthClass(health)}${dragging ? " is-dragging" : ""}`}
+      className={`card${diagramHealthClass(health)}${meta?.layers === true ? " is-layered" : ""}${dragging ? " is-dragging" : ""}`}
       data-path={path}
       draggable
       aria-describedby="drag-help"
@@ -1599,11 +1619,14 @@ export function DiagramCard({
         <Link className="card-thumb-open" to={href} draggable={false} aria-label={`Open ${label.name}`} />
       </div>
       <div className="card-body">
-        <h3>
-          <Link to={href} draggable={false}>
-            {label.name}
-          </Link>
-        </h3>
+        <div className="card-name-line">
+          <h3>
+            <Link to={href} draggable={false}>
+              {label.name}
+            </Link>
+          </h3>
+          {meta?.layers === true ? <LayeredTag /> : null}
+        </div>
         {label.subtitle ? (
           <p className="card-title-line" title={label.subtitle}>
             {label.subtitle}
@@ -1693,9 +1716,12 @@ export function ListRow({
     >
       <div className="list-row-main">
         <DiagramHealthBadge health={health} />
-        <Link to={href} draggable={false}>
-          <strong>{label.name}</strong>
-        </Link>
+        <div className="list-name-line">
+          <Link to={href} draggable={false}>
+            <strong>{label.name}</strong>
+          </Link>
+          {meta?.layers === true ? <LayeredTag /> : null}
+        </div>
         {label.subtitle ? (
           <div className="card-title-line" title={label.subtitle}>
             {label.subtitle}

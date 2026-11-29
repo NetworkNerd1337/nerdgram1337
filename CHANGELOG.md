@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Docs:** The roadmap adds linked diagrams to 2.6.0 Astrolabe. A large topology can be split across diagrams and followed from one to the next. How a link is written, and how you move between diagrams, are not decided.
+- **Added:** The dashboard shows a Layered tag on a diagram with layered views turned on, an accent border on that grid card, and a Layered only filter that works with search (#367).
 
 ## 2.5.0 "Crossstaff" - 2026-11-28
 

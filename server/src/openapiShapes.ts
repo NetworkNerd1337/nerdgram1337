@@ -76,6 +76,10 @@ const treeNode = {
     type: { type: "string", enum: ["file", "folder"] },
     mtimeMs: { type: "number" },
     size: { type: "integer" },
+    layers: {
+      type: "boolean",
+      description: "True when this diagram is a flowchart with layered views turned on. Absent on folders.",
+    },
     children: { type: "array", items: { type: "object" } },
   },
   required: ["name", "path", "type", "mtimeMs"],

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
+import { LayeredTag } from "./LayeredTag";
 import type { DragPayload } from "../lib/drag";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import {
@@ -12,6 +14,7 @@ import {
   toggleCollapsed,
   writeCollapsedFolders,
 } from "../lib/folderTreeState";
+import { displayName } from "../lib/paths";
 import type { TreeNode } from "../types";
 
 type FolderTreeProps = {
@@ -154,11 +157,12 @@ function FolderLevel({
   onFolderDrop?: (path: string, event: DragPayload) => void;
 }) {
   const folders = nodes.filter((node) => node.type === "folder");
+  const files = nodes.filter((node) => node.type === "file");
 
   return (
     <div className={depth === 0 ? "tree-level" : "tree tree-children"}>
       {folders.map((folder) => {
-        const expandable = hasSubfolders(folder);
+        const expandable = (folder.children ?? []).length > 0;
         const expanded = expandable && !collapsed.has(folder.path);
         const active = currentPath === folder.path;
         const highlighted = dropHighlight?.path === folder.path;
@@ -221,6 +225,15 @@ function FolderLevel({
           </div>
         );
       })}
+      {files.map((file) => (
+        <div className="tree-row" key={file.path}>
+          <span className="tree-chevron-spacer" aria-hidden="true" />
+          <Link className="tree-item" to={`/edit/${file.path}`} data-testid={`diagram-link-${file.path}`}>
+            <span className="tree-label">{displayName(file.path)}</span>
+            {file.layers === true ? <LayeredTag /> : null}
+          </Link>
+        </div>
+      ))}
     </div>
   );
 }

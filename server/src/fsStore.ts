@@ -39,7 +39,7 @@ import {
   type PendingRename,
 } from "./diagramSightings.js";
 import { rewriteFavoritePaths } from "./favorites.js";
-import { diagramMetaFrom, type DiagramMeta } from "./frontMatter.js";
+import { diagramHasLayers, diagramMetaFrom, type DiagramMeta } from "./frontMatter.js";
 import { readRevision, relocateHistory, snapshotPrevious } from "./history.js";
 import { assertUnlocked, assertWriteAllowed, relocateLocks } from "./locks.js";
 import {
@@ -74,6 +74,8 @@ export type TreeNode = {
   type: "file" | "folder";
   mtimeMs: number;
   size?: number;
+  /** True when this diagram has layered views turned on. Folders omit it. */
+  layers?: boolean;
   children?: TreeNode[];
 };
 
@@ -129,12 +131,19 @@ export async function buildTree(relativePath = ""): Promise<TreeNode[]> {
         children: await buildTree(rel),
       });
     } else if (stat.isFile() && isDiagramFile(name)) {
+      let layers = false;
+      try {
+        layers = diagramHasLayers((await readFile(rel)).content);
+      } catch {
+        layers = false;
+      }
       nodes.push({
         name,
         path: rel,
         type: "file",
         mtimeMs: stat.mtimeMs,
         size: stat.size,
+        layers,
       });
     }
   }

@@ -1071,12 +1071,20 @@ export type DiagramMeta = {
   theme: string | null;
   look: string | null;
   layout: string | null;
+  /** True when this flowchart has layered views turned on. */
+  layers: boolean;
   malformed: boolean;
   error: string | null;
   /** 1-based file line of `error` when the header failed. Null when the header is readable. */
   errorLine: number | null;
   cacheKey: string;
 };
+
+/** The same check the editor uses before it shows the Layers toggle. */
+export function diagramHasLayers(source: string): boolean {
+  const parsed = parseDiagram(source);
+  return parsed.layers === true && diagramConfigKey(parsed.body) === "flowchart";
+}
 
 export function diagramMetaFrom(path: string, source: string): DiagramMeta {
   const parsed = parseDiagram(source);
@@ -1089,6 +1097,7 @@ export function diagramMetaFrom(path: string, source: string): DiagramMeta {
     theme: parsed.theme,
     look: parsed.look,
     layout: parsed.layout,
+    layers: parsed.layers === true && diagramConfigKey(parsed.body) === "flowchart",
     malformed: parsed.malformed,
     error: parsed.error,
     errorLine: parsed.malformed ? parsed.errorLine : null,
