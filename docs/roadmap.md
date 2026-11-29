@@ -17,7 +17,7 @@ Planned work from 2.5.5 through 3.0.0. 2.5.0 Crossstaff is released. This is a p
 
 ## Where we are
 
-The current release is 2.5.0, code name Crossstaff. It is published to npm, Docker and GHCR, and the GitHub Release. 2.1.28 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.5.5 Theodolite.
+The current release is 2.5.1, code name Crossstaff. It is published to npm, Docker and GHCR, and the GitHub Release. 2.5.0 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.5.5 Theodolite.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
