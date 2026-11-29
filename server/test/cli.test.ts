@@ -233,6 +233,14 @@ describe("nerdgram CLI", () => {
       const svgText = await fs.readFile(svg, "utf8");
       expect(svgText).toContain("<svg");
       expect(svgText).toContain("Alpha");
+      const html = path.join(dir, "Local.html");
+      stdout.length = 0;
+      expect(await main(["render", source, "-o", html, "--json"], io)).toBe(0);
+      const page = await fs.readFile(html, "utf8");
+      expect(page).toContain("<!DOCTYPE html>");
+      expect(page).toContain("<svg");
+      expect(page).toContain("Alpha");
+      expect(page).not.toContain("fetch(");
 
       const bad = path.join(dir, "Bad.mmd");
       await fs.writeFile(bad, "flowchart LR\n  A -->\n");

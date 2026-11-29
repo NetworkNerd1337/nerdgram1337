@@ -91,7 +91,7 @@ export function ExportFormatMenu({
             event.target.value = "";
             if (value === "png-transparent") {
               onImage("png", true);
-            } else if (value === "svg" || value === "png" || value === "jpg" || value === "pdf") {
+            } else if (value === "svg" || value === "png" || value === "jpg" || value === "pdf" || value === "html") {
               onImage(value);
             } else if (value.startsWith("lab:")) {
               const id = value.slice(4);
@@ -107,6 +107,7 @@ export function ExportFormatMenu({
           <option value="png-transparent">PNG (transparent)</option>
           <option value="jpg">JPG</option>
           <option value="pdf">PDF</option>
+          <option value="html">HTML</option>
           <LabExportGroup exporters={exporters} enabled={enabled} />
         </select>
       </label>

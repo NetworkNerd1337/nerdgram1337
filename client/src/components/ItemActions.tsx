@@ -7,6 +7,7 @@ type ItemActionsProps = {
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onShare?: () => void;
 };
 
 export function ItemActions({
@@ -18,6 +19,7 @@ export function ItemActions({
   onMove,
   onDuplicate,
   onDelete,
+  onShare,
 }: ItemActionsProps) {
   return (
     <div className="card-actions">
@@ -29,6 +31,11 @@ export function ItemActions({
       {onPresent ? (
         <button type="button" className="btn btn-ghost" onClick={onPresent} aria-label={`Present ${label}`}>
           Present
+        </button>
+      ) : null}
+      {onShare ? (
+        <button type="button" className="btn btn-ghost" onClick={onShare} aria-label={`Share ${label} as HTML`}>
+          Share
         </button>
       ) : null}
       <button type="button" className="btn btn-ghost" onClick={onRename}>

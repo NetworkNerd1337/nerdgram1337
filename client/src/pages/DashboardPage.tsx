@@ -20,6 +20,7 @@ import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { confirmChoice } from "../lib/confirmChoice";
+import { downloadShareHtml } from "../lib/shareDiagram";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
@@ -655,6 +656,15 @@ export function DashboardPage() {
     }
   };
 
+  const shareFile = (itemPath: string) => {
+    const meta = metaByPath.get(itemPath);
+    const fallback = itemPath.split("/").pop()?.replace(/\.mmd$/i, "") || "diagram";
+    setActionError(null);
+    void downloadShareHtml(itemPath, meta?.title?.trim() || fallback).catch((err: unknown) => {
+      setActionError(err instanceof Error ? err.message : "Could not share that diagram.");
+    });
+  };
+
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
       setStatus(null);
@@ -1180,6 +1190,7 @@ export function DashboardPage() {
                     onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
                     onDuplicate={() => void duplicateItem(hit.path)}
                     onDelete={() => void handleDelete(hit.path)}
+                    onShare={() => shareFile(hit.path)}
                   />
                 ))}
               </div>
@@ -1208,6 +1219,7 @@ export function DashboardPage() {
                     onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
                     onDuplicate={() => void duplicateItem(hit.path)}
                     onDelete={() => void handleDelete(hit.path)}
+                    onShare={() => shareFile(hit.path)}
                   />
                 ))}
               </div>
@@ -1274,6 +1286,7 @@ export function DashboardPage() {
                     onMove={() => setMoveTarget({ path: file.path, isFolder: false })}
                     onDuplicate={() => void duplicateItem(file.path)}
                     onDelete={() => void handleDelete(file.path)}
+                    onShare={() => shareFile(file.path)}
                   />
                 ))}
               </div>
@@ -1299,6 +1312,7 @@ export function DashboardPage() {
                     onMove={() => setMoveTarget({ path: file.path, isFolder: false })}
                     onDuplicate={() => void duplicateItem(file.path)}
                     onDelete={() => void handleDelete(file.path)}
+                    onShare={() => shareFile(file.path)}
                   />
                 ))}
               </div>
@@ -1559,6 +1573,7 @@ export function DiagramCard({
   onMove,
   onDuplicate,
   onDelete,
+  onShare,
 }: {
   path: string;
   href?: string;
@@ -1579,6 +1594,7 @@ export function DiagramCard({
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onShare: () => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus | null>(null);
@@ -1648,6 +1664,7 @@ export function DiagramCard({
           onMove={onMove}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
+          onShare={onShare}
         />
       </div>
     </article>
@@ -1674,6 +1691,7 @@ export function ListRow({
   onMove,
   onDuplicate,
   onDelete,
+  onShare,
 }: {
   path: string;
   href?: string;
@@ -1694,6 +1712,7 @@ export function ListRow({
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onShare: () => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const health = diagramSurfaceHealth({
@@ -1746,6 +1765,7 @@ export function ListRow({
         onMove={onMove}
         onDuplicate={onDuplicate}
         onDelete={onDelete}
+        onShare={onShare}
       />
     </div>
   );

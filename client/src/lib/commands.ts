@@ -31,7 +31,7 @@ export type TrashCommandItem = {
   type: "file" | "folder";
 };
 
-export type ExportFormatName = "svg" | "png" | "jpg" | "pdf";
+export type ExportFormatName = "svg" | "png" | "jpg" | "pdf" | "html";
 
 /**
  * Page actions the built-in commands call. Optional so a screen only fills in
@@ -65,6 +65,8 @@ export type CommandActions = {
   setTheme?: (theme: string | null) => void;
   toggleAutoUpdate?: () => void;
   exportAs?: (format: ExportFormatName) => void;
+  /** Open the suggest-groups preview. Nothing is written until the person accepts. */
+  suggestGroups?: () => void;
   /** Rename the open diagram file. The front matter title stays as it is. */
   renameFile?: () => void;
   /** Save the open diagram as a user template. */

@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
 import { renderForExport } from "./mermaidRender";
+import { buildShareHtml } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
 import { rasterExportScale, rasterScaleNote } from "./rasterScale";
 import { backgroundFromSvg, themeBackground } from "./svgBackground";
@@ -164,11 +165,13 @@ function elementFromSvg(text: string): SVGSVGElement | null {
   return root instanceof SVGSVGElement ? root : null;
 }
 
-export type ExportFormat = "svg" | "png" | "jpg" | "pdf";
+export type ExportFormat = "svg" | "png" | "jpg" | "pdf" | "html";
 
 export type ExportOptions = {
-  /** Diagram source. Used to re-render SVG and PDF with SVG text labels. */
+  /** Diagram source. Used to re-render SVG, PDF, and HTML with SVG text labels. */
   source?: string;
+  /** Shown under the title in an HTML share file. */
+  description?: string;
   fallbackTheme?: string;
   theme?: string | null;
   themeVariables?: Record<string, unknown> | null;
@@ -209,6 +212,26 @@ export async function exportDiagram(
 
   await yieldToInput();
   if (options.isCancelled?.()) return { note: null };
+
+  if (format === "html") {
+    let svgText = liveText;
+    if (options.source?.trim()) {
+      try {
+        svgText = await renderForExport(options.source, options.fallbackTheme);
+      } catch {
+        svgText = liveText;
+      }
+    }
+    await yieldToInput();
+    if (options.isCancelled?.()) return { note: null };
+    const html = buildShareHtml({
+      title: baseName || "diagram",
+      description: options.description,
+      svg: svgText,
+    });
+    triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), `${safe}.html`);
+    return { note: null };
+  }
 
   if (format === "svg") {
     const painted = paintBackground(vector ?? svg, fill);
