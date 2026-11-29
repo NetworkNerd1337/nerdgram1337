@@ -97,10 +97,11 @@ export function fitShareView(input: {
 function pageStyle(background: string, foreground: string): string {
   return `
   html, body { margin: 0; height: 100%; background: ${background}; color: ${foreground}; font-family: sans-serif; }
-  header { padding: 12px 16px 8px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  header { padding: 12px 16px 8px; flex: none; }
   h1 { font-size: 1.15rem; margin: 0; font-weight: 650; }
   header p { margin: 6px 0 0; line-height: 1.4; }
-  #viewport { height: calc(100% - 72px); overflow: hidden; cursor: grab; touch-action: none; }
+  #viewport { flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; }
   #stage { transform-origin: 0 0; }
   #stage svg { display: block; max-width: none !important; width: auto; height: auto; }
 `.trim();

@@ -101,6 +101,10 @@ describe("share html", () => {
     expect(html).toContain("svg.style.width");
     expect(html).toContain("Math.max(0.2, next)");
     expect(html).not.toContain("Math.max(0.2, raw)");
+    expect(html).toContain("flex-direction: column");
+    expect(html).toContain("flex: 1");
+    expect(html).toContain("min-height: 0");
+    expect(html).not.toContain("calc(100% - 72px)");
 
     const cases = [
       { viewWidth: 1440, viewHeight: 900, contentWidth: 744, contentHeight: 58 },
