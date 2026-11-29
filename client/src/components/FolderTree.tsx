@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { LayeredTag } from "./LayeredTag";
 import type { DragPayload } from "../lib/drag";
@@ -9,7 +9,7 @@ import {
   expandAllFolders,
   expandAncestors,
   FOLDERS_OPEN_KEY,
-  hasSubfolders,
+  hasChildren,
   readCollapsedFolders,
   toggleCollapsed,
   writeCollapsedFolders,
@@ -44,16 +44,22 @@ export function FolderTree({
   onFolderDragOver,
   onFolderDrop,
 }: FolderTreeProps) {
-  const [stored, setStored] = useState<Set<string>>(() => readCollapsedFolders(window.localStorage));
+  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
+    expandAncestors(readCollapsedFolders(window.localStorage), currentPath),
+  );
+  const [trackedPath, setTrackedPath] = useState(currentPath);
   const [foldersOpen, setFoldersOpen] = useState(() => readFlag(browserStorage(), FOLDERS_OPEN_KEY, true));
-  const collapsed = useMemo(() => expandAncestors(stored, currentPath), [stored, currentPath]);
+  if (trackedPath !== currentPath) {
+    setTrackedPath(currentPath);
+    setCollapsed((current) => expandAncestors(current, currentPath));
+  }
 
   useEffect(() => {
     writeCollapsedFolders(window.localStorage, collapsed);
   }, [collapsed]);
 
   const folderCount = countFolders(nodes);
-  const nested = nodes.some((node) => node.type === "folder" && hasSubfolders(node));
+  const nested = nodes.some((node) => node.type === "folder" && hasChildren(node));
   const expandDisabled = collapsed.size === 0;
   const fullyCollapsed = collapseAllFolders(nodes, currentPath);
   const collapseDisabled = fullyCollapsed.size === collapsed.size && [...fullyCollapsed].every((path) => collapsed.has(path));
@@ -99,7 +105,7 @@ export function FolderTree({
               aria-disabled={expandDisabled}
               onClick={() => {
                 if (expandDisabled) return;
-                setStored(expandAllFolders());
+                setCollapsed(expandAllFolders());
               }}
             >
               Expand all
@@ -110,7 +116,7 @@ export function FolderTree({
               aria-disabled={collapseDisabled}
               onClick={() => {
                 if (collapseDisabled) return;
-                setStored(collapseAllFolders(nodes, currentPath));
+                setCollapsed(collapseAllFolders(nodes, currentPath));
               }}
             >
               Collapse all
@@ -124,7 +130,7 @@ export function FolderTree({
         onSelectFolder={onSelectFolder}
         depth={0}
         collapsed={collapsed}
-        onToggle={(path) => setStored((current) => toggleCollapsed(current, path))}
+        onToggle={(path) => setCollapsed((current) => toggleCollapsed(current, path))}
         dropHighlight={dropHighlight}
         onFolderDragOver={onFolderDragOver}
         onFolderDrop={onFolderDrop}

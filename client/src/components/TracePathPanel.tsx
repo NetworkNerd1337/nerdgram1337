@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { readDataSource } from "../../../server/src/diagramData.ts";
 import { parseRouteTables, type RouteTables } from "../../../server/src/routing/ipRoute.ts";
 import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { api } from "../api";
+import { registerCommands } from "../lib/commands";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
 import type { NodeMatch } from "../lib/nodeFind";
+import { previewNode } from "../lib/previewMarks";
 import { hopsWithNotes, markTrace, shownTraceLinks } from "../lib/tracePreview";
 
 type TraceResult = RouteTrace | LinkTrace;
@@ -62,26 +64,46 @@ export function TracePathPanel({
   const active = held?.path === path ? held : null;
 
   useEffect(() => {
+    if (!flowchart) return;
+    return registerCommands([
+      {
+        id: "editor.tracePath",
+        title: "Trace path",
+        section: "Editor",
+        keywords: ["route", "from", "to", "path"],
+        order: 166,
+        when: (ctx) => ctx.route === "editor",
+        run: () => setOpen((current) => !current),
+      },
+    ]);
+  }, [flowchart]);
+
+  useEffect(() => {
     const root = previewRef.current;
     if (!root) return;
+    root.querySelectorAll(".is-trace-end").forEach((element) => element.classList.remove("is-trace-end"));
     if (!active) {
       root.querySelectorAll(".is-traced, .is-untraced").forEach((element) => {
         element.classList.remove("is-traced", "is-untraced");
       });
-      return;
+    } else {
+      const nodeIds = new Set(active.result.hops.map((hop) => hop.nodeId).filter(Boolean));
+      const edgeKeys = new Set(
+        active.result.mode === "link"
+          ? active.result.edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`)
+          : edgesOnRoute(active.edges, active.result.hops),
+      );
+      if (active.result.mode === "link" && active.result.status === "none") {
+        markTrace(root, nodes, active.edges, null, null);
+      } else {
+        markTrace(root, nodes, active.edges, nodeIds, edgeKeys);
+      }
     }
-    const nodeIds = new Set(active.result.hops.map((hop) => hop.nodeId).filter(Boolean));
-    const edgeKeys = new Set(
-      active.result.mode === "link"
-        ? active.result.edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`)
-        : edgesOnRoute(active.edges, active.result.hops),
-    );
-    if (active.result.mode === "link" && active.result.status === "none") {
-      markTrace(root, nodes, active.edges, null, null);
-      return;
+    for (const id of [fromId, toId]) {
+      if (!id) continue;
+      previewNode(root, id)?.classList.add("is-trace-end");
     }
-    markTrace(root, nodes, active.edges, nodeIds, edgeKeys);
-  }, [active, nodes, previewRef, svgMark]);
+  }, [active, fromId, nodes, previewRef, svgMark, toId]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +129,14 @@ export function TracePathPanel({
     setHeld({ path, result, edges: diagram });
   };
 
+  const clear = () => {
+    setHeld(null);
+    setFromQuery("");
+    setToQuery("");
+    setFromId("");
+    setToId("");
+  };
+
   const listed = active ? hopsWithNotes(active.result.hops, active.edges) : [];
 
   return (
@@ -121,13 +151,7 @@ export function TracePathPanel({
           <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!fromId || !toId}>
             Trace
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setHeld(null);
-            }}
-          >
+          <button type="button" className="btn btn-ghost" onClick={clear}>
             Clear
           </button>
           {active ? (
@@ -178,23 +202,85 @@ function NodePick({
   selected: string;
   onSelect: (id: string) => void;
 }) {
+  const listId = useId();
+  const [cursor, setCursor] = useState(0);
   const needle = query.trim().toLowerCase();
-  const matches = nodes.filter((node) => !needle || `${node.label} ${node.id}`.toLowerCase().includes(needle));
+  const matches = nodes.filter((node) => !needle || `${nodeLabel(node)} ${node.id}`.toLowerCase().includes(needle));
+  const shown = Math.min(cursor, Math.max(0, matches.length - 1));
+
+  const choose = (node: NodeMatch) => {
+    onSelect(node.id);
+    onQuery(nodeLabel(node));
+    setCursor(Math.max(0, matches.findIndex((item) => item.id === node.id)));
+  };
+
+  const typeQuery = (value: string) => {
+    onQuery(value);
+    setCursor(0);
+    const current = nodes.find((node) => node.id === selected);
+    if (!current) return;
+    if (value !== nodeLabel(current) && value !== current.id) onSelect("");
+  };
+
   return (
-    <label className="trace-pick">
-      {label}
-      <input aria-label={label} value={query} onChange={(event) => onQuery(event.target.value)} />
-      <ul>
-        {matches.map((node) => (
-          <li key={node.id}>
-            <button type="button" aria-pressed={selected === node.id} onClick={() => onSelect(node.id)}>
-              {node.label} <span>{node.id}</span>
-            </button>
-          </li>
-        ))}
+    <div className="trace-pick">
+      <label htmlFor={`${listId}-input`}>{label}</label>
+      <input
+        id={`${listId}-input`}
+        aria-label={label}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={matches.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={matches[shown] ? `${listId}-${matches[shown].id}` : undefined}
+        value={query}
+        onChange={(event) => typeQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (matches.length === 0) return;
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setCursor((current) => Math.min(matches.length - 1, Math.min(current, matches.length - 1) + 1));
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setCursor((current) => Math.max(0, Math.min(current, matches.length - 1) - 1));
+          } else if (event.key === "Enter" && matches[shown]) {
+            event.preventDefault();
+            choose(matches[shown]);
+          }
+        }}
+      />
+      <ul id={listId} role="listbox" aria-label={`${label} nodes`}>
+        {matches.map((node, index) => {
+          const name = nodeLabel(node);
+          const showId = name !== node.id;
+          const pressed = selected === node.id;
+          return (
+            <li key={node.id} role="presentation">
+              <button
+                type="button"
+                id={`${listId}-${node.id}`}
+                role="option"
+                className={`trace-chip${pressed ? " is-selected" : ""}${index === shown ? " is-active" : ""}`}
+                aria-selected={pressed}
+                aria-pressed={pressed}
+                data-node-id={node.id}
+                onMouseEnter={() => setCursor(index)}
+                onClick={() => choose(node)}
+              >
+                <span>{name}</span>
+                {showId ? <span className="trace-chip-id">{node.id}</span> : null}
+              </button>
+            </li>
+          );
+        })}
       </ul>
-    </label>
+    </div>
   );
+}
+
+function nodeLabel(node: NodeMatch): string {
+  const label = node.label.trim();
+  return label || node.id;
 }
 
 async function diagramFacts(source: string): Promise<AstFacts | null> {

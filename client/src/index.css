@@ -532,6 +532,14 @@ a {
   width: 1.25rem;
   height: 1.25rem;
   flex: 0 0 1.25rem;
+  position: relative;
+  z-index: 1;
+}
+
+.tree-row .tree-item {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .tree-chevron {
@@ -1320,6 +1328,86 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.editor-top-actions {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+.editor-more {
+  position: relative;
+}
+
+.editor-more-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  max-width: min(18rem, calc(100vw - 1.5rem));
+  padding: 0.35rem;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.editor-more-item {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+}
+
+.editor-more-item:hover,
+.editor-more-item:focus-visible,
+.editor-more-item.is-active {
+  background: var(--bg-muted);
+  color: var(--accent);
+}
+
+.editor-more-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.preview-header {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.preview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-top: 0.15rem;
+}
+
+.preview-tools > .btn,
+.preview-tools .layer-controls,
+.preview-tools .trace-path {
+  width: auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.preview-tools .layer-controls,
+.preview-tools .trace-path {
+  padding: 0;
 }
 
 .editor-top .brand img {
@@ -5751,18 +5839,29 @@ button.breadcrumb-current {
 }
 
 .trace-path {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  align-items: flex-start;
-  padding: 0.35rem 0.75rem 0;
+  flex: 0 0 auto;
+  padding: 0;
 }
 
 .trace-panel {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 0.35rem);
+  left: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: flex-start;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: min(18rem, 50vh);
+  overflow: auto;
+  padding: 0.6rem;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
 
 .trace-pick {
@@ -5787,6 +5886,43 @@ button.breadcrumb-current {
   padding: 0;
   max-height: 8rem;
   overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.trace-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.trace-chip.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.trace-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.trace-chip-id {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.trace-chip[aria-pressed="true"] .trace-chip-id {
+  color: var(--accent);
 }
 
 .trace-result {
@@ -5798,6 +5934,14 @@ button.breadcrumb-current {
 .trace-result p,
 .trace-result ol {
   margin: 0.15rem 0;
+}
+
+.node.is-trace-end rect,
+.node.is-trace-end polygon,
+.node.is-trace-end circle,
+.node.is-trace-end path {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
 }
 
 .node.is-untraced,

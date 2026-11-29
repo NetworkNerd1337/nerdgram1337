@@ -31,12 +31,31 @@ export function hasSubfolders(node: Pick<TreeNode, "children">): boolean {
   return (node.children ?? []).some((child) => child.type === "folder");
 }
 
+/** A folder that holds a diagram or another folder can be opened and closed. */
+export function hasChildren(node: Pick<TreeNode, "children">): boolean {
+  return (node.children ?? []).length > 0;
+}
+
 export function foldersWithSubfolders(nodes: TreeNode[]): string[] {
   const paths: string[] = [];
   const walk = (list: TreeNode[]) => {
     for (const node of list) {
       if (node.type !== "folder") continue;
       if (hasSubfolders(node)) paths.push(node.path);
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return paths;
+}
+
+/** Every folder that can show or hide its contents. */
+export function foldersWithChildren(nodes: TreeNode[]): string[] {
+  const paths: string[] = [];
+  const walk = (list: TreeNode[]) => {
+    for (const node of list) {
+      if (node.type !== "folder") continue;
+      if (hasChildren(node)) paths.push(node.path);
       if (node.children) walk(node.children);
     }
   };
@@ -78,9 +97,9 @@ export function expandAncestors(collapsed: Set<string>, path: string): Set<strin
   return changed ? next : collapsed;
 }
 
-/** Collapse every folder that has subfolders, then open the ancestors of the active path. */
+/** Collapse every folder that has contents, then open the ancestors of the active path. */
 export function collapseAllFolders(nodes: TreeNode[], activePath: string): Set<string> {
-  return expandAncestors(new Set(foldersWithSubfolders(nodes)), activePath);
+  return expandAncestors(new Set(foldersWithChildren(nodes)), activePath);
 }
 
 /** Open every folder. The empty set is what gets stored. */
