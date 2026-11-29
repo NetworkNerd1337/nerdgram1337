@@ -177,12 +177,6 @@ function diagramLabel(relativePath: string): string {
   return base.replace(/\.mmd$/i, "") || base;
 }
 
-export function formatLockSince(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(date);
-}
-
 export function lockedMessage(record: LockRecord, identity: InstanceIdentity): string {
   if (sameInstance(record, identity)) return SAME_INSTANCE_MESSAGE;
   const name = record.instanceName || record.hostname || "another instance";
@@ -190,7 +184,7 @@ export function lockedMessage(record: LockRecord, identity: InstanceIdentity): s
     record.hostname && record.instanceName && record.hostname !== record.instanceName
       ? ` (${record.hostname})`
       : "";
-  return `${diagramLabel(record.path)} is open on ${name}${host} since ${formatLockSince(record.acquiredAt)}. Try again when it's closed.`;
+  return `${diagramLabel(record.path)} is open on ${name}${host}. Try again when it's closed.`;
 }
 
 const LOCK_READ_ATTEMPTS = 4;

@@ -6,7 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** **Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and updates the times already on screen (#394).
+- **Fixed:** Lock times and large-diagram counts use the browser's locale and time zone. The server sends the lock time as an ISO timestamp and no longer formats a clock (#394).
 
 ## 2.5.7 "Theodolite" - 2026-11-29
 

@@ -35,6 +35,8 @@ import {
 } from "../lib/drag";
 import { attentionBadgeCount } from "../lib/attention";
 import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
+import { formatDateTime } from "../lib/formatTime";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
 import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY, MERMAID_IMPORT_HINT, SUPPORTED_IMPORT_LINE } from "../lib/importRecognize";
 import {
@@ -1517,6 +1519,7 @@ function TrashList({
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
 }) {
+  useDateTimeFormat();
   if (items.length === 0) {
     return <div className="empty-state">Trash is empty.</div>;
   }
@@ -1528,7 +1531,7 @@ function TrashList({
             <strong>{item.name}</strong>
             <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
               {item.type === "folder" ? "Folder" : "Diagram"} · {item.originalPath} ·{" "}
-              {new Date(item.deletedAt).toLocaleString()}
+              {formatDateTime(item.deletedAt)}
             </div>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => onRestore(item.id)}>

@@ -16,6 +16,7 @@ Short answers to the questions that come up first, with a link to the page that 
 - [Will a refresh overwrite hand edits?](#will-a-refresh-overwrite-hand-edits)
 - [How does GitHub sync work?](#how-does-github-sync-work)
 - [Can a team share it?](#can-a-team-share-it)
+- [How do I change how times are shown?](#how-do-i-change-how-times-are-shown)
 - [Is there a mobile app?](#is-there-a-mobile-app)
 - [Where do I ask a question or report a problem?](#where-do-i-ask-a-question-or-report-a-problem)
 
@@ -58,6 +59,10 @@ Sync is optional. It copies diagrams to a private repository you own. It uses an
 ## Can a team share it?
 
 There are no accounts and no roles. Two or three people can still share a folder or one process on a network they trust. See [Team use](team-use.md).
+
+## How do I change how times are shown?
+
+**Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. Browser default follows this browser. The others keep a fixed shape. All of them use this browser's time zone. The choice stays in this browser. A lock time from another instance uses that same choice. The server sends the lock time as an ISO timestamp and does not format a clock. See [Date and time format](features.md#date-and-time-format).
 
 ## Is there a mobile app?
 

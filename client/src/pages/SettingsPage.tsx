@@ -9,6 +9,7 @@ import { pageTitle } from "../lib/pageTitle";
 import { Modal } from "../components/Modal";
 import { DataFolderSettings } from "../components/DataFolderSettings";
 import { AppearanceSettings } from "../components/AppearanceSettings";
+import { DateTimeFormatSettings } from "../components/DateTimeFormatSettings";
 import { StylePresetsSettings } from "../components/StylePresetsSettings";
 import { DiagramFolderSettings } from "../components/DiagramFolderSettings";
 import { HostSettings } from "../components/HostSettings";
@@ -21,12 +22,15 @@ import { SettingsCard, SettingsCardsProvider, useSettingsCards } from "../compon
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { githubSyncStatusCopy } from "../lib/githubSyncStatus";
+import { formatDateTime } from "../lib/formatTime";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
 const DOCS = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/github-sync.md";
 
 const SETTINGS_LINKS = [
   ["data-folder", "Data folder"],
   ["appearance", "Appearance"],
+  ["date-time", "Date and time"],
   ["style-presets", "Style presets"],
   ["host", "Host"],
   ["diagram-folder", "Diagram folder"],
@@ -71,9 +75,7 @@ function SettingsAnchorBar() {
 
 function formatWhen(iso: string | null): string {
   if (!iso) return "Not yet";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatDateTime(iso);
 }
 
 function messageOf(err: unknown): string {
@@ -82,6 +84,7 @@ function messageOf(err: unknown): string {
 }
 
 export function SettingsPage() {
+  useDateTimeFormat();
   usePageTitle(pageTitle("Settings"));
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [clientId, setClientId] = useState("");
@@ -157,7 +160,7 @@ export function SettingsPage() {
           <div>
             <h1>Settings</h1>
             <p className="reference-meta">
-              Appearance, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, app updates, and GitHub sync.
+              Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, app updates, and GitHub sync.
             </p>
           </div>
         </div>
@@ -169,6 +172,7 @@ export function SettingsPage() {
         <SettingsColumns>
         <DataFolderSettings />
         <AppearanceSettings />
+        <DateTimeFormatSettings />
         <StylePresetsSettings />
         <HostSettings />
         <DiagramFolderSettings githubSync={status?.enabled === true} />

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { SettingsCard } from "./SettingsCard";
+import { Modal } from "./Modal";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+import { formatDateTime } from "../lib/formatTime";
 
 const NAME_MAX = 40;
-import { Modal } from "./Modal";
 
 type TokenMeta = {
   id: string;
@@ -26,6 +28,7 @@ function messageOf(err: unknown): string {
 }
 
 export function TokenSettings() {
+  useDateTimeFormat();
   const [tokens, setTokens] = useState<TokenMeta[]>([]);
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"read" | "read-write">("read");
@@ -152,6 +155,12 @@ export function TokenSettings() {
             <p>
               {token.prefix}… · {token.scope === "read-write" ? "read and write" : "read"}
               {token.revokedAt ? " · revoked" : ""}
+            </p>
+            <p>
+              Created {formatDateTime(token.createdAt)}
+              {" · "}
+              Last used {token.lastUsedAt ? formatDateTime(token.lastUsedAt) : "Not yet"}
+              {token.revokedAt ? ` · Revoked ${formatDateTime(token.revokedAt)}` : ""}
             </p>
           </div>
           <div className="token-row-actions">

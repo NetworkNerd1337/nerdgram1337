@@ -17,8 +17,8 @@ describe("render progress", () => {
   });
 
   it("names the node count before a large render", () => {
-    expect(slowRenderLabel(SLOW_RENDER_NODES)).toBe("Rendering 200 nodes…");
-    expect(renderOverlayText(1001)).toBe("Rendering 1,001 nodes…");
+    expect(slowRenderLabel(SLOW_RENDER_NODES)).toBe(`Rendering ${new Intl.NumberFormat(undefined).format(SLOW_RENDER_NODES)} nodes…`);
+    expect(renderOverlayText(1001)).toBe(`Rendering ${new Intl.NumberFormat(undefined).format(1001)} nodes…`);
   });
 
   it("counts declared nodes and edge endpoints", () => {
@@ -40,7 +40,7 @@ describe("render progress", () => {
         return "svg";
       },
     });
-    expect(events[0]).toBe("Rendering 1,001 nodes…");
+    expect(events[0]).toBe(`Rendering ${new Intl.NumberFormat(undefined).format(1001)} nodes…`);
     expect(events.indexOf("run")).toBeGreaterThan(0);
     expect(outcome.ok).toBe(false);
     expect(events.at(-1)).toBe("hide");

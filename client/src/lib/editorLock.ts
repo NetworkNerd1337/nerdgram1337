@@ -1,4 +1,5 @@
 import { api, type LockConflict } from "../api";
+import { formatDateTime } from "./formatTime";
 
 const RELEASE_URL = "/api/lock/release";
 
@@ -13,13 +14,15 @@ export type RemoteLockAlert = {
   instanceName: string;
   hostname: string | null;
   since: string;
+  /** ISO time the lock was taken. The banner formats this with Date and time format. */
+  acquiredAt: string | null;
 };
 
 export function formatOpenSince(iso: string | null | undefined): string {
   if (!iso) return "an unknown time";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return formatDateTime(date);
 }
 
 /**
@@ -39,6 +42,7 @@ export function remoteLockAlert(
     instanceName,
     hostname: hostname && hostname !== instanceName ? hostname : null,
     since: formatOpenSince(lock.acquiredAt),
+    acquiredAt: lock.acquiredAt,
   };
 }
 
