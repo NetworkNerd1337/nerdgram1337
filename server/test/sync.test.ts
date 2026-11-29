@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import http from "node:http";
+import type { AddressInfo } from "node:net";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -42,6 +43,51 @@ function makeApp() {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function lanAddress(): string {
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      const family = entry.family as string | number;
+      if (entry.internal) continue;
+      if (family === "IPv4" || family === 4) return entry.address;
+    }
+  }
+  throw new Error("This machine has no non-loopback IPv4 address to connect from.");
+}
+
+function postLan(host: string, port: number, urlPath: string, body: string): Promise<{ status: number; json: { code?: string } }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host,
+        port,
+        method: "POST",
+        path: urlPath,
+        headers: {
+          Host: "127.0.0.1:8787",
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let json: { code?: string } = {};
+          try {
+            json = JSON.parse(text) as { code?: string };
+          } catch {
+            json = {};
+          }
+          resolve({ status: res.statusCode ?? 0, json });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end(body);
+  });
 }
 
 async function fingerprint(root: string): Promise<Map<string, string>> {
@@ -574,6 +620,36 @@ describe("GitHub sync", () => {
     const messages = await logMessages(bare);
     expect(messages.length).toBeGreaterThan(1);
     expect(messages.some((message) => message.includes("already") || message === "Seed existing")).toBe(true);
+  });
+
+  it("lets one non-local first repository win when several connects race", async () => {
+    remote = await startGitHttp();
+    installGithub(remote.url);
+    await signIn();
+    const lan = createApp({ mode: "production", port: 8787, bindHosts: ["0.0.0.0"] });
+    const server = http.createServer(lan);
+    await new Promise<void>((resolve) => {
+      server.listen(0, "0.0.0.0", () => resolve());
+    });
+    const address = server.address() as AddressInfo;
+    const peer = lanAddress();
+    try {
+      const names = ["one", "two", "three", "four"];
+      const results = await Promise.all(
+        names.map((name) =>
+          postLan(peer, address.port, "/api/sync/connect", JSON.stringify({ name, private: true })),
+        ),
+      );
+      expect(results.filter((item) => item.status === 200)).toHaveLength(1);
+      expect(results.filter((item) => item.status === 403 && item.json.code === "local_only")).toHaveLength(3);
+      const status = await request(app).get("/api/sync/status").set("Host", HOST);
+      expect(status.body.enabled).toBe(true);
+      expect(status.body.repo?.name).toBe("nerdgram-diagrams");
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
   });
 
   it("batches edits into one commit that names the path, and picks up an external edit", async () => {

@@ -8,6 +8,7 @@ import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
 import { httpFail, resolveAvailablePath, pathExists } from "../storage.js";
+import { remoteSyncConnectError } from "../security.js";
 import type { SyncConfig } from "./configStore.js";
 import { clientIdOf, emptyConfig, loadConfig, saveConfig } from "./configStore.js";
 import {
@@ -318,6 +319,8 @@ export async function connectRepo(input: {
   name?: string;
   private?: boolean;
   confirmNonEmpty?: boolean;
+  /** False when the TCP peer is not the machine that runs NerdGram. */
+  local?: boolean;
 }): Promise<SyncStatus> {
   return exclusive(async () => {
     try {
@@ -337,10 +340,18 @@ async function connectRepoBody(input: {
   name?: string;
   private?: boolean;
   confirmNonEmpty?: boolean;
+  local?: boolean;
 }): Promise<SyncStatus> {
   const config = await loadConfig();
-    const name = assertRepoName(input.name?.trim() || DEFAULT_REPO_NAME);
-    const isPrivate = input.private !== false;
+  const name = assertRepoName(input.name?.trim() || DEFAULT_REPO_NAME);
+  const blocked = remoteSyncConnectError({
+    local: input.local !== false,
+    configuredRepo: config.repo,
+    requestedName: name,
+    requestedPrivate: input.private,
+  });
+  if (blocked) throw httpFail(403, blocked, "local_only");
+  const isPrivate = input.private !== false;
     const auth = await requireToken();
     const user = await getAuthenticatedUser(auth.token);
     config.login = user.login;
@@ -358,7 +369,7 @@ async function connectRepoBody(input: {
       if (!empty && input.confirmNonEmpty !== true) {
         throw httpFail(
           409,
-          `The repository ${user.login}/${name} already has commits. NerdGram will not push into it unless you pass --confirm-non-empty. Confirming adds your diagrams as new commits on top of that history. It does not erase the history and it does not force-push.`,
+          `The repository ${user.login}/${name} already has commits. NerdGram will not push into it unless you confirm. In Settings, check the box to add your diagrams on top of that history. From the terminal, pass --confirm-non-empty. Confirming adds your diagrams as new commits on top of that history. It does not erase the history and it does not force-push.`,
           "repo_not_empty",
           { htmlUrl: existing.htmlUrl, repo: `${user.login}/${name}` },
         );

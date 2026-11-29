@@ -145,8 +145,14 @@ export function SettingsPage() {
       await action();
       await refresh();
     } catch (err) {
-      setError(messageOf(err));
-      if (err instanceof ApiError && err.code === "repo_not_empty") setConfirmNonEmpty(false);
+      if (err instanceof ApiError && err.code === "repo_not_empty") {
+        setConfirmNonEmpty(false);
+        setError(
+          "This repository already has commits. Check the box to add your diagrams on top of that history. That does not erase the history and it does not force-push.",
+        );
+      } else {
+        setError(messageOf(err));
+      }
       await refresh().catch(() => undefined);
     } finally {
       setBusy(false);
@@ -211,15 +217,17 @@ export function SettingsPage() {
                     This container cannot tell your browser from a browser on the LAN. Sign-in
                     and the client ID stay inside the container. The device code is printed
                     once, in that terminal. After you are signed in, <strong>Create repository and sync</strong> can
-                    create the first private repository, or reconnect the one already configured.
-                    A different repository, or a public one, uses the command below. Disconnect
-                    deletes the saved token, so that button is not shown here.
+                    create the first private repository, or reconnect the repository already
+                    configured, without changing its visibility. A different repository, or a
+                    public one, uses <code>nerdgram sync connect --name &lt;repo&gt; --public</code>.
+                    Pass <code>--confirm-non-empty</code> only when that repository already has commits.
+                    Disconnect deletes the saved token, so that button is not shown here.
                   </p>
                   <p>
                     <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
                   </p>
                   <p>
-                    <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt; --confirm-non-empty</code>
+                    <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt;</code>
                   </p>
                   <p>
                     <code>docker exec nerdgram1337 nerdgram sync status</code>

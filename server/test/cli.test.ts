@@ -94,7 +94,7 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("nerdgram token list");
     expect(help.stdout).toContain("nerdgram token revoke <id>");
     expect(help.stdout).toContain("nerdgram sync login [--client-id <id>]");
-    expect(help.stdout).toContain("nerdgram sync connect [--name <repo>] [--confirm-non-empty]");
+    expect(help.stdout).toContain("nerdgram sync connect [--name <repo>] [--public] [--confirm-non-empty]");
     expect(help.stdout).toContain("nerdgram sync disconnect");
     expect(help.stdout).toContain("NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787)");
     expect(help.stdout).toContain("--url");
@@ -484,6 +484,11 @@ describe("nerdgram CLI", () => {
       stdout.length = 0;
       stderr.length = 0;
       expect(await main(["sync", "connect", "--name", "diagrams", "--confirm-non-empty", ...url], io)).toBe(1);
+      expect(stderr.join("")).toContain("Connect a GitHub account");
+      expect(stderr.join("")).not.toContain("Missing value");
+      stdout.length = 0;
+      stderr.length = 0;
+      expect(await main(["sync", "connect", "--public", ...url], io)).toBe(1);
       expect(stderr.join("")).toContain("Connect a GitHub account");
       expect(stderr.join("")).not.toContain("Missing value");
     } finally {

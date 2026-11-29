@@ -129,13 +129,11 @@ export function localCredentialMessage(req: Request, kind: "token" | "github"): 
 }
 
 /**
- * Attach this to a route. Express then runs it for every URL that route
- * matches, including a different case or a trailing slash.
- */
-/**
- * A non-local caller may create the first repository, or reconnect the one
- * already configured, and only as a private repository. A different name or
- * `private: false` stays on the machine that runs NerdGram.
+ * A non-local caller may create the first private repository, or reconnect
+ * the repository already configured, without changing its visibility. A
+ * different name or `private: false` stays on the machine that runs NerdGram.
+ * Call this inside the sync lock so a second concurrent first-repository
+ * connect sees the repository the first one saved.
  */
 export function remoteSyncConnectError(input: {
   local: boolean;
@@ -145,7 +143,7 @@ export function remoteSyncConnectError(input: {
 }): string | null {
   if (input.local) return null;
   if (input.requestedPrivate === false) {
-    return "A browser on another machine can only use a private repository. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect, to choose a public repository.";
+    return "A browser on another machine can only use a private repository. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect --public, to choose a public repository.";
   }
   const current = input.configuredRepo?.trim() ?? "";
   if (!current) return null;

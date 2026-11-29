@@ -17,7 +17,6 @@ import {
   inferRuntimeMode,
   isLoopbackPeerAddress,
   parseCsv,
-  remoteSyncConnectError,
   requestPeerAddress,
   requireLocalPeer,
   resolveBindHosts,
@@ -26,8 +25,6 @@ import {
 import * as search from "./search.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
 import * as sync from "./sync/engine.js";
-import { loadConfig } from "./sync/configStore.js";
-import { DEFAULT_REPO_NAME } from "./sync/constants.js";
 import * as syntaxReference from "./syntaxReference.js";
 import * as templates from "./templates.js";
 import * as thumbnails from "./thumbnails.js";
@@ -1368,23 +1365,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "confirmNonEmpty must be a boolean", code: "invalid" });
         return;
       }
-      const requestedName = typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim() : DEFAULT_REPO_NAME;
-      const config = await loadConfig();
-      const blocked = remoteSyncConnectError({
-        local: isLoopbackPeerAddress(requestPeerAddress(req)),
-        configuredRepo: config.repo,
-        requestedName,
-        requestedPrivate: typeof req.body?.private === "boolean" ? req.body.private : undefined,
-      });
-      if (blocked) {
-        res.status(403).json({ error: blocked, code: "local_only" });
-        return;
-      }
       res.json(
         await sync.connectRepo({
           name: typeof req.body?.name === "string" ? req.body.name : undefined,
           private: typeof req.body?.private === "boolean" ? req.body.private : undefined,
           confirmNonEmpty: req.body?.confirmNonEmpty === true,
+          local: isLoopbackPeerAddress(requestPeerAddress(req)),
         }),
       );
     } catch (err) {

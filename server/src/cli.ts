@@ -58,6 +58,7 @@ const BOOL_FLAGS = new Set([
   "version",
   "repair",
   "confirm-non-empty",
+  "public",
 ]);
 
 const HELP = `nerdgram — automation client for NerdGram1337
@@ -83,7 +84,7 @@ Usage
   nerdgram token revoke <id>
   nerdgram sync status
   nerdgram sync login [--client-id <id>]
-  nerdgram sync connect [--name <repo>] [--confirm-non-empty]
+  nerdgram sync connect [--name <repo>] [--public] [--confirm-non-empty]
   nerdgram sync disconnect
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
@@ -166,7 +167,8 @@ container. A browser on another machine cannot create a token.
 sync status, sync login, sync connect, and sync disconnect do not use
 NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
 then waits. sync connect creates the repository. Omit --name to use
-nerdgram-diagrams. --confirm-non-empty is required when that repository
+nerdgram-diagrams. The default repository is private. --public makes it
+public. --confirm-non-empty is required when that repository
 already has commits. login and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
@@ -307,6 +309,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
     const name = flagString(parsed.flags, "name")?.trim();
     const payload: { name?: string; confirmNonEmpty?: boolean } = {};
     if (name) payload.name = name;
+    if (parsed.flags.get("public") === true) payload.private = false;
     if (parsed.flags.get("confirm-non-empty") === true) payload.confirmNonEmpty = true;
     const result = await callApi(base, "", "POST", "/api/sync/connect", payload);
     const body = result.json as { repo?: { htmlUrl?: string } | null };
@@ -319,7 +322,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
     writeOut(io, isJson(parsed.flags), { disconnected: true }, "Disconnected. The GitHub repository stays in your account.\n");
     return;
   }
-  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync connect [--name <repo>] [--confirm-non-empty] | nerdgram sync disconnect");
+  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync connect [--name <repo>] [--public] [--confirm-non-empty] | nerdgram sync disconnect");
 }
 
 async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
