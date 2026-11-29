@@ -95,6 +95,61 @@ export function normalizeHostname(value: string): string | null {
   return parseHostHeader(trimmed)?.hostname ?? null;
 }
 
+export function isLoopbackPeerAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  let host = address.trim().toLowerCase();
+  if (host.startsWith("::ffff:")) {
+    const mapped = host.slice("::ffff:".length);
+    if (net.isIP(mapped) === 4) host = mapped;
+  }
+  return isLoopbackBindHost(host);
+}
+
+/**
+ * The TCP peer, not the Host header. X-Forwarded-For is ignored unless this
+ * app has turned trust proxy on. It has not.
+ */
+export function requestPeerAddress(req: Request): string | undefined {
+  const trust = req.app?.get?.("trust proxy");
+  const trusted =
+    trust === true ||
+    (typeof trust === "number" && trust > 0) ||
+    (typeof trust === "string" && trust !== "" && trust !== "false");
+  if (trusted && req.ip) return req.ip;
+  return req.socket?.remoteAddress;
+}
+
+const SYNC_LOCAL_PATHS = new Set([
+  "/api/sync/status",
+  "/api/sync/client-id",
+  "/api/sync/device/start",
+  "/api/sync/connect",
+  "/api/sync/disable",
+]);
+
+export function localCredentialMessage(req: Request): string {
+  const port = req.socket?.localPort;
+  const shown = typeof port === "number" && port > 0 ? String(port) : "8787";
+  if (req.path.startsWith("/api/tokens")) {
+    return `Create tokens on the machine that runs NerdGram. On that machine, open http://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
+  }
+  return `GitHub sign-in is only available on the machine that runs NerdGram. Open http://127.0.0.1:${shown}/settings#github-sync on that machine. A Host header does not make another machine local.`;
+}
+
+/** Token and GitHub credential routes. Loopback TCP peer only. */
+export function localCredentialGuard(req: Request, res: Response, next: NextFunction): void {
+  const credential = req.path.startsWith("/api/tokens") || SYNC_LOCAL_PATHS.has(req.path);
+  if (!credential) {
+    next();
+    return;
+  }
+  if (isLoopbackPeerAddress(requestPeerAddress(req))) {
+    next();
+    return;
+  }
+  res.status(403).json({ error: localCredentialMessage(req), code: "local_only" });
+}
+
 export function isLoopbackBindHost(host: string): boolean {
   const hostname = normalizeHostname(host);
   if (!hostname) return false;
@@ -323,7 +378,10 @@ export function createMutationGuard(options: {
   extraHosts?: readonly string[];
 }): (req: Request, res: Response, next: NextFunction) => void {
   return (req, res, next) => {
-    if (!MUTATING_METHODS.has(req.method.toUpperCase())) {
+    const method = req.method.toUpperCase();
+    const mutating = MUTATING_METHODS.has(method);
+    const mcp = req.path === "/mcp";
+    if (!mutating && !mcp) {
       next();
       return;
     }
@@ -364,8 +422,13 @@ export function createMutationGuard(options: {
       }
     }
 
+    if (!mutating) {
+      next();
+      return;
+    }
+
     // Streamable HTTP ends a session with DELETE and no body. POST /mcp still
-    // requires JSON. Host and Origin for /mcp are these same checks.
+    // requires JSON. GET /mcp uses the Origin check above.
     // Lucid and Visio import sends the file bytes. Origin checks above still apply.
     const contentType = singleHeader(req.headers["content-type"]);
     const mcpDelete = req.path === "/mcp" && req.method.toUpperCase() === "DELETE";

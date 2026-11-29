@@ -85,6 +85,9 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("vrf");
     expect(help.stdout).toContain("site, role, or platform");
     expect(help.stdout).toContain('{"ok":true');
+    expect(help.stdout).toContain("nerdgram token create --name <name> --scope read|read-write");
+    expect(help.stdout).toContain("nerdgram token list");
+    expect(help.stdout).toContain("nerdgram token revoke <id>");
 
     const version = await runCli(["--version"]);
     expect(version.code).toBe(0);
@@ -433,4 +436,39 @@ describe("nerdgram CLI", () => {
       await running.close();
     }
   }, 60_000);
+
+  it("creates, lists, and revokes a token over loopback", async () => {
+    const server = createApp({ mode: "production", port: 8787, bindHosts: ["127.0.0.1", "::1"] });
+    const running = await listen(server);
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const io = {
+      stdout: (chunk: string) => stdout.push(chunk),
+      stderr: (chunk: string) => stderr.push(chunk),
+      env: {} as NodeJS.ProcessEnv,
+    };
+    const url = ["--url", `http://127.0.0.1:${running.port}`];
+    try {
+      expect(await main(["token", "create", "--name", "ci", "--scope", "read-write", ...url], io)).toBe(0);
+      const token = stdout.join("").trim();
+      expect(token.startsWith("ng_")).toBe(true);
+      expect(stderr.join("")).not.toContain(token);
+      stdout.length = 0;
+      expect(await main(["token", "list", ...url], io)).toBe(0);
+      const listed = stdout.join("");
+      expect(listed).toContain("read-write");
+      expect(listed).toContain("ci");
+      expect(listed).not.toContain(token);
+      const id = listed.split("\t")[0]?.trim() ?? "";
+      expect(id.length).toBeGreaterThan(8);
+      stdout.length = 0;
+      expect(await main(["token", "revoke", id, ...url], io)).toBe(0);
+      expect(stdout.join("")).toContain(`Revoked ${id}`);
+      stdout.length = 0;
+      expect(await main(["token", "list", ...url], io)).toBe(0);
+      expect(stdout.join("")).toContain("revoked");
+    } finally {
+      await running.close();
+    }
+  });
 });

@@ -74,6 +74,9 @@ Usage
   nerdgram move <from> [folder]
   nerdgram duplicate <path> (--copy-data | --share-data)
   nerdgram delete <path> (--with-data | --keep-data)
+  nerdgram token create --name <name> --scope read|read-write
+  nerdgram token list
+  nerdgram token revoke <id>
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
   nerdgram generate --path Diagram.mmd --data neighbors.lldp --format lldp --local-device edge-sw
@@ -148,6 +151,10 @@ User created template. It does not change the diagram. --name sets the
 template name. --replace overwrites a user template with the same id.
 template rm <id> deletes a user template. Built-in templates are refused.
 These two write the data directory on this computer. They do not call the API.
+token create, list, and revoke talk to this machine over loopback. They do
+not use NERDGRAM_TOKEN. create prints the token once, on this terminal.
+In Docker, run them with docker exec so the connection stays inside the
+container. A browser on another machine cannot create a token.
 replace prints a preview. --yes applies it and saves each diagram, so the
 previous text is a revision. --dry-run is the default. --folder limits the
 scope. --no-recursive stays in that folder. The diagram body is searched
@@ -185,7 +192,50 @@ async function mcpCommand(parsed: Parsed, io: Io): Promise<void> {
   await runMcpStdio({ base, token: requireToken(token) });
 }
 
-export async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
+export async function tokenCommand(parsed: Parsed, io: Io): Promise<void> {
+  const sub = parsed.positionals[0];
+  const { base } = configOf(parsed.flags, io.env);
+  if (sub === "create") {
+    const name = flagString(parsed.flags, "name")?.trim() ?? "";
+    const scope = flagString(parsed.flags, "scope")?.trim() ?? "";
+    if (!name) throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write");
+    if (scope !== "read" && scope !== "read-write") {
+      throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write");
+    }
+    const result = await callApi(base, "", "POST", "/api/tokens", { name, scope });
+    const body = result.json as { token?: string; tokenMeta?: { id?: string; scope?: string } };
+    const token = body.token ?? "";
+    if (!token) throw new CliError("The server did not return a token.");
+    writeOut(
+      io,
+      isJson(parsed.flags),
+      { token, id: body.tokenMeta?.id, scope: body.tokenMeta?.scope },
+      `${token}\n`,
+    );
+    return;
+  }
+  if (sub === "list") {
+    const result = await callApi(base, "", "GET", "/api/tokens");
+    const body = result.json as { tokens?: { id?: string; name?: string; prefix?: string; scope?: string; revokedAt?: string | null }[] };
+    const tokens = body.tokens ?? [];
+    const lines = tokens.map((item) => {
+      const state = item.revokedAt ? "revoked" : "active";
+      return `${item.id}\t${item.scope}\t${state}\t${item.prefix}\t${item.name}`;
+    });
+    writeOut(io, isJson(parsed.flags), { tokens }, lines.length > 0 ? `${lines.join("\n")}\n` : "No tokens yet.\n");
+    return;
+  }
+  if (sub === "revoke") {
+    const id = parsed.positionals[1]?.trim() ?? "";
+    if (!id) throw new CliError("Usage: nerdgram token revoke <id>");
+    await callApi(base, "", "DELETE", `/api/tokens/${encodeURIComponent(id)}`);
+    writeOut(io, isJson(parsed.flags), { id, revoked: true }, `Revoked ${id}\n`);
+    return;
+  }
+  throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write | nerdgram token list | nerdgram token revoke <id>");
+}
+
+async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
   const sub = parsed.positionals[0] ?? "";
   const target = parsed.positionals[1] ?? "";
   const templates = await import("./templates.js");
@@ -1505,6 +1555,9 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "template":
         await templateCommand(parsed, streams);
+        return 0;
+      case "token":
+        await tokenCommand(parsed, streams);
         return 0;
       case "doctor":
         return await doctorCommand(streams, parsed.flags);

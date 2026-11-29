@@ -173,11 +173,32 @@ Two prompts are registered. `diagram_from_lldp` takes `path`, `text`, and an opt
 
 The default is unchanged. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, `/mcp` accepts only a loopback Host, the same as `/api/v1`.
 
-`/mcp` accepts a Host when `/api/v1` accepts that Host. Docker already sets `HOST=0.0.0.0`. Publish `<lan-ip>:8787:8787` and set `NERDGRAM_ALLOWED_HOSTS` to that address. The container does not see the host's addresses, so the allow-list is required. A client that sends `Origin` also needs `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. The Host list does not add an origin. A client that does not send `Origin`, including curl and most MCP clients, does not need that variable.
+`/mcp` accepts a Host when `/api/v1` accepts that Host. Creating the token is separate. That stays on the machine that runs NerdGram. A browser on the LAN can edit diagrams. It cannot create, list, or revoke tokens.
 
-On Node.js, set `HOST` to `0.0.0.0` or to that machine's address, then start NerdGram again. Addresses the process discovers are allowed. A DNS name, or an address it did not discover, goes in `NERDGRAM_ALLOWED_HOSTS`. The same steps are [Publish on a LAN](install.md#publish-on-a-lan).
+1. Create the token on the host.
 
-Point the client at `http://<lan-ip>:<port>/mcp` and send the automation token:
+   On Node.js, open [http://127.0.0.1:8787/settings#tokens](http://127.0.0.1:8787/settings#tokens) on that machine. Choose a name and a scope, then copy the token. It is shown once.
+
+   In Docker, the browser arrives from the bridge, even when the published port is `127.0.0.1`. Settings cannot tell that apart from a LAN browser, so it does not create the token. Run this on the host. The token is printed once, in that terminal:
+
+   ```bash
+   docker exec nerdgram1337 nerdgram token create --name ci --scope read-write
+   ```
+
+   List and revoke use the same container:
+
+   ```bash
+   docker exec nerdgram1337 nerdgram token list
+   docker exec nerdgram1337 nerdgram token revoke <id>
+   ```
+
+2. Let the LAN address through, the same way as `/api/v1`.
+
+   Docker already sets `HOST=0.0.0.0`. Publish `<lan-ip>:8787:8787` and set `NERDGRAM_ALLOWED_HOSTS` to that address. The container does not see the host's addresses, so the allow-list is required. A client that sends `Origin` also needs `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. The Host list does not add an origin. curl and most MCP clients do not send `Origin`, so they do not need that variable.
+
+   On Node.js, set `HOST` to `0.0.0.0` or to that machine's address, then start NerdGram again. Addresses the process discovers are already allowed as Host and as Origin. A DNS name, or an address it did not discover, goes in `NERDGRAM_ALLOWED_HOSTS`. Add `NERDGRAM_CORS_ORIGINS` only for an origin that was not discovered. The same steps are [Publish on a LAN](install.md#publish-on-a-lan).
+
+3. Point the client at `http://<lan-ip>:<port>/mcp` and send the token:
 
 ```json
 {
@@ -196,9 +217,9 @@ Point the client at `http://<lan-ip>:<port>/mcp` and send the automation token:
 
 ## Security
 
-`/mcp` requires `Authorization: Bearer <token>`. A missing, unknown, or revoked token is **401**. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. Any local process can `POST /api/tokens` and create a read-write automation token. A token stops other machines and web pages. It does not stop software that is already running as you on this computer. See [Security model](security.md).
+`/mcp` requires `Authorization: Bearer <token>`. A missing, unknown, or revoked token is **401**. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. The token does not stop someone who can reach those browser routes. It also does not let another machine create a token. Token routes accept only a connection from the machine that runs NerdGram, using the TCP address, not the Host header. See [Security model](security.md).
 
-Host and Origin are the checks `/api/v1` already uses. A missing `Origin` is allowed, which is what curl and NetClaw send. An `Origin` that is present has to be one the API allows. A Host or Origin the API rejects is **403**. The token is not written to the log.
+Host and Origin are the checks `/api/v1` already uses, on every `/mcp` method, including GET. A missing `Origin` is allowed, which is what curl and NetClaw send. An `Origin` that is present has to be one the API allows. A Host or Origin the API rejects is **403**. The token is not written to the log.
 
 The listen address is unchanged. The host default is `127.0.0.1` and `::1`. Docker still publishes `127.0.0.1:8787:8787` unless you publish a LAN address. MCP stores no new credential. The only secret is the automation token you already created, and only its hash is on disk. The server does not call out.
 

@@ -37,6 +37,7 @@ export function TokenSettings() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [docker, setDocker] = useState(false);
 
   const refresh = async () => {
     const listed = await api.listTokens();
@@ -44,7 +45,18 @@ export function TokenSettings() {
   };
 
   useEffect(() => {
-    void refresh().catch((err: unknown) => setError(messageOf(err)));
+    void (async () => {
+      try {
+        const version = await api.version();
+        if (version.installKind === "docker") {
+          setDocker(true);
+          return;
+        }
+        await refresh();
+      } catch (err: unknown) {
+        setError(messageOf(err));
+      }
+    })();
   }, []);
 
   useEffect(() => {
@@ -79,7 +91,27 @@ export function TokenSettings() {
         only remove revoked tokens from this list. These tokens do not protect the browser
         routes. The server listens on loopback until you change <a href="#host">Host</a> or
         set <code>HOST</code>. Anyone who can reach the port can use the browser routes.
+        Creating and revoking tokens stays on the machine that runs NerdGram. Another
+        machine that can open this page cannot do it.
       </p>
+      {docker ? (
+        <div data-testid="docker-token-note">
+          <p>
+            This container cannot tell your browser from a browser on the LAN. Both arrive
+            from the Docker bridge, so Settings cannot create a token here. Run this inside
+            the container. The token is printed once, in that terminal.
+          </p>
+          <p>
+            <code>docker exec nerdgram1337 nerdgram token create --name ci --scope read-write</code>
+          </p>
+          <p>
+            <code>docker exec nerdgram1337 nerdgram token list</code>
+          </p>
+          <p>
+            <code>docker exec nerdgram1337 nerdgram token revoke &lt;id&gt;</code>
+          </p>
+        </div>
+      ) : null}
       {error ? <div className="error-banner">{error}</div> : null}
       {revealed ? (
         <div className="token-reveal" role="status" data-testid="new-token-panel">
@@ -98,6 +130,8 @@ export function TokenSettings() {
           </div>
         </div>
       ) : null}
+      {docker ? null : (
+      <>
       <label htmlFor="token-name">Name</label>
       <input
         id="token-name"
@@ -186,6 +220,8 @@ export function TokenSettings() {
           </div>
         </div>
       ))}
+      </>
+      )}
       {confirm?.type === "revoke" && pending ? (
         <Modal
           title={`Revoke ${pending.name}?`}

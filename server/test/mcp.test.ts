@@ -212,6 +212,17 @@ describe("MCP server", () => {
     expect(apiOrigin.status).toBe(201);
   });
 
+  it("rejects a foreign Origin on GET /mcp", async () => {
+    const server = app();
+    const origin = await request(server)
+      .get("/mcp")
+      .set("Host", HOST)
+      .set("Origin", "http://evil.example")
+      .set("Accept", "application/json, text/event-stream");
+    expect(origin.status).toBe(403);
+    expect(origin.body.error).toBe("Forbidden origin");
+  });
+
   it("lists tools by token scope and refuses a write from a read token", async () => {
     const server = app();
     const read = await issueToken(server, "read");

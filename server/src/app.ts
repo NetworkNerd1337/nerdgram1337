@@ -14,6 +14,7 @@ import {
   createDevCors,
   createHostGuard,
   createMutationGuard,
+  localCredentialGuard,
   inferRuntimeMode,
   parseCsv,
   resolveBindHosts,
@@ -191,6 +192,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   }
   app.use(createMutationGuard({ getPort, mode, extraOrigins, extraHosts: originHosts }));
   app.use(express.json({ limit: "5mb" }));
+  app.use(localCredentialGuard);
 
   const listenHostStatus = async () => {
     const saved = await readSavedListenHost();
