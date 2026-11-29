@@ -37,6 +37,7 @@ import { LayerControls } from "../components/LayerControls";
 import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { previewNode } from "../lib/previewMarks";
+import { applyLinkBadges } from "../lib/linkBadge";
 import { RenderProgress } from "../components/RenderProgress";
 import {
   RENDER_CANCELLED_MESSAGE,
@@ -320,6 +321,11 @@ export function EditorPage() {
   const editorPanelsRef = useRef<HTMLDivElement>(null);
   const split = useEditorSplit(editorPanelsRef, infoOpen);
   const previewStageRef = preview.stageRef;
+
+  useEffect(() => {
+    const svg = previewStageRef.current?.querySelector("svg");
+    if (svg instanceof SVGSVGElement) applyLinkBadges(svg, code, filePath, diagramPaths ?? null);
+  }, [svgHtml, code, filePath, diagramPaths, previewStageRef]);
   const previewCanvasRef = preview.canvasRef;
   const previewGestures = preview.gestures;
   const renderedRef = useRef<{ source: string; svg: string } | null>(null);
@@ -1665,6 +1671,7 @@ export function EditorPage() {
                 previewRef={previewStageRef}
                 svgMark={svgHtml ?? ""}
                 onSuggest={() => setGroupsOpen(true)}
+                onLink={() => setLinkNodeOpen(true)}
                 onSource={setCode}
               />
             </div>
@@ -1697,9 +1704,9 @@ export function EditorPage() {
             }}
           />
           {linkMessage?.path === filePath ? (
-            <div className="error-banner link-banner" role="alert">
+            <p className="dialog-note link-note" role="status">
               {linkMessage.text}
-            </div>
+            </p>
           ) : null}
           {nodeQuery !== null ? (
             <NodeFindBar
@@ -1790,7 +1797,7 @@ export function EditorPage() {
           onClose={() => setLinkNodeOpen(false)}
           onConfirm={(nodeId, diagramPath) => {
             const title = displayName(diagramPath);
-            setCode(insertDiagramLink(code, nodeId, diagramPath, `Open ${title}`));
+            setCode(insertDiagramLink(code, nodeId, diagramPath, `Open ${title}`, filePath));
             setLinkNodeOpen(false);
           }}
         />

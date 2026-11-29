@@ -4,7 +4,7 @@ import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { toggleLayers } from "../lib/layerPreview";
 import { TracePathPanel } from "./TracePathPanel";
 
-/** Layers, Suggest groups, and Trace path. The same menu pattern as More. */
+/** Layers, Link to diagram, Suggest groups, and Trace path. The same menu pattern as More. */
 export function DiagramToolsMenu({
   source,
   path,
@@ -14,6 +14,7 @@ export function DiagramToolsMenu({
   svgMark,
   onSource,
   onSuggest,
+  onLink,
 }: {
   source: string;
   path: string;
@@ -23,6 +24,7 @@ export function DiagramToolsMenu({
   svgMark: string;
   onSource: (source: string) => void;
   onSuggest: () => void;
+  onLink: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
@@ -119,6 +121,20 @@ export function DiagramToolsMenu({
               Layers
             </button>
           ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            className="editor-more-item"
+            data-testid="link-to-diagram"
+            disabled={readOnly || !loaded}
+            onClick={() => {
+              if (readOnly || !loaded) return;
+              close(false);
+              onLink();
+            }}
+          >
+            Link to diagram…
+          </button>
           <button
             type="button"
             role="menuitem"

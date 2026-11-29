@@ -41,7 +41,7 @@ The preview pane shows the diagram from the file. Drag anywhere on the picture t
 
 Drag the divider between the code pane and the preview to give either side more room. The preview fits again as the pane changes size, while you are still on the fitted view. Double-click the divider to put the split back. The choice is saved in this browser when you drag it or move it with the keyboard. Resizing the window only clamps what you see, and the saved split comes back when there is room. The divider is a separator: arrow keys move it when it is focused, and the value it reports is a whole number. A narrow window stacks the panes and hides the divider.
 
-The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**. At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row. **Diagram tools** lists **Layers**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down. **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
+The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**. At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row. **Diagram tools** lists **Layers**, **Link to diagram…**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down. **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
 
 A flowchart node keeps the same inner padding when a line is a long address, such as `2001:db8::1/128`. The preview, presentation, and SVG and PNG exports all do this, in the light and dark themes. A label that already has a line break still shows every line. Edge labels are unchanged. A file that sets `flowchart.wrappingWidth` keeps that width.
 
@@ -59,7 +59,7 @@ From the dashboard, you cannot rename, move, or trash a diagram, or a folder tha
 
 ## Layered views
 
-**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Suggest groups** and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Link to diagram…**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
 With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. The choice is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
 
@@ -268,23 +268,29 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 ## Linked diagrams
 
-A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. Outside NerdGram the target is an ordinary link. Inside the preview and in presentation, a `nerdgram:` path or a relative `.mmd` path opens that diagram.
+A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. **Link to diagram…** in **Diagram tools**, and the same command in the command palette, picks a diagram from this library and inserts a path relative to the diagram you are editing.
 
 ```mermaid
 flowchart LR
   Core[Core] --> Atlanta[Atlanta]
-  click Atlanta "nerdgram:Sites/Atlanta.mmd" "Open Atlanta"
+  click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"
 ```
 
-A path such as `./Rack.mmd` or `../WAN.mmd` is relative to the diagram that contains the line. `nerdgram:Sites/Atlanta.mmd` is the same path counted from the workspace root, which is the data directory. The older `diagram:` prefix is accepted the same way. The strings are in the `.mmd` file, so GitHub sync copies them with the diagram and they still resolve after a pull.
+The path is counted from the folder that holds the current diagram. `Sites/Atlanta.mmd` written in `WAN.mmd` is that file. `../WAN.mmd` written in `Sites/Atlanta.mmd` is the overview. The last quoted string is an optional tooltip. An older `nerdgram:Sites/Atlanta.mmd` line, and the older `diagram:` prefix, still open. Those are counted from the library root, which is the data directory. The strings are in the `.mmd` file, so GitHub sync copies them with the diagram and they still resolve after a pull.
 
-The sample pair is `WAN.mmd` and `Sites/Atlanta.mmd`. Click Atlanta on the overview to open the site. The trail along the top of the preview, and again in presentation, is the path you took, for example **WAN > Atlanta > Rack 3**, with **Back** and **Forward**. Presentation keeps that drill-down in the same full-screen view.
+A linked node shows a small link mark in the preview and in presentation. Clicking it opens that diagram in this window. The trail along the top of the preview, and again in presentation, is the path you took, for example **WAN > Atlanta > Rack 3**, with **Back** and **Forward**. It does not open a new tab. Presentation keeps that drill-down in the same full-screen view.
 
-**Link node to diagram...** in the command palette inserts the `click` line. On a `click` line, autocomplete offers the diagrams in the workspace. A missing target is a warning in the problems list. Clicking it shows that message on the current diagram instead of opening a blank page. **Diagram info** lists **Links to** and **Linked from**.
+The sample pair is `WAN.mmd` and `Sites/Atlanta.mmd`. Click Atlanta on the overview to open the site.
+
+On a `click` line, autocomplete offers the diagrams in the workspace, with the relative path first. A missing target is a warning in the problems list. Clicking it shows that message on the current diagram instead of opening a blank page. **Diagram info** lists **Links to** and **Linked from**.
+
+Only a library-relative `.mmd` path is a diagram link. An absolute path, and a `..` that leaves the library, are refused. `javascript:`, `data:`, `file:`, and an `http` or `https` address are not opened. The node shows a quieter mark, and a short note says the link stays in this library. There is no error banner. Mermaid's security level is unchanged.
+
+**Links stay inside one library.** A link is part of the files in that folder, so it still works when you copy the library, share it on one process (Mode A), or share the folder across installs (Mode B). It also cannot point at a path or address outside that folder.
 
 Renaming or moving a diagram inside the app rewrites the `click` lines that point at it. A rename from the file manager, `git mv`, or a GitHub sync pull does not, so those links break. NerdGram remembers the path and content hash of each diagram it has seen, in `<data>/.meta/diagram-sightings.json`. **Repair links** compares that memory with the files now on disk. A path that disappeared and a new file that appeared in the same gap are a match when the content is the same, or, if the content is not, when the file name is the same and only one file fits. The dialog lists every rewrite. When the data file moved into the diagram's new folder, the same confirmation updates `nerdgram.source`. Confirming it saves those diagrams the same way an edit does, including revision history. Cancel, a dry run, or a preview writes nothing. If two files fit equally well, both are listed and neither is chosen. The same preview is `GET /api/link-repairs`, `GET /api/v1/link-repairs`, and `nerdgram repair-links`.
 
-Only `nerdgram:`, `diagram:`, and a relative `.mmd` path navigate inside the app. An `http` or `https` address opens in a new tab and does not keep a handle back to this window. `javascript:` and any other scheme are blocked. A path that would leave the data directory is blocked the same way as a file operation.
+Only `nerdgram:`, `diagram:`, and a relative `.mmd` path navigate inside the app. An absolute path does not. `javascript:`, `data:`, `file:`, `http`, and `https` stay on the current diagram, with a short note. A path that would leave the data directory is blocked the same way as a file operation. Links stay inside one library so a copied or shared folder still resolves, in both a shared process and a shared folder, and so a click cannot leave that folder.
 
 
 ## Thumbnails, find, and shortcuts
@@ -314,7 +320,7 @@ The find panel can match case, whole words, or a regular expression, and it can 
 
 On Windows, AltGr is reported as Ctrl+Alt. On a layout where AltGr+G types a character, Ctrl+Alt+G can type that character instead of opening Go to line. Use **Go to line** in the command palette.
 
-The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link node to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
+The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
 
 ## Search
 

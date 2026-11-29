@@ -105,7 +105,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Appearance](docs/features.md#appearance).** Light, Dark, or Match system. The choice stays in this browser. It does not change a diagram's theme.
 - **[Date and time format](docs/features.md#date-and-time-format).** Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone.
 - **[Diagram checks](docs/features.md#diagram-checks).** The code pane checks the diagram while you type. Mute warnings for one diagram from the editor. Errors stay. A link to a subgraph id is not reported as a typo.
-- **[Linked diagrams](docs/features.md#linked-diagrams).** A node can open another diagram.
+- **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. **Link to diagram…** writes a path relative to the current file.
 - **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. Network JSON can draw Layer 2 and Layer 3 together and tag them for the layer picker.
 - **[Translators](docs/translators.md).** `nerdgram convert` turns a saved export into network JSON. It does not log in or call out.
 - **[Design exports](docs/exports.md).** **Export** can write a pyATS testbed, a containerlab or CML or GNS3 or EVE-NG lab, or an Ansible or Nornir inventory. Passwords and images are placeholders. NerdGram does not connect.

@@ -15,6 +15,7 @@ import { presentTitle } from "../lib/pageTitle";
 import { PRESENTATION_NARROW_QUERY, ROTATE_HINT_KEY } from "../lib/presentationLayout";
 import { settingsBlockTooltip } from "../lib/problemText";
 import { renderMermaid } from "../lib/mermaidRender";
+import { applyLinkBadges } from "../lib/linkBadge";
 import { countDiagramNodes, leaveCancelsRender, renderGuarded } from "../lib/renderWait";
 import {
   flowchartNodes,
@@ -167,6 +168,11 @@ export function PresentationView({
   }, [camera, content, nodeIndex, nodeMatches, nodeQuery]);
   const parsed = useMemo(() => (frame.source == null ? null : parseDiagram(frame.source)), [frame.source]);
   const heading = frame.title || diagramHeading(parsed?.title, frame.path || "diagram");
+
+  useEffect(() => {
+    const svgNode = canvasRef.current?.querySelector("svg");
+    if (svgNode instanceof SVGSVGElement && source) applyLinkBadges(svgNode, source, path, knownPaths);
+  }, [svg, source, path, knownPaths]);
   const effectiveTheme = parsed?.malformed ? FALLBACK_THEME : (parsed?.theme ?? FALLBACK_THEME);
   const background =
     backgroundFromSvg(svg) ??
@@ -179,7 +185,6 @@ export function PresentationView({
     : "";
   const notices: string[] = [];
   if (frame.error) notices.push(frame.error);
-  if (linkMessage) notices.push(linkMessage);
   if (parsed?.malformed) notices.push("Settings error");
   if (renderError && !parsed?.malformed) notices.push(renderError);
   if (frame.source != null && !frame.source.trim() && !frame.error) notices.push("This diagram has nothing to show.");
@@ -630,6 +635,11 @@ export function PresentationView({
               <i className="diff-swatch same" /> Unchanged
             </li>
           </ul>
+        ) : null}
+        {linkMessage ? (
+          <p className="dialog-note presentation-link-note" role="status">
+            {linkMessage}
+          </p>
         ) : null}
         {notice ? (
           <div className={`presentation-banner${svg ? "" : " is-only"}`} role="alert" title={settingsTitle || undefined}>

@@ -20,12 +20,14 @@ function Tools({
   readOnly = false,
   loaded = true,
   onSuggest = () => undefined,
+  onLink = () => undefined,
   onSource = () => undefined,
 }: {
   source?: string;
   readOnly?: boolean;
   loaded?: boolean;
   onSuggest?: () => void;
+  onLink?: () => void;
   onSource?: (next: string) => void;
 }) {
   const previewRef = { current: host };
@@ -40,6 +42,7 @@ function Tools({
         svgMark=""
         onSource={onSource}
         onSuggest={onSuggest}
+        onLink={onLink}
       />
       <LayerControls
         source={source}
@@ -109,18 +112,21 @@ describe("Diagram tools menu", () => {
     host = null;
   });
 
-  it("lists Layers, Suggest groups, and Trace path for a flowchart", () => {
+  it("lists Layers, Suggest groups, Trace path, and Link to diagram for a flowchart", () => {
     const sources: string[] = [];
     const suggestions: number[] = [];
+    const links: number[] = [];
     renderTools({
       onSource: (next) => sources.push(next),
       onSuggest: () => suggestions.push(1),
+      onLink: () => links.push(1),
     });
     const button = openMenu();
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(item("Layers").getAttribute("aria-pressed")).toBe("false");
     expect(item("Suggest groups").getAttribute("data-testid")).toBe("suggest-groups");
+    expect(item("Link to diagram…").getAttribute("data-testid")).toBe("link-to-diagram");
     expect(item("Trace path")).toBeTruthy();
     act(() => {
       item("Layers").dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -132,6 +138,12 @@ describe("Diagram tools menu", () => {
       item("Suggest groups").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(suggestions).toEqual([1]);
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    openMenu();
+    act(() => {
+      item("Link to diagram…").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(links).toEqual([1]);
     expect(host?.querySelector('[role="menu"]')).toBeNull();
     openMenu();
     act(() => {
@@ -148,7 +160,7 @@ describe("Diagram tools menu", () => {
     act(() => {
       host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
-    expect(document.activeElement).toBe(item("Suggest groups"));
+    expect(document.activeElement).toBe(item("Link to diagram…"));
     act(() => {
       host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
@@ -160,6 +172,7 @@ describe("Diagram tools menu", () => {
     renderTools({ source: "sequenceDiagram\n  Alice->>Bob: Hi\n" });
     openMenu();
     expect(host?.textContent).toContain("Suggest groups");
+    expect(host?.textContent).toContain("Link to diagram…");
     expect(host?.textContent).not.toContain("Layers");
     expect(host?.textContent).not.toContain("Trace path");
   });

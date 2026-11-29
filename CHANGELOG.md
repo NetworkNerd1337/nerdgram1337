@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Added:** **Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and updates the times already on screen (#394).
+- **Added:** **Link to diagram…** writes a Mermaid click as a path relative to the current diagram. A linked node shows a link mark, and clicking it opens that diagram in this window with a back trail. A link that leaves the library shows a quieter mark and a short note (#396).
 - **Fixed:** Lock times and large-diagram counts use the browser's locale and time zone. The server sends the lock time as an ISO timestamp and no longer formats a clock (#394).
 
 ## 2.5.7 "Theodolite" - 2026-11-29

@@ -193,7 +193,9 @@ export async function exportDiagram(
   options: ExportOptions = {},
 ): Promise<DiagramExportResult> {
   const safe = (baseName || "diagram").replace(/[^\w.-]+/g, "_");
-  const liveText = svgToString(svg);
+  const live = svg.cloneNode(true) as SVGSVGElement;
+  live.querySelectorAll(".nerdgram-link-badge").forEach((node) => node.remove());
+  const liveText = svgToString(live);
   const fill = exportBackgroundColor({
     transparent: format === "png" && options.transparent === true,
     fromSvg: backgroundFromSvg(liveText),
@@ -234,7 +236,7 @@ export async function exportDiagram(
   }
 
   if (format === "svg") {
-    const painted = paintBackground(vector ?? svg, fill);
+    const painted = paintBackground(vector ?? live, fill);
     triggerDownload(
       new Blob([svgToString(painted)], { type: "image/svg+xml;charset=utf-8" }),
       `${safe}.svg`,
@@ -243,7 +245,7 @@ export async function exportDiagram(
   }
 
   if (format === "pdf") {
-    const painted = paintBackground(vector ?? svg, fill);
+    const painted = paintBackground(vector ?? live, fill);
     if (vector) {
       try {
         const blob = await svgToPdfBlob(painted);
@@ -255,14 +257,14 @@ export async function exportDiagram(
         // The vector PDF could not be built. Fall through to the scaled canvas.
       }
     }
-    const drawn = await svgToCanvas(paintBackground(svg, fill), fill);
+    const drawn = await svgToCanvas(paintBackground(live, fill), fill);
     await yieldToInput();
     if (options.isCancelled?.()) return { note: null };
     triggerDownload(await canvasToPdfBlob(drawn.canvas, drawn.scale), `${safe}.pdf`);
     return { note: drawn.note };
   }
 
-  const drawn = await svgToCanvas(paintBackground(svg, fill), fill);
+  const drawn = await svgToCanvas(paintBackground(live, fill), fill);
   const mime = format === "jpg" ? "image/jpeg" : "image/png";
   const blob = await new Promise<Blob>((resolve, reject) => {
     drawn.canvas.toBlob(

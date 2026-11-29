@@ -75,7 +75,7 @@ One feature is planned. It is not a commitment, and it can move or shrink.
 
 ### Linked diagrams
 
-A person can link several diagrams so a large topology can be split across them and followed from one to the next. A device with many CDP neighbors is easier to work with when those neighbors are spread across several linked diagrams instead of drawn in one. How a link is written, and how you move from one diagram to another, are not decided.
+A person can link several diagrams so a large topology can be split across them and followed from one to the next. A device with many CDP neighbors is easier to work with when those neighbors are spread across several linked diagrams instead of drawn in one. Links stay inside one library, so the folder stays portable when it is shared on one process or across installs, and a click cannot leave that folder. How a link is written, and how you move from one diagram to another, are not decided.
 
 ## Later milestones
 

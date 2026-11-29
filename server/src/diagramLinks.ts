@@ -88,7 +88,45 @@ export type ClickAction =
   | { type: "broken"; message: string }
   | { type: "ignore" };
 
-const BLOCKED_LINK = "This link was blocked. Only a diagram in this workspace or an http(s) address can be opened.";
+const OUTSIDE_LIBRARY =
+  "This link points outside this library, so NerdGram won't open it. Links work between diagrams in the same library.";
+
+export function outsideLibraryMessage(): string {
+  return OUTSIDE_LIBRARY;
+}
+
+export function opensInLibraryLabel(target: string, sourcePath = ""): string {
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  const path = resolved.ok ? resolved.path : target.trim();
+  const name = path.split("/").filter(Boolean).pop()?.replace(/\.mmd$/i, "") || path;
+  return `Opens ${name} (in this library)`;
+}
+
+export function missingLibraryMessage(target: string, sourcePath = ""): string {
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  const path = resolved.ok ? resolved.path : target.trim();
+  const file = path.split("/").filter(Boolean).pop() || path;
+  return `${file} isn't in this library.`;
+}
+
+export type LibraryLinkMark = { kind: "open"; label: string } | { kind: "unavailable"; label: string };
+
+/** How a click should look. `null` means the line is not a link NerdGram follows. */
+export function libraryLinkMark(
+  target: string,
+  sourcePath: string,
+  knownPaths: readonly string[] | null,
+): LibraryLinkMark | null {
+  const kind = clickTargetKind(target);
+  if (kind === "none") return null;
+  if (kind === "unsafe" || kind === "external") return { kind: "unavailable", label: OUTSIDE_LIBRARY };
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  if (!resolved.ok) return { kind: "unavailable", label: OUTSIDE_LIBRARY };
+  if (knownPaths && !knownPaths.some((path) => normalizeWorkspacePath(path) === resolved.path)) {
+    return { kind: "unavailable", label: missingLibraryMessage(target, sourcePath) };
+  }
+  return { kind: "open", label: opensInLibraryLabel(target, sourcePath) };
+}
 
 /**
  * Decide what a click should do. A missing diagram or an unsafe URL stays on
@@ -101,26 +139,12 @@ export function actionForClickTarget(
   knownPaths: readonly string[] | null,
 ): ClickAction {
   const kind = clickTargetKind(target);
-  if (kind === "unsafe") return { type: "broken", message: BLOCKED_LINK };
-  if (kind === "external") {
-    const url = safeHttpUrl(target);
-    if (!url) return { type: "broken", message: BLOCKED_LINK };
-    return { type: "external", url };
-  }
+  if (kind === "unsafe" || kind === "external") return { type: "broken", message: OUTSIDE_LIBRARY };
   if (kind !== "diagram") return { type: "ignore" };
   const resolved = resolveDiagramTarget(target, sourcePath);
-  if (!resolved.ok) {
-    const message =
-      resolved.reason === "escape"
-        ? `“${target.trim()}” points outside the workspace. This diagram stayed open.`
-        : `“${target.trim()}” is not a diagram in this workspace. This diagram stayed open.`;
-    return { type: "broken", message };
-  }
+  if (!resolved.ok) return { type: "broken", message: OUTSIDE_LIBRARY };
   if (knownPaths && !knownPaths.some((path) => normalizeWorkspacePath(path) === resolved.path)) {
-    return {
-      type: "broken",
-      message: `No diagram at ${resolved.path}. This diagram stayed open.`,
-    };
+    return { type: "broken", message: missingLibraryMessage(target, sourcePath) };
   }
   return { type: "navigate", path: resolved.path };
 }
@@ -146,6 +170,12 @@ function parentPath(filePath: string): string {
   return parts.join("/");
 }
 
+/** A filesystem absolute path, not a path counted from the library root. */
+function isFilesystemAbsolute(value: string): boolean {
+  const normalized = value.trim().replace(/\\/g, "/");
+  return normalized.startsWith("/") || /^[A-Za-z]:\//.test(normalized);
+}
+
 /**
  * Resolve a click target against the diagram that contains it.
  * `nerdgram:` and `diagram:` are workspace-absolute. Anything else is
@@ -157,6 +187,7 @@ export function resolveDiagramTarget(raw: string, sourcePath = ""): ResolvedDiag
   if (!isDiagramLink(trimmed)) return { ok: false, reason: "not-diagram" };
   let target = trimmed.replace(/\\/g, "/");
   const scheme = DIAGRAM_SCHEME.exec(target);
+  if (!scheme && isFilesystemAbsolute(target)) return { ok: false, reason: "invalid" };
   if (scheme) target = target.slice(scheme[0].length);
   const cut = target.search(/[?#]/);
   if (cut >= 0) target = target.slice(0, cut);
@@ -478,18 +509,34 @@ export function planLinkRewrites(
 
 const NODE_ID = /^[A-Za-z_][\w-]*$/;
 
-/** Mermaid line inserted by "Link node to diagram...". */
-export function diagramLinkLine(nodeId: string, diagramPath: string, title?: string): string {
+/**
+ * Mermaid line inserted by Link to diagram.
+ * The path is relative to `sourcePath`, inside the library. An older
+ * `nerdgram:` line is left as it was until this node is linked again.
+ */
+export function diagramLinkLine(nodeId: string, diagramPath: string, title?: string, sourcePath = ""): string {
   if (!NODE_ID.test(nodeId)) throw new Error("Node id must start with a letter or underscore.");
-  const path = normalizeWorkspacePath(diagramPath);
-  if (!path.toLowerCase().endsWith(".mmd")) throw new Error("Choose a .mmd diagram.");
+  const libraryPath = normalizeWorkspacePath(diagramPath);
+  if (!libraryPath.toLowerCase().endsWith(".mmd")) throw new Error("Choose a .mmd diagram.");
+  const from = sourcePath.trim() || "diagram.mmd";
+  const relative = relativeDiagramPath(from, libraryPath);
+  const resolved = resolveDiagramTarget(relative, from);
+  if (!relative || isFilesystemAbsolute(relative) || !resolved.ok || resolved.path !== libraryPath) {
+    throw new Error("Choose a diagram in this library.");
+  }
   const tip = title?.trim() ? ` "${title.trim().replace(/"/g, "")}"` : "";
-  return `click ${nodeId} "nerdgram:${path}"${tip}`;
+  return `click ${nodeId} "${relative}"${tip}`;
 }
 
 /** Replace an existing `click` for the same node, or append one. */
-export function insertDiagramLink(source: string, nodeId: string, diagramPath: string, title?: string): string {
-  const statement = diagramLinkLine(nodeId, diagramPath, title);
+export function insertDiagramLink(
+  source: string,
+  nodeId: string,
+  diagramPath: string,
+  title?: string,
+  sourcePath = "",
+): string {
+  const statement = diagramLinkLine(nodeId, diagramPath, title, sourcePath);
   const pattern = new RegExp(`^(\\s*)click\\s+${nodeId}\\b`, "i");
   const lines = source.split("\n");
   let replaced = false;

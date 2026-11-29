@@ -20,6 +20,7 @@ If the API port is taken, the server exits and prints the listen error.
 - [A render returns 503](#a-render-returns-503)
 - [About shows no version](#about-shows-no-version)
 - [The data folder is synced, read-only, or not writable](#the-data-folder-is-synced-read-only-or-not-writable)
+- [A diagram link does not open](#a-diagram-link-does-not-open)
 
 ## Port already in use
 
@@ -164,6 +165,12 @@ exFAT and FAT are not supported for shared locking. Use ext4, NTFS, or APFS behi
 One of NerdGram's own settings or history files with a newer `schemaVersion` is left as it is. Upgrade to the NerdGram that wrote it, or restore an older copy from `.meta/quarantine` or `.meta/backups`. The file is not replaced on disk.
 
 `Welcome.mmd` and `Welcome 2.mmd`, or `a.mmd` and `A.mmd`, are listed in the data-folder dialog. Compare shows both texts. Keep both leaves both files. NerdGram does not delete either one.
+
+## A diagram link does not open
+
+**Link to diagram…** writes `click <nodeId> "<path>.mmd"`, relative to the diagram that contains the line. Clicking the node opens that diagram in this window. The trail above the preview is the diagrams you followed, with **Back**.
+
+If the click stays on the current diagram, a short note under the preview says why. It is not an error banner. An absolute path, a `..` that leaves the library, and `javascript:`, `data:`, `file:`, or a web address stay on this diagram. A file that is not in the library is named in that note. An older `nerdgram:` path is still counted from the library root. Links stay inside one library so the folder can move or be shared, and so a click cannot open a path outside it. See [Linked diagrams](features.md#linked-diagrams).
 
 ## See also
 
