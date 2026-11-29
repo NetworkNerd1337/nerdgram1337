@@ -2132,6 +2132,10 @@ body.is-col-resizing * {
   min-width: 2.4rem;
 }
 
+.preview-present {
+  position: relative;
+}
+
 .preview-present-icon {
   display: none;
   width: 0.85rem;
@@ -2152,6 +2156,7 @@ body.is-col-resizing * {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+  pointer-events: none;
 }
 
 .preview-toolbar select {
