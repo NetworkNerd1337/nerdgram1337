@@ -328,7 +328,7 @@ export const api = {
     updateLinks = false,
     lock?: { lockToken?: string | null; sessionId?: string | null },
   ) =>
-    request<{ path: string; updated?: string[]; dataFiles?: { from: string; to: string }[] }>("/api/rename", {
+    request<{ path: string; updated?: string[]; skippedLocked?: string[]; dataFiles?: { from: string; to: string }[] }>("/api/rename", {
       method: "PATCH",
       body: JSON.stringify({
         from,
@@ -339,7 +339,7 @@ export const api = {
       }),
     }),
   move: (from: string, toFolder: string, updateLinks = false) =>
-    request<{ path: string; updated?: string[]; dataFiles?: { from: string; to: string }[] }>("/api/move", {
+    request<{ path: string; updated?: string[]; skippedLocked?: string[]; dataFiles?: { from: string; to: string }[] }>("/api/move", {
       method: "POST",
       body: JSON.stringify({ from, toFolder, updateLinks }),
     }),

@@ -626,9 +626,9 @@ function brokenClicks(clicks: readonly (Span & { target: string })[], paths: rea
     if (diagramTargetExists(click.target, paths, sourcePath)) continue;
     const resolved = resolveDiagramTarget(click.target, sourcePath);
     const message =
-      resolved.ok === false && resolved.reason === "escape"
-        ? `The click link "${click.target}" leaves the workspace and does not match a diagram.`
-        : `The click link "${click.target}" does not match a diagram in this workspace.`;
+      resolved.ok === false
+        ? "This link points outside this library, so NerdGram won't open it. Links work between diagrams in the same library."
+        : `${resolved.path.split("/").pop() || click.target} isn't in this library. Use Link to diagram… to pick a diagram in this library, or Repair links if the file was renamed.`;
     const fixes: LintFix[] = [];
     if (resolved.ok) {
       fixes.push({ id: "repair-links", title: "Repair links", edits: [] });

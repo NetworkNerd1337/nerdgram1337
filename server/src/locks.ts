@@ -483,6 +483,20 @@ function heldBy(lock: LockFile, holder: LockHolder | null | undefined, identity:
   );
 }
 
+export async function isPathLocked(
+  relativePath: string,
+  isDir: boolean,
+  holder?: LockHolder | null,
+): Promise<boolean> {
+  try {
+    await assertUnlocked(relativePath, isDir, holder);
+    return false;
+  } catch (err) {
+    if (err && typeof err === "object" && (err as { code?: string }).code === "locked") return true;
+    throw err;
+  }
+}
+
 export async function assertUnlocked(
   relativePath: string,
   isDir: boolean,

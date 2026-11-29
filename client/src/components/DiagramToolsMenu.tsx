@@ -15,6 +15,7 @@ export function DiagramToolsMenu({
   onSource,
   onSuggest,
   onLink,
+  onLinks,
 }: {
   source: string;
   path: string;
@@ -25,6 +26,7 @@ export function DiagramToolsMenu({
   onSource: (source: string) => void;
   onSuggest: () => void;
   onLink: () => void;
+  onLinks: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
@@ -134,6 +136,20 @@ export function DiagramToolsMenu({
             }}
           >
             Link to diagram…
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="editor-more-item"
+            data-testid="diagram-links"
+            disabled={!loaded}
+            onClick={() => {
+              if (!loaded) return;
+              close(false);
+              onLinks();
+            }}
+          >
+            Links
           </button>
           <button
             type="button"

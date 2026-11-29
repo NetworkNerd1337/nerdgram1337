@@ -41,7 +41,7 @@ import {
 import { rewriteFavoritePaths } from "./favorites.js";
 import { diagramHasLayers, diagramMetaFrom, type DiagramMeta } from "./frontMatter.js";
 import { readRevision, relocateHistory, snapshotPrevious } from "./history.js";
-import { assertUnlocked, assertWriteAllowed, relocateLocks } from "./locks.js";
+import { assertUnlocked, assertWriteAllowed, isPathLocked, relocateLocks } from "./locks.js";
 import {
   ensureDataRoot,
   META_DIR_NAME,
@@ -514,11 +514,11 @@ export async function renameItem(
   fromPath: string,
   toPath: string,
   options: RenameOptions = {},
-): Promise<{ path: string; updated: string[]; dataFiles: DataFileMove[] }> {
+): Promise<{ path: string; updated: string[]; skippedLocked: string[]; dataFiles: DataFileMove[] }> {
   const fromAbs = resolveSafePath(fromPath);
   const toAbs = resolveSafePath(toPath);
   if (path.resolve(fromAbs) === path.resolve(toAbs)) {
-    return { path: toRelativePath(fromAbs), updated: [], dataFiles: [] };
+    return { path: toRelativePath(fromAbs), updated: [], skippedLocked: [], dataFiles: [] };
   }
 
   let fromStat: Awaited<ReturnType<typeof fs.stat>>;
@@ -558,19 +558,16 @@ export async function renameItem(
       files: rewrites.map((item) => item.path),
     });
   }
+  const skippedLocked: string[] = [];
+  const liveRewrites = [];
   for (const rewrite of rewrites) {
     const inside =
       rewrite.path === fromRel || (fromStat.isDirectory() && rewrite.path.startsWith(`${fromRel}/`));
-    if (!inside) await assertUnlocked(rewrite.path, false);
-  }
-  if (fromStat.isDirectory()) {
-    for (const file of sources) {
-      const inside = file.path === fromRel || file.path.startsWith(`${fromRel}/`);
-      if (inside) continue;
-      if (rewriteSourcePrefix(file.content, fromRel, toRel) !== file.content) {
-        await assertUnlocked(file.path, false);
-      }
+    if (!inside && (await isPathLocked(rewrite.path, false))) {
+      skippedLocked.push(rewrite.path);
+      continue;
     }
+    liveRewrites.push(rewrite);
   }
 
   const holder =
@@ -589,15 +586,16 @@ export async function renameItem(
   await search.moveSearchEntries(fromRel, toRel, fromStat.isDirectory());
   const companions = await relocateCompanions(sources, fromRel, toRel, fromStat.isDirectory());
   const pending = new Map<string, string>();
-  for (const rewrite of rewrites) pending.set(rewrite.nextPath, rewrite.content);
+  for (const rewrite of liveRewrites) pending.set(rewrite.nextPath, rewrite.content);
   for (const update of companions.updates) {
+    if (skippedLocked.includes(update.path)) continue;
     const base = pending.get(update.path) ?? update.original;
     pending.set(update.path, update.apply(base));
   }
   noteSync({ kind: "structural", summary: `Rename ${fromRel} to ${toRel}` });
   invalidateDiagramLint(lintPathsAfterRename(sources, fromRel, toRel, fromStat.isDirectory()));
   const updated: string[] = [];
-  for (const rewrite of rewrites) {
+  for (const rewrite of liveRewrites) {
     const content = pending.get(rewrite.nextPath) ?? rewrite.content;
     await writeFile(rewrite.nextPath, content, { force: true });
     updated.push(rewrite.nextPath);
@@ -606,14 +604,14 @@ export async function renameItem(
   for (const [dest, content] of pending) {
     await writeFile(dest, content, { force: true });
   }
-  return { path: toRel, updated, dataFiles: companions.dataFiles };
+  return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 
 export async function moveItem(
   fromPath: string,
   toFolder: string,
   options: RenameOptions = {},
-): Promise<{ path: string; updated: string[]; dataFiles: DataFileMove[] }> {
+): Promise<{ path: string; updated: string[]; skippedLocked: string[]; dataFiles: DataFileMove[] }> {
   const from = normalizeRelative(fromPath);
   const name = path.posix.basename(from);
   const folder = normalizeRelative(toFolder);

@@ -230,7 +230,8 @@ describe("click links to diagrams", () => {
     const hits = byRule(source, "broken-click", { diagramPaths: ["Welcome.mmd", "Examples/Sequence.mmd"] });
     expect(hits).toHaveLength(1);
     expect(hits[0]?.subject).toBe("Missing.mmd");
-    expect(hits[0]?.message).toMatch(/does not match/);
+    expect(hits[0]?.message).toMatch(/isn't in this library/);
+    expect(hits[0]?.message).toMatch(/Link to diagram/);
     expect(hits[0]?.fixes.map((fix) => fix.id)).toEqual(["repair-links"]);
   });
 
@@ -250,10 +251,11 @@ describe("click links to diagrams", () => {
     const missing = 'flowchart LR\n  A[Atlanta]\n  click A "Missing.mmd"\n';
     const hits = byRule(missing, "broken-click", { diagramPaths: paths, sourcePath });
     expect(hits).toHaveLength(1);
-    expect(hits[0]?.message).toMatch(/does not match/);
+    expect(hits[0]?.message).toMatch(/isn't in this library/);
+    expect(hits[0]?.message).toMatch(/Link to diagram/);
     const escape = 'flowchart LR\n  A[Atlanta]\n  click A "../../secret.mmd"\n';
     const escaped = byRule(escape, "broken-click", { diagramPaths: paths, sourcePath })[0];
-    expect(escaped?.message).toMatch(/leaves the workspace/);
+    expect(escaped?.message).toMatch(/outside this library/);
     expect(escaped?.fixes).toEqual([]);
   });
 });

@@ -834,9 +834,12 @@ async function renameCommand(parsed: Parsed, io: Io): Promise<void> {
     to,
     updateLinks: parsed.flags.get("no-update-links") !== true,
   });
-  const body = result.json as { path?: string; dataFiles?: { to: string }[] };
+  const body = result.json as { path?: string; dataFiles?: { to: string }[]; skippedLocked?: string[] };
   const moved = (body.dataFiles ?? []).map((item) => item.to).join(", ");
-  writeOut(io, isJson(parsed.flags), body, moved ? `Renamed ${body.path}. Data file ${moved}.` : `Renamed ${body.path}`);
+  const skipped = (body.skippedLocked ?? []).join(", ");
+  let line = moved ? `Renamed ${body.path}. Data file ${moved}.` : `Renamed ${body.path}`;
+  if (skipped) line += ` Left links unchanged in ${skipped} because that diagram is open in an editor.`;
+  writeOut(io, isJson(parsed.flags), body, line);
 }
 
 async function moveCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -848,9 +851,12 @@ async function moveCommand(parsed: Parsed, io: Io): Promise<void> {
     toFolder: parsed.positionals[1] ?? "",
     updateLinks: parsed.flags.get("no-update-links") !== true,
   });
-  const body = result.json as { path?: string; dataFiles?: { to: string }[] };
+  const body = result.json as { path?: string; dataFiles?: { to: string }[]; skippedLocked?: string[] };
   const moved = (body.dataFiles ?? []).map((item) => item.to).join(", ");
-  writeOut(io, isJson(parsed.flags), body, moved ? `Moved to ${body.path}. Data file ${moved}.` : `Moved to ${body.path}`);
+  const skipped = (body.skippedLocked ?? []).join(", ");
+  let line = moved ? `Moved to ${body.path}. Data file ${moved}.` : `Moved to ${body.path}`;
+  if (skipped) line += ` Left links unchanged in ${skipped} because that diagram is open in an editor.`;
+  writeOut(io, isJson(parsed.flags), body, line);
 }
 
 async function duplicateCommand(parsed: Parsed, io: Io): Promise<void> {

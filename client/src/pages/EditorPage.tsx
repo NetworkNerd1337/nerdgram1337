@@ -12,7 +12,9 @@ import { DiagramInfoPanel, type DiagramLinkRow } from "../components/DiagramInfo
 import { ExportWarnings } from "../components/ExportWarnings";
 import { ExportFormatMenu } from "../components/LabExportGroup";
 import { DrillTrail } from "../components/DrillTrail";
+import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
+import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { RefreshDiffDialog, type RefreshDiff } from "../components/RefreshDiffDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { HistoryDialog } from "../components/HistoryDialog";
@@ -308,6 +310,8 @@ export function EditorPage() {
     rowErrors: { row?: number; path?: string; message: string }[];
   } | null>(null);
   const [linkNodeOpen, setLinkNodeOpen] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
+  const [linkUpdate, setLinkUpdate] = useState<{ from: string; to: string; files: string[] } | null>(null);
   const [linkedFrom, setLinkedFrom] = useState<{ path: string; target: string; line: number }[]>([]);
   const [presentPath, setPresentPath] = useState(filePath);
   if (presentPath !== filePath) {
@@ -1012,6 +1016,10 @@ export function EditorPage() {
       writeRecent(store, rewriteRecent(readRecent(store), filePath, result.path, false));
       navigate(`/edit/${result.path}`, { replace: true });
     } catch (err) {
+      if (err instanceof ApiError && err.code === "links") {
+        setLinkUpdate({ from: filePath, to, files: err.files ?? [] });
+        return;
+      }
       setLoadError(err instanceof Error ? err.message : "Could not rename the file");
     }
   };
@@ -1159,6 +1167,8 @@ export function EditorPage() {
     path: link.path,
     label: link.path ? displayName(link.path) : link.target,
     broken: link.broken,
+    target: link.target,
+    line: link.line,
   }));
   const linkedFromRows: DiagramLinkRow[] = linkedFrom.map((link) => ({
     path: link.path,
@@ -1672,6 +1682,7 @@ export function EditorPage() {
                 svgMark={svgHtml ?? ""}
                 onSuggest={() => setGroupsOpen(true)}
                 onLink={() => setLinkNodeOpen(true)}
+                onLinks={() => setLinksOpen(true)}
                 onSource={setCode}
               />
             </div>
@@ -1786,6 +1797,45 @@ export function EditorPage() {
           onAccept={(next) => {
             setCode(next);
             setGroupsOpen(false);
+          }}
+        />
+      ) : null}
+      {linksOpen ? (
+        <LinksPanel
+          currentPath={filePath}
+          knownPaths={diagramPaths ?? null}
+          linksTo={linksToRows}
+          linkedFrom={linkedFromRows}
+          onOpenDiagram={(path) => openDiagram(path)}
+          onClose={() => setLinksOpen(false)}
+        />
+      ) : null}
+      {linkUpdate ? (
+        <AffectedLinksDialog
+          title="Update diagram links?"
+          intro="These diagrams in this library have click links that point here. Renaming updates those links. A diagram that is open in an editor is left unchanged and named afterward."
+          files={linkUpdate.files}
+          confirmLabel="Rename and update links"
+          onClose={() => setLinkUpdate(null)}
+          onConfirm={() => {
+            const pending = linkUpdate;
+            setLinkUpdate(null);
+            void (async () => {
+              const token = lockTokenRef.current;
+              const sessionId = editorSessionId();
+              const result = await api.rename(pending.from, pending.to, true, { lockToken: token, sessionId });
+              renameCarry.current = { path: result.path, code: latestCodeRef.current };
+              handoffStoredLock(pending.from, result.path, token, sessionId);
+              const store = localStorage;
+              writeRecent(store, rewriteRecent(readRecent(store), pending.from, result.path, false));
+              const skipped = result.skippedLocked?.length
+                ? ` Left links unchanged in ${result.skippedLocked.join(", ")} because that diagram is open in an editor.`
+                : "";
+              if (skipped) setLinkMessage({ path: result.path, text: skipped.trim() });
+              navigate(`/edit/${result.path}`, { replace: true });
+            })().catch((err: unknown) => {
+              setLoadError(err instanceof Error ? err.message : "Could not rename the file");
+            });
           }}
         />
       ) : null}

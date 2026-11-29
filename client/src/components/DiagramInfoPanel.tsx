@@ -38,6 +38,8 @@ export type DiagramLinkRow = {
   path: string | null;
   label: string;
   broken?: boolean;
+  target?: string;
+  line?: number;
 };
 
 type DiagramInfoPanelProps = {
