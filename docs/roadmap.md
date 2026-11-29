@@ -11,6 +11,7 @@ Planned work from 2.5.5 through 3.0.0. 2.5.0 Crossstaff is released. This is a p
 - [Milestones](#milestones)
 - [2.5.0 Crossstaff](#250-crossstaff)
 - [2.5.5 Theodolite](#255-theodolite)
+- [2.6.0 Astrolabe](#260-astrolabe)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
@@ -34,7 +35,7 @@ The code names below are the names planned for those milestones. A name goes int
 | --- | --- | --- |
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Better sharing. Multi-language support. |
-| 2.6.0 | Astrolabe | Features to be determined. |
+| 2.6.0 | Astrolabe | Linked diagrams. |
 | 2.6.5 | Quadrant | Features to be determined. |
 | 2.7.0 | Octant | Features to be determined. |
 | 2.7.5 | Chronometer | Features to be determined. |
@@ -71,9 +72,17 @@ A read-only static HTML export, or a single-file viewer, that you can send to so
 - **Identifiers stay as written.** Hostnames, IP addresses, interface names, and VLAN IDs are never translated automatically.
 - **Machine translation is opt-in.** It goes through the person's own tools, for example the existing MCP server with their own AI. NerdGram stays local-first and does not store those credentials.
 
+## 2.6.0 Astrolabe
+
+One feature is planned. It is not a commitment, and it can move or shrink.
+
+### Linked diagrams
+
+A person can link several diagrams so a large topology can be split across them and followed from one to the next. A device with many CDP neighbors is easier to work with when those neighbors are spread across several linked diagrams instead of drawn in one. How a link is written, and how you move from one diagram to another, are not decided.
+
 ## Later milestones
 
-2.6.0 Astrolabe, 2.6.5 Quadrant, 2.7.0 Octant, 2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
+2.6.5 Quadrant, 2.7.0 Octant, 2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
 
 ## Future ideas (not committed)
 
