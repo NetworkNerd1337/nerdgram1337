@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work from 2.5.5 through 3.0.0. 2.5.0 Crossstaff is released. This is a plan, not a commitment. Scope and order can change.
+Planned work from 2.6.0 through 3.0.0. 2.5.5 Theodolite is released. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -17,7 +17,7 @@ Planned work from 2.5.5 through 3.0.0. 2.5.0 Crossstaff is released. This is a p
 
 ## Where we are
 
-The current release is 2.5.1, code name Crossstaff. It is published to npm, Docker and GHCR, and the GitHub Release. 2.5.0 is the previous release. It was deprecated on 2026-11-28, and its npm version and GHCR tag stay through 2026-12-28. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.5.5 Theodolite.
+The current release is 2.5.5, code name Theodolite. It is published to npm, Docker and GHCR, and the GitHub Release. 2.5.1 is the previous release. It was deprecated on 2026-11-29, and its npm version and GHCR tag stay through 2026-12-29. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.6.0 Astrolabe.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -27,14 +27,14 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff is in the map. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff and 2.5.5 Theodolite are in the map. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
 | Version | Code name | Planned features |
 | --- | --- | --- |
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
-| 2.5.5 | Theodolite | Better sharing. Automatic clustering. |
+| 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Linked diagrams. |
 | 2.6.5 | Quadrant | Features to be determined. |
 | 2.7.0 | Octant | Features to be determined. |
@@ -59,15 +59,15 @@ The editor can trace a path between two nodes (#358/#361). Path tracing stays in
 
 ## 2.5.5 Theodolite
 
-Two features are planned. Neither is a commitment, and either can move or shrink.
+Released as v2.5.5.
 
 ### Better sharing
 
-A read-only static HTML export, or a single-file viewer, that you can send to someone who does not have NerdGram installed.
+A diagram can be shared as one HTML file. The editor export menu, the dashboard Share button, and `nerdgram render -o file.html` write it. The file is read-only, works offline, and includes pan and zoom. The picture is an inline SVG. MCP stays on SVG and PNG (#377/#379).
 
-### Automatic clustering (grouping)
+### Automatic clustering
 
-People already group nodes with Mermaid subgraphs. A subgraph can be written by hand, and subgraphs can be nested. Generate from data turns a group column into subgraphs. A CDP import can group by platform or by capability. Visio groups and Lucid containers come in as subgraphs. What is missing is NerdGram suggesting or creating those groups itself. An opt-in step would propose groups, for example by site, by tier (core, distribution, access), by zone or VLAN, or by a naming pattern. The person reviews the proposal, and what is accepted is written as ordinary subgraphs. Which signals to use, whether the step is a preview or a suggestion rather than an automatic rewrite, and how it relates to a group column that is already in the data, are not decided.
+Suggest groups is a preview. Nothing is written until the person accepts. Accepted groups are ordinary Mermaid subgraphs. A node that is already in a subgraph stays there. `nerdgram cluster` prints the same preview (#378/#379).
 
 ## 2.6.0 Astrolabe
 

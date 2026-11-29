@@ -14,6 +14,6 @@ services:
     build:
       context: .
       args:
-        NERDGRAM_VERSION: "2.5.1"
-        NERDGRAM_CODENAME: "Crossstaff"
+        NERDGRAM_VERSION: "2.5.5"
+        NERDGRAM_CODENAME: "Theodolite"
         NERDGRAM_COMMIT: ${NERDGRAM_COMMIT:-}

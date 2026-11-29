@@ -56,7 +56,8 @@ function milestonesForMajor(major: number, map: CodenameMap): Milestone[] {
  * A code name starts at its `major.minor` key and covers later minors of the
  * same major until the next key. The last key of a major covers only its own
  * minor. 1.5.y stays Compass. 1.9.y and 2.0.y stay unnamed. 2.1.0 through
- * 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.y is Crossstaff.
+ * 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through
+ * 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite.
  */
 export function codenameForVersion(version: string, map: CodenameMap = readCodenames()): string | null {
   const parsed = parseSemver(version);
@@ -99,7 +100,7 @@ export function releaseCodename(
   return codenameFromReleaseTitle(version, title);
 }
 
-/** `v2.5.1 Crossstaff`, or `v2.5.1` when this version has no code name. */
+/** `v2.5.5 Theodolite`, or `v2.5.5` when this version has no code name. */
 export function formatVersionLabel(version: string, codename: string | null | undefined): string {
   const trimmed = version.trim();
   const base = trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
