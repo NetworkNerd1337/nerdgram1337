@@ -966,7 +966,9 @@ a {
   animation: rise-in 420ms ease both;
 }
 
-.card.is-layered {
+/* The accent is only the card's own border. A warning or error border
+   already on the card stays as it is. The two are not mixed. */
+.card.is-layered:not(.is-health-error):not(.is-health-warning) {
   border-color: var(--accent);
 }
 

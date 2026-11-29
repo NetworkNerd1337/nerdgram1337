@@ -1,6 +1,9 @@
 /**
  * @vitest-environment happy-dom
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -90,6 +93,46 @@ describe("layered dashboard badge and filter", () => {
     expect(tags.every((tag) => tag.getAttribute("title") === "Layered views are on")).toBe(true);
     expect(host?.querySelector(".card.is-layered")).toBeTruthy();
     expect(host?.querySelectorAll(".card.is-layered")).toHaveLength(1);
+  });
+
+  it("keeps the warning or error border and still shows the Layered tag", () => {
+    const actions = {
+      meta: meta(true),
+      onTag: noop,
+      mtimeMs: 1,
+      favorited: false,
+      dragging: false,
+      onDragStart: noop,
+      onDragEnd: noop,
+      onDragOver: noop,
+      onDrop: noop,
+      onFavorite: noop,
+      onPresent: noop,
+      onRename: noop,
+      onMove: noop,
+      onDuplicate: noop,
+      onDelete: noop,
+    };
+    mount(
+      <>
+        <DiagramCard {...actions} path="Campus-error.mmd" problems={{ errors: 2, warnings: 0 }} />
+        <DiagramCard {...actions} path="Campus-warn.mmd" problems={{ errors: 0, warnings: 1 }} />
+        <DiagramCard {...actions} path="Campus-parse.mmd" problems={{ errors: 0, warnings: 0, parse: true }} />
+      </>,
+    );
+    const errorCard = host?.querySelector('[data-path="Campus-error.mmd"]');
+    const warnCard = host?.querySelector('[data-path="Campus-warn.mmd"]');
+    const parseCard = host?.querySelector('[data-path="Campus-parse.mmd"]');
+    expect(errorCard?.classList.contains("is-layered")).toBe(true);
+    expect(errorCard?.classList.contains("is-health-error")).toBe(true);
+    expect(errorCard?.classList.contains("is-health-warning")).toBe(false);
+    expect(warnCard?.classList.contains("is-layered")).toBe(true);
+    expect(warnCard?.classList.contains("is-health-warning")).toBe(true);
+    expect(warnCard?.classList.contains("is-health-error")).toBe(false);
+    expect(parseCard?.classList.contains("is-health-error")).toBe(true);
+    expect(host?.querySelectorAll(".layered-tag")).toHaveLength(3);
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
+    expect(css).toContain(".card.is-layered:not(.is-health-error):not(.is-health-warning)");
   });
 
   it("keeps the tag on a layered tree row and drops empty folders when filtered", () => {
