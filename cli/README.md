@@ -50,7 +50,7 @@ nerdgram sync connect --name nerdgram-diagrams
 nerdgram sync disconnect
 ```
 
-`nerdgram token` and `nerdgram sync` do not use `NERDGRAM_TOKEN`. `token create` prints the token once. `token list` prints the id, the scope, the state, the token prefix, and the name. `sync login` prints the GitHub device code and waits. `sync connect` creates the repository. `sync login` and `sync disconnect` have to reach this machine. In Docker, run those with `docker exec nerdgram1337`.
+`nerdgram token` and `nerdgram sync` do not use `NERDGRAM_TOKEN`. `token create` prints the token once. `token list` prints the id, the scope, the state, the token prefix, and the name. `sync login` prints the GitHub device code and waits. `sync connect` creates the repository. The default is private. `--public` makes the repository public. `--confirm-non-empty` is required when that repository already has commits. `sync login` and `sync disconnect` have to reach this machine. In Docker, run those with `docker exec nerdgram1337`.
 
 `render` of a local `.mmd` file does not need a server. `--server` sends it to the API instead. `lint` of a local file does not need a server either. `lint` exits `1` when a diagnostic is an error.
 

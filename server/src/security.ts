@@ -129,9 +129,30 @@ export function localCredentialMessage(req: Request, kind: "token" | "github"): 
 }
 
 /**
- * Attach this to a route. Express then runs it for every URL that route
- * matches, including a different case or a trailing slash.
+ * A non-local caller may create the first private repository, or reconnect
+ * the repository already configured, without changing its visibility. A
+ * different name or `private: false` stays on the machine that runs NerdGram.
+ * Call this inside the sync lock so a second concurrent first-repository
+ * connect sees the repository the first one saved.
  */
+export function remoteSyncConnectError(input: {
+  local: boolean;
+  configuredRepo: string | null | undefined;
+  requestedName: string;
+  requestedPrivate: boolean | undefined;
+}): string | null {
+  if (input.local) return null;
+  if (input.requestedPrivate === false) {
+    return "A browser on another machine can only use a private repository. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect --public, to choose a public repository.";
+  }
+  const current = input.configuredRepo?.trim() ?? "";
+  if (!current) return null;
+  if (input.requestedName.trim().toLowerCase() !== current.toLowerCase()) {
+    return `A browser on another machine can only reconnect ${current}. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect --name <repo>, to use a different repository.`;
+  }
+  return null;
+}
+
 export function requireLocalPeer(kind: "token" | "github"): (req: Request, res: Response, next: NextFunction) => void {
   return (req, res, next) => {
     if (isLoopbackPeerAddress(requestPeerAddress(req))) {

@@ -60,6 +60,12 @@ describe("automation token settings", () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         const method = init?.method ?? "GET";
         calls.push({ url: String(url), method, body: String(init?.body ?? "") });
+        if (String(url).includes("/api/version")) {
+          return new Response(JSON.stringify({ installKind: "git", isLocalPeer: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
         if (method === "GET") {
           return new Response(JSON.stringify({ tokens }), { status: 200, headers: { "Content-Type": "application/json" } });
         }

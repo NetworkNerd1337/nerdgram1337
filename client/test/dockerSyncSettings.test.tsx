@@ -13,6 +13,7 @@ import type { SyncStatus } from "../src/types";
 
 const sync = {
   installKind: "docker" as "docker" | "git",
+  local: false,
   status: signedIn(),
 };
 
@@ -41,7 +42,7 @@ function signedIn(): SyncStatus {
 vi.mock("../src/api", () => ({
   ApiError: class ApiError extends Error {},
   api: {
-    version: vi.fn(async () => ({ installKind: sync.installKind })),
+    version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local })),
     syncStatus: vi.fn(async () => sync.status),
     tree: vi.fn(async () => ({ tree: [] })),
     bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
@@ -86,6 +87,7 @@ describe("Docker GitHub sync settings", () => {
     root = null;
     document.body.innerHTML = "";
     sync.installKind = "docker";
+    sync.local = false;
     sync.status = signedIn();
   });
 
@@ -121,6 +123,7 @@ describe("Docker GitHub sync settings", () => {
     expect(buttons()).not.toContain("Connect to GitHub");
     expect(note).toContain("nerdgram sync login --client-id <id>");
     expect(note).toContain("nerdgram sync connect --name <repo>");
+    expect(note).toContain("--confirm-non-empty");
     expect(note).toContain("nerdgram sync disconnect");
   });
 
@@ -140,6 +143,7 @@ describe("Docker GitHub sync settings", () => {
 
   it("shows Disconnect on a Node install", async () => {
     sync.installKind = "git";
+    sync.local = true;
     sync.status = {
       ...signedIn(),
       enabled: true,
@@ -147,6 +151,29 @@ describe("Docker GitHub sync settings", () => {
     };
     await render(<SettingsPage />);
     expect(document.querySelector("[data-testid='docker-sync-note']")).toBeNull();
+    expect(document.querySelector("[data-testid='remote-sync-note']")).toBeNull();
     expect(buttons()).toContain("Disconnect");
+  });
+
+  it("hides GitHub sign-in and Disconnect for a Node browser that is not local", async () => {
+    sync.installKind = "git";
+    sync.local = false;
+    sync.status = {
+      ...signedIn(),
+      repo: { owner: "octocat", name: "kept", private: true, htmlUrl: "https://github.com/octocat/kept" },
+    };
+    await render(<SettingsPage />);
+    const note = document.querySelector("[data-testid='remote-sync-note']")?.textContent ?? "";
+    expect(note).toContain("GitHub sign-in and tokens can only be changed on the NerdGram machine");
+    expect(note).not.toContain("docker exec");
+    expect(buttons()).not.toContain("Connect to GitHub");
+    expect(buttons()).not.toContain("Disconnect");
+    expect(buttons()).toContain("Create repository and sync");
+    const priv = document.querySelector("section.sync-card input[type='checkbox']") as HTMLInputElement | null;
+    expect(priv?.checked).toBe(true);
+    expect(priv?.disabled).toBe(true);
+    const name = document.querySelector("#github-repo-name") as HTMLInputElement | null;
+    expect(name?.disabled).toBe(true);
+    expect(name?.value).toBe("kept");
   });
 });

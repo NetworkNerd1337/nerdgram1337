@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { makeTempDataDir } from "./helpers.js";
+import { emptyConfig, saveConfig } from "../src/sync/configStore.js";
 
 function lanAddress(): string {
   for (const entries of Object.values(os.networkInterfaces())) {
@@ -157,5 +158,81 @@ describe("local credential routes", () => {
     );
     expect(created.status).toBe(201);
     expect(String(created.json.token)).toMatch(/^ng_/);
+  });
+
+  it("tells a non-local caller it is not local, and limits repository connect", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    const app = createApp({ mode: "production", port: 8787, bindHosts: ["0.0.0.0"] });
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => {
+      server.listen(0, "0.0.0.0", () => resolve());
+    });
+    const address = server.address() as AddressInfo;
+    const previous = cleanup;
+    cleanup = async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await previous();
+    };
+    const spoofedHost = "127.0.0.1:8787";
+    const peer = lanAddress();
+
+    const version = await raw(peer, address.port, "GET", "/api/version", spoofedHost);
+    expect(version.status).toBe(200);
+    expect(version.json.isLocalPeer).toBe(false);
+    expect(JSON.stringify(version.json)).not.toMatch(/ghp_|github_pat_|ng_/);
+
+    const localVersion = await raw("127.0.0.1", address.port, "GET", "/api/version", spoofedHost);
+    expect(localVersion.json.isLocalPeer).toBe(true);
+
+    const pub = await raw(peer, address.port, "POST", "/api/sync/connect", spoofedHost, JSON.stringify({ private: false }));
+    expect(pub.status).toBe(403);
+    expect(pub.json.code).toBe("local_only");
+    expect(String(pub.json.error)).toMatch(/private/);
+
+    for (const path of ["/API/SYNC/CONNECT", "/api/sync/connect/", "/api/Sync/connect"]) {
+      const variant = await raw(peer, address.port, "POST", path, spoofedHost, JSON.stringify({ private: false }));
+      expect(variant.status, path).toBe(403);
+      expect(variant.json.code, path).toBe("local_only");
+    }
+
+    const config = emptyConfig();
+    config.repo = "diagrams";
+    config.owner = "octocat";
+    await saveConfig(config);
+
+    const switched = await raw(
+      peer,
+      address.port,
+      "POST",
+      "/api/sync/connect",
+      spoofedHost,
+      JSON.stringify({ name: "other" }),
+    );
+    expect(switched.status).toBe(403);
+    expect(switched.json.code).toBe("local_only");
+    expect(String(switched.json.error)).toContain("diagrams");
+
+    const same = await raw(
+      peer,
+      address.port,
+      "POST",
+      "/API/SYNC/CONNECT/",
+      spoofedHost,
+      JSON.stringify({ name: "Diagrams" }),
+    );
+    expect(same.status).toBe(401);
+    expect(same.json.code).toBe("not_connected");
+
+    const localSwitch = await raw(
+      "127.0.0.1",
+      address.port,
+      "POST",
+      "/api/sync/connect",
+      spoofedHost,
+      JSON.stringify({ name: "other", private: false }),
+    );
+    expect(localSwitch.json.code).not.toBe("local_only");
+    expect(localSwitch.status).toBe(401);
   });
 });

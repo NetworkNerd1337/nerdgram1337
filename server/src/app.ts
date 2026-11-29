@@ -345,8 +345,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.get("/api/version", (_req, res) => {
-    res.json(getVersionInfo());
+  app.get("/api/version", (req, res) => {
+    res.json({
+      ...getVersionInfo(),
+      isLocalPeer: isLoopbackPeerAddress(requestPeerAddress(req)),
+    });
   });
 
   app.get("/api/updates", async (_req, res) => {
@@ -1367,6 +1370,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           name: typeof req.body?.name === "string" ? req.body.name : undefined,
           private: typeof req.body?.private === "boolean" ? req.body.private : undefined,
           confirmNonEmpty: req.body?.confirmNonEmpty === true,
+          local: isLoopbackPeerAddress(requestPeerAddress(req)),
         }),
       );
     } catch (err) {

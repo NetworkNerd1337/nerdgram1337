@@ -38,6 +38,7 @@ export function TokenSettings() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [docker, setDocker] = useState(false);
+  const [localPeer, setLocalPeer] = useState<boolean | null>(null);
 
   const refresh = async () => {
     const listed = await api.listTokens();
@@ -48,12 +49,13 @@ export function TokenSettings() {
     void (async () => {
       try {
         const version = await api.version();
-        if (version.installKind === "docker") {
-          setDocker(true);
-          return;
-        }
+        setDocker(version.installKind === "docker");
+        const local = version.isLocalPeer === true;
+        setLocalPeer(local);
+        if (!local) return;
         await refresh();
       } catch (err: unknown) {
+        setLocalPeer(false);
         setError(messageOf(err));
       }
     })();
@@ -94,26 +96,31 @@ export function TokenSettings() {
         Creating and revoking tokens stays on the machine that runs NerdGram. Another
         machine that can open this page cannot do it.
       </p>
-      {docker ? (
-        <div data-testid="docker-token-note">
-          <p>
-            This container cannot tell your browser from a browser on the LAN. Both arrive
-            from the Docker bridge, so Settings cannot create a token here. Run this inside
-            the container. The token is printed once, in that terminal.
-          </p>
-          <p>
-            <code>docker exec nerdgram1337 nerdgram token create --name ci --scope read-write</code>
-          </p>
-          <p>
-            <code>docker exec nerdgram1337 nerdgram token list</code>
-          </p>
-          <p>
-            <code>docker exec nerdgram1337 nerdgram token revoke &lt;id&gt;</code>
-          </p>
+      {localPeer === false ? (
+        <div data-testid={docker ? "docker-token-note" : "remote-token-note"}>
+          <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
+          {docker ? (
+            <>
+              <p>
+                This container cannot tell your browser from a browser on the LAN. Both arrive
+                from the Docker bridge, so Settings cannot create a token here. Run this inside
+                the container. The token is printed once, in that terminal.
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram token create --name ci --scope read-write</code>
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram token list</code>
+              </p>
+              <p>
+                <code>docker exec nerdgram1337 nerdgram token revoke &lt;id&gt;</code>
+              </p>
+            </>
+          ) : null}
         </div>
       ) : null}
       {error ? <div className="error-banner">{error}</div> : null}
-      {revealed ? (
+      {localPeer === true && revealed ? (
         <div className="token-reveal" role="status" data-testid="new-token-panel">
           <h3>Your new token</h3>
           <p>Copy this token now. It will not be shown again, because NerdGram stores only a hash.</p>
@@ -130,7 +137,7 @@ export function TokenSettings() {
           </div>
         </div>
       ) : null}
-      {docker ? null : (
+      {localPeer === true ? (
       <>
       <label htmlFor="token-name">Name</label>
       <input
@@ -221,7 +228,7 @@ export function TokenSettings() {
         </div>
       ))}
       </>
-      )}
+      ) : null}
       {confirm?.type === "revoke" && pending ? (
         <Modal
           title={`Revoke ${pending.name}?`}
