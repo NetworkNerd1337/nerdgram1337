@@ -122,14 +122,15 @@ function stripElement(value: string, tag: string): string {
 
 function fragmentUrl(raw: string): boolean {
   const trimmed = raw.trim().replace(/^['"]|['"]$/g, "").trim();
-  const decoded = decodeUrl(trimmed);
-  const lower = decoded.toLowerCase();
+  const decoded = decodeUrl(trimmed).trim();
+  const squashed = decoded.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
   if (
-    lower.startsWith("javascript:") ||
-    lower.startsWith("data:") ||
-    lower.startsWith("http:") ||
-    lower.startsWith("https:") ||
-    lower.startsWith("//")
+    squashed.startsWith("javascript:") ||
+    squashed.startsWith("vbscript:") ||
+    squashed.startsWith("data:") ||
+    squashed.startsWith("http:") ||
+    squashed.startsWith("https:") ||
+    squashed.startsWith("//")
   ) {
     return false;
   }

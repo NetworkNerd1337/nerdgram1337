@@ -28,9 +28,10 @@ describe("share html", () => {
       title: "Campus",
       svg: [
         "<svg xmlns=\"http://www.w3.org/2000/svg\">",
-        "<style>@import url(https://evil.example/a.css); rect { fill: url(https://evil.example/p.png); } .ok { fill: url(#shade); }</style>",
+        "<style>@import url(https://evil.example/a.css); rect { fill: url(https://evil.example/p.png); fill: url(vbscript:msgbox(1)); } .ok { fill: url(#shade); }</style>",
         "<rect style=\"fill: url(https://evil.example/q.png)\" width=\"4\" height=\"4\"/>",
         "<rect/onload=alert(1) width=\"2\" height=\"2\"/>",
+        "<a href=\"vbscript:msgbox(1)\"><text>Kept</text></a>",
         "<a href=javascript:alert(1)><text>Core Switch</text></a>",
         "<a xlink:href=https://evil.example/r><text>Edge Routers</text></a>",
         "<animate attributeName=\"href\" values=\"https://evil.example/s\"/>",
@@ -44,6 +45,7 @@ describe("share html", () => {
     expect(html).not.toContain("https://evil.example");
     expect(html).not.toContain("@import");
     expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("vbscript:");
     expect(html).not.toContain("onload");
     expect(html.toLowerCase()).not.toContain("<animate");
     expect(html.toLowerCase()).not.toContain("<set");
