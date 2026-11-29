@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work from 2.6.0 through 3.0.0. 2.5.7 Theodolite is the current maintenance release. This is a plan, not a commitment. Scope and order can change.
+Planned work from 2.6.5 through 3.0.0. 2.6.0 Astrolabe is the current release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -17,7 +17,7 @@ Planned work from 2.6.0 through 3.0.0. 2.5.7 Theodolite is the current maintenan
 
 ## Where we are
 
-The current release is 2.5.7, code name Theodolite. It is a maintenance release on that line: the editor Export control is a menu, the preview tools share one header row, the update check drops a stale cache after an upgrade, and Docker upgrade steps follow how the container was started. It is published to npm, Docker and GHCR, and the GitHub Release. 2.5.6 is the previous release. It was deprecated on 2026-11-29, and its npm version and GHCR tag stay through 2026-12-29. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.6.0 Astrolabe.
+The current release is 2.6.0, code name Astrolabe. A node can open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.5.7 is the previous release. It was deprecated on 2026-11-29, and its npm version and GHCR tag stay through 2026-12-29. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.6.5 Quadrant.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -27,7 +27,7 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, and 2.5.7 Theodolite are in the map. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, and 2.6.0 Astrolabe are in the map. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
@@ -35,7 +35,7 @@ The code names below are the names planned for those milestones. A name goes int
 | --- | --- | --- |
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
-| 2.6.0 | Astrolabe | Linked diagrams. |
+| 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
 | 2.6.5 | Quadrant | Features to be determined. |
 | 2.7.0 | Octant | Features to be determined. |
 | 2.7.5 | Chronometer | Features to be determined. |
@@ -71,7 +71,7 @@ Suggest groups is a preview. Nothing is written until the person accepts. Accept
 
 ## 2.6.0 Astrolabe
 
-Linked diagrams. This is what shipped on this line.
+Released. Linked diagrams.
 
 **Date and time format** (#395). Settings has Browser default, 24-hour, 12-hour, and ISO. The choice is in this browser and updates the clocks already on screen. A lock from another instance names the holder and formats the open time with that choice. The server sends the time as an ISO timestamp.
 

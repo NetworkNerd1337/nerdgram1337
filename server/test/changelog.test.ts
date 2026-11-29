@@ -35,19 +35,20 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 }
 
 describe("changelog notes", () => {
-  it("prints the Theodolite title and the 2.5.7 section without the heading", () => {
-    const title = notes(["--title", "v2.5.7"]);
+  it("prints the Astrolabe title and the 2.6.0 section without the heading", () => {
+    const title = notes(["--title", "v2.6.0"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.5.7 Theodolite\n");
-    const body = notes(["v2.5.7"]);
+    expect(title.stdout).toBe("v2.6.0 Astrolabe\n");
+    const body = notes(["v2.6.0"]);
     expect(body.code).toBe(0);
-    expect(body.stdout.startsWith("Maintenance release on the Theodolite line.")).toBe(true);
-    expect(body.stdout).toContain("Show upgrade steps");
-    expect(body.stdout).toContain("Export button");
-    expect(body.stdout).toContain("update check");
+    expect(body.stdout.startsWith("First release on the Astrolabe line.")).toBe(true);
+    expect(body.stdout).toContain("From data");
+    expect(body.stdout).toContain("Link to diagram");
+    expect(body.stdout).toContain("folder tree");
+    expect(body.stdout).toContain("Diagram health");
+    expect(body.stdout).toContain("ISO timestamp");
     expect(body.stdout).not.toContain("New release available!");
-    expect(body.stdout).not.toContain('## 2.5.7 "Theodolite"');
-    expect(body.stdout).not.toContain("Patch on the Theodolite line.");
+    expect(body.stdout).not.toContain('## 2.6.0 "Astrolabe"');
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
@@ -100,14 +101,17 @@ describe("changelog notes", () => {
     expect(longer.stderr).toMatch(/no section for 1\.0\.5/);
   });
 
-  it("titles 1.8 Meridian and refuses an unmapped 2.0", () => {
+  it("titles 1.8 Meridian, titles 2.6 Astrolabe, and refuses an unmapped later minor", () => {
     const meridian = notes(["--title", "v1.8.0"], '## 1.8.0 "Meridian" - 2026-12-01\n\nNext line.\n');
     expect(meridian.code).toBe(0);
     expect(meridian.stdout).toBe("v1.8.0 Meridian\n");
     const still = notes(["--title", "v1.8.5"], '## 1.8.5 "Meridian" - 2026-12-01\n\nStill that minor.\n');
     expect(still.code).toBe(0);
     expect(still.stdout).toBe("v1.8.5 Meridian\n");
-    const unmapped = notes(["--title", "v2.6.0"], "## 2.6.0 - 2026-12-01\n\nNext line.\n");
+    const astrolabe = notes(["--title", "v2.6.0"]);
+    expect(astrolabe.code).toBe(0);
+    expect(astrolabe.stdout).toBe("v2.6.0 Astrolabe\n");
+    const unmapped = notes(["--title", "v2.7.0"], "## 2.7.0 - 2026-12-01\n\nNext line.\n");
     expect(unmapped.code).toBe(2);
     expect(unmapped.stderr).toMatch(/no entry/);
     const wrong = notes(["--title", "v1.0.5"], '## 1.0.5 "Wrong" - 2026-11-13\n\nBody.\n');
