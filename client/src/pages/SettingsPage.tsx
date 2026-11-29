@@ -18,6 +18,7 @@ import { BookmarkManager } from "../components/BookmarkManager";
 import { LintSettings } from "../components/LintSettings";
 import { TokenSettings } from "../components/TokenSettings";
 import { UpdateSettingsFields } from "../components/UpdateHost";
+import { DocsLink } from "../components/DocsLink";
 import { SettingsCard, SettingsCardsProvider, useSettingsCards } from "../components/SettingsCard";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
@@ -28,48 +29,134 @@ import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 const DOCS = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/github-sync.md";
 
 const SETTINGS_LINKS = [
-  ["data-folder", "Data folder"],
-  ["appearance", "Appearance"],
-  ["date-time", "Date and time"],
-  ["style-presets", "Style presets"],
-  ["host", "Host"],
-  ["diagram-folder", "Diagram folder"],
-  ["instance", "Instance name"],
-  ["tokens", "Automation tokens"],
-  ["diagram-checks", "Diagram checks"],
-  ["bookmarks", "Bookmarks"],
-  ["app-updates", "App updates"],
-  ["github-sync", "GitHub sync"],
+  ["data-folder", "Data", "Data folder"],
+  ["appearance", "Look", "Appearance"],
+  ["date-time", "Dates", "Date and time"],
+  ["style-presets", "Presets", "Style presets"],
+  ["host", "Host", "Host"],
+  ["diagram-folder", "Folder", "Diagram folder"],
+  ["instance", "Name", "Instance name"],
+  ["tokens", "Tokens", "Automation tokens"],
+  ["diagram-checks", "Checks", "Diagram checks"],
+  ["bookmarks", "Bookmarks", "Bookmarks"],
+  ["app-updates", "Updates", "App updates"],
+  ["github-sync", "Sync", "GitHub sync"],
 ] as const;
+
+function syncCli(docker: boolean, args: string): string {
+  const command = `nerdgram ${args}`;
+  return docker ? `docker exec nerdgram1337 ${command}` : command;
+}
+
+function FoldIcon({ direction }: { direction: "down" | "up" }) {
+  const d = direction === "down" ? "M3 6.5 8 11.5 13 6.5" : "M3 9.5 8 4.5 13 9.5";
+  return (
+    <svg className="settings-nav-fold-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d={d} />
+    </svg>
+  );
+}
 
 function SettingsAnchorBar() {
   const cards = useSettingsCards();
   const ids = SETTINGS_LINKS.map(([id]) => id);
   return (
     <nav className="settings-nav" aria-label="Settings sections">
-      <div className="tree-fold-control" role="group" aria-label="Settings cards">
-        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, true)}>
-          Expand all
+      <div className="tree-fold-control settings-nav-fold" role="group" aria-label="Settings cards">
+        <button
+          type="button"
+          className="tree-fold-button"
+          aria-label="Expand all"
+          title="Expand all"
+          onClick={() => cards?.setAll(ids, true)}
+        >
+          <FoldIcon direction="down" />
         </button>
-        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, false)}>
-          Collapse all
+        <button
+          type="button"
+          className="tree-fold-button"
+          aria-label="Collapse all"
+          title="Collapse all"
+          onClick={() => cards?.setAll(ids, false)}
+        >
+          <FoldIcon direction="up" />
         </button>
       </div>
-      {SETTINGS_LINKS.map(([id, label]) => (
-        <a
-          key={id}
-          href={`#${id}`}
-          aria-current={cards?.spyId === id ? "true" : undefined}
-          onClick={(event) => {
-            event.preventDefault();
-            cards?.focus(id);
-            window.history.replaceState(null, "", `#${id}`);
-          }}
-        >
-          {label}
-        </a>
-      ))}
+      <div className="settings-nav-links">
+        {SETTINGS_LINKS.map(([id, label, title]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            aria-label={title}
+            title={title}
+            aria-current={cards?.spyId === id ? "true" : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              cards?.focus(id);
+              window.history.replaceState(null, "", `#${id}`);
+            }}
+            onFocus={(event) => {
+              event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }}
+          >
+            {label}
+          </a>
+        ))}
+      </div>
     </nav>
+  );
+}
+
+function RemoteSyncSteps({ docker, docs }: { docker: boolean; docs: string }) {
+  const login = syncCli(docker, "sync login --client-id <Client ID>");
+  const connect = syncCli(docker, "sync connect --name <repo>");
+  const status = syncCli(docker, "sync status");
+  const disconnect = syncCli(docker, "sync disconnect");
+  const connectPublic = syncCli(docker, "sync connect --name <repo> --public");
+  return (
+    <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
+      <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
+      <ol className="sync-steps">
+        <li>
+          Create a GitHub OAuth app. Open{" "}
+          <DocsLink href="https://github.com/settings/developers">GitHub Developer settings</DocsLink>.
+          Turn on Device flow, uncheck <strong>Expire user access tokens</strong>, and copy the Client ID.
+          No client secret is needed.
+        </li>
+        <li>
+          <code>{login}</code>, then enter the printed code at{" "}
+          <DocsLink href="https://github.com/login/device">github.com/login/device</DocsLink>.
+        </li>
+        <li>
+          <code>{connect}</code>. The repository is private by default. Add <code>--public</code> to make
+          it public. Add <code>--confirm-non-empty</code> only when that repository already has commits.
+        </li>
+        <li>
+          <code>{status}</code>
+        </li>
+      </ol>
+      <p>
+        Disconnect deletes the saved token, so that button is not shown here. <code>{disconnect}</code>
+      </p>
+      {docker ? (
+        <p>
+          This container cannot tell your browser from a browser on the LAN. Sign-in and the client ID
+          stay inside the container. The device code is printed once, in that terminal. After you are
+          signed in, <strong>Create repository and sync</strong> can create the first private repository,
+          or reconnect the repository already configured, without changing its visibility. A different
+          repository, or a public one, uses <code>{connectPublic}</code>.
+        </p>
+      ) : (
+        <p>
+          After you are signed in, <strong>Create repository and sync</strong> can create the first
+          private repository, or reconnect the repository already configured, without changing its
+          visibility. A different repository, or a public one, uses <code>{connectPublic}</code>.
+        </p>
+      )}
+      <p>
+        <DocsLink href={docs}>Setup guide</DocsLink>
+      </p>
+    </div>
   );
 }
 
@@ -208,42 +295,14 @@ export function SettingsPage() {
             GitHub sync keeps a private repository you own as a backup of the diagrams on this
             computer. You keep editing the local copies.
           </p>
-          {localPeer === false ? (
-            <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
-              <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
-              {docker ? (
-                <>
-                  <p>
-                    This container cannot tell your browser from a browser on the LAN. Sign-in
-                    and the client ID stay inside the container. The device code is printed
-                    once, in that terminal. After you are signed in, <strong>Create repository and sync</strong> can
-                    create the first private repository, or reconnect the repository already
-                    configured, without changing its visibility. A different repository, or a
-                    public one, uses <code>nerdgram sync connect --name &lt;repo&gt; --public</code>.
-                    Pass <code>--confirm-non-empty</code> only when that repository already has commits.
-                    Disconnect deletes the saved token, so that button is not shown here.
-                  </p>
-                  <p>
-                    <code>docker exec nerdgram1337 nerdgram sync login --client-id &lt;id&gt;</code>
-                  </p>
-                  <p>
-                    <code>docker exec nerdgram1337 nerdgram sync connect --name &lt;repo&gt;</code>
-                  </p>
-                  <p>
-                    <code>docker exec nerdgram1337 nerdgram sync status</code>
-                  </p>
-                  <p>
-                    <code>docker exec nerdgram1337 nerdgram sync disconnect</code>
-                  </p>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {syncCopy ? (
+          {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} /> : null}
+          {syncCopy && syncCopy.state !== "setup" ? (
             <p className="sync-status" data-state={syncCopy.state} data-testid="github-sync-status">
               <span className="sync-status-label">{syncCopy.label}</span>
               {syncCopy.detail ? <span>{syncCopy.detail}</span> : null}
             </p>
+          ) : syncCopy?.detail ? (
+            <p data-testid="github-sync-status">{syncCopy.detail}</p>
           ) : null}
           {status?.clientId ? (
             <p>

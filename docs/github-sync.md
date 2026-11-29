@@ -50,7 +50,22 @@ You can set the client ID in the environment instead of the form. On macOS or Li
 
 Leave the client ID box empty and choose **Save client ID** to clear a client ID stored on this computer. An empty value is accepted. A value that is not a client ID is still rejected. `POST /api/sync/connect` before any GitHub account is connected answers **401** with code `not_connected`. Nothing was authorized, so the code is not `auth_revoked`. `auth_revoked` is reserved for a token GitHub has rejected.
 
-In Docker, and from a browser on another machine, Settings does not start the device flow and does not show **Disconnect** or the token form. `GET /api/version` tells the page whether this connection is local. Sign in from the machine that runs NerdGram. **Create repository and sync** can create the first private repository, or reconnect the repository already configured, without changing its visibility. A different repository, or a public one, is **403** `local_only`. Use `nerdgram sync connect --name <repo>` on that machine for a different repository, and add `--public` when it should be public. The default is private. Add `--confirm-non-empty` only when that repository already has commits. The error names that flag. The settings page uses its own checkbox for that case. Disconnect deletes the saved token, so use the command. The user code is printed in the login terminal, not on the page. `GET /api/sync/status` still works from the browser and does not include the access token or that code. `nerdgram` uses `http://127.0.0.1` and the container `PORT` (the image sets `8787`). `--url` overrides it.
+In Docker, and from a browser on another machine, Settings does not start the device flow and does not show **Disconnect** or the token form. `GET /api/version` tells the page whether this connection is local. Sign in from the machine that runs NerdGram.
+
+The card lists these steps. Docker prefixes each command with `docker exec nerdgram1337`. On Node.js, run the same commands on the machine that runs NerdGram.
+
+1. Create a GitHub OAuth app at [GitHub Developer settings](https://github.com/settings/developers). Turn on **Device flow**. Uncheck **Expire user access tokens**. Copy the **Client ID**. No client secret is needed.
+2. `nerdgram sync login --client-id <Client ID>`, then enter the printed code at [github.com/login/device](https://github.com/login/device).
+3. `nerdgram sync connect --name <repo>`. The repository is private by default. Add `--public` when it should be public. Add `--confirm-non-empty` only when that repository already has commits. The error names that flag. The settings page uses its own checkbox for that case.
+4. `nerdgram sync status`.
+
+- **Create repository and sync** can create the first private repository, or reconnect the repository already configured, without changing its visibility.
+- A different repository, or a public one, is **403** `local_only`. Use `nerdgram sync connect --name <repo>` on that machine for a different repository, and add `--public` when it should be public.
+- Disconnect deletes the saved token, so use `nerdgram sync disconnect`.
+- The user code is printed in the login terminal, not on the page.
+- `GET /api/sync/status` still works from the browser and does not include the access token or that code.
+- `nerdgram` uses `http://127.0.0.1` and the container `PORT` (the image sets `8787`). `--url` overrides it.
+- In Docker, the container cannot tell your browser from a browser on the LAN. Sign-in and the client ID stay inside the container.
 
 ```bash
 docker exec nerdgram1337 nerdgram sync login --client-id Iv1.yourClientId
