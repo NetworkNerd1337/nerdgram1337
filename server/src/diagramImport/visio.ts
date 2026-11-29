@@ -1,4 +1,4 @@
-import { VISIO_BINARY_MESSAGE, type DraftPage, type ForeignImport } from "./model.js";
+import { VISIO_BINARY_MESSAGE, fallbackLabel, masterName, type DraftPage, type ForeignImport } from "./model.js";
 import { finishPages } from "./model.js";
 import { readZip, type ZipEntry } from "./zip.js";
 
@@ -96,7 +96,7 @@ function pageFromXml(id: string, title: string, xml: string, index: number): Dra
     const nested = nestedShapes(shape);
     const connector = connectorIds.has(shapeId) || /connector/i.test(name);
     if (nested.length > 0 && !connector) {
-      const titleText = text || name || `Group ${shapeId}`;
+      const titleText = text || masterName(name) || `Group ${shapeId}`;
       for (const child of nested) visit(child, titleText);
       return;
     }
@@ -107,7 +107,7 @@ function pageFromXml(id: string, title: string, xml: string, index: number): Dra
     .filter((shape) => !shape.connector)
     .map((shape) => {
       if (!shape.text) warnings.push(`Shape ${shape.id} has no text.`);
-      return { key: shape.id, label: shape.text || shape.name || shape.id, group: shape.group };
+      return { key: shape.id, label: fallbackLabel(shape.text, shape.name), group: shape.group };
     });
   const edges: DraftPage["edges"] = [];
   const seen = new Set<string>();
@@ -129,8 +129,8 @@ function pageFromXml(id: string, title: string, xml: string, index: number): Dra
       continue;
     }
     const stub = `stub-${shape.id}`;
-    nodes.push({ key: stub, label: label || "unconnected", group: "" });
-    edges.push(source ? { source, target: stub, label } : { source: stub, target, label: "" });
+    nodes.push({ key: stub, label: "unconnected", group: "" });
+    edges.push(source ? { source, target: stub, label } : { source: stub, target, label });
     warnings.push(`Line ${shape.id} is missing one end. It was drawn as a stub.`);
   }
   if (nodes.length === 0 && edges.length === 0 && warnings.length === 0) warnings.push(`${title || `Page ${index + 1}`} has no shapes.`);

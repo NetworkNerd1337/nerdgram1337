@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
 import { renderForExport, renderForShare } from "./mermaidRender";
-import { buildShareHtml } from "../../../server/src/shareHtml.ts";
+import { buildShareHtml, shareForeground } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
 import { rasterExportScale, rasterScaleNote } from "./rasterScale";
 import { backgroundFromSvg, themeBackground } from "./svgBackground";
@@ -226,10 +226,13 @@ export async function exportDiagram(
     }
     await yieldToInput();
     if (options.isCancelled?.()) return { note: null };
+    const pageBackground = fill ?? "#ffffff";
     const html = buildShareHtml({
       title: baseName || "diagram",
       description: options.description,
       svg: svgText,
+      background: pageBackground,
+      foreground: shareForeground(pageBackground),
     });
     triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), `${safe}.html`);
     return { note: null };

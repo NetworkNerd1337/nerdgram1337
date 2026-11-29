@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildShareHtml, sanitizeShareSvg } from "../src/shareHtml.js";
+import { buildShareHtml, fitShareView, sanitizeShareSvg, shareForeground } from "../src/shareHtml.js";
 
 describe("share html", () => {
   it("escapes the title and drops script, event handlers, and remote URLs from the SVG", () => {
@@ -21,6 +21,10 @@ describe("share html", () => {
     expect(html).not.toContain("fetch(");
     expect(html).not.toContain("XMLHttpRequest");
     expect(html).toContain("Drag to pan");
+    expect(html).toContain("press 0 to fit");
+    expect(html).toContain("dblclick");
+    expect(html).toContain('event.key === "0"');
+    expect(html).toContain("max-width: none");
   });
 
   it("drops remote css, unquoted script urls, slash event handlers, and animation elements", () => {
@@ -60,5 +64,34 @@ describe("share html", () => {
     expect(html).not.toContain("<p></p>");
     expect(html.match(/<p>/g)).toHaveLength(1);
     expect(sanitizeShareSvg("nope")).toBe("");
+  });
+
+  it("keeps a light page unless a dark theme background is passed", () => {
+    const light = buildShareHtml({
+      title: "Share",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg"><style>.edge { stroke: lightgrey; }</style></svg>`,
+    });
+    expect(light).toContain("background: #f4f6f8");
+    expect(light).toContain("color: #1b1e27");
+    const dark = buildShareHtml({
+      title: "Share",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg"><style>.edge { stroke: lightgrey; }</style></svg>`,
+      background: "#333333",
+      foreground: shareForeground("#333333"),
+    });
+    expect(dark).toContain("background: #333333");
+    expect(dark).toContain("color: #f4f6f8");
+    expect(dark).not.toContain("background: #f4f6f8");
+  });
+
+  it("fits a wide short diagram in the window and clamps the scale", () => {
+    const fitted = fitShareView({ viewWidth: 1440, viewHeight: 828, contentWidth: 744, contentHeight: 58 });
+    expect(fitted.scale).toBeCloseTo(1440 / 744, 5);
+    expect(fitted.x).toBeCloseTo(0, 5);
+    expect(fitted.y).toBeGreaterThan(0);
+    const huge = fitShareView({ viewWidth: 100, viewHeight: 100, contentWidth: 10, contentHeight: 10 });
+    expect(huge.scale).toBe(8);
+    const tiny = fitShareView({ viewWidth: 10, viewHeight: 10, contentWidth: 1000, contentHeight: 1000 });
+    expect(tiny.scale).toBe(0.2);
   });
 });

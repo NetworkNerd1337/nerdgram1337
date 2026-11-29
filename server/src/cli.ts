@@ -612,15 +612,21 @@ async function workspaceSource(parsed: Parsed, io: Io, target: string): Promise<
 }
 
 async function shareHtml(svg: string, source: string, target: string): Promise<string> {
-  const { buildShareHtml } = await import("./shareHtml.js");
+  const { buildShareHtml, shareForeground } = await import("./shareHtml.js");
+  const { diagramInitConfig } = await import("./frontMatter.js");
   const base = path.basename(target, path.extname(target)) || "diagram";
-  if (!source) return buildShareHtml({ title: base, svg });
+  const theme = source ? diagramInitConfig(source).theme : undefined;
+  const background = typeof theme === "string" && theme.toLowerCase().includes("dark") ? "#1b1e27" : "#ffffff";
+  const foreground = shareForeground(background);
+  if (!source) return buildShareHtml({ title: base, svg, background, foreground });
   const { parseDiagram } = await import("./frontMatter.js");
   const parsed = parseDiagram(source);
   return buildShareHtml({
     title: parsed.title?.trim() || base,
     description: parsed.description,
     svg,
+    background,
+    foreground,
   });
 }
 

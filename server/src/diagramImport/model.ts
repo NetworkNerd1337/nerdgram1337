@@ -3,6 +3,16 @@ import { generateBody, sanitizeId, type GraphModel } from "../diagramData.js";
 export type DraftNode = { key: string; label: string; group: string };
 export type DraftEdge = { source: string; target: string; label: string };
 
+/** Drop Visio's instance suffix, such as `Rectangle.15`. */
+export function masterName(name: string): string {
+  return name.replace(/\.\d+$/, "").trim();
+}
+
+/** Text, then the master name, then a placeholder when neither is usable. */
+export function fallbackLabel(text: string, name: string): string {
+  return text.trim() || masterName(name) || "(no text)";
+}
+
 export type DraftPage = {
   id: string;
   title: string;

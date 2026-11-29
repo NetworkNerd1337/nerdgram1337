@@ -100,11 +100,39 @@ describe("Lucid and Visio import", () => {
     expect(result.pages[0]?.mermaid).not.toContain("PinX");
     expect(result.pages[0]?.warnings.join(" ")).toMatch(/stub/);
     expect(result.pages[0]?.warnings.join(" ")).toMatch(/no text/);
+    expect(result.pages[0]?.mermaid).toContain("unconnected");
     expect(convertForeign("old.vsd", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])).ok).toBe(false);
     expect(convertForeign("old.vss", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]))).toMatchObject({
       ok: false,
       message: VISIO_BINARY_MESSAGE,
     });
+  });
+
+  it("labels a Visio master without its instance suffix and a one-ended stub as unconnected", () => {
+    const page = [
+      '<?xml version="1.0"?>',
+      "<PageContents>",
+      "  <Shapes>",
+      '    <Shape ID="1" NameU="Rectangle.15" Type="Shape"><Text></Text></Shape>',
+      '    <Shape ID="4" NameU="" Type="Shape"><Text> </Text></Shape>',
+      '    <Shape ID="2" NameU="Dynamic connector.3" Type="Shape"><Text>Uplink</Text></Shape>',
+      "  </Shapes>",
+      "  <Connects>",
+      '    <Connect FromSheet="2" FromCell="BeginX" ToSheet="1"/>',
+      "  </Connects>",
+      "</PageContents>",
+    ].join("\n");
+    const result = convertForeign("labels.vsdx", visioPackage(page));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const mermaid = result.pages[0]?.mermaid ?? "";
+    expect(mermaid).toContain("Rectangle");
+    expect(mermaid).not.toContain("Rectangle.15");
+    expect(mermaid).toContain("(no text)");
+    expect(mermaid).toContain("unconnected");
+    expect(mermaid).toContain("Uplink");
+    expect(result.pages[0]?.warnings.join(" ")).toMatch(/no text/);
+    expect(result.pages[0]?.warnings.join(" ")).toMatch(/stub/);
   });
 
   it("rejects an unsafe path, too many entries, and a zip that expands past 4 MiB", () => {
