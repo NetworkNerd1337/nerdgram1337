@@ -20,8 +20,9 @@ export type DockerRunFacts = {
 
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const HEX_ID = /^[0-9a-f]{12}$/i;
-const COMPOSE_HOST = /^[a-z0-9]+(?:[._-][a-z0-9]+)*-\d+$/i;
-const SAFE_PATH = /^\/(?:[A-Za-z0-9._-]+\/?)+$/;
+const PATH_SEGMENT = /^[A-Za-z0-9._-]+$/;
+const HOST_PART = /^[a-z0-9]+$/i;
+const HOST_TAIL = /-\d+$/;
 
 export function safeToken(value: string | null | undefined, fallback: string): string {
   const text = value?.trim() ?? "";
@@ -30,8 +31,11 @@ export function safeToken(value: string | null | undefined, fallback: string): s
 
 export function safeDataDir(value: string | null | undefined): string {
   const text = value?.trim() ?? "";
-  if (!SAFE_PATH.test(text)) return "/data";
-  return text.length > 1 && text.endsWith("/") ? text.slice(0, -1) : text;
+  if (text.length < 2 || text.length > 256 || !text.startsWith("/") || text.includes("//")) return "/data";
+  const body = text.endsWith("/") ? text.slice(0, -1) : text;
+  const parts = body.split("/").slice(1);
+  if (parts.length === 0 || parts.some((part) => part === "." || part === ".." || !PATH_SEGMENT.test(part))) return "/data";
+  return body;
 }
 
 export function safePort(value: string | number | null | undefined): number {
@@ -60,6 +64,13 @@ export function volumeFromMountinfo(mountinfo: string, dataDir: string): string 
     if (match?.[1] && SAFE_TOKEN.test(match[1])) return match[1];
   }
   return null;
+}
+
+function isComposeHostname(hostname: string): boolean {
+  if (!hostname || hostname.length > 128 || HEX_ID.test(hostname) || !HOST_TAIL.test(hostname)) return false;
+  const body = hostname.slice(0, hostname.lastIndexOf("-"));
+  const parts = body.split(/[._-]/);
+  return parts.length > 0 && parts.every((part) => HOST_PART.test(part));
 }
 
 function unescapeMount(value: string): string {
@@ -96,7 +107,7 @@ export function detectDockerRun(input: {
   let start: DockerStart = "unknown";
   if (hint) start = hint;
   else if (podman) start = "podman";
-  else if (inDocker && COMPOSE_HOST.test(hostname) && !HEX_ID.test(hostname)) start = "compose";
+  else if (inDocker && isComposeHostname(hostname)) start = "compose";
   else if (inDocker && HEX_ID.test(hostname)) start = "run";
 
   const runtime: DockerRunFacts["runtime"] = start === "podman" || podman ? "podman" : "docker";

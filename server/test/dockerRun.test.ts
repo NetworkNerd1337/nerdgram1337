@@ -67,6 +67,21 @@ describe("docker run detection", () => {
     expect(facts.start).toBe("run");
   });
 
+  it("rejects a data path that is not a simple absolute path", () => {
+    const facts = detectDockerRun({
+      env: { NERDGRAM_INSTALL_HINT: "run", NERDGRAM_DATA_DIR: `/${"-".repeat(80)}` },
+      hostname: "nerdgram",
+      dockerenv: true,
+    });
+    expect(facts.dataDir).toBe(`/${"-".repeat(80)}`);
+    const bad = detectDockerRun({
+      env: { NERDGRAM_INSTALL_HINT: "run", NERDGRAM_DATA_DIR: "/data/../etc" },
+      hostname: "nerdgram",
+      dockerenv: true,
+    });
+    expect(bad.dataDir).toBe("/data");
+  });
+
   it("stays unknown when the hostname and hint say nothing", () => {
     const facts = detectDockerRun({ hostname: "cursor", env: {} });
     expect(facts.start).toBe("unknown");
