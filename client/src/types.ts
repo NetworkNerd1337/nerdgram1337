@@ -296,6 +296,16 @@ export type UpdateStatus = {
     compose: { title: string; command: string }[];
     composeNote: string;
     persistNote: string;
+    detected?: "compose" | "run" | "podman" | "unknown";
+    unsureLabel?: string | null;
+    watchtowerNote?: string;
+    variants?: {
+      id: "compose" | "run" | "pin";
+      title: string;
+      highlighted: boolean;
+      note: string;
+      steps: { title: string; command: string }[];
+    }[];
   } | null;
 };
 

@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { dockerGuideForTag, UNSURE_LABEL } from "../src/updates/dockerGuide.js";
+import { detectDockerRun, volumeFromMountinfo } from "../src/updates/dockerRun.js";
+
+const mount = (name: string) =>
+  `36 35 8:1 /var/lib/docker/volumes/${name}/_data /data rw,relatime - ext4 /dev/sda1 rw\n`;
+
+describe("docker run detection", () => {
+  it("trusts NERDGRAM_INSTALL_HINT over the hostname", () => {
+    const facts = detectDockerRun({
+      env: { NERDGRAM_INSTALL_HINT: "compose", NERDGRAM_IMAGE_TAG: "v2.5.6" },
+      hostname: "a1b2c3d4e5f6",
+      dockerenv: true,
+      dataDir: "/data",
+      port: 8787,
+    });
+    expect(facts.start).toBe("compose");
+    expect(facts.pinned).toBe(true);
+    expect(facts.imageTag).toBe("v2.5.6");
+  });
+
+  it("treats a 12-character id hostname as docker run", () => {
+    const facts = detectDockerRun({
+      env: { NERDGRAM_INSTALL: "docker" },
+      hostname: "a1b2c3d4e5f6",
+      dockerenv: true,
+    });
+    expect(facts.start).toBe("run");
+    expect(facts.containerName).toBeNull();
+    expect(facts.runtime).toBe("docker");
+  });
+
+  it("treats a project-service-1 hostname as Compose", () => {
+    const facts = detectDockerRun({
+      hostname: "lab-nerdgram1337-1",
+      dockerenv: true,
+      mountinfo: mount("diagrams"),
+      dataDir: "/data",
+    });
+    expect(facts.start).toBe("compose");
+    expect(facts.containerName).toBe("lab-nerdgram1337-1");
+    expect(facts.volumeName).toBe("diagrams");
+  });
+
+  it("uses podman when the container env file is present", () => {
+    const facts = detectDockerRun({
+      env: { NERDGRAM_INSTALL_HINT: "podman", NERDGRAM_IMAGE_TAG: "latest" },
+      hostname: "nerdgram",
+      containerenv: true,
+    });
+    expect(facts.start).toBe("podman");
+    expect(facts.runtime).toBe("podman");
+    expect(facts.pinned).toBe(false);
+    expect(facts.imageTag).toBe("latest");
+  });
+
+  it("ignores a tag or a volume name that is not safe to put in a command", () => {
+    expect(volumeFromMountinfo(mount("ok;rm"), "/data")).toBeNull();
+    const facts = detectDockerRun({
+      env: { NERDGRAM_IMAGE_TAG: "v1.2.0;reboot", NERDGRAM_INSTALL_HINT: "run" },
+      hostname: "nerdgram",
+      dockerenv: true,
+      mountinfo: "not a mount table",
+    });
+    expect(facts.imageTag).toBeNull();
+    expect(facts.volumeName).toBeNull();
+    expect(facts.start).toBe("run");
+  });
+
+  it("stays unknown when the hostname and hint say nothing", () => {
+    const facts = detectDockerRun({ hostname: "cursor", env: {} });
+    expect(facts.start).toBe("unknown");
+  });
+});
+
+describe("tailored docker guide", () => {
+  it("keeps the generic steps when the start method is unknown", () => {
+    const guide = dockerGuideForTag("v2.5.6", detectDockerRun({ hostname: "cursor" }));
+    expect(guide?.unsureLabel).toBe(UNSURE_LABEL);
+    expect(guide?.steps[0]?.command).toContain("docker pull ghcr.io/networknerd1337/nerdgram1337:v2.5.6");
+    expect(guide?.steps.map((step) => step.command).join("\n")).toContain("127.0.0.1:8787:8787");
+    expect(guide?.compose[0]?.command).toBe("docker compose pull && docker compose up -d");
+    expect(guide?.persistNote).toContain("Diagrams in the /data volume are kept");
+    expect(guide?.watchtowerNote).toContain("Docker socket");
+  });
+
+  it("highlights Compose and fills the run command from what was detected", () => {
+    const guide = dockerGuideForTag(
+      "v2.5.7",
+      detectDockerRun({
+        env: { NERDGRAM_INSTALL_HINT: "compose", NERDGRAM_IMAGE_TAG: "v2.5.6", PORT: "9000" },
+        hostname: "lab-nerdgram1337-1",
+        dockerenv: true,
+        mountinfo: mount("campus"),
+        dataDir: "/data",
+      }),
+    );
+    const compose = guide?.variants.find((variant) => variant.id === "compose");
+    const run = guide?.variants.find((variant) => variant.id === "run");
+    const pin = guide?.variants.find((variant) => variant.id === "pin");
+    expect(guide?.unsureLabel).toBeNull();
+    expect(compose?.highlighted).toBe(true);
+    expect(compose?.steps[0]?.command).toBe("docker compose pull && docker compose up -d");
+    expect(run?.highlighted).toBe(false);
+    expect(run?.steps.map((step) => step.command).join("\n")).toContain("--name lab-nerdgram1337-1");
+    expect(run?.steps.map((step) => step.command).join("\n")).toContain("-v campus:/data");
+    expect(run?.steps.map((step) => step.command).join("\n")).toContain("127.0.0.1:9000:9000");
+    expect(pin?.highlighted).toBe(true);
+    expect(pin?.steps[0]?.command).toBe("docker pull ghcr.io/networknerd1337/nerdgram1337:v2.5.7");
+    expect(pin?.note).toContain("v2.5.6");
+    expect(pin?.note).toContain("v2.5.7");
+  });
+
+  it("uses podman in the run commands", () => {
+    const guide = dockerGuideForTag(
+      "v2.5.6",
+      detectDockerRun({ env: { NERDGRAM_INSTALL_HINT: "podman" }, hostname: "nerdgram", containerenv: true }),
+    );
+    expect(guide?.variants.find((variant) => variant.id === "run")?.highlighted).toBe(true);
+    expect(guide?.steps[0]?.command.startsWith("podman pull ")).toBe(true);
+    expect(guide?.steps[1]?.command).toBe("podman stop nerdgram");
+  });
+});
