@@ -67,7 +67,7 @@ There are no accounts and no roles. Two or three people can still share a folder
 
 ## How does a node open another diagram?
 
-**Link to diagram…** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. A linked node shows a small link mark. Clicking it opens that diagram in this window, and the trail keeps Back and Forward. An absolute path, a `..` that leaves the library, and `javascript:`, `data:`, or `file:` do not open a diagram. See [Linked diagrams](features.md#linked-diagrams).
+**Link to diagram…** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. The picker says **Diagrams in this library**. A linked node shows a small link mark, and hovering it names the diagram it opens. Clicking it opens that diagram in this window, and the trail keeps Back and Forward. A link that leaves the library, uses an address, or names a file that is not there shows a quieter mark and a short note. Links stay in one library so the folder stays portable when it is shared, on one process or across installs, and so a click cannot open something outside it. See [Linked diagrams](features.md#linked-diagrams).
 
 ## Is there a mobile app?
 

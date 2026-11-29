@@ -88,7 +88,45 @@ export type ClickAction =
   | { type: "broken"; message: string }
   | { type: "ignore" };
 
-const BLOCKED_LINK = "This link was blocked. Only a diagram in this workspace or an http(s) address can be opened.";
+const OUTSIDE_LIBRARY =
+  "This link points outside this library, so NerdGram won't open it. Links work between diagrams in the same library.";
+
+export function outsideLibraryMessage(): string {
+  return OUTSIDE_LIBRARY;
+}
+
+export function opensInLibraryLabel(target: string, sourcePath = ""): string {
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  const path = resolved.ok ? resolved.path : target.trim();
+  const name = path.split("/").filter(Boolean).pop()?.replace(/\.mmd$/i, "") || path;
+  return `Opens ${name} (in this library)`;
+}
+
+export function missingLibraryMessage(target: string, sourcePath = ""): string {
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  const path = resolved.ok ? resolved.path : target.trim();
+  const file = path.split("/").filter(Boolean).pop() || path;
+  return `${file} isn't in this library.`;
+}
+
+export type LibraryLinkMark = { kind: "open"; label: string } | { kind: "unavailable"; label: string };
+
+/** How a click should look. `null` means the line is not a link NerdGram follows. */
+export function libraryLinkMark(
+  target: string,
+  sourcePath: string,
+  knownPaths: readonly string[] | null,
+): LibraryLinkMark | null {
+  const kind = clickTargetKind(target);
+  if (kind === "none") return null;
+  if (kind === "unsafe" || kind === "external") return { kind: "unavailable", label: OUTSIDE_LIBRARY };
+  const resolved = resolveDiagramTarget(target, sourcePath);
+  if (!resolved.ok) return { kind: "unavailable", label: OUTSIDE_LIBRARY };
+  if (knownPaths && !knownPaths.some((path) => normalizeWorkspacePath(path) === resolved.path)) {
+    return { kind: "unavailable", label: missingLibraryMessage(target, sourcePath) };
+  }
+  return { kind: "open", label: opensInLibraryLabel(target, sourcePath) };
+}
 
 /**
  * Decide what a click should do. A missing diagram or an unsafe URL stays on
@@ -101,26 +139,12 @@ export function actionForClickTarget(
   knownPaths: readonly string[] | null,
 ): ClickAction {
   const kind = clickTargetKind(target);
-  if (kind === "unsafe") return { type: "broken", message: BLOCKED_LINK };
-  if (kind === "external") {
-    const url = safeHttpUrl(target);
-    if (!url) return { type: "broken", message: BLOCKED_LINK };
-    return { type: "external", url };
-  }
+  if (kind === "unsafe" || kind === "external") return { type: "broken", message: OUTSIDE_LIBRARY };
   if (kind !== "diagram") return { type: "ignore" };
   const resolved = resolveDiagramTarget(target, sourcePath);
-  if (!resolved.ok) {
-    const message =
-      resolved.reason === "escape"
-        ? `“${target.trim()}” points outside the workspace. This diagram stayed open.`
-        : `“${target.trim()}” is not a diagram in this workspace. This diagram stayed open.`;
-    return { type: "broken", message };
-  }
+  if (!resolved.ok) return { type: "broken", message: OUTSIDE_LIBRARY };
   if (knownPaths && !knownPaths.some((path) => normalizeWorkspacePath(path) === resolved.path)) {
-    return {
-      type: "broken",
-      message: `No diagram at ${resolved.path}. This diagram stayed open.`,
-    };
+    return { type: "broken", message: missingLibraryMessage(target, sourcePath) };
   }
   return { type: "navigate", path: resolved.path };
 }

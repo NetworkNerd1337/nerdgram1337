@@ -1518,6 +1518,15 @@ a {
   stroke-linecap: round;
 }
 
+.nerdgram-link-badge.is-unavailable circle {
+  fill: var(--ink-soft);
+  opacity: 0.72;
+}
+
+.nerdgram-link-badge.is-unavailable path {
+  stroke: var(--panel);
+}
+
 .drill-trail {
   display: flex;
   flex-wrap: wrap;
@@ -1575,7 +1584,7 @@ a {
   font-weight: 650;
 }
 
-.link-banner {
+.link-note {
   margin: 0.35rem 0.75rem 0;
 }
 

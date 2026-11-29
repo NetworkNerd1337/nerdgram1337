@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../api";
 import { displayName } from "../lib/paths";
 
 type LinkNodeDialogProps = {
   nodeId: string;
   paths: readonly string[];
   currentPath: string;
+  /** Folder this NerdGram is using. Shown so the list is clearly one library. */
+  libraryPath?: string | null;
   busy?: boolean;
   onClose: () => void;
   onConfirm: (nodeId: string, diagramPath: string) => void;
@@ -15,6 +18,7 @@ export function LinkNodeDialog({
   nodeId: initialNodeId,
   paths,
   currentPath,
+  libraryPath = null,
   busy = false,
   onClose,
   onConfirm,
@@ -22,6 +26,25 @@ export function LinkNodeDialog({
   const [nodeId, setNodeId] = useState(initialNodeId);
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
+  const [library, setLibrary] = useState<string | null>(libraryPath);
+  useEffect(() => {
+    if (libraryPath) {
+      setLibrary(libraryPath);
+      return;
+    }
+    let cancelled = false;
+    void api
+      .dataDir()
+      .then((status) => {
+        if (!cancelled) setLibrary(status.running || status.saved || null);
+      })
+      .catch(() => {
+        if (!cancelled) setLibrary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [libraryPath]);
   const choices = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return paths
@@ -46,7 +69,10 @@ export function LinkNodeDialog({
       >
         <h3 id="link-node-title">Link to diagram…</h3>
         <div className="modal-scroll">
-        <p>Inserts a Mermaid <code>click</code> line. The node opens that diagram in NerdGram.</p>
+        <p className="dialog-note" data-testid="link-library">
+          Diagrams in this library{library ? <> · <code>{library}</code></> : null}
+        </p>
+        <p className="dialog-note">Links work between diagrams in the same library.</p>
         <label>
           Node id
           <input

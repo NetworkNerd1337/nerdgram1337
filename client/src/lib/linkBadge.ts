@@ -1,4 +1,4 @@
-import { clickTargetKind, extractClickLinks, resolveDiagramTarget } from "../../../server/src/diagramLinks.ts";
+import { extractClickLinks, libraryLinkMark } from "../../../server/src/diagramLinks.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LINK_PATH = "M-3.2 1.4h2.1a1.7 1.7 0 0 0 0-3.4H-3.2M3.2-1.4H1.1a1.7 1.7 0 0 0 0 3.4H3.2";
@@ -19,19 +19,30 @@ function findNode(svg: SVGSVGElement, nodeId: string): SVGGElement | null {
 }
 
 /**
- * Draw a small link mark on each node whose click target is a library diagram.
- * The mark does not take clicks. Call it again after a render; the previous marks are removed.
+ * Draw a link mark on each click. A diagram in this library gets the open mark.
+ * A path or address outside the library, or a missing file, gets a quieter mark.
+ * Hovering the node shows the same sentence. Call again after a render.
  */
-export function applyLinkBadges(svg: SVGSVGElement, source: string, sourcePath = ""): void {
-  svg.querySelectorAll(".nerdgram-link-badge").forEach((node) => node.remove());
+export function applyLinkBadges(
+  svg: SVGSVGElement,
+  source: string,
+  sourcePath = "",
+  knownPaths: readonly string[] | null = null,
+): void {
+  svg.querySelectorAll(".nerdgram-link-badge, .nerdgram-link-tip").forEach((node) => node.remove());
   for (const link of extractClickLinks(source)) {
-    if (clickTargetKind(link.target) !== "diagram") continue;
-    if (!resolveDiagramTarget(link.target, sourcePath).ok) continue;
+    const mark = libraryLinkMark(link.target, sourcePath, knownPaths);
+    if (!mark) continue;
     const node = findNode(svg, link.nodeId);
     if (!node) continue;
+    const tip = document.createElementNS(SVG_NS, "title");
+    tip.setAttribute("class", "nerdgram-link-tip");
+    tip.textContent = mark.label;
+    node.prepend(tip);
     const badge = document.createElementNS(SVG_NS, "g");
-    badge.setAttribute("class", "nerdgram-link-badge");
+    badge.setAttribute("class", mark.kind === "open" ? "nerdgram-link-badge" : "nerdgram-link-badge is-unavailable");
     badge.setAttribute("data-node", link.nodeId);
+    badge.setAttribute("data-state", mark.kind);
     badge.setAttribute("aria-hidden", "true");
     let x = 0;
     let y = 0;
@@ -47,7 +58,7 @@ export function applyLinkBadges(svg: SVGSVGElement, source: string, sourcePath =
     }
     badge.setAttribute("transform", `translate(${x} ${y})`);
     const title = document.createElementNS(SVG_NS, "title");
-    title.textContent = "Linked diagram";
+    title.textContent = mark.label;
     const circle = document.createElementNS(SVG_NS, "circle");
     circle.setAttribute("r", "7");
     const path = document.createElementNS(SVG_NS, "path");

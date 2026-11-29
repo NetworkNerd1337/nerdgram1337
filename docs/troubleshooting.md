@@ -170,7 +170,7 @@ One of NerdGram's own settings or history files with a newer `schemaVersion` is 
 
 **Link to diagram…** writes `click <nodeId> "<path>.mmd"`, relative to the diagram that contains the line. Clicking the node opens that diagram in this window. The trail above the preview is the diagrams you followed, with **Back**.
 
-If the click stays on the current diagram, the message under the preview says why. An absolute path, a `..` that leaves the library, and `javascript:`, `data:`, or `file:` are not diagram links. A path that names a file that is not there stays on this diagram and says so. An older `nerdgram:` path is still counted from the library root. See [Linked diagrams](features.md#linked-diagrams).
+If the click stays on the current diagram, a short note under the preview says why. It is not an error banner. An absolute path, a `..` that leaves the library, and `javascript:`, `data:`, `file:`, or a web address stay on this diagram. A file that is not in the library is named in that note. An older `nerdgram:` path is still counted from the library root. Links stay inside one library so the folder can move or be shared, and so a click cannot open a path outside it. See [Linked diagrams](features.md#linked-diagrams).
 
 ## See also
 

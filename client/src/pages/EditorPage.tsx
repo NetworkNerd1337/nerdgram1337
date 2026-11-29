@@ -324,8 +324,8 @@ export function EditorPage() {
 
   useEffect(() => {
     const svg = previewStageRef.current?.querySelector("svg");
-    if (svg instanceof SVGSVGElement) applyLinkBadges(svg, code, filePath);
-  }, [svgHtml, code, filePath, previewStageRef]);
+    if (svg instanceof SVGSVGElement) applyLinkBadges(svg, code, filePath, diagramPaths ?? null);
+  }, [svgHtml, code, filePath, diagramPaths, previewStageRef]);
   const previewCanvasRef = preview.canvasRef;
   const previewGestures = preview.gestures;
   const renderedRef = useRef<{ source: string; svg: string } | null>(null);
@@ -1704,9 +1704,9 @@ export function EditorPage() {
             }}
           />
           {linkMessage?.path === filePath ? (
-            <div className="error-banner link-banner" role="alert">
+            <p className="dialog-note link-note" role="status">
               {linkMessage.text}
-            </div>
+            </p>
           ) : null}
           {nodeQuery !== null ? (
             <NodeFindBar

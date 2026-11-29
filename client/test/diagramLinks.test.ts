@@ -22,15 +22,18 @@ describe("click navigation", () => {
       path: "Sites/Atlanta-Rack.mmd",
     });
     expect(actionForClickTarget("https://example.com/a", "WAN.mmd", known)).toMatchObject({
-      type: "external",
-      url: "https://example.com/a",
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
     });
     const blocked = actionForClickTarget("javascript:alert(1)", "WAN.mmd", known);
     expect(blocked.type).toBe("broken");
-    if (blocked.type === "broken") expect(blocked.message).toMatch(/blocked/i);
+    if (blocked.type === "broken") expect(blocked.message).toMatch(/outside this library/);
     const missing = actionForClickTarget("nerdgram:Missing.mmd", "WAN.mmd", known);
-    expect(missing.type).toBe("broken");
-    if (missing.type === "broken") expect(missing.message).toMatch(/No diagram at Missing.mmd/);
+    expect(missing).toEqual({ type: "broken", message: "Missing.mmd isn't in this library." });
+    expect(actionForClickTarget("../secret.mmd", "WAN.mmd", known)).toMatchObject({
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
+    });
   });
 
   it("reads the click target from the rendered node id", () => {

@@ -94,15 +94,31 @@ describe("diagram link resolution", () => {
       path: "Sites/Atlanta.mmd",
     });
     expect(actionForClickTarget("https://example.com/net", "WAN.mmd", known)).toEqual({
-      type: "external",
-      url: "https://example.com/net",
+      type: "broken",
+      message:
+        "This link points outside this library, so NerdGram won't open it. Links work between diagrams in the same library.",
     });
     expect(actionForClickTarget("javascript:alert(1)", "WAN.mmd", known).type).toBe("broken");
-    expect(actionForClickTarget("data:text/html,hi", "WAN.mmd", known).type).toBe("broken");
-    expect(actionForClickTarget("file:///tmp/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
-    expect(actionForClickTarget("C:/diagrams/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
-    expect(actionForClickTarget("/Sites/Atlanta.mmd", "WAN.mmd", known).type).toBe("broken");
-    expect(actionForClickTarget("nerdgram:Missing.mmd", "WAN.mmd", known).type).toBe("broken");
+    expect(actionForClickTarget("data:text/html,hi", "WAN.mmd", known)).toMatchObject({
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
+    });
+    expect(actionForClickTarget("file:///tmp/Atlanta.mmd", "WAN.mmd", known)).toMatchObject({
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
+    });
+    expect(actionForClickTarget("/Sites/Atlanta.mmd", "WAN.mmd", known)).toMatchObject({
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
+    });
+    expect(actionForClickTarget("C:/diagrams/Atlanta.mmd", "WAN.mmd", known)).toMatchObject({
+      type: "broken",
+      message: expect.stringMatching(/outside this library/),
+    });
+    expect(actionForClickTarget("nerdgram:Missing.mmd", "WAN.mmd", known)).toEqual({
+      type: "broken",
+      message: "Missing.mmd isn't in this library.",
+    });
     expect(actionForClickTarget("../secret.mmd", "WAN.mmd", known).type).toBe("broken");
   });
 });
