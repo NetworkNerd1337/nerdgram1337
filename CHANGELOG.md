@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Docs:** features.md is split into shorter topics, with a table of contents (#424).
 
 ## 2.6.1 "Astrolabe" - 2026-11-29
 
