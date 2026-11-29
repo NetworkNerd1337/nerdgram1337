@@ -142,4 +142,89 @@ describe("Link to diagram search", () => {
     expect(calls.filter((url) => url.includes("q=lab-core")).length).toBeGreaterThan(0);
     expect(calls.filter((url) => url.includes("q=lab-core")).every((url) => !url.includes("names=1"))).toBe(true);
   });
+
+  function renderPicker(nodeId: string) {
+    const confirmed: { nodeId: string; path: string }[] = [];
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        createElement(LinkNodeDialog, {
+          nodeId,
+          paths: [],
+          currentPath: "Other.mmd",
+          libraryPath: "/data/diagrams",
+          tree: [
+            {
+              name: "Sites",
+              path: "Sites",
+              type: "folder",
+              mtimeMs: 0,
+              children: [
+                { name: "Core.mmd", path: "Sites/Core.mmd", type: "file", mtimeMs: 0 },
+                { name: "Access.mmd", path: "Sites/Access.mmd", type: "file", mtimeMs: 0 },
+              ],
+            },
+          ],
+          onClose: () => undefined,
+          onConfirm: (id, path) => confirmed.push({ nodeId: id, path }),
+        }),
+      );
+    });
+    return confirmed;
+  }
+
+  function press(key: string) {
+    const current = document.activeElement;
+    if (!(current instanceof HTMLElement)) throw new Error("nothing focused");
+    act(() => {
+      current.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+  }
+
+  it("moves DOM focus to the tree row the arrow keys activate", () => {
+    renderPicker("Atlanta");
+    const items = () => [...(host?.querySelectorAll<HTMLButtonElement>("[role='treeitem']") ?? [])];
+    act(() => items()[0]?.focus());
+    press("ArrowDown");
+    expect(document.activeElement).toBe(items()[1]);
+    expect(items()[1]?.textContent).toContain("Core");
+    expect(items()[1]?.tabIndex).toBe(0);
+    expect(items()[0]?.tabIndex).toBe(-1);
+    press("ArrowDown");
+    expect(document.activeElement).toBe(items()[2]);
+    expect(items()[2]?.textContent).toContain("Access");
+  });
+
+  it("inserts on the second Enter when the node id is already filled", () => {
+    const confirmed = renderPicker("Atlanta");
+    const items = () => [...(host?.querySelectorAll<HTMLButtonElement>("[role='treeitem']") ?? [])];
+    act(() => items()[1]?.focus());
+    press("Enter");
+    expect(confirmed).toEqual([]);
+    expect(items()[1]?.getAttribute("aria-selected")).toBe("true");
+    press("Enter");
+    expect(confirmed).toEqual([{ nodeId: "Atlanta", path: "Sites/Core.mmd" }]);
+  });
+
+  it("focuses the node id when Enter picks a diagram and the id is empty, then inserts", () => {
+    const confirmed = renderPicker("");
+    const items = () => [...(host?.querySelectorAll<HTMLButtonElement>("[role='treeitem']") ?? [])];
+    act(() => items()[1]?.focus());
+    press("Enter");
+    expect(confirmed).toEqual([]);
+    expect(items()[1]?.getAttribute("aria-selected")).toBe("true");
+    press("Enter");
+    const nodeId = host?.querySelector("input[aria-label='Node id']");
+    expect(document.activeElement).toBe(nodeId);
+    if (!(nodeId instanceof HTMLInputElement)) throw new Error("node id missing");
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    set?.call(nodeId, "Core");
+    act(() => {
+      nodeId.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    press("Enter");
+    expect(confirmed).toEqual([{ nodeId: "Core", path: "Sites/Core.mmd" }]);
+  });
 });

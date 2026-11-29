@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "../api";
 import { searchDiagrams } from "../lib/diagramSearch";
 import {
@@ -41,6 +41,7 @@ export function LinkNodeDialog({
   const [library, setLibrary] = useState<string | null>(libraryPath);
   const [loadedTree, setLoadedTree] = useState<TreeNode[] | null>(tree ?? null);
   const nodeOk = /^[A-Za-z_][\w-]*$/.test(nodeId.trim());
+  const nodeIdRef = useRef<HTMLInputElement>(null);
   const source = loadedTree ?? treeFromPaths(paths);
 
   useEffect(() => {
@@ -103,10 +104,16 @@ export function LinkNodeDialog({
           <label>
             Node id
             <input
+              ref={nodeIdRef}
               value={nodeId}
               aria-label="Node id"
               autoFocus
               onChange={(event) => setNodeId(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || !chosen || !nodeOk) return;
+                event.preventDefault();
+                onConfirm(nodeId.trim(), chosen);
+              }}
             />
           </label>
           {!nodeOk ? <p className="dialog-note">Use the id from the diagram, such as Atlanta.</p> : null}
@@ -116,7 +123,12 @@ export function LinkNodeDialog({
             query={query}
             onQuery={setQuery}
             chosen={chosen}
+            nodeReady={nodeOk}
             onChoose={setChosen}
+            onInsert={() => {
+              if (!busy && nodeOk && chosen) onConfirm(nodeId.trim(), chosen);
+            }}
+            onNeedNodeId={() => nodeIdRef.current?.focus()}
           />
         </div>
         <div className="modal-actions">
@@ -138,14 +150,20 @@ function LinkLibraryTree({
   query,
   onQuery,
   chosen,
+  nodeReady,
   onChoose,
+  onInsert,
+  onNeedNodeId,
 }: {
   nodes: TreeNode[];
   currentPath: string;
   query: string;
   onQuery: (value: string) => void;
   chosen: string | null;
+  nodeReady: boolean;
   onChoose: (path: string) => void;
+  onInsert: () => void;
+  onNeedNodeId: () => void;
 }) {
   const treeId = useId();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -153,6 +171,8 @@ function LinkLibraryTree({
   const [active, setActive] = useState(0);
   const saved = useRef<Set<string> | null>(null);
   const searching = useRef(false);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocus = useRef<string | null>(null);
 
   useEffect(() => {
     const needle = query.trim();
@@ -189,13 +209,33 @@ function LinkLibraryTree({
   const rows = useMemo(() => visibleLinkRows(shown, collapsed, currentPath), [shown, collapsed, currentPath]);
   const safeActive = rows.length === 0 ? 0 : Math.min(active, rows.length - 1);
 
+  useLayoutEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    buttons.current.get(key)?.focus();
+  });
+
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter"].includes(event.key)) return;
     event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Enter") {
+      const row = rows[safeActive];
+      if (!row || row.kind !== "file" || row.current) return;
+      if (chosen !== row.path) {
+        onChoose(row.path);
+        return;
+      }
+      if (nodeReady) onInsert();
+      else onNeedNodeId();
+      return;
+    }
     const moved = moveLinkTree(rows, safeActive, event.key, collapsed);
     setCollapsed(moved.collapsed);
     setActive(moved.index);
-    if (moved.pick) onChoose(moved.pick);
+    const row = rows[moved.index];
+    if (row) pendingFocus.current = `${row.kind}:${row.path}`;
   };
 
   return (
@@ -224,6 +264,11 @@ function LinkLibraryTree({
             row={row}
             active={index === safeActive}
             chosen={row.kind === "file" && chosen === row.path}
+            buttonRef={(element) => {
+              const key = `${row.kind}:${row.path}`;
+              if (element) buttons.current.set(key, element);
+              else buttons.current.delete(key);
+            }}
             onFocus={() => setActive(index)}
             onToggle={() => {
               setCollapsed((current) => {
@@ -247,6 +292,7 @@ function TreeItem({
   row,
   active,
   chosen,
+  buttonRef,
   onFocus,
   onToggle,
   onChoose,
@@ -254,6 +300,7 @@ function TreeItem({
   row: LinkTreeRow;
   active: boolean;
   chosen: boolean;
+  buttonRef: (element: HTMLButtonElement | null) => void;
   onFocus: () => void;
   onToggle: () => void;
   onChoose: () => void;
@@ -261,6 +308,7 @@ function TreeItem({
   return (
     <div role="presentation" style={{ paddingLeft: `${row.depth * 0.9}rem` }}>
       <button
+        ref={buttonRef}
         type="button"
         role="treeitem"
         aria-expanded={row.kind === "folder" ? row.expanded : undefined}
