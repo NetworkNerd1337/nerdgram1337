@@ -1,9 +1,7 @@
 import { api } from "../api";
-import { buildShareHtml, shareForeground } from "../../../server/src/shareHtml.ts";
-import { exportBackgroundColor } from "./exportSvg";
+import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
 import { parseDiagram, FALLBACK_THEME } from "./frontMatter";
 import { renderForShare } from "./mermaidRender";
-import { backgroundFromSvg, themeBackground } from "./svgBackground";
 
 /** Read a saved diagram, render it, and download one offline HTML file. */
 export async function downloadShareHtml(path: string, title: string): Promise<void> {
@@ -11,11 +9,7 @@ export async function downloadShareHtml(path: string, title: string): Promise<vo
   const parsed = parseDiagram(file.content);
   const svg = await renderForShare(file.content);
   const heading = parsed.title?.trim() || title || "diagram";
-  const background =
-    exportBackgroundColor({
-      fromSvg: backgroundFromSvg(svg),
-      fromTheme: themeBackground(parsed.theme ?? FALLBACK_THEME, parsed.themeVariables),
-    }) ?? "#ffffff";
+  const background = sharePageBackground(parsed.theme ?? FALLBACK_THEME, parsed.themeVariables);
   const html = buildShareHtml({
     title: heading,
     description: parsed.description,

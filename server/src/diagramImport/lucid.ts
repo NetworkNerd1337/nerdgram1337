@@ -105,7 +105,7 @@ function pageFromRows(
     const source = cell(item.row, "linesource");
     const target = cell(item.row, "linedestination");
     if (!source && !target) continue;
-    const label = textAt(item.row) || masterName(cell(item.row, "name"));
+    const label = textAt(item.row);
     const key = cell(item.row, "id") || `line-${item.number}`;
     pushLine(nodes, edges, warnings, key, source, target, label);
   }
@@ -138,7 +138,7 @@ function pageFromJson(page: Record<string, unknown>, index: number): DraftPage {
   lines.forEach((line, lineIndex) => {
     const key = textValue(line.id) || `line-${lineIndex + 1}`;
     const ends = lineEnds(line);
-    pushLine(nodes, edges, warnings, key, ends.source, ends.target, shapeBody(line) || masterName(textValue(line.name)));
+    pushLine(nodes, edges, warnings, key, ends.source, ends.target, shapeBody(line));
   });
   if (shapes.length === 0 && lines.length === 0) warnings.push(`${title} has no shapes.`);
   return { id, title, nodes, edges, warnings };

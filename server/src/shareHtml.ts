@@ -19,8 +19,44 @@ const LIGHT_BACKGROUND = "#f4f6f8";
 const LIGHT_FOREGROUND = "#1b1e27";
 const DARK_FOREGROUND = "#f4f6f8";
 
+/** Floor for scroll-wheel zoom. Fit may go smaller so a tall diagram still sits in the window. */
 export const SHARE_MIN_SCALE = 0.2;
 export const SHARE_MAX_SCALE = 8;
+
+/** Same page colors the browser uses for an SVG or PNG export. Dark matches Mermaid's `#333`. */
+const THEME_PAGE: Record<string, string> = {
+  default: "#f4f4f4",
+  neutral: "#ffffff",
+  dark: "#333333",
+  forest: "#ffffff",
+  base: "#ffffff",
+  neo: "#ffffff",
+  "neo-dark": "#141414",
+  redux: "#ffffff",
+  "redux-dark": "#333333",
+  "redux-color": "#ffffff",
+  "redux-dark-color": "#333333",
+};
+
+/**
+ * Page color for a shared HTML file. A `themeVariables.background` hex wins.
+ * Otherwise the theme name is used. This does not read the SVG stylesheet:
+ * its first `background` is an edge-label chip, not the page.
+ */
+export function sharePageBackground(
+  theme: string | null | undefined,
+  variables?: Record<string, unknown> | null,
+): string {
+  const fromVar = variables?.background;
+  if (typeof fromVar === "string") {
+    const hex = hexColor(fromVar, "");
+    if (hex) return hex;
+  }
+  const name = theme?.trim() ?? "";
+  if (THEME_PAGE[name]) return THEME_PAGE[name];
+  if (name.toLowerCase().includes("dark")) return THEME_PAGE.dark;
+  return "#ffffff";
+}
 
 function hexColor(value: string | undefined, fallback: string): string {
   const color = value?.trim() ?? "";
@@ -50,7 +86,7 @@ export function fitShareView(input: {
   const contentWidth = Math.max(1, input.contentWidth);
   const contentHeight = Math.max(1, input.contentHeight);
   const raw = Math.min(viewWidth / contentWidth, viewHeight / contentHeight);
-  const scale = Math.min(SHARE_MAX_SCALE, Math.max(SHARE_MIN_SCALE, raw));
+  const scale = Math.min(SHARE_MAX_SCALE, raw);
   return {
     scale,
     x: (viewWidth - contentWidth * scale) / 2,
@@ -270,20 +306,27 @@ const PAGE_SCRIPT = `
   function apply() {
     stage.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
   }
-  function contentSize() {
-    var svg = stage.querySelector("svg");
-    if (!svg) return { w: Math.max(1, stage.offsetWidth), h: Math.max(1, stage.offsetHeight) };
-    var box = svg.viewBox && svg.viewBox.baseVal;
+  function contentSize(svg) {
+    var box = svg && svg.viewBox && svg.viewBox.baseVal;
     if (box && box.width > 0 && box.height > 0) return { w: box.width, h: box.height };
+    if (!svg) return { w: Math.max(1, stage.offsetWidth), h: Math.max(1, stage.offsetHeight) };
     var bounds = svg.getBoundingClientRect();
-    return { w: Math.max(1, bounds.width), h: Math.max(1, bounds.height) };
+    var laid = scale > 0 ? scale : 1;
+    return { w: Math.max(1, bounds.width / laid), h: Math.max(1, bounds.height / laid) };
   }
   function fit() {
-    var size = contentSize();
+    var svg = stage.querySelector("svg");
+    var size = contentSize(svg);
+    if (svg) {
+      svg.setAttribute("width", String(size.w));
+      svg.setAttribute("height", String(size.h));
+      svg.style.width = size.w + "px";
+      svg.style.height = size.h + "px";
+    }
     var viewWidth = Math.max(1, viewport.clientWidth);
     var viewHeight = Math.max(1, viewport.clientHeight);
     var raw = Math.min(viewWidth / size.w, viewHeight / size.h);
-    scale = Math.min(8, Math.max(0.2, raw));
+    scale = Math.min(8, raw > 0 ? raw : 1);
     x = (viewWidth - size.w * scale) / 2;
     y = (viewHeight - size.h * scale) / 2;
     apply();

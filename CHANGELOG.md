@@ -6,7 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** A shared HTML file uses the same theme background as an SVG or PNG export, fits the diagram in the window, and drops the SVG max-width cap (#413).
+- **Fixed:** A shared HTML file uses the diagram theme background, the same dark page as an SVG or PNG export, and fits the diagram inside the window without stretching the SVG first (#413).
+- **Fixed:** A Lucid connector with no text has no edge label, matching Visio (#414).
 - **Fixed:** Visio and Lucid imports drop a trailing `.N` from a master name, label a nameless shape `(no text)`, and label a one-ended connector stub `unconnected` while the connector text stays on the edge (#414).
 - **Fixed:** `nerdgram sync connect --confirm-non-empty` confirms a repository that already has commits. The error names that flag. `--public` creates a public repository. The default stays private (#411).
 - **Security:** A browser that is not on the NerdGram machine can create the first private GitHub repository, or reconnect the repository already configured, without changing its visibility. A different repository, or a public one, is refused. A second concurrent non-local connect cannot create another first repository. Settings hides sign-in, disconnect, and token buttons that this connection cannot use. `GET /api/version` reports `isLocalPeer` from the socket address (#411).
