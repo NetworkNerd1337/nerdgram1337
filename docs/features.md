@@ -71,7 +71,7 @@ Tags are comment lines in the diagram body:
 %% nerdgram:tag core-rtr>dist-sw#1 l3 vrf:GUEST
 ```
 
-Those comment lines are the layer. Turning layers on also writes `layers: true` under `nerdgram:` in the front matter. There is no separate layers file, and there is no Remove button, because the file stays plain Mermaid. Add a view by writing another `%% nerdgram:tag` line. Remove one by deleting that line. Change which views a node or a link belongs to by editing the tokens on its line.
+Those comment lines are the layer. Turning layers on also writes `layers: true` under `nerdgram:` in the front matter. There is no separate layers file. Add a view by writing another `%% nerdgram:tag` line. Removing a layer means deleting its tag line, or the tokens on that line, in the code. **Clear view**, **Clear free tags**, and **Clear all layers**, described below, delete those tokens for you and drop a line that has nothing left. You can edit the same lines by hand. Change which views a node or a link belongs to by editing its tokens.
 
 Before:
 
