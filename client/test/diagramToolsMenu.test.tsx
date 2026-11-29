@@ -21,6 +21,7 @@ function Tools({
   loaded = true,
   onSuggest = () => undefined,
   onLink = () => undefined,
+  onLinks = () => undefined,
   onSource = () => undefined,
 }: {
   source?: string;
@@ -28,6 +29,7 @@ function Tools({
   loaded?: boolean;
   onSuggest?: () => void;
   onLink?: () => void;
+  onLinks?: () => void;
   onSource?: (next: string) => void;
 }) {
   const previewRef = { current: host };
@@ -43,6 +45,7 @@ function Tools({
         onSource={onSource}
         onSuggest={onSuggest}
         onLink={onLink}
+        onLinks={onLinks}
       />
       <LayerControls
         source={source}
@@ -127,6 +130,7 @@ describe("Diagram tools menu", () => {
     expect(item("Layers").getAttribute("aria-pressed")).toBe("false");
     expect(item("Suggest groups").getAttribute("data-testid")).toBe("suggest-groups");
     expect(item("Link to diagram…").getAttribute("data-testid")).toBe("link-to-diagram");
+    expect(item("Links").getAttribute("data-testid")).toBe("diagram-links");
     expect(item("Trace path")).toBeTruthy();
     act(() => {
       item("Layers").dispatchEvent(new MouseEvent("click", { bubbles: true }));

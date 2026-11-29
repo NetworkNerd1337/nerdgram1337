@@ -13,6 +13,7 @@ import {
   normalizeWorkspacePath,
   resolveDiagramTarget,
 } from "../src/diagramLinks.js";
+import { acquireLock } from "../src/locks.js";
 import { resolveSafePath } from "../src/paths.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -251,6 +252,23 @@ describe("link API", () => {
     expect(removed.status).toBe(204);
     const after = await request(app).get("/api/file").query({ path: "Regions/Sites/Atlanta.mmd" }).set("Host", HOST);
     expect(after.status).toBe(404);
+  });
+
+  it("renames and skips a locked diagram instead of rewriting it", async () => {
+    await writeNew("WAN.mmd", overview);
+    await writeNew("Sites/Atlanta.mmd", detail);
+    await acquireLock("WAN.mmd", "tab-wan");
+
+    const renamed = await request(app)
+      .patch("/api/rename")
+      .set(json)
+      .send({ from: "Sites/Atlanta.mmd", to: "Sites/Atlanta-Core.mmd", updateLinks: true });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.path).toBe("Sites/Atlanta-Core.mmd");
+    expect(renamed.body.updated).not.toContain("WAN.mmd");
+    expect(renamed.body.skippedLocked).toEqual(["WAN.mmd"]);
+    const wan = await request(app).get("/api/file").query({ path: "WAN.mmd" }).set("Host", HOST);
+    expect(wan.body.content).toContain('click Atlanta "nerdgram:Sites/Atlanta.mmd" "Open Atlanta"');
   });
 });
 

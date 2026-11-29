@@ -83,10 +83,15 @@ function sameOver(current: OverTarget | null, next: OverTarget | null): boolean 
 
 function organizeStatus(
   fallback: string,
-  result: { updated?: string[]; dataFiles?: { from: string; to: string }[] },
+  result: { updated?: string[]; skippedLocked?: string[]; dataFiles?: { from: string; to: string }[] },
 ): string {
   const parts: string[] = [];
   if (result.updated?.length) parts.push(`Updated links in ${result.updated.join(", ")}.`);
+  if (result.skippedLocked?.length) {
+    parts.push(
+      `Left links unchanged in ${result.skippedLocked.join(", ")} because that diagram is open in an editor.`,
+    );
+  }
   const data = dataMoveSentence(result.dataFiles ?? []);
   if (data) parts.push(data);
   if (parts.length === 0) return fallback;
@@ -455,7 +460,7 @@ export function DashboardPage() {
             setModal(null);
             setLinkPrompt({
               title: "Update diagram links?",
-              intro: "These diagrams have click links that point here. Renaming updates those links.",
+              intro: "These diagrams in this library have click links that point here. Renaming updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
               files: err.files ?? [],
               confirmLabel: "Rename and update links",
               run: async () => {
@@ -614,7 +619,7 @@ export function DashboardPage() {
       if (err instanceof ApiError && err.code === "links") {
         setLinkPrompt({
           title: "Update diagram links?",
-          intro: "These diagrams have click links that point here. Moving updates those links.",
+          intro: "These diagrams in this library have click links that point here. Moving updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
           files: err.files ?? [],
           confirmLabel: "Move and update links",
           run: async () => {

@@ -38,6 +38,8 @@ export type DiagramLinkRow = {
   path: string | null;
   label: string;
   broken?: boolean;
+  target?: string;
+  line?: number;
 };
 
 type DiagramInfoPanelProps = {
@@ -162,11 +164,11 @@ export function DiagramInfoPanel({
             {linksTo.map((link) => (
               <li key={`${link.label}:${link.path ?? "missing"}`}>
                 {link.path && !link.broken && onOpenDiagram ? (
-                  <button type="button" onClick={() => onOpenDiagram(link.path as string)}>
+                  <button type="button" className="link-row" onClick={() => onOpenDiagram(link.path as string)}>
                     {link.label}
                   </button>
                 ) : (
-                  <span>
+                  <span className="link-row is-unavailable">
                     {link.label}
                     {link.broken ? " (missing)" : ""}
                   </span>
@@ -183,11 +185,11 @@ export function DiagramInfoPanel({
             {linkedFrom.map((link) => (
               <li key={link.path ?? link.label}>
                 {link.path && onOpenDiagram ? (
-                  <button type="button" onClick={() => onOpenDiagram(link.path as string)}>
+                  <button type="button" className="link-row" onClick={() => onOpenDiagram(link.path as string)}>
                     {link.label}
                   </button>
                 ) : (
-                  <span>{link.label}</span>
+                  <span className="link-row is-unavailable">{link.label}</span>
                 )}
               </li>
             ))}

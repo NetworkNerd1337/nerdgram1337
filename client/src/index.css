@@ -1662,13 +1662,95 @@ svg .node .nerdgram-link-badge.is-unavailable > path {
   padding-left: 1.1rem;
 }
 
-.info-links button {
+.info-links .link-row {
   font: inherit;
   color: var(--accent);
   background: transparent;
   border: 0;
-  padding: 0;
+  border-radius: 6px;
+  padding: 0.05rem 0.2rem;
   cursor: pointer;
+  text-align: left;
+}
+
+.info-links button.link-row:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.info-links button.link-row:active {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.info-links button.link-row:focus-visible {
+  outline: 2px solid var(--checks-focus);
+  outline-offset: 2px;
+}
+
+.info-links button.link-row:disabled,
+.info-links .link-row.is-unavailable {
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: default;
+}
+
+.links-panel h2,
+.links-panel h3 {
+  color: var(--ink);
+}
+
+.links-panel .link-row-note {
+  color: var(--ink-soft);
+}
+
+.links-panel .btn:hover:not(:disabled) {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.links-panel .btn:active:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.links-panel .btn:focus-visible,
+.affected-links-dialog .btn:focus-visible {
+  outline: 2px solid var(--checks-focus);
+  outline-offset: 2px;
+}
+
+.links-panel .btn:disabled,
+.affected-links-dialog .btn:disabled {
+  background: var(--bg-muted);
+  color: var(--ink-soft);
+  border-color: var(--line);
+  opacity: 1;
+  box-shadow: none;
+  transform: none;
+}
+
+.affected-links-dialog .affected-links {
+  color: var(--ink);
+  background: var(--bg-muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem 0.45rem 1.4rem;
+}
+
+.affected-links-dialog .btn-ghost:hover:not(:disabled) {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.affected-links-dialog .btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.affected-links-dialog .btn:active:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .editor-panels {
@@ -2701,6 +2783,26 @@ path.is-dimmed {
 
 .diagram-checks-finding:hover {
   background: var(--checks-hover);
+  color: var(--checks-ink);
+}
+
+.diagram-checks-finding:active {
+  background: var(--accent-soft);
+  color: var(--checks-ink);
+}
+
+.diagram-checks-finding:hover .diagram-checks-severity.warning,
+.diagram-checks-finding:active .diagram-checks-severity.warning,
+.health-finding:hover .diagram-checks-severity.warning,
+.health-finding:active .diagram-checks-severity.warning {
+  color: var(--checks-warn);
+}
+
+.diagram-checks-finding:hover .diagram-checks-severity.error,
+.diagram-checks-finding:active .diagram-checks-severity.error,
+.health-finding:hover .diagram-checks-severity.error,
+.health-finding:active .diagram-checks-severity.error {
+  color: var(--checks-bad);
 }
 
 .diagram-checks-severity {
@@ -6007,8 +6109,45 @@ button.breadcrumb-current {
   text-decoration: none;
 }
 
-.health-group li a:hover {
+.health-finding {
+  color: var(--ink);
+  background: transparent;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.health-finding-where {
   color: var(--accent);
+}
+
+.health-finding-message {
+  color: var(--ink);
+}
+
+.health-finding:hover {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.health-finding:active {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.health-finding:focus-visible,
+.health-group-toggle:focus-visible {
+  outline: 2px solid var(--checks-focus);
+  outline-offset: 2px;
+}
+
+.health-group-toggle:hover {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.health-group-toggle:active {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 @media (max-width: 720px) {
