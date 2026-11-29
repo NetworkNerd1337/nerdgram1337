@@ -35,19 +35,19 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 }
 
 describe("changelog notes", () => {
-  it("prints the Crossstaff title and the 2.5.0 section without the heading", () => {
-    const title = notes(["--title", "v2.5.0"]);
+  it("prints the Crossstaff title and the 2.5.1 section without the heading", () => {
+    const title = notes(["--title", "v2.5.1"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.5.0 Crossstaff\n");
-    const body = notes(["v2.5.0"]);
+    expect(title.stdout).toBe("v2.5.1 Crossstaff\n");
+    const body = notes(["v2.5.1"]);
     expect(body.code).toBe(0);
-    expect(body.stdout.startsWith("First release on the Crossstaff line.")).toBe(true);
-    expect(body.stdout).toContain("layered views");
-    expect(body.stdout).toContain("trace a path");
-    expect(body.stdout).toContain("CLI and MCP path tracing is not planned");
+    expect(body.stdout.startsWith("Patch on the Crossstaff line.")).toBe(true);
+    expect(body.stdout).toContain("linked diagrams");
+    expect(body.stdout).toContain("Layered tag");
+    expect(body.stdout).toContain("AGENTS.md");
     expect(body.stdout).not.toContain("New release available!");
-    expect(body.stdout).not.toContain('## 2.5.0 "Crossstaff"');
-    expect(body.stdout).not.toContain("Patch on the Azimuth line.");
+    expect(body.stdout).not.toContain('## 2.5.1 "Crossstaff"');
+    expect(body.stdout).not.toContain("First release on the Crossstaff line.");
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
