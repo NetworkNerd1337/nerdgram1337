@@ -8,6 +8,7 @@ import {
 import type { CommandContext, PaletteCommand } from "./commands";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
+import { applyDiagramPatch, parseDiagram } from "./frontMatter";
 
 const STORAGE = "nerdgram.layerView";
 
@@ -29,6 +30,11 @@ export function layersPaletteCommand(input: {
       input.onToggle();
     },
   };
+}
+
+export function toggleLayers(source: string, onSource: (source: string) => void): void {
+  const next = applyDiagramPatch(source, { layers: parseDiagram(source).layers === true ? false : true });
+  if (next.ok) onSource(next.source);
 }
 
 export function readLayerChoice(path: string): LayerChoice {

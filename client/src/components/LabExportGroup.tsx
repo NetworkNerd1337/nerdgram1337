@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import type { ExportFormat } from "../lib/exportDiagram";
 
@@ -8,62 +8,18 @@ export type LabExporter = {
   description: string;
 };
 
-export const LAB_EXPORT_HINT_ID = "lab-export-hint";
+const IMAGE_ITEMS: { id: ExportFormat | "png-transparent"; label: string }[] = [
+  { id: "svg", label: "SVG" },
+  { id: "png", label: "PNG" },
+  { id: "png-transparent", label: "PNG (transparent)" },
+  { id: "jpg", label: "JPG" },
+  { id: "pdf", label: "PDF" },
+  { id: "html", label: "HTML" },
+];
 
-export const LAB_EXPORT_HINT = "Needs network data. Generate the diagram from data to enable.";
+const LAB_NOTE = "Available for diagrams built from network data.";
 
-/** The Export as group for installed design exporters. Entries are disabled when the diagram has no network JSON. */
-export function LabExportGroup({
-  exporters,
-  enabled,
-}: {
-  exporters: readonly LabExporter[];
-  enabled: boolean;
-}) {
-  if (exporters.length === 0) return null;
-  return (
-    <optgroup label="Lab and automation">
-      {enabled ? null : (
-        <option value="unavailable" disabled>
-          {LAB_EXPORT_HINT}
-        </option>
-      )}
-      {exporters.map((item) => (
-        <option
-          key={item.id}
-          value={enabled ? `lab:${item.id}` : `unavailable:${item.id}`}
-          disabled={!enabled}
-          title={enabled ? item.description : LAB_EXPORT_HINT}
-        >
-          {item.name}
-        </option>
-      ))}
-    </optgroup>
-  );
-}
-
-/** Visible explanation under Export as. A native select cannot hold the link. */
-export function LabExportHint({
-  enabled,
-  exporterCount,
-  onOpenGenerate,
-}: {
-  enabled: boolean;
-  exporterCount: number;
-  onOpenGenerate?: (event: MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  if (enabled || exporterCount === 0) return null;
-  return (
-    <p id={LAB_EXPORT_HINT_ID} className="export-hint">
-      Needs network data.{" "}
-      <Link to="/generate" onClick={onOpenGenerate}>
-        Generate the diagram from data
-      </Link>{" "}
-      to enable.
-    </p>
-  );
-}
-
+/** Compact Export menu. Image formats stay available. Lab files need network data. */
 export function ExportFormatMenu({
   exporters,
   enabled,
@@ -77,41 +33,134 @@ export function ExportFormatMenu({
   onLab: (id: string) => void;
   onOpenGenerate?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const locked = !enabled && exporters.length > 0;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const showLabs = exporters.length > 0;
+  const labsLocked = showLabs && !enabled;
+
+  const close = (restoreFocus: boolean) => {
+    setOpen(false);
+    if (restoreFocus) buttonRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointer);
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => window.removeEventListener("pointerdown", onPointer);
+  }, [open]);
+
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (items.length === 0) return;
+      const next =
+        event.key === "ArrowDown" ? (index + 1 + items.length) % items.length : (index - 1 + items.length) % items.length;
+      items[index < 0 ? 0 : next]?.focus();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const current = document.activeElement;
+    if (!(current instanceof HTMLElement) || !menuRef.current?.contains(current)) return;
+    event.preventDefault();
+    if (current.getAttribute("aria-disabled") === "true") return;
+    current.click();
+  };
+
+  const chooseImage = (id: (typeof IMAGE_ITEMS)[number]["id"]) => {
+    close(false);
+    if (id === "png-transparent") onImage("png", true);
+    else onImage(id);
+  };
+
   return (
-    <div className="export-menu">
-      <label className="export-label">
-        Export as
-        <select
-          aria-label="Export format"
-          aria-describedby={locked ? LAB_EXPORT_HINT_ID : undefined}
-          defaultValue=""
-          onChange={(event) => {
-            const value = event.target.value;
-            event.target.value = "";
-            if (value === "png-transparent") {
-              onImage("png", true);
-            } else if (value === "svg" || value === "png" || value === "jpg" || value === "pdf" || value === "html") {
-              onImage(value);
-            } else if (value.startsWith("lab:")) {
-              const id = value.slice(4);
-              if (id) onLab(id);
-            }
-          }}
+    <div className="export-menu editor-more" ref={rootRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`btn btn-ghost${open ? " is-active" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" || open) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        Export
+      </button>
+      {open ? (
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="editor-more-menu export-popover"
+          role="menu"
+          aria-label="Export"
+          onKeyDown={onMenuKey}
         >
-          <option value="" disabled>
-            Choose…
-          </option>
-          <option value="svg">SVG</option>
-          <option value="png">PNG</option>
-          <option value="png-transparent">PNG (transparent)</option>
-          <option value="jpg">JPG</option>
-          <option value="pdf">PDF</option>
-          <option value="html">HTML</option>
-          <LabExportGroup exporters={exporters} enabled={enabled} />
-        </select>
-      </label>
-      <LabExportHint enabled={enabled} exporterCount={exporters.length} onOpenGenerate={onOpenGenerate} />
+          <p className="export-menu-heading" role="presentation">
+            Image and document
+          </p>
+          {IMAGE_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              onClick={() => chooseImage(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+          {showLabs ? (
+            <>
+              <p className="export-menu-heading" role="presentation">
+                Lab and automation
+              </p>
+              {labsLocked ? (
+                <p className="export-menu-note">
+                  {LAB_NOTE}{" "}
+                  <Link to="/generate" onClick={onOpenGenerate}>
+                    Generate from data…
+                  </Link>
+                </p>
+              ) : null}
+              {exporters.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className="editor-more-item"
+                  aria-disabled={labsLocked || undefined}
+                  title={item.description}
+                  onClick={() => {
+                    if (labsLocked) return;
+                    close(false);
+                    onLab(item.id);
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

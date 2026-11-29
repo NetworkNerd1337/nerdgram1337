@@ -112,5 +112,20 @@ describe("presentation controls at a phone width", () => {
       css.indexOf(".preview-toolbar.is-single-row select"),
     );
     expect(toolbar).toContain("flex-wrap: nowrap");
+    const selects = css.slice(
+      css.indexOf(".preview-toolbar.is-single-row select {"),
+      css.indexOf(".preview-toolbar.is-single-row .btn,"),
+    );
+    expect(selects).toContain("max-width: 5rem");
+    expect(selects).toContain("flex: 0 1 4.6rem");
+    const present = css.slice(
+      css.indexOf(".preview-toolbar.is-single-row .preview-present-label {"),
+      css.indexOf(".preview-toolbar select {"),
+    );
+    expect(present).toContain("position: absolute");
+    const page = readFileSync(path.resolve("src/pages/EditorPage.tsx"), "utf8");
+    expect(page).toContain('aria-label="Present"');
+    expect(page).toContain('title="Present"');
+    expect(page).toContain('className="preview-present-label">Present');
   });
 });
