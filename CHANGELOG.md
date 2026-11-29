@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** The automation API table lists `route` and `arpmac` on generate preview, create, and upsert, and it lists `hosts` (`ports`, `port-counts`, `vlan-counts`). `view` is required for network on those calls, and `direction` and `groupBy` name the values the server accepts (#404).
 
 ## 2.6.0 "Astrolabe" - 2026-11-29
 
