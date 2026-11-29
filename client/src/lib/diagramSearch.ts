@@ -2,8 +2,10 @@ import { api } from "../api";
 import type { DiagramSearchResponse } from "../types";
 
 /**
- * Shared diagram search. The dashboard field and the command palette both
- * call this. It debounces at the call site and does not read diagram files.
+ * Shared diagram search. The dashboard field, the command palette, and
+ * Link to diagram all call this. Full scope is the default: file name, path,
+ * title, tags, description, notes, and text in the diagram. `namesOnly`
+ * is only the dashboard's Names only switch. The link picker never sets it.
  */
 export function searchDiagrams(
   query: string,

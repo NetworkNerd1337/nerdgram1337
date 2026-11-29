@@ -1588,6 +1588,38 @@ a {
   margin: 0.35rem 0.75rem 0;
 }
 
+.link-library-tree {
+  max-height: min(16rem, 40vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.link-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  border-radius: 8px;
+  padding: 0.28rem 0.4rem;
+  font: inherit;
+}
+
+.link-tree-item:focus-visible,
+.link-tree-item.is-chosen {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.link-tree-item.is-current {
+  color: var(--ink-soft);
+}
+
 .affected-links,
 .link-node-list {
   margin: 0.4rem 0 0.8rem;

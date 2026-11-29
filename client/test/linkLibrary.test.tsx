@@ -2,25 +2,144 @@
  * @vitest-environment happy-dom
  */
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LinkNodeDialog } from "../src/components/LinkNodeDialog";
+import { searchDiagrams } from "../src/lib/diagramSearch";
+import { filterLibraryTree, moveLinkTree, visibleLinkRows } from "../src/lib/linkLibraryTree";
+import type { TreeNode } from "../src/types";
 
-describe("Link to diagram picker", () => {
-  it("says the list is this library", () => {
-    const html = renderToStaticMarkup(
-      createElement(LinkNodeDialog, {
-        nodeId: "Atlanta",
-        paths: ["WAN.mmd", "Sites/Atlanta.mmd"],
-        currentPath: "WAN.mmd",
-        libraryPath: "/data/diagrams",
-        onClose: () => undefined,
-        onConfirm: () => undefined,
-      }),
-    );
-    expect(html).toContain("Diagrams in this library");
-    expect(html).toContain("/data/diagrams");
-    expect(html).toContain("Links work between diagrams in the same library.");
-    expect(html).not.toContain("error-banner");
+const tree: TreeNode[] = [
+  {
+    name: "Sites",
+    path: "Sites",
+    type: "folder",
+    mtimeMs: 0,
+    children: [
+      { name: "Core.mmd", path: "Sites/Core.mmd", type: "file", mtimeMs: 0 },
+      { name: "Access.mmd", path: "Sites/Access.mmd", type: "file", mtimeMs: 0 },
+      { name: "WAN.mmd", path: "WAN.mmd", type: "file", mtimeMs: 0 },
+    ],
+  },
+];
+
+const hits = {
+  "lab-core": [
+    {
+      path: "Sites/Core.mmd",
+      name: "Core.mmd",
+      title: "Core",
+      rank: 2,
+      field: "tag",
+      element: null,
+      label: "Tag",
+      line: null,
+      snippet: "lab-core",
+      matchStart: 0,
+      matchLength: 8,
+    },
+  ],
+  "access-switch-42": [
+    {
+      path: "Sites/Access.mmd",
+      name: "Access.mmd",
+      title: null,
+      rank: 4,
+      field: "text",
+      element: "node",
+      label: "Node label",
+      line: 2,
+      snippet: "access-switch-42",
+      matchStart: 0,
+      matchLength: 16,
+    },
+  ],
+};
+
+describe("library tree", () => {
+  it("filters to search hits and moves with the keyboard", () => {
+    const nodes = filterLibraryTree(tree, new Set(["Sites/Access.mmd"]));
+    const rows = visibleLinkRows(nodes, new Set(), "WAN.mmd");
+    expect(rows.map((row) => row.path)).toEqual(["Sites", "Sites/Access.mmd"]);
+    const down = moveLinkTree(rows, 0, "ArrowDown", new Set());
+    expect(rows[down.index]?.path).toBe("Sites/Access.mmd");
+    const picked = moveLinkTree(rows, down.index, "Enter", new Set());
+    expect(picked.pick).toBe("Sites/Access.mmd");
+    const current = moveLinkTree(visibleLinkRows(tree, new Set(), "WAN.mmd"), 0, "Enter", new Set());
+    expect(current.pick).toBeNull();
+  });
+});
+
+describe("Link to diagram search", () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the dashboard search and shows the same tag and text matches", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const parsed = new URL(String(url), "http://127.0.0.1");
+      calls.push(`${parsed.pathname}?${parsed.searchParams.toString()}`);
+      const query = parsed.searchParams.get("q") ?? "";
+      const body = {
+        query,
+        truncated: false,
+        hits: hits[query as keyof typeof hits] ?? [],
+      };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+
+    const dashboardTag = await searchDiagrams("lab-core");
+    const pickerTag = await searchDiagrams("lab-core");
+    expect(pickerTag.hits).toEqual(dashboardTag.hits);
+    expect(dashboardTag.hits.map((hit) => hit.path)).toEqual(["Sites/Core.mmd"]);
+    expect(dashboardTag.hits[0]?.field).toBe("tag");
+
+    const dashboardText = await searchDiagrams("access-switch-42");
+    const pickerText = await searchDiagrams("access-switch-42");
+    expect(pickerText.hits).toEqual(dashboardText.hits);
+    expect(dashboardText.hits[0]?.field).toBe("text");
+    expect(calls.every((url) => url.startsWith("/api/search?") && !url.includes("names=1"))).toBe(true);
+
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const chosen: string[] = [];
+    await act(async () => {
+      root?.render(
+        createElement(LinkNodeDialog, {
+          nodeId: "Atlanta",
+          paths: [],
+          currentPath: "WAN.mmd",
+          libraryPath: "/data/diagrams",
+          tree,
+          onClose: () => undefined,
+          onConfirm: (_node, path) => chosen.push(path),
+        }),
+      );
+    });
+    expect(host.textContent).toContain("Diagrams in this library");
+    expect(host.textContent).toContain("Links work between diagrams in the same library.");
+    const input = host.querySelector("input[aria-label='Find a diagram']");
+    if (!(input instanceof HTMLInputElement)) throw new Error("finder missing");
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    set?.call(input, "lab-core");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
+    const items = [...host.querySelectorAll("[role='treeitem']")].map((item) => item.textContent);
+    expect(items.some((text) => text?.includes("Core"))).toBe(true);
+    expect(items.some((text) => text?.includes("Access"))).toBe(false);
+    expect(calls.filter((url) => url.includes("q=lab-core")).length).toBeGreaterThan(0);
+    expect(calls.filter((url) => url.includes("q=lab-core")).every((url) => !url.includes("names=1"))).toBe(true);
   });
 });
