@@ -7,6 +7,7 @@ import {
   type DataShape,
   type FieldSpec,
   type FlowDirection,
+  type GraphModel,
   type NetworkView,
   type RowIssue,
 } from "../../../server/src/diagramData.ts";
@@ -31,6 +32,7 @@ export type WizardInspection = {
   counts: { nodes: number; edges: number; groups: number };
   direction: FlowDirection;
   grouping: boolean;
+  model?: GraphModel;
 };
 
 export type MapperWarning = { path: string; message: string };
@@ -80,6 +82,8 @@ export type WizardState = {
   hubLayout: "" | "compact" | "radial";
   /** Routing tables. ports draws each host. Counts draw one node per port or VLAN. */
   hosts: "ports" | "port-counts" | "vlan-counts";
+  /** Graph from the last preview. The split plan is computed from it. */
+  model: GraphModel | null;
 };
 
 export type WizardAction =
@@ -141,6 +145,7 @@ export function initialWizardState(folder = ""): WizardState {
     fatal: null,
     hubLayout: "",
     hosts: "ports",
+    model: null,
   };
 }
 
@@ -257,6 +262,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         grouping: action.result.grouping,
         shape: state.shape === "auto" ? action.result.shape : state.shape,
         detectedFormat: action.result.format,
+        model: action.result.model ?? state.model,
         fatal: null,
       };
     case "fatal":

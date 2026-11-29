@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** **From data** can split one import into an overview and child diagrams. An optional diagram column names the child file. The plan lists the files, the links, and any problem with the exact fix, and nothing is written until you confirm. Without that column, a device with 50 or more neighbors only proposes a split (#398).
 - **Added:** **Link to diagram…** writes a Mermaid click as a path relative to the current diagram. A linked node shows a link mark, and clicking it opens that diagram in this window with a back trail. A link that leaves the library shows a quieter mark and a short note (#396).
 - **Changed:** **Link to diagram…** finds diagrams with the same search as the dashboard, and lists this library as a folder tree. Home and End move through that tree, Escape closes the picker, and the link mark follows Light, Dark, and Match system (#396).
 - **Added:** **Links** lists the diagrams this file opens and the diagrams that link here, including when Diagram info is closed. Diagram health names a missing target and how to fix it. Renaming or moving asks before updating those links, and skips a file that is open in an editor. **Move to…** hides the folder list while that confirmation is open, and Escape cancels it. Those surfaces follow Light, Dark, and Match system (#397).

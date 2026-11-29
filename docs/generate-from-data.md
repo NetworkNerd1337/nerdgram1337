@@ -10,6 +10,31 @@ Two shapes are accepted. A links table has a local device, a local port, a remot
 
 Sample files are [docs/samples/campus-links.csv](samples/campus-links.csv) and [docs/samples/campus.json](samples/campus.json). The CSV is a links table. The JSON is nodes, edges, and a link from Atlanta to `Sites/Atlanta.mmd`. That JSON shape is [docs/schema/graph.schema.json](schema/graph.schema.json), served at `GET /api/v1/schema/graph.json`.
 
+## Split into linked diagrams
+
+An optional `diagram` column names the child diagram for that device. The same name is the same file. A value that ends in `.mmd` and is already in this library stays a click from that device, and the device stays in its child diagram, or on the overview when it has no plain name. The plan lists it as `dist-a → Existing.mmd (already in this library)`, and the file that contains the device gets `click dist-a "Existing.mmd" "Open Existing"`, with the path relative to that file. A `.mmd` path that is not in the library is a problem: `Missing.mmd isn't in this library. Add that diagram first, fix the path, or use a plain name like Missing to create it in this split.` Confirm stays off until that is fixed. A plain name, such as `Core`, is a file this import will create. **Download split sample** on the generate page saves [docs/samples/split/campus-split.csv](samples/split/campus-split.csv). The help next to that button says what the column does.
+
+Before the split, every device is in one flowchart:
+
+```mermaid
+flowchart LR
+  core-rtr[core-rtr] --> dist-a[dist-a]
+  dist-a --> access-sw[access-sw]
+```
+
+After you confirm, `Campus.mmd` is the overview and links to the children. `Core.mmd` and `Access.mmd` hold the devices. A link that crosses those files is a click to the other diagram, relative to the file that contains it:
+
+```mermaid
+flowchart LR
+  Core[Core] --> Access[Access]
+  click Core "Core.mmd" "Open Core"
+  click Access "Access.mmd" "Open Access"
+```
+
+Create diagram opens the plan first. It lists each file, each click, and any problem with the exact fix: a device with no diagram name, two names for the same device, a character a file name cannot use, a new file that is already in the library, or a `.mmd` path that is not there yet. Nothing is written until you confirm. An existing file is not replaced. Escape closes the plan and leaves the library as it was. Without the column, a device with 50 or more neighbors only proposes a split. You can accept that proposal, change the child name, or keep one diagram.
+
+Network JSON can use the same plain `diagram` name on a device. A `.mmd` path there is still a click to an existing file. See [Translators](translators.md).
+
 The data file is saved next to the diagram (`Campus.mmd` and `Campus.csv`, `Core.mmd` and `Core.lldp`, or `Campus.mmd` and `Campus.network.json`). GitHub sync copies both. The diagram's front matter records the file, the column mapping, and the direction under `nerdgram.source`. CDP and LLDP also record `groupBy` and, when you typed one, the local device name. Network JSON records `view` (`l3`, `l2`, or `layered`) and the options used to build that view. That path is from the workspace root. Renaming, moving, or duplicating the diagram moves or copies a data file that sits in the same folder and updates that path. Duplicate can instead keep sharing the original file. Delete can move the data file to the trash with the diagram or leave it in place. Generated lines sit between `%% nerdgram:generated` and `%% nerdgram:generated end`. **Refresh from data** in the editor reads that file, shows nodes and edges added, removed, and changed, and writes the generated block only after you apply it. `nerdgram generate` does the same update when that path already exists: the first run creates the diagram, and the next run replaces the generated block and the data file. `--create-only` refuses when the path exists. Notes, the theme, and anything outside the markers stay, including a node you added by hand.
 
 A file can be up to 4 MiB, the same cap for CSV, JSON, CDP, LLDP, a routing table, ARP and MAC tables, and network JSON. That is about 3,000 CDP detail neighbors, or a full BGP or OSPF table plus ARP and MAC output from many devices. A paste over that size is refused with the same message as the other inputs: it is larger than 4 MiB. There is no smaller cap on the routing-table parser, the generate or refresh request, the paste box, or the MCP tool. The HTTP body parser allows 5mb, so the 4 MiB check is the one that answers. A diagram still stops at 2,000 nodes and 5,000 edges. The app sets Mermaid's text limit to 4 MiB and its edge limit to 5,000. A diagram's front matter, or an `%%{init}%%` directive, cannot raise those. A hub with many leaf neighbors can be drawn as a compact grid or as rings. In **Diagram info**, set **Hub layout** to **Compact grid** or **Radial rings**. That writes `nerdgram.hubLayout` in the file. Leave it unset and the diagram keeps the usual rank layout. The preview step says so before you create the file when the diagram has 200 nodes or more, or a hub with 50 or more leaf neighbors. Choose **Default rank**, **Compact hub layout**, or **Radial hub layout**. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Compact and radial write the same `nerdgram.hubLayout` field. A smaller import does not ask. The editor preview **Fit** shows the whole diagram when that zoom stays at least 25%. A page fit below 25% uses the shorter side and lets you pan. A bad row, or a neighbor block that cannot be parsed, names its row or line and does not create the diagram. Labels are escaped so a cell or a hostname cannot close a Mermaid string or add a directive.

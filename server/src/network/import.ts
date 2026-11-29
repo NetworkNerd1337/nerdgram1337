@@ -106,6 +106,7 @@ function toModel(nodes: BuiltNode[], edges: BuiltEdge[]): GraphModel {
       group: node.group,
       className: node.className,
       diagram: node.diagram,
+      ...(node.splitGroup ? { splitGroup: node.splitGroup } : {}),
       ...(node.tags && node.tags.length > 0 ? { tags: node.tags } : {}),
     })),
     edges: edges.map((edge) => ({

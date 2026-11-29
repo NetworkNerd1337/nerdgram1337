@@ -23,6 +23,7 @@ import {
 } from "../lib/generateWizard";
 import { contentWithStyle } from "../lib/stylePresets";
 import { applyDiagramPatch } from "../lib/frontMatter";
+import type { TreeNode } from "../types";
 
 export function GeneratePage() {
   const navigate = useNavigate();
@@ -102,7 +103,7 @@ export function GeneratePage() {
     }
   };
 
-  const create = async () => {
+  const create = async (split?: { acceptProposal: boolean; childName: string }) => {
     setBusy(true);
     try {
       const request = previewRequest(state);
@@ -111,6 +112,7 @@ export function GeneratePage() {
         path: diagramFilePath(state),
         storeData: true,
         dataName: request.sourceFile,
+        ...(split ? { split: true, acceptProposal: split.acceptProposal, childName: split.childName } : {}),
       });
       let next = created.mermaid;
       if (preset.style) next = contentWithStyle(next, preset.style);
@@ -164,10 +166,20 @@ export function GeneratePage() {
               mapperWarnings: converted.warnings,
             };
           }}
+          libraryPaths={mmdPaths(tree)}
           onInspect={(step, patch) => void inspect(step, patch)}
-          onCreate={() => void create()}
+          onCreate={(split) => void create(split)}
         />
       </div>
     </div>
   );
+}
+
+function mmdPaths(nodes: readonly TreeNode[]): string[] {
+  const paths: string[] = [];
+  for (const node of nodes) {
+    if (node.type === "file" && node.path.toLowerCase().endsWith(".mmd")) paths.push(node.path);
+    if (node.children) paths.push(...mmdPaths(node.children));
+  }
+  return paths;
 }

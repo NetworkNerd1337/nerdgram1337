@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { extensionForFormat } from "./dataFiles.js";
+import { planDiagramSplit } from "./diagramSplit.js";
 import {
   assertDataPath,
   dataFail,
@@ -30,6 +31,12 @@ export type CreateGeneratedInput = ImportInput & {
   /** Defaults to true. The data file is written next to the diagram. */
   storeData?: boolean;
   dataName?: string;
+  /** Write the dry-run split after the caller confirms it. */
+  split?: boolean;
+  /** Accept a neighbor-count proposal. A data-driven split does not need this. */
+  acceptProposal?: boolean;
+  /** Name for the proposed child diagram. */
+  childName?: string;
 };
 
 export type RefreshGeneratedInput = {
@@ -186,6 +193,25 @@ export async function createGeneratedDiagram(input: CreateGeneratedInput): Promi
     throw dataFail(400, fixListedMessage(preview.format, "creating the diagram"), "invalid", { errors: preview.errors });
   }
 
+  let splitBuild: ReturnType<typeof planDiagramSplit> | null = null;
+  if (input.split) {
+    const listed = await store.listDiagramMeta();
+    splitBuild = planDiagramSplit(preview.model, {
+      overviewPath: diagramPath,
+      existingPaths: listed.diagrams.map((item) => item.path),
+      acceptProposal: input.acceptProposal === true,
+      childName: input.childName,
+      direction: preview.direction,
+    });
+    const apply = splitBuild.plan.mode === "data" || (splitBuild.plan.mode === "proposed" && input.acceptProposal === true);
+    if (apply && !splitBuild.plan.ready) {
+      throw dataFail(400, splitBuild.plan.problems[0]?.message || "Fix the split before creating the diagrams.", "invalid", {
+        errors: splitBuild.plan.problems.map((item) => ({ row: item.row, message: `${item.message} ${item.fix}` })),
+      });
+    }
+    if (!apply) splitBuild = null;
+  }
+
   let dataPath = "";
   let edgesPath = "";
   if (input.storeData !== false) {
@@ -205,11 +231,35 @@ export async function createGeneratedDiagram(input: CreateGeneratedInput): Promi
     edgesFile: edgesPath || preview.source.edgesFile,
   };
   if (!edgesPath) delete source.edgesFile;
+  const title = clipPlain(input.title) || titleFromPath(diagramPath);
+  const description = clipPlain(input.description) || (dataPath ? `Generated from ${dataPath}` : undefined);
+  if (splitBuild) {
+    let mermaid = "";
+    for (const file of splitBuild.files) {
+      const text = renderNewDiagram({
+        model: preview.model,
+        source,
+        title: file.role === "overview" ? title : file.title,
+        description,
+        body: file.body,
+      });
+      await store.writeFile(file.path, text);
+      if (file.role === "overview") mermaid = text;
+    }
+    return {
+      path: diagramPath,
+      dataPath,
+      edgesPath,
+      mermaid,
+      counts: preview.counts,
+      warnings: preview.warnings,
+    };
+  }
   const mermaid = renderNewDiagram({
     model: preview.model,
     source,
-    title: clipPlain(input.title) || titleFromPath(diagramPath),
-    description: clipPlain(input.description) || (dataPath ? `Generated from ${dataPath}` : undefined),
+    title,
+    description,
   });
   const written = await store.writeFile(diagramPath, mermaid);
   return {
