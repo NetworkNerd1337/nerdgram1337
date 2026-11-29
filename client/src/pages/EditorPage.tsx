@@ -32,6 +32,7 @@ import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
 import { LayerControls } from "../components/LayerControls";
+import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
 import { TracePathPanel } from "../components/TracePathPanel";
 import { previewNode } from "../lib/previewMarks";
 import { RenderProgress } from "../components/RenderProgress";
@@ -260,6 +261,7 @@ export function EditorPage() {
   }, [filePath, saveState, templateId]);
 
   const [exportError, setExportError] = useState<string | null>(null);
+  const [groupsOpen, setGroupsOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<ReturnType<typeof labExportNotice>>(null);
   const [templateTitle, setTemplateTitle] = useState("");
   const [renamingFile, setRenamingFile] = useState(false);
@@ -940,6 +942,7 @@ export function EditorPage() {
         run: () =>
           exportDiagram(svg, diagramHeading(parsed.title, templateId ? templateTitle : filePath), format, {
             source: code,
+            description: parsed.description,
             fallbackTheme: FALLBACK_THEME,
             theme: parsed.theme,
             themeVariables: parsed.themeVariables,
@@ -1229,6 +1232,7 @@ export function EditorPage() {
       exportAs: (format) => {
         void handleExport(format);
       },
+      suggestGroups: readOnly ? undefined : () => setGroupsOpen(true),
       present:
         loaded && !conflict?.open
           ? () => {
@@ -1658,6 +1662,14 @@ export function EditorPage() {
             svgMark={svgHtml ?? ""}
             onSource={setCode}
           />
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={readOnly || !loaded}
+            onClick={() => setGroupsOpen(true)}
+          >
+            Suggest groups
+          </button>
           <DrillTrail
             trail={trail}
             onBack={() => {
@@ -1750,6 +1762,16 @@ export function EditorPage() {
           onRenderCancelled={() => {
             setPresenting(false);
             setRenderError(RENDER_CANCELLED_MESSAGE);
+          }}
+        />
+      ) : null}
+      {groupsOpen ? (
+        <SuggestGroupsDialog
+          source={code}
+          onClose={() => setGroupsOpen(false)}
+          onAccept={(next) => {
+            setCode(next);
+            setGroupsOpen(false);
           }}
         />
       ) : null}

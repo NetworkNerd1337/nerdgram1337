@@ -91,9 +91,12 @@ nerdgram replace CORE-SW1 ATL-CORE-01 --regex --yes
 nerdgram replace --undo <id>
 nerdgram render Welcome.mmd -o Welcome.svg
 nerdgram render Welcome.mmd -o Welcome.png
+nerdgram render Welcome.mmd -o Welcome.html
+nerdgram cluster Campus.mmd
+nerdgram cluster Campus.mmd --accept all -o Campus-grouped.mmd
 ```
 
-`render` writes `.svg` or `.png`. Another extension stops with `The output file must end in .svg or .png.` `--server` posts that format to the API, which accepts `svg` or `png` only. `jpg` and `pdf` are browser exports. `render` and `lint` of a `.mmd` file on disk do not need a server. `convert` does not need a server. `--server` sends `render` to the API instead. A file with the line `%% nerdgram: warnings=muted`, after any YAML front matter, omits warnings from `lint`. Errors are still reported, and `--strict` still exits 1 for a warning on a diagram that is not muted. `nerdgram lint Welcome.mmd` is a workspace path: it needs a running server and `NERDGRAM_TOKEN` unless a file named `Welcome.mmd` is already in the current directory. In a checkout the sample is `diagrams/Welcome.mmd`, and `nerdgram lint diagrams/Welcome.mmd` (or `node server/dist/cli.js lint diagrams/Welcome.mmd` after `npm run build`) does not need a server. `lint` exits `1` when a diagnostic is an error. `--strict` also exits `1` for warnings.
+`render` writes `.svg`, `.png`, or `.html`. Another extension stops with `The output file must end in .svg, .png, or .html.` `.html` is one offline page: the SVG is inlined, and the file does not fetch anything. `--server` still asks the API for SVG or PNG. An `.html` name is wrapped on this computer after that SVG comes back. `jpg` and `pdf` are browser exports. `cluster` reads a local flowchart and prints suggested groups. It does not write. `--accept` with `-o` writes a copy and leaves the original file alone. `render` and `lint` of a `.mmd` file on disk do not need a server. `cluster` does not need a server. `convert` does not need a server. `--server` sends `render` to the API instead. A file with the line `%% nerdgram: warnings=muted`, after any YAML front matter, omits warnings from `lint`. Errors are still reported, and `--strict` still exits 1 for a warning on a diagram that is not muted. `nerdgram lint Welcome.mmd` is a workspace path: it needs a running server and `NERDGRAM_TOKEN` unless a file named `Welcome.mmd` is already in the current directory. In a checkout the sample is `diagrams/Welcome.mmd`, and `nerdgram lint diagrams/Welcome.mmd` (or `node server/dist/cli.js lint diagrams/Welcome.mmd` after `npm run build`) does not need a server. `lint` exits `1` when a diagnostic is an error. `--strict` also exits `1` for warnings.
 
 `rename`, `move`, `duplicate`, and `delete` need the server and a read-write token. `rename` and `move` also move a sibling CSV, JSON, network JSON, CDP, or LLDP file and update `nerdgram.source`. `duplicate --copy-data` copies that file onto the new diagram. `duplicate --share-data` keeps both diagrams on the original file. `delete --with-data` moves the file to the trash with the diagram. `delete --keep-data` leaves it in the workspace. When a data file is present and the flag is omitted, `duplicate` and `delete` stop and list the file.
 
@@ -105,7 +108,7 @@ nerdgram render Welcome.mmd -o Welcome.png
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed. `nerdgram replace --undo <id>` restores that operation and skips a file edited since. Preview is `POST /api/v1/replace/preview` and needs a read token. Apply is `POST /api/v1/replace/apply` and undo is `POST /api/v1/replace/undo`. Both need a read-write token. The same three paths exist under `/api`. Mutating calls need `Content-Type: application/json`.
 
-The `generate` lines that pass `docs/samples` are run from the repository root, and they need the server and token. `convert` is run from the repository root when the sample path is `docs/samples`, and it does not need the server or a token. `export <target>` is the same: it reads a file on this computer and does not need the server. `export <folder>` still needs the server. Every command other than offline `lint`, `render`, `convert`, and design `export` needs the server and a token.
+The `generate` lines that pass `docs/samples` are run from the repository root, and they need the server and token. `convert` is run from the repository root when the sample path is `docs/samples`, and it does not need the server or a token. `export <target>` is the same: it reads a file on this computer and does not need the server. `export <folder>` still needs the server. `cluster` reads a local file and does not need the server. Every command other than offline `lint`, `render`, `cluster`, `convert`, and design `export` needs the server and a token.
 
 ### Convert an export
 
@@ -141,7 +144,7 @@ The default URL is loopback. Point `NERDGRAM_URL` at another machine only when t
 
 ### Command to route map
 
-Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` means the route has no command. Offline `lint` and `render` of a `.mmd` file on disk do not call the API. Offline `convert` does not call the API. `lint` of a workspace path uses the GET route. `render --server` uses the POST route.
+Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` means the route has no command. Offline `lint`, `render`, and `cluster` of a `.mmd` file on disk do not call the API. Offline `convert` does not call the API. `lint` of a workspace path uses the GET route. `render --server` uses the POST route. An `.html` render still asks the API for SVG when `--server` is set, then wraps that SVG on this computer.
 
 <!-- cli-route-map -->
 | Command | Route |
@@ -169,6 +172,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/lint` |
 | none | `GET /api/v1/render` |
 | `nerdgram render --server` | `POST /api/v1/render` |
+| `nerdgram cluster` | none |
 | none | `POST /api/v1/generate/preview` |
 | `nerdgram generate` | `POST /api/v1/generate/upsert` |
 | `nerdgram generate --create-only` | `POST /api/v1/generate` |

@@ -465,6 +465,45 @@ function parseFlowchart(body: string): FlowGraph {
   return graph;
 }
 
+export type FlowchartMember = {
+  id: string;
+  label: string;
+  /** Subgraph ids from the outside in. Empty when the node is not in a subgraph. */
+  subgraphIds: string[];
+  subgraphTitles: string[];
+};
+
+/** Nodes and subgraphs of a flowchart. Null for every other diagram type. */
+export function readFlowchart(source: string): {
+  members: FlowchartMember[];
+  subgraphs: { title: string; topLevel: boolean }[];
+} | null {
+  const parsed = parseDiagram(source);
+  if (diagramConfigKey(parsed.body) !== "flowchart") return null;
+  const graph = parseFlowchart(parsed.body);
+  const members: FlowchartMember[] = [];
+  for (const node of graph.nodes.values()) {
+    const titles: string[] = [];
+    const path: string[] = [];
+    for (const id of node.subgraph) {
+      path.push(id);
+      titles.push(graph.subgraphs.get(path.join("/"))?.title ?? id);
+    }
+    members.push({
+      id: node.id,
+      label: node.label || node.id,
+      subgraphIds: [...node.subgraph],
+      subgraphTitles: titles,
+    });
+  }
+  members.sort((a, b) => a.id.localeCompare(b.id));
+  const subgraphs = [...graph.subgraphs.entries()].map(([key, item]) => ({
+    title: item.title,
+    topLevel: !key.includes("/"),
+  }));
+  return { members, subgraphs };
+}
+
 function directionOf(body: string): string {
   for (const line of body.split(/\r?\n/)) {
     const match = /^\s*(?:flowchart(?:-elk)?|graph)\s+(TB|TD|BT|RL|LR)\b/i.exec(line);

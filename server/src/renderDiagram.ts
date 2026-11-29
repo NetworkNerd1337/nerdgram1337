@@ -36,6 +36,12 @@ export type RenderInput = {
   format: RenderFormat;
   /** CSS hex color. Anything else is rejected. */
   background?: string;
+  /**
+   * Draw labels as SVG text. The HTML share file needs this: Mermaid's
+   * default HTML labels live in `foreignObject`, and that element is removed
+   * before the file is saved.
+   */
+  textLabels?: boolean;
 };
 
 export type RenderOutput = {
@@ -176,8 +182,43 @@ function plainError(err: unknown): string {
   return message.replace(/\s+/g, " ").trim().slice(0, 400) || "Mermaid could not render that diagram.";
 }
 
-async function draw(page: Page, source: string, background: string): Promise<string> {
-  const init = withNodeLabelRoom(diagramInitConfig(source));
+const TEXT_LABEL_KEYS = [
+  "flowchart",
+  "sequence",
+  "class",
+  "state",
+  "er",
+  "journey",
+  "requirement",
+  "gitGraph",
+  "mindmap",
+  "timeline",
+  "quadrantChart",
+  "c4",
+  "block",
+  "architecture",
+  "kanban",
+];
+
+/** Top-level `htmlLabels` and each diagram block. A file that turns HTML labels on is overridden. */
+function withTextLabels(config: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...config, htmlLabels: false };
+  for (const key of TEXT_LABEL_KEYS) {
+    const current = next[key];
+    const block =
+      current && typeof current === "object" && !Array.isArray(current)
+        ? { ...(current as Record<string, unknown>) }
+        : {};
+    block.htmlLabels = false;
+    next[key] = block;
+  }
+  return next;
+}
+
+async function draw(page: Page, source: string, background: string, textLabels = false): Promise<string> {
+  const init = textLabels
+    ? withTextLabels(withNodeLabelRoom(diagramInitConfig(source)))
+    : withNodeLabelRoom(diagramInitConfig(source));
   init.startOnLoad = false;
   init.securityLevel = "strict";
   init.suppressErrorRendering = true;
@@ -297,7 +338,7 @@ async function renderOnce(input: RenderInput): Promise<RenderOutput> {
   try {
     let svg: string;
     try {
-      svg = relayoutHubSvg(await draw(page, source, background), source);
+      svg = relayoutHubSvg(await draw(page, source, background, input.textLabels === true), source);
     } catch (err) {
       throw httpFail(400, plainError(err), "invalid");
     }

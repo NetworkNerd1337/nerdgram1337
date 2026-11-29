@@ -36,6 +36,11 @@ export function withSvgTextLabels(config: Record<string, unknown>): Record<strin
   return next;
 }
 
+/** HTML share only. SVG export and the editor preview keep Mermaid's HTML labels. */
+export function withShareTextLabels(config: Record<string, unknown>): Record<string, unknown> {
+  return { ...withSvgTextLabels(config), htmlLabels: false };
+}
+
 /**
  * Fill color for an export. A transparent PNG is the only format that stays
  * transparent, and only when that choice is explicit. Every other export uses

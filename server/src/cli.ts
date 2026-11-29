@@ -61,7 +61,8 @@ const BOOL_FLAGS = new Set([
 const HELP = `nerdgram — automation client for NerdGram1337
 
 Usage
-  nerdgram render <file|path> -o out.svg|png
+  nerdgram render <file|path> -o out.svg|png|html
+  nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder]
   nerdgram search <query>
   nerdgram get <path> [-o file]
@@ -379,11 +380,12 @@ async function callApi(
   return { status: response.status, json, bytes, contentType };
 }
 
-function formatOf(output: string): RenderFormat {
+function formatOf(output: string): RenderFormat | "html" {
   const lower = output.toLowerCase();
   if (lower.endsWith(".svg")) return "svg";
   if (lower.endsWith(".png")) return "png";
-  throw new CliError("The output file must end in .svg or .png.");
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return "html";
+  throw new CliError("The output file must end in .svg, .png, or .html.");
 }
 
 async function pathExists(file: string): Promise<boolean> {
@@ -399,17 +401,24 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
   const target = parsed.positionals[0];
   const output = flagString(parsed.flags, "output");
   if (!target) throw new CliError("render needs a file or a workspace path.");
-  if (!output) throw new CliError("render needs -o out.svg or -o out.png.");
-  const format = formatOf(output);
+  if (!output) throw new CliError("render needs -o out.svg, -o out.png, or -o out.html.");
+  const outputFormat = formatOf(output);
+  const format: RenderFormat = outputFormat === "html" ? "svg" : outputFormat;
   const server = parsed.flags.get("server") === true;
-  if (server && (await pathExists(target))) {
+  const onDisk = await pathExists(target);
+  if (server && onDisk && outputFormat !== "html") {
     throw new CliError(
       `${target} is a file on this computer. Drop --server to render it here. --server renders a workspace path such as Sites/Campus.mmd on the NerdGram server.`,
     );
   }
-  const local = !server && (await pathExists(target));
+  const local = onDisk && (outputFormat === "html" || !server);
   let bytes: Buffer;
-  if (local) {
+  if (outputFormat === "html") {
+    const source = onDisk ? await fs.readFile(target, "utf8") : await workspaceSource(parsed, io, target);
+    const { renderDiagram } = await loadRender();
+    const rendered = await renderDiagram({ source, format: "svg", textLabels: true });
+    bytes = Buffer.from(await shareHtml(rendered.body.toString("utf8"), source, target), "utf8");
+  } else if (local) {
     const source = await fs.readFile(target, "utf8");
     const { renderDiagram } = await loadRender();
     const rendered = await renderDiagram({ source, format });
@@ -432,7 +441,91 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
   }
   await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
   await fs.writeFile(output, bytes);
-  writeOut(io, isJson(parsed.flags), { output, format, bytes: bytes.length, offline: local }, `Wrote ${output}`);
+  writeOut(io, isJson(parsed.flags), { output, format: outputFormat, bytes: bytes.length, offline: local }, `Wrote ${output}`);
+}
+
+async function workspaceSource(parsed: Parsed, io: Io, target: string): Promise<string> {
+  const { base, token } = configOf(parsed.flags, io.env);
+  let result: Awaited<ReturnType<typeof callApi>>;
+  try {
+    result = await callApi(
+      base,
+      requireToken(token),
+      "GET",
+      `/api/v1/diagrams/content?path=${encodeURIComponent(target)}`,
+    );
+  } catch (err) {
+    if (err instanceof CliError && err.status === 404) {
+      throw new CliError(
+        `No diagram named ${target} is in the workspace. --server uses a workspace path such as Sites/Campus.mmd. To render a file on this computer, drop --server.`,
+        404,
+      );
+    }
+    throw err;
+  }
+  const content = (result.json as { content?: unknown }).content;
+  if (typeof content !== "string") throw new CliError(`No diagram named ${target} is in the workspace.`, 404);
+  return content;
+}
+
+async function shareHtml(svg: string, source: string, target: string): Promise<string> {
+  const { buildShareHtml } = await import("./shareHtml.js");
+  const base = path.basename(target, path.extname(target)) || "diagram";
+  if (!source) return buildShareHtml({ title: base, svg });
+  const { parseDiagram } = await import("./frontMatter.js");
+  const parsed = parseDiagram(source);
+  return buildShareHtml({
+    title: parsed.title?.trim() || base,
+    description: parsed.description,
+    svg,
+  });
+}
+
+async function clusterCommand(parsed: Parsed, io: Io): Promise<void> {
+  const target = parsed.positionals[0];
+  if (!target) throw new CliError("cluster needs a .mmd file on this computer.");
+  if (!(await pathExists(target))) {
+    throw new CliError(`${target} is not a file on this computer. cluster reads a local file and does not call the server.`);
+  }
+  const source = await fs.readFile(target, "utf8");
+  const { applyClusters, suggestClusters } = await import("./cluster.js");
+  const suggestion = suggestClusters(source);
+  const accept = flagString(parsed.flags, "accept");
+  const lines = suggestion.proposals.flatMap((proposal) => [
+    `${proposal.id}  ${proposal.title} (${proposal.nodeIds.length})`,
+    ...proposal.nodeIds.map((id, index) => `  ${id}  ${proposal.labels[index] ?? id}`),
+  ]);
+  if (!accept) {
+    const human = [
+      ...lines,
+      suggestion.note,
+      suggestion.proposals.length > 0 ? "Nothing was written. Pass --accept <id> -o out.mmd to write a copy." : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    writeOut(io, isJson(parsed.flags), { ...suggestion, output: null }, human);
+    return;
+  }
+  const output = flagString(parsed.flags, "output");
+  if (!output) throw new CliError("cluster --accept needs -o so the original file stays unchanged.");
+  const ids =
+    accept.trim().toLowerCase() === "all"
+      ? suggestion.proposals.map((proposal) => proposal.id)
+      : accept.split(",").map((item) => item.trim()).filter(Boolean);
+  const known = new Set(suggestion.proposals.map((proposal) => proposal.id));
+  const unknown = ids.filter((id) => !known.has(id));
+  if (unknown.length > 0) throw new CliError(`Unknown group ${unknown.join(", ")}.`);
+  const applied = applyClusters(source, ids);
+  await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
+  await fs.writeFile(output, applied.source.endsWith("\n") ? applied.source : `${applied.source}\n`, "utf8");
+  const skippedLines = applied.skipped.map((item) => `Skipped ${item.id}. ${item.reason}`);
+  const wrote = applied.accepted.length > 0 ? `Wrote ${output}` : `Nothing was added. Wrote ${output} unchanged.`;
+  writeOut(
+    io,
+    isJson(parsed.flags),
+    { ...suggestion, accepted: applied.accepted, skipped: applied.skipped, output },
+    [wrote, ...skippedLines].filter(Boolean).join("\n"),
+  );
 }
 
 async function listCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -1350,6 +1443,9 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
     switch (parsed.command) {
       case "render":
         await renderCommand(parsed, streams);
+        return 0;
+      case "cluster":
+        await clusterCommand(parsed, streams);
         return 0;
       case "list":
         await listCommand(parsed, streams);

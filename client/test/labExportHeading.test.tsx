@@ -77,6 +77,8 @@ describe("editor Lab and automation heading", () => {
     expect(select?.value).toBe("");
     choose("svg");
     expect(images).toEqual(["svg"]);
+    choose("html");
+    expect(images).toEqual(["svg", "html"]);
   });
 
   it("shows the group disabled, with a hint, when the diagram has no network JSON", () => {

@@ -238,7 +238,7 @@ const builtin: PaletteCommand[] = [
     when: (ctx) => ctx.route === "editor" && !!ctx.actions.toggleAutoUpdate,
     run: (ctx) => ctx.actions.toggleAutoUpdate?.(),
   },
-  ...(["svg", "png", "jpg", "pdf"] as const).map(
+  ...(["svg", "png", "jpg", "pdf", "html"] as const).map(
     (format, index): PaletteCommand => ({
       id: `editor.export.${format}`,
       title: `Export as ${format.toUpperCase()}`,
@@ -249,6 +249,15 @@ const builtin: PaletteCommand[] = [
       run: (ctx) => ctx.actions.exportAs?.(format),
     }),
   ),
+  {
+    id: "editor.suggestGroups",
+    title: "Suggest groups",
+    section: "Editor",
+    keywords: ["cluster", "subgraph", "group", "site", "vlan"],
+    order: 165,
+    when: (ctx) => editorReady(ctx) && !ctx.readOnly && !!ctx.actions.suggestGroups,
+    run: (ctx) => ctx.actions.suggestGroups?.(),
+  },
   {
     id: "editor.theme.default",
     title: "Use the app default theme",

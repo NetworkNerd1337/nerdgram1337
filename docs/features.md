@@ -21,6 +21,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Search](#search)
 - [Presentation](#presentation)
 - [Path tracing](#path-tracing)
+- [Share a diagram](#share-a-diagram)
+- [Suggest groups](#suggest-groups)
 - [Template gallery](#template-gallery)
 - [Syntax reference](#syntax-reference)
 - [Generate from data](#generate-from-data)
@@ -30,7 +32,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
-The editor is split code and live preview, with autosave about **500 ms** after you stop typing and an **Auto-Update** preview. The code pane has Mermaid syntax highlighting, autocomplete (diagram types, keywords, arrows, snippets, and existing node IDs), bracket matching, and inline parse errors. A long file scrolls inside the code pane, and the view follows the caret. A parse error underlines the line and column Mermaid reported, and the last diagram that rendered stays on screen, marked out of date. Export from the editor is SVG, PNG, JPG, or PDF, and a lab or inventory file under **Lab and automation**. That group is enabled when the diagram has network JSON beside it. When it does not, the entries stay visible and disabled, and the menu says to generate the diagram from data. If that export returns warnings, a dismissible note lists them after the download. No warnings means no note. Each one uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu. PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used. SVG and PDF are drawn again with SVG text labels so the words are in the file, not only in an HTML label. If that PDF cannot be built, the PDF is the same picture as the PNG. The API and the CLI render SVG or PNG only. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
+The editor is split code and live preview, with autosave about **500 ms** after you stop typing and an **Auto-Update** preview. The code pane has Mermaid syntax highlighting, autocomplete (diagram types, keywords, arrows, snippets, and existing node IDs), bracket matching, and inline parse errors. A long file scrolls inside the code pane, and the view follows the caret. A parse error underlines the line and column Mermaid reported, and the last diagram that rendered stays on screen, marked out of date. Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inventory file under **Lab and automation**. That group is enabled when the diagram has network JSON beside it. When it does not, the entries stay visible and disabled, and the menu says to generate the diagram from data. If that export returns warnings, a dismissible note lists them after the download. No warnings means no note. Each picture uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu. PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used. SVG, PDF, and HTML are drawn again with SVG text labels so the words are in the file, not only in an HTML label. If that PDF cannot be built, the PDF is the same picture as the PNG. The HTML file is one page you can send to someone who does not have NerdGram. The dashboard **Share** button writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file. [Share a diagram](#share-a-diagram) and [Suggest groups](#suggest-groups) are the two 2.5.5 pieces. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
 
 ## Preview
 
@@ -360,6 +362,20 @@ When the diagram was generated from a routing table and both nodes are in that t
 Anything else uses the links in the diagram: no routing file, a file that is not a routing table, or a node that is not in the table, such as a subnet, a stub, or a box you added. The result says it was drawn from the links, not from routing data. Each hop in that list shows the node label and its id. The path is the shortest by the number of links. Every link can be followed in either direction. When two paths are the same length, the one that uses the earlier link in the source is kept. If there is no path, the preview says so. When layers are on and a view other than All is chosen, this walk uses only the links that view shows.
 
 IPv6, VRFs, metrics, administrative distance, and tracing to an address that is not a node are not supported. Nothing is fetched from the network.
+
+## Share a diagram
+
+**HTML** in the editor's Export as menu, and **Share** on a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. Node labels and subgraph titles are SVG text, not HTML inside the picture. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A `url()` or an `@import` in the diagram's theme CSS that points off the page is removed. A diagram that is not ready to draw is not exported.
+
+The API still renders SVG or PNG. HTML is built from that SVG on this computer. JPG and PDF stay in the browser export menu.
+
+## Suggest groups
+
+**Suggest groups** on a flowchart opens a preview. It can propose a site, a tier (core, distribution, or access), a zone or VLAN, or a shared name prefix. Each node is offered once, in that order. A group needs two nodes. Nothing is written until you accept, and you can uncheck a group first. Accepted groups are ordinary Mermaid subgraphs. Cancel leaves the file as it is.
+
+A node that is already in a subgraph stays there. That includes a subgraph you wrote, a group column from generate-from-data, a CDP or LLDP group, and a Visio group or Lucid container that came in as a subgraph. If the suggested title matches a top-level subgraph, the new nodes are added to that subgraph instead of starting a second one with the same title. A nested subgraph with that title is left alone, and those nodes stay ungrouped. A diagram that is not a flowchart explains that and does not change.
+
+`nerdgram cluster file.mmd` prints the same preview and does not write. `nerdgram cluster file.mmd --accept site:Atlanta -o grouped.mmd` writes a copy. `--accept all` takes every suggestion. The original file stays put unless you name it with `-o`.
 
 ## Template gallery
 
