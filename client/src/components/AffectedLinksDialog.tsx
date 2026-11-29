@@ -21,7 +21,7 @@ export function AffectedLinksDialog({
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
-        className="modal"
+        className="modal affected-links-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="affected-links-title"

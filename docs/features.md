@@ -282,7 +282,7 @@ A linked node shows a small link mark in the preview and in presentation. Clicki
 
 The sample pair is `WAN.mmd` and `Sites/Atlanta.mmd`. Click Atlanta on the overview to open the site.
 
-**Links** in **Diagram tools** lists **Links to** and **Linked from** for this diagram. A missing file, or a path that leaves the library, is named there in the same quiet words as the preview. **Diagram info** lists those links too.
+**Links** in **Diagram tools** lists **Links to** and **Linked from** for this diagram. A missing file, or a path that leaves the library, is named there in the same quiet words as the preview. **Diagram info** lists those links too. The panel, the health finding, and the rename and move confirmation follow Light, Dark, and Match system. A link you can open, a missing target, and the confirmation buttons keep a readable color when you point, press, focus, or disable them.
 
 On a `click` line, autocomplete offers the diagrams in the workspace, with the relative path first. A missing target is a warning in the problems list and on **Diagram health**, with a hint to use **Link to diagram…** or **Repair links** when the file was renamed. Clicking it shows that message on the current diagram instead of opening a blank page.
 

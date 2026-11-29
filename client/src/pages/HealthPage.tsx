@@ -335,12 +335,12 @@ export function HealthPage() {
                         const view = formatProblem(item);
                         return (
                         <li key={`${item.ruleId}-${item.line}-${index}`}>
-                          <Link to={editorHref(item.path, item.line, "")} title={view.title || undefined}>
+                          <Link className="health-finding" to={editorHref(item.path, item.line, "")} title={view.title || undefined}>
                             <span className={`diagram-checks-severity ${item.severity}`}>
                               {item.severity === "error" ? "Error" : "Warning"}
                             </span>
-                            <span>{view.where}</span>
-                            <span>{view.message}</span>
+                            <span className="health-finding-where">{view.where}</span>
+                            <span className="health-finding-message">{view.message}</span>
                           </Link>
                         </li>
                         );

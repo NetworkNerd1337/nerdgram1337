@@ -26,5 +26,7 @@ describe("Links panel", () => {
     expect(html).toContain("Opens Atlanta (in this library)");
     expect(html).toContain("isn&#x27;t in this library.");
     expect(html).toContain("Campus");
+    expect(html).toContain("link-row is-unavailable");
+    expect(html).toContain("link-row-note");
   });
 });

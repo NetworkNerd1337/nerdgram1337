@@ -39,13 +39,13 @@ export function LinksPanel({
               return (
                 <li key={`${link.target ?? link.label}:${link.line ?? ""}`}>
                   {link.path && !link.broken && onOpenDiagram ? (
-                    <button type="button" onClick={() => onOpenDiagram(link.path as string)}>
+                    <button type="button" className="link-row" onClick={() => onOpenDiagram(link.path as string)}>
                       {link.label}
                     </button>
                   ) : (
-                    <span>{link.label}</span>
+                    <span className="link-row is-unavailable">{link.label}</span>
                   )}
-                  {note ? <p className="dialog-note">{note.label}</p> : null}
+                  {note ? <p className="link-row-note">{note.label}</p> : null}
                 </li>
               );
             })}
@@ -61,11 +61,11 @@ export function LinksPanel({
             {linkedFrom.map((link) => (
               <li key={link.path ?? link.label}>
                 {link.path && onOpenDiagram ? (
-                  <button type="button" onClick={() => onOpenDiagram(link.path as string)}>
+                  <button type="button" className="link-row" onClick={() => onOpenDiagram(link.path as string)}>
                     {link.label}
                   </button>
                 ) : (
-                  <span>{link.label}</span>
+                  <span className="link-row is-unavailable">{link.label}</span>
                 )}
               </li>
             ))}

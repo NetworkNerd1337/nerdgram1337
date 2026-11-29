@@ -7,7 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** **Link to diagram…** writes a Mermaid click as a path relative to the current diagram. A linked node shows a link mark, and clicking it opens that diagram in this window with a back trail. A link that leaves the library shows a quieter mark and a short note (#396).
-- **Added:** **Links** lists the diagrams this file opens and the diagrams that link here. Diagram health names a missing target and how to fix it. Renaming or moving asks before updating those links, and skips a file that is open in an editor (#397).
+- **Added:** **Links** lists the diagrams this file opens and the diagrams that link here. Diagram health names a missing target and how to fix it. Renaming or moving asks before updating those links, and skips a file that is open in an editor. Those surfaces follow Light, Dark, and Match system (#397).
 - **Fixed:** Lock times and large-diagram counts use the browser's locale and time zone. The server sends the lock time as an ISO timestamp and no longer formats a clock (#394).
 
 ## 2.5.7 "Theodolite" - 2026-11-29
