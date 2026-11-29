@@ -73,7 +73,7 @@ export type LinkTreeMove = {
   pick: string | null;
 };
 
-/** Arrow keys and Enter for the library tree. Enter picks a diagram that is not the current file. */
+/** Arrow keys, Home, End, and Enter for the library tree. Enter picks a diagram that is not the current file. */
 export function moveLinkTree(
   rows: readonly LinkTreeRow[],
   index: number,
@@ -85,6 +85,8 @@ export function moveLinkTree(
   if (!current || rows.length === 0) return { index: 0, collapsed: next, pick: null };
   if (key === "ArrowDown") return { index: Math.min(rows.length - 1, index + 1), collapsed: next, pick: null };
   if (key === "ArrowUp") return { index: Math.max(0, index - 1), collapsed: next, pick: null };
+  if (key === "Home") return { index: 0, collapsed: next, pick: null };
+  if (key === "End") return { index: rows.length - 1, collapsed: next, pick: null };
   if (key === "ArrowRight" && current.kind === "folder" && !current.expanded) {
     next.delete(current.path);
     return { index, collapsed: next, pick: null };

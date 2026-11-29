@@ -68,6 +68,9 @@ describe("library tree", () => {
     expect(picked.pick).toBe("Sites/Access.mmd");
     const current = moveLinkTree(visibleLinkRows(tree, new Set(), "WAN.mmd"), 0, "Enter", new Set());
     expect(current.pick).toBeNull();
+    const rowsAll = visibleLinkRows(tree, new Set(), "Other.mmd");
+    expect(moveLinkTree(rowsAll, rowsAll.length - 1, "Home", new Set()).index).toBe(0);
+    expect(moveLinkTree(rowsAll, 0, "End", new Set()).index).toBe(rowsAll.length - 1);
   });
 });
 
@@ -195,6 +198,54 @@ describe("Link to diagram search", () => {
     press("ArrowDown");
     expect(document.activeElement).toBe(items()[2]);
     expect(items()[2]?.textContent).toContain("Access");
+    press("Home");
+    expect(document.activeElement).toBe(items()[0]);
+    expect(items()[0]?.textContent).toContain("Sites");
+    press("End");
+    expect(document.activeElement).toBe(items()[items().length - 1]);
+  });
+
+  it("closes from the node id, the search box, and the tree when Escape is pressed", () => {
+    let closed = 0;
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        createElement(LinkNodeDialog, {
+          nodeId: "Atlanta",
+          paths: [],
+          currentPath: "Other.mmd",
+          libraryPath: "/data/diagrams",
+          tree: [
+            {
+              name: "Sites",
+              path: "Sites",
+              type: "folder",
+              mtimeMs: 0,
+              children: [{ name: "Core.mmd", path: "Sites/Core.mmd", type: "file", mtimeMs: 0 }],
+            },
+          ],
+          onClose: () => {
+            closed += 1;
+          },
+          onConfirm: () => undefined,
+        }),
+      );
+    });
+    const nodeId = host.querySelector("input[aria-label='Node id']");
+    const search = host.querySelector("input[aria-label='Find a diagram']");
+    const row = host.querySelector("[role='treeitem']");
+    if (!(nodeId instanceof HTMLElement) || !(search instanceof HTMLElement) || !(row instanceof HTMLElement)) {
+      throw new Error("picker controls missing");
+    }
+    for (const control of [nodeId, search, row]) {
+      act(() => {
+        control.focus();
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+    }
+    expect(closed).toBe(3);
   });
 
   it("inserts on the second Enter when the node id is already filled", () => {

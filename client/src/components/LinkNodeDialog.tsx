@@ -10,6 +10,7 @@ import {
 } from "../lib/linkLibraryTree";
 import { displayName } from "../lib/paths";
 import type { TreeNode } from "../types";
+import { useCloseOnEscape } from "./useCloseOnEscape";
 
 type LinkNodeDialogProps = {
   nodeId: string;
@@ -42,6 +43,7 @@ export function LinkNodeDialog({
   const [loadedTree, setLoadedTree] = useState<TreeNode[] | null>(tree ?? null);
   const nodeOk = /^[A-Za-z_][\w-]*$/.test(nodeId.trim());
   const nodeIdRef = useRef<HTMLInputElement>(null);
+  useCloseOnEscape(onClose);
   const source = loadedTree ?? treeFromPaths(paths);
 
   useEffect(() => {
@@ -217,7 +219,7 @@ function LinkLibraryTree({
   });
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter"].includes(event.key)) return;
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End", "Enter"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Enter") {
