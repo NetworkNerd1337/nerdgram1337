@@ -10,7 +10,10 @@ import {
 } from "../lib/linkLibraryTree";
 import { displayName } from "../lib/paths";
 import type { TreeNode } from "../types";
+import { DocsLink } from "./DocsLink";
 import { useCloseOnEscape } from "./useCloseOnEscape";
+
+const LINK_DOCS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#linked-diagrams";
 
 type LinkNodeDialogProps = {
   nodeId: string;
@@ -102,7 +105,10 @@ export function LinkNodeDialog({
           <p className="dialog-note" data-testid="link-library">
             Diagrams in this library{library ? <> · <code>{library}</code></> : null}
           </p>
-          <p className="dialog-note">Links work between diagrams in the same library.</p>
+          <p className="dialog-note">
+            Links work between diagrams in the same library.{" "}
+            <DocsLink href={LINK_DOCS}>Learn about linked diagrams</DocsLink>
+          </p>
           <label>
             Node id
             <input
