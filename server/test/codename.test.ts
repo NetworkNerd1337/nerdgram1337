@@ -20,6 +20,7 @@ describe("code names", () => {
       "2.1.5": "Azimuth",
       "2.5": "Crossstaff",
       "2.5.5": "Theodolite",
+      "2.5.6": "Theodolite",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -44,6 +45,7 @@ describe("code names", () => {
     expect(codenameForVersion("2.5.4", map)).toBe("Crossstaff");
     expect(codenameForVersion("2.5.5", map)).toBe("Theodolite");
     expect(codenameForVersion("2.5.6", map)).toBe("Theodolite");
+    expect(codenameForVersion("2.5.7", map)).toBe("Theodolite");
     expect(codenameForVersion("2.6.0", map)).toBeNull();
     expect(codenameForVersion("3.0.0", map)).toBeNull();
     expect(codenameForVersion("not-a-version", map)).toBeNull();
@@ -53,7 +55,7 @@ describe("code names", () => {
     expect(releaseCodename("2.6.0", 'v2.6.0 "Nope"', map)).toBe("Nope");
     expect(releaseCodename("2.6.0", 'v9.9.9 "Nope"', map)).toBeNull();
     expect(releaseCodename("2.5.0", 'v9.9.9 "Nope"', map)).toBe("Crossstaff");
-    expect(releaseCodename("2.5.5", 'v9.9.9 "Nope"', map)).toBe("Theodolite");
+    expect(releaseCodename("2.5.6", 'v9.9.9 "Nope"', map)).toBe("Theodolite");
     expect(formatVersionLabel("v1.6.0", "Galileo")).toBe("v1.6.0 Galileo");
   });
 
