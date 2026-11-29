@@ -6,7 +6,7 @@ import { dockerGuideForTag, type DockerGuide } from "./dockerGuide.js";
 import { applyGitUpdate, type ApplyOutcome } from "./gitApply.js";
 import type { InstallKind } from "./installKind.js";
 import { setCommandRunner } from "./commands.js";
-import { releaseCodename } from "./codename.js";
+import { releaseCodename, codenameForVersion } from "./codename.js";
 import { relationToRelease, stableTag, parseSemver } from "./semver.js";
 import {
   loadUpdateFile,
@@ -20,7 +20,11 @@ import { getVersionInfo, type VersionInfo } from "./versionInfo.js";
 const LATEST_URL = "https://api.github.com/repos/NetworkNerd1337/NerdGram1337/releases/latest";
 const LIST_URL = "https://api.github.com/repos/NetworkNerd1337/NerdGram1337/releases?per_page=20";
 const USER_AGENT = "NerdGram1337 (update check; +https://github.com/NetworkNerd1337/NerdGram1337)";
-const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const MAX_INTERVAL_MS = 7 * DAY_MS;
+/** How often the process looks at the cache. A fetch still waits until the cache is older than `intervalMs()`. */
+const CHECK_POLL_MS = 60 * 60 * 1000;
 /** Node's OpenSSL codes when a proxy re-signs HTTPS with a CA this process does not trust. */
 const TLS_CERT_CODES = new Set([
   "SELF_SIGNED_CERT_IN_CHAIN",
@@ -75,6 +79,7 @@ let timer: NodeJS.Timeout | null = null;
 let checkerStarted = false;
 let applyLocked = false;
 let job: UpdateJob | null = null;
+let versionOverride: string | null = null;
 
 export function setUpdateFetch(next: FetchLike | null): void {
   fetchImpl = next ?? globalThis.fetch.bind(globalThis);
@@ -84,10 +89,16 @@ export function setUpdateClock(next: (() => number) | null): void {
   now = next ?? (() => Date.now());
 }
 
+/** Tests pretend this install is a different stable version. */
+export function setUpdateVersion(next: string | null): void {
+  versionOverride = next;
+}
+
 export function resetUpdatesForTests(): void {
   stopUpdateChecker();
   setUpdateFetch(null);
   setUpdateClock(null);
+  setUpdateVersion(null);
   setCommandRunner(null);
   chain = Promise.resolve();
   applyLocked = false;
@@ -105,7 +116,7 @@ export function intervalMs(): number {
   if (!raw) return DEFAULT_INTERVAL_MS;
   const value = Number(raw);
   if (!Number.isFinite(value)) return DEFAULT_INTERVAL_MS;
-  return Math.min(7 * DEFAULT_INTERVAL_MS, Math.max(1000, Math.trunc(value)));
+  return Math.min(MAX_INTERVAL_MS, Math.max(1000, Math.trunc(value)));
 }
 
 export function prereleaseForced(): boolean {
@@ -121,7 +132,7 @@ export function startUpdateChecker(): void {
     void runAutomaticCheck().catch(() => undefined);
   };
   tick();
-  timer = setInterval(tick, intervalMs());
+  timer = setInterval(tick, Math.min(CHECK_POLL_MS, intervalMs()));
   timer.unref?.();
 }
 
@@ -144,17 +155,26 @@ export async function runAutomaticCheck(): Promise<UpdateStatus> {
   if (!checksEnabled()) return getUpdateStatus();
   return exclusive(async () => {
     const file = await loadUpdateFile();
-    if (!file.automatic) return statusOf(file, getVersionInfo());
-    if (cacheFresh(file)) return statusOf(file, getVersionInfo());
-    const next = await refresh(file, false, prereleaseForced() || file.includePrerelease);
+    const info = currentInfo();
+    if (!file.automatic) return statusOf(file, info);
+    const includePrerelease = prereleaseForced() || file.includePrerelease;
+    if (cacheFresh(file, info.version)) {
+      const cached = statusOf(file, info);
+      const stableAhead = cached.phase === "ahead" && file.cache?.release?.prerelease === false;
+      if (!stableAhead) return cached;
+      const next = await refresh(file, false, includePrerelease, true);
+      await saveUpdateFile(next);
+      return statusOf(next, info);
+    }
+    const next = await refresh(file, false, includePrerelease, !cacheUsable(file, info.version));
     await saveUpdateFile(next);
-    return statusOf(next, getVersionInfo());
+    return statusOf(next, info);
   });
 }
 
 export async function getUpdateStatus(): Promise<UpdateStatus> {
   const file = await loadUpdateFile();
-  return statusOf(file, getVersionInfo());
+  return statusOf(file, currentInfo());
 }
 
 export async function manualCheck(): Promise<UpdateStatus> {
@@ -163,9 +183,9 @@ export async function manualCheck(): Promise<UpdateStatus> {
     const file = await loadUpdateFile();
     file.laterVersion = null;
     file.laterCheckedAt = null;
-    const next = await refresh(file, true, prereleaseForced() || file.includePrerelease);
+    const next = await refresh(file, true, prereleaseForced() || file.includePrerelease, false);
     await saveUpdateFile(next);
-    return statusOf(next, getVersionInfo());
+    return statusOf(next, currentInfo());
   });
 }
 
@@ -180,7 +200,7 @@ export async function saveUpdateSettings(input: {
     if (typeof input.includePrerelease === "boolean") file.includePrerelease = input.includePrerelease;
     if (input.clearSkipped) file.skipped = [];
     await saveUpdateFile(file);
-    return statusOf(file, getVersionInfo());
+    return statusOf(file, currentInfo());
   });
 }
 
@@ -191,7 +211,7 @@ export async function skipCurrentRelease(): Promise<UpdateStatus> {
     if (!version) throw httpFail(409, "There is no release to skip.", "invalid");
     if (!file.skipped.includes(version)) file.skipped.push(version);
     await saveUpdateFile(file);
-    return statusOf(file, getVersionInfo());
+    return statusOf(file, currentInfo());
   });
 }
 
@@ -203,7 +223,7 @@ export async function dismissCurrentRelease(): Promise<UpdateStatus> {
     file.laterVersion = release.version;
     file.laterCheckedAt = file.cache.fetchedAt;
     await saveUpdateFile(file);
-    return statusOf(file, getVersionInfo());
+    return statusOf(file, currentInfo());
   });
 }
 
@@ -237,7 +257,7 @@ export function startApply(): UpdateJob {
 
 async function runApply(current: UpdateJob): Promise<void> {
   const file = await loadUpdateFile();
-  const info = getVersionInfo();
+  const info = currentInfo();
   const release = file.cache?.release;
   if (!release) throw httpFail(409, "There is no release to install.", "invalid");
   const view = statusOf(file, info);
@@ -258,18 +278,38 @@ async function runApply(current: UpdateJob): Promise<void> {
   current.phase = "done";
 }
 
-async function refresh(file: UpdateFile, manual: boolean, includePrerelease: boolean): Promise<UpdateFile> {
+async function refresh(
+  file: UpdateFile,
+  manual: boolean,
+  includePrerelease: boolean,
+  ignored: boolean,
+): Promise<UpdateFile> {
   const url = includePrerelease ? LIST_URL : LATEST_URL;
+  const running = currentInfo().version;
   try {
-    const fetched = await fetchRelease(url, file.cache?.url === url ? file.cache.etag : null, includePrerelease);
+    const trustedEtag = !ignored && file.cache?.url === url ? file.cache.etag : null;
+    let fetched = await fetchRelease(url, trustedEtag, includePrerelease);
+    if (fetched.notModified && ignored) {
+      fetched = await fetchRelease(url, null, includePrerelease);
+    }
     const fetchedAt = new Date(now()).toISOString();
-    if (fetched.notModified && file.cache) {
-      file.cache = { ...file.cache, fetchedAt, etag: fetched.etag ?? file.cache.etag };
+    if (fetched.notModified && file.cache && !ignored) {
+      file.cache = {
+        ...file.cache,
+        fetchedAt,
+        etag: fetched.etag ?? file.cache.etag,
+        checkedByVersion: running,
+      };
+      file.manualError = null;
+      return file;
+    }
+    if (fetched.notModified) {
+      file.cache = { url, etag: null, fetchedAt, notFound: false, checkedByVersion: running, release: null };
       file.manualError = null;
       return file;
     }
     if (fetched.notFound) {
-      file.cache = { url, etag: fetched.etag, fetchedAt, notFound: true, release: null };
+      file.cache = { url, etag: fetched.etag, fetchedAt, notFound: true, checkedByVersion: running, release: null };
       file.manualError = null;
       return file;
     }
@@ -278,6 +318,7 @@ async function refresh(file: UpdateFile, manual: boolean, includePrerelease: boo
       etag: fetched.etag,
       fetchedAt,
       notFound: false,
+      checkedByVersion: running,
       release: fetched.release,
     };
     file.manualError = null;
@@ -419,18 +460,35 @@ function allowedRedirect(location: string): boolean {
   }
 }
 
-function cacheFresh(file: UpdateFile): boolean {
-  if (!file.cache?.fetchedAt) return false;
-  const fetched = Date.parse(file.cache.fetchedAt);
+function cacheFresh(file: UpdateFile, running: string): boolean {
+  if (!cacheUsable(file, running)) return false;
+  const fetched = Date.parse(file.cache?.fetchedAt ?? "");
   if (!Number.isFinite(fetched)) return false;
   const age = now() - fetched;
   return age >= 0 && age < intervalMs();
 }
 
+/** A cache from another install, or one that names an older release, is not an answer for this version. */
+function cacheUsable(file: UpdateFile, running: string): boolean {
+  const cache = file.cache;
+  if (!cache?.fetchedAt) return false;
+  if (cache.checkedByVersion !== running) return false;
+  const release = cache.release;
+  if (release && relationToRelease(running, release.tag, true) === "ahead") return false;
+  return true;
+}
+
+function currentInfo(): VersionInfo {
+  const info = getVersionInfo();
+  if (!versionOverride) return info;
+  return { ...info, version: versionOverride, codename: codenameForVersion(versionOverride) };
+}
+
 function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
   const enabled = checksEnabled();
   const includePrerelease = prereleaseForced() || file.includePrerelease;
-  const release = file.cache?.release ?? null;
+  const owned = !file.cache || file.cache.checkedByVersion === info.version;
+  const release = owned ? (file.cache?.release ?? null) : null;
   const relation = release ? relationToRelease(info.version, release.tag, includePrerelease) : "incomparable";
   const skipped = Boolean(release && file.skipped.includes(release.version));
   const dismissed = Boolean(
@@ -438,6 +496,7 @@ function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
   );
   let phase: UpdatePhase = "unknown";
   if (!enabled) phase = "disabled";
+  else if (file.cache && !owned) phase = "unknown";
   else if (file.cache?.notFound) phase = "no_release";
   else if (relation === "newer") phase = "available";
   else if (relation === "ahead") phase = "ahead";
@@ -466,7 +525,7 @@ function statusOf(file: UpdateFile, info: VersionInfo): UpdateStatus {
     skipped,
     dismissed,
     skippedVersions: file.skipped,
-    latest: relation === "incomparable" && release?.prerelease && !includePrerelease ? null : presentRelease(release),
+    latest: !owned ? null : relation === "incomparable" && release?.prerelease && !includePrerelease ? null : presentRelease(release),
     checkedAt: file.cache?.fetchedAt ?? null,
     error: enabled ? file.manualError : null,
     canApply,

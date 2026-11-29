@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** The update check does not keep a latest release from an older install. The server asks when it starts, and again when the saved answer is older than about 12 hours or was saved by a different version. The page only reads that answer (#387).
 
 ## 2.5.6 "Theodolite" - 2026-11-29
 
