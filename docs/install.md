@@ -37,6 +37,7 @@ docker run -d \
   -p 127.0.0.1:8787:8787 \
   -e NERDGRAM_DATA_DIR=/data \
   -e NERDGRAM_INSTALL=docker \
+  -e NERDGRAM_INSTALL_HINT=run \
   -v nerdgram-data:/data \
   ghcr.io/networknerd1337/nerdgram1337:latest
 ```
@@ -79,6 +80,7 @@ services:
     environment:
       NERDGRAM_DATA_DIR: /data
       NERDGRAM_INSTALL: docker
+      NERDGRAM_INSTALL_HINT: compose
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}
       NERDGRAM_ALLOWED_HOSTS: ${NERDGRAM_ALLOWED_HOSTS:-}
@@ -103,6 +105,7 @@ volumes:
 | `ports` | `127.0.0.1:8787:8787` publishes the tool port on this machine only. Use `<lan-ip>:8787:8787` when another machine on that network should call the API. Do not publish `8787:8787`. The browser routes have no token. |
 | `NERDGRAM_DATA_DIR` | Where diagrams are stored inside the container. Keep this `/data`, the path the volume is mounted on. |
 | `NERDGRAM_INSTALL` | `docker` tells the app this is a container, so **Update now** prints Docker steps instead of running git. |
+| `NERDGRAM_INSTALL_HINT` | `compose` opens the Compose upgrade steps. The `docker run` example sets `run`. Unset, both sets are shown. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for GitHub sync. An empty value is unset. |
 | `NERDGRAM_GITHUB_TOKEN` | Optional GitHub token for sync. The token file inside the volume is `/data/.meta/github-token`. An empty value is unset. |
 | `NERDGRAM_ALLOWED_HOSTS` | Extra hostname or address callers use. A LAN publish needs the host's address here, because the container cannot see the host's interfaces. |

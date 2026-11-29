@@ -72,7 +72,12 @@ describe("nerdgram CLI", () => {
     const help = await runCli(["--help"]);
     expect(help.code).toBe(0);
     expect(help.stdout).toContain("nerdgram list");
-    expect(help.stdout).toContain("nerdgram duplicate");
+    expect(help.stdout).toContain("nerdgram duplicate <path> [--copy-data | --share-data]");
+    expect(help.stdout).toContain("nerdgram delete <path> [--with-data | --keep-data]");
+    expect(help.stdout).not.toContain("nerdgram duplicate <path> (--copy-data | --share-data)");
+    expect(help.stdout).not.toContain("nerdgram delete <path> (--with-data | --keep-data)");
+    expect(help.stdout).toContain("nerdgram template save <diagram> [--name <name>] [--replace]");
+    expect(help.stdout).toContain("nerdgram template rm <id>");
     expect(help.stdout).toContain("--copy-data");
     expect(help.stdout).toContain("--with-data");
     expect(help.stdout).toContain("NERDGRAM_TOKEN");
