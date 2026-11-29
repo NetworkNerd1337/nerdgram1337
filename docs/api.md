@@ -28,7 +28,7 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | GET | `/api/v1/openapi.json` | `public` | Returns this OpenAPI document. No token. | none |
 | GET | `/api/v1/schema/network.json` | `public` | Returns the network JSON Schema. Same document as `docs/schema/network.schema.json`, with `$id` set from this request. No token. | none |
 | GET | `/api/v1/schema/graph.json` | `public` | Returns the generic nodes, edges, and links JSON Schema, with `$id` set from this request. No token. | none |
-| GET | `/api/v1/diagrams` | `read` | Lists folders and diagrams in one folder. | query `path` (empty is the root) |
+| GET | `/api/v1/diagrams` | `read` | Lists folders and diagrams in one folder. Each diagram has `layers`: true when that flowchart has layered views turned on, and false otherwise. | query `path` (empty is the root) |
 | GET | `/api/v1/search` | `read` | Searches diagram names and text. | query `q` (required), `names`, `contents`, `regex` (`0` or `1`) |
 | GET | `/api/v1/diagrams/content` | `read` | Reads one diagram's source and metadata. | query `path` (required) |
 | POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **201** on success. | body `path`, `content` |

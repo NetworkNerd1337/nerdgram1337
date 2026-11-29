@@ -4,6 +4,8 @@ export type TreeNode = {
   type: "file" | "folder";
   mtimeMs: number;
   size?: number;
+  /** True when this diagram has layered views turned on. */
+  layers?: boolean;
   children?: TreeNode[];
 };
 
@@ -99,6 +101,8 @@ export type DiagramMeta = {
   theme: string | null;
   look: string | null;
   layout: string | null;
+  /** True when this flowchart has layered views turned on. */
+  layers?: boolean;
   malformed: boolean;
   error: string | null;
   /** 1-based file line when the settings block failed. Null when it is readable. */
