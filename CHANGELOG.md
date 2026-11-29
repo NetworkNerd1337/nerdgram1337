@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.1 "Astrolabe" - 2026-11-29
+
+Maintenance release on the Astrolabe line. The code name stays Astrolabe.
+
 - **Fixed:** A shared HTML file uses the diagram theme's background (dark for the dark fallback) and fits the diagram inside the window without stretching the SVG first (#413).
 - **Fixed:** A Lucid connector with no text has no edge label, matching Visio (#414).
 - **Fixed:** Visio and Lucid imports drop a trailing `.N` from a master name, label a nameless shape `(no text)`, and label a one-ended connector stub `unconnected` while the connector text stays on the edge (#414).
