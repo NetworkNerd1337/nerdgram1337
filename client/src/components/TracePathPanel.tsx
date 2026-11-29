@@ -64,6 +64,7 @@ export function TracePathPanel({
     };
   }, [flowchart, source]);
   const [internalOpen, setInternalOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const open = onOpenChange ? Boolean(openProp) : internalOpen;
   const openState = useRef(open);
   const onOpenChangeRef = useRef(onOpenChange);
@@ -136,8 +137,15 @@ export function TracePathPanel({
       setHeld(null);
       setOpen(false);
     };
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
   }, [open]);
 
   if (!flowchart) return null;
@@ -163,8 +171,10 @@ export function TracePathPanel({
 
   const listed = active ? hopsWithNotes(active.result.hops, active.edges) : [];
 
+  const dismiss = () => setOpen(false);
+
   return (
-    <div className="trace-path">
+    <div className="trace-path" ref={rootRef}>
       {showButton ? (
         <button type="button" className={`btn btn-ghost${open ? " is-active" : ""}`} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
           Trace path
@@ -179,6 +189,9 @@ export function TracePathPanel({
           </button>
           <button type="button" className="btn btn-ghost" onClick={clear}>
             Clear
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={dismiss}>
+            Cancel
           </button>
           {active ? (
             <div className="trace-result">
