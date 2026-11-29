@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { importDiagramData } from "../../server/src/diagramData.ts";
 import { parseElementTags } from "../../server/src/diagramLayers.ts";
 import { TracePathPanel } from "../src/components/TracePathPanel";
+import { collectCommands, EMPTY_COMMAND_HOST, type CommandContext } from "../src/lib/commands";
 
 const routeFile = readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/samples/routes/cisco-ios-routes.route"),
@@ -150,6 +151,50 @@ describe("trace path", () => {
     expect(host?.querySelector(".is-traced")).toBeNull();
     expect(host?.querySelector(".is-untraced")).toBeNull();
     expect(source).toBe("flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n");
+  });
+
+  it("clears the picks, the chips, and the end outlines", async () => {
+    const source = "flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n";
+    render(source, [{ from: "inet", to: "fw" }]);
+    clickText("Trace path");
+    await pick("From", "inet");
+    await pick("To", "fw");
+    await act(async () => {
+      [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector(".is-traced")).not.toBeNull();
+    expect(host?.querySelector(".is-trace-end")).not.toBeNull();
+    expect(host?.querySelector('[aria-pressed="true"]')).not.toBeNull();
+    clickText("Clear");
+    const from = host?.querySelector('input[aria-label="From"]') as HTMLInputElement | null;
+    const to = host?.querySelector('input[aria-label="To"]') as HTMLInputElement | null;
+    expect(from?.value).toBe("");
+    expect(to?.value).toBe("");
+    expect(host?.querySelector('[aria-pressed="true"]')).toBeNull();
+    expect(host?.querySelector(".is-selected")).toBeNull();
+    expect(host?.querySelector(".is-trace-end")).toBeNull();
+    expect(host?.querySelector(".is-traced")).toBeNull();
+    expect(host?.querySelector(".is-untraced")).toBeNull();
+    expect(host?.querySelector(".trace-result")).toBeNull();
+    expect(host?.querySelector(".trace-panel")).not.toBeNull();
+    expect(source).toBe("flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n");
+  });
+
+  it("toggles the trace panel from the command palette", async () => {
+    render("flowchart LR\n  A[A]\n  B[B]\n  A --> B\n");
+    const ctx: CommandContext = { ...EMPTY_COMMAND_HOST, query: "", navigate: () => undefined, route: "editor" };
+    const command = collectCommands(ctx).find((item) => item.id === "editor.tracePath");
+    expect(command?.title).toBe("Trace path");
+    expect(host?.querySelector(".trace-panel")).toBeNull();
+    await act(async () => {
+      await command?.run(ctx);
+    });
+    expect(host?.querySelector(".trace-panel")).not.toBeNull();
+    expect(host?.querySelector('button[aria-expanded="true"]')?.textContent).toBe("Trace path");
+    await act(async () => {
+      await command?.run(ctx);
+    });
+    expect(host?.querySelector(".trace-panel")).toBeNull();
   });
 
   it("follows only the links the chosen layer view shows", async () => {

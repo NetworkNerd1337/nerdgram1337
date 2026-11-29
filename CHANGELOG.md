@@ -8,7 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Fixed:** A folder caret in the sidebar opens and closes that branch again, including a branch you have open. The choice stays in this browser. Expand all and Collapse all show when a folder has anything inside it (#381).
 - **Changed:** The editor header keeps Export as, and puts Diagram info, History, Create as template, Syntax reference, and Refresh from data under More. Layers, Suggest groups, and Trace path sit on one preview row. Trace path opens over the canvas (#382).
-- **Fixed:** A Trace path chip fills From or To, shows the name once, and stays marked while it is selected. The id is shown only when it differs from the name. The list narrows as you type. Arrow keys and Enter pick a node (#383).
+- **Fixed:** A Trace path chip fills From or To, shows the name once, and stays marked while it is selected. The id is shown only when it differs from the name. The list narrows as you type. Arrow keys and Enter pick a node. Clear empties both fields and the outlines. Trace path is in the command palette (#383).
 
 ## 2.5.5 "Theodolite" - 2026-11-29
 

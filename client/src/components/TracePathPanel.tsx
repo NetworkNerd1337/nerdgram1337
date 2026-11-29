@@ -3,6 +3,7 @@ import { readDataSource } from "../../../server/src/diagramData.ts";
 import { parseRouteTables, type RouteTables } from "../../../server/src/routing/ipRoute.ts";
 import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { api } from "../api";
+import { registerCommands } from "../lib/commands";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { readAstFacts } from "../lib/mermaidFacts";
@@ -63,6 +64,21 @@ export function TracePathPanel({
   const active = held?.path === path ? held : null;
 
   useEffect(() => {
+    if (!flowchart) return;
+    return registerCommands([
+      {
+        id: "editor.tracePath",
+        title: "Trace path",
+        section: "Editor",
+        keywords: ["route", "from", "to", "path"],
+        order: 166,
+        when: (ctx) => ctx.route === "editor",
+        run: () => setOpen((current) => !current),
+      },
+    ]);
+  }, [flowchart]);
+
+  useEffect(() => {
     const root = previewRef.current;
     if (!root) return;
     root.querySelectorAll(".is-trace-end").forEach((element) => element.classList.remove("is-trace-end"));
@@ -113,6 +129,14 @@ export function TracePathPanel({
     setHeld({ path, result, edges: diagram });
   };
 
+  const clear = () => {
+    setHeld(null);
+    setFromQuery("");
+    setToQuery("");
+    setFromId("");
+    setToId("");
+  };
+
   const listed = active ? hopsWithNotes(active.result.hops, active.edges) : [];
 
   return (
@@ -127,13 +151,7 @@ export function TracePathPanel({
           <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!fromId || !toId}>
             Trace
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setHeld(null);
-            }}
-          >
+          <button type="button" className="btn btn-ghost" onClick={clear}>
             Clear
           </button>
           {active ? (
