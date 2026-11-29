@@ -3,6 +3,8 @@ import { api, ApiError } from "../api";
 import type { FileWriteResult, RevisionSummary } from "../types";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 import { RevisionDiff } from "./RevisionDiff";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+import { formatDateTime } from "../lib/formatTime";
 
 type HistoryDialogProps = {
   path: string;
@@ -15,7 +17,7 @@ type HistoryDialogProps = {
 function formatStamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatDateTime(date);
 }
 
 /** The name stored on the revision. Older revisions and a blank setting both say Unknown instance. */
@@ -26,6 +28,7 @@ function instanceLabel(name: string | null | undefined): string {
 
 export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored }: HistoryDialogProps) {
   useCloseOnEscape(onClose);
+  useDateTimeFormat();
   const [revisions, setRevisions] = useState<RevisionSummary[]>([]);
   const [retention, setRetention] = useState<number | null>(null);
   const [baselineCap, setBaselineCap] = useState<number | null>(null);

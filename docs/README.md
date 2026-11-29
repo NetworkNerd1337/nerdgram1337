@@ -7,7 +7,7 @@ Guides for installing NerdGram1337, using it, and working on it.
 ## Pages
 
 - [Install](install.md). Run NerdGram with Docker, or with Node.js on the machine.
-- [Features](features.md). The dashboard lists folders and diagrams in a tree, with search and grid or list view.
+- [Features](features.md). The dashboard lists folders and diagrams in a tree, with search and grid or list view. Settings on that page includes appearance and [date and time format](features.md#date-and-time-format).
 - [Generate from data](generate-from-data.md). A CSV, JSON, network JSON, routing table, or ARP and MAC paste can build the diagram.
 - [Translators](translators.md). A saved export becomes network JSON. The command does not log in.
 - [Design exports](exports.md). A diagram and its network JSON can be written as a pyATS testbed, a lab file, or an inventory. Credentials are placeholders.

@@ -419,6 +419,35 @@ describe("lock acquire across instances", () => {
     });
   });
 
+  it("returns the lock time as ISO and does not format a clock", async () => {
+    const { lockPath } = await setup();
+    const acquiredAt = "2026-11-15T20:42:00.000Z";
+    await fs.writeFile(
+      lockPath,
+      JSON.stringify(
+        record({
+          instanceId: OTHER_ID,
+          instanceName: "Engineer A",
+          hostname: "laptop-a",
+          acquiredAt,
+          heartbeatAt: new Date().toISOString(),
+          pid: 2_147_483_646,
+          token: "held",
+        }),
+      ),
+    );
+    try {
+      await acquireLock("Network Core.mmd", "tab-clock");
+      throw new Error("expected the lock to be refused");
+    } catch (err) {
+      const locked = err as { message?: string; details?: { lock?: { acquiredAt?: string } } };
+      expect(locked.message).toMatch(/Network Core is open on Engineer A \(laptop-a\)/);
+      expect(locked.message).not.toMatch(/\d{1,2}:\d{2}/);
+      expect(locked.message).not.toMatch(/\bAM\b|\bPM\b/);
+      expect(locked.details?.lock?.acquiredAt).toBe(acquiredAt);
+    }
+  });
+
   it("takes over another instance once the heartbeat is old, and keeps a legacy lock readable", async () => {
     const { identity, lockPath } = await setup();
     const staleSince = new Date(Date.now() - 120_000).toISOString();

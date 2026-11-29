@@ -5,6 +5,8 @@ import { renderMermaid } from "../lib/mermaidRender";
 import { prepareSideSvg } from "../lib/sideDiff";
 import type { HistoryDiff, RevisionSummary } from "../types";
 import { PresentationView } from "./PresentationView";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+import { formatDateTime } from "../lib/formatTime";
 
 type RevisionDiffProps = {
   path: string;
@@ -24,7 +26,7 @@ function optionLabel(revision: RevisionSummary): string {
 function formatStamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatDateTime(date);
 }
 
 function fileStem(path: string): string {
@@ -52,6 +54,7 @@ function ColumnHeading({
 }
 
 export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose }: RevisionDiffProps) {
+  useDateTimeFormat();
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const [diff, setDiff] = useState<HistoryDiff | null>(null);

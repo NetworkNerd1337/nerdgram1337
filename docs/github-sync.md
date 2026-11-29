@@ -24,7 +24,7 @@ Edits wait until the workspace has been idle for 20 seconds (`NERDGRAM_SYNC_IDLE
 
 If GitHub has commits that this computer does not, NerdGram does not force-push. **Pull** brings those changes into the local folder through the normal save path, including a local revision snapshot. A pull that leaves the files matching that GitHub commit does not add another commit. An open editor is not overwritten. When both copies changed, you choose **Keep local**, **Keep both**, or **Use GitHub copy**.
 
-Connected sync resumes when the server starts again.
+Connected sync resumes when the server starts again. **Last sync** on the settings page uses [Date and time format](features.md#date-and-time-format).
 
 **1. Register an OAuth app**
 

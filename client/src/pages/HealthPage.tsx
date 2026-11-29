@@ -20,6 +20,8 @@ import type { UnreadableDiagram } from "../../../server/src/readError.ts";
 import { infoIssues } from "../lib/dataFolderNotice";
 import type { DataHealthIssue } from "../types";
 import { DataFolderNotes } from "../components/DataHealthNotice";
+import { formatDateTime } from "../lib/formatTime";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
 type SeverityFilter = "all" | "errors" | "warnings" | "unreadable" | "muted";
 
@@ -28,6 +30,7 @@ function browserStore(): Storage {
 }
 
 export function HealthPage() {
+  useDateTimeFormat();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
@@ -211,7 +214,7 @@ export function HealthPage() {
           <span>{findings == null ? "—" : warningCount} warnings</span>
           <span>{findings == null ? "—" : unreadable.length} unreadable</span>
           <span>{findings == null ? "—" : muted.length} muted</span>
-          <span>{checking ? "Checking…" : checkedAt ? `Last checked ${new Date(checkedAt).toLocaleString()}` : "Not checked yet"}</span>
+          <span>{checking ? "Checking…" : checkedAt ? `Last checked ${formatDateTime(checkedAt)}` : "Not checked yet"}</span>
           <button type="button" className="btn btn-primary" onClick={() => setPass((value) => value + 1)} disabled={checking}>
             Check again
           </button>

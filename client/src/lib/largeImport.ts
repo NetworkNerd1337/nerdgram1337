@@ -1,4 +1,5 @@
 import { countDiagramNodes } from "./renderWait";
+import { formatCount } from "./formatTime";
 import { hubLeafCount } from "../../../server/src/hubLayout.ts";
 
 /** Show the From data warning at this many nodes, or this many leaf neighbors. */
@@ -14,7 +15,7 @@ export function largeImportAdvice(source: string, nodeCount: number): LargeImpor
   const nodes = Math.max(0, nodeCount, countDiagramNodes(source));
   const leaves = hubLeafCount(source);
   if (nodes < LARGE_IMPORT_NODES && leaves < LARGE_IMPORT_LEAVES) return null;
-  const count = nodes.toLocaleString("en-US");
+  const count = formatCount(nodes);
   const slow = `This diagram has ${count} nodes. Rendering a diagram this large can take a while.`;
   if (leaves >= LARGE_IMPORT_LEAVES) {
     return {

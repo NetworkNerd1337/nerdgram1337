@@ -1,4 +1,6 @@
 import type { RemoteLockAlert } from "../lib/editorLock";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+import { formatDateTime } from "../lib/formatTime";
 import { Modal } from "./Modal";
 
 type EditorLockBannerProps = {
@@ -21,12 +23,14 @@ export function EditorLockBanner({
   onTakeOver,
   onSaveCopy,
 }: EditorLockBannerProps) {
+  const format = useDateTimeFormat();
+  const since = remote?.acquiredAt ? formatDateTime(remote.acquiredAt, { format }) : remote?.since;
   return (
     <div className="editor-banner" role={remote ? "alert" : "status"} data-testid="editor-lock-banner">
       {remote ? (
         <div data-testid="instance-lock-alert">
           <strong>{remote.diagramName}</strong> is open on <strong>{remote.instanceName}</strong>
-          {remote.hostname ? ` (${remote.hostname})` : ""} since {remote.since}. Try again when it's closed.
+          {remote.hostname ? ` (${remote.hostname})` : ""} since {since}. Try again when it's closed.
         </div>
       ) : (
         <div>{note}</div>

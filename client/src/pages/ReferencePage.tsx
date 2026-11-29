@@ -7,6 +7,8 @@ import { HeaderActions } from "../components/HeaderActions";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
+import { formatDateTime } from "../lib/formatTime";
+import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
 type PageMeta = {
   id: string;
@@ -18,13 +20,14 @@ type PageMeta = {
 function formatSyncedAt(iso: string | null): string {
   if (!iso) return "Never synced (using bundled seed)";
   try {
-    return new Date(iso).toLocaleString();
+    return formatDateTime(iso);
   } catch {
     return iso;
   }
 }
 
 export function ReferencePage() {
+  useDateTimeFormat();
   usePageTitle(pageTitle("Syntax reference"));
   const [pages, setPages] = useState<PageMeta[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);

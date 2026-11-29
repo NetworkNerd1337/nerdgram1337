@@ -1,3 +1,5 @@
+import { formatCount } from "./formatTime";
+
 /** A diagram at least this large paints the overlay before Mermaid draws. */
 export const SLOW_RENDER_NODES = 200;
 
@@ -17,7 +19,7 @@ export function leaveCancelsRender(renderInFlight: boolean): boolean {
 
 /** `Rendering 1,001 nodes…` The clock does not tick while Mermaid blocks the page. */
 export function renderOverlayText(nodeCount: number): string {
-  const count = Math.max(0, Math.round(nodeCount)).toLocaleString("en-US");
+  const count = formatCount(nodeCount);
   return `Rendering ${count} nodes…`;
 }
 
