@@ -103,10 +103,10 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Titles, themes, and notes](docs/features.md#titles-themes-and-notes).** A diagram can start with [Mermaid's YAML front matter](https://mermaid.js.org/config/configuration.html). Cards show the file name, and a different title on a second line.
 - **[Style presets](docs/features.md#style-presets).** Save a diagram's theme, colors, and font as a named preset, and copy it onto another diagram or a new one.
 - **[Appearance](docs/features.md#appearance).** Light, Dark, or Match system. The choice stays in this browser. It does not change a diagram's theme.
-- **[Date and time format](docs/features.md#date-and-time-format).** Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone.
+- **[Date and time format](docs/features.md#date-and-time-format).** Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone. A lock from another instance shows that open time.
 - **[Diagram checks](docs/features.md#diagram-checks).** The code pane checks the diagram while you type. Mute warnings for one diagram from the editor. Errors stay. A link to a subgraph id is not reported as a typo.
-- **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. **Link to diagram…** writes a path relative to the current file.
-- **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. Network JSON can draw Layer 2 and Layer 3 together and tag them for the layer picker.
+- **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. The link is a relative `click` path. **Link to diagram…** searches this library and picks from the folder tree. **Links** lists what this diagram opens and what links here. Diagram health names a missing target.
+- **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. Network JSON can draw Layer 2 and Layer 3 together and tag them for the layer picker. An optional diagram column splits one import into an overview and child diagrams. The plan is shown before anything is written.
 - **[Translators](docs/translators.md).** `nerdgram convert` turns a saved export into network JSON. It does not log in or call out.
 - **[Design exports](docs/exports.md).** **Export** can write a pyATS testbed, a containerlab or CML or GNS3 or EVE-NG lab, or an Ansible or Nornir inventory. Passwords and images are placeholders. NerdGram does not connect.
 - **[Thumbnails, find, and shortcuts](docs/features.md#thumbnails-find-and-shortcuts).** Dashboard cards keep a thumbnail of each diagram.
@@ -139,8 +139,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Security model](docs/security.md).** NerdGram1337 is a local, single-user personal tool.
 - **[Data and backups](docs/data-and-backups.md).** By default, diagrams live in `diagrams/` inside the project.
 - **[Upgrading](docs/upgrading.md).** Stop the app before you replace it.
-- **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.5 line is supported until the next minor or major release. Only the newest patch is published. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term.
-- **[Roadmap](docs/roadmap.md).** Planned work from 2.6.0 Astrolabe through 3.0.0 Horizon. 2.5.7 Theodolite is the current maintenance release. 2.6.0 names linked diagrams. Later milestones are not planned yet. Future ideas at the end are not committed.
+- **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.6 line is supported until the next minor or major release. Only the newest release is published. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term.
+- **[Roadmap](docs/roadmap.md).** 2.6.0 Astrolabe is the current release. Later milestones run through 3.0.0 Horizon and are not planned yet. Future ideas at the end are not committed.
 - **[Troubleshooting](docs/troubleshooting.md).** If the API port is taken, the server exits and prints the listen error.
 - **[Developing](docs/developing.md).** The project folders, the npm scripts, and what CI runs.
 
