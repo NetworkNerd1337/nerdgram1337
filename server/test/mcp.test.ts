@@ -103,43 +103,113 @@ describe("MCP server", () => {
     expect(bad.status).toBe(401);
   });
 
-  it("rejects a Host or Origin that is not loopback", async () => {
-    const server = app({
-      allowedHosts: ["10.1.2.3"],
-      allowedOrigins: ["http://10.9.9.9:8787"],
-    });
-    const token = await issueToken(server, "read-write");
-
-    const host = await request(server)
+  it("rejects a LAN Host until it is allowed, then uses the same checks as the API", async () => {
+    const closed = app();
+    const tokenOnClosed = await issueToken(closed, "read-write");
+    const blocked = await request(closed)
       .post("/mcp")
       .set("Host", "10.1.2.3:8787")
       .set("Content-Type", "application/json")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-    expect(host.status).toBe(403);
-    expect(host.body.error).toBe("Forbidden host");
+      .set("Authorization", `Bearer ${tokenOnClosed}`)
+      .send(initializeBody(1));
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error).toBe("Forbidden host");
 
-    const api = await request(server).get("/api/v1/openapi.json").set("Host", "10.1.2.3:8787");
-    expect(api.status).toBe(200);
-
-    const origin = await request(server)
+    const server = app({
+      bindHosts: ["0.0.0.0"],
+      allowedHosts: ["10.1.2.3"],
+      allowedOrigins: ["http://10.1.2.3:8787"],
+    });
+    const missing = await request(server)
       .post("/mcp")
-      .set("Host", HOST)
-      .set("Origin", "http://10.9.9.9:8787")
+      .set("Host", "10.1.2.3:8787")
       .set("Content-Type", "application/json")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-    expect(origin.status).toBe(403);
-    expect(origin.body.error).toBe("Forbidden origin");
+      .send(initializeBody(1));
+    expect(missing.status).toBe(401);
+    expect(missing.body.code).toBe("unauthorized");
 
-    const written = await request(server)
-      .post("/api/v1/diagrams")
-      .set("Host", HOST)
-      .set("Origin", "http://10.9.9.9:8787")
+    const read = await issueToken(server, "read");
+    const write = await issueToken(server, "read-write");
+    const created = await request(server)
+      .post("/api/tokens")
+      .set("Host", "10.1.2.3:8787")
       .set("Content-Type", "application/json")
-      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "revoke-me", scope: "read" });
+    expect(created.status).toBe(201);
+    const revokedToken = created.body.token as string;
+    const revoked = await request(server)
+      .delete(`/api/tokens/${created.body.tokenMeta.id}`)
+      .set("Host", "10.1.2.3:8787")
+      .set("Content-Type", "application/json")
+      .send({});
+    expect(revoked.status).toBe(200);
+    const dead = await request(server)
+      .post("/mcp")
+      .set("Host", "10.1.2.3:8787")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `Bearer ${revokedToken}`)
+      .send(initializeBody(1));
+    expect(dead.status).toBe(401);
+
+    const readSession = await openMcp(server, "10.1.2.3:8787", read);
+    const readList = await mcpCall(server, "10.1.2.3:8787", read, readSession, "tools/list", {});
+    const readNames = toolNames(readList.body);
+    expect(readNames).toEqual([...READ_TOOL_NAMES].sort());
+    const readOk = await mcpCall(server, "10.1.2.3:8787", read, readSession, "tools/call", {
+      name: "nerdgram_list",
+      arguments: { path: "" },
+    });
+    expect(toolIsError(readOk.body)).toBe(false);
+    const refused = await mcpCall(server, "10.1.2.3:8787", read, readSession, "tools/call", {
+      name: "nerdgram_mkdir",
+      arguments: { path: "ShouldNotExist" },
+    });
+    expect(toolIsError(refused.body)).toBe(true);
+    await expect(fs.access(path.join(dir, "ShouldNotExist"))).rejects.toThrow();
+
+    const writeSession = await openMcp(server, "10.1.2.3:8787", write);
+    const made = await mcpCall(server, "10.1.2.3:8787", write, writeSession, "tools/call", {
+      name: "nerdgram_mkdir",
+      arguments: { path: "LanFolder" },
+    });
+    expect(toolIsError(made.body)).toBe(false);
+    await fs.access(path.join(dir, "LanFolder"));
+
+    const other = await request(server)
+      .post("/mcp")
+      .set("Host", "10.9.9.9:8787")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `Bearer ${write}`)
+      .send(initializeBody(1));
+    expect(other.status).toBe(403);
+    expect(other.body.error).toBe("Forbidden host");
+
+    const badOrigin = await request(server)
+      .post("/mcp")
+      .set("Host", "10.1.2.3:8787")
+      .set("Origin", "http://evil.example")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `Bearer ${write}`)
+      .send(initializeBody(1));
+    expect(badOrigin.status).toBe(403);
+    expect(badOrigin.body.error).toBe("Forbidden origin");
+
+    const sameOrigin = await request(server)
+      .post("/mcp")
+      .set("Host", "10.1.2.3:8787")
+      .set("Origin", "http://10.1.2.3:8787")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `Bearer ${write}`)
+      .send(initializeBody(9));
+    expect(sameOrigin.status).not.toBe(403);
+    const apiOrigin = await request(server)
+      .post("/api/v1/diagrams")
+      .set("Host", "10.1.2.3:8787")
+      .set("Origin", "http://10.1.2.3:8787")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `Bearer ${write}`)
       .send({ path: "Origin.mmd", content: SOURCE });
-    expect(written.status).toBe(201);
+    expect(apiOrigin.status).toBe(201);
   });
 
   it("lists tools by token scope and refuses a write from a read token", async () => {
@@ -455,4 +525,60 @@ function httpTransport(port: number, token: string): StreamableHTTPClientTranspo
   return new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
+}
+
+function initializeBody(id: number) {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "initialize",
+    params: {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "lan-test", version: "1.0.0" },
+    },
+  };
+}
+
+async function openMcp(server: ReturnType<typeof app>, host: string, token: string): Promise<string> {
+  const opened = await request(server)
+    .post("/mcp")
+    .set("Host", host)
+    .set("Content-Type", "application/json")
+    .set("Accept", "application/json, text/event-stream")
+    .set("Authorization", `Bearer ${token}`)
+    .send(initializeBody(1));
+  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+  const session = opened.headers["mcp-session-id"];
+  expect(typeof session).toBe("string");
+  return session as string;
+}
+
+async function mcpCall(
+  server: ReturnType<typeof app>,
+  host: string,
+  token: string,
+  session: string,
+  method: string,
+  params: unknown,
+) {
+  return request(server)
+    .post("/mcp")
+    .set("Host", host)
+    .set("Content-Type", "application/json")
+    .set("Accept", "application/json, text/event-stream")
+    .set("Authorization", `Bearer ${token}`)
+    .set("mcp-session-id", session)
+    .send({ jsonrpc: "2.0", id: 2, method, params });
+}
+
+function toolNames(body: { result?: { tools?: { name?: string }[] } }): string[] {
+  const tools = body.result?.tools;
+  expect(Array.isArray(tools)).toBe(true);
+  return (tools ?? []).map((tool) => String(tool.name)).sort();
+}
+
+function toolIsError(body: { error?: unknown; result?: { isError?: boolean } }): boolean {
+  if (body.error) return true;
+  return body.result?.isError === true;
 }

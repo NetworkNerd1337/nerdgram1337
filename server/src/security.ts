@@ -365,7 +365,7 @@ export function createMutationGuard(options: {
     }
 
     // Streamable HTTP ends a session with DELETE and no body. POST /mcp still
-    // requires JSON. The /mcp handler does its own loopback Origin check.
+    // requires JSON. Host and Origin for /mcp are these same checks.
     // Lucid and Visio import sends the file bytes. Origin checks above still apply.
     const contentType = singleHeader(req.headers["content-type"]);
     const mcpDelete = req.path === "/mcp" && req.method.toUpperCase() === "DELETE";

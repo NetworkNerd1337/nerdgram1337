@@ -12,6 +12,7 @@ An MCP client can list, read, lint, render, create, and update diagrams through 
 - [NetClaw](#netclaw)
 - [Tools](#tools)
 - [Resources and prompts](#resources-and-prompts)
+- [Connect from another machine](#connect-from-another-machine)
 - [Security](#security)
 
 ## What it is
@@ -168,13 +169,38 @@ A saved diagram can be read as the resource `nerdgram://diagram/<path>`. The bod
 
 Two prompts are registered. `diagram_from_lldp` takes `path`, `text`, and an optional `local_device`, and tells the client to call `nerdgram_upsert` with the raw LLDP text. `lint_and_fix` takes `path` and tells the client to lint, edit, lint the edit, and save with `expectedHash`.
 
+## Connect from another machine
+
+The default is unchanged. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, `/mcp` accepts only a loopback Host, the same as `/api/v1`.
+
+`/mcp` accepts a Host when `/api/v1` accepts that Host. Docker already sets `HOST=0.0.0.0`. Publish `<lan-ip>:8787:8787` and set `NERDGRAM_ALLOWED_HOSTS` to that address. The container does not see the host's addresses, so the allow-list is required. A client that sends `Origin` also needs `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. The Host list does not add an origin. A client that does not send `Origin`, including curl and most MCP clients, does not need that variable.
+
+On Node.js, set `HOST` to `0.0.0.0` or to that machine's address, then start NerdGram again. Addresses the process discovers are allowed. A DNS name, or an address it did not discover, goes in `NERDGRAM_ALLOWED_HOSTS`. The same steps are [Publish on a LAN](install.md#publish-on-a-lan).
+
+Point the client at `http://<lan-ip>:<port>/mcp` and send the automation token:
+
+```json
+{
+  "mcpServers": {
+    "nerdgram": {
+      "url": "http://<lan-ip>:8787/mcp",
+      "headers": {
+        "Authorization": "Bearer ng_your_token"
+      }
+    }
+  }
+}
+```
+
+`nerdgram mcp` is the other way. It stays on this computer and proxies to the server. Set `NERDGRAM_URL` to `http://<lan-ip>:<port>` and `NERDGRAM_TOKEN` to that same token. `--url` and `--token` override those.
+
 ## Security
 
-`/mcp` requires `Authorization: Bearer <token>`. A missing or unknown token is **401**. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. Any local process can `POST /api/tokens` and create a read-write automation token. A token stops other machines and web pages. It does not stop software that is already running as you on this computer. See [Security model](security.md).
+`/mcp` requires `Authorization: Bearer <token>`. A missing, unknown, or revoked token is **401**. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. Any local process can `POST /api/tokens` and create a read-write automation token. A token stops other machines and web pages. It does not stop software that is already running as you on this computer. See [Security model](security.md).
 
-The `Host` header has to be loopback: `localhost`, `127.0.0.1`, another `127.x.x.x` address, or `::1`. A `Host` that `/api` allows through `NERDGRAM_ALLOWED_HOSTS` is still rejected on `/mcp`. A missing `Origin` is allowed, which is what curl and NetClaw send. An `Origin` that is present has to be loopback too. Anything else is **403**.
+Host and Origin are the checks `/api/v1` already uses. A missing `Origin` is allowed, which is what curl and NetClaw send. An `Origin` that is present has to be one the API allows. A Host or Origin the API rejects is **403**. The token is not written to the log.
 
-The listen address is unchanged. The host default is `127.0.0.1` and `::1`. Docker still publishes `127.0.0.1:8787:8787`. MCP stores no new credential. The only secret is the automation token you already created, and only its hash is on disk. The server does not call out.
+The listen address is unchanged. The host default is `127.0.0.1` and `::1`. Docker still publishes `127.0.0.1:8787:8787` unless you publish a LAN address. MCP stores no new credential. The only secret is the automation token you already created, and only its hash is on disk. The server does not call out.
 
 ## See also
 
