@@ -34,7 +34,7 @@ The code names below are the names planned for those milestones. A name goes int
 | Version | Code name | Planned features |
 | --- | --- | --- |
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
-| 2.5.5 | Theodolite | Better sharing. Multi-language support. |
+| 2.5.5 | Theodolite | Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Linked diagrams. |
 | 2.6.5 | Quadrant | Features to be determined. |
 | 2.7.0 | Octant | Features to be determined. |
@@ -65,12 +65,9 @@ Two features are planned. Neither is a commitment, and either can move or shrink
 
 A read-only static HTML export, or a single-file viewer, that you can send to someone who does not have NerdGram installed.
 
-### Multi-language support
+### Automatic clustering (grouping)
 
-- **App interface.** Menus, Settings, dialogs, and messages come from language files bundled with the app, and a language picker chooses among them. This works fully offline. There is no third-party translation service, and no network call by default.
-- **Diagram text.** Labels and descriptions in a diagram, including front matter, can be stored per language, or the diagram can switch its display language. Mermaid syntax is never changed.
-- **Identifiers stay as written.** Hostnames, IP addresses, interface names, and VLAN IDs are never translated automatically.
-- **Machine translation is opt-in.** It goes through the person's own tools, for example the existing MCP server with their own AI. NerdGram stays local-first and does not store those credentials.
+People already group nodes with Mermaid subgraphs. A subgraph can be written by hand, and subgraphs can be nested. Generate from data turns a group column into subgraphs. A CDP import can group by platform or by capability. Visio groups and Lucid containers come in as subgraphs. What is missing is NerdGram suggesting or creating those groups itself. An opt-in step would propose groups, for example by site, by tier (core, distribution, access), by zone or VLAN, or by a naming pattern. The person reviews the proposal, and what is accepted is written as ordinary subgraphs. Which signals to use, whether the step is a preview or a suggestion rather than an automatic rewrite, and how it relates to a group column that is already in the data, are not decided.
 
 ## 2.6.0 Astrolabe
 

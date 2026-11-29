@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Docs:** The roadmap adds automatic clustering to 2.5.5 Theodolite. NerdGram can suggest groups, for example by site, tier, zone, or naming pattern, as an opt-in step that writes ordinary subgraphs. Multi-language support is no longer planned. Which signals to use, whether the step is a suggestion or a rewrite, and how it relates to an existing group column, are not decided.
 
 ## 2.5.1 "Crossstaff" - 2026-11-28
 
