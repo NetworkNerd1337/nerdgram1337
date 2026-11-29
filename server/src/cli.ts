@@ -307,7 +307,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
   }
   if (sub === "connect") {
     const name = flagString(parsed.flags, "name")?.trim();
-    const payload: { name?: string; confirmNonEmpty?: boolean } = {};
+    const payload: { name?: string; private?: boolean; confirmNonEmpty?: boolean } = {};
     if (name) payload.name = name;
     if (parsed.flags.get("public") === true) payload.private = false;
     if (parsed.flags.get("confirm-non-empty") === true) payload.confirmNonEmpty = true;
