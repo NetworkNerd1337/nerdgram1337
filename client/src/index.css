@@ -133,7 +133,15 @@ a {
   text-decoration: none;
 }
 
-a.docs-link {
+a.docs-link,
+.modal a.docs-link,
+.data-health-dialog a.docs-link,
+.update-modal a.docs-link,
+.editor-banner a.docs-link,
+.data-notice a.docs-link,
+.export-menu a.docs-link,
+.update-error a.docs-link,
+.import-error a.docs-link {
   color: var(--accent);
   font-weight: 650;
   text-decoration: underline;
@@ -141,8 +149,11 @@ a.docs-link {
 }
 
 a.docs-link:hover,
-a.docs-link:active {
-  color: var(--ink);
+a.docs-link:active,
+.modal a.docs-link:hover,
+.modal a.docs-link:active {
+  color: var(--accent);
+  text-decoration-thickness: 2px;
 }
 
 a.docs-link:focus-visible {

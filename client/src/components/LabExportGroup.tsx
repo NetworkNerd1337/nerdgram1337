@@ -135,7 +135,7 @@ export function ExportFormatMenu({
               {labsLocked ? (
                 <p className="export-menu-note">
                   {LAB_NOTE}{" "}
-                  <Link to="/generate" onClick={onOpenGenerate}>
+                  <Link className="docs-link" to="/generate" onClick={onOpenGenerate}>
                     Generate from data…
                   </Link>
                 </p>

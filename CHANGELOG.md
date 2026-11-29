@@ -10,6 +10,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** A Lucid connector with no text has no edge label, matching Visio (#414).
 - **Fixed:** Visio and Lucid imports drop a trailing `.N` from a master name, label a nameless shape `(no text)`, and label a one-ended connector stub `unconnected` while the connector text stays on the edge (#414).
 - **Fixed:** **Trace path** closes from **Cancel** or a click outside the panel, and the highlighted path stays. **Clear** still removes it. Escape still closes the panel (#416).
+- **Fixed:** Links in dialogs, banners, and pop-ups use the same accent, underline, hover, and focus as the help links, including the data-folder details note (#423).
 - **Fixed:** The layers help link, the link-to-diagram help link, and the cloud-synced folder note use the theme accent, an underline, a focus ring, and an external-link icon (#419).
 - **Docs:** Linked diagrams and layered views explain that both are lines in the diagram, and how to change or delete them (#420).
 - **Fixed:** `nerdgram sync connect --confirm-non-empty` confirms a repository that already has commits. The error names that flag. `--public` creates a public repository. The default stays private (#411).

@@ -234,12 +234,17 @@ export function ImportDialog({
               {item.draft.error ? (
                 <p className="import-error">
                   {item.draft.error}{" "}
-                  {item.draft.suggestFromData ? <Link to="/generate">From data</Link> : null}
+                  {item.draft.suggestFromData ? (
+                    <Link className="docs-link" to="/generate">
+                      From data
+                    </Link>
+                  ) : null}
                 </p>
               ) : null}
               {item.draft.route === "from-data" ? (
                 <p>
                   <Link
+                    className="docs-link"
                     to="/generate"
                     onClick={() => {
                       sessionStorage.setItem(
@@ -259,6 +264,7 @@ export function ImportDialog({
               {item.draft.route === "style-presets" ? (
                 <p>
                   <Link
+                    className="docs-link"
                     to="/settings#style-presets"
                     onClick={() => {
                       sessionStorage.setItem(IMPORT_PRESET_KEY, item.draft.text);
