@@ -5427,6 +5427,8 @@ body[data-presenting="true"] .support-link {
 
 .generate-shell {
   width: min(880px, 100%);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .generate-hint {
@@ -5556,6 +5558,8 @@ body[data-presenting="true"] .support-link {
 
 #generate-preview {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 10px;
