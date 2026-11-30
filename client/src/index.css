@@ -1454,6 +1454,23 @@ a.docs-link .docs-link-icon {
   right: 0;
 }
 
+/* The preview toolbar is one row, with Diagram tools at the right, only
+   from 1280px (PREVIEW_TOOLBAR_SINGLE_ROW_QUERY). Below that it wraps, so
+   Diagram tools can sit on the left. Anchoring the panel to that control
+   then hangs it off the viewport. Pin it to the viewport until the
+   single-row layout. 1280px and wider keep the right-edge anchor. */
+@media (max-width: 1279px) {
+  .diagram-tools .trace-panel {
+    position: fixed;
+    top: auto;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-height: min(70vh, 22rem);
+  }
+}
+
 .editor-more-menu {
   position: absolute;
   top: calc(100% + 0.35rem);
@@ -6427,12 +6444,12 @@ button.breadcrumb-current {
   top: calc(100% + 0.35rem);
   left: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.5rem;
-  align-items: flex-start;
+  align-items: stretch;
   width: min(24rem, calc(100vw - 1.5rem));
   max-height: min(18rem, 50vh);
-  overflow: auto;
+  overflow: hidden;
   padding: 0.6rem;
   border-radius: 12px;
   background: var(--bg-elevated);
@@ -6440,10 +6457,31 @@ button.breadcrumb-current {
   box-shadow: var(--shadow);
 }
 
+.trace-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow: auto;
+}
+
+.trace-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.trace-actions .btn {
+  flex: 1 1 0;
+}
+
 .trace-pick {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  width: 100%;
   color: var(--ink-soft);
   font-size: 0.85rem;
 }
