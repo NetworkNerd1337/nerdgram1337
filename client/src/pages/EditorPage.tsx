@@ -1342,7 +1342,7 @@ export function EditorPage() {
           {presenting ? (
             <CommandsButton />
           ) : (
-            <HeaderActions className="header-actions" backToDashboard />
+            <HeaderActions className="header-actions" docs="editor" backToDashboard />
           )}
           <EditorMoreMenu
             items={[

@@ -173,6 +173,7 @@ export function HealthPage() {
 
   return (
     <WorkspaceShell
+      docs="health"
       width={sidebar}
       sidebar={
         <Sidebar
@@ -201,7 +202,7 @@ export function HealthPage() {
             <h1>Diagram health</h1>
             <p className="reference-meta">Every diagram in the library, checked when you open this page.</p>
           </div>
-          <HeaderActions className="header-actions">
+          <HeaderActions className="header-actions" docs="health">
             <Link className="btn btn-ghost" to="/settings#diagram-checks">
               Rule settings
             </Link>

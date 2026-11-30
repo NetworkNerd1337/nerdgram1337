@@ -95,7 +95,7 @@ export function NewDiagramPage() {
           <Link to="/">
             <Brand />
           </Link>
-          <HeaderActions className="paste-top-actions header-actions" backToDashboard />
+          <HeaderActions className="paste-top-actions header-actions" docs="newDiagram" backToDashboard />
         </header>
         <h1>What do you want to diagram?</h1>
         <p className="entry-lead">Paste Mermaid code and save it as a diagram.</p>

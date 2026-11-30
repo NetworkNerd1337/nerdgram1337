@@ -974,6 +974,7 @@ export function DashboardPage() {
 
   return (
     <WorkspaceShell
+      docs="dashboard"
       width={sidebar}
       sidebar={
       <Sidebar
@@ -1031,7 +1032,7 @@ export function DashboardPage() {
       <main className={`main${paneClass}`} onDragOver={markPane} onDrop={dropOnPane}>
         <header className="page-header">
           <h1>{heading}</h1>
-          <HeaderActions className="page-header-actions" />
+          <HeaderActions className="page-header-actions" docs="dashboard" />
         </header>
 
         <div aria-live="polite">

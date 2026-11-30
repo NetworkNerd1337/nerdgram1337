@@ -266,7 +266,7 @@ export function SettingsPage() {
             </p>
           </div>
         </div>
-        <HeaderActions className="reference-top-actions header-actions" backToDashboard />
+        <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <SettingsAnchorBar />
 

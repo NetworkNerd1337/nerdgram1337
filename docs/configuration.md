@@ -76,6 +76,10 @@ An empty custom directory is seeded once with the sample diagrams, including the
 
 In Docker the image sets `HOST=0.0.0.0`, so the box is read-only. Change the published port, not the setting. `127.0.0.1:8787:8787` keeps the tool port on the host loopback. `<lan-ip>:8787:8787` publishes that address. Add the host address to `NERDGRAM_ALLOWED_HOSTS`, because the process discovers the container's interfaces, not the host's. Browser saves from that published address need `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. That CORS line is for Docker. On Node.js, `HOST=0.0.0.0` already allows the machine's detected addresses as Host and as Origin. `NERDGRAM_CORS_ORIGINS` is only for a name, or an address, that was not discovered. The Host list does not add an origin. The steps are [Publish on a LAN](install.md#publish-on-a-lan). A token call from `curl` does not send `Origin`, so the Host allow-list is the check that matters for it. `/mcp` uses those same Host and Origin checks, including GET. With no allowed hosts and a loopback bind, it stays on loopback. Creating a token still has to be done on the machine that runs NerdGram. In Docker that is `docker exec nerdgram1337 nerdgram token create`. GitHub sign-in in Docker is `docker exec nerdgram1337 nerdgram sync login`. When `NERDGRAM_URL` is unset, `nerdgram` uses `http://127.0.0.1` and `PORT`, or `8787`. `--url` overrides that. Each MCP setup is in [Use cases](mcp.md#use-cases).
 
+## Settings
+
+The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the instance name, style presets, bookmarks, automation tokens, diagram checks, and GitHub sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
+
 ## See also
 
 - [Install](install.md)
