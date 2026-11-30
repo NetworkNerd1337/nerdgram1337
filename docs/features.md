@@ -645,7 +645,9 @@ A name you type for a new preset, or when you rename one, is at most 40 characte
 
 Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. GitHub sync does not copy it. On a shared library, the team shares this file. See [Team use](team-use.md#what-the-team-shares).
 
-**Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file. Check **Replace the presets on this computer** to use the file as the whole list instead. Diagrams are not changed either way. The file is version 1. A field it does not recognize is rejected.
+**Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file.
+
+Check **Replace the presets on this computer** to use the file as the whole list instead. Diagrams are not changed either way. The file is version 1. A field it does not recognize is rejected.
 
 ### New diagrams
 
@@ -653,7 +655,7 @@ Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diag
 
 ### Style preset API
 
-`GET /api/style-presets` returns `version`, `defaultId`, and `presets`. `POST /api/style-presets` creates one from `name` and `style`. `default: true` makes it the default. `PUT /api/style-presets/<id>` changes `name`, `style`, or `default`. `DELETE /api/style-presets/<id>` removes it and, if it was the default, clears the default. `POST /api/style-presets/import` reads a version 1 document. `mode` is `add` or `replace`. Unknown fields are rejected. These routes are for this computer. They are not under `/api/v1`.
+`GET /api/style-presets` returns `version`, `defaultId`, and `presets`. `POST /api/style-presets` creates one from `name` and `style`. `default: true` makes it the default. `PUT /api/style-presets/<id>` changes `name`, `style`, or `default`. `DELETE /api/style-presets/<id>` removes it and, if it was the default, clears the default. `POST /api/style-presets/import` reads a version 1 document. `mode` is `add` or `replace`. Unknown fields are rejected. These routes write the library's preset file. They are not under `/api/v1`.
 
 ### Command palette
 

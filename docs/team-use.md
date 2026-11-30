@@ -41,11 +41,13 @@ Each person runs NerdGram. Point every install at the same folder on an SMB or N
 - Pin every Docker install to the same `:vX.Y.Z`. [Pin a version](upgrading.md#pin-a-version) has the tag. `:latest` moves only after a pull.
 - Set **Instance name** in Settings, for example `Lab laptop`. A name you type is at most 32 characters. Blank means the hostname. The name is used the next time a diagram is opened. It does not need a restart.
 
-A second install on this folder is expected. The data-folder note says another NerdGram is using the folder. That is not a warning. Two processes that share one instance id are a warning. That is the same install started twice. A lock that cannot be read is a warning too.
+A second install on this folder is expected. The data-folder note says another NerdGram is using the folder. That is not a warning.
+
+Two processes that share one instance id are a warning. That is the same install started twice. A lock that cannot be read is a warning too.
 
 ## What the team shares
 
-In Mode B, everything stored in the library is shared. That is how the team works on one set of files.
+In Mode B, everything stored in the library folder is shared, so the whole team works from one set of files.
 
 - Diagrams (`.mmd`) and the data files next to them
 - Trash. Anyone can restore what a teammate deleted.
@@ -54,8 +56,6 @@ In Mode B, everything stored in the library is shared. That is how the team work
 - Style presets, including the default for new diagrams (`.meta/style-presets.json`)
 - User templates, in `.templates/`
 - Notes on syntax-reference pages (`.meta/syntax-overrides.json`)
-
-They live in the library folder.
 
 Bookmarks and presets are one file each. If two people edit one of those at the same moment, the last save wins. A diagram save still detects a conflict when the file changed on disk.
 
@@ -69,7 +69,7 @@ Host, the instance id, the instance name, and the chosen Diagram folder belong t
 
 - On a Node install they are stored in `~/.nerdgram/instance.json`, or in `NERDGRAM_INSTANCE_FILE` when that is set. That file is not in the diagram folder.
 - Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set.
-- A copy at `<data>/.meta/instance.json` lets the only container keep its name, Host, and id across a recreate. A second live container does not rewrite that copy. It takes its own id when the copied id is already held. The image's `HOST=0.0.0.0` still chooses the bind.
+- A copy at `<data>/.meta/instance.json` lets the only container keep its name, Host, and id across a recreate. A second live container does not rewrite that copy. It takes a new id only while `.meta/instance-lock.json` for that id is still fresh. The image's `HOST=0.0.0.0` still chooses the bind.
 - Changing Host on one computer does not change the others. Host and Diagram folder both apply on the next start. Save both, then restart once. The restart note shows only while the saved value differs from the value this process started with.
 
 ## What stays in the browser
@@ -89,7 +89,7 @@ These are remembered in this browser, not in the library:
 - They see who has it: the instance name, and the hostname when the two differ.
 - A save that lost the race says the file changed on disk. NerdGram does not merge the two edits.
 - The install that does not hold `.meta/instance-lock.json` pauses background GitHub sync, update checks, and diagram sighting writes. Editor locks still say who has a diagram open.
-- Recreating a container gets a new instance id. A diagram the old container had open stays locked until that heartbeat is 90 seconds old.
+- Recreating a container gets a new instance id only while the old `.meta/instance-lock.json` is still fresh, under 45 seconds. Diagram locks from that old container then wait out 90 seconds. Otherwise the only container keeps the id from `.meta/instance.json`.
 
 ## The share
 

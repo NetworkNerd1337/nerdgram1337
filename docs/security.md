@@ -21,7 +21,11 @@ Creating the repository does not take or return a credential. A browser that is 
 
 That check uses the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header does not pass. `GET /api/version` includes `isLocalPeer` for that same socket check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
-`GET /api/sync/status` stays readable. It does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token. In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer. Two ways to share the library are in [Team use](team-use.md).
+`GET /api/sync/status` stays readable. It does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
+
+In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
+
+Two ways to share the library are in [Team use](team-use.md).
 
 NerdGram was built for one person on one machine. It was not designed as a client/server application, and it does not grow an account system when the port is reachable. The API is a tool port: other programs on a network you trust can ask for a diagram on demand. It is not an always-on service for many users. *DO NOT* forward port 8787 or 5173 from an ISP router. Know what a published port opens before you publish it.
 

@@ -61,7 +61,9 @@ Do not run `docker volume rm` on a volume you still want.
 
 NerdGram's own settings and history files under `.meta` carry `schemaVersion`. A file from an older build is migrated in place after a copy is written to `.meta/backups/<fromVersion>-<time>/`. The last 3 of those backups are kept. A file from a newer build is not overwritten. NerdGram serves a fresh copy and asks you to upgrade or restore.
 
-`.meta/instance-lock.json` is the heartbeat for this process. A second install on the same folder is a note. That is expected on a shared library. Two processes that share one instance id are a warning. That is the same install started twice. A lock that cannot be read is a warning too. `nerdgram doctor` does not take that lock.
+`.meta/instance-lock.json` is the heartbeat for this process. A second install on the same folder is a note. That is expected on a shared library.
+
+Two processes that share one instance id are a warning. That is the same install started twice. A lock that cannot be read is a warning too. `nerdgram doctor` does not take that lock.
 
 Quarantine copies stay under `.meta/quarantine/<time>/`. Settings and the data-folder dialog can restore one of the 10 most recent sets. `nerdgram doctor --restore <time>` does the same. None of these paths modify, move, or delete a diagram.
 
