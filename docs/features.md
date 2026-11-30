@@ -271,7 +271,7 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ### Layer picker
 
-With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. The choice is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
+With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. If the saved view no longer has a matching tag, the picker returns to **All** and the dimming clears. The choice is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
 
 ### Tag lines
 

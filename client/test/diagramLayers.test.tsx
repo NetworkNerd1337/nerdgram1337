@@ -67,6 +67,33 @@ describe("layer controls", () => {
     expect(l3?.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("returns to All and clears dimming when the last tag line is deleted", async () => {
+    localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "l3" }));
+    let text = withLayers("%% nerdgram:tag A l3\n");
+    const draw = () => {
+      act(() => root?.unmount());
+      host?.remove();
+      return render(text, (next) => {
+        text = next;
+      });
+    };
+    draw();
+    const l3 = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "L3");
+    expect(l3?.getAttribute("aria-pressed")).toBe("true");
+    text = withLayers("");
+    const { preview } = draw();
+    const dimmed = document.createElement("span");
+    dimmed.className = "is-dimmed";
+    preview.appendChild(dimmed);
+    const all = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "All");
+    expect(all?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(preview.querySelector(".is-dimmed")).toBeNull();
+    expect(localStorage.getItem("nerdgram.layerView")).toContain('"Lab/One.mmd":"all"');
+  });
+
   it("disables the toggle with the blocking views, and unlocks after Clear all layers", () => {
     let text = withLayers("%% nerdgram:tag A l2\n%% nerdgram:tag B vlan:10\n");
     const draw = () => {
