@@ -208,6 +208,10 @@ describe("trace path", () => {
     expect(css).toMatch(/\.trace-actions \{[^}]*width:\s*100%/);
     expect(css).toMatch(/\.trace-panel \{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.trace-body \{[^}]*overflow:\s*auto/);
+    expect(css).toMatch(/\.diagram-tools \.trace-panel \{[^}]*right:\s*0/);
+    expect(css).toMatch(
+      /@media \(max-width:\s*480px\) \{[^}]*\.diagram-tools \.trace-panel \{[^}]*position:\s*fixed[^}]*left:\s*0\.75rem[^}]*right:\s*0\.75rem/s,
+    );
   });
 
   it("closes from Cancel and keeps the current trace", async () => {

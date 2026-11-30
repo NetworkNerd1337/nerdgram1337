@@ -1454,6 +1454,22 @@ a.docs-link .docs-link-icon {
   right: 0;
 }
 
+/* The panel is about a viewport wide. Anchoring it to Diagram tools
+   pushes it off the left edge when that control is not at the right.
+   On a narrow window, pin it to the viewport instead. Wider layouts
+   keep the right-edge anchor. */
+@media (max-width: 480px) {
+  .diagram-tools .trace-panel {
+    position: fixed;
+    top: auto;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-height: min(70vh, 22rem);
+  }
+}
+
 .editor-more-menu {
   position: absolute;
   top: calc(100% + 0.35rem);
