@@ -2,7 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 import type { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { SIDEBAR_STEP } from "../lib/sidebarWidth";
 import { EditorDivider } from "./EditorDivider";
+import type { DocsPage } from "../lib/docsLinks";
 import { CommandsButton } from "./CommandPalette";
+import { DocsButton } from "./DocsButton";
 import { AboutButton, SupportLink } from "./SupportLink";
 
 type SidebarWidth = ReturnType<typeof useSidebarWidth>;
@@ -15,10 +17,12 @@ type SidebarWidth = ReturnType<typeof useSidebarWidth>;
 export function WorkspaceShell({
   sidebar,
   width,
+  docs,
   children,
 }: {
   sidebar: ReactNode;
   width: SidebarWidth;
+  docs: DocsPage;
   children: ReactNode;
 }) {
   return (
@@ -42,6 +46,7 @@ export function WorkspaceShell({
       {children}
       <div className="narrow-app-bar">
         <AboutButton />
+        <DocsButton page={docs} />
         <SupportLink />
         <CommandsButton />
       </div>

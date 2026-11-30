@@ -1454,6 +1454,22 @@ a.docs-link .docs-link-icon {
   max-width: 100%;
 }
 
+/* Narrow editor: keep About and Docs inside the window instead of sliding off the left. */
+@media (max-width: 767px) {
+  .editor-top-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+
+  .editor-top .header-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+}
+
 .editor-more {
   position: relative;
 }
@@ -3542,6 +3558,7 @@ path.is-dimmed {
   }
 
   .main .page-header-actions .about-link,
+  .main .page-header-actions .docs-header-link,
   .main .page-header-actions .support-link,
   .main .page-header-actions .commands-button {
     display: none;
@@ -3613,6 +3630,7 @@ path.is-dimmed {
   }
 
   .about-link .about-link-label,
+  .docs-header-link .docs-header-label,
   .support-link:not(.support-link-text) .support-link-label {
     position: absolute;
     width: 1px;
@@ -3626,6 +3644,7 @@ path.is-dimmed {
   }
 
   .about-link,
+  .docs-header-link,
   .support-link:not(.support-link-text) {
     padding: 0.4rem;
   }
@@ -5104,6 +5123,7 @@ path.is-dimmed {
 }
 
 .about-link,
+.docs-header-link,
 .support-link {
   position: relative;
   display: inline-flex;
@@ -5126,16 +5146,19 @@ path.is-dimmed {
   background: var(--bg-elevated);
 }
 
-.about-link:hover {
+.about-link:hover,
+.docs-header-link:hover {
   background: var(--bg-muted);
 }
 
-.about-link:focus-visible {
+.about-link:focus-visible,
+.docs-header-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.about-link svg {
+.about-link svg,
+.docs-header-link svg {
   color: var(--ink-soft);
 }
 
@@ -5154,6 +5177,7 @@ path.is-dimmed {
 }
 
 .about-link svg,
+.docs-header-link svg,
 .support-link svg {
   width: 16px;
   height: 16px;
@@ -5164,6 +5188,10 @@ path.is-dimmed {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.docs-header-link svg {
+  color: var(--ink-soft);
 }
 
 .editor-top .support-link {
@@ -5177,6 +5205,7 @@ path.is-dimmed {
 }
 
 body[data-presenting="true"] .about-link,
+body[data-presenting="true"] .docs-header-link,
 body[data-presenting="true"] .support-link {
   display: none;
 }

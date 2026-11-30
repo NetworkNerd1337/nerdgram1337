@@ -9,6 +9,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Docs:** The roadmap plans 2.6.5 Quadrant (who's editing, library link map) and 2.7.0 Octant (failure what-if, after a research spike) (#445, #446, #447).
 - **Fixed:** Deleting the last layer tag while a layer view is selected returns the preview to All, at full opacity (#444).
 - **Fixed:** Suggest groups closes on Escape, without applying a group, and focus returns to the control that opened it (#443).
+- **Changed:** A Docs button next to About opens the documentation for the page you are on. The dashboard opens the docs index (#449).
 
 ## 2.6.3 "Astrolabe" - 2026-11-30
 

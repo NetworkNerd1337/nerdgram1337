@@ -138,7 +138,7 @@ export function GeneratePage() {
           <Link to="/">
             <Brand />
           </Link>
-          <HeaderActions className="paste-top-actions header-actions" backToDashboard />
+          <HeaderActions className="paste-top-actions header-actions" docs="generate" backToDashboard />
         </header>
         <h1>Generate a diagram from data</h1>
         <p className="entry-lead">

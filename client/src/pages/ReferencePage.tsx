@@ -179,7 +179,7 @@ export function ReferencePage() {
             </p>
           </div>
         </div>
-        <HeaderActions className="reference-top-actions header-actions">
+        <HeaderActions className="reference-top-actions header-actions" docs="reference">
           <button
             type="button"
             className="btn btn-accent"

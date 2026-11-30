@@ -155,7 +155,7 @@ export function TemplatesPage() {
           </Link>
           <h1>Template gallery</h1>
         </div>
-        <HeaderActions className="reference-top-actions header-actions" backToDashboard />
+        <HeaderActions className="reference-top-actions header-actions" docs="templates" backToDashboard />
       </header>
 
       <main className="template-main">

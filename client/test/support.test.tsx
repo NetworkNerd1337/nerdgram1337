@@ -104,7 +104,7 @@ describe("Support button", () => {
     expect(source("components/Sidebar.tsx")).not.toContain("sidebar-about");
     expect(source("pages/NewDiagramPage.tsx")).toContain("<HeaderActions");
     expect(source("pages/EditorPage.tsx")).toContain("presenting ? (");
-    expect(source("pages/EditorPage.tsx")).toContain("<HeaderActions className=\"header-actions\" backToDashboard />");
+    expect(source("pages/EditorPage.tsx")).toContain("<HeaderActions className=\"header-actions\" docs=\"editor\" backToDashboard />");
     expect(source("pages/GeneratePage.tsx")).toContain("<HeaderActions");
     expect(source("pages/SettingsPage.tsx")).toContain("<HeaderActions");
     expect(source("pages/TemplatesPage.tsx")).toContain("<HeaderActions");
