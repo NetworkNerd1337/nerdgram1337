@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { applyClusters, suggestClusters } from "../../../server/src/cluster.ts";
 
 type SuggestGroupsDialogProps = {
@@ -12,9 +12,33 @@ export function SuggestGroupsDialog({ source, onClose, onAccept }: SuggestGroups
   const suggestion = useMemo(() => suggestClusters(source), [source]);
   const [checked, setChecked] = useState<string[]>(() => suggestion.proposals.map((proposal) => proposal.id));
   const canAccept = suggestion.flowchart && checked.length > 0;
+  const opener = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, []);
+
+  const close = () => {
+    onCloseRef.current();
+    opener.current?.focus();
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[aria-expanded='true']")) return;
+      event.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+    <div className="modal-backdrop" role="presentation" onClick={close}>
       <form
         className="modal wide"
         role="dialog"
@@ -56,7 +80,7 @@ export function SuggestGroupsDialog({ source, onClose, onAccept }: SuggestGroups
           ) : null}
         </div>
         <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button type="button" className="btn btn-ghost" onClick={close}>
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={!canAccept}>

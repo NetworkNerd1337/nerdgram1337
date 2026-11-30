@@ -159,7 +159,7 @@ export function DiagramToolsMenu({
             disabled={readOnly || !loaded}
             onClick={() => {
               if (readOnly || !loaded) return;
-              close(false);
+              close(true);
               onSuggest();
             }}
           >

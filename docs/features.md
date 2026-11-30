@@ -957,7 +957,7 @@ The API still renders SVG or PNG. HTML is built from that SVG on this computer. 
 
 ### In the editor
 
-**Suggest groups** is in **Diagram tools** on the preview header. On a flowchart it opens a preview. It can propose a site, a tier (core, distribution, or access), a zone or VLAN, or a shared name prefix. Each node is offered once, in that order. A group needs two nodes. Nothing is written until you accept, and you can uncheck a group first. Accepted groups are ordinary Mermaid subgraphs. Cancel leaves the file as it is.
+**Suggest groups** is in **Diagram tools** on the preview header. On a flowchart it opens a preview. It can propose a site, a tier (core, distribution, or access), a zone or VLAN, or a shared name prefix. Each node is offered once, in that order. A group needs two nodes. Nothing is written until you accept, and you can uncheck a group first. Escape closes the preview the same way Cancel does, and focus returns to the control that opened it. Accepted groups are ordinary Mermaid subgraphs. Cancel leaves the file as it is.
 
 ### Nodes already grouped
 
