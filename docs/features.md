@@ -145,6 +145,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 You can create, rename, and delete folders and diagrams. Delete moves them to trash. The paste flow is `/new`, and it uses the same folder picker as move and import.
 
+**Folders** and **Diagrams** on the dashboard each fold with a chevron. The heading stays, with a count such as **Folders (3)**. The choice is saved in this browser, and both start open. A tag filter or **Layered only** updates that count. Opening a folder leaves those lists open. **Import** shows what it accepts only while that button is hovered or focused, and the note goes away when the pointer leaves, focus moves, the page scrolls, or you click the button.
+
 A flowchart with layered views turned on shows a **Layered** tag in the tree and in the list, and that tag plus an accent border on its grid card.
 
 - The tag's tooltip says layered views are on.
