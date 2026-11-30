@@ -1434,6 +1434,20 @@ a.docs-link .docs-link-icon {
   gap: 0.75rem;
 }
 
+/* Phone widths: the four actions are wider than the row beside the brand.
+   Put them on their own line so the page does not scroll sideways.
+   768px and wider keep the single row. */
+@media (max-width: 767px) {
+  .paste-top-actions {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+}
+
 .editor-top-actions {
   flex-wrap: wrap;
   flex-shrink: 1;
