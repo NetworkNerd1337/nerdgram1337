@@ -20,7 +20,7 @@ function pageHtml(body: string, theme: "light" | "dark"): string {
   return `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body>${body}</body></html>`;
 }
 
-// The header action row is omitted. Its overflow at 390px is a separate issue.
+// The header is covered by pasteHeaderLayout.test.ts.
 const generateBody = `
   <div class="paste-page">
     <div class="paste-shell generate-shell">

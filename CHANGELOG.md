@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Fixed:** A long line in the Generate from data Mermaid preview scrolls inside the preview, and the column stays centered (#435).
+- **Fixed:** About, Support, Commands, and Back to dashboard wrap under the brand on Generate from data and New diagram at phone width (#437).
 
 ## 2.6.2 "Astrolabe" - 2026-11-30
 
