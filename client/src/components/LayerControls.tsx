@@ -11,7 +11,7 @@ import {
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
-import { layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
+import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
 
@@ -43,6 +43,7 @@ export function LayerControls({
   const storedChoice = readLayerChoice(path);
   const [override, setOverride] = useState<{ path: string; choice: LayerChoice } | null>(null);
   const choice = override?.path === path ? override.choice : storedChoice;
+  const activeChoice = choiceAvailable(choice, catalog) ? choice : { kind: "all" as const };
   const [pending, setPending] = useState<{ path: string; kind: ClearKind; label: string; removed: number } | null>(null);
   const confirm = pending?.path === path ? pending : null;
   const [vlanText, setVlanText] = useState("");
@@ -71,13 +72,19 @@ export function LayerControls({
         if (cancelled || !result.ok) return;
         const facts = readAstFacts(result.diagram);
         if (!facts) return;
-        markLayerPreview(root, facts, shownFor(source, facts, choice));
+        markLayerPreview(root, facts, shownFor(source, facts, activeChoice));
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [choice, flowchart, layersOn, previewRef, source, svgMark]);
+  }, [activeChoice, flowchart, layersOn, previewRef, source, svgMark]);
+
+  useEffect(() => {
+    if (!layersOn || choiceAvailable(choice, catalog)) return;
+    setOverride({ path, choice: { kind: "all" } });
+    writeLayerChoice(path, { kind: "all" });
+  }, [catalog, choice, layersOn, path]);
 
   if (!flowchart) return null;
 
@@ -88,7 +95,7 @@ export function LayerControls({
 
   const vlanId = Number(vlanText);
   const vlanKnown = Number.isInteger(vlanId) && catalog.vlans.includes(vlanId);
-  const clearKind = clearKindFor(choice);
+  const clearKind = clearKindFor(activeChoice);
   const toggle = showToggle ? (
     <button
       type="button"
@@ -109,10 +116,10 @@ export function LayerControls({
     <div className="layer-picker" role="group" aria-label="Layer">
       {catalog.tagLines ? (
         <>
-          <ViewButton current={choice} choice={{ kind: "all" }} label="All" onSelect={select} />
-          <ViewButton current={choice} choice={{ kind: "layer", id: "l1" }} label="L1" enabled={catalog.l1} onSelect={select} />
-          <ViewButton current={choice} choice={{ kind: "layer", id: "l2" }} label="L2" enabled={catalog.l2} onSelect={select} />
-          <ViewButton current={choice} choice={{ kind: "layer", id: "l3" }} label="L3" enabled={catalog.l3} onSelect={select} />
+          <ViewButton current={activeChoice} choice={{ kind: "all" }} label="All" onSelect={select} />
+          <ViewButton current={activeChoice} choice={{ kind: "layer", id: "l1" }} label="L1" enabled={catalog.l1} onSelect={select} />
+          <ViewButton current={activeChoice} choice={{ kind: "layer", id: "l2" }} label="L2" enabled={catalog.l2} onSelect={select} />
+          <ViewButton current={activeChoice} choice={{ kind: "layer", id: "l3" }} label="L3" enabled={catalog.l3} onSelect={select} />
           <label className="layer-vlan">
             VLAN
             <input
@@ -135,10 +142,10 @@ export function LayerControls({
             Show VLAN
           </button>
           {catalog.vrfs.map((name) => (
-            <ViewButton key={`vrf:${name}`} current={choice} choice={{ kind: "vrf", name }} label={`VRF ${name}`} enabled onSelect={select} />
+            <ViewButton key={`vrf:${name}`} current={activeChoice} choice={{ kind: "vrf", name }} label={`VRF ${name}`} enabled onSelect={select} />
           ))}
           {catalog.sites.map((name) => (
-            <ViewButton key={`site:${name}`} current={choice} choice={{ kind: "site", name }} label={`Site ${name}`} enabled onSelect={select} />
+            <ViewButton key={`site:${name}`} current={activeChoice} choice={{ kind: "site", name }} label={`Site ${name}`} enabled onSelect={select} />
           ))}
           <button type="button" className="btn btn-ghost" disabled={!clearKind} onClick={() => askClear(path, source, clearKind, setPending)}>
             Clear view
@@ -154,7 +161,7 @@ export function LayerControls({
         </>
       ) : (
         <>
-          <ViewButton current={choice} choice={{ kind: "all" }} label="All" onSelect={select} />
+          <ViewButton current={activeChoice} choice={{ kind: "all" }} label="All" onSelect={select} />
           <p className="layer-hint">
             Tag a node or a link to filter this diagram.{" "}
             <DocsLink href={DOCS}>Learn about layers</DocsLink>
