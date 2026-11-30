@@ -180,6 +180,36 @@ describe("trace path", () => {
     expect(source).toBe("flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n");
   });
 
+  function actionLabels(): string[] {
+    return [...(host?.querySelectorAll(".trace-actions button") ?? [])].map((button) => button.textContent?.trim() ?? "");
+  }
+
+  it("keeps Trace, Clear, and Cancel on one row under From and To", async () => {
+    const source = "flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n";
+    render(source, [{ from: "A", to: "B" }]);
+    clickText("Trace path");
+    const row = () => host?.querySelector(".trace-actions");
+    const picks = host?.querySelector(".trace-body");
+    expect(actionLabels()).toEqual(["Trace", "Clear", "Cancel"]);
+    expect(picks?.compareDocumentPosition(row() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row()?.querySelector("button")?.textContent).toBe("Trace");
+    clickText("Clear");
+    expect(actionLabels()).toEqual(["Trace", "Clear", "Cancel"]);
+    expect(host?.querySelector(".trace-panel")).not.toBeNull();
+    await pick("From", "A");
+    await pick("To", "B");
+    await act(async () => {
+      [...(host?.querySelectorAll(".trace-actions button") ?? [])].find((item) => item.textContent === "Trace")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector(".trace-result")).not.toBeNull();
+    expect(actionLabels()).toEqual(["Trace", "Clear", "Cancel"]);
+    const css = readFileSync(path.resolve("src/index.css"), "utf8");
+    expect(css).toMatch(/\.trace-actions \{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.trace-actions \{[^}]*width:\s*100%/);
+    expect(css).toMatch(/\.trace-panel \{[^}]*flex-direction:\s*column/);
+    expect(css).toMatch(/\.trace-body \{[^}]*overflow:\s*auto/);
+  });
+
   it("closes from Cancel and keeps the current trace", async () => {
     const source = "flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n";
     render(source, [{ from: "A", to: "B" }]);

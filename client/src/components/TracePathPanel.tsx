@@ -182,17 +182,9 @@ export function TracePathPanel({
       ) : null}
       {open ? (
         <div className="trace-panel" role="group" aria-label="Trace path">
+          <div className="trace-body">
           <NodePick label="From" query={fromQuery} onQuery={setFromQuery} nodes={nodes} selected={fromId} onSelect={setFromId} />
           <NodePick label="To" query={toQuery} onQuery={setToQuery} nodes={nodes} selected={toId} onSelect={setToId} />
-          <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!fromId || !toId}>
-            Trace
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={clear}>
-            Clear
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={dismiss}>
-            Cancel
-          </button>
           {active ? (
             <div className="trace-result">
               <p>{active.result.message}</p>
@@ -213,6 +205,18 @@ export function TracePathPanel({
               ) : null}
             </div>
           ) : null}
+          </div>
+          <div className="trace-actions">
+            <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!fromId || !toId}>
+              Trace
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={clear}>
+              Clear
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={dismiss}>
+              Cancel
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
