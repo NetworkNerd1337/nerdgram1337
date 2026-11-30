@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** A long line in the Generate from data Mermaid preview scrolls inside the preview, and the column stays centered (#435).
 
 ## 2.6.2 "Astrolabe" - 2026-11-30
 
