@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.2 "Astrolabe" - 2026-11-30
+
+Maintenance release on the Astrolabe line. The code name stays Astrolabe.
+
 - **Docs:** features.md is split into shorter topics, with a table of contents (#424).
 - **Changed:** When GitHub sign-in is not available in the browser, the Settings card lists the OAuth app and the sync commands, and shows **Not set up** once. The Settings jump bar uses short labels and stays on one line (#426).
 - **Changed:** The editor preview canvas uses the diagram theme's page color, with a grid tinted for that surface. The toolbar and the code pane stay on the app theme (#432).
