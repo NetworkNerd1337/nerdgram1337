@@ -377,7 +377,7 @@ Recent is the last 10 diagrams opened in this browser. It is stored in the brows
 
 ### Bookmarks
 
-Bookmarks are the old favorites, with folders that can sit inside other folders. The section collapses, and the list scrolls inside a fixed height. A row is one line, the file name, with the full name on the tooltip.
+Bookmarks are the old favorites, with folders that can sit inside other folders. The section collapses, and the list scrolls inside a fixed height. A row is one line, the file name, with the full name on the tooltip. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).
 
 The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder expands and collapses, and a folder inside another is indented the same way as the diagram tree.
 
@@ -484,7 +484,7 @@ If a name is already in that folder, choose **Skip**, **Rename** (`Name 2.mmd`, 
 
 ### Trash
 
-Delete moves a diagram or a folder into the trash. It does not erase the files.
+Delete moves a diagram or a folder into the trash. It does not erase the files. On a shared library, everyone sees that trash and can restore it. See [Team use](team-use.md#what-the-team-shares).
 
 - If other diagrams link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you.
 - If a data file sits next to the diagram, delete asks whether to move that file to the trash too or leave it in the workspace. Trash takes the data file with the diagram, and restore puts it back beside the diagram. Keep leaves the file where it is.
@@ -569,6 +569,9 @@ The file you edit stays a plain `.mmd` file. Bookkeeping lives under the data di
 - `.meta/versions/p_<encoded-path>/` — the previous contents of one diagram
 - `.meta/locks/p_<encoded-path>.json` — the editor lock for one path
 - `.meta/style-presets.json` — named style presets and the optional default for new diagrams. The values are copied into each diagram. The preset file is not a diagram.
+- `.meta/favorites.json` — bookmarks
+- `.meta/syntax-overrides.json` — notes on syntax-reference pages
+- `.templates/` — templates you saved with **Create as template**. The name starts with a dot, so the folder tree skips it.
 
 ## Titles, themes, and notes
 
@@ -640,7 +643,11 @@ A name you type for a new preset, or when you rename one, is at most 40 characte
 
 ### Preset file
 
-Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. GitHub sync does not copy it. **Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file. Check **Replace the presets on this computer** to use the file as the whole list instead. Diagrams are not changed either way. The file is version 1. A field it does not recognize is rejected.
+Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. GitHub sync does not copy it. On a shared library, the team shares this file. See [Team use](team-use.md#what-the-team-shares).
+
+**Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file.
+
+Check **Replace the presets on this computer** to use the file as the whole list instead. Diagrams are not changed either way. The file is version 1. A field it does not recognize is rejected.
 
 ### New diagrams
 
@@ -648,7 +655,7 @@ Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diag
 
 ### Style preset API
 
-`GET /api/style-presets` returns `version`, `defaultId`, and `presets`. `POST /api/style-presets` creates one from `name` and `style`. `default: true` makes it the default. `PUT /api/style-presets/<id>` changes `name`, `style`, or `default`. `DELETE /api/style-presets/<id>` removes it and, if it was the default, clears the default. `POST /api/style-presets/import` reads a version 1 document. `mode` is `add` or `replace`. Unknown fields are rejected. These routes are for this computer. They are not under `/api/v1`.
+`GET /api/style-presets` returns `version`, `defaultId`, and `presets`. `POST /api/style-presets` creates one from `name` and `style`. `default: true` makes it the default. `PUT /api/style-presets/<id>` changes `name`, `style`, or `default`. `DELETE /api/style-presets/<id>` removes it and, if it was the default, clears the default. `POST /api/style-presets/import` reads a version 1 document. `mode` is `add` or `replace`. Unknown fields are rejected. These routes write the library's preset file. They are not under `/api/v1`.
 
 ### Command palette
 
@@ -802,7 +809,7 @@ On a `click` line, autocomplete offers the diagrams in the workspace, with the r
 
 Only a library-relative `.mmd` path is a diagram link. An absolute path, and a `..` that leaves the library, are refused. `javascript:`, `data:`, `file:`, and an `http` or `https` address are not opened. The node shows a quieter mark, and a short note says the link stays in this library. There is no error banner. Mermaid's security level is unchanged.
 
-**Links stay inside one library.** A link is part of the files in that folder, so it still works when you copy the library, share it on one process (Mode A), or share the folder across installs (Mode B). It also cannot point at a path or address outside that folder.
+**Links stay inside one library.** A link is part of the files in that folder, so it still works when you copy the library, share it on one process ([Mode A](team-use.md#mode-a-one-instance-on-the-lan)), or share the folder across installs ([Mode B](team-use.md#mode-b-several-instances-on-one-library)). It also cannot point at a path or address outside that folder.
 
 ### Repair links
 
@@ -990,7 +997,11 @@ Shipped files live in `templates/` at the project root, next to `reference/`. Th
 
 ### User templates
 
-`templates/` is part of the app. The image copies that folder in and leaves it read-only, the same way it copies `reference/`. User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and search skip that hidden folder. They stay on the data volume across a container rebuild. GitHub sync does not copy hidden paths, so user templates stay on this computer. `POST /api/templates` creates one from diagram content or a workspace path. `PUT /api/templates/:id` saves it. `POST /api/templates/:id/rename` renames it. `DELETE /api/templates/:id` deletes it. A shipped id answers **403**. `nerdgram template save <diagram>` and `nerdgram template rm <id>` do the same on this computer. They do not call the API. `--replace` overwrites a user template with the same id.
+`templates/` is part of the app. The image copies that folder in and leaves it read-only, the same way it copies `reference/`.
+
+User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and search skip that hidden folder. They stay on the data volume across a container rebuild. GitHub sync does not copy hidden paths. They stay in the library, so a shared folder shares them. See [Team use](team-use.md#what-the-team-shares).
+
+`POST /api/templates` creates one from diagram content or a workspace path. `PUT /api/templates/:id` saves it. `POST /api/templates/:id/rename` renames it. `DELETE /api/templates/:id` deletes it. A shipped id answers **403**. `nerdgram template save <diagram>` and `nerdgram template rm <id>` do the same on this computer. They do not call the API. `--replace` overwrites a user template with the same id.
 
 
 ## Syntax reference

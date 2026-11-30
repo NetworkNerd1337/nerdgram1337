@@ -14,7 +14,7 @@ Guides for installing NerdGram1337, using it, and working on it.
 - [Schema compatibility](schema/README.md). Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
 - [GitHub sync](github-sync.md). GitHub sync is optional.
 - [Configuration](configuration.md). Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
-- [Team use](team-use.md). NerdGram has no accounts and no roles.
+- [Team use](team-use.md). One instance on the LAN, or several instances on one shared library. There are no accounts.
 - [Automation API](api.md). `/api/v1` is for scripts, CI, and other tools.
 - [MCP server](mcp.md). `/mcp` and `nerdgram mcp` let an MCP client use those tools on this machine, or from another machine on the LAN with the same Host rules as `/api/v1`. The setups are [Use cases](mcp.md#use-cases).
 - [Command-line tool](cli.md). `nerdgram` is the command-line client for NerdGram1337.
@@ -23,7 +23,7 @@ Guides for installing NerdGram1337, using it, and working on it.
 - [Questions and ideas](https://github.com/NetworkNerd1337/NerdGram1337/discussions). Discussions is where questions and ideas go. Issues stay bugs and features.
 - [Data and backups](data-and-backups.md). By default, diagrams live in `diagrams/` inside the project.
 - [Upgrading](upgrading.md). Stop the app before you replace it.
-- [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.5 line is supported until the next minor or major release. Only the newest patch is published. The previous release stays published for 30 days after it is deprecated, then it is removed. Pinning an older version is not supported long term. A pull request adds to Unreleased and does not bump the version.
+- [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.6 line is supported until the next minor or major release. Only the newest patch is published. The previous release stays published for 30 days after it is deprecated, then it is removed. Pinning an older version is not supported long term. A pull request adds to Unreleased and does not bump the version.
 - [Roadmap](roadmap.md). 2.6.2 Astrolabe is the current release. Later milestones run through 3.0.0 Horizon and are not planned yet. Future ideas at the end are not committed.
 - [Troubleshooting](troubleshooting.md). If the API port is taken, the server exits and prints the listen error.
 - [Developing](developing.md). The project folders, the npm scripts, and what CI runs.

@@ -114,7 +114,7 @@ volumes:
 
 ### Publish on a LAN
 
-Keep the published port on one address. Anyone who can open that port can use the app. There is no login.
+Keep the published port on one address. Anyone who can open that port can use the app. There is no login. That is [Mode A](team-use.md#mode-a-one-instance-on-the-lan): one instance, several browsers.
 
 1. Publish `<lan-ip>:8787:8787`. Do not publish `8787:8787` or `0.0.0.0:8787`.
 2. Set `NERDGRAM_ALLOWED_HOSTS` to that same IP. The container cannot see the host's network addresses, so a request whose `Host` is the LAN IP is **403** until this is set. A browser page request then shows a short HTML page naming that host. `/api`, MCP, and any request that does not ask for HTML still get `{"error":"Forbidden host"}`.

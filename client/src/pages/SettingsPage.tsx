@@ -342,7 +342,7 @@ export function SettingsPage() {
                 spellCheck={false}
                 placeholder="Paste the Client ID from your OAuth app"
               />
-              <p>Leave the box empty and save to clear a client ID stored on this computer.</p>
+              <p>Leave the box empty and save to clear a client ID stored in the library.</p>
               <div className="modal-actions">
                 <button
                   type="button"
@@ -355,7 +355,7 @@ export function SettingsPage() {
                       setClientId(trimmed);
                       setNotice(
                         trimmed
-                          ? "Client ID saved on this computer."
+                          ? "Client ID saved in the library."
                           : next.clientIdSource === "env"
                             ? "The saved client ID was cleared. NERDGRAM_GITHUB_CLIENT_ID is still set."
                             : "Client ID cleared.",
@@ -385,7 +385,7 @@ export function SettingsPage() {
             Typing is saved locally right away. GitHub commits wait until the workspace has been idle
             for {idleSeconds} seconds, so autosave does not create a commit per keystroke. Renames,
             moves, deletes, and imports commit after about a second. Favorites, trash, history,
-            thumbnails, and the token stay on this computer.
+            thumbnails, and the token are not pushed to GitHub. They stay in the library.
           </p>
         </SettingsCard>
 
@@ -410,7 +410,7 @@ export function SettingsPage() {
               {status.login ? `Signed in as ${status.login}. ` : ""}
               {status.tokenSource === "env"
                 ? "The access token comes from NERDGRAM_GITHUB_TOKEN and is not written to disk."
-                : "The access token is stored on this computer and is not shown here."}
+                : "The access token is stored in the library and is not shown here."}
             </p>
             <label htmlFor="github-repo-name">Repository name</label>
             <input
