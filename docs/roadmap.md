@@ -12,6 +12,8 @@ Planned work from 2.6.5 through 3.0.0. 2.6.3 Astrolabe is the current release. T
 - [2.5.0 Crossstaff](#250-crossstaff)
 - [2.5.5 Theodolite](#255-theodolite)
 - [2.6.0 Astrolabe](#260-astrolabe)
+- [2.6.5 Quadrant](#265-quadrant)
+- [2.7.0 Octant](#270-octant)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
@@ -36,8 +38,8 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
-| 2.6.5 | Quadrant | Features to be determined. |
-| 2.7.0 | Octant | Features to be determined. |
+| 2.6.5 | Quadrant | Mode B who's editing view. Library link map. |
+| 2.7.0 | Octant | Failure what-if simulator, after a research spike. |
 | 2.7.5 | Chronometer | Features to be determined. |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
@@ -83,9 +85,25 @@ Released as v2.6.0. The current published release on this line is 2.6.3.
 
 **Generate from data split** (#398). An optional diagram column puts each device in a child diagram. The same name is one file. The overview links to every child, and a link that crosses files becomes a click to the other diagram. The plan lists the files, the links, and any problem with the exact fix. Nothing is written until you confirm. Without the column, a device with 50 or more neighbors only proposes a split. A sample CSV is on the generate page and in [docs/samples/split/campus-split.csv](samples/split/campus-split.csv).
 
+## 2.6.5 Quadrant
+
+### Who's editing
+
+In Mode B, several instances share one library, and a read-only view lists who is editing which diagram from the editor locks that library already stores (#445). On one instance the same list shows that copy's open edits. Each row names the diagram, the instance, when the lock was taken, and whether the lock looks stale. It does not take or break a lock, and it does not add accounts or a presence server.
+
+### Library link map
+
+An overview diagram shows how the diagrams in the library link to each other (#446). Each diagram is a node and each link is an edge. Clicking a node opens that diagram, and a broken link is marked like a missing target in Diagram health. The map can cover the whole library or one folder, is drawn on demand, and is saved only if the person asks.
+
+## 2.7.0 Octant
+
+### Failure what-if simulator
+
+A person marks devices or links as failed and sees the likely impact, with layer 2 and layer 3 awareness (#447). It will cover spanning tree and first-hop redundancy such as VRRP, and potentially OSPF and BGP. The tiers and the scope are set by the research spike in #447. Inputs stay bring-your-own-output: no discovery, no polling, no SSH, and no stored credentials.
+
 ## Later milestones
 
-2.6.5 Quadrant, 2.7.0 Octant, 2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
+2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
 
 ## Future ideas (not committed)
 
@@ -95,13 +113,9 @@ These are possibilities after the milestones above, or beside them if a later pl
 
 Compare two canonical network JSON documents by their fields. Report devices, interfaces, links, VLANs, and subnets that were added, removed, or changed. This is not a diff of the Mermaid text. A Markdown or JSON report can go in a change ticket, and an optional overlay can use the compare colours from [History](features.md#trash-and-history). NerdGram does not collect the two files. The person exports before and after, and the command reads those local files.
 
-### Failure what-if
-
-In the preview, mark one or more devices or links as failed. Show which devices, subnets, and VLANs can no longer reach the rest of the topology, and list the impact in words. The same check can name single points of failure. This is graph math on the links already in the file. It is not a routing simulation, and it writes nothing unless the person exports the picture.
-
 ### Design rules as code
 
-An optional rules file next to the diagrams states design intent. A check compares canonical network JSON with that file, and a non-zero exit code can fail a Git hook or a CI job. Examples are two uplinks from an access role to a distribution role, matching trunk VLANs, no duplicate addresses, and a site and management address on every device. Each rule kind is one module. There is no general-purpose policy language. This idea waits until snapshot diff and failure what-if prove useful.
+An optional rules file next to the diagrams states design intent. A check compares canonical network JSON with that file, and a non-zero exit code can fail a Git hook or a CI job. Examples are two uplinks from an access role to a distribution role, matching trunk VLANs, no duplicate addresses, and a site and management address on every device. Each rule kind is one module. There is no general-purpose policy language. This idea waits until snapshot diff proves useful.
 
 ### Bring your own output
 
@@ -122,5 +136,5 @@ A separate phone or tablet app reads a GitHub repository of Mermaid diagrams and
 ### Considered and left out
 
 - Cloud storage connectors are not added.
-- Routing, traffic, and convergence simulation are not added. Failure what-if, if it is built, stays graph math on the links already in the file.
+- Failure simulation is planned for 2.7.0 Octant, and the spike in #447 sets its scope. Live traffic generation, packet-level emulation, and convergence timing stay out unless that spike recommends otherwise.
 - A general-purpose policy or query language is not added. Design rules, if they are built, stay a small closed set.

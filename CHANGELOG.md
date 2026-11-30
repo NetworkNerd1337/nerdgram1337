@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Docs:** The roadmap plans 2.6.5 Quadrant (who's editing, library link map) and 2.7.0 Octant (failure what-if, after a research spike) (#445, #446, #447).
 
 ## 2.6.3 "Astrolabe" - 2026-11-30
 
