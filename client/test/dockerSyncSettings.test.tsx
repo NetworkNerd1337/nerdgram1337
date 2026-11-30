@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -121,10 +123,22 @@ describe("Docker GitHub sync settings", () => {
     expect(buttons()).toContain("Create repository and sync");
     expect(buttons()).not.toContain("Disconnect");
     expect(buttons()).not.toContain("Connect to GitHub");
-    expect(note).toContain("nerdgram sync login --client-id <id>");
-    expect(note).toContain("nerdgram sync connect --name <repo>");
+    expect(note).toContain("docker exec nerdgram1337 nerdgram sync login --client-id <Client ID>");
+    expect(note).toContain("docker exec nerdgram1337 nerdgram sync connect --name <repo>");
+    expect(note).toContain("docker exec nerdgram1337 nerdgram sync status");
+    expect(note).toContain("--public");
     expect(note).toContain("--confirm-non-empty");
     expect(note).toContain("nerdgram sync disconnect");
+    expect(note).toContain("Expire user access tokens");
+    expect(document.querySelectorAll("[data-testid='docker-sync-note'] .sync-steps li")).toHaveLength(4);
+    const guide = [...document.querySelectorAll("[data-testid='docker-sync-note'] a.docs-link")].find((link) =>
+      link.textContent?.includes("Setup guide"),
+    );
+    expect(guide?.getAttribute("href")).toBe("https://example.test/github-sync");
+    const oauth = [...document.querySelectorAll("[data-testid='docker-sync-note'] a.docs-link")].find((link) =>
+      link.getAttribute("href")?.includes("github.com/settings/developers"),
+    );
+    expect(oauth?.className).toContain("docs-link");
   });
 
   it("hides Disconnect after sync is on and still shows the docker exec command", async () => {
@@ -165,6 +179,9 @@ describe("Docker GitHub sync settings", () => {
     await render(<SettingsPage />);
     const note = document.querySelector("[data-testid='remote-sync-note']")?.textContent ?? "";
     expect(note).toContain("GitHub sign-in and tokens can only be changed on the NerdGram machine");
+    expect(note).toContain("nerdgram sync login --client-id <Client ID>");
+    expect(note).toContain("nerdgram sync connect --name <repo>");
+    expect(note).toContain("nerdgram sync status");
     expect(note).not.toContain("docker exec");
     expect(buttons()).not.toContain("Connect to GitHub");
     expect(buttons()).not.toContain("Disconnect");
@@ -175,5 +192,68 @@ describe("Docker GitHub sync settings", () => {
     const name = document.querySelector("#github-repo-name") as HTMLInputElement | null;
     expect(name?.disabled).toBe(true);
     expect(name?.value).toBe("kept");
+  });
+
+  it("shows Not set up once and keeps the local sign-in form on this machine", async () => {
+    sync.installKind = "git";
+    sync.local = true;
+    sync.status = {
+      ...signedIn(),
+      login: null,
+      clientId: null,
+      clientIdSource: null,
+      tokenSource: null,
+    };
+    await render(<SettingsPage />);
+    const card = document.querySelector("#github-sync")?.textContent ?? "";
+    expect(card.split("Not set up").length - 1).toBe(1);
+    expect(document.querySelector("[data-testid='github-sync-status']")).toBeNull();
+    expect(card).toContain("Create an OAuth app");
+    expect(card).not.toContain("Create a GitHub OAuth app");
+    expect(buttons()).toContain("Connect to GitHub");
+  });
+
+  it("shows one Not set up badge and numbered Docker steps before sign-in", async () => {
+    sync.status = {
+      ...signedIn(),
+      login: null,
+      clientId: null,
+      clientIdSource: null,
+      tokenSource: null,
+    };
+    await render(<SettingsPage />);
+    const card = document.querySelector("#github-sync")?.textContent ?? "";
+    expect(card.split("Not set up").length - 1).toBe(1);
+    expect(card).toContain("Create a GitHub OAuth app");
+    expect(card).toContain("No client secret is needed");
+    expect(buttons()).not.toContain("Connect to GitHub");
+  });
+
+  it("uses short jump labels with the full card title as the accessible name", async () => {
+    await render(<SettingsPage />);
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(".settings-nav-links a")];
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      "Data",
+      "Look",
+      "Dates",
+      "Presets",
+      "Host",
+      "Folder",
+      "Name",
+      "Tokens",
+      "Checks",
+      "Bookmarks",
+      "Updates",
+      "Sync",
+    ]);
+    expect(links[0]?.getAttribute("aria-label")).toBe("Data folder");
+    expect(links[0]?.getAttribute("title")).toBe("Data folder");
+    expect(links.at(-1)?.getAttribute("aria-label")).toBe("GitHub sync");
+    expect(document.querySelector("button[aria-label='Expand all']")).not.toBeNull();
+    expect(document.querySelector("button[aria-label='Collapse all']")).not.toBeNull();
+    const css = readFileSync(resolve("src/index.css"), "utf8");
+    expect(css).toMatch(/\.settings-nav \{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.settings-nav-links \{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.settings-nav-links \{[^}]*overflow-x:\s*auto/);
   });
 });
