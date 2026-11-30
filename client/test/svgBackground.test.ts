@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { backgroundFromSvg, themeBackground } from "../src/lib/svgBackground";
+import { backgroundFromSvg, previewCanvasSurface, previewGridInk, themeBackground } from "../src/lib/svgBackground";
 
 describe("presentation background", () => {
   it("reads a real diagram background and ignores a transparent SVG", () => {
@@ -18,5 +21,32 @@ describe("presentation background", () => {
     expect(themeBackground("default")).toBe("#f4f4f4");
     expect(themeBackground("forest", { background: "#ddeedd" })).toBe("#ddeedd");
     expect(themeBackground(null)).toBeNull();
+    expect(themeBackground("neo-dark")).toBe("#141414");
+  });
+
+  it("paints the preview from the theme page color, not the SVG stylesheet", () => {
+    expect(previewCanvasSurface("dark")).toBe("#333333");
+    expect(previewCanvasSurface("default")).toBe("#f4f4f4");
+    expect(previewCanvasSurface("forest")).toBe("#ffffff");
+    expect(previewCanvasSurface("neutral")).toBe("#ffffff");
+    expect(previewCanvasSurface("base")).toBe("#ffffff");
+    expect(previewCanvasSurface("neo")).toBe("#ffffff");
+    expect(previewCanvasSurface("redux")).toBe("#ffffff");
+    expect(previewCanvasSurface("redux-color")).toBe("#ffffff");
+    expect(previewCanvasSurface("redux-dark")).toBe("#333333");
+    expect(previewCanvasSurface("redux-dark-color")).toBe("#333333");
+    expect(previewCanvasSurface("neo-dark")).toBe("#333333");
+    expect(previewCanvasSurface(null)).toBe("#333333");
+    expect(previewCanvasSurface("dark", { background: "#112233" })).toBe("#112233");
+    expect(previewCanvasSurface("forest", { background: "  #aabbcc  " })).toBe("#aabbcc");
+    expect(previewCanvasSurface("dark", { background: "transparent" })).toBe("#333333");
+    expect(previewCanvasSurface("pack", { primaryTextColor: "#eeeeee", lineColor: "#cccccc" })).toBe("#333333");
+    expect(previewCanvasSurface("pack", { lineColor: "#222222" })).toBe("#f4f4f4");
+    expect(previewGridInk("#333333")).toBe("#ffffff");
+    expect(previewGridInk("#f4f4f4")).toBe("#000000");
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
+    expect(css).toMatch(/\.preview-stage \{[^}]*--preview-surface/);
+    expect(css).toMatch(/\.preview-panel \{[^}]*background:\s*var\(--bg\)/);
+    expect(css).not.toMatch(/\.preview-panel \{[^}]*linear-gradient/);
   });
 });

@@ -2138,11 +2138,7 @@ body.is-col-resizing * {
 }
 
 .preview-panel {
-  background:
-    linear-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
-    var(--bg);
-  background-size: 24px 24px, 24px 24px, auto;
+  background: var(--bg);
 }
 
 .preview-toolbar {
@@ -2554,6 +2550,11 @@ path.is-dimmed {
   cursor: grab;
   touch-action: none;
   user-select: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--preview-grid, #000) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--preview-grid, #000) 10%, transparent) 1px, transparent 1px),
+    var(--preview-surface, var(--bg));
+  background-size: 24px 24px, 24px 24px, auto;
 }
 
 .preview-stage.is-panning {

@@ -97,6 +97,7 @@ import {
   type DiagramPatch,
 } from "../lib/frontMatter";
 import { renderMermaid } from "../lib/mermaidRender";
+import { previewCanvasSurface, previewGridInk } from "../lib/svgBackground";
 import { readFailureMessage } from "../lib/readError";
 import { startPresentation } from "../lib/presentationFullscreen";
 import {
@@ -1076,6 +1077,14 @@ export function EditorPage() {
 
   const readOnly = access !== "edit";
   const info = useMemo(() => parseDiagram(code), [code]);
+  const previewSurface = useMemo(() => {
+    const theme = info.malformed ? FALLBACK_THEME : (info.theme ?? FALLBACK_THEME);
+    const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
+    return {
+      "--preview-surface": surface,
+      "--preview-grid": previewGridInk(surface),
+    } as CSSProperties;
+  }, [info]);
   const diagramName = templateId ? templateTitle.trim() || "Template" : displayName(filePath) || "Diagram";
   const previewSingleRow = useMediaQuery(PREVIEW_TOOLBAR_SINGLE_ROW_QUERY);
   usePageTitle(presenting ? null : pageTitle(diagramName));
@@ -1734,6 +1743,7 @@ export function EditorPage() {
           ) : null}
           <div
             className={`preview-stage${previewStale ? " is-stale" : ""}${previewGestures.panning ? " is-panning" : ""}`}
+            style={previewSurface}
             ref={previewStageRef}
             onPointerDown={previewGestures.onPointerDown}
             onPointerMove={previewGestures.onPointerMove}

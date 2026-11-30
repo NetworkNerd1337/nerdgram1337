@@ -189,6 +189,8 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 
 ### Pan, zoom, and Fit
 
+The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Neo dark uses Mermaid's `#333` page color. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Exports are unchanged, and a transparent PNG stays transparent.
+
 The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans.
 
 **Fit** clears the pan. Its tooltip and screen-reader name are **Fit diagram to view**.
