@@ -14,6 +14,6 @@ services:
     build:
       context: .
       args:
-        NERDGRAM_VERSION: "2.6.3"
+        NERDGRAM_VERSION: "2.6.4"
         NERDGRAM_CODENAME: "Astrolabe"
         NERDGRAM_COMMIT: ${NERDGRAM_COMMIT:-}
