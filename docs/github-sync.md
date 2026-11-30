@@ -12,11 +12,13 @@ NerdGram does not ship a client ID or a client secret. You register an OAuth app
 
 **What is copied.** Synced files are the `.mmd` diagrams, the `.csv`, `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` data files stored next to a generated diagram, and the folders that contain them. The commit also includes a short README, `.gitignore`, and `.gitattributes` so the GitHub repository can be read on its own. A one-file commit is `Update Network/Core.mmd`.
 
-These stay on this computer and are not pushed:
+These are not pushed to GitHub:
 
 - `.meta` (bookmarks, syntax overrides, trash, version history, editor locks, thumbnails, the search index, the update cache, and the GitHub token)
 - any other hidden path, including `<data>/.templates/` (templates you saved with **Create as template**)
-- `templates/` and `reference/`, which live outside the data directory
+- `templates/` and `reference/`, which are part of the app, not the library
+
+`.meta` and `.templates/` stay in the library, so a shared folder shares them. See [Team use](team-use.md#what-the-team-shares).
 
 Empty folders are not stored, because git does not keep empty directories. A folder appears once it contains a diagram.
 

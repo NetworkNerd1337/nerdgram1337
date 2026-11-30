@@ -35,7 +35,9 @@ Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1`
 
 ## Docker or npm, and how do I upgrade?
 
-Docker is the install to use when you want the app. npm installs the `nerdgram` command. Node.js from a clone is a full install and is also how you develop. Use one of them at a time. The 2.5 line is supported until the next minor or major release. Only the newest patch is published. Upgrade with `npm i -g nerdgram1337@latest`, or pull `ghcr.io/networknerd1337/nerdgram1337:latest`. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Upgrade steps are in [Install](install.md) and [Upgrading](upgrading.md).
+Docker is the install to use when you want the app. npm installs the `nerdgram` command. Node.js from a clone is a full install and is also how you develop. Use one of them at a time.
+
+The 2.6 line is supported until the next minor or major release. Only the newest patch is published. Upgrade with `npm i -g nerdgram1337@latest`, or pull `ghcr.io/networknerd1337/nerdgram1337:latest`. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Upgrade steps are in [Install](install.md) and [Upgrading](upgrading.md).
 
 ## Where are my files stored?
 
@@ -59,7 +61,7 @@ Sync is optional. It copies diagrams to a private repository you own. It uses an
 
 ## Can a team share it?
 
-There are no accounts and no roles. Two or three people can still share a folder or one process on a network they trust. See [Team use](team-use.md).
+One instance on the LAN, or several instances pointed at the same SMB or NFS library. There are no accounts. See [Team use](team-use.md).
 
 ## How do I change how times are shown?
 
@@ -67,7 +69,13 @@ There are no accounts and no roles. Two or three people can still share a folder
 
 ## How does a node open another diagram?
 
-**Link to diagram…** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. The picker says **Diagrams in this library**. A linked node shows a small link mark, and hovering it names the diagram it opens. Clicking it opens that diagram in this window, and the trail keeps Back and Forward. A link that leaves the library, uses an address, or names a file that is not there shows a quieter mark and a short note. Links stay in one library so the folder stays portable when it is shared, on one process or across installs, and so a click cannot open something outside it. **Links** in Diagram tools lists **Links to** and **Linked from**. Diagram health names a missing file and suggests **Link to diagram…** or **Repair links**. Renaming or moving asks before those links change, and skips a diagram that is open in an editor. The panel, the finding, and that confirmation follow Light, Dark, and Match system. See [Linked diagrams](features.md#linked-diagrams).
+**Link to diagram…** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. The picker says **Diagrams in this library**.
+
+A linked node shows a small link mark. Hovering it names the diagram it opens. Clicking it opens that diagram in this window, and the trail keeps Back and Forward. A link that leaves the library, uses an address, or names a file that is not there shows a quieter mark and a short note.
+
+Links stay in one library so the folder stays portable when it is shared, on one process ([Mode A](team-use.md#mode-a-one-instance-on-the-lan)) or across installs ([Mode B](team-use.md#mode-b-several-instances-on-one-library)). A click cannot open something outside that folder.
+
+**Links** in Diagram tools lists **Links to** and **Linked from**. Diagram health names a missing file and suggests **Link to diagram…** or **Repair links**. Renaming or moving asks before those links change, and skips a diagram that is open in an editor. The panel, the finding, and that confirmation follow Light, Dark, and Match system. See [Linked diagrams](features.md#linked-diagrams).
 
 ## Is there a mobile app?
 
