@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.3 "Astrolabe" - 2026-11-30
+
+Maintenance release on the Astrolabe line. The code name stays Astrolabe.
+
 - **Fixed:** A long line in the Generate from data Mermaid preview scrolls inside the preview, and the column stays centered (#435).
 - **Fixed:** About, Support, Commands, and Back to dashboard wrap under the brand on Generate from data and New diagram at phone width (#437).
 - **Docs:** Team use is the two setups: one instance on the LAN, and several instances on one shared library (#439).
