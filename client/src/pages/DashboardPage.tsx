@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useCommandHost } from "../components/commandPaletteContext";
@@ -19,6 +19,8 @@ import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
+import { DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../components/DashboardSection";
+import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -38,7 +40,7 @@ import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatu
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
-import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY, MERMAID_IMPORT_HINT, SUPPORTED_IMPORT_LINE } from "../lib/importRecognize";
+import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import {
   collectPaths,
   dropMoveState,
@@ -104,6 +106,26 @@ function browserStore(): Storage | null {
   } catch {
     return null;
   }
+}
+
+function browseSection(
+  plain: boolean,
+  section: { id: string; title: string; count: number; storageKey: string },
+  body: ReactNode,
+) {
+  if (plain) {
+    return (
+      <>
+        <div className="section-title">{section.title}</div>
+        {body}
+      </>
+    );
+  }
+  return (
+    <DashboardSection id={section.id} title={section.title} count={section.count} storageKey={section.storageKey}>
+      {body}
+    </DashboardSection>
+  );
 }
 
 function noteMoved(from: string, to: string, isDir: boolean) {
@@ -1006,7 +1028,7 @@ export function DashboardPage() {
       />
       }
     >
-      <main className={`main${paneClass}`} title={SUPPORTED_IMPORT_LINE} onDragOver={markPane} onDrop={dropOnPane}>
+      <main className={`main${paneClass}`} onDragOver={markPane} onDrop={dropOnPane}>
         <header className="page-header">
           <h1>{heading}</h1>
           <HeaderActions className="page-header-actions" />
@@ -1018,7 +1040,7 @@ export function DashboardPage() {
         </div>
         <p id="drag-help" className="sr-only">
           Drag a diagram or folder onto a folder to move it. Move to… does the same thing from the
-          keyboard. {SUPPORTED_IMPORT_LINE} Trash is not a drop target.
+          keyboard. Trash is not a drop target.
         </p>
 
         <div className="toolbar">
@@ -1048,14 +1070,7 @@ export function DashboardPage() {
               <Link className="btn btn-ghost" to="/new">
                 Paste Mermaid
               </Link>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                title={MERMAID_IMPORT_HINT}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Import
-              </button>
+              <ImportButton onClick={() => fileInputRef.current?.click()} />
               <span className="toolbar-split" aria-hidden="true" />
               <button type="button" className="btn btn-ghost" onClick={() => openWorkspaceReplace({ folder })}>
                 Replace across…
@@ -1066,7 +1081,6 @@ export function DashboardPage() {
                 multiple
                 hidden
                 aria-label="Import diagram files"
-                title={MERMAID_IMPORT_HINT}
                 onChange={(event) => {
                   const picked = Array.from(event.target.files ?? []);
                   event.target.value = "";
@@ -1147,9 +1161,7 @@ export function DashboardPage() {
         )}
         {dragPath ? (
           <p className="drop-hint">Drop on a folder to move. A highlighted folder can take the item.</p>
-        ) : showTrash ? null : (
-          <p className="import-hint">{SUPPORTED_IMPORT_LINE}</p>
-        )}
+        ) : null}
         {!showTrash && summary?.status === "ready" && summary.stale ? (
           <p className="health-stale">Diagrams have changed since the last check.</p>
         ) : null}
@@ -1234,9 +1246,15 @@ export function DashboardPage() {
           </>
         ) : (
           <>
-            {folders.length > 0 && (
-              <>
-                <div className="section-title">Folders</div>
+            {folders.length > 0 &&
+              browseSection(
+                folder !== "",
+                {
+                  id: "dashboard-folders",
+                  title: "Folders",
+                  count: folders.length,
+                  storageKey: DASHBOARD_FOLDERS_OPEN_KEY,
+                },
                 <div className="card-grid">
                   {folders.map((item) => {
                     const highlighted = over?.kind === "folder" && over.path === item.path;
@@ -1258,12 +1276,18 @@ export function DashboardPage() {
                       />
                     );
                   })}
-                </div>
-              </>
-            )}
+                </div>,
+              )}
 
-            <div className="section-title">Diagrams</div>
-            {shownFiles.length === 0 ? (
+            {browseSection(
+              folder !== "",
+              {
+                id: "dashboard-diagrams",
+                title: "Diagrams",
+                count: shownFiles.length,
+                storageKey: DASHBOARD_DIAGRAMS_OPEN_KEY,
+              },
+              shownFiles.length === 0 ? (
               <div className="empty-state">
                 {tagFilter.length > 0 && files.length > 0
                   ? "No diagrams with the selected tags."
@@ -1323,6 +1347,7 @@ export function DashboardPage() {
                   />
                 ))}
               </div>
+            ),
             )}
           </>
         )}
