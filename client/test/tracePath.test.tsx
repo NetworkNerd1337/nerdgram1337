@@ -210,7 +210,7 @@ describe("trace path", () => {
     expect(css).toMatch(/\.trace-body \{[^}]*overflow:\s*auto/);
     expect(css).toMatch(/\.diagram-tools \.trace-panel \{[^}]*right:\s*0/);
     expect(css).toMatch(
-      /@media \(max-width:\s*480px\) \{[^}]*\.diagram-tools \.trace-panel \{[^}]*position:\s*fixed[^}]*left:\s*0\.75rem[^}]*right:\s*0\.75rem/s,
+      /@media \(max-width:\s*1279px\) \{[^}]*\.diagram-tools \.trace-panel \{[^}]*position:\s*fixed[^}]*left:\s*0\.75rem[^}]*right:\s*0\.75rem/s,
     );
   });
 

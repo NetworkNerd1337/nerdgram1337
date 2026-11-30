@@ -1454,11 +1454,12 @@ a.docs-link .docs-link-icon {
   right: 0;
 }
 
-/* The panel is about a viewport wide. Anchoring it to Diagram tools
-   pushes it off the left edge when that control is not at the right.
-   On a narrow window, pin it to the viewport instead. Wider layouts
-   keep the right-edge anchor. */
-@media (max-width: 480px) {
+/* The preview toolbar is one row, with Diagram tools at the right, only
+   from 1280px (PREVIEW_TOOLBAR_SINGLE_ROW_QUERY). Below that it wraps, so
+   Diagram tools can sit on the left. Anchoring the panel to that control
+   then hangs it off the viewport. Pin it to the viewport until the
+   single-row layout. 1280px and wider keep the right-edge anchor. */
+@media (max-width: 1279px) {
   .diagram-tools .trace-panel {
     position: fixed;
     top: auto;
