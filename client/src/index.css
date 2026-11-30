@@ -4111,15 +4111,13 @@ path.is-dimmed {
 }
 
 .drop-hint,
-.import-hint,
 .dialog-note,
 .import-meta {
   color: var(--ink-soft);
   font-size: 0.85rem;
 }
 
-.drop-hint,
-.import-hint {
+.drop-hint {
   margin: 0 0 0.8rem;
 }
 

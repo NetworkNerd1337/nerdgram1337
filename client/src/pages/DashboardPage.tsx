@@ -40,7 +40,7 @@ import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatu
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
-import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY, SUPPORTED_IMPORT_LINE } from "../lib/importRecognize";
+import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import {
   collectPaths,
   dropMoveState,
@@ -1040,7 +1040,7 @@ export function DashboardPage() {
         </div>
         <p id="drag-help" className="sr-only">
           Drag a diagram or folder onto a folder to move it. Move to… does the same thing from the
-          keyboard. {SUPPORTED_IMPORT_LINE} Trash is not a drop target.
+          keyboard. Trash is not a drop target.
         </p>
 
         <div className="toolbar">
@@ -1161,9 +1161,7 @@ export function DashboardPage() {
         )}
         {dragPath ? (
           <p className="drop-hint">Drop on a folder to move. A highlighted folder can take the item.</p>
-        ) : showTrash ? null : (
-          <p className="import-hint">{SUPPORTED_IMPORT_LINE}</p>
-        )}
+        ) : null}
         {!showTrash && summary?.status === "ready" && summary.stale ? (
           <p className="health-stale">Diagrams have changed since the last check.</p>
         ) : null}

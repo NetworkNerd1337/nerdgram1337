@@ -8,7 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Docs:** features.md is split into shorter topics, with a table of contents (#424).
 - **Changed:** When GitHub sign-in is not available in the browser, the Settings card lists the OAuth app and the sync commands, and shows **Not set up** once. The Settings jump bar uses short labels and stays on one line (#426).
-- **Changed:** Folders and Diagrams on the dashboard fold, and the Import note stays only while that button is hovered or focused (#428).
+- **Changed:** Folders and Diagrams on the dashboard fold. The Import note is not printed on the page. It is shown only while **Import** is hovered or focused (#428).
 
 ## 2.6.1 "Astrolabe" - 2026-11-29
 

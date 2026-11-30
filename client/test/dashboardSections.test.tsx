@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,15 +88,18 @@ describe("Import button tooltip", () => {
   it("shows the import note only while the button is hovered or focused", () => {
     render();
     expect(button().getAttribute("title")).toBeNull();
+    expect(document.body.textContent).not.toContain("Import supports Mermaid");
     expect(tip()).toBeNull();
     act(() => {
       button().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     });
     expect(tip()?.textContent).toBe(SUPPORTED_IMPORT_LINE);
+    expect(button().getAttribute("aria-describedby")).toBe("import-supports-tip");
     act(() => {
       button().dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
     });
     expect(tip()).toBeNull();
+    expect(document.body.textContent).not.toContain("Import supports Mermaid");
     act(() => {
       button().focus();
     });
@@ -103,6 +108,7 @@ describe("Import button tooltip", () => {
       button().blur();
     });
     expect(tip()).toBeNull();
+    expect(document.body.textContent).not.toContain("Import supports Mermaid");
   });
 
   it("hides the note on scroll and on click", () => {
@@ -124,5 +130,12 @@ describe("Import button tooltip", () => {
     });
     expect(tip()).toBeNull();
     expect(onClick).toHaveBeenCalledOnce();
+    expect(document.body.textContent).not.toContain("Import supports Mermaid");
+  });
+
+  it("does not print the import sentence on the dashboard", () => {
+    const source = readFileSync(resolve("src/pages/DashboardPage.tsx"), "utf8");
+    expect(source).not.toContain("import-hint");
+    expect(source).not.toContain("SUPPORTED_IMPORT_LINE");
   });
 });
