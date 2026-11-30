@@ -43,6 +43,47 @@ describe("suggest groups dialog", () => {
     expect(accepted[0]).toContain("nyc_r1");
   });
 
+  it("closes on Escape without accepting, and returns focus", () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Suggest groups";
+    document.body.appendChild(opener);
+    opener.focus();
+    const accepted: string[] = [];
+    let closed = 0;
+    renderDialog((next) => accepted.push(next), () => {
+      closed += 1;
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(closed).toBe(1);
+    expect(accepted).toEqual([]);
+    expect(document.activeElement).toBe(opener);
+
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+    closed = 0;
+    renderDialog(() => undefined, () => {
+      closed += 1;
+    });
+    const form = host?.querySelector("form");
+    const menu = document.createElement("button");
+    menu.setAttribute("aria-expanded", "true");
+    form?.appendChild(menu);
+    act(() => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(closed).toBe(0);
+    menu.setAttribute("aria-expanded", "false");
+    act(() => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(closed).toBe(1);
+    opener.remove();
+  });
+
   it("leaves the diagram alone when the only group is unchecked", () => {
     const accepted: string[] = [];
     renderDialog((next) => accepted.push(next));

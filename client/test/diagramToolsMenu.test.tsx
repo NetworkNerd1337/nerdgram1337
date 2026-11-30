@@ -1,13 +1,14 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act } from "react";
+import { act, useState, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { DiagramToolsMenu } from "../src/components/DiagramToolsMenu";
 import { LayerControls } from "../src/components/LayerControls";
+import { SuggestGroupsDialog } from "../src/components/SuggestGroupsDialog";
 import { saveStatusLabel } from "../src/lib/saveStatus";
 
 const flowchart = "flowchart LR\n  A[Core] --> B[Access]\n";
@@ -23,6 +24,7 @@ function Tools({
   onLink = () => undefined,
   onLinks = () => undefined,
   onSource = () => undefined,
+  extra = null,
 }: {
   source?: string;
   readOnly?: boolean;
@@ -31,6 +33,7 @@ function Tools({
   onLink?: () => void;
   onLinks?: () => void;
   onSource?: (next: string) => void;
+  extra?: ReactNode;
 }) {
   const previewRef = { current: host };
   return (
@@ -56,6 +59,7 @@ function Tools({
         onSource={onSource}
         showToggle={false}
       />
+      {extra}
     </>
   );
 }
@@ -169,6 +173,39 @@ describe("Diagram tools menu", () => {
       host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(host?.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("returns Escape from Suggest groups to the Diagram tools button", () => {
+    function Flow() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Tools
+          onSuggest={() => setOpen(true)}
+          extra={
+            open ? (
+              <SuggestGroupsDialog source={flowchart} onClose={() => setOpen(false)} onAccept={() => setOpen(false)} />
+            ) : null
+          }
+        />
+      );
+    }
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(<Flow />);
+    });
+    const button = openMenu();
+    act(() => {
+      item("Suggest groups").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector("#suggest-groups-title")).toBeTruthy();
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host?.querySelector("#suggest-groups-title")).toBeNull();
     expect(document.activeElement).toBe(button);
   });
 
