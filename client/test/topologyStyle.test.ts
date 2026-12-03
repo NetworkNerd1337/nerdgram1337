@@ -35,6 +35,8 @@ describe("topology labels and look", () => {
     expect(card.width).toBeGreaterThanOrEqual(card.textWidth);
     expect(card.textWidth).toBeCloseTo((text.length * 56 * 0.28) / 100);
     expect(card.width).toBeGreaterThan(text.length * 0.11);
+    const panePx = ((card.width - card.textWidth) / 180) * 800;
+    expect(panePx).toBeGreaterThanOrEqual(3);
   });
 
   it("keeps visible long-name cards from piling up", () => {
@@ -53,11 +55,9 @@ describe("topology labels and look", () => {
       nodes.forEach((node, index) => {
         if (node.id !== "core") names.set(node.id, host(index));
       });
-      const short = neighbors >= 24;
       const cards = new Map(
         [...names.entries()].map(([id, name]) => {
-          const shown = labelText(name, short);
-          const card = flatLabelCard(shown, () => shown.length * 56);
+          const card = flatLabelCard(name, () => name.length * 56);
           return [id, card] as const;
         }),
       );
@@ -87,6 +87,26 @@ describe("topology labels and look", () => {
         return { halfWidth: (card?.width ?? 0.4) / 2, halfHeight: (card?.height ?? 0.3) / 2 };
       });
       expect(overlaps).toBeLessThanOrEqual(2);
+      if (neighbors === 200) {
+        const hiddenId = [...placed.entries()].find(([, spot]) => !spot.visible)?.[0];
+        expect(hiddenId).toBeTruthy();
+        const promoted = placeLabels(
+          nodes.map((node) => {
+            const point = positions.get(node.id) ?? { x: 0, y: 0, z: 0 };
+            const card = cards.get(node.id);
+            return {
+              id: node.id,
+              x: point.x,
+              z: point.z,
+              halfWidth: (card?.width ?? 0.4) / 2,
+              halfHeight: (card?.height ?? 0.3) / 2,
+              priority: node.id === hiddenId ? 4 : node.source ? 2 : 1,
+            };
+          }),
+          { x: cx / nodes.length, z: cz / nodes.length },
+        );
+        expect(promoted.get(hiddenId!)?.visible).toBe(true);
+      }
     }
   });
 

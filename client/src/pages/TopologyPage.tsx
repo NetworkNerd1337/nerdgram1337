@@ -617,6 +617,7 @@ function FlatView({
   const panDrag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const drag = useRef<{ id: string; x: number; y: number } | null>(null);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
+  const [hovered, setHovered] = useState("");
   const [seenFit, setSeenFit] = useState(fitToken);
   if (seenFit !== fitToken) {
     setSeenFit(fitToken);
@@ -649,8 +650,9 @@ function FlatView({
     }),
     centroid(devices, point),
   );
-  let half = Math.max(bounds.radius * 1.15, 1);
+  let half = Math.max(bounds.radius * 1.2, 1);
   for (const [id, spot] of labelPlaces) {
+    if (!spot.visible && id !== selected) continue;
     const card = labelCards.get(id);
     half = Math.max(half, Math.abs(spot.x) + (card?.width ?? 0) / 2, Math.abs(spot.z) + (card?.height ?? 0) / 2);
   }
@@ -702,13 +704,21 @@ function FlatView({
         {devices.map((device) => {
           const at = point(device.id);
           const role = roleOf(device);
-          const shown = labelText(device.name, shortNames);
-          const card = labelCards.get(device.id) ?? flatLabelCard(shown, measureFlatText);
+          const revealed = device.id === selected || device.id === hovered;
+          const shown = labelText(device.name, shortNames && !revealed);
+          const resting = labelCards.get(device.id);
+          const card = revealed ? flatLabelCard(shown, measureFlatText) : resting ?? flatLabelCard(shown, measureFlatText);
           const dim = Boolean(selected) && device.id !== selected;
           const place = labelPlaces.get(device.id);
-          const showLabel = labels && (place?.visible || device.id === selected);
+          const showLabel = labels && (place?.visible || revealed);
           return (
-            <g key={device.id} className={dim ? "is-dim" : undefined} transform={`translate(${at.x} ${at.y})`}>
+            <g
+              key={device.id}
+              className={dim ? "is-dim" : undefined}
+              transform={`translate(${at.x} ${at.y})`}
+              onPointerEnter={() => setHovered(device.id)}
+              onPointerLeave={() => setHovered((current) => (current === device.id ? "" : current))}
+            >
               <RoleMark role={role} source={device.source} selected={device.id === selected} />
               <circle
                 r={0.34}
@@ -716,6 +726,8 @@ function FlatView({
                 tabIndex={0}
                 role="button"
                 aria-label={device.name}
+                onFocus={() => setHovered(device.id)}
+                onBlur={() => setHovered((current) => (current === device.id ? "" : current))}
                 onPointerDown={(event) => {
                   drag.current = { id: device.id, x: at.x, y: at.y };
                   event.currentTarget.setPointerCapture(event.pointerId);

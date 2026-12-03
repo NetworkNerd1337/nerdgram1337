@@ -96,7 +96,7 @@ export function placeLabels(
     const dx = anchor.x - center.x;
     const dz = anchor.z - center.z;
     const len = Math.hypot(dx, dz) || 1;
-    const out = anchor.halfWidth * 0.9 + 0.18;
+    const out = Math.min(anchor.halfWidth * 0.35 + 0.12, 1.1);
     return {
       ...anchor,
       x: anchor.x + (dx / len) * out,
@@ -106,15 +106,14 @@ export function placeLabels(
     };
   });
   const ordered = [...shifted].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
-  const visible: { x: number; z: number; half: number; halfH: number; y: number }[] = [];
+  const visible: { x: number; z: number; half: number; halfH: number }[] = [];
   const result = new Map<string, PlacedLabel>();
   for (const anchor of ordered) {
     let x = anchor.x;
     let z = anchor.z;
-    let y = 0;
     let shown = false;
-    for (let step = 0; step < 6; step += 1) {
-      const hit = visible.some((other) => boxesOverlap(x, z, anchor.halfWidth, anchor.halfHeight, y, other, gap));
+    for (let step = 0; step < 3; step += 1) {
+      const hit = visible.some((other) => boxesOverlap(x, z, anchor.halfWidth, anchor.halfHeight, other, gap));
       if (!hit) {
         shown = true;
         break;
@@ -122,26 +121,26 @@ export function placeLabels(
       const dx = x - center.x;
       const dz = z - center.z;
       const len = Math.hypot(dx, dz) || 1;
-      x += (dx / len) * (anchor.halfWidth * 0.28 + 0.12);
-      z += (dz / len) * (anchor.halfWidth * 0.28 + 0.12);
-      y += 0.08;
+      const stepOut = Math.min(anchor.halfWidth * 0.22 + 0.08, 0.55);
+      x += (dx / len) * stepOut;
+      z += (dz / len) * stepOut;
     }
-    if (shown) visible.push({ x, z, half: anchor.halfWidth, halfH: anchor.halfHeight, y });
-    result.set(anchor.id, { x, z, y, visible: shown });
+    if (shown) visible.push({ x, z, half: anchor.halfWidth, halfH: anchor.halfHeight });
+    result.set(anchor.id, { x, z, y: 0, visible: shown });
   }
   return result;
 }
 
+/** Overlap in the diagram plane. A vertical nudge does not count as separation. */
 function boxesOverlap(
   x: number,
   z: number,
   half: number,
   halfH: number,
-  y: number,
-  other: { x: number; z: number; half: number; halfH: number; y: number },
+  other: { x: number; z: number; half: number; halfH: number },
   gap: number,
 ): boolean {
-  return Math.abs(x - other.x) < half + other.half + gap && Math.abs(z - other.z) < halfH + other.halfH + gap && Math.abs(y - other.y) < 0.3;
+  return Math.abs(x - other.x) < half + other.half + gap && Math.abs(z - other.z) < halfH + other.halfH + gap;
 }
 
 /** Pairs of visible cards whose boxes still meet. */
@@ -158,7 +157,7 @@ export function countLabelOverlaps(
       const [idB, b] = shown[j]!;
       const sizeA = sizeOf(idA);
       const sizeB = sizeOf(idB);
-      if (boxesOverlap(a.x, a.z, sizeA.halfWidth, sizeA.halfHeight, a.y, { x: b.x, z: b.z, half: sizeB.halfWidth, halfH: sizeB.halfHeight, y: b.y }, gap)) {
+      if (boxesOverlap(a.x, a.z, sizeA.halfWidth, sizeA.halfHeight, { x: b.x, z: b.z, half: sizeB.halfWidth, halfH: sizeB.halfHeight }, gap)) {
         count += 1;
       }
     }
@@ -178,13 +177,15 @@ export function flatLabelCard(
   const reference = 100;
   const font = `600 ${reference}px sans-serif`;
   const px = measure(text, font);
-  const textWidth = (Math.max(0, Number.isFinite(px) ? px : text.length * 56) / reference) * svgFontSize;
-  const padX = svgFontSize * 0.7;
-  const padY = svgFontSize * 0.4;
+  const measured = Math.max(0, Number.isFinite(px) ? px : text.length * 56);
+  const textWidth = (measured / reference) * svgFontSize;
+  // Extra width covers font scaling once the SVG is fitted to the pane (about 1–3 CSS px).
+  const padX = svgFontSize * 0.85;
+  const padY = svgFontSize * 0.45;
   return {
     textWidth,
-    width: textWidth + padX * 2,
-    height: svgFontSize + padY * 2,
+    width: textWidth * 1.12 + padX * 2,
+    height: svgFontSize * 1.12 + padY * 2,
   };
 }
 

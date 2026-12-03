@@ -158,10 +158,20 @@ export async function mountTopologyScene(
   const linkDraw: {
     local: string;
     remote: string;
-    material: InstanceType<typeof THREE.LineBasicMaterial>;
     pulse: InstanceType<typeof THREE.Mesh>;
     curve: { x: number; y: number; z: number }[];
   }[] = [];
+  const focusGeometry = new THREE.BufferGeometry();
+  const dimGeometry = new THREE.BufferGeometry();
+  const focusMaterial = new THREE.LineBasicMaterial({ color: themeLine, transparent: true });
+  focusMaterial.opacity = 0.95;
+  const dimMaterial = new THREE.LineBasicMaterial({ color: themeLine, transparent: true });
+  dimMaterial.opacity = 0.16;
+  const focusLine = new THREE.LineSegments(focusGeometry, focusMaterial);
+  const dimLine = new THREE.LineSegments(dimGeometry, dimMaterial);
+  scene.add(focusLine);
+  scene.add(dimLine);
+  const pulseMaterial = new THREE.MeshBasicMaterial({ color: cssVar("--accent") });
   const grouped = new Map<string, SceneLink[]>();
   for (const link of links) {
     const key = [link.localDevice, link.remoteDevice].sort().join("|");
@@ -175,16 +185,10 @@ export async function mountTopologyScene(
       const b = positions.get(link.remoteDevice);
       if (!a || !b) return;
       const curve = curvePoints(a, b, index, list.length);
-      const flat: number[] = [];
-      for (const point of curve) flat.push(point.x, point.y, point.z);
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(flat, 3));
-      const material = new THREE.LineBasicMaterial({ color: themeLine, transparent: true });
-      scene.add(new THREE.Line(geometry, material));
-      const pulse = new THREE.Mesh(pulseGeometry, new THREE.MeshBasicMaterial({ color: cssVar("--accent") }));
+      const pulse = new THREE.Mesh(pulseGeometry, pulseMaterial);
       pulse.visible = false;
       scene.add(pulse);
-      linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, material, pulse, curve });
+      linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, pulse, curve });
       const port = labelSprite(THREE, `${link.localPort} – ${link.remotePort}`, themeInk, themeCard, nodes.length);
       const mid = pointAlong(curve, 0.5);
       port.sprite.position.set(mid.x, mid.y + 0.16, mid.z);
@@ -199,7 +203,9 @@ export async function mountTopologyScene(
   let pulses = false;
   let shortNames = false;
   let selectedId = "";
+  let hoverId = "";
   let labelsOn = true;
+  let fitLimits = framed;
   let yaw = 0.6;
   let pitch = 0.35;
   let distance = framed.distance;
@@ -222,12 +228,38 @@ export async function mountTopologyScene(
     camera.lookAt(target);
   };
   const fit = () => {
-    distance = framed.distance;
+    distance = fitLimits.distance;
     yaw = 0.6;
     pitch = 0.35;
     target.set(bounds.cx, bounds.cy, bounds.cz);
+    camera.near = fitLimits.near;
+    camera.far = fitLimits.far;
     camera.updateProjectionMatrix();
     placeCamera();
+  };
+  const writeSegments = (geometry: InstanceType<typeof THREE.BufferGeometry>, line: { visible: boolean }, points: number[]) => {
+    if (points.length < 6) {
+      line.visible = false;
+      return;
+    }
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    geometry.boundingSphere = null;
+    line.visible = true;
+  };
+  const rebuildLinks = () => {
+    const bright: number[] = [];
+    const dim: number[] = [];
+    for (const link of linkDraw) {
+      const involved = !selectedId || link.local === selectedId || link.remote === selectedId;
+      const dest = involved ? bright : dim;
+      for (let index = 1; index < link.curve.length; index += 1) {
+        const from = link.curve[index - 1]!;
+        const to = link.curve[index]!;
+        dest.push(from.x, from.y, from.z, to.x, to.y, to.z);
+      }
+    }
+    writeSegments(focusGeometry, focusLine, bright);
+    writeSegments(dimGeometry, dimLine, dim);
   };
   const resize = (): boolean => {
     const parent = canvas.parentElement;
@@ -239,24 +271,51 @@ export async function mountTopologyScene(
     camera.updateProjectionMatrix();
     return true;
   };
+  const paintNode = (id: string, ink: string, card: string, full: boolean) => {
+    const item = meshes.get(id);
+    if (!item) return;
+    const shown = labelText(item.name, shortNames && !full);
+    const size = labelSize(shown, window.devicePixelRatio || 1, meshes.size);
+    item.label.width = size.width;
+    item.label.height = size.height;
+    paintLabel(item.label, size, ink, card, item.texture);
+    const scale = labelSpriteScale(size, presenting ? 0.48 : 0.36);
+    item.sprite.scale.set(scale.x, scale.y, scale.z);
+    item.sprite.visible = labelsOn && (full || item.labelVisible);
+  };
   const repaintLabels = (ink: string, card: string) => {
+    for (const id of meshes.keys()) paintNode(id, ink, card, id === hoverId);
+  };
+  const revealHover = () => {
+    if (hoverId) paintNode(hoverId, themeInk, themeCard, true);
+  };
+  const refreshFit = (move: boolean) => {
+    let reach = bounds.radius;
     for (const item of meshes.values()) {
-      const shown = labelText(item.name, shortNames);
-      const size = labelSize(shown, window.devicePixelRatio || 1, meshes.size);
-      item.label.width = size.width;
-      item.label.height = size.height;
-      paintLabel(item.label, size, ink, card, item.texture);
-      const scale = labelSpriteScale(size, presenting ? 0.48 : 0.36);
-      item.sprite.scale.set(scale.x, scale.y, scale.z);
+      if (!item.labelVisible) continue;
+      const dx = item.sprite.position.x - bounds.cx;
+      const dz = item.sprite.position.z - bounds.cz;
+      reach = Math.max(reach, Math.hypot(dx, dz) + item.sprite.scale.x / 2);
+    }
+    fitLimits = fitCamera({ ...bounds, radius: reach });
+    camera.near = fitLimits.near;
+    camera.far = fitLimits.far;
+    camera.updateProjectionMatrix();
+    if (move) {
+      distance = fitLimits.distance;
+      placeCamera();
     }
   };
   const scaleLabels = () => {
     repaintLabels(themeInk, themeCard);
     placeLabelHeights(meshes, selectedId, labelsOn);
+    revealHover();
+    refreshFit(false);
   };
-  fit();
   resize();
   scaleLabels();
+  rebuildLinks();
+  fit();
 
   const onPointerDown = (event: PointerEvent) => {
     dragging = true;
@@ -269,8 +328,18 @@ export async function mountTopologyScene(
     pausedUntil = performance.now() + 4000;
     canvas.setPointerCapture(event.pointerId);
   };
+  let hoverFromPointer = (_event: PointerEvent) => {};
+  const onPointerLeave = () => {
+    if (!hoverId) return;
+    const previous = hoverId;
+    hoverId = "";
+    paintNode(previous, themeInk, themeCard, false);
+  };
   const onPointerMove = (event: PointerEvent) => {
-    if (!dragging) return;
+    if (!dragging) {
+      hoverFromPointer(event);
+      return;
+    }
     if (pointerDragged(pointerDown, { x: event.clientX, y: event.clientY })) dragged = true;
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
@@ -292,7 +361,7 @@ export async function mountTopologyScene(
   };
   const zoomBy = (factor: number) => {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    distance = Math.max(framed.minDistance, Math.min(framed.maxDistance, distance / factor));
+    distance = Math.max(fitLimits.minDistance, Math.min(fitLimits.maxDistance, distance / factor));
     pausedUntil = performance.now() + 4000;
     placeCamera();
   };
@@ -304,17 +373,27 @@ export async function mountTopologyScene(
     placeCamera();
   };
   const raycaster = new THREE.Raycaster();
-  const onClick = (event: MouseEvent) => {
-    if (dragged) return;
+  const pickables = [...meshes.values()].map((item) => item.mesh);
+  const pointerHit = (event: { clientX: number; clientY: number }) => {
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return "";
     const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
-    const hits = raycaster.intersectObjects(
-      [...meshes.values()].map((item) => item.mesh),
-      false,
-    );
-    const id = hits[0]?.object.userData.id;
+    const hits = raycaster.intersectObjects(pickables, false);
+    return hits[0]?.object.userData.id ?? "";
+  };
+  hoverFromPointer = (event) => {
+    const id = pointerHit(event);
+    if (id === hoverId) return;
+    const previous = hoverId;
+    hoverId = id;
+    if (previous) paintNode(previous, themeInk, themeCard, false);
+    if (hoverId) paintNode(hoverId, themeInk, themeCard, true);
+  };
+  const onClick = (event: MouseEvent) => {
+    if (dragged) return;
+    const id = pointerHit(event);
     if (id) onPick(id);
   };
   const onLost = (event: Event) => {
@@ -323,6 +402,7 @@ export async function mountTopologyScene(
   };
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -334,17 +414,16 @@ export async function mountTopologyScene(
       yaw += 0.003;
       placeCamera();
     }
-    const now = performance.now();
-    linkDraw.forEach((link, index) => {
-      const involved = !selectedId || link.local === selectedId || link.remote === selectedId;
-      const base = involved ? 0.95 : 0.16;
-      link.material.opacity = pulses ? base * (0.55 + 0.45 * Math.abs(Math.sin(now / 280 + index))) : base;
-      link.pulse.visible = pulses;
-      if (pulses) {
+    if (pulses) {
+      const now = performance.now();
+      const wave = 0.55 + 0.45 * Math.abs(Math.sin(now / 280));
+      focusMaterial.opacity = 0.95 * wave;
+      dimMaterial.opacity = 0.16 * wave;
+      linkDraw.forEach((link, index) => {
         const at = pointAlong(link.curve, ((now / 1400) + index * 0.17) % 1);
         link.pulse.position.set(at.x, at.y, at.z);
-      }
-    });
+      });
+    }
     renderer.render(scene, camera);
     frame = requestAnimationFrame(tick);
   };
@@ -365,17 +444,26 @@ export async function mountTopologyScene(
     setShowLabels: (on) => {
       labelsOn = on;
       placeLabelHeights(meshes, selectedId, labelsOn);
+      revealHover();
+      refreshFit(false);
     },
     setShowPorts: (on) => {
       for (const sprite of portSprites) sprite.visible = on;
     },
     setPulses: (on) => {
       pulses = on;
+      if (!on) {
+        focusMaterial.opacity = 0.95;
+        dimMaterial.opacity = 0.16;
+      }
+      for (const link of linkDraw) link.pulse.visible = on;
     },
     setShortNames: (on) => {
       shortNames = on;
       repaintLabels(themeInk, themeCard);
       placeLabelHeights(meshes, selectedId, labelsOn);
+      revealHover();
+      refreshFit(false);
     },
     setSelection: (id) => {
       selectedId = id;
@@ -402,18 +490,25 @@ export async function mountTopologyScene(
       const ringMaterial = selectRing.material;
       if (ringMaterial instanceof THREE.MeshBasicMaterial) ringMaterial.color = new THREE.Color(accent);
       placeLabelHeights(meshes, selectedId, labelsOn);
+      revealHover();
+      rebuildLinks();
+      refreshFit(false);
     },
     setTopView: () => {
       yaw = 0;
       pitch = 1.15;
-      distance = framed.distance;
+      distance = fitLimits.distance;
       target.set(bounds.cx, bounds.cy, bounds.cz);
+      camera.near = fitLimits.near;
+      camera.far = fitLimits.far;
+      camera.updateProjectionMatrix();
       placeCamera();
     },
     setColors: (_background, line, ink, card, nextNodes) => {
       scene.background = null;
       const lineColor = new THREE.Color(line);
-      for (const link of linkDraw) link.material.color = lineColor;
+      focusMaterial.color = lineColor;
+      dimMaterial.color = lineColor;
       for (const node of nextNodes) {
         const item = meshes.get(node.id);
         const material = item?.mesh.material;
@@ -434,6 +529,7 @@ export async function mountTopologyScene(
       cancelAnimationFrame(frame);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("click", onClick);
       canvas.removeEventListener("webglcontextlost", onLost);

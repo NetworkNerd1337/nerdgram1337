@@ -34,6 +34,8 @@ declare module "three" {
   export class PerspectiveCamera extends Object3D {
     constructor(fov?: number, aspect?: number, near?: number, far?: number);
     aspect: number;
+    near: number;
+    far: number;
     updateProjectionMatrix(): void;
   }
   export class WebGLRenderer {
@@ -47,6 +49,7 @@ declare module "three" {
   export class Camera extends Object3D {}
   export class BufferGeometry {
     setAttribute(name: string, attribute: Float32BufferAttribute): void;
+    boundingSphere: { radius: number } | null;
     dispose(): void;
   }
   export class Float32BufferAttribute {
