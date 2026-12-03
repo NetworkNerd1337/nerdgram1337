@@ -407,6 +407,8 @@ export async function writeFile(
   await noteDiagramSighting({ path: relative, hash: hashContent(content) });
   noteSync({ kind: "content", summary: `Update ${relative}` });
   invalidateDiagramLint([relative]);
+  const topology = await import("./topology.js");
+  await topology.rebuildTopologyIfPresent(relative, content);
   return {
     path: relative,
     mtimeMs: stat.mtimeMs,

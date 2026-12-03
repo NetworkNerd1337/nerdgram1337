@@ -6,6 +6,14 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.5 "Quadrant" - 2026-12-03
+
+First release on the Quadrant line.
+
+- **Added:** Who's editing lists the open diagrams in this library, including other instances on a shared folder, and marks a stale lock (#445).
+- **Added:** A CDP or LLDP diagram can open a 3-D or 2-D topology view. It is opt-in, saved beside the diagram, and rebuilt when the data changes (#455).
 - **Fixed:** Editing a user-created template hides History and Refresh from data. The logo returns to the template gallery (#454).
 - **Docs:** The Linked diagrams example is a screenshot of the link mark, not a live Mermaid block (#457).
 - **Docs:** The roadmap plans 2.6.5 Quadrant (who's editing, 3-D and 2-D topology visualizer) and 2.7.0 Octant (failure what-if, after a research spike) (#445, #455, #447).

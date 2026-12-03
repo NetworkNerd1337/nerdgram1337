@@ -208,6 +208,9 @@ export function finalizeNeighbors(
     remoteKey: string;
     localPort: NormalizedInterface;
     remotePort: NormalizedInterface;
+    managementIp: string;
+    software: string;
+    mtu: string;
   }[] = [];
 
   for (const link of raw) {
@@ -217,7 +220,16 @@ export function finalizeNeighbors(
     const localKey = remember(link.localDevice);
     const remoteKey = remember(link.remoteDevice);
     touchAttr(remoteKey, link.remotePlatform, link.remoteCapability);
-    prepared.push({ line: link.line, localKey, remoteKey, localPort, remotePort });
+    prepared.push({
+      line: link.line,
+      localKey,
+      remoteKey,
+      localPort,
+      remotePort,
+      managementIp: link.managementIp ?? "",
+      software: link.software ?? "",
+      mtu: link.mtu ?? "",
+    });
   }
 
   const display = new Map<string, string>();
@@ -247,6 +259,9 @@ export function finalizeNeighbors(
       remotePlatform: remoteAttr.platform,
       localCapability: localAttr.capability,
       remoteCapability: remoteAttr.capability,
+      ...(link.managementIp ? { managementIp: link.managementIp } : {}),
+      ...(link.software ? { software: link.software } : {}),
+      ...(link.mtu ? { mtu: link.mtu } : {}),
     });
   }
   if (dropped > 0) {

@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSafeDataPath, readDataSource, replaceDataSourcePaths } from "./diagramData.js";
+import { isSafeDataPath, readDataSource, readTopologyPath, replaceDataSourcePaths, replaceTopologyPath } from "./diagramData.js";
 import { resolveSafePath } from "./paths.js";
 import {
   httpFail,
@@ -84,22 +84,37 @@ export function recordedSourcePaths(content: string): string[] {
   return out;
 }
 
-/** Source paths that live in the same directory as the diagram. */
+/** Source paths, and a saved topology file, that live in the same directory as the diagram. */
 export function companionPaths(diagramPath: string, content: string): string[] {
   const dir = parentDir(diagramPath);
-  return recordedSourcePaths(content).filter((item) => parentDir(item) === dir);
+  const recorded = recordedSourcePaths(content);
+  const topology = readTopologyPath(content);
+  const all = topology && isSafeDataPath(topology) ? [...recorded, normalizeRelative(topology)] : recorded;
+  const seen = new Set<string>();
+  return all.filter((item) => {
+    if (seen.has(item) || parentDir(item) !== dir) return false;
+    seen.add(item);
+    return true;
+  });
 }
 
 export function rewriteSourcePrefix(content: string, fromDir: string, toDir: string): string {
+  let next = content;
   const source = readDataSource(content);
-  if (!source) return content;
-  const file = prefixPath(source.file, fromDir, toDir);
-  const edgesFile = source.edgesFile ? prefixPath(source.edgesFile, fromDir, toDir) : undefined;
-  if (file === source.file && edgesFile === source.edgesFile) return content;
-  return replaceDataSourcePaths(content, {
-    ...(file !== source.file ? { file } : {}),
-    ...(edgesFile && edgesFile !== source.edgesFile ? { edgesFile } : {}),
-  });
+  if (source) {
+    const file = prefixPath(source.file, fromDir, toDir);
+    const edgesFile = source.edgesFile ? prefixPath(source.edgesFile, fromDir, toDir) : undefined;
+    if (file !== source.file || (edgesFile && edgesFile !== source.edgesFile)) {
+      next = replaceDataSourcePaths(content, {
+        ...(file !== source.file ? { file } : {}),
+        ...(edgesFile && edgesFile !== source.edgesFile ? { edgesFile } : {}),
+      });
+    }
+  }
+  const topology = readTopologyPath(next);
+  if (!topology) return next;
+  const moved = prefixPath(topology, fromDir, toDir);
+  return moved !== topology ? replaceTopologyPath(next, moved) : next;
 }
 
 function prefixPath(dataPath: string, fromDir: string, toDir: string): string {
@@ -303,14 +318,22 @@ async function relocateFileCompanions(
 }
 
 function applyDataMapping(content: string, mapping: ReadonlyMap<string, string>): string {
+  let next = content;
   const source = readDataSource(content);
-  if (!source) return content;
-  const file = mapping.get(normalizeRelative(source.file));
-  const edgesFile = source.edgesFile ? mapping.get(normalizeRelative(source.edgesFile)) : undefined;
-  return replaceDataSourcePaths(content, {
-    ...(file ? { file } : {}),
-    ...(edgesFile ? { edgesFile } : {}),
-  });
+  if (source) {
+    const file = mapping.get(normalizeRelative(source.file));
+    const edgesFile = source.edgesFile ? mapping.get(normalizeRelative(source.edgesFile)) : undefined;
+    if (file || edgesFile) {
+      next = replaceDataSourcePaths(content, {
+        ...(file ? { file } : {}),
+        ...(edgesFile ? { edgesFile } : {}),
+      });
+    }
+  }
+  const topology = readTopologyPath(next);
+  if (!topology) return next;
+  const moved = mapping.get(normalizeRelative(topology));
+  return moved ? replaceTopologyPath(next, moved) : next;
 }
 
 /**

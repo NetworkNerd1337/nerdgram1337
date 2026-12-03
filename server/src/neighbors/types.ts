@@ -23,6 +23,10 @@ export type RawNeighbor = {
   remotePort: string;
   remotePlatform: string;
   remoteCapability: string;
+  /** Present only when the paste included one. Mermaid output ignores these. */
+  managementIp?: string;
+  software?: string;
+  mtu?: string;
 };
 
 export type NormalizedNeighbor = {
@@ -35,6 +39,9 @@ export type NormalizedNeighbor = {
   remotePlatform: string;
   localCapability: string;
   remoteCapability: string;
+  managementIp?: string;
+  software?: string;
+  mtu?: string;
 };
 
 export type NeighborParseResult = {

@@ -851,6 +851,58 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ id }),
     }),
+  editors: () =>
+    request<{
+      editors: {
+        path: string;
+        instanceName: string;
+        hostname: string;
+        instanceId: string;
+        acquiredAt: string;
+        stale: boolean;
+      }[];
+    }>("/api/editors"),
+  topology: (path: string, lockToken?: string | null) => {
+    const params = new URLSearchParams({ path });
+    if (lockToken) params.set("lockToken", lockToken);
+    return request<{
+      path: string;
+      file: string;
+      view: "3d" | "2d";
+      warning: string;
+      fresh: boolean;
+      model: {
+        devices: {
+          id: string;
+          name: string;
+          platform: string;
+          capability: string;
+          capabilityClass: string;
+          managementIp: string;
+          software: string;
+          source: boolean;
+        }[];
+        links: {
+          id: string;
+          localDevice: string;
+          localPort: string;
+          remoteDevice: string;
+          remotePort: string;
+          mtu: string;
+        }[];
+      } | null;
+    }>(`/api/topology?${params.toString()}`);
+  },
+  createTopology: (path: string, view: "3d" | "2d", lockToken?: string | null) =>
+    request<{ path: string; file: string; view: "3d" | "2d" }>("/api/topology", {
+      method: "POST",
+      body: JSON.stringify({ path, view, lockToken }),
+    }),
+  deleteTopology: (path: string, lockToken?: string | null) =>
+    request<{ path: string; removed: boolean }>("/api/topology", {
+      method: "DELETE",
+      body: JSON.stringify({ path, lockToken }),
+    }),
   referenceSync: () =>
     request<{
       manifest: {

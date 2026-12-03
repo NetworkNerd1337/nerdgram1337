@@ -97,6 +97,8 @@ export async function writeDataFile(relativePath: string, text: string): Promise
   if (stat && !stat.isFile()) throw dataFail(400, "A folder is already at that data path.", "invalid");
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await atomicWriteText(abs, text);
+  const topology = await import("./topology.js");
+  await topology.rebuildTopologiesForData(normalized);
   return normalized;
 }
 

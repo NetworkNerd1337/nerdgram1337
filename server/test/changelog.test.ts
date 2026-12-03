@@ -37,12 +37,12 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 describe("changelog notes", () => {
   it("prints the Astrolabe title and the 2.6.0 section without the heading", () => {
     const changelog = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8");
-    const title = notes(["--title", "v2.6.4"]);
+    const title = notes(["--title", "v2.6.5"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.6.4 Astrolabe\n");
-    const current = notes(["--title", "v2.6.3"], changelog);
+    expect(title.stdout).toBe("v2.6.5 Quadrant\n");
+    const current = notes(["--title", "v2.6.4"], changelog);
     expect(current.code).toBe(0);
-    expect(current.stdout).toBe("v2.6.3 Astrolabe\n");
+    expect(current.stdout).toBe("v2.6.4 Astrolabe\n");
     const patch = notes(["--title", "v2.6.1"], changelog);
     expect(patch.code).toBe(0);
     expect(patch.stdout).toBe("v2.6.1 Astrolabe\n");
@@ -118,9 +118,9 @@ describe("changelog notes", () => {
     const still = notes(["--title", "v1.8.5"], '## 1.8.5 "Meridian" - 2026-12-01\n\nStill that minor.\n');
     expect(still.code).toBe(0);
     expect(still.stdout).toBe("v1.8.5 Meridian\n");
-    const astrolabe = notes(["--title", "v2.6.4"]);
+    const astrolabe = notes(["--title", "v2.6.5"]);
     expect(astrolabe.code).toBe(0);
-    expect(astrolabe.stdout).toBe("v2.6.4 Astrolabe\n");
+    expect(astrolabe.stdout).toBe("v2.6.5 Quadrant\n");
     const patch = notes(["--title", "v2.6.0"], fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8"));
     expect(patch.code).toBe(0);
     expect(patch.stdout).toBe("v2.6.0 Astrolabe\n");

@@ -39,6 +39,8 @@ type Bag = {
   enabledCaps: string;
   supportedCaps: string;
   platform: string;
+  managementIp: string;
+  mtu: string;
   openField: "" | "systemDescription" | "portDescription";
   skippedBlank: boolean;
 };
@@ -133,6 +135,8 @@ function emptyBag(line: number): Bag {
     enabledCaps: "",
     supportedCaps: "",
     platform: "",
+    managementIp: "",
+    mtu: "",
     openField: "",
     skippedBlank: false,
   };
@@ -172,6 +176,21 @@ function parsePairs(line: string): { key: string; value: string }[] {
     match = pattern.exec(line);
   }
   return pairs;
+}
+
+function clipFact(value: string): string {
+  const one = value.replace(/\s+/g, " ").trim();
+  return one.length > 160 ? one.slice(0, 160) : one;
+}
+
+function clipIp(value: string): string {
+  const match = /\b(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]{2,64})\b/i.exec(value);
+  return match?.[0]?.slice(0, 64) ?? "";
+}
+
+function clipMtu(value: string): string {
+  const match = /\b(\d{2,5})\b/.exec(value);
+  return match?.[1] ?? "";
 }
 
 function capToken(value: string): string {
@@ -265,6 +284,9 @@ function bagToNeighbor(
     remotePort,
     remotePlatform: platformOf(bag.systemDescription, bag.platform),
     remoteCapability: capability,
+    ...(bag.managementIp ? { managementIp: bag.managementIp } : {}),
+    ...(bag.systemDescription ? { software: clipFact(bag.systemDescription) } : {}),
+    ...(bag.mtu ? { mtu: bag.mtu } : {}),
   });
 }
 
@@ -411,6 +433,21 @@ function parseLldpText(text: string, options: NeighborParseOptions): Collected {
     }
     if (norm === "port") {
       assign("localPort", labeled.value, lineNo);
+      continue;
+    }
+    if (norm === "ip" || norm === "ipv4" || norm === "ipv4 address" || norm === "management address" || norm === "management addresses" || norm === "mgmt address") {
+      const ip = clipIp(labeled.value);
+      if (ip && held.bag) held.bag.managementIp = ip;
+      else if (ip) {
+        const created = ensure(lineNo);
+        created.managementIp = ip;
+      }
+      continue;
+    }
+    if (norm === "mtu" || norm === "port mtu" || norm === "maximum frame size") {
+      const mtu = clipMtu(labeled.value);
+      if (mtu && held.bag) held.bag.mtu = mtu;
+      else if (mtu) ensure(lineNo).mtu = mtu;
       continue;
     }
     if (norm === "capability") {

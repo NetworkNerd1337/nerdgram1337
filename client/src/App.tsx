@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CommandPaletteRoot } from "./components/CommandPalette";
 import { DataHealthNotice } from "./components/DataHealthNotice";
@@ -11,8 +12,11 @@ import { PresentPage } from "./pages/PresentPage";
 import { ReferencePage } from "./pages/ReferencePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { HealthPage } from "./pages/HealthPage";
+import { EditorsPage } from "./pages/EditorsPage";
 import { TemplatePresentPage } from "./pages/TemplatePresentPage";
 import { TemplatesPage } from "./pages/TemplatesPage";
+
+const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 
 export default function App() {
   return (
@@ -33,6 +37,15 @@ export default function App() {
         <Route path="/reference" element={<ReferencePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/health" element={<HealthPage />} />
+          <Route path="/editing" element={<EditorsPage />} />
+          <Route
+            path="/topology/*"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading topology…</p>}>
+                <TopologyPage />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </UpdateHost>

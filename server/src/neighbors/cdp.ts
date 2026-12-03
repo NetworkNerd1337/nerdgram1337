@@ -17,6 +17,8 @@ type CdpBag = {
   remotePort: string;
   version: string;
   readingVersion: boolean;
+  managementIp: string;
+  mtu: string;
 };
 
 function emptyBag(line: number): CdpBag {
@@ -29,7 +31,24 @@ function emptyBag(line: number): CdpBag {
     remotePort: "",
     version: "",
     readingVersion: false,
+    managementIp: "",
+    mtu: "",
   };
+}
+
+function clipFact(value: string): string {
+  const one = value.replace(/\s+/g, " ").trim();
+  return one.length > 160 ? one.slice(0, 160) : one;
+}
+
+function clipIp(value: string): string {
+  const match = /\b(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]{2,64})\b/i.exec(value);
+  return match?.[0]?.slice(0, 64) ?? "";
+}
+
+function clipMtu(value: string): string {
+  const match = /\b(\d{2,5})\b/.exec(value);
+  return match?.[1] ?? "";
 }
 
 function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): NeighborParseResult {
@@ -88,6 +107,9 @@ function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): Ne
       remotePort,
       remotePlatform: platformOf(current.version, current.platform),
       remoteCapability: normalizeCapability(current.capability),
+      ...(current.managementIp ? { managementIp: current.managementIp } : {}),
+      ...(current.version ? { software: clipFact(current.version) } : {}),
+      ...(current.mtu ? { mtu: current.mtu } : {}),
     });
   };
 
@@ -155,6 +177,20 @@ function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): Ne
     if (port) {
       bag.readingVersion = false;
       bag.remotePort = port[1]?.trim() ?? "";
+      continue;
+    }
+    const address = /^(?:IP address|IPv4 address|Management address(?:es)?)\s*:\s*(.*)$/i.exec(trimmed);
+    if (address) {
+      bag.readingVersion = false;
+      const ip = clipIp(address[1] ?? "");
+      if (ip) bag.managementIp = ip;
+      continue;
+    }
+    const mtu = /^(?:MTU|Port MTU)\s*:\s*(.*)$/i.exec(trimmed);
+    if (mtu) {
+      bag.readingVersion = false;
+      const value = clipMtu(mtu[1] ?? "");
+      if (value) bag.mtu = value;
       continue;
     }
     if (/^Version\s*:?\s*$/i.test(trimmed) || /^Version\s*:\s*\S/i.test(trimmed)) {
