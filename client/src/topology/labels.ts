@@ -1,6 +1,11 @@
 /** Label cards sized to the measured text. Nothing is clipped from either end. */
 
 export const LABEL_FONT = "600 22px sans-serif";
+/** 2-D label size in the diagram's own units. Cards are measured against this size. */
+export const FLAT_LABEL_FONT = 0.28;
+export const SHORT_NAMES_KEY = "nerdgram.topologyShortNames";
+/** With no saved choice, long lists use the first label so the cards can sit apart. */
+export const SHORT_NAMES_AUTO_AT = 24;
 const PAD_X = 16;
 const CSS_HEIGHT = 40;
 
@@ -66,27 +71,144 @@ export function labelSpriteScale(size: LabelSize, worldHeight = 0.36): { x: numb
   return { x: worldHeight * aspect, y: worldHeight, z: 1 };
 }
 
-export type LabelAnchor = { id: string; x: number; z: number; halfWidth: number };
+export type LabelAnchor = {
+  id: string;
+  x: number;
+  z: number;
+  halfWidth: number;
+  halfHeight?: number;
+  /** Higher stays on screen when cards cannot all fit. */
+  priority?: number;
+};
 
-/** Step a card up and aside so it does not sit on a neighbor, including in projection. */
-export function labelLift(anchors: readonly LabelAnchor[], gap = 0.06): Map<string, { x: number; y: number }> {
-  const lifts = new Map<string, { x: number; y: number }>();
-  const placed: { x: number; z: number; half: number; y: number }[] = [];
-  const ordered = [...anchors].sort((a, b) => a.x - b.x || a.z - b.z || (a.id < b.id ? -1 : 1));
+export type PlacedLabel = { x: number; z: number; y: number; visible: boolean };
+
+/**
+ * Push each card out along its spoke, then keep nudging. A card that still
+ * collides is hidden. Selection and the hub pass a higher priority so they stay.
+ */
+export function placeLabels(
+  anchors: readonly LabelAnchor[],
+  center: { x: number; z: number },
+  gap = 0.04,
+): Map<string, PlacedLabel> {
+  const shifted = anchors.map((anchor) => {
+    const dx = anchor.x - center.x;
+    const dz = anchor.z - center.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const out = anchor.halfWidth * 0.9 + 0.18;
+    return {
+      ...anchor,
+      x: anchor.x + (dx / len) * out,
+      z: anchor.z + (dz / len) * out,
+      halfHeight: anchor.halfHeight ?? 0.2,
+      priority: anchor.priority ?? 0,
+    };
+  });
+  const ordered = [...shifted].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
+  const visible: { x: number; z: number; half: number; halfH: number; y: number }[] = [];
+  const result = new Map<string, PlacedLabel>();
   for (const anchor of ordered) {
+    let x = anchor.x;
+    let z = anchor.z;
     let y = 0;
-    let guard = 0;
-    for (; guard < 6; guard += 1) {
-      const hit = placed.some((other) => {
-        const dx = Math.abs(anchor.x + guard * 0.35 - other.x);
-        const dz = Math.abs(anchor.z - other.z);
-        return dx < anchor.halfWidth + other.half + gap && dz < 0.5 && Math.abs(y - other.y) < 0.42;
-      });
-      if (!hit) break;
-      y += 0.5;
+    let shown = false;
+    for (let step = 0; step < 6; step += 1) {
+      const hit = visible.some((other) => boxesOverlap(x, z, anchor.halfWidth, anchor.halfHeight, y, other, gap));
+      if (!hit) {
+        shown = true;
+        break;
+      }
+      const dx = x - center.x;
+      const dz = z - center.z;
+      const len = Math.hypot(dx, dz) || 1;
+      x += (dx / len) * (anchor.halfWidth * 0.28 + 0.12);
+      z += (dz / len) * (anchor.halfWidth * 0.28 + 0.12);
+      y += 0.08;
     }
-    lifts.set(anchor.id, { x: guard * 0.35, y });
-    placed.push({ x: anchor.x + guard * 0.35, z: anchor.z, half: anchor.halfWidth, y });
+    if (shown) visible.push({ x, z, half: anchor.halfWidth, halfH: anchor.halfHeight, y });
+    result.set(anchor.id, { x, z, y, visible: shown });
   }
-  return lifts;
+  return result;
+}
+
+function boxesOverlap(
+  x: number,
+  z: number,
+  half: number,
+  halfH: number,
+  y: number,
+  other: { x: number; z: number; half: number; halfH: number; y: number },
+  gap: number,
+): boolean {
+  return Math.abs(x - other.x) < half + other.half + gap && Math.abs(z - other.z) < halfH + other.halfH + gap && Math.abs(y - other.y) < 0.3;
+}
+
+/** Pairs of visible cards whose boxes still meet. */
+export function countLabelOverlaps(
+  placed: ReadonlyMap<string, PlacedLabel>,
+  sizeOf: (id: string) => { halfWidth: number; halfHeight: number },
+  gap = 0,
+): number {
+  const shown = [...placed.entries()].filter(([, spot]) => spot.visible);
+  let count = 0;
+  for (let i = 0; i < shown.length; i += 1) {
+    for (let j = i + 1; j < shown.length; j += 1) {
+      const [idA, a] = shown[i]!;
+      const [idB, b] = shown[j]!;
+      const sizeA = sizeOf(idA);
+      const sizeB = sizeOf(idB);
+      if (boxesOverlap(a.x, a.z, sizeA.halfWidth, sizeA.halfHeight, a.y, { x: b.x, z: b.z, half: sizeB.halfWidth, halfH: sizeB.halfHeight, y: b.y }, gap)) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
+/**
+ * 2-D card from a measured text width. `measure` is the width of `text` in the
+ * reference font (100px). The card is that width, scaled into diagram units, plus padding.
+ */
+export function flatLabelCard(
+  text: string,
+  measure: (text: string, font: string) => number,
+  svgFontSize = FLAT_LABEL_FONT,
+): { textWidth: number; width: number; height: number } {
+  const reference = 100;
+  const font = `600 ${reference}px sans-serif`;
+  const px = measure(text, font);
+  const textWidth = (Math.max(0, Number.isFinite(px) ? px : text.length * 56) / reference) * svgFontSize;
+  const padX = svgFontSize * 0.7;
+  const padY = svgFontSize * 0.4;
+  return {
+    textWidth,
+    width: textWidth + padX * 2,
+    height: svgFontSize + padY * 2,
+  };
+}
+
+/** Saved "short" or "full" wins. With nothing saved, long lists use the short name. */
+export function shortNamesFromStorage(raw: string | null, neighborCount: number): boolean {
+  if (raw === "short") return true;
+  if (raw === "full") return false;
+  return neighborCount >= SHORT_NAMES_AUTO_AT;
+}
+
+export function writeShortNames(storage: { setItem(key: string, value: string): void } | null, short: boolean): void {
+  try {
+    storage?.setItem(SHORT_NAMES_KEY, short ? "short" : "full");
+  } catch {
+    // The choice still applies for this view when storage is blocked.
+  }
+}
+
+export function readShortNamesRaw(storage: { getItem(key: string): string | null } | null): "short" | "full" | null {
+  try {
+    const raw = storage?.getItem(SHORT_NAMES_KEY);
+    if (raw === "short" || raw === "full") return raw;
+    return null;
+  } catch {
+    return null;
+  }
 }

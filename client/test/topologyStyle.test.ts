@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { labelLift, labelSize, labelText, shortHostname } from "../src/topology/labels";
+import {
+  countLabelOverlaps,
+  flatLabelCard,
+  labelSize,
+  labelText,
+  placeLabels,
+  shortHostname,
+  shortNamesFromStorage,
+} from "../src/topology/labels";
+import { layoutTopology } from "../src/topology/layout";
 import { curvePoints, deviceRole } from "../src/topology/look";
 
 const LONG_NAME = "ga-atl-lkv-trans-sw01.lab.example.invalid";
@@ -19,13 +28,73 @@ describe("topology labels and look", () => {
     expect(size.textWidth).toBe(LONG_NAME.length * 14);
   });
 
-  it("lifts a label that would cover its neighbor", () => {
-    const lifts = labelLift([
-      { id: "a", x: 0, z: 0, halfWidth: 1.2 },
-      { id: "b", x: 0.2, z: 0.05, halfWidth: 1.2 },
-    ]);
-    expect(lifts.get("a")).toEqual({ x: 0, y: 0 });
-    expect(lifts.get("b")?.y).toBeGreaterThan(0);
+  it("sizes a 2-D card to at least the measured text", () => {
+    const text = "core-sw01-x.datacenter-east.corp.example.com";
+    expect(text.length).toBeGreaterThan(40);
+    const card = flatLabelCard(text, () => text.length * 56);
+    expect(card.width).toBeGreaterThanOrEqual(card.textWidth);
+    expect(card.textWidth).toBeCloseTo((text.length * 56 * 0.28) / 100);
+    expect(card.width).toBeGreaterThan(text.length * 0.11);
+  });
+
+  it("keeps visible long-name cards from piling up", () => {
+    const host = (index: number) => `edge-${String(index).padStart(2, "0")}-x.datacenter-east.corp.example.com`;
+    for (const neighbors of [10, 50, 200]) {
+      const nodes = [{ id: "core", source: true }];
+      const edges: { localDevice: string; remoteDevice: string }[] = [];
+      for (let index = 1; index <= neighbors; index += 1) {
+        const id = `n${index}`;
+        nodes.push({ id, source: false });
+        edges.push({ localDevice: "core", remoteDevice: id });
+        if (index % 4 === 0) edges.push({ localDevice: "core", remoteDevice: id });
+      }
+      const positions = layoutTopology(nodes, edges);
+      const names = new Map<string, string>([["core", "core-sw01-x.datacenter-east.corp.example.com"]]);
+      nodes.forEach((node, index) => {
+        if (node.id !== "core") names.set(node.id, host(index));
+      });
+      const short = neighbors >= 24;
+      const cards = new Map(
+        [...names.entries()].map(([id, name]) => {
+          const shown = labelText(name, short);
+          const card = flatLabelCard(shown, () => shown.length * 56);
+          return [id, card] as const;
+        }),
+      );
+      let cx = 0;
+      let cz = 0;
+      for (const point of positions.values()) {
+        cx += point.x;
+        cz += point.z;
+      }
+      const placed = placeLabels(
+        nodes.map((node) => {
+          const point = positions.get(node.id) ?? { x: 0, y: 0, z: 0 };
+          const card = cards.get(node.id);
+          return {
+            id: node.id,
+            x: point.x,
+            z: point.z,
+            halfWidth: (card?.width ?? 0.4) / 2,
+            halfHeight: (card?.height ?? 0.3) / 2,
+            priority: node.source ? 2 : 1,
+          };
+        }),
+        { x: cx / nodes.length, z: cz / nodes.length },
+      );
+      const overlaps = countLabelOverlaps(placed, (id) => {
+        const card = cards.get(id);
+        return { halfWidth: (card?.width ?? 0.4) / 2, halfHeight: (card?.height ?? 0.3) / 2 };
+      });
+      expect(overlaps).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("remembers an explicit short-name choice and otherwise shortens long lists", () => {
+    expect(shortNamesFromStorage(null, 10)).toBe(false);
+    expect(shortNamesFromStorage(null, 50)).toBe(true);
+    expect(shortNamesFromStorage("full", 200)).toBe(false);
+    expect(shortNamesFromStorage("short", 10)).toBe(true);
   });
 
   it("fans parallel curves apart and maps firewalls to their own role", () => {

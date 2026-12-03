@@ -1,5 +1,5 @@
 import { boundsOf, fitCamera, layoutBoundsSane, layoutTopology } from "./layout";
-import { labelLift, labelSize, labelSpriteScale, labelText, LABEL_FONT, type LabelSize } from "./labels";
+import { labelSize, labelSpriteScale, labelText, placeLabels, LABEL_FONT, type LabelSize } from "./labels";
 import { curvePoints, pointAlong, type DeviceRole } from "./look";
 import { drawingBufferSize, drawingPixelRatio } from "./viewport";
 
@@ -64,15 +64,19 @@ export async function mountTopologyScene(
   const sun = new THREE.DirectionalLight(themeCard, 0.9);
   sun.position.set(bounds.cx + 6, bounds.cy + 10, bounds.cz + 4);
   scene.add(sun);
+  let reach = 0.8;
+  for (const point of positions.values()) {
+    reach = Math.max(reach, Math.hypot(point.x - bounds.cx, point.z - bounds.cz));
+  }
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(bounds.radius * 1.45, 3), 64),
+    new THREE.CircleGeometry(reach * 1.18, 64),
     new THREE.MeshBasicMaterial({ color: themeGround, transparent: true, opacity: 0.55, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(bounds.cx, -0.22, bounds.cz);
   scene.add(ground);
   const halo = new THREE.Mesh(
-    new THREE.RingGeometry(Math.max(bounds.radius * 0.92, 1.4), Math.max(bounds.radius * 1.02, 1.6), 64),
+    new THREE.RingGeometry(Math.max(reach * 0.96, 0.8), Math.max(reach * 1.06, 1), 64),
     new THREE.MeshBasicMaterial({ color: cssVar("--accent"), transparent: true, opacity: 0.28, depthWrite: false }),
   );
   halo.rotation.x = -Math.PI / 2;
@@ -91,7 +95,9 @@ export async function mountTopologyScene(
       label: HTMLCanvasElement;
       texture: InstanceType<typeof THREE.CanvasTexture>;
       name: string;
+      color: string;
       point: { x: number; y: number; z: number };
+      labelVisible: boolean;
     }
   >();
   const portSprites: InstanceType<typeof THREE.Sprite>[] = [];
@@ -128,9 +134,26 @@ export async function mountTopologyScene(
     scene.add(mesh);
     scene.add(pad);
     scene.add(labeled.sprite);
-    meshes.set(node.id, { mesh, pad, sprite: labeled.sprite, label: labeled.canvas, texture: labeled.texture, name: node.name, point });
+    meshes.set(node.id, {
+      mesh,
+      pad,
+      sprite: labeled.sprite,
+      label: labeled.canvas,
+      texture: labeled.texture,
+      name: node.name,
+      color: node.color,
+      point,
+      labelVisible: true,
+    });
   }
-  placeLabelHeights(meshes);
+  const selectRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.4, 0.62, 32),
+    new THREE.MeshBasicMaterial({ color: cssVar("--accent"), transparent: true, opacity: 1, depthWrite: false }),
+  );
+  selectRing.rotation.x = -Math.PI / 2;
+  selectRing.visible = false;
+  scene.add(selectRing);
+  placeLabelHeights(meshes, "", true);
 
   const linkDraw: {
     local: string;
@@ -176,6 +199,7 @@ export async function mountTopologyScene(
   let pulses = false;
   let shortNames = false;
   let selectedId = "";
+  let labelsOn = true;
   let yaw = 0.6;
   let pitch = 0.35;
   let distance = framed.distance;
@@ -228,7 +252,7 @@ export async function mountTopologyScene(
   };
   const scaleLabels = () => {
     repaintLabels(themeInk, themeCard);
-    placeLabelHeights(meshes);
+    placeLabelHeights(meshes, selectedId, labelsOn);
   };
   fit();
   resize();
@@ -339,7 +363,8 @@ export async function mountTopologyScene(
       scaleLabels();
     },
     setShowLabels: (on) => {
-      for (const item of meshes.values()) item.sprite.visible = on;
+      labelsOn = on;
+      placeLabelHeights(meshes, selectedId, labelsOn);
     },
     setShowPorts: (on) => {
       for (const sprite of portSprites) sprite.visible = on;
@@ -350,21 +375,33 @@ export async function mountTopologyScene(
     setShortNames: (on) => {
       shortNames = on;
       repaintLabels(themeInk, themeCard);
-      placeLabelHeights(meshes);
+      placeLabelHeights(meshes, selectedId, labelsOn);
     },
     setSelection: (id) => {
       selectedId = id;
+      const accent = cssVar("--accent");
       for (const [nodeId, item] of meshes) {
         const on = !id || nodeId === id;
         const material = item.mesh.material;
         if (material instanceof THREE.MeshStandardMaterial) {
-          material.opacity = on ? 1 : 0.28;
+          material.opacity = on ? 1 : 0.34;
           material.transparent = !on;
-          material.emissiveIntensity = on ? 0.28 : 0.02;
+          material.emissive = new THREE.Color(on && id ? accent : item.color);
+          material.emissiveIntensity = on && id ? 0.95 : 0.08;
         }
+        item.mesh.scale.set(on && id ? 1.35 : 1, on && id ? 1.35 : 1, on && id ? 1.35 : 1);
         const padMaterial = item.pad.material;
-        if (padMaterial instanceof THREE.MeshBasicMaterial) padMaterial.opacity = on ? 0.45 : 0.08;
+        if (padMaterial instanceof THREE.MeshBasicMaterial) {
+          padMaterial.color = new THREE.Color(on && id ? accent : item.color);
+          padMaterial.opacity = on && id ? 0.9 : 0.28;
+        }
       }
+      const chosen = id ? meshes.get(id) : undefined;
+      selectRing.visible = Boolean(chosen);
+      if (chosen) selectRing.position.set(chosen.point.x, chosen.point.y - 0.14, chosen.point.z);
+      const ringMaterial = selectRing.material;
+      if (ringMaterial instanceof THREE.MeshBasicMaterial) ringMaterial.color = new THREE.Color(accent);
+      placeLabelHeights(meshes, selectedId, labelsOn);
     },
     setTopView: () => {
       yaw = 0;
@@ -386,7 +423,10 @@ export async function mountTopologyScene(
         }
         const padMaterial = item?.pad.material;
         if (padMaterial instanceof THREE.MeshBasicMaterial) padMaterial.color = new THREE.Color(node.color);
-        if (item) item.name = node.name;
+        if (item) {
+          item.name = node.name;
+          item.color = node.color;
+        }
       }
       repaintLabels(ink, card);
     },
@@ -477,19 +517,40 @@ function labelSprite(THREE: typeof import("three"), name: string, ink: string, c
 }
 
 function placeLabelHeights(
-  items: Map<string, { sprite: { position: { set: (x: number, y: number, z: number) => void }; scale: { x: number } }; point: { x: number; y: number; z: number } }>,
+  items: Map<
+    string,
+    {
+      sprite: { position: { set: (x: number, y: number, z: number) => void }; scale: { x: number; y: number }; visible: boolean };
+      point: { x: number; y: number; z: number };
+      labelVisible: boolean;
+    }
+  >,
+  selected = "",
+  labelsOn = true,
 ): void {
-  const lifts = labelLift(
+  let cx = 0;
+  let cz = 0;
+  for (const item of items.values()) {
+    cx += item.point.x;
+    cz += item.point.z;
+  }
+  const count = Math.max(items.size, 1);
+  const placed = placeLabels(
     [...items.entries()].map(([id, item]) => ({
       id,
       x: item.point.x,
       z: item.point.z,
-      halfWidth: item.sprite.scale.x / 2,
+      halfWidth: Math.max(item.sprite.scale.x / 2, 0.2),
+      halfHeight: Math.max(item.sprite.scale.y / 2, 0.12),
+      priority: id === selected ? 4 : 0,
     })),
+    { x: cx / count, z: cz / count },
   );
   for (const [id, item] of items) {
-    const nudge = lifts.get(id) ?? { x: 0, y: 0 };
-    item.sprite.position.set(item.point.x + nudge.x, item.point.y + 0.55 + nudge.y, item.point.z);
+    const spot = placed.get(id) ?? { x: item.point.x, z: item.point.z, y: 0, visible: true };
+    item.labelVisible = spot.visible || id === selected;
+    item.sprite.visible = labelsOn && item.labelVisible;
+    item.sprite.position.set(spot.x, item.point.y + 0.55 + spot.y, spot.z);
   }
 }
 

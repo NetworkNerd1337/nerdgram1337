@@ -9,7 +9,15 @@ import { pageTitle } from "../lib/pageTitle";
 import { displayName } from "../lib/paths";
 import { TOPOLOGY_STEP } from "../lib/topologySplit";
 import { boundsOf, layoutBoundsSane, layoutTopology } from "../topology/layout";
-import { labelLift, labelText } from "../topology/labels";
+import {
+  FLAT_LABEL_FONT,
+  flatLabelCard,
+  labelText,
+  placeLabels,
+  readShortNamesRaw,
+  shortNamesFromStorage,
+  writeShortNames,
+} from "../topology/labels";
 import { curvePoints, deviceRole, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, type DeviceRole } from "../topology/look";
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
@@ -57,11 +65,27 @@ export function TopologyPage() {
   const [links, setLinks] = useState<LinkEdge[]>([]);
   const [selected, setSelected] = useState("");
   const [labels, setLabels] = useState(true);
-  const [shortNames, setShortNames] = useState(false);
+  const [shortChoice, setShortChoice] = useState<"short" | "full" | null>(() => {
+    try {
+      return readShortNamesRaw(localStorage);
+    } catch {
+      return null;
+    }
+  });
   const [ports, setPorts] = useState(false);
   const [pulses, setPulses] = useState(true);
   const [presenting, setPresenting] = useState(false);
   const [rotate, setRotate] = useState(false);
+  const neighborCount = devices.filter((device) => !device.source).length;
+  const shortNames = shortNamesFromStorage(shortChoice, neighborCount);
+  const setShortNames = (short: boolean) => {
+    setShortChoice(short ? "short" : "full");
+    try {
+      writeShortNames(localStorage, short);
+    } catch {
+      // The choice still applies for this view when storage is blocked.
+    }
+  };
   const [error, setError] = useState("");
   const [renderError, setRenderError] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -84,7 +108,7 @@ export function TopologyPage() {
         setLinks(result.model?.links ?? []);
         setView(result.view);
         setWarning(result.warning || "");
-        setSelected(result.model?.devices.find((device) => device.source)?.id ?? result.model?.devices[0]?.id ?? "");
+        setSelected("");
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not open the topology view.");
@@ -510,6 +534,30 @@ export function TopologyPage() {
   );
 }
 
+function centroid(devices: Device[], point: (id: string) => { x: number; y: number }): { x: number; z: number } {
+  if (devices.length === 0) return { x: 0, z: 0 };
+  let x = 0;
+  let z = 0;
+  for (const device of devices) {
+    const at = point(device.id);
+    x += at.x;
+    z += at.y;
+  }
+  return { x: x / devices.length, z: z / devices.length };
+}
+
+/** Width of the text at 100px, using the same canvas measurement the card uses. */
+function measureFlatText(text: string, font: string): number {
+  if (typeof document === "undefined") return text.length * 56;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) return text.length * 56;
+  const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "sans-serif";
+  context.font = font.replace("sans-serif", family);
+  const width = context.measureText(text).width;
+  return Number.isFinite(width) && width > 0 ? width : text.length * 56;
+}
+
 function RoleMark({ role, source, selected }: { role: DeviceRole; source: boolean; selected: boolean }) {
   const fill = `var(${ROLE_COLOR_VAR[role]})`;
   const mark = source ? "topology-node is-source" : "topology-node";
@@ -580,17 +628,36 @@ function FlatView({
     const extra = moved[id];
     return { x: (extra?.x ?? base.x) - bounds.cx, y: (extra?.y ?? base.z) - bounds.cz };
   };
-  const labelNudges = labelLift(
+  const labelCards = new Map(
     devices.map((device) => {
-      const at = point(device.id);
       const shown = labelText(device.name, shortNames);
-      return { id: device.id, x: at.x, z: at.y, halfWidth: Math.max(shown.length * 0.055, 0.2) };
+      return [device.id, flatLabelCard(shown, measureFlatText)] as const;
     }),
   );
+  const labelPlaces = placeLabels(
+    devices.map((device) => {
+      const at = point(device.id);
+      const card = labelCards.get(device.id);
+      return {
+        id: device.id,
+        x: at.x,
+        z: at.y,
+        halfWidth: (card?.width ?? 0.4) / 2,
+        halfHeight: (card?.height ?? 0.3) / 2,
+        priority: device.id === selected ? 4 : device.source ? 2 : 1,
+      };
+    }),
+    centroid(devices, point),
+  );
+  let half = Math.max(bounds.radius * 1.15, 1);
+  for (const [id, spot] of labelPlaces) {
+    const card = labelCards.get(id);
+    half = Math.max(half, Math.abs(spot.x) + (card?.width ?? 0) / 2, Math.abs(spot.z) + (card?.height ?? 0) / 2);
+  }
   return (
     <svg
       className="topology-flat"
-      viewBox={`${-bounds.radius * 1.4} ${-bounds.radius * 1.4} ${bounds.radius * 2.8} ${bounds.radius * 2.8}`}
+      viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
       role="img"
       aria-label="2-D topology"
       onPointerDown={(event) => {
@@ -636,8 +703,10 @@ function FlatView({
           const at = point(device.id);
           const role = roleOf(device);
           const shown = labelText(device.name, shortNames);
+          const card = labelCards.get(device.id) ?? flatLabelCard(shown, measureFlatText);
           const dim = Boolean(selected) && device.id !== selected;
-          const nudge = labelNudges.get(device.id) ?? { x: 0, y: 0 };
+          const place = labelPlaces.get(device.id);
+          const showLabel = labels && (place?.visible || device.id === selected);
           return (
             <g key={device.id} className={dim ? "is-dim" : undefined} transform={`translate(${at.x} ${at.y})`}>
               <RoleMark role={role} source={device.source} selected={device.id === selected} />
@@ -659,10 +728,10 @@ function FlatView({
                   }
                 }}
               />
-              {labels ? (
-                <g className="topology-label-card" transform={`translate(${nudge.x} ${-0.15 - nudge.y})`}>
-                  <rect x={-shown.length * 0.055} y={-0.72} width={Math.max(shown.length * 0.11, 0.4)} height={0.28} rx={0.06} />
-                  <text className="topology-label" y={-0.52} textAnchor="middle">
+              {showLabel ? (
+                <g className="topology-label-card" transform={`translate(${(place?.x ?? at.x) - at.x} ${(place?.z ?? at.y) - at.y})`}>
+                  <rect x={-card.width / 2} y={-card.height} width={card.width} height={card.height} rx={card.height * 0.25} />
+                  <text className="topology-label" y={-card.height / 2} fontSize={FLAT_LABEL_FONT} textAnchor="middle">
                     {shown}
                   </text>
                 </g>

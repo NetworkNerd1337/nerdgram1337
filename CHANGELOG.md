@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Changed:** The topology views use role-coloured chassis, curved and fanned links, label cards that fit the whole name, and a lit floor in 3-D. Short names and Top view are optional. Selection highlights that device in the picture and the list (#466).
+- **Fixed:** Topology label cards are measured to the text. Short names are remembered in this browser. Crowded labels move out along the spoke, and the 3-D view opens with nothing selected so the picture is not dimmed (#466).
 - **Fixed:** Back to diagram in the topology view closes that tab and returns to the open editor, including from presentation. With no editor tab left, it opens the editor in this tab (#465).
 - **Fixed:** The 3-D topology view measures the diagram pane after layout, draws only at a non-zero size, and shows the reason with **Switch to 2-D** instead of a blank tab or a silent swap (#469).
 - **Fixed:** A topology of about 100 or more neighbors stays on the screen. The force layout no longer runs away, and the camera fits the real bounds (#469).
