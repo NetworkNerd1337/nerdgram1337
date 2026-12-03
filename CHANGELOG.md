@@ -6,6 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Editing a user-created template hides History and Refresh from data. The logo returns to the template gallery (#454).
+- **Docs:** The Linked diagrams example is a screenshot of the link mark, not a live Mermaid block (#457).
 - **Docs:** The roadmap plans 2.6.5 Quadrant (who's editing, 3-D and 2-D topology visualizer) and 2.7.0 Octant (failure what-if, after a research spike) (#445, #455, #447).
 
 ## 2.6.4 "Astrolabe" - 2026-11-30
