@@ -208,7 +208,7 @@ export type FitCamera = {
 /** Camera that frames the real bounds. The far plane tracks that size. */
 export function fitCamera(bounds: Bounds): FitCamera {
   const radius = finite(bounds.radius) && bounds.radius > 0 ? bounds.radius : 1;
-  const distance = Math.max(radius * 3.2, 2.4);
+  const distance = Math.max(radius * 2.5, 2.4);
   const minDistance = Math.max(radius * 0.35, 1.2);
   const maxDistance = Math.max(radius * 6, distance);
   const far = maxDistance + radius * 2.5;

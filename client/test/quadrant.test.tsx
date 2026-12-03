@@ -179,7 +179,7 @@ describe("quadrant", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "f" }));
     });
     expect(stage.requestFullscreen).toHaveBeenCalled();
-    const neighbor = [...view.host.querySelectorAll("button")].find((button) => button.textContent === "dist-sw");
+    const neighbor = [...view.host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "dist-sw");
     act(() => neighbor?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(view.host.textContent).toContain("10.1.1.2");
     expect(view.host.textContent).toContain("MTU 1500");
