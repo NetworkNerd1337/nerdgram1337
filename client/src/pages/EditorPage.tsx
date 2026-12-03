@@ -1090,9 +1090,11 @@ export function EditorPage() {
   usePageTitle(presenting ? null : pageTitle(diagramName));
   const settingsTitle = info.malformed ? settingsBlockTooltip(info.errorLine, null, info.error) : "";
   const heading = diagramHeading(info.title, filePath);
-  const exitHref = workspaceTree
-    ? editorExitHref(filePath, workspaceTree)
-    : folderHref(parentPath(filePath));
+  const exitHref = templateId
+    ? "/templates"
+    : workspaceTree
+      ? editorExitHref(filePath, workspaceTree)
+      : folderHref(parentPath(filePath));
   const trail = useMemo(
     () => trailFromState(location.state, { path: filePath, title: heading }),
     [location.state, filePath, heading],
@@ -1252,8 +1254,8 @@ export function EditorPage() {
       createTemplate: loaded && !templateId ? openCreateTemplate : undefined,
       goHome: () => navigate(exitHref),
       linkNode: readOnly ? undefined : () => setLinkNodeOpen(true),
-      refreshFromData: readOnly || !dataSource ? undefined : refreshFromData,
-      openHistory: () => setHistoryOpen(true),
+      refreshFromData: readOnly || !dataSource || templateId ? undefined : refreshFromData,
+      openHistory: templateId ? undefined : () => setHistoryOpen(true),
       toggleAutoUpdate: () => setAutoUpdate((current) => !current),
       setTheme: (theme) => commitInfo({ theme }),
       exportAs: (format) => {
@@ -1315,7 +1317,12 @@ export function EditorPage() {
       <div>
       <header className="editor-top">
         <div className="editor-top-title">
-          <Link to={exitHref} aria-label={parentPath(filePath) ? "Back to folder" : "Back to dashboard"}>
+          <Link
+            to={exitHref}
+            aria-label={
+              templateId ? "Back to templates" : parentPath(filePath) ? "Back to folder" : "Back to dashboard"
+            }
+          >
             <Brand compact />
           </Link>
           {templateId ? <span className="template-editing-badge">Editing template</span> : null}
@@ -1353,7 +1360,7 @@ export function EditorPage() {
                 pressed: infoOpen,
                 onSelect: () => setInfoOpen(!infoOpen),
               },
-              ...(dataSource && !readOnly
+              ...(dataSource && !readOnly && !templateId
                 ? [
                     {
                       id: "refresh",
@@ -1363,12 +1370,16 @@ export function EditorPage() {
                     },
                   ]
                 : []),
-              {
-                id: "history",
-                label: "History",
-                disabled: !loaded,
-                onSelect: () => setHistoryOpen(true),
-              },
+              ...(templateId
+                ? []
+                : [
+                    {
+                      id: "history",
+                      label: "History",
+                      disabled: !loaded,
+                      onSelect: () => setHistoryOpen(true),
+                    },
+                  ]),
               ...(templateId
                 ? []
                 : [

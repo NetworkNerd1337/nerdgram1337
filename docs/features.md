@@ -216,7 +216,7 @@ The toolbar sets the diagram theme, look, and layout, and it has the zoom percen
 
 - At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row.
 - **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down.
-- **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header.
+- **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Editing a user-created template leaves out **History** and **Refresh from data**.
 - Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
 
 ### Long node labels
@@ -233,14 +233,14 @@ The editor header is the folder path: **Local files**, then each folder, then th
 - Click the file name, or run **Rename file** from the command palette, to rename the file in place. That does not change the front matter title, and renaming the title does not rename the file. Unsaved edits are saved first.
 - The editor that holds the lock can rename the open file. The address changes to the new path, the editor stays on that file, and edits that were not saved yet stay in the editor. A second window that has the same diagram open is still told it is open elsewhere.
 - A long path collapses the middle folders to an ellipsis, and the tooltip is the full path.
-- The logo leaves the editor for the folder that contains the diagram. A diagram at the root returns to the dashboard root. If that folder is gone, the link opens the nearest folder that is still there.
+- The logo leaves the editor for the folder that contains the diagram. A diagram at the root returns to the dashboard root. If that folder is gone, the link opens the nearest folder that is still there. Editing a template returns to the template gallery.
 - The browser tab is the diagram name, for example **Campus · NerdGram1337**. Renaming the file updates it. Other pages name themselves the same way: **Dashboard · NerdGram1337**, **Diagram health · NerdGram1337**, **Settings · NerdGram1337**, and the page you are on. The browser Back button is unchanged.
 
 The buttons on the right of that header are **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, **More**, and **Export**.
 
 | Control | What it does |
 | --- | --- |
-| **More** | Holds **Diagram info**, which toggles the info panel and stays marked while the panel is open. **History**, **Create as template**, and **Syntax reference** are in that menu too. **Refresh from data** is there when the diagram has a data file. |
+| **More** | Holds **Diagram info**, which toggles the info panel and stays marked while the panel is open. **History**, **Create as template**, and **Syntax reference** are in that menu too. **Refresh from data** is there when the diagram has a data file. Editing a user-created template leaves out History and Refresh from data. |
 | **Export** | Opens image, document, and lab formats. |
 | **Edit diagram info** | The command palette command still opens the panel. The other commands are still in the palette. |
 
@@ -765,7 +765,9 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. **Link to diagram…** in **Diagram tools**, and the same command in the command palette, picks a diagram from this library and inserts a path relative to the diagram you are editing. The finder uses the same search as the dashboard: file name, path, title, tags, description, notes, and the words in the diagram. The library is a folder tree under that box. Folders open and close, the current diagram is marked, and the tree scrolls on its own so the dialog stays on the screen. Arrow keys, Home, and End move through it, and Enter picks a diagram. Escape closes the picker. The link mark uses the same Light, Dark, and Match system colors as the rest of the app. A missing target stays a quieter dashed mark.
 
-```mermaid
+![A flowchart node named Atlanta carries the link mark, and the click line is visible in the code editor.](images/linked-diagrams.png)
+
+```text
 flowchart LR
   Core[Core] --> Atlanta[Atlanta]
   click Atlanta "Sites/Atlanta.mmd" "Open Atlanta"
@@ -987,7 +989,7 @@ Each card shows a preview, the name, a short description, a category, and the di
 
 ### Create as template
 
-**Create as template** in the editor, and the same command in the palette, saves a copy of the open diagram under User created. The original diagram is not changed. The dialog starts from the title, description, and tags. The category is always User created. A matching user template asks whether to rename or replace it. **Edit** opens that template in the editor. The header says **Editing template**, and the path reads Templates / User created / the name. Saving writes the template, not a diagram folder. **Rename** and **Delete** are on the card. Delete asks first and does not change diagrams already created from the template.
+**Create as template** in the editor, and the same command in the palette, saves a copy of the open diagram under User created. The original diagram is not changed. The dialog starts from the title, description, and tags. The category is always User created. A matching user template asks whether to rename or replace it. **Edit** opens that template in the editor. The header says **Editing template**, and the path reads Templates / User created / the name. History and Refresh from data are not offered, and the logo returns to the gallery. Saving writes the template, not a diagram folder. **Rename** and **Delete** are on the card. Delete asks first and does not change diagrams already created from the template.
 
 ### Shipped templates
 
