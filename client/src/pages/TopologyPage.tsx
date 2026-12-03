@@ -8,7 +8,7 @@ import { useTopologySplit } from "../hooks/useTopologySplit";
 import { pageTitle } from "../lib/pageTitle";
 import { displayName } from "../lib/paths";
 import { TOPOLOGY_STEP } from "../lib/topologySplit";
-import { boundsOf, layoutTopology, parallelShift } from "../topology/layout";
+import { boundsOf, layoutBoundsSane, layoutTopology, parallelShift } from "../topology/layout";
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
 
@@ -96,13 +96,24 @@ export function TopologyPage() {
   }, []);
 
   const webglMissing = view === "3d" && !webgl;
-  const shownError = webglMissing ? "WebGL is not available." : renderError;
 
   const positions = useMemo(() => layoutTopology(devices, links), [devices, links]);
   const flat = useMemo(() => {
     const points = [...positions.values()].map((point) => ({ x: point.x, y: point.z, z: 0 }));
     return boundsOf(points);
   }, [positions]);
+  const layoutProblem = useMemo(() => {
+    if (devices.length === 0) return "";
+    for (const point of positions.values()) {
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z)) return "The layout did not stay finite.";
+    }
+    const bounds = boundsOf(positions.values());
+    if (!layoutBoundsSane(bounds, devices.length)) {
+      return Number.isFinite(bounds.radius) ? "The layout is too large to draw." : "The layout did not stay finite.";
+    }
+    return "";
+  }, [devices.length, positions]);
+  const shownError = layoutProblem || (webglMissing ? "WebGL is not available." : renderError);
 
   const paint = useCallback(() => {
     const background = themeColor("--bg");
@@ -150,7 +161,7 @@ export function TopologyPage() {
   }, [devices, links, view]);
 
   useEffect(() => {
-    if (view !== "3d" || !webgl || devices.length === 0) return;
+    if (view !== "3d" || !webgl || devices.length === 0 || layoutProblem) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     let dead = false;
@@ -195,7 +206,7 @@ export function TopologyPage() {
     };
     // Label, pulse, and presentation toggles update the live scene. They must not rebuild it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, webgl, devices, links]);
+  }, [view, webgl, devices, links, layoutProblem]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(rotate);
@@ -337,8 +348,8 @@ export function TopologyPage() {
       <div className="topology-body" ref={bodyRef} style={bodyStyle}>
         <div className={`topology-stage${view === "3d" ? " is-3d" : ""}`} ref={stageRef} data-fit={fitToken}>
           <div className="topology-diagram-scroll">
-            {view === "3d" && webgl ? <canvas ref={canvasRef} className="topology-canvas" aria-label="3-D topology" /> : null}
-            {view === "2d" ? (
+            {view === "3d" && webgl && !layoutProblem ? <canvas ref={canvasRef} className="topology-canvas" aria-label="3-D topology" /> : null}
+            {view === "2d" && !layoutProblem ? (
               <div className="topology-scroll-size" style={{ width: `${Math.round(zoom * 1000) / 10}%`, height: `${Math.round(zoom * 1000) / 10}%` }}>
                 <FlatView
                   devices={devices}
@@ -355,12 +366,14 @@ export function TopologyPage() {
               </div>
             ) : null}
           </div>
-          {shownError && view === "3d" ? (
+          {shownError ? (
             <div className="topology-render-error" role="alert">
-              <p>3-D view couldn't render: {shownError}</p>
-              <button type="button" className="btn btn-primary" onClick={() => { setRenderError(""); setView("2d"); }}>
-                Switch to 2-D
-              </button>
+              <p>{view === "3d" ? `3-D view couldn't render: ${shownError}` : `The topology view couldn't render: ${shownError}`}</p>
+              {view === "3d" ? (
+                <button type="button" className="btn btn-primary" onClick={() => { setRenderError(""); setView("2d"); }}>
+                  Switch to 2-D
+                </button>
+              ) : null}
             </div>
           ) : null}
           <p className="topology-hint">Scroll to move. Hold Ctrl or Cmd and scroll, or pinch, to zoom.</p>

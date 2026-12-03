@@ -1,4 +1,4 @@
-import { boundsOf, layoutTopology } from "./layout";
+import { boundsOf, fitCamera, layoutBoundsSane, layoutTopology } from "./layout";
 import { drawingBufferSize, drawingPixelRatio } from "./viewport";
 
 export type SceneNode = { id: string; name: string; color: string; source: boolean };
@@ -42,9 +42,15 @@ export async function mountTopologyScene(
   if (!probe) throw new Error("WebGL is not available");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
   const positions = layoutTopology(nodes, links);
   const bounds = boundsOf(positions.values());
+  if (!layoutBoundsSane(bounds, nodes.length)) {
+    throw new Error(
+      Number.isFinite(bounds.radius) ? "The layout is too large to draw." : "The layout did not stay finite.",
+    );
+  }
+  const framed = fitCamera(bounds);
+  const camera = new THREE.PerspectiveCamera(50, 1, framed.near, framed.far);
   const meshes = new Map<
     string,
     {
@@ -105,7 +111,7 @@ export async function mountTopologyScene(
   let pulses = false;
   let yaw = 0.6;
   let pitch = 0.35;
-  let distance = bounds.radius * 3.2;
+  let distance = framed.distance;
   let dragging = false;
   let panning = false;
   let dragged = false;
@@ -125,10 +131,11 @@ export async function mountTopologyScene(
     camera.lookAt(target);
   };
   const fit = () => {
-    distance = Math.max(bounds.radius * 3.2, 2.4);
+    distance = framed.distance;
     yaw = 0.6;
     pitch = 0.35;
     target.set(bounds.cx, bounds.cy, bounds.cz);
+    camera.updateProjectionMatrix();
     placeCamera();
   };
   const resize = (): boolean => {
@@ -183,7 +190,7 @@ export async function mountTopologyScene(
   };
   const zoomBy = (factor: number) => {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    distance = Math.max(1.2, Math.min(80, distance / factor));
+    distance = Math.max(framed.minDistance, Math.min(framed.maxDistance, distance / factor));
     pausedUntil = performance.now() + 4000;
     placeCamera();
   };

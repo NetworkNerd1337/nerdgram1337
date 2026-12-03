@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { layoutTopology } from "../src/topology/layout";
+import {
+  boundsOf,
+  layoutBoundsSane,
+  layoutTopology,
+  pointInFlatView,
+  pointInFrustum,
+} from "../src/topology/layout";
 
 /**
- * CDP and LLDP both become this device-and-link model before layout.
- * The cost depends on the counts, not on which paste produced them.
+ * Hub and spokes, with a second link on every fifth neighbor.
+ * CDP and LLDP both become this shape before layout.
  */
 function capture(neighbors: number) {
   const nodes = [{ id: "core", source: true }];
@@ -18,15 +24,36 @@ function capture(neighbors: number) {
 }
 
 describe("topology layout scale", () => {
-  it("lays out 10, 50, 100, and 200 neighbors, including parallel links", () => {
-    for (const neighbors of [10, 50, 100, 200]) {
+  it("keeps a finite starburst inside the camera and the 2-D view at 50, 100, 150, and 200", () => {
+    for (const neighbors of [50, 100, 150, 200]) {
       const { nodes, edges } = capture(neighbors);
       const started = performance.now();
       const positions = layoutTopology(nodes, edges);
       const elapsed = performance.now() - started;
+      const bounds = boundsOf(positions.values());
       expect(positions.size).toBe(neighbors + 1);
       expect(elapsed).toBeLessThan(1000);
-      for (const node of nodes) expect(positions.has(node.id)).toBe(true);
+      expect(layoutBoundsSane(bounds, positions.size)).toBe(true);
+      expect(bounds.radius).toBeLessThan(neighbors * 3);
+      const hub = positions.get("core");
+      expect(hub).toBeTruthy();
+      const hubDist = Math.hypot(hub!.x - bounds.cx, hub!.y - bounds.cy, hub!.z - bounds.cz);
+      expect(hubDist).toBeLessThan(bounds.radius * 0.35);
+      const flat = boundsOf([...positions.values()].map((point) => ({ x: point.x, y: point.z, z: 0 })));
+      for (const point of positions.values()) {
+        expect(Number.isFinite(point.x)).toBe(true);
+        expect(Number.isFinite(point.y)).toBe(true);
+        expect(Number.isFinite(point.z)).toBe(true);
+        expect(pointInFrustum(point, bounds)).toBe(true);
+        expect(pointInFlatView(point, flat)).toBe(true);
+      }
     }
+  });
+
+  it("rejects a non-finite or absurd bound", () => {
+    expect(layoutBoundsSane({ cx: 0, cy: 0, cz: 0, radius: Number.NaN }, 100)).toBe(false);
+    expect(layoutBoundsSane({ cx: 0, cy: 0, cz: 0, radius: Number.POSITIVE_INFINITY }, 100)).toBe(false);
+    expect(layoutBoundsSane({ cx: 0, cy: 0, cz: 0, radius: 1e10 }, 100)).toBe(false);
+    expect(layoutBoundsSane({ cx: 0, cy: 0, cz: 0, radius: 20 }, 50)).toBe(true);
   });
 });

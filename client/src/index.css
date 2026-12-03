@@ -6725,13 +6725,14 @@ g.edgeLabel.is-traced {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 0.75rem;
   margin: 0;
   padding: 1.5rem;
   background: var(--bg);
   color: var(--ink);
+  text-align: center;
 }
 .topology-render-error p {
   margin: 0;
@@ -6802,6 +6803,20 @@ g.edgeLabel.is-traced {
 .topology-neighbors button {
   width: 100%;
   text-align: left;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+}
+.topology-neighbors button:hover {
+  background: var(--bg-muted);
+}
+.topology-neighbors button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .topology-node {
   stroke: var(--bg-elevated);

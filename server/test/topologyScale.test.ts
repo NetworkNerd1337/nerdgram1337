@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import {
+  boundsOf,
+  layoutBoundsSane,
+  layoutTopology,
+  pointInFlatView,
+  pointInFrustum,
+} from "../../client/src/topology/layout.ts";
 import { parseCdpNeighbors } from "../src/neighbors/cdp.js";
 import { parseLldpNeighbors } from "../src/neighbors/lldp.js";
 import { modelFromLinks } from "../src/topology.js";
@@ -54,18 +61,27 @@ ${extra}`;
 }
 
 describe("topology capture scale", () => {
-  it("parses CDP and LLDP at 10, 50, 100, and 200 neighbors into a model", () => {
-    for (const neighbors of [10, 50, 100, 200]) {
+  it("keeps CDP and LLDP layouts finite and on screen at 50, 100, 150, and 200 neighbors", () => {
+    for (const neighbors of [50, 100, 150, 200]) {
       for (const parse of [parseCdpNeighbors, parseLldpNeighbors] as const) {
         const text = parse === parseCdpNeighbors ? cdp(neighbors) : lldp(neighbors);
         const started = performance.now();
         const parsed = parse(text);
         const model = modelFromLinks(parsed.links);
+        const positions = layoutTopology(model.devices, model.links);
         const elapsed = performance.now() - started;
+        const bounds = boundsOf(positions.values());
         expect(parsed.errors).toEqual([]);
         expect(model.devices.length).toBe(neighbors + 1);
         expect(model.links.length).toBeGreaterThanOrEqual(neighbors);
         expect(elapsed).toBeLessThan(1000);
+        expect(layoutBoundsSane(bounds, positions.size)).toBe(true);
+        expect(bounds.radius).toBeLessThan(neighbors * 3);
+        const flat = boundsOf([...positions.values()].map((point) => ({ x: point.x, y: point.z, z: 0 })));
+        for (const point of positions.values()) {
+          expect(pointInFrustum(point, bounds)).toBe(true);
+          expect(pointInFlatView(point, flat)).toBe(true);
+        }
       }
     }
   });
