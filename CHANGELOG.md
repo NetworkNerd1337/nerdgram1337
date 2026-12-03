@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Back to diagram in the topology view closes that tab and returns to the open editor, including from presentation. With no editor tab left, it opens the editor in this tab (#465).
 - **Fixed:** The 3-D topology view measures the diagram pane after layout, draws only at a non-zero size, and shows the reason with **Switch to 2-D** instead of a blank tab or a silent swap (#469).
 - **Fixed:** A topology of about 100 or more neighbors stays on the screen. The force layout no longer runs away, and the camera fits the real bounds (#469).
 - **Fixed:** Neighbor names in the topology panel use the theme colors and show which one is selected.

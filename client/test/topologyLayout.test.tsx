@@ -368,6 +368,9 @@ describe("topology layout", () => {
     expect(body.firstElementChild?.className).toContain("topology-stage");
     expect(side.parentElement).toBe(body);
     expect(view.host.querySelector(".topology-exit")?.textContent).toBe("Exit presentation");
+    const back = view.host.querySelector(".topology-back") as HTMLButtonElement;
+    expect(back.textContent).toBe("Back to diagram");
+    expect(toolbar.contains(back)).toBe(false);
     expect(canvas.isConnected).toBe(true);
     expect(canvas.dataset.zoom).toBe("kept");
     const css = readFileSync(path.resolve("src/index.css"), "utf8");
