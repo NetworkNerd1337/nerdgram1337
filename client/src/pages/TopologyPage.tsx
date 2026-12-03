@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { EditorDivider } from "../components/EditorDivider";
 import { HeaderActions } from "../components/HeaderActions";
@@ -11,6 +11,7 @@ import { TOPOLOGY_STEP } from "../lib/topologySplit";
 import { boundsOf, layoutBoundsSane, layoutTopology, parallelShift } from "../topology/layout";
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
+import { editorHref, returnToEditor, type OpenerTab } from "../lib/topologyReturn";
 
 type Device = {
   id: string;
@@ -44,6 +45,7 @@ function nodeColor(device: Device): string {
 
 export function TopologyPage() {
   const params = useParams();
+  const navigate = useNavigate();
   const diagramPath = decodeURIComponent(params["*"] || "");
   const [warning, setWarning] = useState("");
   const [view, setView] = useState<"3d" | "2d">("3d");
@@ -306,13 +308,33 @@ export function TopologyPage() {
   const nameOf = (id: string) => devices.find((device) => device.id === id)?.name ?? id;
 
   const bodyStyle = { "--topology-side-width": `${split.side}px` } as CSSProperties;
+  const backToDiagram = useCallback(() => {
+    const opener = window.opener as OpenerTab | null;
+    void returnToEditor({
+      diagramPath,
+      opener: opener && typeof opener === "object" ? opener : null,
+      origin: window.location.origin,
+      focusOpener: () => {
+        try {
+          window.opener?.focus();
+        } catch {
+          // A cross-origin opener cannot be focused. The handshake focuses the editor instead.
+        }
+      },
+      close: () => {
+        window.close();
+        return window.closed;
+      },
+      navigate: () => navigate(editorHref(diagramPath)),
+    });
+  }, [diagramPath, navigate]);
 
   return (
     <div className={`topology-page${presenting ? " is-presenting" : ""}`}>
       <header className="topology-toolbar" hidden={presenting}>
-        <Link className="btn btn-ghost" to={`/edit/${diagramPath}`}>
+        <button type="button" className="btn btn-ghost" onClick={backToDiagram}>
           Back to diagram
-        </Link>
+        </button>
         <HeaderActions docs="topology" />
         <div className="topology-toggles" role="group" aria-label="Topology view">
           <button type="button" className={`btn${view === "3d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "3d"} onClick={() => { setRenderError(""); setView("3d"); }}>
@@ -339,9 +361,14 @@ export function TopologyPage() {
         </div>
       </header>
       {presenting ? (
-        <button type="button" className="btn btn-primary topology-exit" onClick={() => setPresenting(false)}>
-          Exit presentation
-        </button>
+        <>
+          <button type="button" className="btn btn-ghost topology-back" onClick={backToDiagram}>
+            Back to diagram
+          </button>
+          <button type="button" className="btn btn-primary topology-exit" onClick={() => setPresenting(false)}>
+            Exit presentation
+          </button>
+        </>
       ) : null}
       {error ? <p className="error-banner">{error}</p> : null}
       {warning ? <p className="editor-banner" role="status">{warning}</p> : null}

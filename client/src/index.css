@@ -6852,6 +6852,16 @@ g.edgeLabel.is-traced {
   right: 0.75rem;
   z-index: 4;
 }
+.topology-page.is-presenting .topology-back {
+  display: inline-flex;
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 4;
+}
+.topology-page.is-presenting .topology-hint {
+  top: 3.25rem;
+}
 .topology-page.is-presenting .topology-label {
   font-size: 0.42px;
 }

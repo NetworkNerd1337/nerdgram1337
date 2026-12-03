@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { readDataSource, readTopologyPath } from "../../../server/src/diagramData.ts";
 import { editorAfterTopologyWrite } from "../lib/topologyDisk";
+import { listenForTopologyEditor, openTopologyEditorChannel } from "../lib/topologyReturn";
 import { indexDiagramLinks, insertDiagramLink, linksFor } from "../../../server/src/diagramLinks.ts";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
@@ -180,6 +181,10 @@ export function EditorPage() {
   useEffect(() => {
     if (!templateId) setWorkspaceReplaceFolder(parentPath(filePath));
   }, [filePath, templateId]);
+  useEffect(() => {
+    if (!filePath) return;
+    return listenForTopologyEditor(filePath, openTopologyEditorChannel, () => window.focus());
+  }, [filePath]);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const infoOpen = searchParams.get("info") === "1";
@@ -1210,7 +1215,8 @@ export function EditorPage() {
   const hasTopology = Boolean(readTopologyPath(code));
   const openTopology = (view: "3d" | "2d") => {
     const href = `/topology/${filePath.split("/").map(encodeURIComponent).join("/")}`;
-    const launch = () => window.open(href, "_blank", "noopener");
+    // Keep the opener so Back to diagram can focus this tab. noopener would drop it.
+    const launch = () => window.open(href, "_blank");
     if (hasTopology) {
       launch();
       return;
