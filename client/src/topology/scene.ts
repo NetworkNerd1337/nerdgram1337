@@ -1,4 +1,5 @@
-import { boundsOf, layoutTopology } from "./layout";
+import { boundsOf, fitCamera, layoutBoundsSane, layoutTopology } from "./layout";
+import { drawingBufferSize, drawingPixelRatio } from "./viewport";
 
 export type SceneNode = { id: string; name: string; color: string; source: boolean };
 export type SceneLink = {
@@ -10,8 +11,11 @@ export type SceneLink = {
 };
 
 export type SceneHandle = {
-  resize: () => void;
+  /** Returns false when the pane has no size yet. The buffer is left unchanged. */
+  resize: () => boolean;
   fit: () => void;
+  zoomBy: (factor: number) => void;
+  panBy: (x: number, y: number) => void;
   setAutoRotate: (on: boolean) => void;
   setPresentation: (on: boolean) => void;
   setShowLabels: (on: boolean) => void;
@@ -31,16 +35,22 @@ export async function mountTopologyScene(
   nodes: SceneNode[],
   links: SceneLink[],
   onPick: (id: string) => void,
+  onError?: (message: string) => void,
 ): Promise<SceneHandle> {
   const THREE = await import("three");
   const probe = document.createElement("canvas").getContext("webgl");
   if (!probe) throw new Error("WebGL is not available");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(window.devicePixelRatio || 1);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
   const positions = layoutTopology(nodes, links);
   const bounds = boundsOf(positions.values());
+  if (!layoutBoundsSane(bounds, nodes.length)) {
+    throw new Error(
+      Number.isFinite(bounds.radius) ? "The layout is too large to draw." : "The layout did not stay finite.",
+    );
+  }
+  const framed = fitCamera(bounds);
+  const camera = new THREE.PerspectiveCamera(50, 1, framed.near, framed.far);
   const meshes = new Map<
     string,
     {
@@ -101,7 +111,7 @@ export async function mountTopologyScene(
   let pulses = false;
   let yaw = 0.6;
   let pitch = 0.35;
-  let distance = bounds.radius * 3.2;
+  let distance = framed.distance;
   let dragging = false;
   let panning = false;
   let dragged = false;
@@ -121,19 +131,22 @@ export async function mountTopologyScene(
     camera.lookAt(target);
   };
   const fit = () => {
-    distance = Math.max(bounds.radius * 3.2, 2.4);
+    distance = framed.distance;
     yaw = 0.6;
     pitch = 0.35;
     target.set(bounds.cx, bounds.cy, bounds.cz);
+    camera.updateProjectionMatrix();
     placeCamera();
   };
-  const resize = () => {
+  const resize = (): boolean => {
     const parent = canvas.parentElement;
-    const width = parent?.clientWidth || canvas.clientWidth || 800;
-    const height = parent?.clientHeight || canvas.clientHeight || 600;
-    renderer.setSize(width, height, false);
-    camera.aspect = width / Math.max(height, 1);
+    const size = drawingBufferSize(parent?.clientWidth ?? 0, parent?.clientHeight ?? 0);
+    if (!size) return false;
+    renderer.setPixelRatio(drawingPixelRatio(size.width, size.height, window.devicePixelRatio || 1));
+    renderer.setSize(size.width, size.height, false);
+    camera.aspect = size.width / size.height;
     camera.updateProjectionMatrix();
+    return true;
   };
   const scaleLabels = () => {
     const scale = presenting ? 1.35 : 0.9;
@@ -175,9 +188,16 @@ export async function mountTopologyScene(
     dragging = false;
     panning = false;
   };
-  const onWheel = (event: WheelEvent) => {
-    event.preventDefault();
-    distance = Math.max(1.2, Math.min(80, distance * (event.deltaY > 0 ? 1.08 : 0.92)));
+  const zoomBy = (factor: number) => {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    distance = Math.max(framed.minDistance, Math.min(framed.maxDistance, distance / factor));
+    pausedUntil = performance.now() + 4000;
+    placeCamera();
+  };
+  const panBy = (x: number, y: number) => {
+    const scale = distance * 0.002;
+    target.x += x * scale;
+    target.y -= y * scale;
     pausedUntil = performance.now() + 4000;
     placeCamera();
   };
@@ -195,12 +215,16 @@ export async function mountTopologyScene(
     const id = hits[0]?.object.userData.id;
     if (id) onPick(id);
   };
+  const onLost = (event: Event) => {
+    event.preventDefault();
+    onError?.("The WebGL context was lost.");
+  };
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
-  canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  canvas.addEventListener("webglcontextlost", onLost);
 
   let frame = 0;
   const tick = () => {
@@ -221,6 +245,8 @@ export async function mountTopologyScene(
   return {
     resize,
     fit,
+    zoomBy,
+    panBy,
     setAutoRotate: (on) => {
       auto = on;
     },
@@ -252,8 +278,8 @@ export async function mountTopologyScene(
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("webglcontextlost", onLost);
       renderer.dispose();
     },
   };
