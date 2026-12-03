@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Docs:** The roadmap returns 2.7.0 Octant to features to be determined. The failure what-if simulator (#447) moves back to future ideas.
 
 ## 2.6.5 "Quadrant" - 2026-12-03
 
