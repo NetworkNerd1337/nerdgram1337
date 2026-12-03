@@ -38,7 +38,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
-| 2.6.5 | Quadrant | Mode B who's editing view. Library link map. |
+| 2.6.5 | Quadrant | Mode B who's editing view. 3-D and 2-D topology visualizer for CDP and LLDP diagrams. |
 | 2.7.0 | Octant | Failure what-if simulator, after a research spike. |
 | 2.7.5 | Chronometer | Features to be determined. |
 | 2.8.0 | Latitude | Features to be determined. |
@@ -91,9 +91,9 @@ Released as v2.6.0. The current published release on this line is 2.6.4.
 
 In Mode B, several instances share one library, and a read-only view lists who is editing which diagram from the editor locks that library already stores (#445). On one instance the same list shows that copy's open edits. Each row names the diagram, the instance, when the lock was taken, and whether the lock looks stale. It does not take or break a lock, and it does not add accounts or a presence server.
 
-### Library link map
+### 3-D and 2-D topology visualizer
 
-An overview diagram shows how the diagrams in the library link to each other (#446). Each diagram is a node and each link is an edge. Clicking a node opens that diagram, and a broken link is marked like a missing target in Diagram health. The map can cover the whole library or one folder, is drawn on demand, and is saved only if the person asks.
+A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one. The view opens in its own browser tab and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. It uses the app's own themes and colours. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
 
 ## 2.7.0 Octant
 
