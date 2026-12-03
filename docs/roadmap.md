@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work from 2.7.0 through 3.0.0. 2.6.5 Quadrant is the current release. This is a plan, not a commitment. Scope and order can change.
+Milestones from 2.7.0 through 3.0.0 are not planned yet. 2.6.5 Quadrant is the current release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -13,13 +13,12 @@ Planned work from 2.7.0 through 3.0.0. 2.6.5 Quadrant is the current release. Th
 - [2.5.5 Theodolite](#255-theodolite)
 - [2.6.0 Astrolabe](#260-astrolabe)
 - [2.6.5 Quadrant](#265-quadrant)
-- [2.7.0 Octant](#270-octant)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
 ## Where we are
 
-The current release is 2.6.5, code name Quadrant. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.4 is the previous release. It was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.7.0 Octant.
+The current release is 2.6.5, code name Quadrant. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.4 is the previous release. It was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). Later milestones are not planned yet.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -39,7 +38,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
 | 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
-| 2.7.0 | Octant | Failure what-if simulator, after a research spike. |
+| 2.7.0 | Octant | Features to be determined. |
 | 2.7.5 | Chronometer | Features to be determined. |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
@@ -97,19 +96,17 @@ In Mode B, several instances share one library, and a read-only view lists who i
 
 A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one. The view opens in its own browser tab and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. It uses the app's own themes and colours. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
 
-## 2.7.0 Octant
-
-### Failure what-if simulator
-
-A person marks devices or links as failed and sees the likely impact, with layer 2 and layer 3 awareness (#447). It will cover spanning tree and first-hop redundancy such as VRRP, and potentially OSPF and BGP. The tiers and the scope are set by the research spike in #447. Inputs stay bring-your-own-output: no discovery, no polling, no SSH, and no stored credentials.
-
 ## Later milestones
 
-2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
+2.7.0 Octant, 2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
 
 ## Future ideas (not committed)
 
 These are possibilities after the milestones above, or beside them if a later plan picks one up. They are unscheduled and unpromised. Each one stays local: no discovery, no polling, no stored device credentials, and no login to a device.
+
+### Failure what-if simulator
+
+A person could mark devices or links as failed and see the likely impact, with layer 2 and layer 3 awareness (#447). It might cover spanning tree and first-hop redundancy such as VRRP, and potentially OSPF and BGP. The tiers and the scope would be set by a research spike. It is unscheduled. Inputs stay bring-your-own-output: no discovery, no polling, no SSH, and no stored credentials.
 
 ### Network snapshot diff for change windows
 
@@ -138,5 +135,5 @@ A separate phone or tablet app reads a GitHub repository of Mermaid diagrams and
 ### Considered and left out
 
 - Cloud storage connectors are not added.
-- Failure simulation is planned for 2.7.0 Octant, and the spike in #447 sets its scope. Live traffic generation, packet-level emulation, and convergence timing stay out unless that spike recommends otherwise.
+- Failure simulation is an unscheduled idea (#447). Live traffic generation, packet-level emulation, and convergence timing stay out.
 - A general-purpose policy or query language is not added. Design rules, if they are built, stay a small closed set.
