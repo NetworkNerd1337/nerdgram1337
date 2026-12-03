@@ -32,6 +32,7 @@
   --topo-switch: var(--ok);
   --topo-wlan: var(--peach);
   --topo-phone: var(--danger);
+  --topo-firewall: var(--checks-warn);
   --topo-station: var(--ink-soft);
   --topo-other: var(--line);
   --topo-source: var(--accent);
@@ -87,6 +88,7 @@ html[data-theme="dark"] {
   --topo-switch: var(--ok);
   --topo-wlan: var(--peach);
   --topo-phone: var(--danger);
+  --topo-firewall: var(--checks-warn);
   --topo-station: var(--ink-soft);
   --topo-other: var(--line);
   --topo-source: var(--accent);
@@ -6689,8 +6691,10 @@ g.edgeLabel.is-traced {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  background: var(--bg);
   overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--accent-soft) 80%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--bg-elevated), var(--bg));
 }
 .topology-diagram-scroll {
   position: absolute;
@@ -6801,6 +6805,9 @@ g.edgeLabel.is-traced {
   padding: 0;
 }
 .topology-neighbors button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   width: 100%;
   text-align: left;
   border: 0;
@@ -6808,14 +6815,38 @@ g.edgeLabel.is-traced {
   background: transparent;
   color: var(--ink);
   font: inherit;
-  padding: 0.35rem 0.5rem;
+  padding: 0.35rem 0.45rem;
   cursor: pointer;
+}
+.topology-neighbor-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.topology-neighbor-name,
+.topology-neighbor-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topology-neighbor-meta,
+.topology-neighbor-count {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+.topology-neighbor-count {
+  flex: 0 0 auto;
 }
 .topology-neighbors button:hover {
   background: var(--bg-muted);
 }
 .topology-neighbors button[aria-pressed="true"] {
   background: var(--accent-soft);
+  color: var(--accent);
+}
+.topology-neighbors button[aria-pressed="true"] .topology-neighbor-meta,
+.topology-neighbors button[aria-pressed="true"] .topology-neighbor-count {
   color: var(--accent);
 }
 .topology-node {
@@ -6828,8 +6859,23 @@ g.edgeLabel.is-traced {
   stroke-width: 0.08;
 }
 .topology-link {
+  fill: none;
   stroke: var(--line);
   stroke-width: 0.05;
+  stroke-linecap: round;
+}
+.topology-link.is-dim,
+.topology-flat .is-dim {
+  opacity: 0.28;
+}
+.topology-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.topology-label-card rect {
+  fill: var(--bg-elevated);
+  stroke: var(--line);
+  stroke-width: 0.02;
 }
 .topology-link.is-pulse {
   stroke: var(--accent);

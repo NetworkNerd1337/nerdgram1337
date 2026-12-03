@@ -771,7 +771,17 @@ A diagram generated from CDP or LLDP can open a **3-D view** or a **2-D view**. 
 
 The picture is saved as `<name>.topology.json` next to the diagram, and the path is stored in the file header. **Refresh from data**, a later save of the data file, and opening the tab when the data has changed rebuild that file. A refresh you do not apply changes nothing. A diagram you never opt in for stays as it was. If a rebuild fails, the previous picture stays and the tab says why. **Remove 3-D/2-D view** deletes only that file.
 
-Both views list neighbors, a legend, stats, and the device you select, including the management address, software version, and MTU when the paste had them. Parallel links stay separate. The diagram and the details panel fill the window, and each one scrolls on its own. The page itself does not scroll. A plain wheel scroll moves the 2-D diagram and pans the 3-D diagram. Shift and the wheel moves sideways. Hold Ctrl or Cmd and scroll, or pinch, to zoom. **Zoom in**, **Zoom out**, and **Reset view** do the same, and `+` and `-` zoom when focus is not in a text field. A short hint on the picture says so.
+Both views use the same starburst. Devices are small chassis shapes coloured by role: router, switch, firewall, access point, phone, server, or other. The colours come from the app theme. A legend sits on the picture. Links are gentle curves, and parallel links between the same pair fan apart. **Link pulses** sends a dot along each curve. Labels are cards sized to the whole name, so a long hostname is not cut off at either end. **Short names** shows only the first label of the name. The full name stays on the button and in the details. Neighboring cards step up when they would overlap.
+
+![A synthetic lab in 3-D: role-coloured chassis, curved links, and hostnames that fit on their cards.](images/topology-3d.png)
+
+![The same synthetic lab in 2-D, with the same roles, curves, and label cards.](images/topology-2d.png)
+
+The side list shows a role colour, the platform, the management address, and how many links that device has. Choosing a row or a device highlights that device and its links and quiets the rest. The detail card names the platform, the role, the address, the software, and each interface.
+
+**Top view** looks down on the starburst. **Reset view** returns to the first angle. **Auto-rotate** turns the 3-D picture until you drag it. Drag orbits, scroll moves, and Ctrl or Cmd with the wheel, or a pinch, zooms. `T` is Top view when focus is not in a text field. The 3-D scene has a soft floor, a pad under each device, and light from the theme. There is no separate colour picked for one theme only.
+
+Both views list neighbors, stats, and the device you select, including the management address, software version, and MTU when the paste had them. The diagram and the details panel fill the window, and each one scrolls on its own. The page itself does not scroll. A plain wheel scroll moves the 2-D diagram and pans the 3-D diagram. Shift and the wheel moves sideways. Hold Ctrl or Cmd and scroll, or pinch, to zoom. **Zoom in**, **Zoom out**, and **Reset view** do the same, and `+` and `-` zoom when focus is not in a text field. A short hint on the picture says so.
 
 The line between the diagram and the details panel drags, the same way the sidebar does. The right arrow widens the diagram and the left arrow narrows it. Home, Enter, or a double-click restores the default width. This browser remembers the width. Neither pane can be dragged away. Dragging the line does not pan, zoom, or change the selection. The picture keeps its zoom and selection while the line moves, and the canvas is drawn again at the new size.
 

@@ -10,6 +10,8 @@ declare module "three" {
   }
   export class Object3D {
     position: Vector3;
+    rotation: { x: number; y: number; z: number };
+    scale: Vector3;
     visible: boolean;
     userData: { id?: string };
     add(object: Object3D): void;
@@ -54,8 +56,26 @@ declare module "three" {
     dispose(): void;
   }
   export class MeshBasicMaterial extends Material {
-    constructor(options?: { color?: string | number | Color });
+    constructor(options?: { color?: string | number | Color; transparent?: boolean; opacity?: number; depthWrite?: boolean });
     color: Color;
+    opacity: number;
+    transparent: boolean;
+  }
+  export class MeshStandardMaterial extends Material {
+    constructor(options?: {
+      color?: string | number | Color;
+      roughness?: number;
+      metalness?: number;
+      emissive?: string | number | Color;
+      emissiveIntensity?: number;
+      transparent?: boolean;
+      opacity?: number;
+    });
+    color: Color;
+    emissive: Color;
+    emissiveIntensity: number;
+    opacity: number;
+    transparent: boolean;
   }
   export class LineBasicMaterial extends Material {
     constructor(options?: { color?: string | number | Color; transparent?: boolean });
@@ -66,17 +86,38 @@ declare module "three" {
   export class SpriteMaterial extends Material {
     constructor(options?: { map?: CanvasTexture; transparent?: boolean; depthTest?: boolean });
   }
-  export class SphereGeometry {
+  export class BoxGeometry extends BufferGeometry {
+    constructor(width?: number, height?: number, depth?: number);
+  }
+  export class SphereGeometry extends BufferGeometry {
     constructor(radius?: number, widthSegments?: number, heightSegments?: number);
-    dispose(): void;
+  }
+  export class CylinderGeometry extends BufferGeometry {
+    constructor(radiusTop?: number, radiusBottom?: number, height?: number, radialSegments?: number);
+  }
+  export class CircleGeometry extends BufferGeometry {
+    constructor(radius?: number, segments?: number);
+  }
+  export class RingGeometry extends BufferGeometry {
+    constructor(innerRadius?: number, outerRadius?: number, thetaSegments?: number);
+  }
+  export class AmbientLight extends Object3D {
+    constructor(color?: string | number | Color, intensity?: number);
+  }
+  export class DirectionalLight extends Object3D {
+    constructor(color?: string | number | Color, intensity?: number);
   }
   export class Mesh extends Object3D {
-    constructor(geometry?: BufferGeometry | SphereGeometry, material?: Material);
+    constructor(geometry?: BufferGeometry, material?: Material);
     material: Material;
     userData: { id?: string };
   }
   export class LineSegments extends Object3D {
     constructor(geometry?: BufferGeometry, material?: Material);
+  }
+  export class Line extends Object3D {
+    constructor(geometry?: BufferGeometry, material?: Material);
+    material: Material;
   }
   export class Sprite extends Object3D {
     constructor(material?: SpriteMaterial);

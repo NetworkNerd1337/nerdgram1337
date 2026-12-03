@@ -192,6 +192,9 @@ describe("topology layout", () => {
         setShowLabels: () => undefined,
         setShowPorts: () => undefined,
         setPulses: () => undefined,
+        setShortNames: () => undefined,
+        setSelection: () => undefined,
+        setTopView: () => undefined,
         setColors: () => undefined,
         dispose: () => undefined,
       };
@@ -319,7 +322,7 @@ describe("topology layout", () => {
     const view = page();
     clean.push(() => view.root.unmount());
     await flush();
-    const neighbor = [...view.host.querySelectorAll("button")].find((button) => button.textContent === "n0001");
+    const neighbor = [...view.host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "n0001");
     act(() => neighbor?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(view.host.textContent).toContain("10.1.1.1");
     const separator = view.host.querySelector('[role="separator"]') as HTMLElement;
