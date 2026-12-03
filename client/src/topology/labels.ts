@@ -3,6 +3,8 @@
 export const LABEL_FONT = "600 22px sans-serif";
 /** 2-D label size in the diagram's own units. Cards are measured against this size. */
 export const FLAT_LABEL_FONT = 0.28;
+/** Padding, in CSS pixels, that a 2-D card keeps on each side after the viewBox scale. */
+export const FLAT_LABEL_SCREEN_PAD = 4;
 export const SHORT_NAMES_KEY = "nerdgram.topologyShortNames";
 /** With no saved choice, long lists use the first label so the cards can sit apart. */
 export const SHORT_NAMES_AUTO_AT = 24;
@@ -187,6 +189,81 @@ export function flatLabelCard(
     width: textWidth * 1.12 + padX * 2,
     height: svgFontSize * 1.12 + padY * 2,
   };
+}
+
+/**
+ * Diagram-unit width that still clears the text after the viewBox is fitted to the pane.
+ * `textScreenPx` is the text's width in CSS pixels when it is already known (the real glyphs).
+ * Otherwise the card's measured text is scaled the same way as the picture.
+ */
+export function flatLabelWidthAfterScale(
+  card: { textWidth: number; width: number },
+  viewBoxWidth: number,
+  paneWidthPx: number,
+  textScreenPx?: number,
+  padPx = FLAT_LABEL_SCREEN_PAD,
+): number {
+  const base = Math.max(card.width, card.textWidth);
+  if (!(viewBoxWidth > 0) || !(paneWidthPx > 0) || !(padPx >= 0)) return base;
+  const scale = paneWidthPx / viewBoxWidth;
+  if (!(scale > 0)) return base;
+  const textPx = textScreenPx ?? card.textWidth * scale;
+  const needed = (Math.max(0, textPx) + padPx * 2) / scale;
+  return Math.max(base, needed);
+}
+
+/**
+ * Widen placed cards until each one keeps `FLAT_LABEL_SCREEN_PAD` of screen padding
+ * at the pane size. Hidden cards stay at their measured width. `overrunPx` is extra
+ * CSS pixels the real glyphs used beyond the measured text.
+ */
+export function widenFlatLabels(
+  cards: ReadonlyMap<string, { textWidth: number; width: number; height: number }>,
+  placed: ReadonlyMap<string, { x: number; z: number; visible: boolean }>,
+  viewRadius: number,
+  paneWidthPx: number,
+  overrunPx: ReadonlyMap<string, number> = new Map(),
+  forceVisible: ReadonlySet<string> = new Set(),
+): { half: number; widths: Map<string, number> } {
+  const widths = new Map<string, number>();
+  for (const [id, card] of cards) widths.set(id, card.width);
+  const shown = (id: string, spot: { visible: boolean }) => spot.visible || forceVisible.has(id);
+  const growHalf = () => {
+    let next = Math.max(viewRadius * 1.2, 1);
+    for (const [id, spot] of placed) {
+      if (!shown(id, spot)) continue;
+      const card = cards.get(id);
+      const width = widths.get(id) ?? card?.width ?? 0;
+      next = Math.max(next, Math.abs(spot.x) + width / 2, Math.abs(spot.z) + (card?.height ?? 0) / 2);
+    }
+    return next;
+  };
+  let half = growHalf();
+  if (!(paneWidthPx > 0)) return { half, widths };
+  for (let pass = 0; pass < 8; pass += 1) {
+    const used = growHalf();
+    half = used;
+    let grew = false;
+    const scale = paneWidthPx / (half * 2);
+    for (const [id, card] of cards) {
+      const spot = placed.get(id);
+      if (!spot || !shown(id, spot)) continue;
+      const textPx = card.textWidth * scale + Math.max(0, overrunPx.get(id) ?? 0);
+      const next = flatLabelWidthAfterScale(card, half * 2, paneWidthPx, textPx);
+      const prev = widths.get(id) ?? card.width;
+      if (next > prev + 1e-4) {
+        widths.set(id, next);
+        grew = true;
+      }
+    }
+    const settled = growHalf();
+    if (!grew && Math.abs(settled - used) <= Math.max(used * 0.001, 1e-3)) {
+      half = settled;
+      break;
+    }
+    half = settled;
+  }
+  return { half, widths };
 }
 
 /** Saved "short" or "full" wins. With nothing saved, long lists use the short name. */

@@ -14,6 +14,7 @@ import {
   flatLabelCard,
   labelText,
   placeLabels,
+  widenFlatLabels,
   readShortNamesRaw,
   shortNamesFromStorage,
   writeShortNames,
@@ -618,6 +619,9 @@ function FlatView({
   const drag = useRef<{ id: string; x: number; y: number } | null>(null);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
   const [hovered, setHovered] = useState("");
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [panePx, setPanePx] = useState(0);
+  const [glyphOverrun, setGlyphOverrun] = useState<Record<string, number>>({});
   const [seenFit, setSeenFit] = useState(fitToken);
   if (seenFit !== fitToken) {
     setSeenFit(fitToken);
@@ -629,35 +633,86 @@ function FlatView({
     const extra = moved[id];
     return { x: (extra?.x ?? base.x) - bounds.cx, y: (extra?.y ?? base.z) - bounds.cz };
   };
-  const labelCards = new Map(
+  const shownCards = new Map(
     devices.map((device) => {
-      const shown = labelText(device.name, shortNames);
-      return [device.id, flatLabelCard(shown, measureFlatText)] as const;
+      const revealed = device.id === selected || device.id === hovered;
+      const shown = labelText(device.name, shortNames && !revealed);
+      return [device.id, { ...flatLabelCard(shown, measureFlatText), shown }] as const;
     }),
   );
-  const labelPlaces = placeLabels(
+  const overrunPx = new Map(
+    [...shownCards].map(([id, card]) => [id, glyphOverrun[`${id}\n${card.shown}`] ?? 0] as const),
+  );
+  const forceVisible = new Set<string>();
+  if (selected) forceVisible.add(selected);
+  if (hovered) forceVisible.add(hovered);
+  const anchorsFor = (widths: ReadonlyMap<string, number> | null) =>
     devices.map((device) => {
       const at = point(device.id);
-      const card = labelCards.get(device.id);
+      const card = shownCards.get(device.id);
+      const width = widths?.get(device.id) ?? card?.width ?? 0.4;
       return {
         id: device.id,
         x: at.x,
         z: at.y,
-        halfWidth: (card?.width ?? 0.4) / 2,
+        halfWidth: width / 2,
         halfHeight: (card?.height ?? 0.3) / 2,
         priority: device.id === selected ? 4 : device.source ? 2 : 1,
       };
-    }),
-    centroid(devices, point),
-  );
-  let half = Math.max(bounds.radius * 1.2, 1);
-  for (const [id, spot] of labelPlaces) {
-    if (!spot.visible && id !== selected) continue;
-    const card = labelCards.get(id);
-    half = Math.max(half, Math.abs(spot.x) + (card?.width ?? 0) / 2, Math.abs(spot.z) + (card?.height ?? 0) / 2);
+    });
+  const center = centroid(devices, point);
+  let labelPlaces = placeLabels(anchorsFor(null), center);
+  let fitted = widenFlatLabels(shownCards, labelPlaces, bounds.radius, panePx, overrunPx, forceVisible);
+  for (let pass = 0; pass < 3 && panePx > 0; pass += 1) {
+    const nextPlaces = placeLabels(anchorsFor(fitted.widths), center);
+    const next = widenFlatLabels(shownCards, nextPlaces, bounds.radius, panePx, overrunPx, forceVisible);
+    labelPlaces = nextPlaces;
+    const changed = [...next.widths].some(([id, width]) => Math.abs(width - (fitted.widths.get(id) ?? 0)) > 1e-3);
+    fitted = next;
+    if (!changed) break;
   }
+  const half = fitted.half;
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => {
+      const box = svg.getBoundingClientRect();
+      const drawn = Math.min(box.width, box.height);
+      setPanePx((current) => (Math.abs(current - drawn) < 0.5 ? current : drawn));
+      if (!(drawn > 0) || half <= 0) return;
+      const scale = drawn / (half * 2);
+      if (!(scale > 0)) return;
+      const updates: Record<string, number> = {};
+      for (const node of svg.querySelectorAll<SVGGElement>(".topology-label-card")) {
+        const id = node.dataset.id ?? "";
+        const shown = node.dataset.shown ?? "";
+        const textWidth = Number(node.dataset.textWidth);
+        const text = node.querySelector("text")?.getBoundingClientRect();
+        if (!id || !text || !(textWidth > 0)) continue;
+        const overrun = Math.max(0, text.width - textWidth * scale);
+        const key = `${id}\n${shown}`;
+        updates[key] = overrun;
+      }
+      setGlyphOverrun((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const [key, overrun] of Object.entries(updates)) {
+          if (overrun > (current[key] ?? 0) + 0.4) {
+            next[key] = overrun;
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [half]);
   return (
     <svg
+      ref={svgRef}
       className="topology-flat"
       viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
       role="img"
@@ -705,9 +760,10 @@ function FlatView({
           const at = point(device.id);
           const role = roleOf(device);
           const revealed = device.id === selected || device.id === hovered;
-          const shown = labelText(device.name, shortNames && !revealed);
-          const resting = labelCards.get(device.id);
-          const card = revealed ? flatLabelCard(shown, measureFlatText) : resting ?? flatLabelCard(shown, measureFlatText);
+          const stored = shownCards.get(device.id);
+          const shown = stored?.shown ?? device.name;
+          const card = stored ?? flatLabelCard(shown, measureFlatText);
+          const width = fitted.widths.get(device.id) ?? card.width;
           const dim = Boolean(selected) && device.id !== selected;
           const place = labelPlaces.get(device.id);
           const showLabel = labels && (place?.visible || revealed);
@@ -741,8 +797,14 @@ function FlatView({
                 }}
               />
               {showLabel ? (
-                <g className="topology-label-card" transform={`translate(${(place?.x ?? at.x) - at.x} ${(place?.z ?? at.y) - at.y})`}>
-                  <rect x={-card.width / 2} y={-card.height} width={card.width} height={card.height} rx={card.height * 0.25} />
+                <g
+                  className="topology-label-card"
+                  data-id={device.id}
+                  data-shown={shown}
+                  data-text-width={card.textWidth}
+                  transform={`translate(${(place?.x ?? at.x) - at.x} ${(place?.z ?? at.y) - at.y})`}
+                >
+                  <rect x={-width / 2} y={-card.height} width={width} height={card.height} rx={card.height * 0.25} />
                   <text className="topology-label" y={-card.height / 2} fontSize={FLAT_LABEL_FONT} textAnchor="middle">
                     {shown}
                   </text>

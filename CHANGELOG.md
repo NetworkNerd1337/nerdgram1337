@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** A 2-D topology label stays wider than its name after the picture is fitted to the pane, for a small diagram and for a large one, with short or full names (#474).
 
 ## 2.6.6 "Quadrant" - 2026-12-03
 
