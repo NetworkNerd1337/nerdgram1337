@@ -5,7 +5,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
 import { displayName } from "../lib/paths";
-import { boundsOf, layoutTopology } from "../topology/layout";
+import { boundsOf, layoutTopology, parallelShift } from "../topology/layout";
 import type { SceneHandle } from "../topology/scene";
 
 type Device = {
@@ -106,9 +106,10 @@ export function TopologyPage() {
     sceneRef.current?.setColors(
       background,
       line,
-      devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source })),
+      themeColor("--ink"),
+      devices.map((device) => ({ id: device.id, name: labels ? device.name : "", color: nodeColor(device), source: device.source })),
     );
-  }, [devices]);
+  }, [devices, labels]);
 
   useEffect(() => {
     if (view !== "3d" || !webgl || devices.length === 0) return;
@@ -120,8 +121,14 @@ export function TopologyPage() {
       try {
         const handle = await mountTopologyScene(
           canvasRef.current,
-          devices.map((device) => ({ id: device.id, name: labels ? device.name : "", color: nodeColor(device), source: device.source })),
-          links.map((link) => ({ localDevice: link.localDevice, remoteDevice: link.remoteDevice, offset: 0 })),
+          devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source })),
+          links.map((link) => ({
+            localDevice: link.localDevice,
+            remoteDevice: link.remoteDevice,
+            localPort: link.localPort,
+            remotePort: link.remotePort,
+            offset: 0,
+          })),
           setSelected,
         );
         if (dead) {
@@ -130,6 +137,9 @@ export function TopologyPage() {
         }
         sceneRef.current = handle;
         paint();
+        handle.setShowLabels(labels);
+        handle.setShowPorts(ports);
+        handle.setPulses(pulses);
         handle.fit();
       } catch {
         if (!dead) {
@@ -143,12 +153,15 @@ export function TopologyPage() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [view, webgl, devices, links, labels, paint]);
+  }, [view, webgl, devices, links, paint]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(rotate);
     sceneRef.current?.setPresentation(presenting);
-  }, [rotate, presenting]);
+    sceneRef.current?.setShowLabels(labels);
+    sceneRef.current?.setShowPorts(ports);
+    sceneRef.current?.setPulses(pulses);
+  }, [rotate, presenting, labels, ports, pulses]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -229,6 +242,11 @@ export function TopologyPage() {
           </button>
         </div>
       </header>
+      {presenting ? (
+        <button type="button" className="btn btn-primary topology-exit" onClick={() => setPresenting(false)}>
+          Exit presentation
+        </button>
+      ) : null}
       {error ? <p className="error-banner">{error}</p> : null}
       {warning ? <p className="editor-banner" role="status">{warning}</p> : null}
       {webglNote ? <p className="editor-banner" role="status">{webglNote}</p> : null}
@@ -284,7 +302,7 @@ export function TopologyPage() {
               ))}
             </ul>
           </section>
-          {selectedDevice ? (
+          {selectedDevice && !presenting ? (
             <section aria-label="Device detail">
               <h2>{selectedDevice.name}</h2>
               <p>{selectedDevice.platform || "Platform not recorded"}</p>
@@ -303,8 +321,40 @@ export function TopologyPage() {
           ) : null}
         </aside>
       </div>
+      {presenting && selectedDevice ? (
+        <aside className="topology-overlay" aria-label="Device detail">
+          <h2>{selectedDevice.name}</h2>
+          <p>{selectedDevice.platform || "Platform not recorded"}</p>
+          <p>{selectedDevice.managementIp || "No management address"}</p>
+          <ul>
+            {selectedLinks.map((link) => (
+              <li key={link.id}>
+                {nameOf(link.localDevice)} {link.localPort} to {nameOf(link.remoteDevice)} {link.remotePort}
+                {link.mtu ? `, MTU ${link.mtu}` : ""}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
     </div>
   );
+}
+
+function offsetLinks(links: LinkEdge[]): (LinkEdge & { index: number; count: number })[] {
+  const groups = new Map<string, LinkEdge[]>();
+  for (const link of links) {
+    const key = [link.localDevice, link.remoteDevice].sort().join("|");
+    const list = groups.get(key) ?? [];
+    list.push(link);
+    groups.set(key, list);
+  }
+  const drawn: (LinkEdge & { index: number; count: number })[] = [];
+  for (const list of groups.values()) {
+    list.forEach((link, index) => {
+      drawn.push({ ...link, index, count: list.length });
+    });
+  }
+  return drawn;
 }
 
 function FlatView({
@@ -380,16 +430,17 @@ function FlatView({
       }}
     >
       <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-        {links.map((link) => {
+        {offsetLinks(links).map((link) => {
           const a = point(link.localDevice);
           const b = point(link.remoteDevice);
+          const shift = parallelShift(a, b, link.index, link.count);
           return (
             <line
               key={link.id}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
+              x1={a.x + shift.x}
+              y1={a.y + shift.y}
+              x2={b.x + shift.x}
+              y2={b.y + shift.y}
               className={pulses ? "topology-link is-pulse" : "topology-link"}
             />
           );

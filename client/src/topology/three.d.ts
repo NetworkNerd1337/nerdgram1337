@@ -10,6 +10,8 @@ declare module "three" {
   }
   export class Object3D {
     position: Vector3;
+    visible: boolean;
+    userData: { id?: string };
     add(object: Object3D): void;
     lookAt(target: Vector3): void;
   }
@@ -56,8 +58,10 @@ declare module "three" {
     color: Color;
   }
   export class LineBasicMaterial extends Material {
-    constructor(options?: { color?: string | number | Color });
+    constructor(options?: { color?: string | number | Color; transparent?: boolean });
     color: Color;
+    transparent: boolean;
+    opacity: number;
   }
   export class SpriteMaterial extends Material {
     constructor(options?: { map?: CanvasTexture; transparent?: boolean; depthTest?: boolean });
@@ -86,4 +90,14 @@ declare module "three" {
   }
   export class Group extends Object3D {}
   export const SRGBColorSpace: string;
+  export class Vector2 {
+    constructor(x?: number, y?: number);
+    x: number;
+    y: number;
+  }
+  export class Raycaster {
+    constructor();
+    setFromCamera(coords: Vector2, camera: Camera): void;
+    intersectObjects(objects: Object3D[], recursive?: boolean): { object: Object3D }[];
+  }
 }

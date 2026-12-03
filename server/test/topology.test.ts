@@ -2,9 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readTopologyPath } from "../src/diagramData.js";
-import { renameItem, writeFile } from "../src/fsStore.js";
+import { writeDataFile } from "../src/diagramDataFiles.js";
+import { deleteItem, duplicateItem, renameItem, writeFile } from "../src/fsStore.js";
 import { parseLldpNeighbors } from "../src/neighbors/lldp.js";
 import { resolveSafePath } from "../src/paths.js";
+import { acceptedTopologyPath } from "../src/diagramCompanions.js";
 import {
   buildTopology,
   createTopology,
@@ -125,5 +127,73 @@ MTU: 1500
     await expect(fs.access(resolveSafePath("Sites/Core.topology.json"))).resolves.toBeUndefined();
     const built = await buildTopology(next);
     expect(built.model.devices.some((device) => device.source)).toBe(true);
+  });
+
+  it("ignores a topology path that is not this diagram's sidecar", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    await fs.mkdir(path.join(temp.dir, "Net"));
+    await fs.writeFile(path.join(temp.dir, "Net", "Plain.mmd"), "flowchart LR\n  A-->B\n");
+    await fs.writeFile(path.join(temp.dir, "Net", "Edge.lldp"), "show lldp neighbors detail\n");
+    await fs.writeFile(path.join(temp.dir, "Campus.cdp"), CDP);
+    const hostile = DIAGRAM.replace("nerdgram:\n", "nerdgram:\n  topology: Net/Plain.mmd\n");
+    await writeFile("Campus.mmd", hostile);
+    const before = await fs.readFile(path.join(temp.dir, "Net", "Plain.mmd"), "utf8");
+    expect(acceptedTopologyPath("Campus.mmd", hostile)).toBe("");
+    await rebuildTopologyIfPresent("Campus.mmd", hostile);
+    expect(await fs.readFile(path.join(temp.dir, "Net", "Plain.mmd"), "utf8")).toBe(before);
+    const cleared = await removeTopology(hostile.replace("topology: Net/Plain.mmd", "topology: Net/Edge.lldp"), "Campus.mmd");
+    expect(readTopologyPath(cleared)).toBe("");
+    expect(await fs.readFile(path.join(temp.dir, "Net", "Edge.lldp"), "utf8")).toContain("show lldp");
+  });
+
+  it("drops the topology key when duplicating without data and copies its own sidecar with data", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    await fs.writeFile(path.join(temp.dir, "Campus.cdp"), CDP);
+    await writeFile("Campus.mmd", DIAGRAM);
+    const created = await createTopology("Campus.mmd", DIAGRAM, "3d");
+    await writeFile("Campus.mmd", created.content, { force: true });
+
+    const shared = await duplicateItem("Campus.mmd", { copyData: false, to: "Shared.mmd" });
+    const sharedText = await fs.readFile(resolveSafePath(shared.path), "utf8");
+    expect(readTopologyPath(sharedText)).toBe("");
+    const removed = await removeTopology(sharedText, shared.path);
+    expect(removed).toBe(sharedText);
+    await expect(fs.access(resolveSafePath("Campus.topology.json"))).resolves.toBeUndefined();
+
+    const copied = await duplicateItem("Campus.mmd", { copyData: true, to: "Copy.mmd" });
+    const copyText = await fs.readFile(resolveSafePath(copied.path), "utf8");
+    expect(readTopologyPath(copyText)).toBe("Copy.topology.json");
+    await expect(fs.access(resolveSafePath("Copy.topology.json"))).resolves.toBeUndefined();
+    await removeTopology(copyText, copied.path);
+    await expect(fs.access(resolveSafePath("Campus.topology.json"))).resolves.toBeUndefined();
+  });
+
+  it("keeps the sidecar when data is kept, trashes it with the data file, and rebuilds after a data write", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    await fs.writeFile(path.join(temp.dir, "Campus.cdp"), CDP);
+    await writeFile("Campus.mmd", DIAGRAM);
+    const created = await createTopology("Campus.mmd", DIAGRAM, "3d");
+    await writeFile("Campus.mmd", created.content, { force: true });
+    const before = JSON.parse(await fs.readFile(resolveSafePath("Campus.topology.json"), "utf8")) as { sourceHash: string };
+
+    await writeDataFile("Campus.cdp", CDP.replace("Gi1/0/2", "Gi1/0/8"));
+    const rebuilt = JSON.parse(await fs.readFile(resolveSafePath("Campus.topology.json"), "utf8")) as { sourceHash: string };
+    expect(rebuilt.sourceHash).not.toBe(before.sourceHash);
+
+    await deleteItem("Campus.mmd", { deleteData: false, confirmLinks: true });
+    await expect(fs.access(resolveSafePath("Campus.topology.json"))).resolves.toBeUndefined();
+    await expect(fs.access(resolveSafePath("Campus.cdp"))).resolves.toBeUndefined();
+    await expect(fs.access(resolveSafePath("Campus.mmd"))).rejects.toThrow();
+
+    await writeFile("Other.mmd", DIAGRAM.replace("file: Campus.cdp", "file: Other.cdp"));
+    await fs.writeFile(path.join(temp.dir, "Other.cdp"), CDP);
+    const other = await createTopology("Other.mmd", DIAGRAM.replace("file: Campus.cdp", "file: Other.cdp"), "2d");
+    await writeFile("Other.mmd", other.content, { force: true });
+    await deleteItem("Other.mmd", { deleteData: true, confirmLinks: true });
+    await expect(fs.access(resolveSafePath("Other.topology.json"))).rejects.toThrow();
+    await expect(fs.access(resolveSafePath("Other.cdp"))).rejects.toThrow();
   });
 });

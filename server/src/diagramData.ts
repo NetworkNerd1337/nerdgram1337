@@ -758,7 +758,7 @@ export function replaceTopologyPath(source: string, topologyPath: string | null)
   const loaded = loadYaml(source);
   if ("error" in loaded) return source;
   if (topologyPath) {
-    if (!isSafeDataPath(topologyPath)) return source;
+    if (!isSafeDataPath(topologyPath) || !topologyPath.toLowerCase().endsWith(".topology.json")) return source;
     loaded.doc.setIn(["nerdgram", "topology"], topologyPath);
   } else if (isMap(loaded.doc.get("nerdgram"))) {
     loaded.doc.deleteIn(["nerdgram", "topology"]);

@@ -6651,6 +6651,7 @@ g.edgeLabel.is-traced {
   text-align: left;
 }
 .topology-page {
+  position: relative;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -6766,6 +6767,24 @@ g.edgeLabel.is-traced {
 .topology-page.is-presenting .editor-banner,
 .topology-page.is-presenting .error-banner {
   display: none;
+}
+.topology-page.is-presenting .topology-exit {
+  display: inline-flex;
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+}
+.topology-overlay {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  max-width: 22rem;
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
 }
 .topology-page.is-presenting .topology-body {
   display: block;

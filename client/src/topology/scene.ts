@@ -1,16 +1,30 @@
 import { boundsOf, layoutTopology } from "./layout";
 
 export type SceneNode = { id: string; name: string; color: string; source: boolean };
-export type SceneLink = { localDevice: string; remoteDevice: string; offset: number };
+export type SceneLink = {
+  localDevice: string;
+  remoteDevice: string;
+  localPort: string;
+  remotePort: string;
+  offset: number;
+};
 
 export type SceneHandle = {
   resize: () => void;
   fit: () => void;
   setAutoRotate: (on: boolean) => void;
   setPresentation: (on: boolean) => void;
-  setColors: (background: string, line: string, nodes: SceneNode[]) => void;
+  setShowLabels: (on: boolean) => void;
+  setShowPorts: (on: boolean) => void;
+  setPulses: (on: boolean) => void;
+  setColors: (background: string, line: string, ink: string, nodes: SceneNode[]) => void;
   dispose: () => void;
 };
+
+/** A click that ends a drag should not select a node. */
+export function pointerDragged(down: { x: number; y: number }, up: { x: number; y: number }, threshold = 4): boolean {
+  return Math.hypot(up.x - down.x, up.y - down.y) > threshold;
+}
 
 export async function mountTopologyScene(
   canvas: HTMLCanvasElement,
@@ -27,7 +41,17 @@ export async function mountTopologyScene(
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
   const positions = layoutTopology(nodes, links);
   const bounds = boundsOf(positions.values());
-  const meshes = new Map<string, { mesh: InstanceType<typeof THREE.Mesh>; sprite: InstanceType<typeof THREE.Sprite> }>();
+  const meshes = new Map<
+    string,
+    {
+      mesh: InstanceType<typeof THREE.Mesh>;
+      sprite: InstanceType<typeof THREE.Sprite>;
+      label: HTMLCanvasElement;
+      texture: InstanceType<typeof THREE.CanvasTexture>;
+      name: string;
+    }
+  >();
+  const portSprites: InstanceType<typeof THREE.Sprite>[] = [];
   const geometry = new THREE.SphereGeometry(0.18, 18, 14);
   const sourceGeometry = new THREE.SphereGeometry(0.24, 20, 16);
   for (const node of nodes) {
@@ -36,12 +60,13 @@ export async function mountTopologyScene(
     const mesh = new THREE.Mesh(node.source ? sourceGeometry : geometry, material);
     mesh.position.set(point.x, point.y, point.z);
     mesh.userData = { id: node.id };
-    const sprite = labelSprite(THREE, node.name, node.color);
+    const labeled = labelSprite(THREE, node.name, node.color);
+    const sprite = labeled.sprite;
     sprite.position.set(point.x, point.y + 0.38, point.z);
     sprite.userData = { id: node.id };
     scene.add(mesh);
     scene.add(sprite);
-    meshes.set(node.id, { mesh, sprite });
+    meshes.set(node.id, { mesh, sprite, label: labeled.canvas, texture: labeled.texture, name: node.name });
   }
   const linePositions: number[] = [];
   const grouped = new Map<string, SceneLink[]>();
@@ -58,22 +83,31 @@ export async function mountTopologyScene(
       if (!a || !b) return;
       const shift = (index - (list.length - 1) / 2) * 0.12;
       linePositions.push(a.x, a.y + shift, a.z, b.x, b.y + shift, b.z);
+      const port = labelSprite(THREE, `${link.localPort} – ${link.remotePort}`, "#888888");
+      port.sprite.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + shift, (a.z + b.z) / 2);
+      port.sprite.visible = false;
+      port.sprite.scale.set(1.1, 0.32, 1);
+      scene.add(port.sprite);
+      portSprites.push(port.sprite);
     });
   }
   const lineGeometry = new THREE.BufferGeometry();
   lineGeometry.setAttribute("position", new THREE.Float32BufferAttribute(linePositions, 3));
-  const lineMaterial = new THREE.LineBasicMaterial({ color: "#888888" });
+  const lineMaterial = new THREE.LineBasicMaterial({ color: "#888888", transparent: true });
   scene.add(new THREE.LineSegments(lineGeometry, lineMaterial));
 
   let auto = false;
   let presenting = false;
+  let pulses = false;
   let yaw = 0.6;
   let pitch = 0.35;
   let distance = bounds.radius * 3.2;
   let dragging = false;
   let panning = false;
+  let dragged = false;
   let lastX = 0;
   let lastY = 0;
+  const pointerDown = { x: 0, y: 0 };
   let pausedUntil = 0;
   const target = new THREE.Vector3(bounds.cx, bounds.cy, bounds.cz);
 
@@ -111,18 +145,23 @@ export async function mountTopologyScene(
 
   const onPointerDown = (event: PointerEvent) => {
     dragging = true;
+    dragged = false;
     panning = event.shiftKey || event.button === 2;
     lastX = event.clientX;
     lastY = event.clientY;
+    pointerDown.x = event.clientX;
+    pointerDown.y = event.clientY;
     pausedUntil = performance.now() + 4000;
     canvas.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!dragging) return;
+    if (pointerDragged(pointerDown, { x: event.clientX, y: event.clientY })) dragged = true;
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     lastX = event.clientX;
     lastY = event.clientY;
+    if (!dragged) return;
     if (panning) {
       target.x -= dx * 0.01;
       target.y += dy * 0.01;
@@ -142,23 +181,19 @@ export async function mountTopologyScene(
     pausedUntil = performance.now() + 4000;
     placeCamera();
   };
+  const raycaster = new THREE.Raycaster();
   const onClick = (event: MouseEvent) => {
+    if (dragged) return;
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    let best: { id: string; score: number } | null = null;
-    for (const [id, item] of meshes) {
-      const vector = item.mesh.position.clone();
-      vector.y += 0;
-      const projected = vector.clone();
-      projected.sub(camera.position);
-      const forward = target.clone().sub(camera.position).normalize();
-      const depth = projected.x * forward.x + projected.y * forward.y + projected.z * forward.z;
-      if (depth <= 0) continue;
-      const score = Math.hypot(x, y);
-      if (!best || score < best.score) best = { id, score };
-    }
-    if (best && best.score < 1.4) onPick(best.id);
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const hits = raycaster.intersectObjects(
+      [...meshes.values()].map((item) => item.mesh),
+      false,
+    );
+    const id = hits[0]?.object.userData.id;
+    if (id) onPick(id);
   };
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
@@ -172,6 +207,11 @@ export async function mountTopologyScene(
     if (auto && performance.now() > pausedUntil && !dragging) {
       yaw += 0.003;
       placeCamera();
+    }
+    if (pulses) {
+      lineMaterial.opacity = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 280));
+    } else {
+      lineMaterial.opacity = 1;
     }
     renderer.render(scene, camera);
     frame = requestAnimationFrame(tick);
@@ -188,13 +228,23 @@ export async function mountTopologyScene(
       presenting = on;
       scaleLabels();
     },
-    setColors: (background, line, nextNodes) => {
+    setShowLabels: (on) => {
+      for (const item of meshes.values()) item.sprite.visible = on;
+    },
+    setShowPorts: (on) => {
+      for (const sprite of portSprites) sprite.visible = on;
+    },
+    setPulses: (on) => {
+      pulses = on;
+    },
+    setColors: (background, line, ink, nextNodes) => {
       scene.background = new THREE.Color(background);
       lineMaterial.color = new THREE.Color(line);
       for (const node of nextNodes) {
         const item = meshes.get(node.id);
         const material = item?.mesh.material;
         if (material instanceof THREE.MeshBasicMaterial) material.color = new THREE.Color(node.color);
+        if (item) paintLabel(item.label, item.name, ink, item.texture);
       }
     },
     dispose: () => {
@@ -209,23 +259,32 @@ export async function mountTopologyScene(
   };
 }
 
+function paintLabel(
+  canvas: HTMLCanvasElement,
+  name: string,
+  color: string,
+  texture: { needsUpdate: boolean },
+): void {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = color;
+  context.font = "600 28px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(name.slice(0, 32), 128, 32);
+  texture.needsUpdate = true;
+}
+
 function labelSprite(THREE: typeof import("three"), name: string, color: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 64;
-  const context = canvas.getContext("2d");
-  if (context) {
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = color;
-    context.font = "600 28px sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(name.slice(0, 28), 128, 32);
-  }
   const texture = new THREE.CanvasTexture(canvas);
+  paintLabel(canvas, name, color, texture);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(1.6, 0.45, 1);
-  return sprite;
+  return { sprite, canvas, texture };
 }
 

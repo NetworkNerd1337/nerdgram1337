@@ -11,7 +11,10 @@ import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { DiagramToolsMenu } from "../src/components/DiagramToolsMenu";
 import { EditorsPage } from "../src/pages/EditorsPage";
 import { TopologyPage } from "../src/pages/TopologyPage";
+import { editorAfterTopologyWrite } from "../src/lib/topologyDisk";
+import { parallelShift } from "../src/topology/layout";
 import { layoutTopology } from "../src/topology/layout";
+import { pointerDragged } from "../src/topology/scene";
 
 const editors = vi.hoisted(() => vi.fn());
 const topology = vi.hoisted(() => vi.fn());
@@ -177,6 +180,31 @@ describe("quadrant", () => {
     act(() => neighbor?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(view.host.textContent).toContain("10.1.1.2");
     expect(view.host.textContent).toContain("MTU 1500");
+  });
+
+  it("keeps pending editor text and takes the new disk baseline after a topology write", () => {
+    const disk = {
+      content: "---\nnerdgram:\n  topology: Campus.topology.json\n---\nflowchart LR\n  A-->B\n",
+      mtimeMs: 20,
+      hash: "disk-hash",
+    };
+    const editor = "---\nnerdgram:\n  topology: Campus.topology.json\n---\nflowchart LR\n  A-->B\n  extra\n";
+    const adopted = editorAfterTopologyWrite(editor, disk, "Campus.mmd");
+    expect(adopted.baseline).toEqual({ mtimeMs: 20, hash: "disk-hash" });
+    expect(adopted.content).toContain("extra");
+    expect(adopted.content).toContain("Campus.topology.json");
+    expect(adopted.content).not.toBe(disk.content);
+    const hostile = editorAfterTopologyWrite(editor, { ...disk, content: disk.content.replace("Campus.topology.json", "Net/Plain.mmd") }, "Campus.mmd");
+    expect(hostile.content).not.toContain("Plain.mmd");
+  });
+
+  it("ignores a click that ends a drag and separates parallel links", () => {
+    expect(pointerDragged({ x: 0, y: 0 }, { x: 2, y: 1 })).toBe(false);
+    expect(pointerDragged({ x: 0, y: 0 }, { x: 8, y: 0 })).toBe(true);
+    const shift = parallelShift({ x: 0, y: 0 }, { x: 4, y: 0 }, 0, 2);
+    const other = parallelShift({ x: 0, y: 0 }, { x: 4, y: 0 }, 1, 2);
+    expect(shift.y).not.toBe(0);
+    expect(shift.y).not.toBe(other.y);
   });
 
   it("keeps three out of the main app entry", () => {

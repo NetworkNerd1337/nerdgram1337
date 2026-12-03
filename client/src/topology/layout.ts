@@ -79,6 +79,20 @@ export function layoutTopology(nodes: readonly LayoutNode[], edges: readonly Lay
   return positions;
 }
 
+/** Perpendicular offset so parallel 2-D links do not sit on the same line. */
+export function parallelShift(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  index: number,
+  count: number,
+): { x: number; y: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const amount = (index - (count - 1) / 2) * 0.16;
+  return { x: (-dy / len) * amount, y: (dx / len) * amount };
+}
+
 export function boundsOf(points: Iterable<Point>): { cx: number; cy: number; cz: number; radius: number } {
   let minX = Infinity;
   let minY = Infinity;

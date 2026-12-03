@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { readDataSource, readTopologyPath } from "../../../server/src/diagramData.ts";
+import { editorAfterTopologyWrite } from "../lib/topologyDisk";
 import { indexDiagramLinks, insertDiagramLink, linksFor } from "../../../server/src/diagramLinks.ts";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
@@ -1218,11 +1219,7 @@ export function EditorPage() {
       .createTopology(filePath, view, lockToken)
       .then(() => api.readFile(filePath))
       .then((file) => {
-        skipNextSave.current = true;
-        lastSavedRef.current = file.content;
-        latestCodeRef.current = file.content;
-        setSavedCode(file.content);
-        setCode(file.content);
+        adoptTopologyDisk(file, filePath);
         launch();
       })
       .catch((err: unknown) => {
@@ -1234,15 +1231,30 @@ export function EditorPage() {
       .deleteTopology(filePath, lockToken)
       .then(() => api.readFile(filePath))
       .then((file) => {
-        skipNextSave.current = true;
-        lastSavedRef.current = file.content;
-        latestCodeRef.current = file.content;
-        setSavedCode(file.content);
-        setCode(file.content);
+        adoptTopologyDisk(file, filePath);
       })
       .catch((err: unknown) => {
         setLoadError(err instanceof Error ? err.message : "Could not remove the topology view.");
       });
+  };
+  const adoptTopologyDisk = (file: { content: string; mtimeMs: number; hash: string }, diagramPath: string) => {
+    const adopted = editorAfterTopologyWrite(latestCodeRef.current, file, diagramPath);
+    baselineRef.current = adopted.baseline;
+    conflictRef.current = false;
+    setConflict(null);
+    latestCodeRef.current = adopted.content;
+    if (adopted.content === file.content) {
+      skipNextSave.current = true;
+      lastSavedRef.current = adopted.content;
+      setSavedCode(adopted.content);
+      setCode(adopted.content);
+      setSaveState("saved");
+      return;
+    }
+    lastSavedRef.current = file.content;
+    setSavedCode(file.content);
+    setCode(adopted.content);
+    setSaveState("saving");
   };
   const refreshFromData = () => {
     if (readOnly || !dataSource) return;

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { readDataSource, readTopologyPath, replaceTopologyPath } from "./diagramData.js";
-import { diagramStem, parentDir, recordedSourcePaths } from "./diagramCompanions.js";
+import { acceptedTopologyPath, canonicalTopologyFile, recordedSourcePaths } from "./diagramCompanions.js";
 import { parseNeighborSource } from "./neighbors/index.js";
 import type { NormalizedNeighbor } from "./neighbors/types.js";
 import { getDataRoot, resolveSafePath } from "./paths.js";
@@ -66,9 +66,7 @@ export function capabilityClass(capability: string): CapabilityClass {
 }
 
 export function defaultTopologyFile(diagramPath: string): string {
-  const dir = parentDir(diagramPath);
-  const name = `${diagramStem(diagramPath)}.topology.json`;
-  return dir ? `${dir}/${name}` : name;
+  return canonicalTopologyFile(diagramPath);
 }
 
 function deviceId(name: string): string {
@@ -175,18 +173,22 @@ export async function buildTopology(diagramSource: string): Promise<{ model: Top
   return { model: modelFromLinks(parsed.links), sourceFile: config.file, sourceHash: hashContent(text) };
 }
 
-async function writeTopology(filePath: string, body: TopologyFile): Promise<void> {
+async function writeTopology(diagramPath: string, body: TopologyFile): Promise<void> {
+  const filePath = canonicalTopologyFile(diagramPath);
+  if (!filePath.toLowerCase().endsWith(".topology.json")) {
+    throw httpFail(400, "The topology file must sit beside its diagram.", "invalid");
+  }
   const abs = resolveSafePath(filePath);
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await atomicWriteText(abs, `${JSON.stringify(body, null, 2)}\n`);
 }
 
 export async function topologyFileExists(diagramSource: string, diagramPath: string): Promise<string> {
-  const recorded = readTopologyPath(diagramSource);
-  const candidate = recorded || defaultTopologyFile(diagramPath);
+  const canonical = acceptedTopologyPath(diagramPath, diagramSource);
+  if (!canonical) return "";
   try {
-    const stat = await fs.lstat(resolveSafePath(candidate));
-    if (stat.isFile() && !stat.isSymbolicLink()) return candidate;
+    const stat = await fs.lstat(resolveSafePath(canonical));
+    if (stat.isFile() && !stat.isSymbolicLink()) return canonical;
   } catch {
     return "";
   }
@@ -204,7 +206,7 @@ export async function rebuildTopologyIfPresent(diagramPath: string, diagramSourc
   try {
     const built = await buildTopology(diagramSource);
     const view = previous?.view === "2d" ? "2d" : "3d";
-    await writeTopology(file, { version: 1, view, ...built });
+    await writeTopology(diagramPath, { version: 1, view, ...built });
     return { warning: "" };
   } catch (err) {
     const message = err instanceof Error ? err.message : "The topology view could not be rebuilt.";
@@ -214,8 +216,8 @@ export async function rebuildTopologyIfPresent(diagramPath: string, diagramSourc
 
 export async function createTopology(diagramPath: string, diagramSource: string, view: "3d" | "2d"): Promise<{ content: string; file: string }> {
   const built = await buildTopology(diagramSource);
-  const file = defaultTopologyFile(diagramPath);
-  await writeTopology(file, { version: 1, view, ...built });
+  const file = canonicalTopologyFile(diagramPath);
+  await writeTopology(diagramPath, { version: 1, view, ...built });
   const content = replaceTopologyPath(diagramSource, file);
   if (readTopologyPath(content) !== file) throw httpFail(400, "The topology path could not be saved.", "invalid");
   return { content, file };
@@ -241,7 +243,7 @@ export async function readTopology(diagramPath: string, diagramSource: string, p
     if (!fresh) {
       model = built.model;
       if (persist) {
-        await writeTopology(file, { ...saved, sourceFile: built.sourceFile, sourceHash: built.sourceHash, model });
+        await writeTopology(diagramPath, { ...saved, sourceFile: built.sourceFile, sourceHash: built.sourceHash, model });
         fresh = true;
       } else {
         warning = "Showing the current data. The saved view was not updated because this diagram is open for editing elsewhere.";
