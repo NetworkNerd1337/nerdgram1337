@@ -162,7 +162,10 @@ describe("quadrant", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(view.host.textContent).toContain("WebGL is not available");
+    expect(view.host.textContent).toContain("3-D view couldn't render: WebGL is not available.");
+    expect(view.host.querySelector(".topology-flat")).toBeNull();
+    const switchView = [...view.host.querySelectorAll("button")].find((button) => button.textContent === "Switch to 2-D");
+    act(() => switchView?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(view.host.querySelector(".topology-flat")).toBeTruthy();
     const swatch = view.host.querySelector(".topology-swatch") as HTMLElement;
     expect(swatch.style.background).toContain("var(--topo-router)");

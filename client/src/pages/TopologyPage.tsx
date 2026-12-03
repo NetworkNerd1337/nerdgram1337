@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import { EditorDivider } from "../components/EditorDivider";
 import { HeaderActions } from "../components/HeaderActions";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { useTopologySplit } from "../hooks/useTopologySplit";
 import { pageTitle } from "../lib/pageTitle";
 import { displayName } from "../lib/paths";
+import { TOPOLOGY_STEP } from "../lib/topologySplit";
 import { boundsOf, layoutTopology, parallelShift } from "../topology/layout";
 import type { SceneHandle } from "../topology/scene";
+import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
 
 type Device = {
   id: string;
@@ -42,7 +46,6 @@ export function TopologyPage() {
   const params = useParams();
   const diagramPath = decodeURIComponent(params["*"] || "");
   const [warning, setWarning] = useState("");
-  const [webglNote, setWebglNote] = useState("");
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<LinkEdge[]>([]);
@@ -53,10 +56,15 @@ export function TopologyPage() {
   const [presenting, setPresenting] = useState(false);
   const [rotate, setRotate] = useState(false);
   const [error, setError] = useState("");
+  const [renderError, setRenderError] = useState("");
+  const [zoom, setZoom] = useState(1);
   const [fitToken, setFitToken] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SceneHandle | null>(null);
+  const fittedRef = useRef(false);
+  const split = useTopologySplit(bodyRef);
   usePageTitle(pageTitle(displayName(diagramPath) || "Topology"));
 
   useEffect(() => {
@@ -87,12 +95,8 @@ export function TopologyPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!webgl && view === "3d") {
-      setView("2d");
-      setWebglNote("WebGL is not available, so this is the 2-D view.");
-    }
-  }, [view, webgl]);
+  const webglMissing = view === "3d" && !webgl;
+  const shownError = webglMissing ? "WebGL is not available." : renderError;
 
   const positions = useMemo(() => layoutTopology(devices, links), [devices, links]);
   const flat = useMemo(() => {
@@ -110,6 +114,40 @@ export function TopologyPage() {
       devices.map((device) => ({ id: device.id, name: labels ? device.name : "", color: nodeColor(device), source: device.source })),
     );
   }, [devices, labels]);
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+  const labelsRef = useRef(labels);
+  const portsRef = useRef(ports);
+  const pulsesRef = useRef(pulses);
+  const rotateRef = useRef(rotate);
+  const presentingRef = useRef(presenting);
+  labelsRef.current = labels;
+  portsRef.current = ports;
+  pulsesRef.current = pulses;
+  rotateRef.current = rotate;
+  presentingRef.current = presenting;
+
+  const syncSceneSize = useCallback((fitOnce: boolean) => {
+    const stage = stageRef.current;
+    const size = drawingBufferSize(stage?.clientWidth ?? 0, stage?.clientHeight ?? 0);
+    if (!size) {
+      if (view === "3d" && devices.length > 0) setRenderError("The diagram area has no size.");
+      return false;
+    }
+    setRenderError((current) => (current === "The diagram area has no size." ? "" : current));
+    const scene = sceneRef.current;
+    if (!scene) return false;
+    if (!scene.resize()) return false;
+    if (fitOnce && !fittedRef.current) {
+      scene.fit();
+      fittedRef.current = true;
+    }
+    return true;
+  }, [devices.length, view]);
+
+  useEffect(() => {
+    fittedRef.current = false;
+  }, [devices, links, view]);
 
   useEffect(() => {
     if (view !== "3d" || !webgl || devices.length === 0) return;
@@ -130,22 +168,24 @@ export function TopologyPage() {
             offset: 0,
           })),
           setSelected,
+          (message) => {
+            if (!dead) setRenderError(message);
+          },
         );
         if (dead) {
           handle.dispose();
           return;
         }
         sceneRef.current = handle;
-        paint();
-        handle.setShowLabels(labels);
-        handle.setShowPorts(ports);
-        handle.setPulses(pulses);
-        handle.fit();
-      } catch {
-        if (!dead) {
-          setView("2d");
-          setWebglNote("WebGL is not available, so this is the 2-D view.");
-        }
+        paintRef.current();
+        handle.setShowLabels(labelsRef.current);
+        handle.setShowPorts(portsRef.current);
+        handle.setPulses(pulsesRef.current);
+        handle.setAutoRotate(rotateRef.current);
+        handle.setPresentation(presentingRef.current);
+        syncSceneSize(true);
+      } catch (err: unknown) {
+        if (!dead) setRenderError(err instanceof Error ? err.message : "The 3-D view could not render.");
       }
     });
     return () => {
@@ -153,7 +193,9 @@ export function TopologyPage() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [view, webgl, devices, links, paint]);
+    // Label, pulse, and presentation toggles update the live scene. They must not rebuild it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, webgl, devices, links]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(rotate);
@@ -163,23 +205,53 @@ export function TopologyPage() {
     sceneRef.current?.setPulses(pulses);
   }, [rotate, presenting, labels, ports, pulses]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
+    syncSceneSize(true);
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      sceneRef.current?.resize();
-      sceneRef.current?.fit();
-      setFitToken((value) => value + 1);
+      syncSceneSize(true);
     });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [syncSceneSize, view, shownError]);
 
   useEffect(() => {
     const onAppearance = () => paint();
     window.addEventListener("nerdgram-appearance", onAppearance);
     return () => window.removeEventListener("nerdgram-appearance", onAppearance);
   }, [paint]);
+
+  const zoomBy = useCallback((factor: number) => {
+    if (view === "3d") sceneRef.current?.zoomBy(factor);
+    else setZoom((value) => clampZoom(value * factor));
+  }, [view]);
+
+  const fitView = useCallback(() => {
+    sceneRef.current?.fit();
+    fittedRef.current = true;
+    setZoom(1);
+    setFitToken((value) => value + 1);
+  }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!wheelZooms(event)) {
+        if (view !== "3d") return;
+        event.preventDefault();
+        const pan = wheelPan(event.deltaX, event.deltaY, event.shiftKey);
+        sceneRef.current?.panBy(pan.x, pan.y);
+        return;
+      }
+      event.preventDefault();
+      zoomBy(event.deltaY > 0 ? 1 / 1.1 : 1.1);
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [view, zoomBy, shownError]);
 
   const toggleFullscreen = useCallback(async () => {
     const stage = stageRef.current;
@@ -197,39 +269,52 @@ export function TopologyPage() {
         void toggleFullscreen();
       } else if (event.key === "Escape" && presenting && !document.fullscreenElement) {
         setPresenting(false);
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomBy(1.1);
+      } else if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        zoomBy(1 / 1.1);
       }
     };
     window.addEventListener("keydown", onKey);
     const onFull = () => {
-      sceneRef.current?.resize();
-      sceneRef.current?.fit();
-      setFitToken((value) => value + 1);
+      syncSceneSize(false);
+      fitView();
     };
     document.addEventListener("fullscreenchange", onFull);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("fullscreenchange", onFull);
     };
-  }, [presenting, toggleFullscreen]);
+  }, [presenting, toggleFullscreen, zoomBy, syncSceneSize, fitView]);
 
   const selectedDevice = devices.find((device) => device.id === selected) ?? null;
   const selectedLinks = links.filter((link) => link.localDevice === selected || link.remoteDevice === selected);
   const platforms = new Set(devices.map((device) => device.platform).filter(Boolean));
   const nameOf = (id: string) => devices.find((device) => device.id === id)?.name ?? id;
 
+  const bodyStyle = { "--topology-side-width": `${split.side}px` } as CSSProperties;
+
   return (
     <div className={`topology-page${presenting ? " is-presenting" : ""}`}>
-      <header className="topology-toolbar">
+      <header className="topology-toolbar" hidden={presenting}>
         <Link className="btn btn-ghost" to={`/edit/${diagramPath}`}>
           Back to diagram
         </Link>
         <HeaderActions docs="topology" />
         <div className="topology-toggles" role="group" aria-label="Topology view">
-          <button type="button" className={`btn${view === "3d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "3d"} onClick={() => setView("3d")}>
+          <button type="button" className={`btn${view === "3d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "3d"} onClick={() => { setRenderError(""); setView("3d"); }}>
             3-D view
           </button>
-          <button type="button" className={`btn${view === "2d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "2d"} onClick={() => setView("2d")}>
+          <button type="button" className={`btn${view === "2d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "2d"} onClick={() => { setRenderError(""); setView("2d"); }}>
             2-D view
+          </button>
+          <button type="button" className="btn btn-ghost" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.1)}>
+            −
+          </button>
+          <button type="button" className="btn btn-ghost" aria-label="Zoom in" onClick={() => zoomBy(1.1)}>
+            +
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => void toggleFullscreen()}>
             Full screen
@@ -237,7 +322,7 @@ export function TopologyPage() {
           <button type="button" className={`btn btn-ghost${presenting ? " is-active" : ""}`} aria-pressed={presenting} onClick={() => setPresenting((value) => !value)}>
             Presentation
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => sceneRef.current?.fit() ?? setFitToken((value) => value + 1)}>
+          <button type="button" className="btn btn-ghost" onClick={fitView}>
             Reset view
           </button>
         </div>
@@ -249,24 +334,36 @@ export function TopologyPage() {
       ) : null}
       {error ? <p className="error-banner">{error}</p> : null}
       {warning ? <p className="editor-banner" role="status">{warning}</p> : null}
-      {webglNote ? <p className="editor-banner" role="status">{webglNote}</p> : null}
-      <div className="topology-body">
-        <div className="topology-stage" ref={stageRef} data-fit={fitToken}>
-          {view === "3d" && webgl ? <canvas ref={canvasRef} className="topology-canvas" aria-label="3-D topology" /> : null}
-          {view === "2d" || !webgl ? (
-            <FlatView
-              devices={devices}
-              links={links}
-              positions={positions}
-              bounds={flat}
-              labels={labels}
-              ports={ports}
-              pulses={pulses}
-              selected={selected}
-              fitToken={fitToken}
-              onSelect={setSelected}
-            />
+      <div className="topology-body" ref={bodyRef} style={bodyStyle}>
+        <div className={`topology-stage${view === "3d" ? " is-3d" : ""}`} ref={stageRef} data-fit={fitToken}>
+          <div className="topology-diagram-scroll">
+            {view === "3d" && webgl ? <canvas ref={canvasRef} className="topology-canvas" aria-label="3-D topology" /> : null}
+            {view === "2d" ? (
+              <div className="topology-scroll-size" style={{ width: `${Math.round(zoom * 1000) / 10}%`, height: `${Math.round(zoom * 1000) / 10}%` }}>
+                <FlatView
+                  devices={devices}
+                  links={links}
+                  positions={positions}
+                  bounds={flat}
+                  labels={labels}
+                  ports={ports}
+                  pulses={pulses}
+                  selected={selected}
+                  fitToken={fitToken}
+                  onSelect={setSelected}
+                />
+              </div>
+            ) : null}
+          </div>
+          {shownError && view === "3d" ? (
+            <div className="topology-render-error" role="alert">
+              <p>3-D view couldn't render: {shownError}</p>
+              <button type="button" className="btn btn-primary" onClick={() => { setRenderError(""); setView("2d"); }}>
+                Switch to 2-D
+              </button>
+            </div>
           ) : null}
+          <p className="topology-hint">Scroll to move. Hold Ctrl or Cmd and scroll, or pinch, to zoom.</p>
           <ul className="topology-legend" aria-label="Legend">
             {CLASSES.map((name) => (
               <li key={name}>
@@ -276,6 +373,21 @@ export function TopologyPage() {
             ))}
           </ul>
         </div>
+        <EditorDivider
+          className="topology-split"
+          label="Resize diagram and details. Right arrow widens the diagram."
+          value={split.diagram}
+          min={split.diagramMin}
+          max={split.diagramMax}
+          step={TOPOLOGY_STEP}
+          valueText={`${Math.round(split.side)} pixel details panel`}
+          onChange={split.setDiagram}
+          onReset={split.onReset}
+          onHome={split.onReset}
+          onPointerDown={split.onPointerDown}
+          onPointerMove={split.onPointerMove}
+          onPointerUp={split.onPointerUp}
+        />
         <aside className="topology-side">
           <section aria-label="Stats">
             <h2>Stats</h2>
@@ -302,7 +414,7 @@ export function TopologyPage() {
               ))}
             </ul>
           </section>
-          {selectedDevice && !presenting ? (
+          {selectedDevice ? (
             <section aria-label="Device detail">
               <h2>{selectedDevice.name}</h2>
               <p>{selectedDevice.platform || "Platform not recorded"}</p>
@@ -321,21 +433,6 @@ export function TopologyPage() {
           ) : null}
         </aside>
       </div>
-      {presenting && selectedDevice ? (
-        <aside className="topology-overlay" aria-label="Device detail">
-          <h2>{selectedDevice.name}</h2>
-          <p>{selectedDevice.platform || "Platform not recorded"}</p>
-          <p>{selectedDevice.managementIp || "No management address"}</p>
-          <ul>
-            {selectedLinks.map((link) => (
-              <li key={link.id}>
-                {nameOf(link.localDevice)} {link.localPort} to {nameOf(link.remoteDevice)} {link.remotePort}
-                {link.mtu ? `, MTU ${link.mtu}` : ""}
-              </li>
-            ))}
-          </ul>
-        </aside>
-      ) : null}
     </div>
   );
 }
@@ -382,14 +479,14 @@ function FlatView({
 }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panDrag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  const [zoom, setZoom] = useState(1);
   const drag = useRef<{ id: string; x: number; y: number } | null>(null);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
-  useEffect(() => {
+  const [seenFit, setSeenFit] = useState(fitToken);
+  if (seenFit !== fitToken) {
+    setSeenFit(fitToken);
     setPan({ x: 0, y: 0 });
-    setZoom(1);
     setMoved({});
-  }, [fitToken]);
+  }
   const point = (id: string) => {
     const base = positions.get(id) ?? { x: 0, y: 0, z: 0 };
     const extra = moved[id];
@@ -404,10 +501,6 @@ function FlatView({
       onPointerDown={(event) => {
         if (event.target !== event.currentTarget) return;
         panDrag.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
-      }}
-      onWheel={(event) => {
-        event.preventDefault();
-        setZoom((value) => Math.max(0.4, Math.min(4, value * (event.deltaY > 0 ? 0.9 : 1.1))));
       }}
       onPointerMove={(event) => {
         if (panDrag.current) {
@@ -429,7 +522,7 @@ function FlatView({
         panDrag.current = null;
       }}
     >
-      <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
+      <g transform={`translate(${pan.x} ${pan.y})`}>
         {offsetLinks(links).map((link) => {
           const a = point(link.localDevice);
           const b = point(link.remoteDevice);

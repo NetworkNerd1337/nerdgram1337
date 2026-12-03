@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** The 3-D topology view measures the diagram pane after layout, draws only at a non-zero size, and shows the reason with **Switch to 2-D** instead of a blank tab or a silent swap (#469).
+- **Changed:** The topology diagram and the details panel scroll on their own. A plain wheel moves the picture. Ctrl or Cmd and the wheel, or a pinch, zooms it (#463).
+- **Changed:** The line between the topology diagram and the details panel drags, keeps a minimum width, and remembers the width in this browser (#464).
+- **Fixed:** Topology presentation is the same split with the toolbar hidden. Camera, zoom, and selection stay when you leave it (#467).
 - **Docs:** The roadmap returns 2.7.0 Octant to features to be determined. The failure what-if simulator (#447) moves back to future ideas.
 
 ## 2.6.5 "Quadrant" - 2026-12-03
