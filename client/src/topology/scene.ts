@@ -1,6 +1,6 @@
 import { boundsOf, fitCamera, layoutBoundsSane, layoutTopology } from "./layout";
 import { labelSize, labelSpriteScale, labelText, placeLabels, LABEL_FONT, type LabelSize } from "./labels";
-import { curvePoints, pointAlong, type DeviceRole } from "./look";
+import { curvePoints, pointAlong, relativeLuminance, TOPO_BUNDLE_VAR, TOPO_CARD_LINE_VAR, TOPO_FLOOR_VAR, TOPO_LINK_VAR, TOPO_RING_VAR, usedThemeColor, type DeviceRole } from "./look";
 import { drawingBufferSize, drawingPixelRatio } from "./viewport";
 
 export type SceneNode = { id: string; name: string; color: string; source: boolean; role: DeviceRole };
@@ -56,28 +56,35 @@ export async function mountTopologyScene(
   }
   const framed = fitCamera(bounds);
   const camera = new THREE.PerspectiveCamera(50, 1, framed.near, framed.far);
-  const themeLine = cssVar("--line");
-  const themeInk = cssVar("--ink");
-  const themeCard = cssVar("--bg-elevated");
-  const themeGround = cssVar("--bg-muted");
-  scene.add(new THREE.AmbientLight(themeInk, 0.55));
-  const sun = new THREE.DirectionalLight(themeCard, 0.9);
-  sun.position.set(bounds.cx + 6, bounds.cy + 10, bounds.cz + 4);
+  const themeLine = usedThemeColor(TOPO_LINK_VAR);
+  const themeInk = usedThemeColor("--topo-card-ink");
+  const themeCard = usedThemeColor("--topo-card");
+  const themeGround = usedThemeColor(TOPO_FLOOR_VAR);
+  const themeRing = usedThemeColor(TOPO_RING_VAR);
+  const darkScene = relativeLuminance(usedThemeColor("--bg")) < 0.2;
+  const lamp = darkScene ? usedThemeColor("--ink") : usedThemeColor("--bg-elevated");
+  const ambient = new THREE.AmbientLight(lamp, darkScene ? 0.34 : 0.58);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight(lamp, darkScene ? 0.95 : 0.82);
+  sun.position.set(bounds.cx + 8, bounds.cy + 12, bounds.cz + 5);
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(lamp, darkScene ? 0.22 : 0.28);
+  fill.position.set(bounds.cx - 8, bounds.cy + 4, bounds.cz - 6);
+  scene.add(fill);
   let reach = 0.8;
   for (const point of positions.values()) {
     reach = Math.max(reach, Math.hypot(point.x - bounds.cx, point.z - bounds.cz));
   }
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(reach * 1.18, 64),
-    new THREE.MeshBasicMaterial({ color: themeGround, transparent: true, opacity: 0.55, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: themeGround, transparent: true, opacity: 0.22, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(bounds.cx, -0.22, bounds.cz);
   scene.add(ground);
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(Math.max(reach * 0.96, 0.8), Math.max(reach * 1.06, 1), 64),
-    new THREE.MeshBasicMaterial({ color: cssVar("--accent"), transparent: true, opacity: 0.28, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: themeRing, transparent: true, opacity: 0.16, depthWrite: false }),
   );
   halo.rotation.x = -Math.PI / 2;
   halo.position.set(bounds.cx, -0.21, bounds.cz);
@@ -85,7 +92,7 @@ export async function mountTopologyScene(
 
   const chassis = sharedChassis(THREE);
   const padGeometry = new THREE.CircleGeometry(0.34, 24);
-  const pulseGeometry = new THREE.SphereGeometry(0.045, 8, 6);
+  const pulseGeometry = new THREE.SphereGeometry(0.07, 10, 8);
   const meshes = new Map<
     string,
     {
@@ -105,10 +112,10 @@ export async function mountTopologyScene(
     const point = positions.get(node.id) ?? { x: 0, y: 0, z: 0 };
     const material = new THREE.MeshStandardMaterial({
       color: node.color,
-      roughness: 0.45,
-      metalness: 0.08,
+      roughness: 0.42,
+      metalness: 0.05,
       emissive: node.color,
-      emissiveIntensity: node.source ? 0.35 : 0.08,
+      emissiveIntensity: node.source ? 0.22 : 0.04,
     });
     const mesh = new THREE.Mesh(chassis[node.role] ?? chassis.other, material);
     mesh.position.set(point.x, point.y, point.z);
@@ -122,7 +129,7 @@ export async function mountTopologyScene(
     if (node.source) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.34, 0.46, 28),
-        new THREE.MeshBasicMaterial({ color: cssVar("--topo-source"), transparent: true, opacity: 0.9, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: usedThemeColor("--topo-source"), transparent: true, opacity: 0.9, depthWrite: false }),
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(point.x, point.y - 0.15, point.z);
@@ -148,7 +155,7 @@ export async function mountTopologyScene(
   }
   const selectRing = new THREE.Mesh(
     new THREE.RingGeometry(0.4, 0.62, 32),
-    new THREE.MeshBasicMaterial({ color: cssVar("--accent"), transparent: true, opacity: 1, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: usedThemeColor("--accent"), transparent: true, opacity: 1, depthWrite: false }),
   );
   selectRing.rotation.x = -Math.PI / 2;
   selectRing.visible = false;
@@ -158,20 +165,35 @@ export async function mountTopologyScene(
   const linkDraw: {
     local: string;
     remote: string;
+    bundled: boolean;
     pulse: InstanceType<typeof THREE.Mesh>;
     curve: { x: number; y: number; z: number }[];
   }[] = [];
   const focusGeometry = new THREE.BufferGeometry();
   const dimGeometry = new THREE.BufferGeometry();
-  const focusMaterial = new THREE.LineBasicMaterial({ color: themeLine, transparent: true });
-  focusMaterial.opacity = 0.95;
-  const dimMaterial = new THREE.LineBasicMaterial({ color: themeLine, transparent: true });
-  dimMaterial.opacity = 0.16;
-  const focusLine = new THREE.LineSegments(focusGeometry, focusMaterial);
-  const dimLine = new THREE.LineSegments(dimGeometry, dimMaterial);
+  const focusMaterial = new THREE.MeshBasicMaterial({ color: themeLine, transparent: true, depthWrite: false });
+  focusMaterial.opacity = 1;
+  const dimMaterial = new THREE.MeshBasicMaterial({ color: themeLine, transparent: true, depthWrite: false });
+  dimMaterial.opacity = 0.38;
+  const focusLine = new THREE.Mesh(focusGeometry, focusMaterial);
+  const dimLine = new THREE.Mesh(dimGeometry, dimMaterial);
+  const linkRadius = Math.min(0.22, Math.max(0.07, bounds.radius * 0.012));
+  const bundleColor = usedThemeColor(TOPO_BUNDLE_VAR);
+  const bundleGeometry = new THREE.BufferGeometry();
+  const dimBundleGeometry = new THREE.BufferGeometry();
+  const bundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, transparent: true, depthWrite: false });
+  bundleMaterial.opacity = 1;
+  const dimBundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, transparent: true, depthWrite: false });
+  dimBundleMaterial.opacity = 0.38;
+  const bundleLine = new THREE.Mesh(bundleGeometry, bundleMaterial);
+  const dimBundleLine = new THREE.Mesh(dimBundleGeometry, dimBundleMaterial);
   scene.add(focusLine);
   scene.add(dimLine);
-  const pulseMaterial = new THREE.MeshBasicMaterial({ color: cssVar("--accent") });
+  scene.add(bundleLine);
+  scene.add(dimBundleLine);
+  const pulseMaterial = new THREE.MeshBasicMaterial({ color: themeLine });
+  const bundlePulseMaterial = new THREE.MeshBasicMaterial({ color: bundleColor });
+  const pulseScale = Math.min(3.2, Math.max(1.15, bounds.radius * 0.16));
   const grouped = new Map<string, SceneLink[]>();
   for (const link of links) {
     const key = [link.localDevice, link.remoteDevice].sort().join("|");
@@ -185,10 +207,12 @@ export async function mountTopologyScene(
       const b = positions.get(link.remoteDevice);
       if (!a || !b) return;
       const curve = curvePoints(a, b, index, list.length);
-      const pulse = new THREE.Mesh(pulseGeometry, pulseMaterial);
+      const bundled = list.length > 1;
+      const pulse = new THREE.Mesh(pulseGeometry, bundled ? bundlePulseMaterial : pulseMaterial);
+      pulse.scale.set(pulseScale, pulseScale, pulseScale);
       pulse.visible = false;
       scene.add(pulse);
-      linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, pulse, curve });
+      linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, bundled, pulse, curve });
       const port = labelSprite(THREE, `${link.localPort} – ${link.remotePort}`, themeInk, themeCard, nodes.length);
       const mid = pointAlong(curve, 0.5);
       port.sprite.position.set(mid.x, mid.y + 0.16, mid.z);
@@ -237,8 +261,8 @@ export async function mountTopologyScene(
     camera.updateProjectionMatrix();
     placeCamera();
   };
-  const writeSegments = (geometry: InstanceType<typeof THREE.BufferGeometry>, line: { visible: boolean }, points: number[]) => {
-    if (points.length < 6) {
+  const writeMesh = (geometry: InstanceType<typeof THREE.BufferGeometry>, line: { visible: boolean }, points: number[]) => {
+    if (points.length < 9) {
       line.visible = false;
       return;
     }
@@ -249,17 +273,17 @@ export async function mountTopologyScene(
   const rebuildLinks = () => {
     const bright: number[] = [];
     const dim: number[] = [];
+    const bundleBright: number[] = [];
+    const bundleDim: number[] = [];
     for (const link of linkDraw) {
       const involved = !selectedId || link.local === selectedId || link.remote === selectedId;
-      const dest = involved ? bright : dim;
-      for (let index = 1; index < link.curve.length; index += 1) {
-        const from = link.curve[index - 1]!;
-        const to = link.curve[index]!;
-        dest.push(from.x, from.y, from.z, to.x, to.y, to.z);
-      }
+      const dest = link.bundled ? (involved ? bundleBright : bundleDim) : involved ? bright : dim;
+      appendLinkBeam(dest, link.curve, linkRadius);
     }
-    writeSegments(focusGeometry, focusLine, bright);
-    writeSegments(dimGeometry, dimLine, dim);
+    writeMesh(focusGeometry, focusLine, bright);
+    writeMesh(dimGeometry, dimLine, dim);
+    writeMesh(bundleGeometry, bundleLine, bundleBright);
+    writeMesh(dimBundleGeometry, dimBundleLine, bundleDim);
   };
   const resize = (): boolean => {
     const parent = canvas.parentElement;
@@ -271,6 +295,9 @@ export async function mountTopologyScene(
     camera.updateProjectionMatrix();
     return true;
   };
+  let labelInk = themeInk;
+  let labelCard = themeCard;
+  let labelLine = usedThemeColor(TOPO_CARD_LINE_VAR);
   const paintNode = (id: string, ink: string, card: string, full: boolean) => {
     const item = meshes.get(id);
     if (!item) return;
@@ -278,7 +305,7 @@ export async function mountTopologyScene(
     const size = labelSize(shown, window.devicePixelRatio || 1, meshes.size);
     item.label.width = size.width;
     item.label.height = size.height;
-    paintLabel(item.label, size, ink, card, item.texture);
+    paintLabel(item.label, size, ink, card, labelLine, item.texture);
     const scale = labelSpriteScale(size, presenting ? 0.48 : 0.36);
     item.sprite.scale.set(scale.x, scale.y, scale.z);
     item.sprite.visible = labelsOn && (full || item.labelVisible);
@@ -286,8 +313,18 @@ export async function mountTopologyScene(
   const repaintLabels = (ink: string, card: string) => {
     for (const id of meshes.keys()) paintNode(id, ink, card, id === hoverId);
   };
+  const markChassis = (id: string, hot: boolean) => {
+    const item = meshes.get(id);
+    if (!item) return;
+    const chosen = Boolean(selectedId) && id === selectedId;
+    const material = item.mesh.material;
+    if (material instanceof THREE.MeshStandardMaterial) {
+      material.emissive = new THREE.Color(chosen || hot ? usedThemeColor("--accent") : item.color);
+      material.emissiveIntensity = chosen ? 0.55 : hot ? 0.28 : 0.04;
+    }
+  };
   const revealHover = () => {
-    if (hoverId) paintNode(hoverId, themeInk, themeCard, true);
+    if (hoverId) paintNode(hoverId, labelInk, labelCard, true);
   };
   const refreshFit = (move: boolean) => {
     let reach = bounds.radius;
@@ -307,7 +344,7 @@ export async function mountTopologyScene(
     }
   };
   const scaleLabels = () => {
-    repaintLabels(themeInk, themeCard);
+    repaintLabels(labelInk, labelCard);
     placeLabelHeights(meshes, selectedId, labelsOn);
     revealHover();
     refreshFit(false);
@@ -333,7 +370,8 @@ export async function mountTopologyScene(
     if (!hoverId) return;
     const previous = hoverId;
     hoverId = "";
-    paintNode(previous, themeInk, themeCard, false);
+    paintNode(previous, labelInk, labelCard, false);
+    markChassis(previous, false);
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!dragging) {
@@ -388,8 +426,14 @@ export async function mountTopologyScene(
     if (id === hoverId) return;
     const previous = hoverId;
     hoverId = id;
-    if (previous) paintNode(previous, themeInk, themeCard, false);
-    if (hoverId) paintNode(hoverId, themeInk, themeCard, true);
+    if (previous) {
+      paintNode(previous, labelInk, labelCard, false);
+      markChassis(previous, false);
+    }
+    if (hoverId) {
+      paintNode(hoverId, labelInk, labelCard, true);
+      markChassis(hoverId, true);
+    }
   };
   const onClick = (event: MouseEvent) => {
     if (dragged) return;
@@ -453,21 +497,23 @@ export async function mountTopologyScene(
     setPulses: (on) => {
       pulses = on;
       if (!on) {
-        focusMaterial.opacity = 0.95;
-        dimMaterial.opacity = 0.16;
+        focusMaterial.opacity = 1;
+        bundleMaterial.opacity = 1;
+        dimMaterial.opacity = 0.38;
+        dimBundleMaterial.opacity = 0.38;
       }
       for (const link of linkDraw) link.pulse.visible = on;
     },
     setShortNames: (on) => {
       shortNames = on;
-      repaintLabels(themeInk, themeCard);
+      repaintLabels(labelInk, labelCard);
       placeLabelHeights(meshes, selectedId, labelsOn);
       revealHover();
       refreshFit(false);
     },
     setSelection: (id) => {
       selectedId = id;
-      const accent = cssVar("--accent");
+      const accent = usedThemeColor("--accent");
       for (const [nodeId, item] of meshes) {
         const on = !id || nodeId === id;
         const material = item.mesh.material;
@@ -504,17 +550,40 @@ export async function mountTopologyScene(
       camera.updateProjectionMatrix();
       placeCamera();
     },
-    setColors: (_background, line, ink, card, nextNodes) => {
-      scene.background = null;
+    setColors: (background, line, ink, card, nextNodes) => {
+      scene.background = new THREE.Color(background);
+      const dark = relativeLuminance(background) < 0.2;
+      const lamp = dark ? usedThemeColor("--ink") : usedThemeColor("--bg-elevated");
+      ambient.color = new THREE.Color(lamp);
+      ambient.intensity = dark ? 0.34 : 0.58;
+      sun.color = new THREE.Color(lamp);
+      sun.intensity = dark ? 0.95 : 0.82;
+      fill.color = new THREE.Color(lamp);
+      fill.intensity = dark ? 0.22 : 0.28;
       const lineColor = new THREE.Color(line);
+      const bundle = new THREE.Color(usedThemeColor(TOPO_BUNDLE_VAR));
       focusMaterial.color = lineColor;
       dimMaterial.color = lineColor;
+      pulseMaterial.color = lineColor;
+      bundleMaterial.color = bundle;
+      dimBundleMaterial.color = bundle;
+      bundlePulseMaterial.color = bundle;
+      const groundMaterial = ground.material;
+      if (groundMaterial instanceof THREE.MeshBasicMaterial) groundMaterial.color = new THREE.Color(usedThemeColor(TOPO_FLOOR_VAR));
+      const haloMaterial = halo.material;
+      if (haloMaterial instanceof THREE.MeshBasicMaterial) haloMaterial.color = new THREE.Color(usedThemeColor(TOPO_RING_VAR));
+      labelInk = ink;
+      labelCard = card;
+      labelLine = usedThemeColor(TOPO_CARD_LINE_VAR);
       for (const node of nextNodes) {
         const item = meshes.get(node.id);
         const material = item?.mesh.material;
         if (material instanceof THREE.MeshStandardMaterial) {
           material.color = new THREE.Color(node.color);
-          material.emissive = new THREE.Color(node.color);
+          const hot = node.id === hoverId;
+          const chosen = Boolean(selectedId) && node.id === selectedId;
+          material.emissive = new THREE.Color(chosen || hot ? usedThemeColor("--accent") : node.color);
+          material.emissiveIntensity = chosen ? 0.55 : hot ? 0.28 : 0.04;
         }
         const padMaterial = item?.pad.material;
         if (padMaterial instanceof THREE.MeshBasicMaterial) padMaterial.color = new THREE.Color(node.color);
@@ -538,10 +607,20 @@ export async function mountTopologyScene(
   };
 }
 
-function cssVar(name: string): string {
-  if (typeof document === "undefined") return "white";
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || "white";
+function appendLinkBeam(out: number[], curve: { x: number; y: number; z: number }[], radius: number): void {
+  for (let index = 1; index < curve.length; index += 1) {
+    const from = curve[index - 1]!;
+    const to = curve[index]!;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const px = (-dz / len) * radius;
+    const pz = (dx / len) * radius;
+    out.push(from.x + px, from.y, from.z + pz, from.x - px, from.y, from.z - pz, to.x + px, to.y, to.z + pz);
+    out.push(from.x - px, from.y, from.z - pz, to.x - px, to.y, to.z - pz, to.x + px, to.y, to.z + pz);
+    out.push(from.x, from.y + radius, from.z, from.x, from.y - radius, from.z, to.x, to.y + radius, to.z);
+    out.push(from.x, from.y - radius, from.z, to.x, to.y - radius, to.z, to.x, to.y + radius, to.z);
+  }
 }
 
 function sharedChassis(THREE: typeof import("three")): Record<DeviceRole, InstanceType<typeof THREE.BufferGeometry>> {
@@ -561,6 +640,7 @@ function paintLabel(
   size: LabelSize,
   ink: string,
   card: string,
+  border: string,
   texture: { needsUpdate: boolean },
 ): void {
   const context = canvas.getContext("2d");
@@ -570,8 +650,11 @@ function paintLabel(
   context.save();
   context.scale(ratio, ratio);
   context.fillStyle = card;
-  roundRect(context, 1, 1, size.cssWidth - 2, size.cssHeight - 2, 8);
+  roundRect(context, 2, 2, size.cssWidth - 4, size.cssHeight - 4, 8);
   context.fill();
+  context.strokeStyle = border;
+  context.lineWidth = 2;
+  context.stroke();
   context.fillStyle = ink;
   context.font = LABEL_FONT;
   context.textAlign = "center";
@@ -604,7 +687,7 @@ function labelSprite(THREE: typeof import("three"), name: string, ink: string, c
   canvas.width = size.width;
   canvas.height = size.height;
   const texture = new THREE.CanvasTexture(canvas);
-  paintLabel(canvas, size, ink, card, texture);
+  paintLabel(canvas, size, ink, card, usedThemeColor(TOPO_CARD_LINE_VAR), texture);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(material);
   const scale = labelSpriteScale(size);

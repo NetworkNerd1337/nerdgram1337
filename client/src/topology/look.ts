@@ -15,6 +15,14 @@ export const ROLE_LABEL: Record<DeviceRole, string> = {
 };
 
 /** Theme custom properties. No raw colours. */
+export const TOPO_LINK_VAR = "--topo-link";
+export const TOPO_BUNDLE_VAR = "--topo-bundle";
+export const TOPO_FLOOR_VAR = "--topo-floor";
+export const TOPO_RING_VAR = "--topo-ring";
+export const TOPO_CARD_VAR = "--topo-card";
+export const TOPO_CARD_INK_VAR = "--topo-card-ink";
+export const TOPO_CARD_LINE_VAR = "--topo-card-line";
+
 export const ROLE_COLOR_VAR: Record<DeviceRole, string> = {
   router: "--topo-router",
   switch: "--topo-switch",
@@ -24,6 +32,83 @@ export const ROLE_COLOR_VAR: Record<DeviceRole, string> = {
   server: "--topo-station",
   other: "--topo-other",
 };
+
+type Rgb = { r: number; g: number; b: number };
+
+function channel(value: number): number {
+  const scaled = value / 255;
+  return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+/** Parse a hex colour or an `rgb()` / `rgba()` string from a computed style. */
+export function parseThemeColor(value: string): Rgb | null {
+  const text = value.trim();
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(text);
+  if (hex) {
+    const raw = hex[1] ?? "";
+    const full = raw.length === 3 ? [...raw].map((part) => part + part).join("") : raw;
+    const number = Number.parseInt(full, 16);
+    return { r: (number >> 16) & 255, g: (number >> 8) & 255, b: number & 255 };
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(text);
+  if (!rgb) return null;
+  return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) };
+}
+
+function rgbHex({ r, g, b }: Rgb): string {
+  const part = (channel: number) => Math.round(channel).toString(16).padStart(2, "0");
+  return `#${part(r)}${part(g)}${part(b)}`;
+}
+
+/** WCAG relative luminance for a hex or rgb colour. */
+export function relativeLuminance(value: string): number {
+  const rgb = parseThemeColor(value);
+  if (!rgb) return 0;
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+}
+
+/** WCAG contrast ratio. 1 is identical, 21 is black on white. */
+export function contrastRatio(a: string, b: string): number {
+  const left = relativeLuminance(a);
+  const right = relativeLuminance(b);
+  const lighter = Math.max(left, right);
+  const darker = Math.min(left, right);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Follow `var(--token)` and `color-mix(in srgb, var(--a) N%, var(--b))`
+ * through a map of custom properties. The browser does this for real;
+ * tests use the same rules on the stylesheet.
+ */
+export function resolveThemeValue(value: string, tokens: Readonly<Record<string, string>>, depth = 0): string {
+  if (depth > 8) return value.trim();
+  const trimmed = value.trim();
+  const variable = /^var\(\s*(--[a-z0-9-]+)\s*\)$/i.exec(trimmed);
+  if (variable) {
+    const next = tokens[variable[1] ?? ""];
+    return next ? resolveThemeValue(next, tokens, depth + 1) : trimmed;
+  }
+  const mix = /^color-mix\(\s*in\s+srgb\s*,\s*var\(\s*(--[a-z0-9-]+)\s*\)\s+([\d.]+)%\s*,\s*var\(\s*(--[a-z0-9-]+)\s*\)\s*\)$/i.exec(trimmed);
+  if (!mix) return trimmed;
+  const amount = Number(mix[2]) / 100;
+  const first = parseThemeColor(resolveThemeValue(`var(${mix[1]})`, tokens, depth + 1));
+  const second = parseThemeColor(resolveThemeValue(`var(${mix[3]})`, tokens, depth + 1));
+  if (!first || !second || !Number.isFinite(amount)) return trimmed;
+  const blend = (from: number, to: number) => from * amount + to * (1 - amount);
+  return rgbHex({ r: blend(first.r, second.r), g: blend(first.g, second.g), b: blend(first.b, second.b) });
+}
+
+/** The colour a custom property actually paints, after `var()` and `color-mix`. */
+export function usedThemeColor(name: string): string {
+  if (typeof document === "undefined") return "";
+  const probe = document.createElement("span");
+  probe.style.color = `var(${name})`;
+  document.documentElement.appendChild(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value || "";
+}
 
 export function deviceRole(capabilityClass: string, capability: string): DeviceRole {
   const text = `${capability} ${capabilityClass}`.toLowerCase();

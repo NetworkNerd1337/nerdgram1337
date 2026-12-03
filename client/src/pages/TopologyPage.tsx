@@ -19,7 +19,7 @@ import {
   shortNamesFromStorage,
   writeShortNames,
 } from "../topology/labels";
-import { curvePoints, deviceRole, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, type DeviceRole } from "../topology/look";
+import { curvePoints, deviceRole, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, TOPO_CARD_VAR, TOPO_CARD_INK_VAR, TOPO_LINK_VAR, usedThemeColor, type DeviceRole } from "../topology/look";
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
 import { editorHref, returnToEditor, type OpenerTab } from "../lib/topologyReturn";
@@ -44,8 +44,7 @@ type LinkEdge = {
 };
 
 function themeColor(name: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || "currentColor";
+  return usedThemeColor(name) || "currentColor";
 }
 
 function roleOf(device: Device): DeviceRole {
@@ -149,12 +148,11 @@ export function TopologyPage() {
 
   const paint = useCallback(() => {
     const background = themeColor("--bg");
-    const line = themeColor("--line");
     sceneRef.current?.setColors(
       background,
-      line,
-      themeColor("--ink"),
-      themeColor("--bg-elevated"),
+      themeColor(TOPO_LINK_VAR),
+      themeColor(TOPO_CARD_INK_VAR),
+      themeColor(TOPO_CARD_VAR),
       devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source, role: roleOf(device) })),
     );
   }, [devices]);
@@ -559,10 +557,10 @@ function measureFlatText(text: string, font: string): number {
   return Number.isFinite(width) && width > 0 ? width : text.length * 56;
 }
 
-function RoleMark({ role, source, selected }: { role: DeviceRole; source: boolean; selected: boolean }) {
+function RoleMark({ role, source, selected, hot }: { role: DeviceRole; source: boolean; selected: boolean; hot: boolean }) {
   const fill = `var(${ROLE_COLOR_VAR[role]})`;
   const mark = source ? "topology-node is-source" : "topology-node";
-  const className = selected ? `${mark} is-selected` : mark;
+  const className = `${mark}${selected ? " is-selected" : hot ? " is-hot" : ""}`;
   if (role === "ap") return <ellipse className={className} cx={0} cy={0} rx={0.22} ry={0.14} style={{ fill }} />;
   if (role === "phone") return <rect className={className} x={-0.08} y={-0.16} width={0.16} height={0.32} rx={0.04} style={{ fill }} />;
   if (role === "server") return <rect className={className} x={-0.12} y={-0.16} width={0.24} height={0.32} rx={0.03} style={{ fill }} />;
@@ -752,7 +750,7 @@ function FlatView({
             <path
               key={link.id}
               d={d}
-              className={`topology-link${pulses ? " is-pulse" : ""}${dim ? " is-dim" : ""}`}
+              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses ? " is-pulse" : ""}${dim ? " is-dim" : ""}`}
             />
           );
         })}
@@ -775,7 +773,7 @@ function FlatView({
               onPointerEnter={() => setHovered(device.id)}
               onPointerLeave={() => setHovered((current) => (current === device.id ? "" : current))}
             >
-              <RoleMark role={role} source={device.source} selected={device.id === selected} />
+              <RoleMark role={role} source={device.source} selected={device.id === selected} hot={device.id === hovered} />
               <circle
                 r={0.34}
                 className="topology-hit"

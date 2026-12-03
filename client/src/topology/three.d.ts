@@ -106,9 +106,13 @@ declare module "three" {
   }
   export class AmbientLight extends Object3D {
     constructor(color?: string | number | Color, intensity?: number);
+    color: Color;
+    intensity: number;
   }
   export class DirectionalLight extends Object3D {
     constructor(color?: string | number | Color, intensity?: number);
+    color: Color;
+    intensity: number;
   }
   export class Mesh extends Object3D {
     constructor(geometry?: BufferGeometry, material?: Material);
