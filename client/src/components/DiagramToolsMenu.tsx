@@ -16,6 +16,10 @@ export function DiagramToolsMenu({
   onSuggest,
   onLink,
   onLinks,
+  showTopology = false,
+  hasTopology = false,
+  onTopology,
+  onRemoveTopology,
 }: {
   source: string;
   path: string;
@@ -27,6 +31,10 @@ export function DiagramToolsMenu({
   onSuggest: () => void;
   onLink: () => void;
   onLinks: () => void;
+  showTopology?: boolean;
+  hasTopology?: boolean;
+  onTopology?: (view: "3d" | "2d") => void;
+  onRemoveTopology?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
@@ -165,6 +173,54 @@ export function DiagramToolsMenu({
           >
             Suggest groups
           </button>
+          {showTopology ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="topology-3d"
+                disabled={!loaded}
+                onClick={() => {
+                  if (!loaded) return;
+                  close(false);
+                  onTopology?.("3d");
+                }}
+              >
+                3-D view
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="topology-2d"
+                disabled={!loaded}
+                onClick={() => {
+                  if (!loaded) return;
+                  close(false);
+                  onTopology?.("2d");
+                }}
+              >
+                2-D view
+              </button>
+              {hasTopology ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="editor-more-item"
+                  data-testid="topology-remove"
+                  disabled={readOnly || !loaded}
+                  onClick={() => {
+                    if (readOnly || !loaded) return;
+                    close(false);
+                    onRemoveTopology?.();
+                  }}
+                >
+                  Remove 3-D/2-D view
+                </button>
+              ) : null}
+            </>
+          ) : null}
           {flowchart ? (
             <button
               type="button"

@@ -32,7 +32,8 @@
         "react-dom",
         "react-markdown",
         "react-router-dom",
-        "svg2pdf.js"
+        "svg2pdf.js",
+        "three"
       ],
       "devDependencies": [
         "@types/node",

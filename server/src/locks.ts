@@ -547,6 +547,31 @@ export async function relocateLocks(
   }
 }
 
+export type EditorPresence = {
+  path: string;
+  instanceName: string;
+  hostname: string;
+  instanceId: string;
+  acquiredAt: string;
+  stale: boolean;
+};
+
+/** Read-only list of editor locks. Tokens and process ids stay on disk. */
+export async function listEditing(): Promise<EditorPresence[]> {
+  const locks = await eachLock();
+  return locks
+    .filter((lock) => lock.token !== "unreadable" && lock.path.endsWith(".mmd"))
+    .map((lock) => ({
+      path: lock.path,
+      instanceName: lock.instanceName || lock.hostname || "This computer",
+      hostname: lock.hostname || "",
+      instanceId: lock.instanceId || "",
+      acquiredAt: lock.acquiredAt,
+      stale: lock.stale,
+    }))
+    .sort((a, b) => a.path.localeCompare(b.path) || a.instanceName.localeCompare(b.instanceName));
+}
+
 /** Startup audit. Uses the same lock parser as a lock read. */
 export async function auditLockState(): Promise<void> {
   await eachLock();

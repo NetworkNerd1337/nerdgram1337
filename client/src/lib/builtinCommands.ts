@@ -51,6 +51,14 @@ const builtin: PaletteCommand[] = [
     },
   },
   {
+    id: "nav.editing",
+    title: "Who's editing",
+    section: "Go",
+    keywords: ["locks", "mode b", "instance"],
+    order: 34,
+    run: (ctx) => ctx.navigate("/editing"),
+  },
+  {
     id: "file.generate",
     title: "Generate diagram from data",
     section: "File",

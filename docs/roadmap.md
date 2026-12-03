@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work from 2.6.5 through 3.0.0. 2.6.4 Astrolabe is the current release. This is a plan, not a commitment. Scope and order can change.
+Planned work from 2.7.0 through 3.0.0. 2.6.5 Quadrant is the current release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -19,7 +19,7 @@ Planned work from 2.6.5 through 3.0.0. 2.6.4 Astrolabe is the current release. T
 
 ## Where we are
 
-The current release is 2.6.4, code name Astrolabe. A node can open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.3 is the previous release. It was deprecated on 2026-11-30, and its npm version and GHCR tag stay through 2026-12-30. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.6.5 Quadrant.
+The current release is 2.6.5, code name Quadrant. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.4 is the previous release. It was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next planned line is 2.7.0 Octant.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -29,7 +29,7 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, and 2.6 Astrolabe are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use that name. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, and 2.6.5 Quadrant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 uses Quadrant. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
@@ -38,7 +38,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.5.0 | Crossstaff | Released. Layered views. Editor path tracing. |
 | 2.5.5 | Theodolite | Released. Better sharing. Automatic clustering. |
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
-| 2.6.5 | Quadrant | Mode B who's editing view. 3-D and 2-D topology visualizer for CDP and LLDP diagrams. |
+| 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
 | 2.7.0 | Octant | Failure what-if simulator, after a research spike. |
 | 2.7.5 | Chronometer | Features to be determined. |
 | 2.8.0 | Latitude | Features to be determined. |
@@ -73,7 +73,7 @@ Suggest groups is a preview. Nothing is written until the person accepts. Accept
 
 ## 2.6.0 Astrolabe
 
-Released as v2.6.0. The current published release on this line is 2.6.4.
+Released as v2.6.0. The current published release on this line is 2.6.5.
 
 **Date and time format** (#395). Settings has Browser default, 24-hour, 12-hour, and ISO. The choice is in this browser and updates the clocks already on screen. A lock from another instance names the holder and formats the open time with that choice. The server sends the time as an ISO timestamp.
 
@@ -86,6 +86,8 @@ Released as v2.6.0. The current published release on this line is 2.6.4.
 **Generate from data split** (#398). An optional diagram column puts each device in a child diagram. The same name is one file. The overview links to every child, and a link that crosses files becomes a click to the other diagram. The plan lists the files, the links, and any problem with the exact fix. Nothing is written until you confirm. Without the column, a device with 50 or more neighbors only proposes a split. A sample CSV is on the generate page and in [docs/samples/split/campus-split.csv](samples/split/campus-split.csv).
 
 ## 2.6.5 Quadrant
+
+Released as v2.6.5.
 
 ### Who's editing
 

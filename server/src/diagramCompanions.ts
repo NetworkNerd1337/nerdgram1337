@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSafeDataPath, readDataSource, replaceDataSourcePaths } from "./diagramData.js";
+import { isSafeDataPath, readDataSource, readTopologyPath, replaceDataSourcePaths, replaceTopologyPath } from "./diagramData.js";
 import { resolveSafePath } from "./paths.js";
 import {
   httpFail,
@@ -47,6 +47,20 @@ export function joinRel(dir: string, name: string): string {
   return dir ? `${dir}/${name}` : name;
 }
 
+/** The only topology file a diagram may own: `<same dir>/<stem>.topology.json`. */
+export function canonicalTopologyFile(diagramPath: string): string {
+  const dir = parentDir(diagramPath);
+  const name = `${diagramStem(diagramPath)}.topology.json`;
+  return dir ? `${dir}/${name}` : name;
+}
+
+/** The recorded key when it is exactly this diagram's sidecar. Anything else is ignored. */
+export function acceptedTopologyPath(diagramPath: string, content: string): string {
+  const recorded = normalizeRelative(readTopologyPath(content));
+  const canonical = canonicalTopologyFile(diagramPath);
+  return recorded === canonical ? canonical : "";
+}
+
 /**
  * Where a data file should sit after its diagram moves.
  * A sibling named with the diagram stem follows the new stem
@@ -84,22 +98,38 @@ export function recordedSourcePaths(content: string): string[] {
   return out;
 }
 
-/** Source paths that live in the same directory as the diagram. */
+/** Source paths, and this diagram's own topology sidecar, that live beside the diagram. */
 export function companionPaths(diagramPath: string, content: string): string[] {
   const dir = parentDir(diagramPath);
-  return recordedSourcePaths(content).filter((item) => parentDir(item) === dir);
+  const recorded = recordedSourcePaths(content);
+  const topology = acceptedTopologyPath(diagramPath, content);
+  const all = topology ? [...recorded, topology] : recorded;
+  const seen = new Set<string>();
+  return all.filter((item) => {
+    if (seen.has(item) || parentDir(item) !== dir) return false;
+    seen.add(item);
+    return true;
+  });
 }
 
 export function rewriteSourcePrefix(content: string, fromDir: string, toDir: string): string {
+  let next = content;
   const source = readDataSource(content);
-  if (!source) return content;
-  const file = prefixPath(source.file, fromDir, toDir);
-  const edgesFile = source.edgesFile ? prefixPath(source.edgesFile, fromDir, toDir) : undefined;
-  if (file === source.file && edgesFile === source.edgesFile) return content;
-  return replaceDataSourcePaths(content, {
-    ...(file !== source.file ? { file } : {}),
-    ...(edgesFile && edgesFile !== source.edgesFile ? { edgesFile } : {}),
-  });
+  if (source) {
+    const file = prefixPath(source.file, fromDir, toDir);
+    const edgesFile = source.edgesFile ? prefixPath(source.edgesFile, fromDir, toDir) : undefined;
+    if (file !== source.file || (edgesFile && edgesFile !== source.edgesFile)) {
+      next = replaceDataSourcePaths(content, {
+        ...(file !== source.file ? { file } : {}),
+        ...(edgesFile && edgesFile !== source.edgesFile ? { edgesFile } : {}),
+      });
+    }
+  }
+  const topology = readTopologyPath(next);
+  if (!topology.toLowerCase().endsWith(".topology.json")) return next;
+  const moved = prefixPath(topology, fromDir, toDir);
+  if (!moved.toLowerCase().endsWith(".topology.json") || moved === topology) return next;
+  return replaceTopologyPath(next, moved);
 }
 
 function prefixPath(dataPath: string, fromDir: string, toDir: string): string {
@@ -303,14 +333,23 @@ async function relocateFileCompanions(
 }
 
 function applyDataMapping(content: string, mapping: ReadonlyMap<string, string>): string {
+  let next = content;
   const source = readDataSource(content);
-  if (!source) return content;
-  const file = mapping.get(normalizeRelative(source.file));
-  const edgesFile = source.edgesFile ? mapping.get(normalizeRelative(source.edgesFile)) : undefined;
-  return replaceDataSourcePaths(content, {
-    ...(file ? { file } : {}),
-    ...(edgesFile ? { edgesFile } : {}),
-  });
+  if (source) {
+    const file = mapping.get(normalizeRelative(source.file));
+    const edgesFile = source.edgesFile ? mapping.get(normalizeRelative(source.edgesFile)) : undefined;
+    if (file || edgesFile) {
+      next = replaceDataSourcePaths(content, {
+        ...(file ? { file } : {}),
+        ...(edgesFile ? { edgesFile } : {}),
+      });
+    }
+  }
+  const topology = readTopologyPath(next);
+  if (!topology) return next;
+  const moved = mapping.get(normalizeRelative(topology));
+  if (moved && moved.toLowerCase().endsWith(".topology.json")) return replaceTopologyPath(next, moved);
+  return replaceTopologyPath(next, null);
 }
 
 /**

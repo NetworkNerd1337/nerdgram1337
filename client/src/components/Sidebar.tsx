@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { DragPayload } from "../lib/drag";
 import type { TreeNode } from "../types";
 import { Brand } from "./Brand";
@@ -76,6 +76,7 @@ export function Sidebar({
   onTrashDrop,
   healthActive = false,
 }: SidebarProps) {
+  const editingActive = useLocation().pathname === "/editing";
   const [recentOpen, setRecentOpen] = useState(() => readFlag(browserStorage(), RECENT_OPEN_KEY, true));
   const rootDrop =
     dropHighlight?.path === ""
@@ -176,6 +177,9 @@ export function Sidebar({
           {attentionCount != null && attentionCount > 0 ? (
             <span className="attention-badge" aria-hidden="true">{` (${attentionCount})`}</span>
           ) : null}
+        </Link>
+        <Link className={`nav-link${editingActive ? " active" : ""}`} to="/editing">
+          Who's editing
         </Link>
         <Link className="nav-link" to="/reference" target="_blank" rel="noopener">
           Syntax reference

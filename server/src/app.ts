@@ -880,6 +880,70 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/editors", async (_req, res) => {
+    try {
+      res.json({ editors: await locks.listEditing() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/topology", async (req, res) => {
+    try {
+      const topology = await import("./topology.js");
+      const diagramPath = topology.assertDiagramPath(req.query.path);
+      const file = await store.readFile(diagramPath);
+      const token = typeof req.query.lockToken === "string" ? req.query.lockToken : null;
+      let persist = false;
+      try {
+        await locks.assertWriteAllowed(diagramPath, token);
+        persist = true;
+      } catch {
+        persist = false;
+      }
+      res.json(await topology.readTopology(diagramPath, file.content, persist));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/topology", async (req, res) => {
+    try {
+      if (!jsonObject(req, res)) return;
+      const topology = await import("./topology.js");
+      const diagramPath = topology.assertDiagramPath(req.body.path);
+      const view = req.body.view === "2d" ? "2d" : req.body.view === "3d" ? "3d" : "";
+      if (!view) {
+        res.status(400).json({ error: "view must be 3d or 2d", code: "invalid" });
+        return;
+      }
+      const token = typeof req.body.lockToken === "string" ? req.body.lockToken : null;
+      await locks.assertWriteAllowed(diagramPath, token);
+      const file = await store.readFile(diagramPath);
+      const created = await topology.createTopology(diagramPath, file.content, view);
+      const written = await store.writeFile(diagramPath, created.content, { lockToken: token, force: true });
+      res.status(201).json({ path: diagramPath, file: created.file, view, hash: written.hash });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/topology", async (req, res) => {
+    try {
+      if (!jsonObject(req, res)) return;
+      const topology = await import("./topology.js");
+      const diagramPath = topology.assertDiagramPath(req.body.path);
+      const token = typeof req.body.lockToken === "string" ? req.body.lockToken : null;
+      await locks.assertWriteAllowed(diagramPath, token);
+      const file = await store.readFile(diagramPath);
+      const content = await topology.removeTopology(file.content, diagramPath);
+      await store.writeFile(diagramPath, content, { lockToken: token, force: true });
+      res.json({ path: diagramPath, removed: true });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/import/foreign", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
     try {
       const name = typeof req.query.name === "string" ? req.query.name : "diagram";

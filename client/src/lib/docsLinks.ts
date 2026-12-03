@@ -13,6 +13,8 @@ export const PAGE_DOCS = {
   newDiagram: "docs/features.md#new-diagrams",
   generate: "docs/generate-from-data.md",
   health: "docs/features.md#diagram-health-page",
+  editing: "docs/features.md#whos-editing",
+  topology: "docs/features.md#topology-view",
   reference: "docs/features.md#syntax-reference",
   present: "docs/features.md#presentation",
 } as const;

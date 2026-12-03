@@ -17,6 +17,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Editing](#editing)
   - [Header and rename](#header-and-rename)
   - [Editor lock](#editor-lock)
+- [Who's editing](#whos-editing)
+- [Topology view](#topology-view)
   - [Save conflict](#save-conflict)
 - [Layered views](#layered-views)
   - [Turning layers on](#turning-layers-on)
@@ -215,7 +217,7 @@ Drag the divider between the code pane and the preview to give either side more 
 The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**.
 
 - At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row.
-- **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. **Trace path** opens over the canvas instead of pushing the diagram down.
+- **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. On a CDP or LLDP diagram it also lists **3-D view** and **2-D view**. **Trace path** opens over the canvas instead of pushing the diagram down.
 - **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Editing a user-created template leaves out **History** and **Refresh from data**.
 - Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
 
@@ -758,6 +760,18 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 **Diagram health** is that list for the whole library. It is not a box on the dashboard. A thumbnail whose file could not be read still shows **Can't read file**, with the reason and **Retry**. A thumbnail whose diagram cannot be drawn shows a **Parse error** badge, and the card border is the same red as that badge. A diagram that still draws, but has error-level check problems, shows a red error count and the same red border. Warnings that are not muted show a yellow pill, such as **3 warnings**, and a yellow border. The yellow is the warning color already used for checks, and the pill text is dark in the light theme and the dark theme. Muted warnings add no pill and no yellow border. An error hides the warning pill. The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment. A header that cannot be parsed shows **Settings error** on the grid and in the list, with that same red border. Hovering the pill says the settings block at the top of the file (front matter) has an error, and it includes the line when the file has one. It does not say **Parse error**. **Parse error** stays the badge when Mermaid cannot draw the diagram, on the card and in the list. A syntax error is not shown as a count such as **1 error**. When the header is the only problem and the diagram body can still be drawn, the thumbnail draws the body and leaves the broken header out, so the card is not left on Preview unavailable. One unreadable diagram does not stop the server, the dashboard, search, sync, or link checks. The log names that file in one line, and those walks skip it. The diagram list, the tag list, and **Repair links** name it as unreadable and still return the rest. Opening the file itself, or asking for its thumbnail, still reports the error.
 
 ![Diagram health lists findings for the library, with a summary strip and filters.](images/diagram-health.png)
+
+## Who's editing
+
+**Who's editing** is in the sidebar. It lists every diagram that is open in this library. Each row names the diagram, the instance, when the lock was taken, and whether the lock looks stale. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
+
+## Topology view
+
+A diagram generated from CDP or LLDP can open a **3-D view** or a **2-D view**. The commands are in **Diagram tools**, and only for those diagrams. They are not in template editing, Present, or the dashboard. Nothing is created until you pick one. The view opens in its own tab and does not change the Mermaid diagram.
+
+The picture is saved as `<name>.topology.json` next to the diagram, and the path is stored in the file header. **Refresh from data**, a later save of the data file, and opening the tab when the data has changed rebuild that file. A refresh you do not apply changes nothing. A diagram you never opt in for stays as it was. If a rebuild fails, the previous picture stays and the tab says why. **Remove 3-D/2-D view** deletes only that file.
+
+Both views list neighbors, a legend, stats, and the device you select, including the management address, software version, and MTU when the paste had them. Parallel links stay separate. **Full screen** and the `F` key fill the window, and Escape leaves it. **Presentation** hides the toolbar and the side panel and leaves the picture and a small legend. The view fits the window when it opens, when the window changes size, and when it goes full screen. **Auto-rotate** is off until you turn it on. Colors come from the app theme and follow Light, Dark, and Match system. Three.js is bundled with the app and loads only on that tab. A browser without WebGL opens the 2-D view and says so. Rename, move, duplicate, delete, and trash keep the file with the diagram, the same way they keep the CDP or LLDP file.
 
 ## Linked diagrams
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
-import { isSafeDataPath } from "./diagramData.js";
+import { isSafeDataPath, replaceTopologyPath } from "./diagramData.js";
 import { siblingNetworkPath } from "./exporters/resolve.js";
 import {
   applyExternalDataRepairs,
@@ -407,6 +407,8 @@ export async function writeFile(
   await noteDiagramSighting({ path: relative, hash: hashContent(content) });
   noteSync({ kind: "content", summary: `Update ${relative}` });
   invalidateDiagramLint([relative]);
+  const topology = await import("./topology.js");
+  await topology.rebuildTopologyIfPresent(relative, content);
   return {
     path: relative,
     mtimeMs: stat.mtimeMs,
@@ -731,7 +733,7 @@ export async function duplicateItem(
     noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${written.path}` });
     return { path: written.path, type: "file", dataFiles: copied.dataFiles };
   }
-  const written = await writeFile(destRel, content);
+  const written = await writeFile(destRel, replaceTopologyPath(content, null));
   noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${written.path}` });
   return { path: written.path, type: "file", dataFiles: [] };
 }

@@ -86,7 +86,7 @@ These are remembered in this browser, not in the library:
 
 - Opening a diagram writes a lock. The editor heartbeats every 15 seconds by updating that file in place.
 - Another install can take over only after the holder closes the diagram, or after the heartbeat is older than 90 seconds. A crashed process of this same install on this computer drops its own lock right away.
-- They see who has it: the instance name, and the hostname when the two differ.
+- They see who has it: the instance name, and the hostname when the two differ. **Who's editing** in the sidebar lists those locks for the whole library. It is read-only.
 - A save that lost the race says the file changed on disk. NerdGram does not merge the two edits.
 - The install that does not hold `.meta/instance-lock.json` pauses background GitHub sync, update checks, and diagram sighting writes. Editor locks still say who has a diagram open.
 - Recreating a container gets a new instance id only while the old `.meta/instance-lock.json` is still fresh, under 45 seconds. Diagram locks from that old container then wait out 90 seconds. Otherwise the only container keeps the id from `.meta/instance.json`.

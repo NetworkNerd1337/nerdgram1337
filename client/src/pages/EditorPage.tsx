@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { readDataSource } from "../../../server/src/diagramData.ts";
+import { readDataSource, readTopologyPath } from "../../../server/src/diagramData.ts";
+import { editorAfterTopologyWrite } from "../lib/topologyDisk";
 import { indexDiagramLinks, insertDiagramLink, linksFor } from "../../../server/src/diagramLinks.ts";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
@@ -1205,6 +1206,56 @@ export function EditorPage() {
     if (next.ok && next.migrated) setCode(next.source);
   };
   const dataSource = useMemo(() => readDataSource(code), [code]);
+  const topologyEligible = !templateId && (dataSource?.format === "cdp" || dataSource?.format === "lldp");
+  const hasTopology = Boolean(readTopologyPath(code));
+  const openTopology = (view: "3d" | "2d") => {
+    const href = `/topology/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+    const launch = () => window.open(href, "_blank", "noopener");
+    if (hasTopology) {
+      launch();
+      return;
+    }
+    void api
+      .createTopology(filePath, view, lockToken)
+      .then(() => api.readFile(filePath))
+      .then((file) => {
+        adoptTopologyDisk(file, filePath);
+        launch();
+      })
+      .catch((err: unknown) => {
+        setLoadError(err instanceof Error ? err.message : "Could not create the topology view.");
+      });
+  };
+  const removeTopology = () => {
+    void api
+      .deleteTopology(filePath, lockToken)
+      .then(() => api.readFile(filePath))
+      .then((file) => {
+        adoptTopologyDisk(file, filePath);
+      })
+      .catch((err: unknown) => {
+        setLoadError(err instanceof Error ? err.message : "Could not remove the topology view.");
+      });
+  };
+  const adoptTopologyDisk = (file: { content: string; mtimeMs: number; hash: string }, diagramPath: string) => {
+    const adopted = editorAfterTopologyWrite(latestCodeRef.current, file, diagramPath);
+    baselineRef.current = adopted.baseline;
+    conflictRef.current = false;
+    setConflict(null);
+    latestCodeRef.current = adopted.content;
+    if (adopted.content === file.content) {
+      skipNextSave.current = true;
+      lastSavedRef.current = adopted.content;
+      setSavedCode(adopted.content);
+      setCode(adopted.content);
+      setSaveState("saved");
+      return;
+    }
+    lastSavedRef.current = file.content;
+    setSavedCode(file.content);
+    setCode(adopted.content);
+    setSaveState("saving");
+  };
   const refreshFromData = () => {
     if (readOnly || !dataSource) return;
     const emptyDiff: RefreshDiff = {
@@ -1704,6 +1755,10 @@ export function EditorPage() {
                 onLink={() => setLinkNodeOpen(true)}
                 onLinks={() => setLinksOpen(true)}
                 onSource={setCode}
+                showTopology={topologyEligible}
+                hasTopology={hasTopology}
+                onTopology={openTopology}
+                onRemoveTopology={removeTopology}
               />
             </div>
             <LayerControls

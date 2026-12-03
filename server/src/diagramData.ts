@@ -741,6 +741,33 @@ export function replaceDataSourcePaths(
   return fence(loaded.doc, loaded.body, loaded.bom);
 }
 
+/** `nerdgram.topology` path, or empty when this diagram has no saved view. */
+export function readTopologyPath(source: string): string {
+  try {
+    const loaded = loadYaml(source);
+    if ("error" in loaded) return "";
+    const value = loaded.doc.getIn(["nerdgram", "topology"]);
+    return typeof value === "string" ? value.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Set or clear `nerdgram.topology`. Other front matter stays. */
+export function replaceTopologyPath(source: string, topologyPath: string | null): string {
+  const loaded = loadYaml(source);
+  if ("error" in loaded) return source;
+  if (topologyPath) {
+    if (!isSafeDataPath(topologyPath) || !topologyPath.toLowerCase().endsWith(".topology.json")) return source;
+    loaded.doc.setIn(["nerdgram", "topology"], topologyPath);
+  } else if (isMap(loaded.doc.get("nerdgram"))) {
+    loaded.doc.deleteIn(["nerdgram", "topology"]);
+  } else {
+    return source;
+  }
+  return fence(loaded.doc, loaded.body, loaded.bom);
+}
+
 export function diffModels(before: GraphModel, after: GraphModel): GraphDiff {
   const previous = new Map(before.nodes.map((node) => [node.id, node]));
   const next = new Map(after.nodes.map((node) => [node.id, node]));
