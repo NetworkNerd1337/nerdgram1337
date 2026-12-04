@@ -28,14 +28,21 @@
   --card-warn-bg: var(--banner-warn-line);
   --card-warn-ink: #1c1404;
   --checks-focus: #1d5f82;
-  --topo-router: var(--accent);
-  --topo-switch: var(--ok);
-  --topo-wlan: var(--peach);
-  --topo-phone: var(--danger);
-  --topo-firewall: var(--checks-warn);
-  --topo-station: var(--ink-soft);
-  --topo-other: var(--line);
+  --topo-router: #1e5c86;
+  --topo-switch: #2a6a4a;
+  --topo-firewall: #8a5a12;
+  --topo-phone: #a33d3d;
+  --topo-wlan: #9a6230;
+  --topo-station: #3e5c74;
+  --topo-other: #5c5346;
   --topo-source: var(--accent);
+  --topo-link: #1f6a78;
+  --topo-bundle: #6a4e86;
+  --topo-floor: var(--bg-muted);
+  --topo-ring: var(--line);
+  --topo-card: var(--bg-elevated);
+  --topo-card-ink: var(--ink);
+  --topo-card-line: var(--ink-soft);
   --radius: 14px;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
@@ -84,14 +91,21 @@ html[data-theme="dark"] {
   --card-warn-bg: var(--checks-warn);
   --card-warn-ink: #1c1404;
   --checks-focus: #9ec9ff;
-  --topo-router: var(--accent);
-  --topo-switch: var(--ok);
-  --topo-wlan: var(--peach);
-  --topo-phone: var(--danger);
-  --topo-firewall: var(--checks-warn);
-  --topo-station: var(--ink-soft);
-  --topo-other: var(--line);
+  --topo-router: #7eafd6;
+  --topo-switch: #7dcaa0;
+  --topo-firewall: #e0c36a;
+  --topo-phone: #e7a3a3;
+  --topo-wlan: #e2b07a;
+  --topo-station: #a9bdd0;
+  --topo-other: #cbbda8;
   --topo-source: var(--accent);
+  --topo-link: #7ec4c4;
+  --topo-bundle: #c6b0dd;
+  --topo-floor: var(--bg-muted);
+  --topo-ring: var(--line);
+  --topo-card: var(--bg-elevated);
+  --topo-card-ink: var(--ink);
+  --topo-card-line: var(--ink-soft);
   color: var(--ink);
   color-scheme: dark;
   background:
@@ -6693,7 +6707,7 @@ g.edgeLabel.is-traced {
   height: 100%;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--accent-soft) 80%, transparent), transparent 58%),
+    radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--topo-floor) 55%, transparent), transparent 62%),
     linear-gradient(180deg, var(--bg-elevated), var(--bg));
 }
 .topology-diagram-scroll {
@@ -6854,14 +6868,15 @@ g.edgeLabel.is-traced {
   stroke-width: 0.04;
   cursor: pointer;
 }
-.topology-node.is-selected {
+.topology-node.is-selected,
+.topology-node.is-hot {
   stroke: var(--accent);
   stroke-width: 0.08;
 }
 .topology-link {
   fill: none;
-  stroke: var(--line);
-  stroke-width: 0.05;
+  stroke: var(--topo-link);
+  stroke-width: 0.11;
   stroke-linecap: round;
 }
 .topology-link.is-dim,
@@ -6873,18 +6888,24 @@ g.edgeLabel.is-traced {
   cursor: pointer;
 }
 .topology-label-card rect {
-  fill: var(--bg-elevated);
-  stroke: var(--line);
-  stroke-width: 0.02;
+  fill: var(--topo-card);
+  stroke: var(--topo-card-line);
+  stroke-width: 0.045;
+}
+.topology-link.is-bundle {
+  stroke: var(--topo-bundle);
 }
 .topology-link.is-pulse {
-  stroke: var(--accent);
-  stroke-width: 0.07;
+  stroke: var(--topo-link);
+  stroke-width: 0.16;
+}
+.topology-link.is-bundle.is-pulse {
+  stroke: var(--topo-bundle);
   animation: topology-pulse 1.6s ease-in-out infinite;
 }
 .topology-label,
 .topology-port {
-  fill: var(--ink);
+  fill: var(--topo-card-ink);
   font-size: 0.28px;
   font-family: var(--font-sans);
 }

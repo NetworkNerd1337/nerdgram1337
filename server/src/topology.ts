@@ -8,7 +8,7 @@ import { getDataRoot, resolveSafePath } from "./paths.js";
 import { hashContent, httpFail, normalizeRelative } from "./storage.js";
 import { atomicWriteText } from "./storage.js";
 
-export type CapabilityClass = "router" | "switch" | "wlan" | "phone" | "station" | "other";
+export type CapabilityClass = "router" | "firewall" | "switch" | "wlan" | "phone" | "station" | "other";
 
 export type TopologyDevice = {
   id: string;
@@ -53,10 +53,16 @@ export type TopologyRead = {
   fresh: boolean;
 };
 
-const CLASS_ORDER: CapabilityClass[] = ["router", "switch", "wlan", "phone", "station", "other"];
+const CLASS_ORDER: CapabilityClass[] = ["router", "firewall", "switch", "wlan", "phone", "station", "other"];
 
-export function capabilityClass(capability: string): CapabilityClass {
-  const text = capability.toLowerCase();
+/** Firewall words in a capability list or a platform string, such as ASA, FTD, or Firepower. */
+export function isFirewallText(text: string): boolean {
+  return /firewall|firepower|\bftd\b|\basa\b|\basa\d/i.test(text);
+}
+
+export function capabilityClass(capability: string, platform = ""): CapabilityClass {
+  const text = `${capability} ${platform}`.toLowerCase();
+  if (isFirewallText(text)) return "firewall";
   if (text.includes("router")) return "router";
   if (text.includes("switch") || text.includes("bridge")) return "switch";
   if (text.includes("wlan") || text.includes("wireless")) return "wlan";
@@ -95,9 +101,10 @@ export function modelFromLinks(links: readonly NormalizedNeighbor[]): TopologyMo
   };
   const fill = (device: TopologyDevice, platform: string, capability: string, ip: string, software: string) => {
     if (!device.platform && platform) device.platform = platform;
-    if (!device.capability && capability) {
-      device.capability = capability;
-      device.capabilityClass = capabilityClass(capability);
+    if (!device.capability && capability) device.capability = capability;
+    if (capability || platform) {
+      const next = capabilityClass(device.capability, device.platform);
+      if (device.capabilityClass === "other" || next === "firewall") device.capabilityClass = next;
     }
     if (!device.managementIp && ip) device.managementIp = ip;
     if (!device.software && software) device.software = software;

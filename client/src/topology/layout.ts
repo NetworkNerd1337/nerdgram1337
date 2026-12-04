@@ -205,10 +205,15 @@ export type FitCamera = {
   far: number;
 };
 
-/** Camera that frames the real bounds. The far plane tracks that size. */
+/**
+ * Camera that frames the real bounds, including label cards when the caller
+ * puts them in the radius. The distance is just past the vertical field of
+ * view, so open and Reset view do not leave a wide empty margin.
+ */
 export function fitCamera(bounds: Bounds): FitCamera {
   const radius = finite(bounds.radius) && bounds.radius > 0 ? bounds.radius : 1;
-  const distance = Math.max(radius * 2.5, 2.4);
+  const halfY = ((FIT_FOV_DEG * Math.PI) / 180) / 2;
+  const distance = Math.max((radius / Math.tan(halfY)) * 1.06, 2.2);
   const minDistance = Math.max(radius * 0.35, 1.2);
   const maxDistance = Math.max(radius * 6, distance);
   const far = maxDistance + radius * 2.5;

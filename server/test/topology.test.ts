@@ -7,8 +7,10 @@ import { deleteItem, duplicateItem, renameItem, writeFile } from "../src/fsStore
 import { parseLldpNeighbors } from "../src/neighbors/lldp.js";
 import { resolveSafePath } from "../src/paths.js";
 import { acceptedTopologyPath } from "../src/diagramCompanions.js";
+import { normalizeCapability } from "../src/neighbors/normalize.js";
 import {
   buildTopology,
+  capabilityClass,
   createTopology,
   defaultTopologyFile,
   modelFromLinks,
@@ -77,6 +79,13 @@ MTU: 1500
     expect(parsed.links[0]?.software).toMatch(/Version 15.2/);
     const model = modelFromLinks(parsed.links);
     expect(model.devices.find((device) => device.name === "dist-sw")?.capabilityClass).toBe("other");
+    expect(normalizeCapability("Firewall")).toBe("Firewall");
+    expect(normalizeCapability("Router Firewall")).toBe("Router, Firewall");
+    expect(capabilityClass("Firewall")).toBe("firewall");
+    expect(capabilityClass("Router", "Cisco ASA5520")).toBe("firewall");
+    expect(capabilityClass("Router", "Firepower 2110")).toBe("firewall");
+    expect(capabilityClass("Switch", "FTD 6.6")).toBe("firewall");
+    expect(capabilityClass("Router Switch", "C9300")).toBe("router");
     expect(model.links).toHaveLength(parsed.links.length);
   });
 

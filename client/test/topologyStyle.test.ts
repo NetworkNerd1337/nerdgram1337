@@ -5,14 +5,16 @@ import {
   countLabelOverlaps,
   FLAT_LABEL_SCREEN_PAD,
   flatLabelCard,
+  flatLabelWidthAfterScale,
   labelSize,
   labelText,
+  mergeGlyphOverrun,
   placeLabels,
   shortHostname,
   shortNamesFromStorage,
   widenFlatLabels,
 } from "../src/topology/labels";
-import { boundsOf, layoutTopology } from "../src/topology/layout";
+import { boundsOf, fitCamera, layoutTopology, pointInFrustum } from "../src/topology/layout";
 import { curvePoints, deviceRole } from "../src/topology/look";
 
 const LONG_NAME = "ga-atl-lkv-trans-sw01.lab.example.invalid";
@@ -196,9 +198,38 @@ describe("topology labels and look", () => {
     expect(first[0]).toEqual({ x: 0, y: 0, z: 0 });
     expect(first[first.length - 1]).toEqual({ x: 4, y: 0, z: 0 });
     expect(deviceRole("other", "Firewall")).toBe("firewall");
+    expect(deviceRole("router", "Router", "Cisco ASA5520")).toBe("firewall");
+    expect(deviceRole("other", "", "Firepower 2110")).toBe("firewall");
+    expect(deviceRole("switch", "Switch", "FTD")).toBe("firewall");
+    expect(deviceRole("switch", "Switch", "C9300")).toBe("switch");
     expect(deviceRole("switch", "Switch")).toBe("switch");
     expect(deviceRole("wlan", "Wireless")).toBe("ap");
     expect(deviceRole("station", "Server")).toBe("server");
+  });
+
+  it("refits a full-name card after a short-name measurement", () => {
+    const full = "edge-030-x.datacenter-east.corp.example.com";
+    const shortKey = `n1\n${labelText(full, true)}`;
+    const fullKey = `n1\n${full}`;
+    expect(mergeGlyphOverrun({ [shortKey]: 0.2 }, { [fullKey]: 1.7 })).toEqual({ [shortKey]: 0.2, [fullKey]: 1.7 });
+    expect(mergeGlyphOverrun({ [fullKey]: 0 }, { [fullKey]: 1.7 })?.[fullKey]).toBe(1.7);
+    expect(mergeGlyphOverrun({ [fullKey]: 1.7 }, { [fullKey]: 1.8 })).toBeNull();
+    const card = flatLabelCard(full, () => full.length * 56);
+    const viewBox = 180;
+    const pane = 960;
+    const scale = pane / viewBox;
+    const width = flatLabelWidthAfterScale(card, viewBox, pane, card.textWidth * scale + 1.7);
+    expect(width * scale).toBeGreaterThanOrEqual(card.textWidth * scale + 1.7 + FLAT_LABEL_SCREEN_PAD * 2 - 0.05);
+  });
+
+  it("frames the 3-D camera inside the old wide margin without dropping the sphere", () => {
+    for (const radius of [8, 40]) {
+      const bounds = { cx: 0, cy: 0, cz: 0, radius };
+      const fit = fitCamera(bounds);
+      expect(fit.distance / radius).toBeGreaterThan(2.15);
+      expect(fit.distance / radius).toBeLessThan(2.45);
+      expect(pointInFrustum({ x: radius * 0.85, y: 0, z: 0 }, bounds)).toBe(true);
+    }
   });
 
   it("does not hard-code a grey link colour in the scene", () => {

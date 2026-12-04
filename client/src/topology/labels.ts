@@ -266,6 +266,29 @@ export function widenFlatLabels(
   return { half, widths };
 }
 
+/**
+ * Replace measured glyph overrun for the labels on screen. A short-name toggle
+ * or a theme change must be able to raise or lower the previous value.
+ * Returns null when nothing moved by more than `tolerance` CSS pixels.
+ */
+export function mergeGlyphOverrun(
+  current: Readonly<Record<string, number>>,
+  measured: Readonly<Record<string, number>>,
+  tolerance = 0.4,
+): Record<string, number> | null {
+  let changed = false;
+  const next: Record<string, number> = { ...current };
+  for (const [key, raw] of Object.entries(measured)) {
+    const overrun = Math.max(0, raw);
+    const prev = current[key];
+    if (prev === undefined || Math.abs(prev - overrun) > tolerance) {
+      next[key] = overrun;
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}
+
 /** Saved "short" or "full" wins. With nothing saved, long lists use the short name. */
 export function shortNamesFromStorage(raw: string | null, neighborCount: number): boolean {
   if (raw === "short") return true;

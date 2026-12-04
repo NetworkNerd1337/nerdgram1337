@@ -24,7 +24,7 @@ const PREFIXES: { re: RegExp; display: string; key: string }[] = [
   { re: /^(?:vlan|vl)/, display: "Vl", key: "vl" },
 ];
 
-const CAPABILITY_ORDER = ["Router", "Switch", "Phone", "WLAN", "Station", "Cable", "Repeater", "Other"] as const;
+const CAPABILITY_ORDER = ["Router", "Firewall", "Switch", "Phone", "WLAN", "Station", "Cable", "Repeater", "Other"] as const;
 
 const CAPABILITY_LETTER: Record<string, string> = {
   r: "Router",
@@ -41,6 +41,10 @@ const NOT_CAPABILITY_CODES = new Set(["stp", "igmp", "cdp", "lldp", "mndp", "vla
 
 const CAPABILITY_WORD: Record<string, string> = {
   router: "Router",
+  firewall: "Firewall",
+  asa: "Firewall",
+  ftd: "Firewall",
+  firepower: "Firewall",
   switch: "Switch",
   bridge: "Switch",
   telephone: "Phone",
