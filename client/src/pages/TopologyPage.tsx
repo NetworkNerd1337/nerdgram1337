@@ -13,6 +13,7 @@ import {
   FLAT_LABEL_FONT,
   flatLabelCard,
   labelText,
+  leaderSegment,
   placeLabels,
   mergeGlyphOverrun,
   widenFlatLabels,
@@ -563,6 +564,29 @@ function measureFlatText(text: string, font: string): number {
   return Number.isFinite(width) && width > 0 ? width : text.length * 56;
 }
 
+function LabelLeader({
+  node,
+  card,
+  halfWidth,
+  halfHeight,
+}: {
+  node: { x: number; y: number };
+  card: { x: number; z: number };
+  halfWidth: number;
+  halfHeight: number;
+}) {
+  const line = leaderSegment({ x: node.x, z: node.y }, card, halfWidth, halfHeight);
+  return (
+    <line
+      className="topology-leader"
+      x1={line.x1 - node.x}
+      y1={line.z1 - node.y}
+      x2={line.x2 - node.x}
+      y2={line.z2 - node.y}
+    />
+  );
+}
+
 function RoleMark({ role, source, selected, hot }: { role: DeviceRole; source: boolean; selected: boolean; hot: boolean }) {
   const fill = `var(${ROLE_COLOR_VAR[role]})`;
   const mark = source ? "topology-node is-source" : "topology-node";
@@ -792,6 +816,9 @@ function FlatView({
                   }
                 }}
               />
+              {showLabel && place?.leader ? (
+                <LabelLeader node={at} card={{ x: place.x, z: place.z }} halfWidth={width / 2} halfHeight={card.height / 2} />
+              ) : null}
               {showLabel ? (
                 <g
                   className="topology-label-card"
@@ -800,8 +827,8 @@ function FlatView({
                   data-text-width={card.textWidth}
                   transform={`translate(${(place?.x ?? at.x) - at.x} ${(place?.z ?? at.y) - at.y})`}
                 >
-                  <rect x={-width / 2} y={-card.height} width={width} height={card.height} rx={card.height * 0.25} />
-                  <text className="topology-label" y={-card.height / 2} fontSize={FLAT_LABEL_FONT} textAnchor="middle">
+                  <rect x={-width / 2} y={-card.height / 2} width={width} height={card.height} rx={card.height * 0.25} />
+                  <text className="topology-label" y={0} fontSize={FLAT_LABEL_FONT} textAnchor="middle" dominantBaseline="middle">
                     {shown}
                   </text>
                 </g>

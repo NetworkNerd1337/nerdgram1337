@@ -83,36 +83,87 @@ export type LabelAnchor = {
   priority?: number;
 };
 
-export type PlacedLabel = { x: number; z: number; y: number; visible: boolean };
+export type PlacedLabel = { x: number; z: number; y: number; visible: boolean; leader: boolean };
+
+/** Chassis hit target. The card's near edge starts just outside this. */
+export const NODE_MARK_RADIUS = 0.34;
+/** Gap between the node and the near edge of a card that has not been moved. */
+export const LABEL_ANCHOR_GAP = 0.08;
+/** A nudge smaller than this is still "next to the node" and draws no leader. */
+const LEADER_SLACK = 0.06;
+
+function spokeUnit(x: number, z: number, center: { x: number; z: number }): { ux: number; uz: number } {
+  let dx = x - center.x;
+  let dz = z - center.z;
+  let len = Math.hypot(dx, dz);
+  if (len < 1e-6) {
+    dx = 0;
+    dz = -1;
+    len = 1;
+  }
+  return { ux: dx / len, uz: dz / len };
+}
+
+/** How far an axis-aligned card extends from its center along a unit spoke. */
+export function radialHalfExtent(halfWidth: number, halfHeight: number, ux: number, uz: number): number {
+  return halfWidth * Math.abs(ux) + halfHeight * Math.abs(uz);
+}
 
 /**
- * Push each card out along its spoke, then keep nudging. A card that still
- * collides is hidden. Selection and the hub pass a higher priority so they stay.
+ * Card center just outside the node, on the spoke from the hub through the device.
+ * The near edge of the card, not its center, is what sits next to the node.
+ */
+export function anchorOnSpoke(
+  node: { x: number; z: number },
+  center: { x: number; z: number },
+  halfWidth: number,
+  halfHeight: number,
+): { x: number; z: number } {
+  const { ux, uz } = spokeUnit(node.x, node.z, center);
+  const reach = NODE_MARK_RADIUS + LABEL_ANCHOR_GAP + radialHalfExtent(halfWidth, halfHeight, ux, uz);
+  return { x: node.x + ux * reach, z: node.z + uz * reach };
+}
+
+/** Line from the node rim to the near edge of the card. Both ends are in diagram units. */
+export function leaderSegment(
+  node: { x: number; z: number },
+  card: { x: number; z: number },
+  halfWidth: number,
+  halfHeight: number,
+): { x1: number; z1: number; x2: number; z2: number } {
+  const { ux, uz } = spokeUnit(card.x, card.z, node);
+  const inset = radialHalfExtent(halfWidth, halfHeight, ux, uz);
+  return {
+    x1: node.x + ux * NODE_MARK_RADIUS,
+    z1: node.z + uz * NODE_MARK_RADIUS,
+    x2: card.x - ux * inset,
+    z2: card.z - uz * inset,
+  };
+}
+
+/**
+ * Seat each card next to its node along the spoke. Nudge outward when cards meet.
+ * A card that had to move sets `leader` so the view can draw a line back.
+ * A card that still collides is hidden. Selection and the hub pass a higher priority.
  */
 export function placeLabels(
   anchors: readonly LabelAnchor[],
   center: { x: number; z: number },
   gap = 0.04,
 ): Map<string, PlacedLabel> {
-  const shifted = anchors.map((anchor) => {
-    const dx = anchor.x - center.x;
-    const dz = anchor.z - center.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const out = Math.min(anchor.halfWidth * 0.35 + 0.12, 1.1);
-    return {
+  const ordered = anchors
+    .map((anchor) => ({
       ...anchor,
-      x: anchor.x + (dx / len) * out,
-      z: anchor.z + (dz / len) * out,
       halfHeight: anchor.halfHeight ?? 0.2,
       priority: anchor.priority ?? 0,
-    };
-  });
-  const ordered = [...shifted].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
+    }))
+    .sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : 1));
   const visible: { x: number; z: number; half: number; halfH: number }[] = [];
   const result = new Map<string, PlacedLabel>();
   for (const anchor of ordered) {
-    let x = anchor.x;
-    let z = anchor.z;
+    const rest = anchorOnSpoke(anchor, center, anchor.halfWidth, anchor.halfHeight);
+    let x = rest.x;
+    let z = rest.z;
     let shown = false;
     for (let step = 0; step < 3; step += 1) {
       const hit = visible.some((other) => boxesOverlap(x, z, anchor.halfWidth, anchor.halfHeight, other, gap));
@@ -120,15 +171,14 @@ export function placeLabels(
         shown = true;
         break;
       }
-      const dx = x - center.x;
-      const dz = z - center.z;
-      const len = Math.hypot(dx, dz) || 1;
+      const { ux, uz } = spokeUnit(anchor.x, anchor.z, center);
       const stepOut = Math.min(anchor.halfWidth * 0.22 + 0.08, 0.55);
-      x += (dx / len) * stepOut;
-      z += (dz / len) * stepOut;
+      x += ux * stepOut;
+      z += uz * stepOut;
     }
     if (shown) visible.push({ x, z, half: anchor.halfWidth, halfH: anchor.halfHeight });
-    result.set(anchor.id, { x, z, y: 0, visible: shown });
+    const leader = Math.hypot(x - rest.x, z - rest.z) > LEADER_SLACK;
+    result.set(anchor.id, { x, z, y: 0, visible: shown, leader });
   }
   return result;
 }

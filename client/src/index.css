@@ -6873,6 +6873,12 @@ g.edgeLabel.is-traced {
   stroke: var(--accent);
   stroke-width: 0.08;
 }
+.topology-leader {
+  fill: none;
+  stroke: var(--topo-card-line);
+  stroke-width: 0.03;
+  stroke-linecap: round;
+}
 .topology-link {
   fill: none;
   stroke: var(--topo-link);

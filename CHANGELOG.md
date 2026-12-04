@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** 3-D topology links, bundles, and pulses keep their colour at every orbit angle. A 2-D label sits next to its device along the spoke, and a label that moves to avoid a collision draws a line back to that device (#482).
 
 ## 2.6.7 "Quadrant" - 2026-12-04
 
