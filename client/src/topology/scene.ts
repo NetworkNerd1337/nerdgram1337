@@ -331,8 +331,10 @@ export async function mountTopologyScene(
     for (const item of meshes.values()) {
       if (!item.labelVisible) continue;
       const dx = item.sprite.position.x - bounds.cx;
+      const dy = item.sprite.position.y - bounds.cy;
       const dz = item.sprite.position.z - bounds.cz;
-      reach = Math.max(reach, Math.hypot(dx, dz) + item.sprite.scale.x / 2);
+      const extent = Math.max(item.sprite.scale.x, item.sprite.scale.y) / 2;
+      reach = Math.max(reach, Math.hypot(dx, dy, dz) + extent);
     }
     fitLimits = fitCamera({ ...bounds, radius: reach });
     camera.near = fitLimits.near;

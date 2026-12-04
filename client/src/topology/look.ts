@@ -110,9 +110,9 @@ export function usedThemeColor(name: string): string {
   return value || "";
 }
 
-export function deviceRole(capabilityClass: string, capability: string): DeviceRole {
-  const text = `${capability} ${capabilityClass}`.toLowerCase();
-  if (text.includes("firewall")) return "firewall";
+export function deviceRole(capabilityClass: string, capability: string, platform = ""): DeviceRole {
+  const text = `${capability} ${capabilityClass} ${platform}`.toLowerCase();
+  if (capabilityClass === "firewall" || /firewall|firepower|\bftd\b|\basa\b|\basa\d/.test(text)) return "firewall";
   if (capabilityClass === "wlan" || text.includes("access point") || text.includes("wireless") || text.includes("wlan")) return "ap";
   if (capabilityClass === "phone" || text.includes("phone")) return "phone";
   if (capabilityClass === "router" || text.includes("router")) return "router";

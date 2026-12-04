@@ -14,6 +14,7 @@ import {
   flatLabelCard,
   labelText,
   placeLabels,
+  mergeGlyphOverrun,
   widenFlatLabels,
   readShortNamesRaw,
   shortNamesFromStorage,
@@ -48,7 +49,7 @@ function themeColor(name: string): string {
 }
 
 function roleOf(device: Device): DeviceRole {
-  return deviceRole(device.capabilityClass, device.capability);
+  return deviceRole(device.capabilityClass, device.capability, device.platform);
 }
 
 function nodeColor(device: Device): string {
@@ -64,6 +65,7 @@ export function TopologyPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<LinkEdge[]>([]);
   const [selected, setSelected] = useState("");
+  const [themeEpoch, setThemeEpoch] = useState(0);
   const [labels, setLabels] = useState(true);
   const [shortChoice, setShortChoice] = useState<"short" | "full" | null>(() => {
     try {
@@ -268,7 +270,10 @@ export function TopologyPage() {
   }, [syncSceneSize, view, shownError]);
 
   useEffect(() => {
-    const onAppearance = () => paint();
+    const onAppearance = () => {
+      setThemeEpoch((value) => value + 1);
+      paint();
+    };
     window.addEventListener("nerdgram-appearance", onAppearance);
     return () => window.removeEventListener("nerdgram-appearance", onAppearance);
   }, [paint]);
@@ -428,6 +433,7 @@ export function TopologyPage() {
                   bounds={flat}
                   labels={labels}
                   shortNames={shortNames}
+                  themeEpoch={themeEpoch}
                   ports={ports}
                   pulses={pulses}
                   selected={selected}
@@ -594,6 +600,7 @@ function FlatView({
   bounds,
   labels,
   shortNames,
+  themeEpoch,
   ports,
   pulses,
   selected,
@@ -606,6 +613,7 @@ function FlatView({
   bounds: { cx: number; cy: number; cz: number; radius: number };
   labels: boolean;
   shortNames: boolean;
+  themeEpoch: number;
   ports: boolean;
   pulses: boolean;
   selected: string;
@@ -691,23 +699,13 @@ function FlatView({
         const key = `${id}\n${shown}`;
         updates[key] = overrun;
       }
-      setGlyphOverrun((current) => {
-        let changed = false;
-        const next = { ...current };
-        for (const [key, overrun] of Object.entries(updates)) {
-          if (overrun > (current[key] ?? 0) + 0.4) {
-            next[key] = overrun;
-            changed = true;
-          }
-        }
-        return changed ? next : current;
-      });
+      setGlyphOverrun((current) => mergeGlyphOverrun(current, updates) ?? current);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(svg);
     return () => observer.disconnect();
-  }, [half]);
+  }, [half, shortNames, themeEpoch]);
   return (
     <svg
       ref={svgRef}
