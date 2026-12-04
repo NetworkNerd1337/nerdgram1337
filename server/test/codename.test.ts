@@ -25,6 +25,7 @@ describe("code names", () => {
       "2.6": "Astrolabe",
       "2.6.5": "Quadrant",
       "2.6.6": "Quadrant",
+      "2.6.7": "Quadrant",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -56,6 +57,7 @@ describe("code names", () => {
     expect(codenameForVersion("2.6.5", map)).toBe("Quadrant");
     expect(codenameForVersion("2.6.6", map)).toBe("Quadrant");
     expect(codenameForVersion("2.6.7", map)).toBe("Quadrant");
+    expect(codenameForVersion("2.6.8", map)).toBe("Quadrant");
     expect(codenameForVersion("2.7.0", map)).toBeNull();
     expect(codenameForVersion("3.0.0", map)).toBeNull();
     expect(codenameForVersion("not-a-version", map)).toBeNull();
