@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.7 "Quadrant" - 2026-12-04
+
 - **Fixed:** A 2-D topology label stays wider than its name after the picture is fitted to the pane, for a small diagram and for a large one, with short or full names (#474).
 - **Fixed:** Topology colours follow the light and dark themes. Each role has its own hue, including a firewall reported as Firewall, ASA, FTD, or Firepower. Links and port-channel bundles use their own colours, selection uses the theme accent, and label text stays readable on its card. Short names and theme changes measure the cards again, and the 3-D camera frames the nodes and cards more tightly (#478).
 
