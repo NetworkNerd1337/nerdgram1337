@@ -33,7 +33,7 @@
     "sync:reference": "npm run sync:reference --prefix server"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
+    "concurrently": "^10.0.7",
     "esbuild": "^0.28.0"
   }
 }
