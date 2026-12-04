@@ -1,21 +1,27 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { appendLinkBeam, beamFacesCamera, colorDistance, sampledSurfaceColor } from "../src/topology/beams";
 import {
+  anchorOnSpoke,
   countLabelOverlaps,
   FLAT_LABEL_SCREEN_PAD,
   flatLabelCard,
   flatLabelWidthAfterScale,
+  LABEL_ANCHOR_GAP,
   labelSize,
   labelText,
+  leaderSegment,
   mergeGlyphOverrun,
+  NODE_MARK_RADIUS,
   placeLabels,
+  radialHalfExtent,
   shortHostname,
   shortNamesFromStorage,
   widenFlatLabels,
 } from "../src/topology/labels";
 import { boundsOf, fitCamera, layoutTopology, pointInFrustum } from "../src/topology/layout";
-import { curvePoints, deviceRole } from "../src/topology/look";
+import { curvePoints, deviceRole, parseThemeColor, resolveThemeValue, TOPO_BUNDLE_VAR, TOPO_FLOOR_VAR, TOPO_LINK_VAR } from "../src/topology/look";
 
 const LONG_NAME = "ga-atl-lkv-trans-sw01.lab.example.invalid";
 
@@ -237,5 +243,180 @@ describe("topology labels and look", () => {
     expect(scene).not.toContain("#888888");
     expect(scene).not.toContain("slice(0, 32)");
     expect(scene).toContain('import("three")');
+    expect(scene).toContain("DoubleSide");
+    expect(scene).toContain("LINK_RENDER_ORDER");
+    expect(scene).toContain("PULSE_RENDER_ORDER");
+    expect(scene).not.toContain("scene.fog");
+  });
+
+  it("keeps link, bundle, and pulse colour at every orbit angle", () => {
+    const css = readFileSync(path.resolve("src/index.css"), "utf8");
+    const light = themeBlock(css, ":root");
+    const dark = { ...light, ...themeBlock(css, 'html[data-theme="dark"]') };
+    const yaws = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+    for (const tokens of [light, dark]) {
+      const link = parseThemeColor(resolveThemeValue(tokens[TOPO_LINK_VAR] ?? "", tokens));
+      const bundle = parseThemeColor(resolveThemeValue(tokens[TOPO_BUNDLE_VAR] ?? "", tokens));
+      const floor = parseThemeColor(resolveThemeValue(tokens[TOPO_FLOOR_VAR] ?? "", tokens));
+      expect(link && bundle && floor).toBeTruthy();
+      for (const neighbors of [10, 200]) {
+        const nodes = [{ id: "core", source: true }];
+        const edges: { localDevice: string; remoteDevice: string }[] = [];
+        for (let index = 1; index <= neighbors; index += 1) {
+          const id = `n${index}`;
+          nodes.push({ id, source: false });
+          edges.push({ localDevice: "core", remoteDevice: id });
+          if (index % 4 === 0) edges.push({ localDevice: "core", remoteDevice: id });
+        }
+        const positions = layoutTopology(nodes, edges);
+        for (const edge of edges) {
+          const a = positions.get(edge.localDevice);
+          const b = positions.get(edge.remoteDevice);
+          expect(a && b).toBeTruthy();
+          const curve = curvePoints(a!, b!, 0, 1);
+          const beam: number[] = [];
+          appendLinkBeam(beam, curve, 0.1);
+          for (const yaw of yaws) {
+            const facing = beamFacesCamera(beam, yaw);
+            expect(facing).toBe(true);
+            for (const token of [link!, bundle!]) {
+              expect(colorDistance(sampledSurfaceColor(token, floor!, facing), token)).toBeLessThan(8);
+              expect(colorDistance(sampledSurfaceColor(token, floor!, true), token)).toBeLessThan(8);
+              expect(colorDistance(sampledSurfaceColor(token, floor!, false), floor!)).toBe(0);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("anchors a 2-D label on its spoke and leads a card that had to move", () => {
+    const alone = placeLabels(
+      [{ id: "edge", x: 4, z: 0, halfWidth: 1.2, halfHeight: 0.2 }],
+      { x: 0, z: 0 },
+    );
+    const seat = alone.get("edge");
+    expect(seat?.visible).toBe(true);
+    expect(seat?.leader).toBe(false);
+    expect(seat && cardClearance({ x: 4, z: 0 }, seat, 1.2, 0.2)).toBeCloseTo(LABEL_ANCHOR_GAP, 2);
+    const line = leaderSegment({ x: 4, z: 0 }, seat!, 1.2, 0.2);
+    expect(Math.hypot(line.x2 - line.x1, line.z2 - line.z1)).toBeGreaterThan(0);
+    expect(line.x1).toBeCloseTo(4 + NODE_MARK_RADIUS, 2);
+
+    const crowded = placeLabels(
+      [
+        { id: "a", x: 4, z: 0, halfWidth: 0.3, halfHeight: 0.15, priority: 2 },
+        { id: "b", x: 4.5, z: 0, halfWidth: 0.3, halfHeight: 0.15, priority: 1 },
+      ],
+      { x: 0, z: 0 },
+    );
+    const moved = crowded.get("b");
+    expect(moved?.leader).toBe(true);
+    expect(moved?.visible).toBe(true);
+    expect(crowded.get("a")?.leader).toBe(false);
+
+    const host = (index: number) => `edge-${String(index).padStart(3, "0")}-x.datacenter-east.corp.example.com`;
+    for (const neighbors of [10, 200]) {
+      for (const short of [false, true]) {
+        const nodes = [{ id: "core", source: true }];
+        const edges: { localDevice: string; remoteDevice: string }[] = [];
+        for (let index = 1; index <= neighbors; index += 1) {
+          nodes.push({ id: `n${index}`, source: false });
+          edges.push({ localDevice: "core", remoteDevice: `n${index}` });
+        }
+        const positions = layoutTopology(nodes, edges);
+        const names = new Map<string, string>([["core", "core-sw01-x.datacenter-east.corp.example.com"]]);
+        nodes.forEach((node, index) => {
+          if (node.id !== "core") names.set(node.id, host(index));
+        });
+        let cx = 0;
+        let cz = 0;
+        for (const point of positions.values()) {
+          cx += point.x;
+          cz += point.z;
+        }
+        const center = { x: cx / nodes.length, z: cz / nodes.length };
+        const placed = placeLabels(
+          nodes.map((node) => {
+            const point = positions.get(node.id) ?? { x: 0, y: 0, z: 0 };
+            const name = labelText(names.get(node.id) ?? node.id, short);
+            const card = flatLabelCard(name, () => name.length * 56);
+            return {
+              id: node.id,
+              x: point.x,
+              z: point.z,
+              halfWidth: card.width / 2,
+              halfHeight: card.height / 2,
+              priority: node.source ? 2 : 1,
+            };
+          }),
+          center,
+        );
+        for (const node of nodes) {
+          const point = positions.get(node.id) ?? { x: 0, y: 0, z: 0 };
+          const spot = placed.get(node.id);
+          expect(spot).toBeTruthy();
+          const name = labelText(names.get(node.id) ?? node.id, short);
+          const card = flatLabelCard(name, () => name.length * 56);
+          const { ux, uz } = spokeOf(point, center);
+          const toward = ((spot!.x - point.x) * ux + (spot!.z - point.z) * uz) / (Math.hypot(spot!.x - point.x, spot!.z - point.z) || 1);
+          expect(toward).toBeGreaterThan(0.98);
+          if (!spot!.visible) continue;
+          const clearance = cardClearance(point, spot!, card.width / 2, card.height / 2);
+          if (spot!.leader) expect(clearance).toBeGreaterThan(LABEL_ANCHOR_GAP);
+          else expect(clearance).toBeCloseTo(LABEL_ANCHOR_GAP, 1);
+          const rest = anchorOnSpoke(point, center, card.width / 2, card.height / 2);
+          if (!spot!.leader) {
+            expect(spot!.x).toBeCloseTo(rest.x, 2);
+            expect(spot!.z).toBeCloseTo(rest.z, 2);
+          }
+        }
+      }
+    }
   });
 });
+
+function cardClearance(
+  node: { x: number; z: number },
+  card: { x: number; z: number },
+  halfWidth: number,
+  halfHeight: number,
+): number {
+  const dx = card.x - node.x;
+  const dz = card.z - node.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return len - radialHalfExtent(halfWidth, halfHeight, dx / len, dz / len) - NODE_MARK_RADIUS;
+}
+
+function spokeOf(node: { x: number; z: number }, center: { x: number; z: number }): { ux: number; uz: number } {
+  let dx = node.x - center.x;
+  let dz = node.z - center.z;
+  let len = Math.hypot(dx, dz);
+  if (len < 1e-6) {
+    dx = 0;
+    dz = -1;
+    len = 1;
+  }
+  return { ux: dx / len, uz: dz / len };
+}
+
+function themeBlock(css: string, header: string): Record<string, string> {
+  const start = css.indexOf(header);
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < css.length; index += 1) {
+    if (css[index] === "{") depth += 1;
+    else if (css[index] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        const body = css.slice(open + 1, index);
+        const tokens: Record<string, string> = {};
+        for (const match of body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+          tokens[`--${match[1]}`] = match[2]?.trim() ?? "";
+        }
+        return tokens;
+      }
+    }
+  }
+  return {};
+}

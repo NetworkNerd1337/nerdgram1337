@@ -13,6 +13,7 @@ declare module "three" {
     rotation: { x: number; y: number; z: number };
     scale: Vector3;
     visible: boolean;
+    renderOrder: number;
     userData: { id?: string };
     add(object: Object3D): void;
     lookAt(target: Vector3): void;
@@ -58,11 +59,13 @@ declare module "three" {
   export class Material {
     dispose(): void;
   }
+  export const DoubleSide: number;
   export class MeshBasicMaterial extends Material {
-    constructor(options?: { color?: string | number | Color; transparent?: boolean; opacity?: number; depthWrite?: boolean });
+    constructor(options?: { color?: string | number | Color; transparent?: boolean; opacity?: number; depthWrite?: boolean; side?: number });
     color: Color;
     opacity: number;
     transparent: boolean;
+    side: number;
   }
   export class MeshStandardMaterial extends Material {
     constructor(options?: {

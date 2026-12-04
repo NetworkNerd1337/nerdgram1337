@@ -1,3 +1,4 @@
+import { appendLinkBeam, FLOOR_RENDER_ORDER, LINK_RENDER_ORDER, PULSE_RENDER_ORDER } from "./beams";
 import { boundsOf, fitCamera, layoutBoundsSane, layoutTopology } from "./layout";
 import { labelSize, labelSpriteScale, labelText, placeLabels, LABEL_FONT, type LabelSize } from "./labels";
 import { curvePoints, pointAlong, relativeLuminance, TOPO_BUNDLE_VAR, TOPO_CARD_LINE_VAR, TOPO_FLOOR_VAR, TOPO_LINK_VAR, TOPO_RING_VAR, usedThemeColor, type DeviceRole } from "./look";
@@ -81,11 +82,13 @@ export async function mountTopologyScene(
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(bounds.cx, -0.22, bounds.cz);
+  ground.renderOrder = FLOOR_RENDER_ORDER;
   scene.add(ground);
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(Math.max(reach * 0.96, 0.8), Math.max(reach * 1.06, 1), 64),
     new THREE.MeshBasicMaterial({ color: themeRing, transparent: true, opacity: 0.16, depthWrite: false }),
   );
+  halo.renderOrder = FLOOR_RENDER_ORDER;
   halo.rotation.x = -Math.PI / 2;
   halo.position.set(bounds.cx, -0.21, bounds.cz);
   scene.add(halo);
@@ -171,22 +174,24 @@ export async function mountTopologyScene(
   }[] = [];
   const focusGeometry = new THREE.BufferGeometry();
   const dimGeometry = new THREE.BufferGeometry();
-  const focusMaterial = new THREE.MeshBasicMaterial({ color: themeLine, transparent: true, depthWrite: false });
+  const linkSide = { side: THREE.DoubleSide };
+  const focusMaterial = new THREE.MeshBasicMaterial({ color: themeLine, ...linkSide });
   focusMaterial.opacity = 1;
-  const dimMaterial = new THREE.MeshBasicMaterial({ color: themeLine, transparent: true, depthWrite: false });
-  dimMaterial.opacity = 0.38;
+  focusMaterial.transparent = false;
+  const dimMaterial = new THREE.MeshBasicMaterial({ color: themeLine, transparent: true, opacity: 0.38, depthWrite: false, ...linkSide });
   const focusLine = new THREE.Mesh(focusGeometry, focusMaterial);
   const dimLine = new THREE.Mesh(dimGeometry, dimMaterial);
   const linkRadius = Math.min(0.22, Math.max(0.07, bounds.radius * 0.012));
   const bundleColor = usedThemeColor(TOPO_BUNDLE_VAR);
   const bundleGeometry = new THREE.BufferGeometry();
   const dimBundleGeometry = new THREE.BufferGeometry();
-  const bundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, transparent: true, depthWrite: false });
+  const bundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, ...linkSide });
   bundleMaterial.opacity = 1;
-  const dimBundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, transparent: true, depthWrite: false });
-  dimBundleMaterial.opacity = 0.38;
+  bundleMaterial.transparent = false;
+  const dimBundleMaterial = new THREE.MeshBasicMaterial({ color: bundleColor, transparent: true, opacity: 0.38, depthWrite: false, ...linkSide });
   const bundleLine = new THREE.Mesh(bundleGeometry, bundleMaterial);
   const dimBundleLine = new THREE.Mesh(dimBundleGeometry, dimBundleMaterial);
+  for (const mesh of [focusLine, dimLine, bundleLine, dimBundleLine]) mesh.renderOrder = LINK_RENDER_ORDER;
   scene.add(focusLine);
   scene.add(dimLine);
   scene.add(bundleLine);
@@ -211,6 +216,7 @@ export async function mountTopologyScene(
       const pulse = new THREE.Mesh(pulseGeometry, bundled ? bundlePulseMaterial : pulseMaterial);
       pulse.scale.set(pulseScale, pulseScale, pulseScale);
       pulse.visible = false;
+      pulse.renderOrder = PULSE_RENDER_ORDER;
       scene.add(pulse);
       linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, bundled, pulse, curve });
       const port = labelSprite(THREE, `${link.localPort} – ${link.remotePort}`, themeInk, themeCard, nodes.length);
@@ -463,7 +469,9 @@ export async function mountTopologyScene(
     if (pulses) {
       const now = performance.now();
       const wave = 0.55 + 0.45 * Math.abs(Math.sin(now / 280));
-      focusMaterial.opacity = 0.95 * wave;
+      const glow = 0.95 * wave;
+      focusMaterial.opacity = glow;
+      focusMaterial.transparent = glow < 1;
       dimMaterial.opacity = 0.16 * wave;
       linkDraw.forEach((link, index) => {
         const at = pointAlong(link.curve, ((now / 1400) + index * 0.17) % 1);
@@ -501,6 +509,8 @@ export async function mountTopologyScene(
       if (!on) {
         focusMaterial.opacity = 1;
         bundleMaterial.opacity = 1;
+        focusMaterial.transparent = false;
+        bundleMaterial.transparent = false;
         dimMaterial.opacity = 0.38;
         dimBundleMaterial.opacity = 0.38;
       }
@@ -609,22 +619,6 @@ export async function mountTopologyScene(
   };
 }
 
-function appendLinkBeam(out: number[], curve: { x: number; y: number; z: number }[], radius: number): void {
-  for (let index = 1; index < curve.length; index += 1) {
-    const from = curve[index - 1]!;
-    const to = curve[index]!;
-    const dx = to.x - from.x;
-    const dz = to.z - from.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const px = (-dz / len) * radius;
-    const pz = (dx / len) * radius;
-    out.push(from.x + px, from.y, from.z + pz, from.x - px, from.y, from.z - pz, to.x + px, to.y, to.z + pz);
-    out.push(from.x - px, from.y, from.z - pz, to.x - px, to.y, to.z - pz, to.x + px, to.y, to.z + pz);
-    out.push(from.x, from.y + radius, from.z, from.x, from.y - radius, from.z, to.x, to.y + radius, to.z);
-    out.push(from.x, from.y - radius, from.z, to.x, to.y - radius, to.z, to.x, to.y + radius, to.z);
-  }
-}
-
 function sharedChassis(THREE: typeof import("three")): Record<DeviceRole, InstanceType<typeof THREE.BufferGeometry>> {
   return {
     switch: new THREE.BoxGeometry(0.5, 0.12, 0.28),
@@ -728,7 +722,7 @@ function placeLabelHeights(
     { x: cx / count, z: cz / count },
   );
   for (const [id, item] of items) {
-    const spot = placed.get(id) ?? { x: item.point.x, z: item.point.z, y: 0, visible: true };
+    const spot = placed.get(id) ?? { x: item.point.x, z: item.point.z, y: 0, visible: true, leader: false };
     item.labelVisible = spot.visible || id === selected;
     item.sprite.visible = labelsOn && item.labelVisible;
     item.sprite.position.set(spot.x, item.point.y + 0.55 + spot.y, spot.z);
