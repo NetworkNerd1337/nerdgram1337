@@ -23,7 +23,7 @@ function docLink(file: string, heading: string): string {
 const BUILTIN: Record<string, { heading: string; body: string }> = {
   auto: {
     heading: "Auto-detect",
-    body: "Auto-detect reads the paste and chooses CSV, JSON, network JSON, CDP, LLDP, a routing table, or ARP and MAC tables. A paste that matches none of those is not drawn. Devices or links that are not in the paste do not appear.",
+    body: "Auto-detect reads the paste and chooses CSV, JSON, network JSON, CDP, LLDP, a routing table, an OSPF database, BGP-LS, or ARP and MAC tables. A paste that matches none of those is not drawn. Devices or links that are not in the paste do not appear.",
   },
   csv: {
     heading: "CSV",

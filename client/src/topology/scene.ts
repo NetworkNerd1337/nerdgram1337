@@ -26,6 +26,7 @@ export type SceneHandle = {
   setPulses: (on: boolean) => void;
   setShortNames: (on: boolean) => void;
   setSelection: (id: string) => void;
+  setHighlight: (ids: string[]) => void;
   setTopView: () => void;
   setColors: (background: string, line: string, ink: string, card: string, nodes: SceneNode[]) => void;
   dispose: () => void;
@@ -106,6 +107,7 @@ export async function mountTopologyScene(
       texture: InstanceType<typeof THREE.CanvasTexture>;
       name: string;
       color: string;
+      source: boolean;
       point: { x: number; y: number; z: number };
       labelVisible: boolean;
     }
@@ -152,6 +154,7 @@ export async function mountTopologyScene(
       texture: labeled.texture,
       name: node.name,
       color: node.color,
+      source: node.source,
       point,
       labelVisible: true,
     });
@@ -233,6 +236,7 @@ export async function mountTopologyScene(
   let pulses = false;
   let shortNames = false;
   let selectedId = "";
+  let highlighted = new Set<string>();
   let hoverId = "";
   let labelsOn = true;
   let fitLimits = framed;
@@ -282,7 +286,9 @@ export async function mountTopologyScene(
     const bundleBright: number[] = [];
     const bundleDim: number[] = [];
     for (const link of linkDraw) {
-      const involved = !selectedId || link.local === selectedId || link.remote === selectedId;
+      const involved = highlighted.size > 0
+        ? highlighted.has(link.local) && highlighted.has(link.remote)
+        : !selectedId || link.local === selectedId || link.remote === selectedId;
       const dest = link.bundled ? (involved ? bundleBright : bundleDim) : involved ? bright : dim;
       appendLinkBeam(dest, link.curve, linkRadius);
     }
@@ -323,10 +329,11 @@ export async function mountTopologyScene(
     const item = meshes.get(id);
     if (!item) return;
     const chosen = Boolean(selectedId) && id === selectedId;
+    const traced = highlighted.has(id);
     const material = item.mesh.material;
     if (material instanceof THREE.MeshStandardMaterial) {
-      material.emissive = new THREE.Color(chosen || hot ? usedThemeColor("--accent") : item.color);
-      material.emissiveIntensity = chosen ? 0.55 : hot ? 0.28 : 0.04;
+      material.emissive = new THREE.Color(chosen || hot || traced ? usedThemeColor("--accent") : item.color);
+      material.emissiveIntensity = chosen ? 0.55 : traced ? 0.7 : hot ? 0.28 : 0.04;
     }
   };
   const revealHover = () => {
@@ -551,6 +558,21 @@ export async function mountTopologyScene(
       revealHover();
       rebuildLinks();
       refreshFit(false);
+    },
+    setHighlight: (ids) => {
+      highlighted = new Set(ids);
+      const accent = usedThemeColor("--accent");
+      for (const [nodeId, item] of meshes) {
+        const traced = highlighted.has(nodeId);
+        const material = item.mesh.material;
+        if (material instanceof THREE.MeshStandardMaterial) {
+          material.emissive = new THREE.Color(traced ? accent : item.color);
+          material.emissiveIntensity = traced ? 0.7 : item.source ? 0.22 : 0.04;
+          material.opacity = highlighted.size === 0 || traced ? 1 : 0.4;
+          material.transparent = highlighted.size > 0 && !traced;
+        }
+      }
+      rebuildLinks();
     },
     setTopView: () => {
       yaw = 0;

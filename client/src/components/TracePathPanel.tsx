@@ -159,10 +159,20 @@ export function TracePathPanel({
     const routed = await routingTrace(source, path, routeText, fromId, toId);
     const result = routed ?? traceLinks(diagram, fromId, toId, shownTraceLinks(source, path, used));
     setHeld({ path, result, edges: diagram });
+    try {
+      localStorage.setItem("nerdgram.tracePath", JSON.stringify({ path, hops: result.hops.map((hop) => hop.nodeId).filter(Boolean) }));
+    } catch {
+      // The diagram highlight is optional when storage is blocked.
+    }
   };
 
   const clear = () => {
     setHeld(null);
+    try {
+      localStorage.removeItem("nerdgram.tracePath");
+    } catch {
+      // The stored highlight expires with this page when storage is blocked.
+    }
     setFromQuery("");
     setToQuery("");
     setFromId("");

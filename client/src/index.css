@@ -6868,6 +6868,23 @@ g.edgeLabel.is-traced {
   stroke-width: 0.04;
   cursor: pointer;
 }
+.topology-node.is-unknown {
+  fill: var(--bg-muted);
+  stroke: var(--ink-soft);
+  stroke-dasharray: 0.06 0.04;
+}
+.topology-node.is-traced,
+.topology-link.is-traced {
+  stroke: var(--accent);
+}
+.topology-swatch.is-unknown {
+  background: var(--bg-muted);
+  box-shadow: inset 0 0 0 1px var(--ink-soft);
+}
+.topology-coverage {
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+}
 .topology-node.is-selected,
 .topology-node.is-hot {
   stroke: var(--accent);
