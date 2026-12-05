@@ -76,7 +76,7 @@ function modelFromTables(tables: RouteTables): TopologyModel {
       const id = `${device.id}:prefixes`;
       add({
         id,
-        name: `${extra.length} prefixes`,
+        name: prefixCount(extra.length),
         platform: "",
         capability: extra.join(", "),
         capabilityClass: "other",
@@ -211,7 +211,7 @@ function modelFromGraph(text: string, graph: LinkStateGraph): TopologyModel {
       const id = `${routerId}:prefixes`;
       add({
         id,
-        name: `${prefixes.length} prefixes`,
+        name: prefixCount(prefixes.length),
         platform: "",
         capability: prefixes.slice(0, 8).join(", "),
         capabilityClass: "other",
@@ -273,6 +273,10 @@ function coverage(graph: LinkStateGraph, seen: number, routers: number, unknownI
       return `${index === 0 ? "OSPF area" : "area"} ${area} ${state}`;
     })
     .join(", ");
+}
+
+function prefixCount(count: number): string {
+  return count === 1 ? "1 prefix" : `${count} prefixes`;
 }
 
 function foldLinks(directed: { from: string; to: string; label: string }[], byId: Map<string, TopologyDevice>): TopologyLink[] {

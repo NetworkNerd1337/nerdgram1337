@@ -901,7 +901,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       } catch {
         persist = false;
       }
-      res.json(await topology.readTopology(diagramPath, file.content, persist));
+      const force = req.query.rebuild === "1";
+      res.json(await topology.readTopology(diagramPath, file.content, persist, force));
     } catch (err) {
       sendError(res, err);
     }
@@ -1075,6 +1076,24 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       }
       const result = await syntaxReference.setOverride(id, text);
       res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/oui", async (_req, res) => {
+    try {
+      const oui = await import("./oui.js");
+      res.json(oui.ouiStatus());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/oui/sync", async (_req, res) => {
+    try {
+      const oui = await import("./oui.js");
+      res.json(await oui.syncOui());
     } catch (err) {
       sendError(res, err);
     }

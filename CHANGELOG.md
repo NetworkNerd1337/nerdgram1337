@@ -6,6 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** A MAC-table diagram can open the 2-D and 3-D views as a port inventory. Vendor names come from a bundled IEEE OUI snapshot dated in the view, and an optional IEEE refresh writes a local cache, rebuilds that view, and does not run on its own (#485).
+- **Fixed:** A collapsed routing prefix node says "1 prefix" when there is only one (#492).
 - **Added:** A Routing (L3) diagram, including OSPF and BGP-LS, can open the 2-D and 3-D views. Unknown neighbors, one-sided links, and an upstream cloud stay visible, with a coverage line. An active trace can be highlighted (#492).
 - **Docs:** Auto-detect names the OSPF database and BGP-LS inputs (#486).
 - **Added:** Routing (L3) also reads a Cisco OSPF link-state database and BGP-LS. Trace path on those diagrams is link-state SPF over the link costs, including equal-cost paths (#486).

@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { readDataSource, readTopologyPath, replaceTopologyPath } from "./diagramData.js";
 import { acceptedTopologyPath, canonicalTopologyFile, recordedSourcePaths } from "./diagramCompanions.js";
+import { modelFromMacTable } from "./macTopology.js";
+import { loadOuiRows } from "./oui.js";
 import { parseNeighborSource } from "./neighbors/index.js";
 import { modelFromRouting } from "./routingTopology.js";
 import type { NormalizedNeighbor } from "./neighbors/types.js";
@@ -175,11 +177,14 @@ async function readText(relativePath: string): Promise<string | null> {
 
 export async function buildTopology(diagramSource: string): Promise<{ model: TopologyModel; sourceFile: string; sourceHash: string }> {
   const config = readDataSource(diagramSource);
-  if (!config || (config.format !== "cdp" && config.format !== "lldp" && config.format !== "route")) {
-    throw httpFail(400, "A topology view is only for a CDP, LLDP, or routing diagram.", "invalid");
+  if (!config || (config.format !== "cdp" && config.format !== "lldp" && config.format !== "arpmac" && config.format !== "route")) {
+    throw httpFail(400, "A topology view is only for a CDP, LLDP, MAC-table, or routing diagram.", "invalid");
   }
   const text = await readText(config.file);
   if (text == null) throw httpFail(400, "The data file for this diagram is missing or unreadable.", "invalid");
+  if (config.format === "arpmac") {
+    return { model: modelFromMacTable(text, loadOuiRows()), sourceFile: config.file, sourceHash: hashContent(text) };
+  }
   if (config.format === "route") {
     const built = modelFromRouting(text);
     if (!built.ok) throw httpFail(400, built.error, "invalid");
@@ -249,7 +254,7 @@ export async function removeTopology(diagramSource: string, diagramPath: string)
   return replaceTopologyPath(diagramSource, null);
 }
 
-export async function readTopology(diagramPath: string, diagramSource: string, persist: boolean): Promise<TopologyRead> {
+export async function readTopology(diagramPath: string, diagramSource: string, persist: boolean, force = false): Promise<TopologyRead> {
   const file = await topologyFileExists(diagramSource, diagramPath);
   if (!file) throw httpFail(404, "This diagram has no topology view.", "not_found");
   const saved = await readJson(file);
@@ -259,7 +264,7 @@ export async function readTopology(diagramPath: string, diagramSource: string, p
   let fresh = true;
   try {
     const built = await buildTopology(diagramSource);
-    fresh = built.sourceHash === saved.sourceHash && built.sourceFile === saved.sourceFile;
+    fresh = !force && built.sourceHash === saved.sourceHash && built.sourceFile === saved.sourceFile;
     if (!fresh) {
       model = built.model;
       if (persist) {
