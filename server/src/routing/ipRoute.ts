@@ -222,7 +222,7 @@ export function buildArpMacDiagram(
   const hosts = options.hosts ?? "ports";
   const localName = cleanName(options.localDevice ?? "");
   if (looksLikeIpRoute(text) && !looksLikeArpMac(text)) {
-    return empty("This looks like a routing table. Choose Routing table (L3) for show ip route.");
+    return empty("This looks like a routing table. Choose Routing (L3) for show ip route.");
   }
   if (isForeignRouteTable(text) && !looksLikeArpMac(text)) return empty(ARP_MAC_UNSUPPORTED);
   const devices = splitDevices(text, localName);

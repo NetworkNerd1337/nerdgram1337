@@ -177,7 +177,7 @@ export function GenerateWizard({
             <option value="network">Network data (JSON)</option>
             <option value="cdp">Cisco CDP</option>
             <option value="lldp">LLDP neighbors</option>
-            <option value="route">Routing table (L3)</option>
+            <option value="route">Routing (L3)</option>
             <option value="arpmac">ARP and MAC tables (L2)</option>
             {translators.map((item) => (
               <option key={item.id} value={`translator:${item.id}`}>
@@ -714,7 +714,7 @@ function RouteHostOptions({ state, dispatch }: { state: WizardState; dispatch: D
 function dataLabel(format: WizardState["format"]): string {
   if (format === "cdp") return "Cisco CDP output";
   if (format === "lldp") return "LLDP neighbor output";
-  if (format === "route") return "Routing table (L3)";
+  if (format === "route") return "Routing (L3)";
   if (format === "arpmac") return "ARP and MAC tables (L2)";
   if (format === "network") return "Network data (JSON)";
   if (format === "json") return "JSON";

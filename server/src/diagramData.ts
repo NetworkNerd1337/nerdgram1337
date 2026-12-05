@@ -7,6 +7,7 @@ import { detectNeighborKind, parseNeighborSource } from "./neighbors/index.js";
 import type { NormalizedNeighbor } from "./neighbors/types.js";
 import { importNetworkFormat } from "./network/import.js";
 import { buildArpMacDiagram, buildRouteDiagram, looksLikeArpMac, looksLikeIpRoute, resolveRouteHosts, type RouteHosts } from "./routing/ipRoute.js";
+import { detectRouteReader, looksLikeBgpLs, looksLikeOspfDatabase, readLinkState, type RouteReader } from "./routing/linkState.js";
 
 /**
  * File-based diagram import.
@@ -164,6 +165,11 @@ export type DataSourceConfig = {
    * vlan-counts draw one node per port or VLAN. Refresh keeps the choice.
    */
   hosts?: RouteHosts;
+  /**
+   * Which reader built a routing diagram. Absent on older files, which are
+   * show ip route. Refresh and Trace path use it with the saved paste.
+   */
+  routeReader?: RouteReader;
 };
 
 export type ImportInput = {
@@ -948,7 +954,7 @@ function requireText(value: unknown, label: string): string {
 }
 
 const UNRECOGNIZED_DATA =
-  "Couldn't recognize that format. Supported inputs are CSV, JSON, Cisco CDP, LLDP neighbors, a Cisco show ip route paste, ARP and MAC tables, and network JSON.";
+  "Couldn't recognize that format. Supported inputs are CSV, JSON, Cisco CDP, LLDP neighbors, a Cisco show ip route paste, an OSPF link-state database, BGP-LS, ARP and MAC tables, and network JSON.";
 
 /** A comma-separated row, or a single header that matches a known column, is a table. Other text is not. */
 function looksLikeCsvTable(text: string): boolean {
@@ -961,7 +967,7 @@ function detectFormat(text: string): DataFormat {
   if (looksLikeNetwork(text)) return "network";
   const neighbor = detectNeighborKind(text);
   if (neighbor) return neighbor;
-  if (looksLikeIpRoute(text)) return "route";
+  if (looksLikeBgpLs(text) || looksLikeOspfDatabase(text) || looksLikeIpRoute(text)) return "route";
   if (looksLikeArpMac(text)) return "arpmac";
   const trimmed = text.trim();
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) return "json";
@@ -1003,7 +1009,8 @@ function importRouteFormat(input: ImportInput, text: string): ImportResult {
   }
   const direction = resolveDirection(input.direction, "links");
   const localDevice = cleanLocalDevice(input.localDevice);
-  const built = buildRouteDiagram(text, { localDevice, hosts });
+  const reader = detectRouteReader(text);
+  const built = reader ? linkStateDiagram(text) : buildRouteDiagram(text, { localDevice, hosts });
   const model = built.errors.length === 0 ? { nodes: built.nodes.map((node) => ({ ...node, group: "", diagram: "" })), edges: built.edges } : { nodes: [], edges: [] };
   const sourceFile = cleanStoredName(input.sourceFile) || defaultSourceName("route");
   const source: DataSourceConfig = {
@@ -1015,6 +1022,7 @@ function importRouteFormat(input: ImportInput, text: string): ImportResult {
     grouping: false,
     diagramType: "flowchart",
     hosts,
+    routeReader: reader ?? "ip-route",
   };
   if (localDevice) source.localDevice = localDevice;
   const mermaid =
@@ -1042,6 +1050,14 @@ function importRouteFormat(input: ImportInput, text: string): ImportResult {
     grouping: false,
     source,
   };
+}
+
+function linkStateDiagram(text: string): ReturnType<typeof buildRouteDiagram> {
+  const read = readLinkState(text);
+  if (!read.ok) {
+    return { errors: [{ message: read.error }], warnings: [], nodes: [], edges: [], unknownNextHops: 0 };
+  }
+  return read.diagram;
 }
 
 function importArpMacFormat(input: ImportInput, text: string): ImportResult {
@@ -1868,6 +1884,7 @@ function sourceToPlain(source: DataSourceConfig): Record<string, unknown> {
   if (source.groupBy) plain.groupBy = source.groupBy;
   if (source.localDevice) plain.localDevice = source.localDevice;
   if (source.hosts) plain.hosts = source.hosts;
+  if (source.routeReader) plain.routeReader = source.routeReader;
   if (source.format === "network") {
     plain.view = source.view ?? "l3";
     plain.includeDown = source.includeDown === true;
@@ -1938,6 +1955,10 @@ function configFromPlain(block: Record<string, unknown>): DataSourceConfig | nul
       if (block.hosts !== "ports" && block.hosts !== "port-counts" && block.hosts !== "vlan-counts") return null;
       config.hosts = block.hosts;
     }
+  }
+  if (block.format === "route" && block.routeReader != null && block.routeReader !== "") {
+    if (block.routeReader !== "ip-route" && block.routeReader !== "ospf" && block.routeReader !== "bgp-ls") return null;
+    config.routeReader = block.routeReader;
   }
   return config;
 }

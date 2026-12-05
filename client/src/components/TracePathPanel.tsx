@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { readDataSource } from "../../../server/src/diagramData.ts";
-import { parseRouteTables, type RouteTables } from "../../../server/src/routing/ipRoute.ts";
-import { traceLinks, traceRoute, type LinkTrace, type RouteTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
+import { parseRouteTables } from "../../../server/src/routing/ipRoute.ts";
+import { readLinkState } from "../../../server/src/routing/linkState.ts";
+import { traceLinkState, traceLinks, traceRoute, type LinkTrace, type RouteTrace, type SpfTrace, type TraceHop } from "../../../server/src/routing/trace.ts";
 import { api } from "../api";
 import { registerCommands } from "../lib/commands";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
@@ -12,7 +13,7 @@ import type { NodeMatch } from "../lib/nodeFind";
 import { previewNode } from "../lib/previewMarks";
 import { hopsWithNotes, markTrace, shownTraceLinks } from "../lib/tracePreview";
 
-type TraceResult = RouteTrace | LinkTrace;
+type TraceResult = RouteTrace | LinkTrace | SpfTrace;
 
 export function TracePathPanel({
   source,
@@ -155,8 +156,7 @@ export function TracePathPanel({
     const parsed = facts ?? (await diagramFacts(source));
     const diagram = edges ?? parsed?.edges ?? [];
     const used: AstFacts = { kind: "flowchart", nodes: parsed?.nodes ?? [], edges: diagram };
-    const tables = await routingTables(source, path, routeText);
-    const routed = tables ? traceRoute(tables, fromId, toId) : null;
+    const routed = await routingTrace(source, path, routeText, fromId, toId);
     const result = routed ?? traceLinks(diagram, fromId, toId, shownTraceLinks(source, path, used));
     setHeld({ path, result, edges: diagram });
   };
@@ -187,7 +187,12 @@ export function TracePathPanel({
           <NodePick label="To" query={toQuery} onQuery={setToQuery} nodes={nodes} selected={toId} onSelect={setToId} />
           {active ? (
             <div className="trace-result">
-              <p>{active.result.message}</p>
+              <p>
+                {active.result.mode === "route"
+                  ? "Route-table walk. This reflects routing data only, not ACLs, PBR, NAT, or other policy. "
+                  : ""}
+                {active.result.message}
+              </p>
               {listed.length > 0 ? (
                 <ol>
                   {listed.map((hop, index) => (
@@ -196,6 +201,7 @@ export function TracePathPanel({
                       {hop.prefix ? ` — ${hop.prefix}` : ""}
                       {hop.protocol ? ` ${hop.protocol}` : ""}
                       {hop.nextHop ? ` via ${hop.nextHop}` : ""}
+                      {hop.cost != null ? ` cost ${hop.cost}` : ""}
                       {hop.port ? ` — ${hop.port}` : ""}
                       {hop.vlan ? ` VLAN ${hop.vlan}` : ""}
                       {hop.note ? ` — ${hop.note}` : ""}
@@ -337,7 +343,13 @@ async function diagramFacts(source: string): Promise<AstFacts | null> {
   }
 }
 
-async function routingTables(source: string, path: string, routeText: string | undefined): Promise<RouteTables | null> {
+async function routingTrace(
+  source: string,
+  path: string,
+  routeText: string | undefined,
+  fromId: string,
+  toId: string,
+): Promise<RouteTrace | SpfTrace | null> {
   const data = readDataSource(source);
   if (!data || data.format !== "route") return null;
   let text = routeText;
@@ -348,8 +360,12 @@ async function routingTables(source: string, path: string, routeText: string | u
       return null;
     }
   }
+  if (data.routeReader === "ospf" || data.routeReader === "bgp-ls") {
+    const linked = readLinkState(text);
+    return linked.ok ? traceLinkState(linked.graph, fromId, toId) : null;
+  }
   const parsed = parseRouteTables(text, { localDevice: data.localDevice, hosts: data.hosts });
-  return parsed.ok ? parsed.tables : null;
+  return parsed.ok ? traceRoute(parsed.tables, fromId, toId) : null;
 }
 
 function edgesOnRoute(edges: readonly { from: string; to: string }[], hops: { nodeId: string }[]): string[] {

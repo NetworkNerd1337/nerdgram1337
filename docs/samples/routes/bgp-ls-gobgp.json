@@ -1,0 +1,31 @@
+{
+  "nlris": [
+    {
+      "nlri": { "type": "node", "local-node-descriptors": { "igp-router-id": "10.0.0.1" } },
+      "attrs": [{ "node-name": "core-rtr" }]
+    },
+    {
+      "nlri": { "type": "node", "local-node-descriptors": { "igp-router-id": "10.0.0.2" } },
+      "attrs": [{ "node-name": "dist-rtr" }]
+    },
+    {
+      "nlri": {
+        "type": "link",
+        "local-node-descriptors": { "igp-router-id": "10.0.0.1" },
+        "remote-node-descriptors": { "igp-router-id": "10.0.0.2" }
+      },
+      "attrs": [{ "igp-metric": 10 }]
+    },
+    {
+      "nlri": {
+        "type": "link",
+        "local-node-descriptors": { "igp-router-id": "10.0.0.2" },
+        "remote-node-descriptors": { "igp-router-id": "10.0.0.1" }
+      },
+      "attrs": [{ "igp-metric": 10 }]
+    },
+    {
+      "nlri": { "type": "prefix", "local-node-descriptors": { "igp-router-id": "10.0.0.1" }, "prefix": "10.1.0.0/24" }
+    }
+  ]
+}

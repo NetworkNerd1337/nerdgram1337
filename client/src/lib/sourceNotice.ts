@@ -46,8 +46,8 @@ const BUILTIN: Record<string, { heading: string; body: string }> = {
     body: "LLDP draws the neighbors in the paste. A device that is not in the output, or a link the command did not report, is not on the diagram.",
   },
   route: {
-    heading: "Routing table (L3)",
-    body: "A routing table draws layer 3 adjacency from connected subnets and next hops in show ip route. A network that is not in the paste is not on the diagram. ARP and MAC lines in the same paste are still applied, and the preview says so.",
+    heading: "Routing (L3)",
+    body: "Routing (L3) draws layer 3 adjacency from show ip route, an OSPF link-state database, or BGP-LS. A network that is not in the paste is not on the diagram. ARP and MAC lines in a show ip route paste are still applied, and the preview says so.",
   },
   arpmac: {
     heading: "ARP and MAC tables (L2)",

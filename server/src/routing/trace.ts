@@ -4,6 +4,7 @@
  */
 
 import type { RouteTableDevice, RouteTableHost, RouteTableUnknown, RouteTables } from "./ipRoute.js";
+import type { LinkStateGraph, LinkStatePrefix } from "./linkState.js";
 
 export const TRACE_HOP_LIMIT = 16;
 
@@ -15,6 +16,8 @@ export type TraceHop = {
   nextHop?: string;
   port?: string;
   vlan?: string;
+  /** OSPF or BGP-LS cost of the link used to reach this hop. */
+  cost?: number;
   note?: string;
 };
 
@@ -38,6 +41,19 @@ export type LinkTrace = {
   edges: { from: string; to: string; n: number }[];
   message: string;
 };
+
+export type SpfStatus = "delivered" | "no-route" | "partial";
+
+export type SpfTrace = {
+  mode: "spf";
+  status: SpfStatus;
+  hops: TraceHop[];
+  paths: { status: SpfStatus; hops: TraceHop[]; cost: number }[];
+  cost: number;
+  message: string;
+};
+
+const SPF_POLICY = "Link-state SPF from costs. This reflects routing data only, not ACLs, PBR, NAT, or other policy.";
 
 type Located =
   | { kind: "device"; device: RouteTableDevice }
@@ -138,6 +154,194 @@ export function traceLinks(
     edges: [],
     message: "No path through the links in this diagram.",
   };
+}
+
+/**
+ * Equal-cost paths over OSPF or BGP-LS link costs. A summary prefix stops at
+ * the ABR when the other area was not pasted. An external prefix stops at the ASBR.
+ */
+export function traceLinkState(graph: LinkStateGraph, fromId: string, toId: string): SpfTrace {
+  const from = resolveEnd(graph, fromId);
+  const to = resolveEnd(graph, toId);
+  const empty = (message: string): SpfTrace => ({
+    mode: "spf",
+    status: "no-route",
+    hops: [],
+    paths: [],
+    cost: 0,
+    message: `${SPF_POLICY} ${message}`,
+  });
+  if (!from || !to) return empty("The source or destination is not a router or prefix in this link-state paste.");
+  const target = to.prefix
+    ? destinationOf(graph, to.prefix)
+    : { routerId: to.routerId, via: undefined as string | undefined, status: "delivered" as SpfStatus, note: "", extra: 0 };
+  const start = from.routerId;
+  const first = equalPaths(graph, start, target.via ?? target.routerId);
+  if (first.length === 0) {
+    return empty(`No link-state path from ${labelOfId(graph, start)} to ${labelOfId(graph, target.routerId)}.`);
+  }
+  if (!target.via) {
+    return pack(
+      graph,
+      first.map((path) => ({ ...path, cost: path.cost + target.extra, note: target.note, status: target.status })),
+    );
+  }
+  const second = equalPaths(graph, target.via, target.routerId);
+  if (second.length === 0) {
+    return pack(
+      graph,
+      first.map((path) => ({
+        ...path,
+        cost: path.cost + target.extra,
+        note: "Stopped at the ABR. The destination area is not in this paste.",
+        status: "partial" as SpfStatus,
+      })),
+    );
+  }
+  const joined: { ids: string[]; cost: number; note: string; status: SpfStatus }[] = [];
+  for (const left of first) {
+    for (const right of second) {
+      if (joined.length >= 8) break;
+      joined.push({ ids: [...left.ids, ...right.ids.slice(1)], cost: left.cost + right.cost, note: "", status: "delivered" });
+    }
+  }
+  return pack(graph, joined);
+}
+
+function destinationOf(
+  graph: LinkStateGraph,
+  prefix: LinkStatePrefix,
+): { routerId: string; via?: string; status: SpfStatus; note: string; extra: number } {
+  if (prefix.kind === "stub") return { routerId: prefix.routerId, status: "delivered", note: "", extra: 0 };
+  if (prefix.kind === "external") {
+    return {
+      routerId: prefix.routerId,
+      status: "partial",
+      note: "External prefix. Stopped at the ASBR. The path beyond this router is not in the link-state data.",
+      extra: 0,
+    };
+  }
+  const home = graph.prefixes.find((item) => item.prefix === prefix.prefix && item.kind === "stub" && item.routerId !== prefix.routerId);
+  if (!home) {
+    return {
+      routerId: prefix.routerId,
+      status: "partial",
+      note: "Stopped at the ABR. The destination area is not in this paste.",
+      extra: prefix.metric,
+    };
+  }
+  return { routerId: home.routerId, via: prefix.routerId, status: "delivered", note: "", extra: 0 };
+}
+
+function resolveEnd(graph: LinkStateGraph, id: string): { routerId: string; prefix?: LinkStatePrefix } | null {
+  const router = graph.routers.find((item) => item.id === id);
+  if (router) return { routerId: router.id };
+  const prefix = graph.prefixes.find((item) => item.nodeId === id);
+  if (prefix) return { routerId: prefix.routerId, prefix };
+  return null;
+}
+
+function equalPaths(graph: LinkStateGraph, from: string, to: string): { ids: string[]; cost: number }[] {
+  if (from === to) return [{ ids: [from], cost: 0 }];
+  const adjacent = new Map<string, { to: string; cost: number }[]>();
+  for (const link of graph.links) {
+    const list = adjacent.get(link.from) ?? [];
+    const existing = list.find((item) => item.to === link.to);
+    if (!existing) list.push({ to: link.to, cost: link.cost });
+    else if (link.cost < existing.cost) existing.cost = link.cost;
+    adjacent.set(link.from, list);
+  }
+  const dist = new Map<string, number>([[from, 0]]);
+  const pred = new Map<string, { from: string; cost: number }[]>();
+  const queue = new Set<string>([from, ...graph.routers.map((router) => router.id), ...graph.segments.map((segment) => segment.id)]);
+  while (queue.size > 0) {
+    let current = "";
+    let best = Number.POSITIVE_INFINITY;
+    for (const node of queue) {
+      const cost = dist.get(node);
+      if (cost != null && cost < best) {
+        best = cost;
+        current = node;
+      }
+    }
+    if (!current) break;
+    queue.delete(current);
+    const base = dist.get(current) ?? 0;
+    for (const hop of adjacent.get(current) ?? []) {
+      const next = base + hop.cost;
+      const known = dist.get(hop.to);
+      if (known == null || next < known) {
+        dist.set(hop.to, next);
+        pred.set(hop.to, [{ from: current, cost: hop.cost }]);
+        queue.add(hop.to);
+      } else if (next === known) {
+        const list = pred.get(hop.to) ?? [];
+        if (!list.some((item) => item.from === current)) list.push({ from: current, cost: hop.cost });
+        pred.set(hop.to, list);
+      }
+    }
+  }
+  if (dist.get(to) == null) return [];
+  const paths: { ids: string[]; cost: number }[] = [];
+  const walk = (node: string, ids: string[]) => {
+    if (paths.length >= 8) return;
+    if (node === from) {
+      paths.push({ ids: [node, ...ids], cost: dist.get(to) ?? 0 });
+      return;
+    }
+    for (const hop of pred.get(node) ?? []) {
+      if (ids.includes(hop.from)) continue;
+      walk(hop.from, [node, ...ids]);
+    }
+  };
+  walk(to, []);
+  return paths;
+}
+
+function pack(
+  graph: LinkStateGraph,
+  paths: { ids: string[]; cost: number; note?: string; status?: SpfStatus }[],
+): SpfTrace {
+  const rendered = paths.map((path) => ({
+    status: path.status ?? "delivered",
+    cost: path.cost,
+    hops: hopsFor(graph, path.ids, path.note ?? ""),
+  }));
+  const chosen = rendered[0];
+  const status = chosen?.status ?? "no-route";
+  const costs = new Set(rendered.map((path) => path.cost));
+  const equal = costs.size === 1 ? rendered.length : 1;
+  const note = chosen?.hops.at(-1)?.note ?? "";
+  const total = chosen?.cost ?? 0;
+  const many = equal > 1 ? ` ${equal} equal-cost paths.` : "";
+  return {
+    mode: "spf",
+    status,
+    hops: chosen?.hops ?? [],
+    paths: rendered,
+    cost: total,
+    message: `${SPF_POLICY} Total cost ${total}.${many}${note ? ` ${note}` : ""}`.trim(),
+  };
+}
+
+function hopsFor(graph: LinkStateGraph, ids: string[], note: string): TraceHop[] {
+  const hops: TraceHop[] = [];
+  for (let index = 0; index < ids.length; index += 1) {
+    const id = ids[index] ?? "";
+    const previous = ids[index - 1];
+    const link = previous ? graph.links.find((item) => item.from === previous && item.to === id) : undefined;
+    hops.push({
+      nodeId: id,
+      label: labelOfId(graph, id),
+      ...(link ? { cost: link.cost } : {}),
+      ...(index === ids.length - 1 && note ? { note } : {}),
+    });
+  }
+  return hops;
+}
+
+function labelOfId(graph: LinkStateGraph, id: string): string {
+  return graph.routers.find((router) => router.id === id)?.label ?? graph.segments.find((segment) => segment.id === id)?.label ?? id;
 }
 
 export function edgeKey(from: string, to: string, n: number): string {
