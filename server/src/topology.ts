@@ -3,6 +3,7 @@ import path from "node:path";
 import { readDataSource, readTopologyPath, replaceTopologyPath } from "./diagramData.js";
 import { acceptedTopologyPath, canonicalTopologyFile, recordedSourcePaths } from "./diagramCompanions.js";
 import { parseNeighborSource } from "./neighbors/index.js";
+import { modelFromRouting } from "./routingTopology.js";
 import type { NormalizedNeighbor } from "./neighbors/types.js";
 import { getDataRoot, resolveSafePath } from "./paths.js";
 import { hashContent, httpFail, normalizeRelative } from "./storage.js";
@@ -19,6 +20,8 @@ export type TopologyDevice = {
   managementIp: string;
   software: string;
   source: boolean;
+  /** A next hop or adjacency whose router is not in this paste. */
+  unknown?: boolean;
 };
 
 export type TopologyLink = {
@@ -28,11 +31,16 @@ export type TopologyLink = {
   remoteDevice: string;
   remotePort: string;
   mtu: string;
+  /** Set when the adjacency was seen from only one side. */
+  note?: string;
 };
 
 export type TopologyModel = {
   devices: TopologyDevice[];
   links: TopologyLink[];
+  /** neighbors, ports, or routing. Older files are neighbor views. */
+  kind?: "neighbors" | "ports" | "routing";
+  summary?: string;
 };
 
 export type TopologyFile = {
@@ -167,11 +175,16 @@ async function readText(relativePath: string): Promise<string | null> {
 
 export async function buildTopology(diagramSource: string): Promise<{ model: TopologyModel; sourceFile: string; sourceHash: string }> {
   const config = readDataSource(diagramSource);
-  if (!config || (config.format !== "cdp" && config.format !== "lldp")) {
-    throw httpFail(400, "A topology view is only for a CDP or LLDP diagram.", "invalid");
+  if (!config || (config.format !== "cdp" && config.format !== "lldp" && config.format !== "route")) {
+    throw httpFail(400, "A topology view is only for a CDP, LLDP, or routing diagram.", "invalid");
   }
   const text = await readText(config.file);
   if (text == null) throw httpFail(400, "The data file for this diagram is missing or unreadable.", "invalid");
+  if (config.format === "route") {
+    const built = modelFromRouting(text);
+    if (!built.ok) throw httpFail(400, built.error, "invalid");
+    return { model: built.model, sourceFile: config.file, sourceHash: hashContent(text) };
+  }
   const parsed = parseNeighborSource(config.format, text);
   if (parsed.links.length === 0) {
     const message = parsed.errors[0]?.message || "The data file has no neighbors.";

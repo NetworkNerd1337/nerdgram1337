@@ -881,6 +881,7 @@ export const api = {
           managementIp: string;
           software: string;
           source: boolean;
+          unknown?: boolean;
         }[];
         links: {
           id: string;
@@ -889,7 +890,10 @@ export const api = {
           remoteDevice: string;
           remotePort: string;
           mtu: string;
+          note?: string;
         }[];
+        kind?: "neighbors" | "ports" | "routing";
+        summary?: string;
       } | null;
     }>(`/api/topology?${params.toString()}`);
   },

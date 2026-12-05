@@ -35,6 +35,7 @@ type Device = {
   managementIp: string;
   software: string;
   source: boolean;
+  unknown?: boolean;
 };
 type LinkEdge = {
   id: string;
@@ -43,6 +44,7 @@ type LinkEdge = {
   remoteDevice: string;
   remotePort: string;
   mtu: string;
+  note?: string;
 };
 
 function themeColor(name: string): string {
@@ -54,6 +56,7 @@ function roleOf(device: Device): DeviceRole {
 }
 
 function nodeColor(device: Device): string {
+  if (device.unknown) return themeColor("--bg-muted");
   return themeColor(ROLE_COLOR_VAR[roleOf(device)]);
 }
 
@@ -62,6 +65,9 @@ export function TopologyPage() {
   const navigate = useNavigate();
   const diagramPath = decodeURIComponent(params["*"] || "");
   const [warning, setWarning] = useState("");
+  const [summary, setSummary] = useState("");
+  const [traceHops, setTraceHops] = useState<string[]>([]);
+  const [traceOn, setTraceOn] = useState(false);
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<LinkEdge[]>([]);
@@ -97,6 +103,8 @@ export function TopologyPage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SceneHandle | null>(null);
+  const traceRef = useRef({ on: false, hops: [] as string[] });
+  traceRef.current = { on: traceOn, hops: traceHops };
   const fittedRef = useRef(false);
   const split = useTopologySplit(bodyRef);
   usePageTitle(pageTitle(displayName(diagramPath) || "Topology"));
@@ -109,6 +117,7 @@ export function TopologyPage() {
         if (cancelled) return;
         setDevices(result.model?.devices ?? []);
         setLinks(result.model?.links ?? []);
+        setSummary(result.model?.summary ?? "");
         setView(result.view);
         setWarning(result.warning || "");
         setSelected("");
@@ -120,6 +129,32 @@ export function TopologyPage() {
       cancelled = true;
     };
   }, [diagramPath]);
+
+  useEffect(() => {
+    const read = () => {
+      try {
+        const raw = localStorage.getItem("nerdgram.tracePath");
+        const parsed = raw ? (JSON.parse(raw) as { path?: string; hops?: unknown }) : null;
+        const hops = parsed?.path === diagramPath && Array.isArray(parsed.hops) ? parsed.hops.filter((hop): hop is string => typeof hop === "string") : [];
+        setTraceHops(hops);
+        if (hops.length === 0) setTraceOn(false);
+      } catch {
+        setTraceHops([]);
+        setTraceOn(false);
+      }
+    };
+    read();
+    window.addEventListener("storage", read);
+    const timer = window.setInterval(read, 1000);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.clearInterval(timer);
+    };
+  }, [diagramPath]);
+
+  useEffect(() => {
+    sceneRef.current?.setHighlight?.(traceOn ? traceHops : []);
+  }, [traceOn, traceHops, view, devices]);
 
   const webgl = useMemo(() => {
     try {
@@ -226,6 +261,7 @@ export function TopologyPage() {
           return;
         }
         sceneRef.current = handle;
+        handle.setHighlight?.(traceRef.current.on ? traceRef.current.hops : []);
         paintRef.current();
         handle.setShowLabels(labelsRef.current);
         handle.setShowPorts(portsRef.current);
@@ -439,6 +475,7 @@ export function TopologyPage() {
                   pulses={pulses}
                   selected={selected}
                   fitToken={fitToken}
+                  traceIds={new Set(traceOn ? traceHops : [])}
                   onSelect={setSelected}
                 />
               </div>
@@ -462,6 +499,12 @@ export function TopologyPage() {
                 {ROLE_LABEL[role]}
               </li>
             ))}
+            {devices.some((device) => device.unknown) ? (
+              <li>
+                <span className="topology-swatch is-unknown" />
+                Unknown neighbor
+              </li>
+            ) : null}
           </ul>
         </div>
         <EditorDivider
@@ -480,6 +523,10 @@ export function TopologyPage() {
           onPointerUp={split.onPointerUp}
         />
         <aside className="topology-side">
+          {summary ? <p className="topology-coverage">{summary}</p> : null}
+          {devices.some((device) => device.unknown) ? (
+            <p className="topology-coverage">A dashed node is an unknown neighbor. Its router was not in this paste.</p>
+          ) : null}
           <section aria-label="Stats">
             <h2>Stats</h2>
             <p>{devices.filter((device) => !device.source).length} neighbors</p>
@@ -493,6 +540,11 @@ export function TopologyPage() {
             <label><input type="checkbox" checked={ports} onChange={(event) => setPorts(event.target.checked)} /> Interface labels</label>
             <label><input type="checkbox" checked={pulses} onChange={(event) => setPulses(event.target.checked)} /> Link pulses</label>
             <label><input type="checkbox" checked={rotate} onChange={(event) => setRotate(event.target.checked)} /> Auto-rotate</label>
+            {traceHops.length > 0 ? (
+              <label>
+                <input type="checkbox" checked={traceOn} onChange={(event) => setTraceOn(event.target.checked)} /> Highlight trace path
+              </label>
+            ) : null}
           </section>
           <section>
             <h2>Neighbors</h2>
@@ -521,6 +573,7 @@ export function TopologyPage() {
               <h2 title={selectedDevice.name}>{labelText(selectedDevice.name, shortNames)}</h2>
               <p>{selectedDevice.platform || "Platform not recorded"}</p>
               <p>{ROLE_LABEL[roleOf(selectedDevice)]}</p>
+              {selectedDevice.capability ? <p>{selectedDevice.capability}</p> : null}
               <p>{selectedLinks.length} adjacencies</p>
               <p>{selectedDevice.managementIp || "No management address"}</p>
               <p>{selectedDevice.software || "No software version"}</p>
@@ -529,6 +582,7 @@ export function TopologyPage() {
                   <li key={link.id}>
                     {nameOf(link.localDevice)} {link.localPort} to {nameOf(link.remoteDevice)} {link.remotePort}
                     {link.mtu ? `, MTU ${link.mtu}` : ""}
+                    {link.note ? ` (${link.note})` : ""}
                   </li>
                 ))}
               </ul>
@@ -587,9 +641,9 @@ function LabelLeader({
   );
 }
 
-function RoleMark({ role, source, selected, hot }: { role: DeviceRole; source: boolean; selected: boolean; hot: boolean }) {
-  const fill = `var(${ROLE_COLOR_VAR[role]})`;
-  const mark = source ? "topology-node is-source" : "topology-node";
+function RoleMark({ role, source, selected, hot, unknown, traced }: { role: DeviceRole; source: boolean; selected: boolean; hot: boolean; unknown?: boolean; traced?: boolean }) {
+  const fill = unknown ? "var(--bg-muted)" : `var(${ROLE_COLOR_VAR[role]})`;
+  const mark = `${source ? "topology-node is-source" : "topology-node"}${unknown ? " is-unknown" : ""}${traced ? " is-traced" : ""}`;
   const className = `${mark}${selected ? " is-selected" : hot ? " is-hot" : ""}`;
   if (role === "ap") return <ellipse className={className} cx={0} cy={0} rx={0.22} ry={0.14} style={{ fill }} />;
   if (role === "phone") return <rect className={className} x={-0.08} y={-0.16} width={0.16} height={0.32} rx={0.04} style={{ fill }} />;
@@ -629,6 +683,7 @@ function FlatView({
   pulses,
   selected,
   fitToken,
+  traceIds,
   onSelect,
 }: {
   devices: Device[];
@@ -642,6 +697,7 @@ function FlatView({
   pulses: boolean;
   selected: string;
   fitToken: number;
+  traceIds: Set<string>;
   onSelect: (id: string) => void;
 }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -768,11 +824,12 @@ function FlatView({
           const curve = curvePoints({ x: a.x, y: 0, z: a.y }, { x: b.x, y: 0, z: b.y }, link.index, link.count);
           const d = curve.map((spot, index) => `${index === 0 ? "M" : "L"} ${spot.x} ${spot.z}`).join(" ");
           const dim = selected && link.localDevice !== selected && link.remoteDevice !== selected;
+          const traced = traceIds.has(link.localDevice) && traceIds.has(link.remoteDevice);
           return (
             <path
               key={link.id}
               d={d}
-              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses ? " is-pulse" : ""}${dim ? " is-dim" : ""}`}
+              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses ? " is-pulse" : ""}${dim ? " is-dim" : ""}${traced ? " is-traced" : ""}`}
             />
           );
         })}
@@ -795,7 +852,7 @@ function FlatView({
               onPointerEnter={() => setHovered(device.id)}
               onPointerLeave={() => setHovered((current) => (current === device.id ? "" : current))}
             >
-              <RoleMark role={role} source={device.source} selected={device.id === selected} hot={device.id === hovered} />
+              <RoleMark role={role} source={device.source} selected={device.id === selected} hot={device.id === hovered} unknown={device.unknown} traced={traceIds.has(device.id)} />
               <circle
                 r={0.34}
                 className="topology-hit"

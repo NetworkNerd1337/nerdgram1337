@@ -1211,7 +1211,7 @@ export function EditorPage() {
     if (next.ok && next.migrated) setCode(next.source);
   };
   const dataSource = useMemo(() => readDataSource(code), [code]);
-  const topologyEligible = !templateId && (dataSource?.format === "cdp" || dataSource?.format === "lldp");
+  const topologyEligible = !templateId && (dataSource?.format === "cdp" || dataSource?.format === "lldp" || dataSource?.format === "route");
   const hasTopology = Boolean(readTopologyPath(code));
   const openTopology = (view: "3d" | "2d") => {
     const href = `/topology/${filePath.split("/").map(encodeURIComponent).join("/")}`;
