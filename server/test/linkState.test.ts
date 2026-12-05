@@ -40,6 +40,8 @@ describe("OSPF and BGP-LS readers", () => {
     const parsed = read("ospf-single.route");
     const labels = parsed.diagram.nodes.map((node) => node.label);
     expect(labels).toEqual(expect.arrayContaining(["core-rtr", "dist-rtr", "edge-rtr", "10.0.13.1", "10.1.1.0/24"]));
+    expect(labels.filter((label) => label === "10.0.13.1")).toHaveLength(1);
+    expect(labels).not.toContain("10.0.13.0/24");
     expect(parsed.diagram.edges.some((edge) => edge.label.includes("cost 10") && edge.label.includes("area 0"))).toBe(true);
     const traced = traceLinkState(parsed.graph, router("ospf-single.route", "core-rtr"), router("ospf-single.route", "edge-rtr"));
     expect(traced.status).toBe("delivered");
@@ -57,7 +59,10 @@ describe("OSPF and BGP-LS readers", () => {
     const prefix = parsed.graph.prefixes.find((item) => item.prefix === "10.8.0.0/16" && item.nodeId);
     expect(prefix?.nodeId).toBeTruthy();
     const intoArea = traceLinkState(parsed.graph, core, prefix?.nodeId ?? "");
+    expect(parsed.diagram.nodes.filter((node) => node.label === "10.8.0.0/16")).toHaveLength(1);
+    expect(parsed.diagram.edges.some((edge) => edge.label.includes("inter-area"))).toBe(true);
     expect(intoArea.status).toBe("delivered");
+    expect(intoArea.cost).toBe(15);
     expect(intoArea.hops.map((hop) => hop.label)).toEqual(["core-rtr", "abr-rtr", "area1-rtr"]);
     const summaryOnly = readLinkState(sample("ospf-multi.route").replace(/Router Link States \(Area 1\)[\s\S]*?Summary Net Link States/ , "Summary Net Link States"));
     expect(summaryOnly.ok).toBe(true);
@@ -65,6 +70,7 @@ describe("OSPF and BGP-LS readers", () => {
     const summary = summaryOnly.graph.prefixes.find((item) => item.prefix === "10.8.0.0/16" && item.kind === "summary" && item.nodeId);
     const stopped = traceLinkState(summaryOnly.graph, summaryOnly.graph.routers.find((item) => item.label === "core-rtr")?.id ?? "", summary?.nodeId ?? "");
     expect(stopped.status).toBe("partial");
+    expect(stopped.cost).toBe(30);
     expect(stopped.message).toMatch(/destination area is not in this paste/);
     const external = parsed.graph.prefixes.find((item) => item.prefix === "198.51.100.0/24");
     const outside = traceLinkState(parsed.graph, core, external?.nodeId ?? "");
@@ -140,6 +146,26 @@ lonely-rtr#show ip ospf database router
     expect(bad.ok).toBe(false);
     if (bad.ok) return;
     expect(bad.error).toMatch(/could not be parsed/);
+  });
+
+  it("recognizes bare IOS-XR BGP-LS lines and ignores other pastes", () => {
+    const bare = `Node: 10.0.0.1 name core-rtr
+Link: 10.0.0.1 -> 10.0.0.2 metric 10
+Prefix: 10.1.0.0/24 node 10.0.0.1
+Node: 10.0.0.2 name dist-rtr
+`;
+    expect(looksLikeBgpLs(bare)).toBe(true);
+    const parsed = readLinkState(bare);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.diagram.nodes.map((node) => node.label)).toEqual(expect.arrayContaining(["core-rtr", "dist-rtr", "10.1.0.0/24"]));
+    const imported = importDiagramData({ text: bare });
+    expect(imported.format).toBe("route");
+    expect(imported.source.routeReader).toBe("bgp-ls");
+    expect(looksLikeBgpLs(sample("cisco-ios-routes.route"))).toBe(false);
+    expect(looksLikeBgpLs(sample("ospf-single.route"))).toBe(false);
+    expect(looksLikeBgpLs(sample("campus-arp-mac.arpmac"))).toBe(false);
+    expect(looksLikeBgpLs(fs.readFileSync(path.join(root, "docs/samples/neighbors/cisco-ios-cdp.cdp"), "utf8"))).toBe(false);
   });
 
   it("auto-detects OSPF and keeps the 2,000 node limit", () => {

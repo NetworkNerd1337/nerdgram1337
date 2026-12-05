@@ -64,8 +64,17 @@ export function looksLikeOspfDatabase(text: string): boolean {
   );
 }
 
+/** A Node, Link, or Prefix line from IOS-XR, with or without the show command. */
+export function looksLikeXrLinkState(text: string): boolean {
+  return (
+    /(?:^|\n)\s*Node:\s*\d{1,3}(?:\.\d{1,3}){3}\b/i.test(text) ||
+    /(?:^|\n)\s*Link:\s*\d{1,3}(?:\.\d{1,3}){3}\s*(?:->|to)\s*\d{1,3}(?:\.\d{1,3}){3}\s+metric\s+\d+/i.test(text) ||
+    /(?:^|\n)\s*Prefix:\s*\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}\s+node\s+\d{1,3}(?:\.\d{1,3}){3}\b/i.test(text)
+  );
+}
+
 export function looksLikeBgpLs(text: string): boolean {
-  if (/show\s+bgp\s+link-state\s+link-state\b/i.test(text)) return true;
+  if (/show\s+bgp\s+link-state\s+link-state\b/i.test(text) || looksLikeXrLinkState(text)) return true;
   const trimmed = text.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
   return /"format"\s*:\s*"bgp-ls"/i.test(trimmed) || /igp-router-id/i.test(trimmed) || /"nlri"\s*:/i.test(trimmed);
@@ -258,6 +267,12 @@ function graphFromOspf(lsas: OspfLsa[], names: Map<string, string>, warnings: Ro
   };
   const links: LinkStateLink[] = [];
   const prefixes: LinkStatePrefix[] = [];
+  const transitPrefixes = new Set<string>();
+  for (const lsa of lsas) {
+    if (lsa.type !== "network") continue;
+    const prefix = applyMask(lsa.lsid, lsa.mask || "/32");
+    if (prefix) transitPrefixes.add(prefix);
+  }
   for (const lsa of lsas) {
     remember(lsa.adv, lsa.area);
     if (lsa.type === "router") remember(lsa.lsid, lsa.area);
@@ -270,11 +285,10 @@ function graphFromOspf(lsas: OspfLsa[], names: Map<string, string>, warnings: Ro
           links.push({ from: lsa.adv, to: `transit:${item.id}`, cost: item.cost, area: lsa.area });
         } else if (item.kind === "stub" && item.id) {
           const prefix = applyMask(item.id, item.data || lsa.mask || "/32");
-          if (prefix) prefixes.push({ prefix, routerId: lsa.adv, kind: "stub", area: lsa.area, metric: item.cost });
+          if (prefix && !transitPrefixes.has(prefix)) prefixes.push({ prefix, routerId: lsa.adv, kind: "stub", area: lsa.area, metric: item.cost });
         }
       }
     } else if (lsa.type === "network") {
-      const prefix = applyMask(lsa.lsid, lsa.mask || "/32");
       for (const router of lsa.attached) {
         remember(router, lsa.area);
         const key = `transit:${lsa.lsid}`;
@@ -282,7 +296,6 @@ function graphFromOspf(lsas: OspfLsa[], names: Map<string, string>, warnings: Ro
           links.push({ from: router, to: key, cost: 0, area: lsa.area });
         }
       }
-      if (prefix) prefixes.push({ prefix, routerId: lsa.adv, kind: "stub", area: lsa.area, metric: 0 });
     } else if (lsa.type === "summary") {
       const prefix = applyMask(lsa.lsid, lsa.mask);
       if (prefix) prefixes.push({ prefix, routerId: lsa.adv, kind: "summary", area: lsa.area, metric: lsa.metric });
@@ -315,7 +328,7 @@ function graphFromOspf(lsas: OspfLsa[], names: Map<string, string>, warnings: Ro
 
 function readBgpLs(text: string): LinkStateRead {
   const trimmed = text.trim();
-  if (/show\s+bgp\s+link-state\s+link-state\b/i.test(trimmed) && !trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
     return readXrLinkState(trimmed);
   }
   let value: unknown;
@@ -552,12 +565,34 @@ function diagramFromGraph(graph: LinkStateGraph): RouteDiagram {
     const area = link.area ? ` area ${link.area}` : "";
     edges.push({ source: link.from, target: link.to, label: `cost ${cost}${area}`.trim() });
   }
+  const copies = new Map<string, number>();
+  for (const prefix of graph.prefixes) copies.set(prefix.prefix, (copies.get(prefix.prefix) ?? 0) + 1);
+  const shared = new Map<string, LinkStatePrefix[]>();
   const grouped = new Map<string, LinkStatePrefix[]>();
   for (const prefix of graph.prefixes) {
+    if ((copies.get(prefix.prefix) ?? 0) > 1) {
+      const list = shared.get(prefix.prefix) ?? [];
+      list.push(prefix);
+      shared.set(prefix.prefix, list);
+      continue;
+    }
     const key = `${prefix.routerId}|${prefix.kind}|${prefix.area}`;
     const list = grouped.get(key) ?? [];
     list.push(prefix);
     grouped.set(key, list);
+  }
+  for (const [cidr, list] of shared) {
+    const id = fresh(cidr, new Set(nodes.map((node) => node.id.toLowerCase())));
+    nodes.push({ id, label: cidr, className: "stub" });
+    const byRouter = new Map<string, LinkStatePrefix>();
+    for (const prefix of list) {
+      prefix.nodeId = id;
+      const previous = byRouter.get(prefix.routerId);
+      if (!previous || previous.kind === "stub") byRouter.set(prefix.routerId, prefix);
+    }
+    for (const prefix of byRouter.values()) {
+      edges.push({ source: prefix.routerId, target: id, label: prefixLabel(prefix, 1) });
+    }
   }
   for (const list of grouped.values()) {
     const first = list[0];

@@ -418,6 +418,14 @@ describe("translator picker", () => {
     expect(options).toContain("SolarWinds Orion");
     expect(options[0]).toBe("Auto-detect");
     expect(document.querySelector(".generate-hint")?.textContent).toMatch(/Cisco CDP/);
+    expect(document.querySelector(".generate-hint")?.textContent).toMatch(/OSPF database/);
+    expect(document.querySelector(".generate-hint")?.textContent).toMatch(/BGP-LS/);
+    setValue(document.querySelector<HTMLSelectElement>("#generate-format")!, "route");
+    page.render();
+    const hints = [...document.querySelectorAll(".generate-hint")].map((node) => node.textContent ?? "").join(" ");
+    expect(hints).toMatch(/show ip route/);
+    expect(hints).toMatch(/OSPF database/);
+    expect(hints).toMatch(/BGP-LS/);
     expect(options).toContain("CSV");
     expect(options).not.toContain("CSV or JSON");
     act(() => root?.unmount());
