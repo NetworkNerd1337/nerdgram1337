@@ -102,6 +102,8 @@ A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view 
 
 Planned. Markmap integration. This is a plan, not a commitment. Scope and order can change.
 
+The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
+
 Markmap is a standalone complementary feature. It is not an overlay on a generated diagram. The likely home is a new **Tools** section in the left sidebar. The Markmap engine is bundled with the app, the same way Mermaid is, and it does not load from a CDN. **About** shows the Markmap version and the three.js version the same way it shows the Mermaid engine.
 
 ### Config explorer (phase 1)
@@ -115,6 +117,8 @@ Phase 2 builds on phase 1 and uses that same page and engine. It shows what refe
 ## 2.7.5 Chronometer
 
 Planned. Cable maps. This is a plan, not a commitment. Scope and order can change.
+
+The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
 
 Cable maps are a standalone, foundational feature beside standard diagrams. They are not an add-on to a Mermaid diagram. The entry is in the **Tools** section that 2.7.0 creates (#490).
 
