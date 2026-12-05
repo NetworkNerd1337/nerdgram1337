@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** Routing (L3) also reads a Cisco OSPF link-state database and BGP-LS. Trace path on those diagrams is link-state SPF over the link costs, including equal-cost paths (#486).
+- **Fixed:** An OSPF transit network is drawn once, and a prefix advertised as both a stub and a summary shares one node. Bare IOS-XR BGP-LS lines are recognized without the show command. Routing (L3) and Auto-detect name OSPF and BGP-LS (#486).
 - **Docs:** The roadmap plans 2.7.0 Octant as the Markmap integration: a config explorer (#487) and a policy reference tree that builds on it (#488).
 - **Docs:** The roadmap plans 2.7.5 Chronometer as cable maps: From data, a cable schedule grid, visual views, and CSV export (#490).
 

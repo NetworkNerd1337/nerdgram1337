@@ -186,7 +186,7 @@ export function GenerateWizard({
             ))}
           </select>
           {!translator && state.format === "auto" ? (
-            <p className="generate-hint">CSV, JSON, network JSON, Cisco CDP, LLDP neighbors, a routing table, or ARP and MAC tables.</p>
+            <p className="generate-hint">CSV, JSON, network JSON, Cisco CDP, LLDP neighbors, a routing table, an OSPF database, BGP-LS, or ARP and MAC tables.</p>
           ) : null}
           <DataNotice notice={translator ? translatorSourceNotice(translator.id, translator.name) : builtinSourceNotice(state.format)} />
           {translator ? <p className="generate-hint">{translator.formatHint}</p> : null}
@@ -213,7 +213,7 @@ export function GenerateWizard({
               }}
             />
             {state.format === "route" ? (
-              <span className="generate-hint">Upload a .route file, or paste show ip route from Cisco IOS, IOS-XE, or NX-OS.</span>
+              <span className="generate-hint">Upload a .route file, or paste show ip route, an OSPF database, or BGP-LS.</span>
             ) : null}
             {state.format === "arpmac" ? (
               <span className="generate-hint">Upload a .arpmac file, or paste show ip arp and show mac address-table.</span>

@@ -111,7 +111,7 @@ BGP-LS has no single CLI text, so these inputs are the ones that are read:
 
 - NerdGram JSON, with `"format": "bgp-ls"`, `nodes` (`id`, `name`, optional `asn`), `links` (`from`, `to`, `igpMetric`), and `prefixes` (`prefix`, `node`).
 - GoBGP `gobgp global rib -a ls -j` JSON. Node, link, and prefix NLRIs use `igp-router-id`. A link needs `igp-metric`. A node may include `node-name`.
-- Cisco IOS-XR `show bgp link-state link-state` lines in the form `Node: 10.0.0.1 name core-rtr`, `Link: 10.0.0.1 -> 10.0.0.2 metric 10`, and `Prefix: 10.1.0.0/24 node 10.0.0.1`.
+- Cisco IOS-XR `show bgp link-state link-state` lines in the form `Node: 10.0.0.1 name core-rtr`, `Link: 10.0.0.1 -> 10.0.0.2 metric 10`, and `Prefix: 10.1.0.0/24 node 10.0.0.1`. The show command can be left off when those lines are present.
 
 A recognized paste that is missing nodes and links, or a link that is missing its metric, names what is missing. It does not draw an empty diagram. Samples are [bgp-ls.json](samples/routes/bgp-ls.json) and [bgp-ls-gobgp.json](samples/routes/bgp-ls-gobgp.json). OSPF samples are [ospf-single.route](samples/routes/ospf-single.route) and [ospf-multi.route](samples/routes/ospf-multi.route).
 
