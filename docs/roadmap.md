@@ -1,6 +1,6 @@
 # Roadmap
 
-2.7.0 Octant is planned as the Markmap integration. Milestones from 2.7.5 through 3.0.0 are not planned yet. 2.6.8 Quadrant is the current release. This is a plan, not a commitment. Scope and order can change.
+2.7.0 Octant is planned as the Markmap integration. 2.7.5 Chronometer is planned as cable maps. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.6.8 Quadrant is the current release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -14,12 +14,13 @@
 - [2.6.0 Astrolabe](#260-astrolabe)
 - [2.6.5 Quadrant](#265-quadrant)
 - [2.7.0 Octant](#270-octant)
+- [2.7.5 Chronometer](#275-chronometer)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
 ## Where we are
 
-The current release is 2.6.8, code name Quadrant. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.7 is the previous release. It was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.7.0 Octant is planned. Milestones after that are not planned yet.
+The current release is 2.6.8, code name Quadrant. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.7 is the previous release. It was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.7.0 Octant and 2.7.5 Chronometer are planned. Milestones after that are not planned yet.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -40,7 +41,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
 | 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
 | 2.7.0 | Octant | Planned. Markmap integration: Config explorer (phase 1, #487) and policy reference tree (phase 2, #488). |
-| 2.7.5 | Chronometer | Features to be determined. |
+| 2.7.5 | Chronometer | Planned. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
 | 2.9.0 | Equator | Features to be determined. |
@@ -101,6 +102,8 @@ A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view 
 
 Planned. Markmap integration. This is a plan, not a commitment. Scope and order can change.
 
+The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
+
 Markmap is a standalone complementary feature. It is not an overlay on a generated diagram. The likely home is a new **Tools** section in the left sidebar. The Markmap engine is bundled with the app, the same way Mermaid is, and it does not load from a CDN. **About** shows the Markmap version and the three.js version the same way it shows the Mermaid engine.
 
 ### Config explorer (phase 1)
@@ -111,9 +114,21 @@ A person pastes or opens a device configuration and NerdGram shows it as an inte
 
 Phase 2 builds on phase 1 and uses that same page and engine. It shows what references what inside the configuration, and where an object is used (#488).
 
+## 2.7.5 Chronometer
+
+Planned. Cable maps. This is a plan, not a commitment. Scope and order can change.
+
+The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
+
+Cable maps are a standalone, foundational feature beside standard diagrams. They are not an add-on to a Mermaid diagram. The entry is in the **Tools** section that 2.7.0 creates (#490).
+
+A cable map can start in either of two ways. **From data** matches the existing From data experience, with its own cabling sources, and does not change the sources already used for diagrams. A **cable schedule** is a spreadsheet-style grid, built the way low-voltage contractors work, for a map that has no data yet.
+
+The visual views are a connection view, trace a cable, a rack and panel view, and a hierarchy. CSV is the primary export. Other exports are planned beside it.
+
 ## Later milestones
 
-2.7.5 Chronometer, 2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
+2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
 
 ## Future ideas (not committed)
 

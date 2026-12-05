@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Docs:** The roadmap plans 2.7.0 Octant as the Markmap integration: a config explorer (#487) and a policy reference tree that builds on it (#488).
+- **Docs:** The roadmap plans 2.7.5 Chronometer as cable maps: From data, a cable schedule grid, visual views, and CSV export (#490).
 
 ## 2.6.8 "Quadrant" - 2026-12-04
 
