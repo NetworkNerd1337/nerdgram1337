@@ -1,5 +1,6 @@
 import { detectNeighborKind } from "../../../server/src/neighbors/index.ts";
 import { looksLikeArpMac, looksLikeIpRoute } from "../../../server/src/routing/ipRoute.ts";
+import { looksLikeBgpLs, looksLikeOspfDatabase } from "../../../server/src/routing/linkState.ts";
 
 /** Shown on the Import button. Extension is only a hint; content decides. */
 export const MERMAID_IMPORT_HINT =
@@ -237,6 +238,7 @@ function classifyJson(value: unknown, name: string): ImportRecognition | null {
     return named("style-preset", "style-presets");
   }
   const networkName = extension(name) === ".network.json";
+  if (value.format === "bgp-ls") return named("route", "from-data", { dataFormat: "route" });
   if (
     networkName ||
     value.format === "network" ||
@@ -267,7 +269,9 @@ function classifyText(name: string, text: string): ImportRecognition {
   const neighbor = detectNeighborKind(trimmed);
   if (neighbor === "cdp") return named("cdp", "from-data", { dataFormat: "cdp" });
   if (neighbor === "lldp") return named("lldp", "from-data", { dataFormat: "lldp" });
-  if (looksLikeIpRoute(trimmed) || extension(name) === ".route") return named("route", "from-data", { dataFormat: "route" });
+  if (looksLikeBgpLs(trimmed) || looksLikeOspfDatabase(trimmed) || looksLikeIpRoute(trimmed) || extension(name) === ".route") {
+    return named("route", "from-data", { dataFormat: "route" });
+  }
   if (looksLikeArpMac(trimmed) || extension(name) === ".arpmac") return named("arpmac", "from-data", { dataFormat: "arpmac" });
 
   const fences = mermaidFences(trimmed);

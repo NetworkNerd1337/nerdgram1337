@@ -87,11 +87,11 @@ nerdgram generate --path Edge.mmd --data docs/samples/neighbors/lldpd.json --for
 
 ## Routing tables
 
-Layer 3 and layer 2 are separate sources. A paste that contains both still works under **Routing table (L3)**, and the preview says so.
+Layer 3 and layer 2 are separate sources. A paste that contains both still works under **Routing (L3)**, and the preview says so.
 
-### Routing table (L3)
+### Routing (L3)
 
-**From data** accepts pasted `show ip route` from Cisco IOS, IOS-XE, and NX-OS. Choose **Routing table (L3)**, or leave **Source** on **Auto-detect** when the paste contains that command. Several devices can sit in one paste. A prompt such as `core-rtr#show ip route` or `nx-core# show ip route` starts a device and supplies the hostname. One file per device also works. Output with no prompt is one unnamed device, and the notice says so. You can type a local device name for that case.
+**Routing (L3)** is one source. Auto-detect, and that source, recognize the paste and use the matching reader. **From data** accepts pasted `show ip route` from Cisco IOS, IOS-XE, and NX-OS. Choose **Routing (L3)**, or leave **Source** on **Auto-detect** when the paste contains that command. Several devices can sit in one paste. A prompt such as `core-rtr#show ip route` or `nx-core# show ip route` starts a device and supplies the hostname. One file per device also works. Output with no prompt is one unnamed device, and the notice says so. You can type a local device name for that case.
 
 Connected (`C`) and local (`L`) routes, and NX-OS `direct` and `local` lines, give each device's interface addresses and subnets. A subnet shared by two or more devices is a segment those devices attach to. A `/30` or `/31` with exactly two devices is a direct link. A next hop that belongs to another pasted device, because that device has the address as a local route, is a router adjacency. The edge is labeled with the destination prefix and the protocol, such as OSPF, BGP, or static. Thousands of prefixes behind the same next hop and protocol become one edge labeled with the prefix count, not one edge per prefix. A next hop that no pasted device owns, such as an ISP or a firewall that was not included, is an **unknown next hop** stub. The notice says how many next hops did not match.
 
@@ -99,7 +99,21 @@ One device still draws. The notice says this is only that device's view, and tha
 
 A paste that also includes `show ip arp` and `show mac address-table` still places hosts, and the preview notes that. Host counts are chosen on **ARP and MAC tables (L2)**. A diagram of about 200 nodes, or a hub of 50 or more leaf neighbors, still offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is created.
 
-Other routing-table formats are rejected with a message that names IOS, IOS-XE, and NX-OS. Nothing is logged in, polled, or fetched. The paste is the whole input. The stored file is `.route`, and `nerdgram.source.format` is `route`. Refresh parses that file again. An existing `.route` file that already mixes routes with ARP and MAC refreshes the same way. CDP and LLDP behavior is unchanged.
+A `show ip route` paste that is not IOS, IOS-XE, or NX-OS is still rejected with a message that names those platforms. Nothing is logged in, polled, or fetched. The paste is the whole input. The stored file is `.route`, and `nerdgram.source.format` is `route`. `nerdgram.source.routeReader` is `ip-route`, `ospf`, or `bgp-ls`, so refresh and Trace path use the same reader. An existing `.route` file that already mixes routes with ARP and MAC refreshes the same way. CDP and LLDP behavior is unchanged.
+
+#### OSPF link-state database
+
+The same source accepts Cisco IOS or IOS-XE `show ip ospf database` detail for router, network, summary, and external LSAs. A prompt such as `core-rtr#show ip ospf database router` supplies the hostname for the router ID in the following `OSPF Router with ID` line. Several routers and several areas can sit in one paste. A router LSA supplies point-to-point, transit, and stub links with their costs. A network LSA supplies the routers on a broadcast segment. A summary LSA supplies an inter-area prefix on the ABR. An external LSA supplies an external prefix on the ASBR. The same LSA pasted from more than one router is kept once. Different sequence numbers produce a warning instead of a second node. Edges are labeled with the OSPF cost and the area. A router with more than three prefixes of one kind collapses them onto one stub, the same way a routing table collapses prefixes. A summary-only `show ip ospf database` (the table of link IDs, without the LSA detail) is refused, and the message asks for the detail output. A line that starts an LSA and never gives a link state ID names that line.
+
+#### BGP-LS
+
+BGP-LS has no single CLI text, so these inputs are the ones that are read:
+
+- NerdGram JSON, with `"format": "bgp-ls"`, `nodes` (`id`, `name`, optional `asn`), `links` (`from`, `to`, `igpMetric`), and `prefixes` (`prefix`, `node`).
+- GoBGP `gobgp global rib -a ls -j` JSON. Node, link, and prefix NLRIs use `igp-router-id`. A link needs `igp-metric`. A node may include `node-name`.
+- Cisco IOS-XR `show bgp link-state link-state` lines in the form `Node: 10.0.0.1 name core-rtr`, `Link: 10.0.0.1 -> 10.0.0.2 metric 10`, and `Prefix: 10.1.0.0/24 node 10.0.0.1`.
+
+A recognized paste that is missing nodes and links, or a link that is missing its metric, names what is missing. It does not draw an empty diagram. Samples are [bgp-ls.json](samples/routes/bgp-ls.json) and [bgp-ls-gobgp.json](samples/routes/bgp-ls-gobgp.json). OSPF samples are [ospf-single.route](samples/routes/ospf-single.route) and [ospf-multi.route](samples/routes/ospf-multi.route).
 
 ### ARP and MAC tables (L2)
 

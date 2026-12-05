@@ -1,0 +1,162 @@
+core-rtr#show ip ospf database router
+
+            OSPF Router with ID (10.0.0.1) (Process ID 1)
+
+                Router Link States (Area 0)
+
+  LS age: 10
+  LS Type: Router Links
+  Link State ID: 10.0.0.1
+  Advertising Router: 10.0.0.1
+  LS Seq Number: 80000005
+  Checksum: 0x1
+  Length: 48
+  Number of Links: 1
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.2
+     (Link Data) Router Interface address: 10.0.12.1
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 10
+
+abr-rtr#show ip ospf database router
+
+            OSPF Router with ID (10.0.0.2) (Process ID 1)
+
+                Router Link States (Area 0)
+
+  LS age: 11
+  LS Type: Router Links
+  Link State ID: 10.0.0.2
+  Advertising Router: 10.0.0.2
+  LS Seq Number: 80000004
+  Checksum: 0x2
+  Length: 48
+  Number of Links: 1
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.1
+     (Link Data) Router Interface address: 10.0.12.2
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 10
+
+                Router Link States (Area 1)
+
+  LS age: 9
+  LS Type: Router Links
+  Link State ID: 10.0.0.2
+  Advertising Router: 10.0.0.2
+  LS Seq Number: 80000006
+  Checksum: 0x3
+  Length: 48
+  Number of Links: 1
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.4
+     (Link Data) Router Interface address: 10.1.24.2
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 5
+
+area1-rtr#show ip ospf database router
+
+            OSPF Router with ID (10.0.0.4) (Process ID 1)
+
+                Router Link States (Area 1)
+
+  LS age: 7
+  LS Type: Router Links
+  Link State ID: 10.0.0.4
+  Advertising Router: 10.0.0.4
+  LS Seq Number: 80000002
+  Checksum: 0x4
+  Length: 60
+  Number of Links: 2
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.2
+     (Link Data) Router Interface address: 10.1.24.4
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 5
+
+    Link connected to: a Stub Network
+     (Link ID) Network/subnet number: 10.8.0.0
+     (Link Data) Network Mask: 255.255.0.0
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 1
+
+abr-rtr#show ip ospf database summary
+
+                Summary Net Link States (Area 0)
+
+  LS age: 15
+  LS Type: Summary Links(Network)
+  Link State ID: 10.8.0.0
+  Advertising Router: 10.0.0.2
+  LS Seq Number: 80000001
+  Checksum: 0x5
+  Length: 28
+  Network Mask: /16
+        TOS: 0  Metric: 20
+
+asbr-rtr#show ip ospf database external
+
+            OSPF Router with ID (10.0.0.5) (Process ID 1)
+
+                Type-5 AS External Link States
+
+  LS age: 30
+  LS Type: AS External Link
+  Link State ID: 198.51.100.0
+  Advertising Router: 10.0.0.5
+  LS Seq Number: 80000003
+  Checksum: 0x6
+  Length: 36
+  Network Mask: /24
+        Metric Type: 2 (Larger than any link state path)
+        TOS: 0
+        Metric: 20
+        Forward Address: 0.0.0.0
+
+core-rtr#show ip ospf database router
+
+                Router Link States (Area 0)
+
+  LS age: 4
+  LS Type: Router Links
+  Link State ID: 10.0.0.1
+  Advertising Router: 10.0.0.1
+  LS Seq Number: 80000007
+  Checksum: 0x7
+  Length: 48
+  Number of Links: 2
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.2
+     (Link Data) Router Interface address: 10.0.12.1
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 10
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.5
+     (Link Data) Router Interface address: 10.0.15.1
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 10
+
+asbr-rtr#show ip ospf database router
+
+                Router Link States (Area 0)
+
+  LS age: 4
+  LS Type: Router Links
+  Link State ID: 10.0.0.5
+  Advertising Router: 10.0.0.5
+  LS Seq Number: 80000002
+  Checksum: 0x8
+  Length: 36
+  Number of Links: 1
+
+    Link connected to: another Router (point-to-point)
+     (Link ID) Neighboring Router ID: 10.0.0.1
+     (Link Data) Router Interface address: 10.0.15.5
+      Number of TOS metrics: 0
+       TOS 0 Metrics: 10
