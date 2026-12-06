@@ -109,6 +109,20 @@ describe("docker packaging", () => {
     expect(publish).not.toContain("needs:");
   });
 
+  it("copies the OUI snapshot into the runtime image", async () => {
+    const dockerfile = await read("Dockerfile");
+    const runtime = dockerfile.slice(dockerfile.indexOf("AS runtime-setup"));
+    expect(runtime).toContain("COPY --link --from=build /src/server/data /app/server/data");
+    const ignore = await read(".dockerignore");
+    expect(isDockerIgnored(ignore, "server/data/oui.txt.gz")).toBe(false);
+    expect(isDockerIgnored(ignore, "server/data/oui-manifest.json")).toBe(false);
+    const serverPackage = JSON.parse(await read("server/package.json")) as { files?: string[] };
+    expect(serverPackage.files ?? []).not.toEqual(expect.arrayContaining([expect.stringMatching(/^!/)]));
+    if (serverPackage.files) {
+      expect(serverPackage.files.join("\n")).toMatch(/data/);
+    }
+  });
+
   it("ships every bundled sample, including ones added under diagrams/", async () => {
     const ignore = await read(".dockerignore");
     const samples = await bundledSampleFiles();

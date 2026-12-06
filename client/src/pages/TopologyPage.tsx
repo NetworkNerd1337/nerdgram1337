@@ -68,6 +68,9 @@ export function TopologyPage() {
   const [summary, setSummary] = useState("");
   const [traceHops, setTraceHops] = useState<string[]>([]);
   const [traceOn, setTraceOn] = useState(false);
+  const [kind, setKind] = useState("");
+  const [ouiNote, setOuiNote] = useState("");
+  const [ouiStatus, setOuiStatus] = useState<{ source: "snapshot" | "cache" | "missing"; generatedAt: string; counts: Record<string, number>; status?: string } | null>(null);
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<LinkEdge[]>([]);
@@ -118,6 +121,7 @@ export function TopologyPage() {
         setDevices(result.model?.devices ?? []);
         setLinks(result.model?.links ?? []);
         setSummary(result.model?.summary ?? "");
+        setKind(result.model?.kind ?? "");
         setView(result.view);
         setWarning(result.warning || "");
         setSelected("");
@@ -129,6 +133,25 @@ export function TopologyPage() {
       cancelled = true;
     };
   }, [diagramPath]);
+
+  useEffect(() => {
+    if (kind !== "ports") return;
+    let cancelled = false;
+    const load = () => {
+      void api
+        .ouiStatus()
+        .then((status) => {
+          if (!cancelled) setOuiStatus(status);
+        })
+        .catch(() => {
+          if (!cancelled) setOuiStatus(null);
+        });
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [kind]);
 
   useEffect(() => {
     const read = () => {
@@ -502,7 +525,7 @@ export function TopologyPage() {
             {devices.some((device) => device.unknown) ? (
               <li>
                 <span className="topology-swatch is-unknown" />
-                Unknown neighbor
+                {kind === "ports" ? "Unknown vendor" : "Unknown neighbor"}
               </li>
             ) : null}
           </ul>
@@ -524,8 +547,43 @@ export function TopologyPage() {
         />
         <aside className="topology-side">
           {summary ? <p className="topology-coverage">{summary}</p> : null}
-          {devices.some((device) => device.unknown) ? (
+          {kind !== "ports" && devices.some((device) => device.unknown) ? (
             <p className="topology-coverage">A dashed node is an unknown neighbor. Its router was not in this paste.</p>
+          ) : null}
+          {kind === "ports" ? (
+            <section aria-label="Vendor data">
+              <h2>Vendor data</h2>
+              <p>
+                {ouiStatus?.status
+                  ? `${ouiStatus.status}. Vendors show as Unknown until a refresh.`
+                  : ouiStatus
+                    ? `${ouiStatus.source === "cache" ? "Local refresh" : "IEEE snapshot"} ${ouiStatus.generatedAt}. MA-L ${ouiStatus.counts["MA-L"] ?? 0}, MA-M ${ouiStatus.counts["MA-M"] ?? 0}, MA-S ${ouiStatus.counts["MA-S"] ?? 0}, CID ${ouiStatus.counts.CID ?? 0}.`
+                    : "Names come from the bundled IEEE snapshot."}{" "}
+                Refresh downloads the IEEE tables into a local cache and does not run on its own.
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setOuiNote("");
+                  void api
+                    .syncOui()
+                    .then(async (result) => {
+                      const next = await api.topology(diagramPath, null, { rebuild: true });
+                      setDevices(next.model?.devices ?? []);
+                      setLinks(next.model?.links ?? []);
+                      setSummary(next.model?.summary ?? "");
+                      setKind(next.model?.kind ?? "");
+                      setOuiStatus({ source: "cache", generatedAt: result.syncedAt, counts: result.counts });
+                      setOuiNote(`Saved ${result.rows} assignments. The view was rebuilt.`);
+                    })
+                    .catch((err: unknown) => setOuiNote(err instanceof Error ? err.message : "The vendor refresh failed. The existing snapshot is unchanged."));
+                }}
+              >
+                Refresh vendor data
+              </button>
+              {ouiNote ? <p>{ouiNote}</p> : null}
+            </section>
           ) : null}
           <section aria-label="Stats">
             <h2>Stats</h2>

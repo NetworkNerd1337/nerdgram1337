@@ -11,6 +11,8 @@ import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { TopologyPage } from "../src/pages/TopologyPage";
 
 const topology = vi.hoisted(() => vi.fn());
+const ouiStatus = vi.hoisted(() => vi.fn());
+const syncOui = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", async () => {
   const actual = await vi.importActual<typeof import("../src/api")>("../src/api");
@@ -19,6 +21,8 @@ vi.mock("../src/api", async () => {
     api: {
       ...actual.api,
       topology,
+      ouiStatus,
+      syncOui,
       tree: vi.fn(async () => ({ tree: [] })),
       bookmarks: vi.fn(async () => ({ version: 1, items: [] })),
       templates: vi.fn(async () => ({ templates: [] })),
@@ -115,6 +119,107 @@ describe("routing topology view", () => {
     });
     expect(view.host.querySelector(".topology-node.is-traced")).toBeTruthy();
     expect(view.host.querySelector(".topology-link.is-traced")).toBeTruthy();
+    expect(view.host.textContent).not.toContain("Refresh vendor data");
+  });
+
+  it("shows the IEEE snapshot on a MAC inventory and rebuilds that view after refresh", async () => {
+    ouiStatus.mockResolvedValue({
+      source: "snapshot",
+      generatedAt: "2026-12-05",
+      counts: { "MA-L": 4, "MA-M": 1, "MA-S": 1, CID: 1 },
+      rows: 7,
+    });
+    syncOui.mockResolvedValue({
+      rows: 9,
+      syncedAt: "2026-12-05T23:00:00.000Z",
+      counts: { "MA-L": 5, "MA-M": 2, "MA-S": 1, CID: 1 },
+    });
+    topology.mockResolvedValue({
+      path: "Lab.mmd",
+      file: "Lab.topology.json",
+      view: "2d",
+      warning: "",
+      fresh: true,
+      model: {
+        kind: "ports",
+        summary: "",
+        devices: [
+          {
+            id: "access-sw",
+            name: "access-sw",
+            platform: "",
+            capability: "Switch",
+            capabilityClass: "switch",
+            managementIp: "",
+            software: "",
+            source: true,
+          },
+          {
+            id: "mac-1",
+            name: "0800.2800.0001",
+            platform: "Unknown vendor",
+            capability: "MAC 0800.2800.0001",
+            capabilityClass: "other",
+            managementIp: "",
+            software: "Gi1/0/1",
+            source: false,
+            unknown: true,
+          },
+        ],
+        links: [],
+      },
+    });
+    const view = render(
+      <MemoryRouter initialEntries={["/topology/Lab.mmd"]}>
+        <CommandPaletteRoot>
+          <Routes>
+            <Route path="/topology/*" element={<TopologyPage />} />
+          </Routes>
+        </CommandPaletteRoot>
+      </MemoryRouter>,
+    );
+    roots.push(view.root);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(view.host.textContent).toContain("Refresh vendor data");
+    expect(view.host.textContent).toContain("IEEE snapshot 2026-12-05");
+    expect(view.host.textContent).toContain("Unknown vendor");
+    expect(view.host.textContent).not.toContain("Its router was not in this paste");
+    expect(view.host.querySelector(".topology-node.is-unknown")).toBeTruthy();
+    const button = [...view.host.querySelectorAll("button")].find((entry) => entry.textContent === "Refresh vendor data");
+    topology.mockResolvedValueOnce({
+      path: "Lab.mmd",
+      file: "Lab.topology.json",
+      view: "2d",
+      warning: "",
+      fresh: true,
+      model: {
+        kind: "ports",
+        summary: "",
+        devices: [
+          {
+            id: "mac-1",
+            name: "0800.2800.0001 PCS Systemtechnik GmbH",
+            platform: "PCS Systemtechnik GmbH",
+            capability: "MAC 0800.2800.0001",
+            capabilityClass: "station",
+            managementIp: "",
+            software: "Gi1/0/1",
+            source: false,
+          },
+        ],
+        links: [],
+      },
+    });
+    await act(async () => {
+      button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(syncOui).toHaveBeenCalled();
+    expect(topology).toHaveBeenCalledWith("Lab.mmd", null, { rebuild: true });
+    expect(view.host.textContent).toContain("PCS Systemtechnik GmbH");
+    expect(view.host.textContent).toContain("The view was rebuilt.");
   });
 
   it("keeps the unknown style on theme tokens in light and dark", () => {

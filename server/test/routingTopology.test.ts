@@ -25,7 +25,7 @@ describe("routing topology", () => {
     expect(names).toContain("10.1.0.2");
     expect(names).toContain("192.0.2.1");
     expect(names).toContain("Upstream");
-    expect(names).toContain("1 prefixes");
+    expect(names).toContain("1 prefix");
     const unknown = built.model.devices.filter((device) => device.unknown);
     expect(unknown.map((device) => device.name).sort()).toEqual(["10.1.0.2", "192.0.2.1"]);
     expect(built.model.summary).toBe("Route tables for 1 of 3 routers seen");

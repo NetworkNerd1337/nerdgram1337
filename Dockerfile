@@ -127,6 +127,7 @@ COPY --link --from=build /src/client/dist /app/client/dist
 COPY --link --from=build /src/templates /app/templates
 COPY --link --from=build /src/reference /app/reference
 COPY --link --from=build /src/diagrams /app/diagrams
+COPY --link --from=build /src/server/data /app/server/data
 COPY docs/schema /app/docs/schema
 
 # The process can read these. It cannot change the bundled templates,

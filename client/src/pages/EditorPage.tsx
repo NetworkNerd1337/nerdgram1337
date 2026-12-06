@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { readDataSource, readTopologyPath } from "../../../server/src/diagramData.ts";
 import { editorAfterTopologyWrite } from "../lib/topologyDisk";
+import { topologyOffered } from "../lib/topologyGate";
 import { listenForTopologyEditor, openTopologyEditorChannel } from "../lib/topologyReturn";
 import { indexDiagramLinks, insertDiagramLink, linksFor } from "../../../server/src/diagramLinks.ts";
 import { ApiError, api } from "../api";
@@ -1211,7 +1212,7 @@ export function EditorPage() {
     if (next.ok && next.migrated) setCode(next.source);
   };
   const dataSource = useMemo(() => readDataSource(code), [code]);
-  const topologyEligible = !templateId && (dataSource?.format === "cdp" || dataSource?.format === "lldp" || dataSource?.format === "route");
+  const topologyEligible = topologyOffered(dataSource?.format, Boolean(templateId));
   const hasTopology = Boolean(readTopologyPath(code));
   const openTopology = (view: "3d" | "2d") => {
     const href = `/topology/${filePath.split("/").map(encodeURIComponent).join("/")}`;

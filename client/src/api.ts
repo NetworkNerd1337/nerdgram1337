@@ -862,9 +862,10 @@ export const api = {
         stale: boolean;
       }[];
     }>("/api/editors"),
-  topology: (path: string, lockToken?: string | null) => {
+  topology: (path: string, lockToken?: string | null, options?: { rebuild?: boolean }) => {
     const params = new URLSearchParams({ path });
     if (lockToken) params.set("lockToken", lockToken);
+    if (options?.rebuild) params.set("rebuild", "1");
     return request<{
       path: string;
       file: string;
@@ -897,6 +898,20 @@ export const api = {
       } | null;
     }>(`/api/topology?${params.toString()}`);
   },
+  ouiStatus: () =>
+    request<{
+      source: "snapshot" | "cache" | "missing";
+      generatedAt: string;
+      counts: { "MA-L": number; "MA-M": number; "MA-S": number; CID: number };
+      rows: number;
+      status?: string;
+    }>("/api/oui"),
+  syncOui: () =>
+    request<{
+      rows: number;
+      syncedAt: string;
+      counts: { "MA-L": number; "MA-M": number; "MA-S": number; CID: number };
+    }>("/api/oui/sync", { method: "POST" }),
   createTopology: (path: string, view: "3d" | "2d", lockToken?: string | null) =>
     request<{ path: string; file: string; view: "3d" | "2d" }>("/api/topology", {
       method: "POST",
