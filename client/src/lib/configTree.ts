@@ -496,24 +496,20 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   return { text: line, masked: false };
 }
 
-const STRONG_SECRET = /(?:^|\s)(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key)\b/i;
-const CREDENTIAL_VALUE = /(?:^|\s)(?:password|secret|key)\s+(?:"[^"]*"|'[^']*'|ascii-text|hexadecimal|md5|sha\d*|\d+|[A-Z0-9][A-Z0-9_$-]{2,})\b/;
+/** Any of these after `description` means the rest of the line is not free text. */
+const AFTER_DESCRIPTION_SECRET = /\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key|community|md5)\b/i;
 
 /**
- * Free text after `description` only when that word is the last keyword and the
- * rest is its quoted or bare text. A secret command on the line keeps the fail-safe scan.
+ * Free text after `description` only when no secret keyword follows it.
+ * Value shape does not matter. A keyword in any case keeps the fail-safe scan.
  */
 function isDescriptionFreeText(line: string, index: number): boolean {
   const found = /(?:^|\s)description(?=\s|"|$)/i.exec(line);
   if (!found) return false;
   const textAt = found.index + found[0].length;
   if (index < textAt) return false;
-  if (STRONG_SECRET.test(line) || CREDENTIAL_VALUE.test(line)) return false;
-  const rest = line.slice(textAt).trim();
-  if (!rest) return false;
-  const quoted = /^"[^"]*"$/.test(rest) || /^'[^']*'$/.test(rest);
-  const bare = !/["']/.test(rest);
-  return quoted || bare;
+  if (AFTER_DESCRIPTION_SECRET.test(line.slice(textAt))) return false;
+  return line.slice(textAt).trim().length > 0;
 }
 
 function isAddressToken(value: string): boolean {
