@@ -809,6 +809,19 @@ export function EditorPage() {
       },
       () => undefined,
     );
+    const listCableMaps = api.listCableMaps;
+    if (listCableMaps) {
+      void listCableMaps().then(
+        (maps) => {
+          if (cancelled) return;
+          const live = new Set(maps.maps.map((item) => item.path));
+          const current = readRecent(localStorage);
+          const next = current.filter((item) => !item.path.toLowerCase().endsWith(".cablemap.json") || live.has(item.path));
+          if (next.length !== current.length) writeRecent(localStorage, next);
+        },
+        () => undefined,
+      );
+    }
     return () => {
       cancelled = true;
     };

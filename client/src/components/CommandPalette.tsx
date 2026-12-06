@@ -17,6 +17,7 @@ import "../lib/builtinCommands";
 import "../lib/presentCommands";
 import "../lib/syncCommands";
 import "../lib/updateCommands";
+import { requestCableLeave } from "../lib/cableLeave";
 import { HighlightedText } from "./HighlightedText";
 import { PaletteContext, usePaletteControls, type PaletteControls } from "./commandPaletteContext";
 
@@ -47,7 +48,11 @@ export function CommandsButton() {
 }
 
 export function CommandPaletteRoot({ children }: { children: ReactNode }) {
-  const navigate = useNavigate();
+  const navigateRaw = useNavigate();
+  const navigate = (to: string) => {
+    if (!requestCableLeave(to)) return;
+    navigateRaw(to);
+  };
   const hostRef = useRef<CommandHostInput>(EMPTY_COMMAND_HOST);
   const [open, setOpen] = useState(false);
   const [templateEpoch, setTemplateEpoch] = useState(0);

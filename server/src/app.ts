@@ -10,6 +10,7 @@ import * as locks from "./locks.js";
 import { ensureDataRoot, REPO_ROOT, resolveSafePath, toRelativePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
+import * as cableMaps from "./cableMap/store.js";
 import {
   createDevCors,
   createHostGuard,
@@ -212,7 +213,26 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     app.use(createDevCors({ getPort, extraOrigins, extraHosts: originHosts }));
   }
   app.use(createMutationGuard({ getPort, mode, extraOrigins, extraHosts: originHosts }));
-  app.use(express.json({ limit: "5mb" }));
+  app.use((req, res, next) => {
+    const cableWrite = req.method === "PUT" && req.path === "/api/cablemaps/file";
+    express.json({ limit: cableWrite ? "9mb" : "5mb" })(req, res, (err: unknown) => {
+      if (!err) {
+        next();
+        return;
+      }
+      const parsed = err as { status?: number; type?: string };
+      if (parsed.status === 413 || parsed.type === "entity.too.large") {
+        res.status(413).json({
+          error: cableWrite
+            ? "That cable map is larger than 8 MB. Shorten it, then save again."
+            : "Request body is too large.",
+          code: "too_large",
+        });
+        return;
+      }
+      next(err);
+    });
+  });
 
   const listenHostStatus = async () => {
     const saved = await readSavedListenHost();
@@ -1173,6 +1193,74 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/cablemaps", async (_req, res) => {
+    try {
+      res.json({ maps: await cableMaps.listCableMaps() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await cableMaps.readCableMap(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await cableMaps.writeCableMap(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await cableMaps.trashCableMap(
+        filePath,
+        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      );
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/cablemaps/diagram", async (req, res) => {
+    try {
+      const name = String(req.body?.name || "Cable map");
+      const mermaid = String(req.body?.mermaid || "");
+      const saved = await cableMaps.exportConnectionDiagram(name, mermaid);
+      res.status(201).json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/trash/empty", async (_req, res) => {
     try {
       const result = await trash.emptyTrash();
@@ -1279,8 +1367,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
     const absolute = resolveSafePath(requested);
     const relative = toRelativePath(absolute);
-    if (!relative.toLowerCase().endsWith(".mmd")) {
-      throw Object.assign(new Error("Only .mmd diagram files are supported"), {
+    const lower = relative.toLowerCase();
+    if (!lower.endsWith(".mmd") && !lower.endsWith(".cablemap.json")) {
+      throw Object.assign(new Error("Only .mmd diagram files and .cablemap.json cable maps can be locked"), {
         status: 400,
         code: "invalid",
       });

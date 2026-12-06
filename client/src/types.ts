@@ -35,6 +35,7 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
+  kind?: "cablemap";
 };
 
 export type RevisionSummary = {

@@ -1,3 +1,4 @@
+import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
@@ -943,4 +944,35 @@ export const api = {
         filename: string;
       }[];
     }>("/api/reference/sync", { method: "POST" }),
+  listCableMaps: () =>
+    request<{ maps: { path: string; name: string; mtimeMs: number; runs: number; labels: string[] }[] }>("/api/cablemaps"),
+  readCableMap: (path: string) =>
+    request<{ path: string; hash: string; document: CableMapDocument }>(
+      `/api/cablemaps/file?path=${encodeURIComponent(path)}`,
+    ),
+  writeCableMap: (
+    path: string,
+    document: CableMapDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/cablemaps/file", {
+      method: "PUT",
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
+    }),
+  trashCableMap: (path: string, lockToken?: string | null) =>
+    request<{ id: string; originalPath: string; name: string }>("/api/cablemaps/file", {
+      method: "DELETE",
+      body: JSON.stringify({ path, lockToken: lockToken ?? undefined }),
+    }),
+  exportCableDiagram: (name: string, mermaid: string) =>
+    request<{ path: string }>("/api/cablemaps/diagram", {
+      method: "POST",
+      body: JSON.stringify({ name, mermaid }),
+    }),
 };
