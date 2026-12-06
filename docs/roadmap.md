@@ -13,8 +13,8 @@
 - [2.5.5 Theodolite](#255-theodolite)
 - [2.6.0 Astrolabe](#260-astrolabe)
 - [2.6.5 Quadrant](#265-quadrant)
-- [2.7.1 Octant](#271-octant)
 - [2.7.0 Octant](#270-octant)
+- [2.7.1 Octant](#271-octant)
 - [2.7.5 Chronometer](#275-chronometer)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
@@ -100,12 +100,6 @@ In Mode B, several instances share one library, and a read-only view lists who i
 
 A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one. The view opens in its own browser tab and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. It uses the app's own themes and colours. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
 
-## 2.7.1 Octant
-
-Released as v2.7.1. This is the current release. 2.7.0 is the previous release on the same Octant line.
-
-Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not request Google Fonts. The sidebar is Workspace, then Tools, then Folders. Config explorer reads Arista EOS as well as Cisco IOS, IOS-XE, NX-OS, and Junos. Auto-detect uses EOS-only commands and the `! device:` header, and **Platform** can override that. Secrets are masked before they are drawn, copied, or exported. The paste stays in the browser.
-
 ## 2.7.0 Octant
 
 Released as v2.7.0.
@@ -121,6 +115,12 @@ Markmap is a standalone complementary feature. It is not an overlay on a generat
 ### Policy reference tree (phase 2)
 
 **References** on the same Config explorer page shows what a configuration uses and where an object is used (#488). Missing and orphaned objects are named in the map and in a list. `class-default` is not treated as either. It uses the phase 1 page and engine.
+
+## 2.7.1 Octant
+
+Released as v2.7.1. This is the current release. 2.7.0 is the previous release on the same Octant line.
+
+Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not request Google Fonts (#501). The sidebar is Workspace, then Tools, then Folders (#502). Config explorer reads Arista EOS as well as Cisco IOS, IOS-XE, NX-OS, and Junos (#502, #503). Auto-detect uses EOS-only commands and the `! device:` header, and **Platform** can override that. Secrets are masked before they are drawn, copied, or exported. The paste stays in the browser.
 
 ## 2.7.5 Chronometer
 
