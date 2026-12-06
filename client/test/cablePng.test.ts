@@ -66,6 +66,8 @@ describe("cable map png size", () => {
     expect(plateAt).toBeLessThan(circleAt);
     expect(plateAt).toBeLessThan(pathAt);
     expect(plateAt).toBeLessThan(lineAt);
+    const lineEnd = Number(/<line[^>]*\bx2="([^"]+)"/.exec(wrapped)?.[1]);
+    expect(lineEnd).toBeLessThanOrEqual(8);
     const height = Number(/viewBox="0 0 200 ([\d.]+)"/.exec(wrapped)?.[1]);
     expect(height).toBeGreaterThan(40);
   });

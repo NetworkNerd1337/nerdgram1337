@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337",
-  "version": "2.7.1",
+  "version": "2.7.5",
   "codenames": {
     "1.0": "Atlas",
     "1.5": "Compass",
@@ -19,7 +19,8 @@
     "2.6.7": "Quadrant",
     "2.6.8": "Quadrant",
     "2.6.9": "Quadrant",
-    "2.7": "Octant"
+    "2.7": "Octant",
+    "2.7.5": "Chronometer"
   },
   "private": true,
   "description": "Local-first Mermaid diagramming app by NetworkNerd1337",

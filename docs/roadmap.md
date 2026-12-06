@@ -1,6 +1,6 @@
 # Roadmap
 
-2.7.1 Octant is the current release. It ships the Markmap Config explorer, including Arista EOS, and the policy reference tree. Fonts are bundled with the app. 2.7.5 Chronometer is the cable map milestone. The cable map is in the working tree and ships with that release (#490). Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.0 Octant is the previous release. This is a plan, not a commitment. Scope and order can change.
+2.7.5 Chronometer is the current release. It ships cable maps beside diagrams. Config explorer, including Arista EOS, and the bundled fonts stay in the app. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.1 Octant is the previous release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -21,7 +21,7 @@
 
 ## Where we are
 
-The current release is 2.7.1, code name Octant. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.7.0 is the previous release. It was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.7.5 Chronometer is planned. Milestones after that are not planned yet.
+The current release is 2.7.5, code name Chronometer. **Cable map** under Tools keeps a cable schedule in its own file and does not change `.mmd` files. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.7.1 is the previous release. It was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.0 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). Milestones after 2.7.5 are not planned yet.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -31,7 +31,7 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5 is Chronometer. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
@@ -43,7 +43,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
 | 2.7.0 | Octant | Released. Markmap integration: Config explorer and policy reference tree. |
 | 2.7.1 | Octant | Released. Arista EOS, Workspace and Tools sidebar, local fonts, and fail-safe secret masking. |
-| 2.7.5 | Chronometer | Done in the working tree. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). Ships with 2.7.5. |
+| 2.7.5 | Chronometer | Released. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
 | 2.9.0 | Equator | Features to be determined. |
@@ -118,13 +118,13 @@ Markmap is a standalone complementary feature. It is not an overlay on a generat
 
 ## 2.7.1 Octant
 
-Released as v2.7.1. This is the current release. 2.7.0 is the previous release on the same Octant line.
+Released as v2.7.1. 2.7.0 is the previous release on the same Octant line.
 
 Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not request Google Fonts (#501). The sidebar is Workspace, then Tools, then Folders (#502). Config explorer reads Arista EOS as well as Cisco IOS, IOS-XE, NX-OS, and Junos (#502, #503). Auto-detect uses EOS-only commands and the `! device:` header, and **Platform** can override that. Secrets are masked before they are drawn, copied, or exported. The paste stays in the browser.
 
 ## 2.7.5 Chronometer
 
-Implemented in the working tree (#490). This is not a release yet. 2.7.1 is still the current release. The release-prep pull request will add the 2.7.5 heading.
+Released as v2.7.5. This is the current release. 2.7.1 is the previous release. It was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05.
 
 Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank or templated schedule, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. From data reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV. The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme. CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it. See [Cable maps](features.md#cable-maps).
 

@@ -37,9 +37,9 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 describe("changelog notes", () => {
   it("prints the Astrolabe title and the 2.6.0 section without the heading", () => {
     const changelog = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8");
-    const title = notes(["--title", "v2.7.1"]);
+    const title = notes(["--title", "v2.7.5"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.7.1 Octant\n");
+    expect(title.stdout).toBe("v2.7.5 Chronometer\n");
     const current = notes(["--title", "v2.6.9"], changelog);
     expect(current.code).toBe(0);
     expect(current.stdout).toBe("v2.6.9 Quadrant\n");
@@ -74,6 +74,13 @@ describe("changelog notes", () => {
     expect(octantPatch.stdout).toContain("Arista EOS");
     expect(octantPatch.stdout).toContain("Workspace");
     expect(octantPatch.stdout).not.toContain('## 2.7.1 "Octant"');
+    const chronometer = notes(["v2.7.5"], changelog);
+    expect(chronometer.code).toBe(0);
+    expect(chronometer.stdout).toContain("Cable map");
+    expect(chronometer.stdout).toContain("(#506)");
+    expect(chronometer.stdout).toContain("(#490)");
+    expect(chronometer.stdout).not.toContain('## 2.7.5 "Chronometer"');
+    expect(chronometer.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
   it("keeps Atlas through 1.4, Compass on 1.5, and the later milestone names", () => {
@@ -132,9 +139,9 @@ describe("changelog notes", () => {
     const still = notes(["--title", "v1.8.5"], '## 1.8.5 "Meridian" - 2026-12-01\n\nStill that minor.\n');
     expect(still.code).toBe(0);
     expect(still.stdout).toBe("v1.8.5 Meridian\n");
-    const astrolabe = notes(["--title", "v2.7.1"]);
+    const astrolabe = notes(["--title", "v2.7.5"]);
     expect(astrolabe.code).toBe(0);
-    expect(astrolabe.stdout).toBe("v2.7.1 Octant\n");
+    expect(astrolabe.stdout).toBe("v2.7.5 Chronometer\n");
     const patch = notes(["--title", "v2.6.0"], fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8"));
     expect(patch.code).toBe(0);
     expect(patch.stdout).toBe("v2.6.0 Astrolabe\n");
