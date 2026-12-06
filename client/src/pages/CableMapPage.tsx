@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { CableEditor } from "../cable/CableEditor";
+import { CableFromData } from "../cable/CableFromData";
+import { CableStart } from "../cable/CableStart";
+import { HeaderActions } from "../components/HeaderActions";
+import { Sidebar } from "../components/Sidebar";
+import { WorkspaceShell } from "../components/WorkspaceShell";
+import { useCommandHost } from "../components/commandPaletteContext";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { useWorkspace } from "../hooks/useWorkspace";
+import { setCableLeaveGuard } from "../lib/cableLeave";
+import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
+import { pageTitle } from "../lib/pageTitle";
+import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
+import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import type { TreeNode } from "../types";
+
+function filePaths(nodes: TreeNode[]): Set<string> {
+  const paths = new Set<string>();
+  const walk = (items: TreeNode[]) => {
+    for (const node of items) {
+      if (node.type === "file") paths.add(node.path);
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return paths;
+}
+
+export function CableMapPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const sidebar = useSidebarWidth();
+  const { tree, cableMaps, bookmarks, saveBookmarks, loading, refreshQuiet } = useWorkspace();
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState<CableMapDocument | null>(null);
+  const [recentCleared, setRecentCleared] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [leaveHref, setLeaveHref] = useState<string | null>(null);
+  const pendingDraft = useRef<CableMapDocument | null>(null);
+  const diagrams = useMemo(() => filePaths(tree), [tree]);
+  const knownPaths = useMemo(() => {
+    const paths = new Set(diagrams);
+    for (const map of cableMaps) paths.add(map.path);
+    return paths;
+  }, [cableMaps, diagrams]);
+
+  const recent = useMemo(() => {
+    if (recentCleared) return [];
+    const stored = readRecent(localStorage);
+    if (loading) return stored;
+    return pruneRecent(stored, diagrams, new Set(cableMaps.map((map) => map.path)));
+  }, [cableMaps, diagrams, loading, recentCleared]);
+
+  useEffect(() => {
+    if (loading || recentCleared) return;
+    writeRecent(localStorage, recent);
+  }, [loading, recent, recentCleared]);
+
+  const mode = location.pathname.startsWith("/tools/cables/from-data")
+    ? "data"
+    : location.pathname.startsWith("/tools/cables/edit/") || location.pathname === "/tools/cables/new"
+      ? "edit"
+      : "start";
+  const filePath = mode === "edit" && location.pathname.startsWith("/tools/cables/edit/")
+    ? decodeURIComponent(location.pathname.slice("/tools/cables/edit/".length))
+    : "";
+  usePageTitle(pageTitle(mode === "data" ? "Cable map from data" : "Cable map"));
+  useCommandHost({
+    route: "other",
+    actions: {},
+    items: [],
+    trashItems: [],
+    hasPreview: false,
+    autoUpdate: false,
+    readOnly: false,
+    conflictOpen: false,
+  });
+
+  const go = (href: string) => {
+    if (dirty) {
+      setLeaveHref(href);
+      return;
+    }
+    navigate(href);
+  };
+
+  const openDraft = (doc: CableMapDocument) => {
+    if (dirty) {
+      pendingDraft.current = doc;
+      setLeaveHref("/tools/cables/new");
+      return;
+    }
+    setDraft(doc);
+    navigate("/tools/cables/new");
+  };
+
+  const allowBack = useRef(false);
+
+  useEffect(() => {
+    if (!dirty) {
+      setCableLeaveGuard(null);
+      return;
+    }
+    setCableLeaveGuard((href) => setLeaveHref(href));
+    const onClick = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target === "_blank" || anchor.origin !== window.location.origin) return;
+      const href = `${anchor.pathname}${anchor.search}`;
+      if (href === `${location.pathname}${location.search}`) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveHref(href);
+    };
+    document.addEventListener("click", onClick, true);
+    window.history.pushState({ cableGuard: true }, "");
+    const onPop = () => {
+      window.history.pushState({ cableGuard: true }, "");
+      setLeaveHref("__back__");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      setCableLeaveGuard(null);
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPop);
+      if (!allowBack.current && window.history.state?.cableGuard) window.history.back();
+    };
+  }, [dirty, location.pathname, location.search]);
+
+  return (
+    <WorkspaceShell
+      docs="cables"
+      width={sidebar}
+      sidebar={
+        <Sidebar
+          tree={tree}
+          bookmarks={bookmarks ?? EMPTY_BOOKMARKS}
+          onBookmarks={(next) => void saveBookmarks(next)}
+          knownPaths={knownPaths}
+          recent={recent}
+          onClearRecent={() => {
+            writeRecent(localStorage, []);
+            setRecentCleared(true);
+          }}
+          attentionCount={null}
+          currentFolder="__cables__"
+          search={query}
+          onSearch={setQuery}
+          onSelectFolder={(path) => go(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
+          onOpenTrash={() => go("/?trash=1")}
+        />
+      }
+    >
+      <main className="cable-page">
+        <header className="config-head">
+          <HeaderActions className="header-actions" docs="cables" backToDashboard />
+        </header>
+        {mode === "start" ? <CableStart maps={cableMaps} query={query} onQuery={setQuery} onDraft={openDraft} /> : null}
+        {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
+        {mode === "edit" ? <CableEditor filePath={filePath} draft={draft} onSaved={() => void refreshQuiet()} onDirty={setDirty} /> : null}
+      </main>
+      {leaveHref ? (
+        <ConfirmDialog
+          title="Leave this cable map?"
+          message="This schedule has unsaved edits. Leave without saving them?"
+          confirmLabel="Leave"
+          danger
+          onConfirm={() => {
+            const href = leaveHref;
+            if (pendingDraft.current) {
+              setDraft(pendingDraft.current);
+              pendingDraft.current = null;
+            }
+            setLeaveHref(null);
+            setDirty(false);
+            if (href === "__back__") {
+              allowBack.current = true;
+              window.setTimeout(() => window.history.go(-2), 0);
+              return;
+            }
+            navigate(href);
+          }}
+          onCancel={() => setLeaveHref(null)}
+        />
+      ) : null}
+    </WorkspaceShell>
+  );
+}

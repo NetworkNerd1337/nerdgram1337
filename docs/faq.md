@@ -9,6 +9,7 @@ Short answers to the questions that come up first, with a link to the page that 
 - [What is NerdGram?](#what-is-nerdgram)
 - [Does my data leave this machine?](#does-my-data-leave-this-machine)
 - [Does a pasted configuration leave this browser?](#does-a-pasted-configuration-leave-this-browser)
+- [What is a cable map?](#what-is-a-cable-map)
 - [Can I use another port or host?](#can-i-use-another-port-or-host)
 - [Docker or npm, and how do I upgrade?](#docker-or-npm-and-how-do-i-upgrade)
 - [Where are my files stored?](#where-are-my-files-stored)
@@ -33,6 +34,10 @@ No, unless you turn on GitHub sync. There is no account and no hosted service. T
 ## Does a pasted configuration leave this browser?
 
 No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes, and a description, a name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
+
+## What is a cable map?
+
+A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file in the library. **Tools → Cable map** starts it from data or from a grid. It is not a Mermaid diagram, and it does not change `.mmd` files. The file stays in the library folder, so [Mode A and Mode B](team-use.md) both open it. An open map shows in Who's editing. A map in the trash leaves Recent. See [Cable maps](features.md#cable-maps).
 
 ## Can I use another port or host?
 

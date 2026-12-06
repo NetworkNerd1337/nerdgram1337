@@ -41,6 +41,7 @@ export function ConfirmDialog({
   useEffect(() => {
     const root = dialogRef.current;
     if (!root) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -74,7 +75,10 @@ export function ConfirmDialog({
     };
     window.addEventListener("keydown", onKey, true);
     root.querySelector<HTMLElement>("[data-confirm-accept]")?.focus();
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      previous?.focus();
+    };
   }, []);
 
   return (

@@ -1,0 +1,9 @@
+leaf-a.example.net#show cdp neighbors detail
+-------------------------
+Device ID: spine-a.example.net
+Platform: cisco C9300-48P, Capabilities: Switch
+Interface: Gi1/0/1, Port ID (outgoing port): Gi1/0/48
+-------------------------
+Device ID: leaf-b.example.net
+Platform: cisco C9300-48P, Capabilities: Switch
+Interface: Gi1/0/2, Port ID (outgoing port): Gi1/0/1

@@ -18,6 +18,7 @@ import { TemplatesPage } from "./pages/TemplatesPage";
 
 const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 const ConfigExplorerPage = lazy(() => import("./pages/ConfigExplorerPage").then((mod) => ({ default: mod.ConfigExplorerPage })));
+const CableMapPage = lazy(() => import("./pages/CableMapPage").then((mod) => ({ default: mod.CableMapPage })));
 
 export default function App() {
   return (
@@ -39,6 +40,22 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/editing" element={<EditorsPage />} />
+          <Route
+            path="/tools/cables"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Cable map…</p>}>
+                <CableMapPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/tools/cables/*"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Cable map…</p>}>
+                <CableMapPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/tools/config"
             element={

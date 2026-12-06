@@ -7102,3 +7102,251 @@ g.edgeLabel.is-traced {
   }
 }
 
+.cable-page {
+  min-width: 0;
+  padding: 1rem 1.25rem 2rem;
+  color: var(--ink);
+  background: var(--bg);
+}
+.cable-start h1,
+.cable-editor h1,
+.cable-from-data h1,
+.cable-library h2,
+.cable-start h2 {
+  color: var(--ink);
+}
+.cable-choices,
+.cable-toolbar,
+.cable-views,
+.cable-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.75rem 0;
+}
+.cable-source-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.cable-source {
+  display: grid;
+  gap: 0.2rem;
+  text-align: left;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+.cable-source.is-selected,
+.cable-views .is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.cable-field,
+.cable-inline,
+.cable-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--ink);
+}
+.cable-inline {
+  grid-auto-flow: column;
+  align-items: center;
+}
+.cable-field input,
+.cable-field select,
+.cable-field textarea,
+.cable-inline input,
+.cable-inline select,
+.cable-form input,
+.cable-table input,
+.cable-map-columns select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+}
+.cable-table-scroll {
+  overflow: auto;
+  max-height: 32rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+.cable-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+}
+.cable-table th,
+.cable-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.2rem;
+  text-align: left;
+  vertical-align: middle;
+}
+.cable-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+.cable-table th button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+.cable-group th {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.cable-table input {
+  width: 7.5rem;
+}
+.cable-table td:nth-child(2) input {
+  width: 13.5rem;
+}
+.cable-warnings,
+.cable-note {
+  margin-top: 0.75rem;
+  color: var(--ink);
+  background: var(--banner-warn-bg);
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+.cable-path {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.cable-library {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1rem 0;
+}
+.cable-library ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.cable-library li,
+.cable-trace-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+.cable-library a,
+.cable-trace-list strong {
+  color: var(--accent);
+}
+.cable-checks,
+.cable-form,
+.cable-map-columns {
+  display: grid;
+  gap: 0.45rem;
+}
+.cable-mermaid,
+.cable-hierarchy,
+.cable-racks {
+  min-height: 16rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  overflow: auto;
+}
+.cable-hierarchy svg,
+.cable-mermaid svg {
+  width: 100%;
+  min-height: 18rem;
+  background: var(--bg);
+}
+.cable-racks {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+.cable-panel h3 {
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+}
+.cable-ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.cable-port {
+  min-width: 2.4rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg-muted);
+  color: var(--ink);
+  text-align: center;
+}
+.cable-port[data-status="planned"] { background: var(--accent-soft); }
+.cable-port[data-status="installed"] { background: var(--banner-ok-bg); color: var(--banner-ok-ink); }
+.cable-port[data-status="tested"] { background: var(--accent); color: var(--bg-elevated); }
+.cable-port[data-status="abandoned"] { color: var(--ink-soft); text-decoration: line-through; }
+.cable-port[data-status="open"] { background: var(--bg); color: var(--ink-soft); border-style: dashed; }
+.cable-stage.is-readonly { pointer-events: none; opacity: 0.72; }
+.cable-port[data-media="OM3"],
+.cable-port[data-media="OM4"],
+.cable-port[data-media="OS2"] { box-shadow: inset 3px 0 0 var(--accent); }
+.cable-trace-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.cable-present {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--bg);
+  color: var(--ink);
+}
+.cable-present-bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.cable-editor.is-presenting > .cable-stage { display: none; }
+@media print {
+  .sidebar,
+  .app-split,
+  .cable-toolbar,
+  .cable-views,
+  .cable-exports,
+  .header-actions,
+  .cable-present-bar { display: none !important; }
+  .cable-page,
+  .cable-stage,
+  .cable-table-scroll { background: white; color: black; overflow: visible; max-height: none; }
+}
+

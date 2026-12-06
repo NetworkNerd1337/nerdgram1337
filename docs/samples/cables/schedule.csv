@@ -1,0 +1,3 @@
+Cable ID,Source building,Source floor,Source room,Source rack,Source panel,Source port,Destination room,Outlet,Media,Connector,Length,Jacket,Status,Notes
+B1-2-IDF1-R01-PP1-1,B1,2,IDF1,R01,PP1,1,Office,W1-1,Cat6,RJ45,25 m,plenum,planned,"Home run, blue"
+B1-2-IDF1-R01-PP1-2,B1,2,IDF1,R01,PP1,2,Office,W1-2,Cat6,RJ45,25 m,plenum,installed,Second run

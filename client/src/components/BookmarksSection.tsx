@@ -22,6 +22,7 @@ import {
   type BookmarkState,
 } from "../lib/bookmarks";
 import { bookmarkInsertIsNoOp, folderDropBand, useBookmarkAutoScroll, useBookmarkFolderDrag } from "../lib/bookmarkDrag";
+import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
 import { displayName } from "../lib/paths";
 
 type BookmarksSectionProps = {
@@ -495,7 +496,7 @@ function BookmarkRow({
           <span className="sidebar-missing"> Missing</span>
         </span>
       ) : (
-        <Link className="sidebar-row-label" to={`/edit/${path}`} title={tip}>
+        <Link className="sidebar-row-label" to={isCableMapPath(path) ? cableMapEditHref(path) : `/edit/${path}`} title={tip}>
           {name}
         </Link>
       )}

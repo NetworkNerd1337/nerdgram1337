@@ -6,6 +6,7 @@ import { Brand } from "./Brand";
 import { ReleaseNotice } from "./ReleaseNotice";
 import { BookmarksSection } from "./BookmarksSection";
 import { FolderTree } from "./FolderTree";
+import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
 import { displayName } from "../lib/paths";
 import { RECENT_OPEN_KEY } from "../lib/recent";
 import { readFlag, writeFlag, type BookmarkState } from "../lib/bookmarks";
@@ -79,6 +80,7 @@ export function Sidebar({
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
+  const cableActive = pathname.startsWith("/tools/cables");
   const [recentOpen, setRecentOpen] = useState(() => readFlag(browserStorage(), RECENT_OPEN_KEY, true));
   const rootDrop =
     dropHighlight?.path === ""
@@ -158,7 +160,7 @@ export function Sidebar({
                     <li key={item.path}>
                       <Link
                         className="sidebar-row-label"
-                        to={`/edit/${item.path}`}
+                        to={isCableMapPath(item.path) ? cableMapEditHref(item.path) : `/edit/${item.path}`}
                         title={displayName(item.path) === item.path ? item.path : `${displayName(item.path)} (${item.path})`}
                       >
                         {displayName(item.path)}
@@ -194,6 +196,9 @@ export function Sidebar({
           <div className="sidebar-block-head">
             <h2 id="tools-heading" className="sidebar-block-title sidebar-section-title">Tools</h2>
           </div>
+          <Link className={`nav-link${cableActive ? " active" : ""}`} to="/tools/cables">
+            Cable map
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
           </Link>
