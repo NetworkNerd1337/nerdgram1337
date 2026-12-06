@@ -33,7 +33,7 @@ No, unless you turn on GitHub sync. There is no account and no hosted service. T
 
 ## Does a pasted configuration leave this browser?
 
-No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes, and a description, a name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
+No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes. A description stays as written unless a secret command follows it. A name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
 
 ## What is a cable map?
 

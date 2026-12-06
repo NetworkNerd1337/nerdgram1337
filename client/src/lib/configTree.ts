@@ -400,7 +400,7 @@ function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean }
   return { text: line.replace(community[1], MASK), masked: true };
 }
 
-const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password|secret|key)\b/gi;
 const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des|keyed-sha1)$/i;
 const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 const PUBLIC_KEY = /^(?:ssh-rsa|ssh-dss|ssh-ed25519|ecdsa-sha2-\S+|ssh-ecdsa)$/i;
@@ -428,14 +428,21 @@ export function maskLine(line: string): { text: string; masked: boolean } {
     masked = true;
     return `${prefix}${MASK}`;
   });
-  text = text.replace(/\b(priv\s+(?:aes-256|aes256|aes-192|aes192|aes-128|aes128|aes|des)\s+)(\S+)/gi, (_all, prefix: string) => {
-    masked = true;
-    return `${prefix}${MASK}`;
-  });
+  const privacy = maskPrivPasswords(text);
+  if (privacy.masked) masked = true;
+  text = privacy.text;
   text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
+  text = text.replace(
+    /\b(standby(?:\s+\d+)?\s+authentication(?:\s+md5)?(?:\s+(?:key-string|text))?(?:\s+(?:0|7))?\s+)(\S+)/gi,
+    (all, prefix: string, secret: string) => {
+      if (/^key-chain$/i.test(secret)) return all;
+      masked = true;
+      return `${prefix}${MASK}`;
+    },
+  );
   const wpa = maskWpaPsk(text);
   if (wpa.masked) masked = true;
   text = wpa.text;
@@ -452,10 +459,18 @@ export function maskLine(line: string): { text: string; masked: boolean } {
 function isNonSecretLine(line: string): boolean {
   if (/^\s*[!#]/.test(line)) return true;
   const trimmed = line.trim();
-  if (/^(?:description|name|remark|banner)\b/i.test(trimmed)) return true;
+  if (/^(?:name|remark|banner)\b/i.test(trimmed)) return true;
+  if (/^description\b/i.test(trimmed)) {
+    const rest = trimmed.slice("description".length);
+    if (/\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|community|md5)\b/i.test(rest)) {
+      return false;
+    }
+    return true;
+  }
   if (/^crypto\s+key\s+(?:generate|zeroize)\b/i.test(trimmed)) return true;
   if (/^key\s+chain\b/i.test(trimmed)) return true;
-  if (/^key\s+\d+(?:\s+\S+)?\s*$/i.test(trimmed)) return true;
+  if (/^key\s+\d+\s*$/i.test(trimmed)) return true;
+  if (/^key\s+(?!(?:0|4|5|6|7|8a?|9)\b)\d+\s+\S+\s*$/i.test(trimmed)) return true;
   if (/^ip\s+ssh\s+pubkey-chain\b/i.test(trimmed)) return true;
   return false;
 }
@@ -496,6 +511,66 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   return { text: line, masked: false };
 }
 
+/** A closing Junos quote, and a following semicolon, stay outside the mask. */
+function secretTokenLength(token: string, before: string): number {
+  const doubleOpen = (before.match(/"/g) ?? []).length % 2 === 1;
+  const singleOpen = (before.match(/'/g) ?? []).length % 2 === 1;
+  if (doubleOpen) {
+    const peeled = /^(.*)"(;?)$/.exec(token);
+    if (peeled?.[1]) return peeled[1].length;
+  }
+  if (singleOpen) {
+    const peeled = /^(.*)'(;?)$/.exec(token);
+    if (peeled?.[1]) return peeled[1].length;
+  }
+  return token.length;
+}
+
+const PRIV_CIPHER = /^(?:3des|3des-ede|des56|des-56|des|aes|aes128|aes192|aes256|aes-128|aes-192|aes-256|aes128bit|aes192bit|aes256bit|aes-128bit|aes-192bit|aes-256bit|aes-cbc|aes-128-cbc|aes-192-cbc|aes-256-cbc|aes-gcm|aes-128-gcm|aes-192-gcm|aes-256-gcm)$/i;
+const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
+
+/** The privacy password follows the cipher and an optional key length. Group keywords are not passwords. */
+function maskPrivPasswords(line: string): { text: string; masked: boolean } {
+  const re = /\bpriv\b/gi;
+  let masked = false;
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    const gap = /^\s+/.exec(line.slice(match.index + match[0].length));
+    if (!gap) continue;
+    let at = match.index + match[0].length + gap[0].length;
+    const first = /^\S+/.exec(line.slice(at));
+    if (!first || /^localized/i.test(first[0]) || PRIV_KEYWORD.test(first[0])) continue;
+    let token = first[0];
+    if (PRIV_CIPHER.test(token)) {
+      const afterCipher = at + token.length;
+      const sizeGap = /^\s+/.exec(line.slice(afterCipher));
+      const size = sizeGap ? /^(?:128|192|256)(?:bit)?\b/i.exec(line.slice(afterCipher + sizeGap[0].length)) : null;
+      let passFrom = afterCipher;
+      if (sizeGap && size) {
+        const afterSize = afterCipher + sizeGap[0].length + size[0].length;
+        if (!/^\s+\S/.test(line.slice(afterSize))) continue;
+        passFrom = afterSize;
+      }
+      const passGap = /^\s+/.exec(line.slice(passFrom));
+      const pass = passGap ? /^\S+/.exec(line.slice(passFrom + passGap[0].length)) : null;
+      if (!passGap || !pass || /^localized/i.test(pass[0]) || PRIV_KEYWORD.test(pass[0])) continue;
+      at = passFrom + passGap[0].length;
+      token = pass[0];
+    }
+    const length = secretTokenLength(token, line.slice(0, at));
+    masked = true;
+    out += line.slice(cursor, at);
+    out += MASK;
+    cursor = at + length;
+    re.lastIndex = cursor;
+  }
+  if (!masked) return { text: line, masked: false };
+  out += line.slice(cursor);
+  return { text: out, masked: true };
+}
+
 /** Any of these after `description` means the rest of the line is not free text. */
 const AFTER_DESCRIPTION_SECRET = /\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key|community|md5)\b/i;
 
@@ -520,7 +595,7 @@ function isAddressToken(value: string): boolean {
 function secretScanStart(line: string): number {
   const named = /^(?:no\s+)?username\s+\S+/i.exec(line);
   if (named) return named.index + named[0].length;
-  const junos = /\buser\s+(?:secret|key|password)\b/i.exec(line);
+  const junos = /(?:^|\s)user\s+(?:secret|key|password)\b/i.exec(line);
   if (junos) return junos.index + junos[0].length;
   return 0;
 }
@@ -597,6 +672,10 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
+      if (/^key$/i.test(word) && /^(?:ascii|hex)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
       if (/^key$/i.test(word) && /^size$/i.test(value)) {
         index = at + value.length;
         const size = /^\s+\S+/.exec(line.slice(index));
@@ -604,6 +683,15 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         continue;
       }
       if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^(?:common|local)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^authentication-key$/i.test(word) && /^(?:type|value)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^authentication-key$/i.test(word) && !skippedAlgo && NTP_ALGO.test(value)) {
+        skippedAlgo = true;
         index = at + value.length;
         continue;
       }
@@ -621,7 +709,8 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      secret = { from: at, to: at + value.length, quoted: false };
+      const secretLength = secretTokenLength(value, line.slice(0, at));
+      secret = { from: at, to: at + secretLength, quoted: false };
       break;
     }
     if (skippedChain || !secret) continue;
@@ -660,11 +749,13 @@ function maskDaemonArgs(line: string): { text: string; masked: boolean } {
   return { text, masked };
 }
 
-const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha1|sha|md5|3des|des)\b/gi;
+const NTP_ALGO = /^(?:md5|sha|sha1|sha2|sha256|sha384|sha512|sha-1|sha-256|sha-384|sha-512|hmac-sha1|hmac-sha2-256|hmac-sha2-384|hmac-sha2-512|cmac-aes-128|cmac-aes-256)$/i;
+const OSPF_ALGO = /^(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha2|sha1|sha|md5|3des|des)$/i;
+const OSPFV3_ALGO = new RegExp(`\\b(?:${OSPF_ALGO.source.slice(1, -1)})\\b`, "gi");
 
 /** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
 function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
-  if (!/\bospfv3\s+(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
+  if (!/\b(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
   const algo = new RegExp(OSPFV3_ALGO.source, "gi");
   let masked = false;
   let cursor = 0;
@@ -684,18 +775,30 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
       at += token[0].length + keyGap[0].length;
       token = keyNext;
     }
-    if (ENCRYPTION_TYPE.test(token[0])) {
-      const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
-      const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
-      if (!nextGap || !next) continue;
-      at = at + token[0].length + nextGap[0].length;
-      token = next;
+    let word: string = token[0];
+    let skippedSize = false;
+    let dropped = false;
+    for (let hop = 0; hop < 2; hop += 1) {
+      const isSize = !skippedSize && /^(?:128|192|256)(?:bit)?$/i.test(word);
+      const isType = ENCRYPTION_TYPE.test(word);
+      if (!isSize && !isType) break;
+      const nextGap = /^\s+/.exec(line.slice(at + word.length));
+      const nextMatch: RegExpExecArray | null = nextGap
+        ? /^\S+/.exec(line.slice(at + word.length + nextGap[0].length))
+        : null;
+      if (!nextGap || !nextMatch) {
+        dropped = true;
+        break;
+      }
+      if (isSize) skippedSize = true;
+      at = at + word.length + nextGap[0].length;
+      word = nextMatch[0];
     }
-    if (new RegExp(OSPFV3_ALGO.source, "i").test(token[0])) continue;
+    if (dropped || OSPF_ALGO.test(word)) continue;
     masked = true;
     out += line.slice(cursor, at);
     out += MASK;
-    cursor = at + token[0].length;
+    cursor = at + word.length;
     algo.lastIndex = cursor;
   }
   out += line.slice(cursor);
@@ -703,29 +806,32 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
 }
 
 function maskSnmpHost(line: string): { text: string; masked: boolean } {
-  const head = /^(.*?\bsnmp-server\s+host\s+\S+)([\s\S]*)$/i.exec(line);
-  if (!head?.[1]) return { text: line, masked: false };
-  let prefix = "";
-  let rest = head[2] ?? "";
-  const vrf = /^(\s+vrf\s+\S+)/i.exec(rest);
-  if (vrf?.[1]) {
-    prefix += vrf[1];
-    rest = rest.slice(vrf[1].length);
+  const head = /^(.*?\bsnmp-server\s+host\s+)(\S+)/i.exec(line);
+  if (!head?.[1] || !head[2]) return { text: line, masked: false };
+  const restAt = head[0].length;
+  const tokens = [...line.slice(restAt).matchAll(/\S+/g)].map((match) => ({
+    raw: match[0],
+    at: restAt + (match.index ?? 0),
+  }));
+  for (let index = 0; index < tokens.length; index += 1) {
+    const word = tokens[index]?.raw ?? "";
+    if (/^(?:vrf|udp-port)$/i.test(word)) {
+      index += 1;
+      continue;
+    }
+    if (/^version$/i.test(word)) {
+      const version = tokens[index + 1]?.raw ?? "";
+      if (/^3$/i.test(version)) return { text: line, masked: false };
+      index += 1;
+      continue;
+    }
+    if (/^(?:traps|informs)$/i.test(word)) continue;
+    const token = tokens[index];
+    if (!token) break;
+    return {
+      text: `${line.slice(0, token.at)}${MASK}${line.slice(token.at + token.raw.length)}`,
+      masked: true,
+    };
   }
-  const traps = /^(\s+)(?:traps|informs)\b/i.exec(rest);
-  if (traps?.[0]) {
-    prefix += traps[0];
-    rest = rest.slice(traps[0].length);
-  }
-  const version = /^(\s+)version\s+(1|2c)\s+(\S+)/i.exec(rest);
-  if (version?.[3]) {
-    const end = version[0].length;
-    rest = `${rest.slice(0, end - version[3].length)}${MASK}${rest.slice(end)}`;
-    return { text: `${head[1]}${prefix}${rest}`, masked: true };
-  }
-  if (/^\s+version\s+3\b/i.test(rest)) return { text: line, masked: false };
-  const plain = /^\s+(\S+)/.exec(rest);
-  if (!plain?.[1] || /^(?:version|vrf|udp-port)$/i.test(plain[1])) return { text: line, masked: false };
-  rest = `${rest.slice(0, plain[0].length - plain[1].length)}${MASK}${rest.slice(plain[0].length)}`;
-  return { text: `${head[1]}${prefix}${rest}`, masked: true };
+  return { text: line, masked: false };
 }
