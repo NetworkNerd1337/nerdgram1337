@@ -15,7 +15,7 @@ import {
   parseScheduleCsv,
 } from "../src/cableMap/parse.js";
 import { sanitizeSvg } from "../src/cableMap/sanitizeSvg.js";
-import { connectionMermaid, hierarchyMarkdown, hierarchySvg, traceCable } from "../src/cableMap/views.js";
+import { connectionMermaid, escapeHierarchyText, hierarchyMarkdown, hierarchySvg, traceCable } from "../src/cableMap/views.js";
 import { isDataFileName } from "../src/dataFiles.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -109,8 +109,13 @@ describe("cable map parsers", () => {
     expect(again.trunks).toEqual(doc.trunks);
     const tabs = ["Cable ID", "Source room", "Notes"].join("\t") + "\n" + ["C-1", "IDF1", "from a sheet"].join("\t") + "\n";
     expect(parseScheduleCsv(tabs).runs[0]).toMatchObject({ label: "C-1", source: { room: "IDF1" }, notes: "from a sheet" });
-    expect(toCsv([["=1+1"], ["+cmd"], ["-1"], ["@sum"]])).toContain("'=1+1");
-    expect(neutralizeFormula("-1").startsWith("'")).toBe(true);
+    expect(toCsv([["=1+1"], ["+cmd"], ["-5"], ["+1"], ["-"], ["@sum"]])).toContain("'=1+1");
+    expect(neutralizeFormula("-5")).toBe("-5");
+    expect(neutralizeFormula("+1")).toBe("+1");
+    expect(neutralizeFormula("-")).toBe("-");
+    expect(neutralizeFormula("=1+1")).toBe("'=1+1");
+    const guarded = parseScheduleCsv(toCsv([["Cable ID", "Notes"], ["-5", "'-5"], ["=1+1", "ok"]]));
+    expect(guarded.runs.map((run) => run.label)).toEqual(["-5", "=1+1"]);
     expect(parseScheduleCsv("").errors[0]).toMatch(/Paste a cable schedule/);
     expect(parseScheduleCsv("nothing,useful\n").errors[0]).toMatch(/Choose which columns/);
   });
@@ -145,7 +150,21 @@ describe("cable map parsers", () => {
     hostile.runs = [run];
     const markdown = hierarchyMarkdown(hostile);
     expect(markdown).not.toContain("<");
-    expect(markdown).toContain("&lt;img");
+    expect(markdown).toContain("&#60;img");
+    const linked = escapeHierarchyText("![pix](http://evil.example/pix.png)");
+    expect(linked).not.toContain("![");
+    expect(linked).not.toContain("](");
+    expect(linked).not.toContain("http://evil.example/pix.png");
+    const linkedDoc = emptyCableMap("Links");
+    const linkedRun = blankRun(runId(0));
+    linkedRun.source.room = "![pix](http://evil.example/pix.png)";
+    linkedDoc.runs = [linkedRun];
+    const linkedMarkdown = hierarchyMarkdown(linkedDoc);
+    expect(linkedMarkdown).not.toMatch(/!\[[^\]]*\]\(/);
+    expect(linkedMarkdown).not.toContain("<img");
+    expect(linkedMarkdown).not.toContain("http://evil.example");
+    const kept = parseScheduleCsv("Cable ID,Notes\n# trunks,still here\nC-2,ok\n");
+    expect(kept.runs.map((run) => run.label)).toEqual(["# trunks", "C-2"]);
     const svg = sanitizeSvg(`${hierarchySvg(hostile)}<foreignObject><img src=x onerror="alert(1)"></foreignObject>`);
     expect(svg).not.toMatch(/<foreignObject/i);
     expect(svg).not.toMatch(/<img/i);

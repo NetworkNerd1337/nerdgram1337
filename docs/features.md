@@ -791,7 +791,7 @@ The schedule columns are the cable ID, source and destination building, floor, r
 
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws ports colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload.
 
-Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV. Samples live in `docs/samples/cables/`.
+Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV. The PDF is landscape and repeats the column headings on each page. It uses a Latin font. A character outside that set is shown as `?`, and the page says to use **Print**, then print to PDF, when the schedule has other scripts. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A map with more than 48 runs draws the connection view as a list. Samples live in `docs/samples/cables/`.
 
 ![Cable map schedule for a synthetic IDF, with a duplicate-port warning.](images/cable-map.png)
 

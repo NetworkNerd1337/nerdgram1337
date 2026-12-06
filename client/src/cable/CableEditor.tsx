@@ -7,7 +7,7 @@ import { useAppearance } from "../hooks/useAppearance";
 import { cableMapFileName } from "../lib/cablePaths";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
-import { connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
+import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { renderForExport } from "../lib/mermaidRender";
 import { CableGrid } from "./CableGrid";
@@ -103,7 +103,10 @@ export function CableEditor({
     if (!doc) return;
     setBusy(true);
     setError("");
-    const document = { ...doc, name: doc.name || "Cable map" };
+    const document = {
+      ...doc,
+      name: mode === "copy" ? copyDisplayName(doc.name || "Cable map") : doc.name || "Cable map",
+    };
     const target = mode === "copy" ? copyPath || copyName || cableMapFileName(`${doc.name} copy`) : path || cableMapFileName(doc.name);
     try {
       const saved = await api.writeCableMap(
@@ -165,7 +168,10 @@ export function CableEditor({
 
   const viewSvg = async (): Promise<string> => {
     if (!doc) return "";
-    if (view === "connection") return sanitizeSvg(await renderForExport(connectionMermaid(doc, resolved)));
+    if (view === "connection") {
+      if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return sanitizeSvg(connectionFastSvg(doc));
+      return sanitizeSvg(await renderForExport(connectionMermaid(doc, resolved)));
+    }
     if (view === "hierarchy") return sanitizeSvg(hierarchySvg(doc));
     if (view === "trace") return sanitizeSvg(traceSvg(doc, doc.runs[0]?.label || doc.runs[0]?.id || ""));
     return sanitizeSvg(rackSvg(doc, rackLayout(doc)));
@@ -294,4 +300,12 @@ export function CableEditor({
       ) : null}
     </div>
   );
+}
+
+function copyDisplayName(name: string): string {
+  const trimmed = name.trim() || "Cable map";
+  const match = /^(.*) \(copy(?: (\d+))?\)$/.exec(trimmed);
+  if (!match) return `${trimmed} (copy)`;
+  const next = match[2] ? Number(match[2]) + 1 : 2;
+  return `${match[1]} (copy ${next})`;
 }

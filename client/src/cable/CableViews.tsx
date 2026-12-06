@@ -3,13 +3,15 @@ import type { Markmap } from "markmap-view";
 import { inlineThemeColors, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
-import { connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
+import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
 
 export function ConnectionView({ doc, theme }: { doc: CableMapDocument; theme: "light" | "dark" }) {
+  const fast = doc.runs.length > CONNECTION_MERMAID_LIMIT;
   const [svg, setSvg] = useState("");
   const [error, setError] = useState("");
-  const source = connectionMermaid(doc, theme);
+  const source = fast ? "" : connectionMermaid(doc, theme);
   useEffect(() => {
+    if (fast) return;
     let dead = false;
     void renderMermaid(source).then(
       (result) => {
@@ -25,7 +27,15 @@ export function ConnectionView({ doc, theme }: { doc: CableMapDocument; theme: "
     return () => {
       dead = true;
     };
-  }, [source]);
+  }, [fast, source]);
+  if (fast) {
+    return (
+      <div className="cable-mermaid" role="img" aria-label="Connection view">
+        <p className="cable-note">This map has {doc.runs.length} runs, so the connection view is a list. A smaller map is drawn as a diagram.</p>
+        <div dangerouslySetInnerHTML={{ __html: connectionFastSvg(doc) }} />
+      </div>
+    );
+  }
   if (error) return <p className="error-banner" role="alert">{error}</p>;
   if (!svg) return <p className="reference-hint">Drawing the connection view…</p>;
   return <div className="cable-mermaid" role="img" aria-label="Connection view" dangerouslySetInnerHTML={{ __html: svg }} />;

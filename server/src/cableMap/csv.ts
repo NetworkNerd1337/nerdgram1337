@@ -55,9 +55,22 @@ function parseDelimited(text: string, delimiter: string): string[][] {
   return rows;
 }
 
-/** A cell that a spreadsheet would treat as a formula is stored as text. */
+function isPlainNumber(value: string): boolean {
+  return value === "+" || value === "-" || /^[+\-]?(?:\d+\.?\d*|\.\d+)$/.test(value);
+}
+
+/** A formula is quoted. A plain number, including -5 and +1, is left alone so a round trip stays stable. */
 export function neutralizeFormula(value: string): string {
-  if (/^[=+\-@\t\r]/.test(value)) return `'${value}`;
+  if (isPlainNumber(value)) return value;
+  if (/^[=@]/.test(value) || /^[+\-]/.test(value) || value.startsWith("\t") || value.startsWith("\r")) return `'${value}`;
+  return value;
+}
+
+/** Drop one guard apostrophe that this exporter would have added. */
+export function restoreFormula(value: string): string {
+  if (!value.startsWith("'")) return value;
+  const rest = value.slice(1);
+  if (isPlainNumber(rest) || neutralizeFormula(rest) !== rest) return rest;
   return value;
 }
 

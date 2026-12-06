@@ -3,6 +3,7 @@ import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.t
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
+import { svgWithPixelSize } from "./svgSize";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -29,31 +30,75 @@ export function downloadCableJson(doc: CableMapDocument): void {
   downloadText(`${safeName(doc.name)}.cablemap.json`, `${JSON.stringify(doc, null, 2)}\n`, "application/json");
 }
 
-export function schedulePdfHtml(doc: CableMapDocument): string {
-  const rows = documentCsvRows(doc).filter((row) => (row[0] ?? "") !== "# trunks");
-  const header = rows[0] ?? [];
-  const keep = ["Cable ID", "Source room", "Source panel", "Source port", "Destination room", "Destination panel", "Destination port", "Outlet", "Media", "Length", "Status", "Notes"];
-  const indexes = keep.map((label) => header.indexOf(label)).filter((index) => index >= 0);
-  const head = indexes.map((index) => `<th>${escapeXml(header[index] ?? "")}</th>`).join("");
-  const body = rows.slice(1).map((row) => `<tr>${indexes.map((index) => `<td>${escapeXml(row[index] ?? "")}</td>`).join("")}</tr>`).join("");
-  const ink = cssColor("--ink", "#1c2420");
-  const bg = cssColor("--bg", "#f3f6f4");
-  return `<div style="font-family:sans-serif;color:${ink};background:${bg};padding:16px"><h1>${escapeXml(doc.name || "Cable map")}</h1><table><thead><tr>${head}</tr></thead><tbody>${body || "<tr><td>No cable runs yet.</td></tr>"}</tbody></table></div>`;
+const PDF_COLUMNS = ["Cable ID", "Source room", "Source panel", "Source port", "Destination room", "Destination panel", "Destination port", "Outlet", "Media", "Length", "Status", "Notes"];
+
+export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
+  const rows = documentCsvRows(doc);
+  return rows.some((row) => row.some((cell) => [...cell].some((char) => char.charCodeAt(0) > 255)));
 }
 
 export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> {
   const { jsPDF } = await import("jspdf");
-  const pdf = new jsPDF({ unit: "pt", format: "letter" });
-  const host = document.createElement("div");
-  host.innerHTML = schedulePdfHtml(doc);
-  host.style.width = "540px";
-  document.body.appendChild(host);
-  try {
-    await pdf.html(host, { x: 28, y: 28, width: 540, windowWidth: 540, autoPaging: "text" });
-    pdf.save(`${safeName(doc.name)}-schedule.pdf`);
-  } finally {
-    host.remove();
+  const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 28;
+  const allRows = documentCsvRows(doc);
+  const trunkAt = allRows.findIndex((row) => (row[0] ?? "").trim() === "# trunks" && (row[1] ?? "").trim() === "Label");
+  const rows = trunkAt >= 0 ? allRows.slice(0, trunkAt) : allRows;
+  const header = rows[0] ?? [];
+  const indexes = PDF_COLUMNS.map((label) => header.indexOf(label)).filter((index) => index >= 0);
+  const labels = indexes.map((index) => header[index] ?? "");
+  const usable = pageWidth - margin * 2;
+  const colW = usable / Math.max(1, labels.length);
+  const nonLatin = scheduleNeedsPrint(doc);
+  let y = margin;
+  const paintHeader = () => {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    labels.forEach((label, index) => {
+      const lines = pdf.splitTextToSize(latin(label), colW - 4);
+      pdf.text(lines, margin + index * colW, y);
+    });
+    y += 16;
+    pdf.setFont("helvetica", "normal");
+  };
+  pdf.setFontSize(14);
+  pdf.text(latin(doc.name || "Cable map"), margin, y);
+  y += 16;
+  if (nonLatin) {
+    pdf.setFontSize(8);
+    const note = pdf.splitTextToSize(
+      "This PDF uses a Latin font. Characters outside that set are shown as ?. Use Print, then print to PDF, to keep other scripts.",
+      usable,
+    );
+    pdf.text(note, margin, y);
+    y += note.length * 10 + 6;
   }
+  paintHeader();
+  pdf.setFontSize(7);
+  for (const row of rows.slice(1)) {
+    const cells = indexes.map((index) => pdf.splitTextToSize(latin(row[index] ?? ""), colW - 4));
+    const height = Math.max(12, ...cells.map((lines) => lines.length * 9));
+    if (y + height > pageHeight - margin) {
+      pdf.addPage();
+      y = margin;
+      paintHeader();
+      pdf.setFontSize(7);
+    }
+    cells.forEach((lines, index) => {
+      pdf.text(lines, margin + index * colW, y);
+    });
+    y += height;
+  }
+  if (rows.length < 2) pdf.text("No cable runs yet.", margin, y);
+  pdf.save(`${safeName(doc.name)}-schedule.pdf`);
+}
+
+function latin(value: string): string {
+  let next = "";
+  for (const char of value) next += char.charCodeAt(0) <= 255 ? char : "?";
+  return next;
 }
 
 export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: string; panel: string; ports: { port: string; status: string; label: string }[] }[]): string {
@@ -85,13 +130,13 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
 }
 
 export async function svgToPng(svg: string): Promise<Blob> {
-  const clean = sanitizeSvg(svg);
-  const lower = clean.toLowerCase();
+  const sized = svgWithPixelSize(sanitizeSvg(svg));
+  const lower = sized.svg.toLowerCase();
   if (lower.includes("<foreignobject") || lower.includes("<script")) {
     throw new Error("Could not draw that view.");
   }
   const image = new Image();
-  const url = URL.createObjectURL(new Blob([clean], { type: "image/svg+xml" }));
+  const url = URL.createObjectURL(new Blob([sized.svg], { type: "image/svg+xml" }));
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve();
@@ -99,11 +144,11 @@ export async function svgToPng(svg: string): Promise<Blob> {
       image.src = url;
     });
     const canvas = document.createElement("canvas");
-    canvas.width = image.width || 960;
-    canvas.height = image.height || 540;
+    canvas.width = sized.width;
+    canvas.height = sized.height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not draw that view.");
-    context.drawImage(image, 0, 0);
+    context.drawImage(image, 0, 0, sized.width, sized.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Could not draw that view.");
     return blob;

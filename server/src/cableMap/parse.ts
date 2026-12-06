@@ -1,5 +1,5 @@
 import { detectNeighborKind, parseNeighborSource } from "../neighbors/index.js";
-import { parseCsv, parseTable } from "./csv.js";
+import { parseCsv, parseTable, restoreFormula } from "./csv.js";
 import {
   DEFAULT_LABEL_PATTERN,
   blankRun,
@@ -387,12 +387,13 @@ export function suggestColumnMap(headers: readonly string[]): Record<string, str
 }
 
 const TRUNK_MARK = "# trunks";
+const TRUNK_HEADER = "Label";
 
 export function parseScheduleCsv(text: string, columnMap?: Record<string, string>): ParseOutcome {
   const trimmed = text.trim();
   if (!trimmed) return outcome({ errors: ["Paste a cable schedule, or upload a CSV."] });
   const table = parseTable(trimmed);
-  const trunkAt = table.findIndex((row) => (row[0] ?? "").trim() === TRUNK_MARK);
+  const trunkAt = table.findIndex((row) => (row[0] ?? "").trim() === TRUNK_MARK && (row[1] ?? "").trim() === TRUNK_HEADER);
   const rows = trunkAt >= 0 ? table.slice(0, trunkAt) : table;
   if (rows.length === 0) return outcome({ errors: ["That schedule is empty."] });
   const headers = rows[0] ?? [];
@@ -411,7 +412,7 @@ export function parseScheduleCsv(text: string, columnMap?: Record<string, string
     let run = blankRun(runId(runs.length));
     for (const [position, field] of Object.entries(map)) {
       if (!fields.has(field)) continue;
-      const value = row[Number(position)] ?? "";
+      const value = restoreFormula(row[Number(position)] ?? "");
       run = withField(run, field, value);
     }
     if (!run.label.trim() && !fieldValue(run, "source.panel").trim() && !fieldValue(run, "destination.panel").trim() && !fieldValue(run, "destination.outlet").trim()) {

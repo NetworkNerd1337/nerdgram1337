@@ -79,15 +79,42 @@ export function connectionMermaid(doc: CableMapDocument, theme: "light" | "dark"
   return `${lines.join("\n")}\n`;
 }
 
-/** User text in Markmap must be plain. Raw `<` would be drawn as HTML. */
+/** User text in Markmap must be plain. Markdown punctuation cannot become a link or an image. */
 export function escapeHierarchyText(value: string): string {
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  let next = "";
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31)) continue;
+    if ("\\`!*_[]()&<>\"'".includes(char)) {
+      next += `&#${code};`;
+      continue;
+    }
+    next += char;
+  }
+  return next.replace(/:\/\//g, ": / /");
+}
+
+/** Above this, the live connection view is a plain SVG. Mermaid layout of hundreds of runs is too slow. */
+export const CONNECTION_MERMAID_LIMIT = 48;
+
+export function connectionFastSvg(doc: CableMapDocument): string {
+  const width = 960;
+  const rowH = 28;
+  const height = Math.max(160, 56 + doc.runs.length * rowH);
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect width="${width}" height="${height}" fill="#f3f6f4"/>`,
+    `<text x="16" y="28" fill="#1c2420" font-family="sans-serif" font-size="16">${escapeXml(doc.name || "Connection")} (${doc.runs.length} runs)</text>`,
+  ];
+  doc.runs.forEach((run, index) => {
+    const y = 56 + index * rowH;
+    const label = [run.label, run.source.panel, run.source.port, run.destination.panel || run.destination.outlet, run.destination.port, run.media]
+      .filter(Boolean)
+      .join("  ·  ");
+    parts.push(`<text x="16" y="${y}" fill="#1c2420" font-family="sans-serif" font-size="13">${escapeXml(label)}</text>`);
+  });
+  parts.push("</svg>");
+  return parts.join("");
 }
 
 export function hierarchyMarkdown(doc: CableMapDocument): string {

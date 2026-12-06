@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CableEditor } from "../cable/CableEditor";
@@ -11,6 +11,7 @@ import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
+import { setCableLeaveGuard } from "../lib/cableLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
@@ -97,17 +98,38 @@ export function CableMapPage() {
     navigate("/tools/cables/new");
   };
 
-  const onShellClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!dirty) return;
-    const anchor = (event.target as Element | null)?.closest?.("a[href]");
-    if (!(anchor instanceof HTMLAnchorElement)) return;
-    if (anchor.target === "_blank" || anchor.origin !== window.location.origin) return;
-    const href = `${anchor.pathname}${anchor.search}`;
-    if (href === location.pathname) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setLeaveHref(href);
-  };
+  const allowBack = useRef(false);
+
+  useEffect(() => {
+    if (!dirty) {
+      setCableLeaveGuard(null);
+      return;
+    }
+    setCableLeaveGuard((href) => setLeaveHref(href));
+    const onClick = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target === "_blank" || anchor.origin !== window.location.origin) return;
+      const href = `${anchor.pathname}${anchor.search}`;
+      if (href === `${location.pathname}${location.search}`) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveHref(href);
+    };
+    document.addEventListener("click", onClick, true);
+    window.history.pushState({ cableGuard: true }, "");
+    const onPop = () => {
+      window.history.pushState({ cableGuard: true }, "");
+      setLeaveHref("__back__");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      setCableLeaveGuard(null);
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPop);
+      if (!allowBack.current && window.history.state?.cableGuard) window.history.back();
+    };
+  }, [dirty, location.pathname, location.search]);
 
   return (
     <WorkspaceShell
@@ -133,7 +155,7 @@ export function CableMapPage() {
         />
       }
     >
-      <main className="cable-page" onClickCapture={onShellClick}>
+      <main className="cable-page">
         <header className="config-head">
           <HeaderActions className="header-actions" docs="cables" backToDashboard />
         </header>
@@ -155,6 +177,11 @@ export function CableMapPage() {
             }
             setLeaveHref(null);
             setDirty(false);
+            if (href === "__back__") {
+              allowBack.current = true;
+              window.setTimeout(() => window.history.go(-2), 0);
+              return;
+            }
             navigate(href);
           }}
           onCancel={() => setLeaveHref(null)}
