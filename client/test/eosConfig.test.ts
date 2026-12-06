@@ -21,7 +21,8 @@ describe("Arista EOS config explorer", () => {
     expect(detectConfig(EOS)).toBe("eos");
     expect(detectConfig("hostname edge-rtr\ninterface GigabitEthernet0/0\n ip address 192.0.2.1 255.255.255.252\n")).toBe("ios");
     expect(detectConfig("hostname dist-sw\nfeature bgp\ninterface Ethernet1/1\n")).toBe("nxos");
-    expect(detectConfig("hostname leaf1\n! device: leaf1 (DCS-7050SX3, EOS-4.32.1F)\ninterface Ethernet1\n")).toBe("eos");
+    expect(detectConfig("hostname leaf1\ndaemon TerminAttr\nmanagement api http-commands\ninterface Ethernet1\n")).toBe("eos");
+    expect(detectConfig("hostname leaf1\n! device: leaf1 (DCS-7050SX3, EOS-4.32.1F)\ninterface Ethernet1\n")).toBe("ios");
     expect(detectConfig("hostname leaf1\n! device: leaf1 (Nexus, NX-OS)\ninterface Ethernet1\n")).toBe("ios");
   });
 

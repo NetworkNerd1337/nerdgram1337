@@ -119,7 +119,7 @@ export function Sidebar({
       <nav className="nav-section" aria-label="Navigation">
         <section className="sidebar-block" aria-labelledby="workspace-heading">
           <div className="sidebar-block-head">
-            <h2 id="workspace-heading" className="sidebar-block-title">Workspace</h2>
+            <h2 id="workspace-heading" className="sidebar-block-title sidebar-section-title">Workspace</h2>
           </div>
         <button
           type="button"
@@ -192,7 +192,7 @@ export function Sidebar({
         </section>
         <section className="sidebar-block" aria-labelledby="tools-heading">
           <div className="sidebar-block-head">
-            <h2 id="tools-heading" className="sidebar-block-title">Tools</h2>
+            <h2 id="tools-heading" className="sidebar-block-title sidebar-section-title">Tools</h2>
           </div>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer

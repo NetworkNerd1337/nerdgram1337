@@ -6059,11 +6059,19 @@ body[data-presenting="true"] .support-link {
 }
 
 .sidebar-block-title {
-  margin: 0;
   font-size: 0.92rem;
-  font-weight: 650;
-  color: var(--ink);
   flex: 1;
+}
+
+.sidebar-section-title {
+  margin: 0;
+  flex: 1;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 .sidebar-block-body {
