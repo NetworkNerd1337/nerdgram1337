@@ -249,12 +249,32 @@ function takeNeighborStatement(graph: Graph, parent: RefObject, line: string): b
 }
 
 function takeNat(graph: Graph, line: string): boolean {
-  const match = /^ip nat (?:inside|outside) source (list|route-map)\s+(\S+)\s+(pool|interface)\s+(\S+)/i.exec(line);
-  if (!match?.[1] || !match[2] || !match[3] || !match[4]) return false;
-  const kind = match[1].toLowerCase();
-  const site = graph.site(`nat:${kind} ${match[2]}`, `NAT ${kind} ${match[2]}`);
-  graph.link(site, kind === "list" ? graph.use("acl", match[2]) : graph.use("route-map", match[2]));
-  if (match[3].toLowerCase() === "pool") graph.link(site, graph.use("nat-pool", match[4]));
+  const ios = /^ip nat (?:inside|outside) source (list|route-map)\s+(\S+)(?:\s+(pool|interface)\s+(\S+))?/i.exec(line);
+  if (ios?.[1] && ios[2]) {
+    const kind = ios[1].toLowerCase();
+    const site = graph.site(`nat:${kind} ${ios[2]}`, `NAT ${kind} ${ios[2]}`);
+    graph.link(site, kind === "list" ? graph.use("acl", ios[2]) : graph.use("route-map", ios[2]));
+    if (ios[3]?.toLowerCase() === "pool" && ios[4]) graph.link(site, graph.use("nat-pool", ios[4]));
+    return true;
+  }
+  const eos = /^ip nat (?:source|destination) dynamic access-list\s+(\S+)(?:\s+pool\s+(\S+))?/i.exec(line);
+  if (!eos?.[1]) return false;
+  const site = graph.site(`nat:access-list ${eos[1]}`, `NAT access-list ${eos[1]}`);
+  graph.link(site, graph.use("acl", eos[1]));
+  if (eos[2]) graph.link(site, graph.use("nat-pool", eos[2]));
+  return true;
+}
+
+function linkAccessGroup(graph: Graph, site: RefObject, line: string): boolean {
+  const filter = /^ipv6 traffic-filter\s+(\S+)\s+(?:in|out)\b/i.exec(line);
+  if (filter?.[1]) {
+    graph.link(site, graph.use("acl", filter[1]));
+    return true;
+  }
+  const access = /^(?:ip access-group|ipv6 access-group|mac access-group)\s+(\S+)(?:\s+vrf\s+(\S+))?(?:\s+(?:in|out)\b)?/i.exec(line);
+  if (!access?.[1]) return false;
+  graph.link(site, graph.use("acl", access[1]));
+  if (access[2]) graph.link(site, graph.use("vrf", access[2]));
   return true;
 }
 
@@ -376,12 +396,7 @@ function linkInterfaceVlans(graph: Graph, site: RefObject, line: string): boolea
 
 function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, indent: number): boolean {
   if (parent.type === "interface" && parent.site) {
-    const access = /^(?:ip access-group|ipv6 access-group|ipv6 traffic-filter|mac access-group)\s+(\S+)(?:\s+vrf\s+(\S+))?\s+(?:in|out)\b/i.exec(line);
-    if (access?.[1]) {
-      graph.link(parent.site, graph.use("acl", access[1]));
-      if (access[2]) graph.link(parent.site, graph.use("vrf", access[2]));
-      return true;
-    }
+    if (linkAccessGroup(graph, parent.site, line)) return true;
     const policy = /^service-policy(?:\s+type\s+(?:qos|queuing|network-qos|pbr))?\s+(?:input|output)\s+(\S+)/i.exec(line);
     if (policy?.[1]) {
       graph.link(parent.site, graph.use("policy-map", policy[1]));
@@ -406,12 +421,7 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     return false;
   }
   if ((parent.type === "control-plane" || parent.type === "management") && parent.site) {
-    const access = /^(?:ip|ipv6|mac) access-group\s+(\S+)(?:\s+vrf\s+(\S+))?\s+(?:in|out)\b/i.exec(line);
-    if (access?.[1]) {
-      graph.link(parent.site, graph.use("acl", access[1]));
-      if (access[2]) graph.link(parent.site, graph.use("vrf", access[2]));
-      return true;
-    }
+    if (linkAccessGroup(graph, parent.site, line)) return true;
     return false;
   }
   if (parent.type === "line" && parent.site) {

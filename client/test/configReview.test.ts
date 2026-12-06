@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildConfigRefs } from "../src/lib/configRefs";
-import { detectConfig, maskLine, parseConfig } from "../src/lib/configTree";
+import { offlineConfigHtml } from "../src/lib/configMapTheme";
+import { configToMarkdown, detectConfig, maskLine, parseConfig } from "../src/lib/configTree";
 
 function names(items: { kind: string; name: string }[]): string[] {
   return items.map((item) => `${item.kind}:${item.name}`).sort();
@@ -146,5 +147,109 @@ interface GigabitEthernet1/0/2
     expect(names(ios.missing)).toEqual([]);
     expect(names(ios.orphans)).toEqual([]);
     expect(ios.missing.some((item) => item.name === "1" || item.name === "4094")).toBe(false);
+  });
+
+  it("links a management access-group that has no direction", () => {
+    const report = buildConfigRefs(`hostname leaf1
+ip access-list ACL-HTTP
+   10 permit ip any any
+ip access-list ACL-SSH
+   10 permit ip any any
+ip access-list ACL-VRF
+   10 permit ip any any
+vrf instance MGMT
+management api http-commands
+   ip access-group ACL-HTTP
+management ssh
+   ip access-group ACL-SSH vrf MGMT
+   ip access-group ACL-VRF vrf MGMT in
+`, "eos");
+    expect(names(report.orphans)).toEqual([]);
+    expect(names(report.missing)).toEqual([]);
+  });
+
+  it("links EOS interface NAT lists and a bare IOS NAT list", () => {
+    const report = buildConfigRefs(`hostname leaf1
+ip access-list NATLIST
+   10 permit ip any any
+ip access-list NATDEST
+   10 permit ip any any
+ip access-list NATPOOL
+   10 permit ip any any
+ip access-list BARE
+   10 permit ip any any
+ip nat pool POOL1 192.0.2.10 192.0.2.20 netmask 255.255.255.0
+interface Ethernet1
+   ip nat source dynamic access-list NATLIST overload
+interface Ethernet2
+   ip nat destination dynamic access-list NATDEST
+interface Ethernet3
+   ip nat source dynamic access-list NATPOOL pool POOL1
+ip nat inside source list BARE
+`, "eos");
+    expect(names(report.orphans)).toEqual([]);
+    expect(names(report.missing)).toEqual([]);
+    expect(names(report.objects.filter((item) => item.kind === "nat-pool"))).toContain("nat-pool:POOL1");
+  });
+
+  it("masks OSPFv3 IPsec keys and leaves the algorithm and type digit", () => {
+    const auth = maskLine("ospfv3 authentication ipsec spi 256 sha1 7 OSPFKEY").text;
+    expect(auth).toContain("sha1");
+    expect(auth).toMatch(/\b7\b/);
+    expect(auth).toContain("spi 256");
+    expect(auth).not.toContain("OSPFKEY");
+    const md5 = maskLine("ospfv3 authentication ipsec spi 256 md5 0 MD5KEY").text;
+    expect(md5).toContain("md5");
+    expect(md5).toMatch(/\b0\b/);
+    expect(md5).not.toContain("MD5KEY");
+    const plain = maskLine("ospfv3 authentication ipsec spi 300 sha1 PLAINKEY").text;
+    expect(plain).toContain("sha1");
+    expect(plain).not.toContain("PLAINKEY");
+    const encryption = maskLine("ospfv3 encryption ipsec spi 256 esp aes-128-cbc 0 ENCKEY sha1 7 AUTHKEY").text;
+    expect(encryption).toContain("aes-128-cbc");
+    expect(encryption).toContain("sha1");
+    expect(encryption).toMatch(/\b0\b/);
+    expect(encryption).toMatch(/\b7\b/);
+    expect(encryption).not.toContain("ENCKEY");
+    expect(encryption).not.toContain("AUTHKEY");
+  });
+
+  it("masks daemon exec token and auth values", () => {
+    const line = maskLine("exec /usr/bin/TerminAttr -enrollmentToken=ENROLLTOKEN -otherToken=OTHERTOKEN -customauth=RAWTOKEN -cvauth=key,CVAUTH -ingestauth=token,INGESTTOKEN").text;
+    expect(line).toContain("-enrollmentToken=");
+    expect(line).toContain("-cvauth=key,");
+    expect(line).toContain("-ingestauth=token,");
+    expect(line).not.toContain("ENROLLTOKEN");
+    expect(line).not.toContain("OTHERTOKEN");
+    expect(line).not.toContain("RAWTOKEN");
+    expect(line).not.toContain("CVAUTH");
+    expect(line).not.toContain("INGESTTOKEN");
+  });
+
+  it("masks encryption-key local and common keys, not the scope word", () => {
+    const local = maskLine("password encryption-key local LOCALKEY").text;
+    expect(local).toContain("local");
+    expect(local).not.toContain("LOCALKEY");
+    const typed = maskLine("password encryption-key local 7 TYPEDKEY").text;
+    expect(typed).toContain("local");
+    expect(typed).toMatch(/\b7\b/);
+    expect(typed).not.toContain("TYPEDKEY");
+    const common = maskLine("password encryption-key common COMMONKEY").text;
+    expect(common).toContain("common");
+    expect(common).not.toContain("COMMONKEY");
+    const parsed = parseConfig(`hostname leaf1
+interface Ethernet1
+ ospfv3 authentication ipsec spi 256 sha1 7 OSPFKEY
+daemon TerminAttr
+ exec /usr/bin/TerminAttr -enrollmentToken=ENROLLTOKEN
+`, "ios");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const shown = parsed.document.root.lines.join("\n");
+    expect(shown).not.toContain("OSPFKEY");
+    expect(shown).not.toContain("ENROLLTOKEN");
+    const html = offlineConfigHtml(configToMarkdown(parsed.document.root), "leaf1");
+    expect(html).not.toContain("OSPFKEY");
+    expect(html).not.toContain("ENROLLTOKEN");
   });
 });

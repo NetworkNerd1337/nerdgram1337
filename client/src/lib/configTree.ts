@@ -342,11 +342,63 @@ export function maskLine(line: string): { text: string; masked: boolean } {
     masked = true;
     return `${prefix}${MASK}`;
   });
-  text = text.replace(/(-(cvauth|ingestauth)=(key|token),)([^,\s]+)/gi, (_all, prefix: string) => {
+  const daemon = maskDaemonArgs(text);
+  if (daemon.masked) masked = true;
+  text = daemon.text;
+  const ospfv3 = maskOspfv3Ipsec(text);
+  if (ospfv3.masked) masked = true;
+  text = ospfv3.text;
+  return { text, masked };
+}
+
+/** `-nameToken=value` and `-nameauth=value` on a daemon exec line. `key,` and `token,` stay visible. */
+function maskDaemonArgs(line: string): { text: string; masked: boolean } {
+  if (!/\b(?:daemon|exec|TerminAttr)\b/i.test(line) && !/-[A-Za-z0-9]*(?:token|auth)=/i.test(line)) return { text: line, masked: false };
+  let masked = false;
+  let text = line.replace(/(-[A-Za-z0-9]*token=)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
+  text = text.replace(/(-[A-Za-z0-9]*auth=)((?:key|token),)?(\S+)/gi, (_all, prefix: string, kind: string | undefined) => {
+    masked = true;
+    return `${prefix}${kind ?? ""}${MASK}`;
+  });
   return { text, masked };
+}
+
+const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha1|sha|md5|3des|des)\b/gi;
+
+/** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
+function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
+  if (!/\bospfv3\s+(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
+  const algo = new RegExp(OSPFV3_ALGO.source, "gi");
+  let masked = false;
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = algo.exec(line))) {
+    const afterAlgo = match.index + match[0].length;
+    const gap = /^\s+/.exec(line.slice(afterAlgo));
+    if (!gap) continue;
+    let at = afterAlgo + gap[0].length;
+    let token = /^\S+/.exec(line.slice(at));
+    if (!token) continue;
+    if (ENCRYPTION_TYPE.test(token[0])) {
+      const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
+      const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
+      if (!nextGap || !next) continue;
+      at = at + token[0].length + nextGap[0].length;
+      token = next;
+    }
+    if (new RegExp(OSPFV3_ALGO.source, "i").test(token[0])) continue;
+    masked = true;
+    out += line.slice(cursor, at);
+    out += MASK;
+    cursor = at + token[0].length;
+    algo.lastIndex = cursor;
+  }
+  out += line.slice(cursor);
+  return { text: out, masked };
 }
 
 function maskIntroducedSecrets(line: string, mark: () => void): string {
@@ -362,7 +414,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedId = false;
     let skippedAlgo = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
-    for (let guard = 0; guard < 4; guard += 1) {
+    for (let guard = 0; guard < 6; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
       if (!gap) break;
       const at = index + gap[0].length;
@@ -383,7 +435,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^common$/i.test(value)) {
+      if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^(?:common|local)$/i.test(value)) {
         index = at + value.length;
         continue;
       }
