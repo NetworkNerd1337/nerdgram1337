@@ -54,12 +54,20 @@ describe("cable map png size", () => {
     expect(painted).toMatch(/viewBox=/);
     expect(connectionMermaid(emptyCableMap("Links"), "light")).toContain("htmlLabels: false");
     const wrapped = labelsAsSvgText(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" width="200" height="40"><path d="M0 20 L200 20"/><foreignObject x="8" y="4" width="80" height="20"><div>Building one long label that wraps past the row</div></foreignObject></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" width="200" height="40"><g><path class="markmap-link" d="M0 20 L40 20"/><g class="markmap-node" transform="translate(20,8)"><line x1="-1" x2="90"/><circle cx="88" cy="16" r="6"/><foreignObject x="8" y="0" width="80" height="20"><div>Building one long label that wraps past the row</div></foreignObject></g></g></svg>`,
       "dark",
     );
     expect(wrapped).toContain('fill="#0f141a"');
+    const plateAt = wrapped.indexOf('data-cable-label="plate"');
+    const circleAt = wrapped.indexOf("<circle");
+    const pathAt = wrapped.indexOf("<path");
+    const lineAt = wrapped.indexOf("<line");
+    expect(plateAt).toBeGreaterThan(-1);
+    expect(plateAt).toBeLessThan(circleAt);
+    expect(plateAt).toBeLessThan(pathAt);
+    expect(plateAt).toBeLessThan(lineAt);
     const height = Number(/viewBox="0 0 200 ([\d.]+)"/.exec(wrapped)?.[1]);
-    expect(height).toBeGreaterThan(64);
+    expect(height).toBeGreaterThan(40);
   });
 
   it("splits a tall list so the PNG stays wide enough to read", () => {

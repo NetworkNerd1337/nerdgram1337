@@ -295,6 +295,33 @@ function rgbToHex(value: string): string {
   return `#${part(match[1] ?? "0")}${part(match[2] ?? "0")}${part(match[3] ?? "0")}`;
 }
 
+function groupTranslation(element: Element | null): { x: number; y: number } {
+  const transform = element?.getAttribute("transform") ?? "";
+  const match = /translate\(\s*([-\d.]+)(?:[,\s]+([-\d.]+))?\s*\)/.exec(transform);
+  if (!match) return { x: 0, y: 0 };
+  return { x: Number(match[1]) || 0, y: Number(match[2]) || 0 };
+}
+
+/** Put the label plate under the node circle and the link, which Markmap draws first. */
+function placeLabelPlate(plate: Element, foreignObject: Element): number {
+  const nodeGroup = foreignObject.parentElement;
+  const container = nodeGroup?.parentElement;
+  const lift = Boolean(
+    container instanceof Element &&
+      container.namespaceURI === plate.namespaceURI &&
+      container.querySelector("path, line, circle"),
+  );
+  const shift = lift ? groupTranslation(nodeGroup) : { x: 0, y: 0 };
+  const x = Number(plate.getAttribute("x")) + shift.x;
+  const y = Number(plate.getAttribute("y")) + shift.y;
+  plate.setAttribute("x", String(x));
+  plate.setAttribute("y", String(y));
+  plate.setAttribute("data-cable-label", "plate");
+  const layer = lift ? container : nodeGroup;
+  layer?.insertBefore(plate, layer.firstChild);
+  return y + Number(plate.getAttribute("height"));
+}
+
 function wrapLabel(text: string, width: number): string[] {
   const limit = Math.max(12, Math.floor(width / 7));
   const words = text.split(" ");
@@ -340,6 +367,8 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
       plate.setAttribute("width", String((Number.isFinite(boxWidth) ? boxWidth : 180) + 8));
       plate.setAttribute("height", String(blockHeight));
       plate.setAttribute("fill", bg);
+      const bottom = placeLabelPlate(plate, node);
+      lowest = Math.max(lowest, bottom);
       el.setAttribute("x", String(left));
       el.setAttribute("y", String(top));
       el.setAttribute("fill", ink);
@@ -352,9 +381,7 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
         span.textContent = line;
         el.append(span);
       });
-      node.parentNode?.insertBefore(plate, node);
       node.parentNode?.insertBefore(el, node);
-      lowest = Math.max(lowest, blockTop + blockHeight);
     }
     node.remove();
   }

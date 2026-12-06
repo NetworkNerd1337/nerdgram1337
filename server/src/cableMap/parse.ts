@@ -190,6 +190,20 @@ function portSide(value: unknown): string {
   return "";
 }
 
+function traceLength(record: Record<string, unknown>): string {
+  const length = textOf(record.length);
+  if (!length) return "";
+  const unit = record.length_unit;
+  const name = unit && typeof unit === "object" ? textOf((unit as { value?: unknown }).value) || textOf(unit) : textOf(unit);
+  return name ? `${length} ${name}` : length;
+}
+
+function traceColor(record: Record<string, unknown>): string {
+  const color = textOf(record.color);
+  if (!color) return "";
+  return /^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(color) ? `#${color}` : color;
+}
+
 function textOf(value: unknown): string {
   if (typeof value === "string") return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
@@ -301,10 +315,16 @@ function netboxTrace(parsed: unknown): ParseOutcome | null {
       warnings.push("Skipped a trace hop with no ends.");
       return;
     }
-    const cableRecord = cable && typeof cable === "object" ? ((cable as { object?: unknown }).object ?? cable) : {};
-    const label = textOf((cableRecord as { label?: unknown }).label) || textOf((cableRecord as { id?: unknown }).id);
-    const type = textOf((cableRecord as { type?: unknown }).type);
-    runs.push(cableFromTerminations(runs.length, label, type, "", "", "", a, b, "NetBox cable trace"));
+    const cableRecord = cable && typeof cable === "object" && !Array.isArray(cable)
+      ? ((cable as { object?: unknown }).object && typeof (cable as { object?: unknown }).object === "object"
+        ? (cable as { object: Record<string, unknown> }).object
+        : (cable as Record<string, unknown>))
+      : {};
+    const label = textOf(cableRecord.label) || textOf(cableRecord.id);
+    const type = textOf(cableRecord.type);
+    const length = traceLength(cableRecord);
+    const color = traceColor(cableRecord);
+    runs.push(cableFromTerminations(runs.length, label, type, "", color, length, a, b, "NetBox cable trace"));
   };
   for (const hop of hops) {
     if (Array.isArray(hop) && Array.isArray(hop[0]) && hop.length >= 3 && (hop[2] == null || Array.isArray(hop[2]))) {

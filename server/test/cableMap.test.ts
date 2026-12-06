@@ -277,7 +277,7 @@ describe("cable map parsers", () => {
     const grouped = parseNetbox(JSON.stringify([
       [
         [{ url: "http://netbox.example/api/dcim/interfaces/1/", name: "Eth1", device: { name: "leaf-a.example.net" } }],
-        { url: "http://netbox.example/api/dcim/cables/33/", label: "C-33", type: "smf" },
+        { url: "http://netbox.example/api/dcim/cables/33/", label: "C-33", type: "smf", length: 12, length_unit: { value: "m", label: "Meters" }, color: "2196f3" },
         [
           { url: "http://netbox.example/api/dcim/front-ports/20/", name: "20", device: { name: "PP1" } },
           { url: "http://netbox.example/api/dcim/front-ports/21/", name: "21", device: { name: "PP1" } },
@@ -286,7 +286,7 @@ describe("cable map parsers", () => {
     ]));
     expect(grouped.errors).toEqual([]);
     expect(grouped.runs).toHaveLength(2);
-    expect(grouped.runs[0]).toMatchObject({ label: "C-33", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
+    expect(grouped.runs[0]).toMatchObject({ label: "C-33", length: "12 m", color: "#2196f3", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
     expect(grouped.runs[1]).toMatchObject({ destination: { port: "21" } });
     expect(grouped.warnings.some((warning) => warning.includes("more than one end"))).toBe(true);
   });
