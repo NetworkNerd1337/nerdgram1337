@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Changed:** Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled with the app. Pages do not request Google Fonts.
 - **Changed:** The sidebar groups Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash under Workspace. Config explorer, Diagram health, and Who's editing sit under Tools.
+- **Added:** Config explorer reads Arista EOS, including secret masking and the policy reference tree. A synthetic spine and leaf sample is in `docs/samples/configs/eos-spine-leaf.cfg`.
 
 ## 2.7.0 "Octant" - 2026-12-06
 

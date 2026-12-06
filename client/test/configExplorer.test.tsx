@@ -136,6 +136,51 @@ describe("config explorer page", () => {
     expect(transformed.markdown).toContain("Interfaces");
   });
 
+  it("overrides auto-detect from the platform selector", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <ConfigExplorerPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const select = host.querySelector('select[aria-label="Configuration platform"]');
+    if (!(select instanceof HTMLSelectElement)) throw new Error("missing platform selector");
+    expect([...select.options].map((option) => option.text)).toEqual([
+      "Auto-detect",
+      "Cisco IOS",
+      "Cisco NX-OS",
+      "Arista EOS",
+      "Junos",
+      "Junos set",
+    ]);
+    const paste = host.querySelector("textarea");
+    if (!(paste instanceof HTMLTextAreaElement)) throw new Error("missing paste box");
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+      proto?.set?.call(paste, IOS);
+      paste.dispatchEvent(new Event("input", { bubbles: true }));
+      paste.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const show = [...host.querySelectorAll("button")].find((button) => button.textContent === "Show map");
+    await act(async () => {
+      show?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("Cisco IOS");
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+      proto?.set?.call(select, "eos");
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("Arista EOS");
+  });
+
   it("uses theme tokens for light and dark", () => {
     document.documentElement.style.setProperty("--accent", "#112233");
     document.documentElement.dataset.theme = "light";

@@ -19,7 +19,9 @@ export type RefKind =
   | "nat-pool"
   | "policy-statement"
   | "firewall-filter"
-  | "route-target";
+  | "route-target"
+  | "vrf"
+  | "vlan";
 
 export type RefDirection = "uses" | "usedBy";
 
@@ -53,6 +55,8 @@ const KIND_LABEL: Record<Exclude<RefKind, "site">, string> = {
   "policy-statement": "policy-statement",
   "firewall-filter": "firewall filter",
   "route-target": "route-target",
+  vrf: "VRF",
+  vlan: "VLAN",
 };
 
 export function buildConfigRefs(text: string, format: ConfigFormat): RefReport {
@@ -193,10 +197,10 @@ function attachNeighbor(graph: Graph, parent: RefObject | null, name: string): R
 }
 
 function takeNeighborStatement(graph: Graph, parent: RefObject, line: string): boolean {
-  const named = /^neighbor\s+(\S+)\s+(peer-group|route-map|prefix-list|filter-list)\s+(\S+)/i.exec(line);
+  const named = /^neighbor\s+(\S+)\s+(peer(?:-|\s+)group|route-map|prefix-list|filter-list)\s+(\S+)/i.exec(line);
   if (named?.[1] && named[2] && named[3]) {
     const neighbor = attachNeighbor(graph, parent, named[1]);
-    const verb = named[2].toLowerCase();
+    const verb = named[2].toLowerCase().replace(/\s+/g, "-");
     if (verb === "peer-group") graph.link(neighbor, graph.use("peer-group", named[3]));
     else if (verb === "route-map") graph.link(neighbor, graph.use("route-map", named[3]));
     else if (verb === "prefix-list") graph.link(neighbor, graph.use("prefix-list", named[3]));
@@ -261,14 +265,54 @@ function walkCisco(text: string, graph: Graph) {
   }
 }
 
+function vlanIds(spec: string): string[] {
+  const ids: string[] = [];
+  for (const part of spec.split(",")) {
+    const piece = part.trim();
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(piece);
+    if (range?.[1] && range[2]) {
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      const width = end - start;
+      if (width < 0 || width > 32) {
+        ids.push(range[1], range[2]);
+        continue;
+      }
+      for (let value = start; value <= end; value += 1) ids.push(String(value));
+      continue;
+    }
+    if (/^\d+$/.test(piece)) ids.push(piece);
+  }
+  return ids;
+}
+
+function linkInterfaceVlans(graph: Graph, site: RefObject, line: string): boolean {
+  const access = /^switchport access vlan\s+(\d+)/i.exec(line);
+  if (access?.[1]) {
+    graph.link(site, graph.use("vlan", access[1]));
+    return true;
+  }
+  const trunk = /^switchport trunk allowed vlan\s+(.+)/i.exec(line);
+  if (trunk?.[1]) {
+    for (const id of vlanIds(trunk[1])) graph.link(site, graph.use("vlan", id));
+    return true;
+  }
+  const vxlan = /^vxlan vlan\s+(\d+)\b/i.exec(line);
+  if (vxlan?.[1]) {
+    graph.link(site, graph.use("vlan", vxlan[1]));
+    return true;
+  }
+  return false;
+}
+
 function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, indent: number): boolean {
   if (parent.type === "interface" && parent.site) {
-    const access = /^(?:ip access-group|ipv6 traffic-filter)\s+(\S+)\s+(?:in|out)\b/i.exec(line);
+    const access = /^(?:ip access-group|ipv6 access-group|ipv6 traffic-filter|mac access-group)\s+(\S+)\s+(?:in|out)\b/i.exec(line);
     if (access?.[1]) {
       graph.link(parent.site, graph.use("acl", access[1]));
       return true;
     }
-    const policy = /^service-policy(?:\s+type\s+(?:qos|queuing|network-qos))?\s+(?:input|output)\s+(\S+)/i.exec(line);
+    const policy = /^service-policy(?:\s+type\s+(?:qos|queuing|network-qos|pbr))?\s+(?:input|output)\s+(\S+)/i.exec(line);
     if (policy?.[1]) {
       graph.link(parent.site, graph.use("policy-map", policy[1]));
       return true;
@@ -283,6 +327,20 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
       graph.link(parent.site, graph.use("crypto-map", crypto[1]));
       return true;
     }
+    const vrf = /^vrf\s+(\S+)/i.exec(line);
+    if (vrf?.[1] && !/^instance$/i.test(vrf[1])) {
+      graph.link(parent.site, graph.use("vrf", vrf[1]));
+      return true;
+    }
+    if (linkInterfaceVlans(graph, parent.site, line)) return true;
+    return false;
+  }
+  if (parent.type === "control-plane" && parent.site) {
+    const access = /^(?:ip|ipv6|mac) access-group\s+(\S+)\s+(?:in|out)\b/i.exec(line);
+    if (access?.[1]) {
+      graph.link(parent.site, graph.use("acl", access[1]));
+      return true;
+    }
     return false;
   }
   if (parent.type === "line" && parent.site) {
@@ -293,12 +351,18 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     }
     return false;
   }
-  if ((parent.type === "router" || parent.type === "af") && parent.site) {
+  if ((parent.type === "router" || parent.type === "af" || parent.type === "vrf") && parent.site) {
     if (/^address-family\s+\S/i.test(line)) {
       stack.push({ indent, type: "af", site: parent.site, object: null });
       return true;
     }
-    const definedGroup = /^neighbor\s+(\S+)\s+peer-group\s*$/i.exec(line);
+    const vrfBlock = /^vrf\s+(\S+)/i.exec(line);
+    if (parent.type === "router" && vrfBlock?.[1]) {
+      graph.link(parent.site, graph.define("vrf", vrfBlock[1]));
+      stack.push({ indent, type: "vrf", site: parent.site, object: null });
+      return true;
+    }
+    const definedGroup = /^neighbor\s+(\S+)\s+peer(?:-|\s+)group\s*$/i.exec(line);
     if (definedGroup?.[1]) {
       graph.define("peer-group", definedGroup[1]);
       return true;
@@ -309,6 +373,11 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
       return true;
     }
     if (takeNeighborStatement(graph, parent.site, line)) return true;
+    const network = /^network\s+\S+\s+route-map\s+(\S+)/i.exec(line);
+    if (network?.[1]) {
+      graph.link(parent.site, graph.use("route-map", network[1]));
+      return true;
+    }
     const redist = /^redistribute\s+.+\broute-map\s+(\S+)/i.exec(line);
     if (redist?.[1]) {
       graph.link(parent.site, graph.use("route-map", redist[1]));
@@ -318,6 +387,11 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     if (dist?.[1]) {
       const kind = /prefix/i.test(line) ? "prefix-list" : "acl";
       graph.link(parent.site, graph.use(kind, dist[1]));
+      return true;
+    }
+    const target = /^route-target\s+(?:import|export|both)\s+(\S+)/i.exec(line);
+    if (parent.type === "vrf" && target?.[1]) {
+      graph.link(parent.site, graph.builtin("route-target", target[1]));
       return true;
     }
     return false;
@@ -374,6 +448,11 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     return false;
   }
   if ((parent.type === "class-map" || parent.type === "class") && parent.object) {
+    const ipGroup = /^match ip access-group\s+(\S+)/i.exec(line);
+    if (ipGroup?.[1]) {
+      graph.link(parent.object, graph.use("acl", ipGroup[1]));
+      return true;
+    }
     const named = /^match access-group name\s+(\S+)/i.exec(line);
     if (named?.[1]) {
       graph.link(parent.object, graph.use("acl", named[1]));
@@ -394,21 +473,35 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     }
     return false;
   }
-  if (parent.type === "vrf" && parent.site) {
-    const target = /^route-target\s+(?:import|export|both)\s+(\S+)/i.exec(line);
-    if (target?.[1]) {
-      graph.link(parent.site, graph.builtin("route-target", target[1]));
-      return true;
-    }
-    return false;
-  }
   return false;
 }
 
 function takeStanza(graph: Graph, stack: Frame[], line: string, indent: number) {
   const iface = /^interface\s+(\S+)/i.exec(line);
   if (iface?.[1]) {
-    stack.push({ indent, type: "interface", site: graph.site(`interface:${iface[1]}`, `interface ${iface[1]}`), object: null });
+    const site = graph.site(`interface:${iface[1]}`, `interface ${iface[1]}`);
+    const svi = /^vlan(\d+)$/i.exec(iface[1]);
+    if (svi?.[1]) graph.link(site, graph.use("vlan", svi[1]));
+    stack.push({ indent, type: "interface", site, object: null });
+    return;
+  }
+  if (/^control-plane\b/i.test(line)) {
+    stack.push({ indent, type: "control-plane", site: graph.site("control-plane", "control-plane"), object: null });
+    return;
+  }
+  const vrfInstance = /^vrf instance\s+(\S+)/i.exec(line);
+  if (vrfInstance?.[1]) {
+    graph.define("vrf", vrfInstance[1]);
+    return;
+  }
+  const vlan = /^vlan\s+(\d+)\b/i.exec(line);
+  if (vlan?.[1]) {
+    stack.push({ indent, type: "vlan", site: null, object: graph.define("vlan", vlan[1]) });
+    return;
+  }
+  const macAcl = /^mac access-list\s+(\S+)/i.exec(line);
+  if (macAcl?.[1]) {
+    stack.push({ indent, type: "acl", site: null, object: graph.define("acl", macAcl[1]) });
     return;
   }
   const vty = /^line\s+(.+)/i.exec(line);

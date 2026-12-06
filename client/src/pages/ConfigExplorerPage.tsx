@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Markmap } from "markmap-view";
 import { HeaderActions } from "../components/HeaderActions";
@@ -38,6 +38,7 @@ export function ConfigExplorerPage() {
   const [root, setRoot] = useState<ConfigNode | null>(null);
   const [source, setSource] = useState("");
   const [format, setFormat] = useState<ConfigFormat | "">("");
+  const [platform, setPlatform] = useState<ConfigFormat | "auto">("auto");
   const [view, setView] = useState<"structure" | "references">("structure");
   const [direction, setDirection] = useState<RefDirection>("uses");
   const [query, setQuery] = useState("");
@@ -91,8 +92,8 @@ export function ConfigExplorerPage() {
     choose();
   }, [active, direction, source, view]);
 
-  const applyText = (text: string) => {
-    const parsed = parseConfig(text);
+  const applyText = useCallback((text: string) => {
+    const parsed = parseConfig(text, platform === "auto" ? undefined : platform);
     if (!parsed.ok) {
       setRoot(null);
       setSource("");
@@ -108,7 +109,13 @@ export function ConfigExplorerPage() {
     setSelected(parsed.document.root.id);
     setLevel(countConfigNodes(parsed.document.root) > 400 ? 1 : 2);
     setNotice("");
-  };
+  }, [platform]);
+
+  useEffect(() => {
+    if (!source) return;
+    const refresh = () => applyText(source);
+    refresh();
+  }, [applyText, source]);
 
   return (
     <WorkspaceShell
@@ -149,12 +156,27 @@ export function ConfigExplorerPage() {
               className="config-paste"
               value={paste}
               onChange={(event) => setPaste(event.target.value)}
-              placeholder="Paste a Cisco IOS, NX-OS, or Junos configuration"
+              placeholder="Paste a Cisco IOS, NX-OS, Arista EOS, or Junos configuration"
               spellCheck={false}
               aria-label="Configuration paste"
             />
           </label>
           <div className="config-load-actions">
+            <label>
+              Platform
+              <select
+                aria-label="Configuration platform"
+                value={platform}
+                onChange={(event) => setPlatform(event.target.value as ConfigFormat | "auto")}
+              >
+                <option value="auto">Auto-detect</option>
+                <option value="ios">Cisco IOS</option>
+                <option value="nxos">Cisco NX-OS</option>
+                <option value="eos">Arista EOS</option>
+                <option value="junos">Junos</option>
+                <option value="junos-set">Junos set</option>
+              </select>
+            </label>
             <button type="button" className="btn btn-primary" onClick={() => applyText(paste)}>
               Show map
             </button>
@@ -355,6 +377,7 @@ function RefSummary({ report }: { report: RefReport }) {
 }
 
 function formatLabel(format: string): string {
+  if (format === "eos") return "Arista EOS";
   if (format === "nxos") return "Cisco NX-OS";
   if (format === "junos") return "Junos";
   if (format === "junos-set") return "Junos set";

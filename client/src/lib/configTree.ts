@@ -3,7 +3,7 @@
  * The paste stays in the browser. It is not saved and it is not sent anywhere.
  */
 
-export type ConfigFormat = "ios" | "nxos" | "junos" | "junos-set";
+export type ConfigFormat = "ios" | "nxos" | "eos" | "junos" | "junos-set";
 
 export type ConfigNode = {
   id: string;
@@ -23,12 +23,12 @@ export type ConfigDocument = {
 
 export type ConfigParse = { ok: true; document: ConfigDocument } | { ok: false; error: string };
 
-const UNSUPPORTED = "This paste is not a Cisco IOS, IOS-XE, NX-OS, or Junos configuration.";
+const UNSUPPORTED = "This paste is not a Cisco IOS, IOS-XE, NX-OS, Arista EOS, or Junos configuration.";
 const MASK = "••••";
 const GROUPS = ["Interfaces", "Routing", "ACLs", "Route policy", "QoS", "VLANs", "Management", "Other"] as const;
 
-export function parseConfig(text: string): ConfigParse {
-  const format = detectConfig(text);
+export function parseConfig(text: string, override?: ConfigFormat): ConfigParse {
+  const format = override ?? detectConfig(text);
   if (!format) return { ok: false, error: UNSUPPORTED };
   const root = format === "junos" ? finish(parseJunosBraces(text), format) : format === "junos-set" ? finish(parseJunosSet(text), format) : finish(parseIos(text), format);
   if (root.children.length === 0) return { ok: false, error: UNSUPPORTED };
@@ -40,11 +40,23 @@ export function detectConfig(text: string): ConfigFormat | null {
   if (lines.length === 0) return null;
   const setLines = lines.filter((line) => /^set\s+\S/i.test(line)).length;
   if (setLines >= 2 && setLines * 2 >= lines.length) return "junos-set";
+  if (isEos(text)) return "eos";
   const braces = (text.match(/[{}]/g) ?? []).length;
   if (braces >= 2 && /;\s*$/m.test(text) && setLines < 2) return "junos";
   if (!/^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan |!)/m.test(text)) return null;
   if (/^feature /m.test(text) || /^vlan configuration /m.test(text)) return "nxos";
   return "ios";
+}
+
+/** EOS-only cues. IOS and NX-OS do not use these lines. */
+function isEos(text: string): boolean {
+  return (
+    /!\s*device:\s+\S.*\([^)\n]*EOS-\d/i.test(text) ||
+    /^management api http-commands\b/im.test(text) ||
+    /^daemon TerminAttr\b/im.test(text) ||
+    /^service routing protocols model multi-agent\b/im.test(text) ||
+    /^transceiver qsfp default-mode\b/im.test(text)
+  );
 }
 
 /** Keep a node when it, its text, or a descendant matches. Ancestors of a match stay. */
@@ -85,7 +97,7 @@ export function countConfigNodes(node: ConfigNode): number {
 function finish(children: ConfigNode[], format: ConfigFormat): ConfigNode {
   const hostname = children.find((node) => /^hostname\s+/i.test(node.label) || /^host-name\s+/i.test(node.label));
   const title = hostname?.label.replace(/^(hostname|host-name)\s+/i, "") || "Configuration";
-  const grouped = format === "ios" || format === "nxos" ? groupStanzas(children) : groupJunos(children);
+  const grouped = format === "junos" || format === "junos-set" ? groupJunos(children) : groupStanzas(children);
   const root = node(title, grouped.flatMap((child) => child.lines));
   root.children = grouped;
   root.masked = grouped.some((child) => child.masked);
@@ -206,12 +218,12 @@ function groupJunos(stanzas: ConfigNode[]): ConfigNode[] {
 function iosGroup(label: string): (typeof GROUPS)[number] {
   const text = label.trim().toLowerCase();
   if (text.startsWith("interface ")) return "Interfaces";
-  if (/^(router |ip route |ipv6 route |vrf |vrf context )/.test(text)) return "Routing";
+  if (/^(router |ip route |ipv6 route |vrf |mlag )/.test(text)) return "Routing";
   if (text.includes("access-list") || text.startsWith("access-list ")) return "ACLs";
-  if (/^(route-map |ip prefix-list |ip community-list |ip as-path |ip extcommunity)/.test(text)) return "Route policy";
+  if (/^(route-map |(?:ip|ipv6) prefix-list |ip community-list |ip as-path |ip extcommunity)/.test(text)) return "Route policy";
   if (/^(policy-map |class-map )/.test(text)) return "QoS";
   if (text.startsWith("vlan")) return "VLANs";
-  if (/^(line |snmp-server |ntp |username |aaa |enable |hostname |banner |logging |spanning-tree |vtp |feature |ip domain |ip name-server )/.test(text)) return "Management";
+  if (/^(line |snmp-server |ntp |username |aaa |enable |hostname |banner |logging |spanning-tree |vtp |feature |ip domain |ip name-server |daemon |management |transceiver |control-plane)/.test(text)) return "Management";
   return "Other";
 }
 
@@ -295,6 +307,14 @@ export function maskLine(line: string): { text: string; masked: boolean } {
     return `${prefix}${MASK}`;
   });
   text = text.replace(/\b(priv\s+(?:aes-128|aes-192|aes-256|des)\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  text = text.replace(/(-cvauth=key,)([^,\s]+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
