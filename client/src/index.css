@@ -6063,6 +6063,17 @@ body[data-presenting="true"] .support-link {
   flex: 1;
 }
 
+.sidebar-section-title {
+  margin: 0;
+  flex: 1;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .sidebar-block-body {
   max-height: 11rem;
   overflow: auto;

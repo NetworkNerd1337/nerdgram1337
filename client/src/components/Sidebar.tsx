@@ -117,6 +117,10 @@ export function Sidebar({
         Names only
       </label>
       <nav className="nav-section" aria-label="Navigation">
+        <section className="sidebar-block" aria-labelledby="workspace-heading">
+          <div className="sidebar-block-head">
+            <h2 id="workspace-heading" className="sidebar-block-title sidebar-section-title">Workspace</h2>
+          </div>
         <button
           type="button"
           className={`nav-link${currentFolder === "" && !trashActive && !healthActive ? " active" : ""}${rootDrop}`}
@@ -126,14 +130,6 @@ export function Sidebar({
         >
           Dashboard
         </button>
-        <section className="sidebar-block" aria-label="Tools">
-          <div className="sidebar-block-head">
-            <span className="sidebar-block-title">Tools</span>
-          </div>
-          <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
-            Config explorer
-          </Link>
-        </section>
         <section className="sidebar-block" aria-label="Recent">
           <div className="sidebar-block-head">
             <button
@@ -178,19 +174,6 @@ export function Sidebar({
         <Link className="nav-link" to="/templates">
           Template gallery
         </Link>
-        <Link
-          className={`nav-link nav-link-health${healthActive ? " active" : ""}`}
-          to="/health"
-          aria-label={diagramHealthLinkLabel(attentionCount)}
-        >
-          Diagram health
-          {attentionCount != null && attentionCount > 0 ? (
-            <span className="attention-badge" aria-hidden="true">{` (${attentionCount})`}</span>
-          ) : null}
-        </Link>
-        <Link className={`nav-link${editingActive ? " active" : ""}`} to="/editing">
-          Who's editing
-        </Link>
         <Link className="nav-link" to="/reference" target="_blank" rel="noopener">
           Syntax reference
         </Link>
@@ -206,6 +189,28 @@ export function Sidebar({
         >
           Trash{trashCount > 0 ? ` (${trashCount})` : ""}
         </button>
+        </section>
+        <section className="sidebar-block" aria-labelledby="tools-heading">
+          <div className="sidebar-block-head">
+            <h2 id="tools-heading" className="sidebar-block-title sidebar-section-title">Tools</h2>
+          </div>
+          <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
+            Config explorer
+          </Link>
+          <Link
+            className={`nav-link nav-link-health${healthActive ? " active" : ""}`}
+            to="/health"
+            aria-label={diagramHealthLinkLabel(attentionCount)}
+          >
+            Diagram health
+            {attentionCount != null && attentionCount > 0 ? (
+              <span className="attention-badge" aria-hidden="true">{` (${attentionCount})`}</span>
+            ) : null}
+          </Link>
+          <Link className={`nav-link${editingActive ? " active" : ""}`} to="/editing">
+            Who's editing
+          </Link>
+        </section>
       </nav>
       <div className="sidebar-split" role="separator" />
       <FolderTree

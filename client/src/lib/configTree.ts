@@ -3,7 +3,7 @@
  * The paste stays in the browser. It is not saved and it is not sent anywhere.
  */
 
-export type ConfigFormat = "ios" | "nxos" | "junos" | "junos-set";
+export type ConfigFormat = "ios" | "nxos" | "eos" | "junos" | "junos-set";
 
 export type ConfigNode = {
   id: string;
@@ -23,12 +23,12 @@ export type ConfigDocument = {
 
 export type ConfigParse = { ok: true; document: ConfigDocument } | { ok: false; error: string };
 
-const UNSUPPORTED = "This paste is not a Cisco IOS, IOS-XE, NX-OS, or Junos configuration.";
+const UNSUPPORTED = "This paste is not a Cisco IOS, IOS-XE, NX-OS, Arista EOS, or Junos configuration.";
 const MASK = "••••";
 const GROUPS = ["Interfaces", "Routing", "ACLs", "Route policy", "QoS", "VLANs", "Management", "Other"] as const;
 
-export function parseConfig(text: string): ConfigParse {
-  const format = detectConfig(text);
+export function parseConfig(text: string, override?: ConfigFormat): ConfigParse {
+  const format = override ?? detectConfig(text);
   if (!format) return { ok: false, error: UNSUPPORTED };
   const root = format === "junos" ? finish(parseJunosBraces(text), format) : format === "junos-set" ? finish(parseJunosSet(text), format) : finish(parseIos(text), format);
   if (root.children.length === 0) return { ok: false, error: UNSUPPORTED };
@@ -36,15 +36,48 @@ export function parseConfig(text: string): ConfigParse {
 }
 
 export function detectConfig(text: string): ConfigFormat | null {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = linesForDetection(text);
   if (lines.length === 0) return null;
   const setLines = lines.filter((line) => /^set\s+\S/i.test(line)).length;
   if (setLines >= 2 && setLines * 2 >= lines.length) return "junos-set";
-  const braces = (text.match(/[{}]/g) ?? []).length;
-  if (braces >= 2 && /;\s*$/m.test(text) && setLines < 2) return "junos";
-  if (!/^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan |!)/m.test(text)) return null;
-  if (/^feature /m.test(text) || /^vlan configuration /m.test(text)) return "nxos";
+  if (eosCueCount(lines) >= 2) return "eos";
+  const joined = lines.join("\n");
+  const braces = (joined.match(/[{}]/g) ?? []).length;
+  if (braces >= 2 && /;\s*$/m.test(joined) && setLines < 2) return "junos";
+  if (!lines.some((line) => /^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan )/i.test(line))) return null;
+  if (lines.some((line) => /^feature /i.test(line) || /^vlan configuration /i.test(line))) return "nxos";
   return "ios";
+}
+
+const EOS_CUES = [
+  /^management api http-commands\b/i,
+  /^daemon TerminAttr\b/i,
+  /^service routing protocols model multi-agent\b/i,
+  /^transceiver qsfp default-mode\b/i,
+];
+
+/** Comments and banner bodies do not count. EOS needs two real commands. */
+function eosCueCount(lines: string[]): number {
+  return lines.filter((line) => EOS_CUES.some((cue) => cue.test(line))).length;
+}
+
+function linesForDetection(text: string): string[] {
+  const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const lines: string[] = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    const trimmed = (raw[index] ?? "").trim();
+    if (!trimmed || trimmed.startsWith("!") || trimmed.startsWith("#")) continue;
+    const banner = /^banner\s+\S+\s+(\S)/i.exec(trimmed);
+    if (banner?.[1]) {
+      const delimiter = banner[1];
+      for (index += 1; index < raw.length; index += 1) {
+        if ((raw[index] ?? "").includes(delimiter)) break;
+      }
+      continue;
+    }
+    lines.push(trimmed);
+  }
+  return lines;
 }
 
 /** Keep a node when it, its text, or a descendant matches. Ancestors of a match stay. */
@@ -85,7 +118,7 @@ export function countConfigNodes(node: ConfigNode): number {
 function finish(children: ConfigNode[], format: ConfigFormat): ConfigNode {
   const hostname = children.find((node) => /^hostname\s+/i.test(node.label) || /^host-name\s+/i.test(node.label));
   const title = hostname?.label.replace(/^(hostname|host-name)\s+/i, "") || "Configuration";
-  const grouped = format === "ios" || format === "nxos" ? groupStanzas(children) : groupJunos(children);
+  const grouped = format === "junos" || format === "junos-set" ? groupJunos(children) : groupStanzas(children);
   const root = node(title, grouped.flatMap((child) => child.lines));
   root.children = grouped;
   root.masked = grouped.some((child) => child.masked);
@@ -206,12 +239,12 @@ function groupJunos(stanzas: ConfigNode[]): ConfigNode[] {
 function iosGroup(label: string): (typeof GROUPS)[number] {
   const text = label.trim().toLowerCase();
   if (text.startsWith("interface ")) return "Interfaces";
-  if (/^(router |ip route |ipv6 route |vrf |vrf context )/.test(text)) return "Routing";
+  if (/^(router |ip route |ipv6 route |vrf |mlag )/.test(text)) return "Routing";
   if (text.includes("access-list") || text.startsWith("access-list ")) return "ACLs";
-  if (/^(route-map |ip prefix-list |ip community-list |ip as-path |ip extcommunity)/.test(text)) return "Route policy";
+  if (/^(route-map |(?:ip|ipv6) prefix-list |ip community-list |ip as-path |ip extcommunity)/.test(text)) return "Route policy";
   if (/^(policy-map |class-map )/.test(text)) return "QoS";
   if (text.startsWith("vlan")) return "VLANs";
-  if (/^(line |snmp-server |ntp |username |aaa |enable |hostname |banner |logging |spanning-tree |vtp |feature |ip domain |ip name-server )/.test(text)) return "Management";
+  if (/^(line |snmp-server |ntp |username |aaa |enable |hostname |banner |logging |spanning-tree |vtp |feature |ip domain |ip name-server |daemon |management |transceiver |control-plane)/.test(text)) return "Management";
   return "Other";
 }
 
@@ -274,10 +307,17 @@ function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean }
   return { text: line.replace(community[1], MASK), masked: true };
 }
 
-const SECRET_WORD = /\b(key-string|authentication-key|pre-shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
 const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des)$/i;
+const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 
 export function maskLine(line: string): { text: string; masked: boolean } {
+  if (line.includes("\n") && /^\s*banner\b/i.test(line)) {
+    const [command, ...body] = line.split("\n");
+    const head = maskLine(command ?? "");
+    return { text: [head.text, ...body].join("\n"), masked: head.masked };
+  }
+  if (/^\s*[!#]/.test(line)) return { text: line, masked: false };
   let masked = false;
   let text = maskIntroducedSecrets(line, () => {
     masked = true;
@@ -289,16 +329,76 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   const host = maskSnmpHost(text);
   if (host.masked) masked = true;
   text = host.text;
-  text = text.replace(/\b(auth\s+(?:md5|sha|sha-1|sha-256|sha-512)\s+)(\S+)/gi, (all, prefix: string, secret: string) => {
+  text = text.replace(/\b(auth\s+(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha)\s+)(\S+)/gi, (all, prefix: string, secret: string) => {
     if (/^localized/i.test(secret)) return all;
     masked = true;
     return `${prefix}${MASK}`;
   });
-  text = text.replace(/\b(priv\s+(?:aes-128|aes-192|aes-256|des)\s+)(\S+)/gi, (_all, prefix: string) => {
+  text = text.replace(/\b(priv\s+(?:aes-256|aes256|aes-192|aes192|aes-128|aes128|aes|des)\s+)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
+  text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  const daemon = maskDaemonArgs(text);
+  if (daemon.masked) masked = true;
+  text = daemon.text;
+  const ospfv3 = maskOspfv3Ipsec(text);
+  if (ospfv3.masked) masked = true;
+  text = ospfv3.text;
   return { text, masked };
+}
+
+/** `-nameToken=value` and `-nameauth=value` on a daemon exec line. `key,` and `token,` stay visible. */
+function maskDaemonArgs(line: string): { text: string; masked: boolean } {
+  if (!/\b(?:daemon|exec|TerminAttr)\b/i.test(line) && !/-[A-Za-z0-9]*(?:token|auth)=/i.test(line)) return { text: line, masked: false };
+  let masked = false;
+  let text = line.replace(/(-[A-Za-z0-9]*token=)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  text = text.replace(/(-[A-Za-z0-9]*auth=)((?:key|token),)?(\S+)/gi, (_all, prefix: string, kind: string | undefined) => {
+    masked = true;
+    return `${prefix}${kind ?? ""}${MASK}`;
+  });
+  return { text, masked };
+}
+
+const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha1|sha|md5|3des|des)\b/gi;
+
+/** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
+function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
+  if (!/\bospfv3\s+(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
+  const algo = new RegExp(OSPFV3_ALGO.source, "gi");
+  let masked = false;
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = algo.exec(line))) {
+    const afterAlgo = match.index + match[0].length;
+    const gap = /^\s+/.exec(line.slice(afterAlgo));
+    if (!gap) continue;
+    let at = afterAlgo + gap[0].length;
+    let token = /^\S+/.exec(line.slice(at));
+    if (!token) continue;
+    if (ENCRYPTION_TYPE.test(token[0])) {
+      const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
+      const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
+      if (!nextGap || !next) continue;
+      at = at + token[0].length + nextGap[0].length;
+      token = next;
+    }
+    if (new RegExp(OSPFV3_ALGO.source, "i").test(token[0])) continue;
+    masked = true;
+    out += line.slice(cursor, at);
+    out += MASK;
+    cursor = at + token[0].length;
+    algo.lastIndex = cursor;
+  }
+  out += line.slice(cursor);
+  return { text: out, masked };
 }
 
 function maskIntroducedSecrets(line: string, mark: () => void): string {
@@ -307,14 +407,14 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
   let out = "";
   let match: RegExpExecArray | null;
   while ((match = re.exec(line))) {
-    const word = match[1] ?? "";
+    let word = match[1] ?? "";
     const start = match.index;
     let index = start + word.length;
     let skippedChain = false;
     let skippedId = false;
     let skippedAlgo = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
-    for (let guard = 0; guard < 4; guard += 1) {
+    for (let guard = 0; guard < 6; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
       if (!gap) break;
       const at = index + gap[0].length;
@@ -330,6 +430,15 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         skippedChain = true;
         break;
       }
+      if (/^password$/i.test(word) && /^encryption-key$/i.test(value)) {
+        word = "encryption-key";
+        index = at + value.length;
+        continue;
+      }
+      if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^(?:common|local)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
       if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
         skippedId = true;
         index = at + value.length;
@@ -337,6 +446,10 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       }
       if (!skippedAlgo && SECRET_ALGO.test(value)) {
         skippedAlgo = true;
+        index = at + value.length;
+        continue;
+      }
+      if (ENCRYPTION_TYPE.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
         index = at + value.length;
         continue;
       }
@@ -358,17 +471,27 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
 function maskSnmpHost(line: string): { text: string; masked: boolean } {
   const head = /^(.*?\bsnmp-server\s+host\s+\S+)([\s\S]*)$/i.exec(line);
   if (!head?.[1]) return { text: line, masked: false };
-  const traps = /^(\s+)(?:traps|informs)\b/i.exec(head[2] ?? "");
-  let rest = (head[2] ?? "").slice(traps?.[0].length ?? 0);
+  let prefix = "";
+  let rest = head[2] ?? "";
+  const vrf = /^(\s+vrf\s+\S+)/i.exec(rest);
+  if (vrf?.[1]) {
+    prefix += vrf[1];
+    rest = rest.slice(vrf[1].length);
+  }
+  const traps = /^(\s+)(?:traps|informs)\b/i.exec(rest);
+  if (traps?.[0]) {
+    prefix += traps[0];
+    rest = rest.slice(traps[0].length);
+  }
   const version = /^(\s+)version\s+(1|2c)\s+(\S+)/i.exec(rest);
   if (version?.[3]) {
     const end = version[0].length;
     rest = `${rest.slice(0, end - version[3].length)}${MASK}${rest.slice(end)}`;
-    return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
+    return { text: `${head[1]}${prefix}${rest}`, masked: true };
   }
   if (/^\s+version\s+3\b/i.test(rest)) return { text: line, masked: false };
   const plain = /^\s+(\S+)/.exec(rest);
   if (!plain?.[1] || /^(?:version|vrf|udp-port)$/i.test(plain[1])) return { text: line, masked: false };
   rest = `${rest.slice(0, plain[0].length - plain[1].length)}${MASK}${rest.slice(plain[0].length)}`;
-  return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
+  return { text: `${head[1]}${prefix}${rest}`, masked: true };
 }

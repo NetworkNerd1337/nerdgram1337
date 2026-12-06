@@ -329,16 +329,10 @@ The timer waits while the browser tab is hidden, and refreshes once when the tab
 
 The sidebar navigation is, from top to bottom:
 
-1. Dashboard
-2. Recent
-3. Bookmarks
-4. Template gallery
-5. Diagram health
-6. Syntax reference
-7. Settings
-8. Trash
+1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, Trash
+2. **Tools:** Config explorer, Diagram health, Who's editing
 
-A divider separates that list from the folder tree. Recent and Bookmarks keep their section titles. The navigation keeps its own accessible name.
+A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks keep their section titles. The navigation keeps its own accessible name.
 
 ### Folders header and tree
 
@@ -699,7 +693,7 @@ History, Compare, trash, Diagram health's last checked line, GitHub sync's last 
 
 ### Diagram health page
 
-**Diagram health** (`/health`) is the library-wide check. Its link is in the sidebar, after Template gallery. The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window. Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**. Filters narrow the list by severity, by folder, and by name. Findings are grouped by diagram. A line link opens the editor on that line. Groups collapse, and **Expand all** and **Collapse all** use the same control as the folder tree. **Repair links** is there when a diagram link is broken. Files that could not be read are listed in plain words. Muted diagrams are named without repeating the warning text. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**. **Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer. The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window. Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**. Filters narrow the list by severity, by folder, and by name. Findings are grouped by diagram. A line link opens the editor on that line. Groups collapse, and **Expand all** and **Collapse all** use the same control as the folder tree. **Repair links** is there when a diagram link is broken. Files that could not be read are listed in plain words. Muted diagrams are named without repeating the warning text. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**. **Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
 
 ### Check cache
 
@@ -767,7 +761,7 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 ## Config explorer
 
-**Config explorer** is the first entry under **Tools** in the sidebar, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, or a Junos configuration in braces or `set` form. NerdGram draws it as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines. Passwords, secrets, keys, and SNMP communities are replaced with a hidden marker, and the panel says **Secret hidden**. A file that is not one of those configurations shows a message and does not draw a map. The paste stays in this browser. It is not saved, and it is not written into a diagram. **Export SVG** and **Export HTML** save the current map with no link to a CDN. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark. **References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. The paste is still not saved.
+**Config explorer** is the first entry under **Tools** in the sidebar, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form. **Platform** can stay on Auto-detect or be set by hand. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`. NerdGram draws it as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines. Passwords, secrets, keys, and SNMP communities are replaced with a hidden marker, and the panel says **Secret hidden**. A file that is not one of those configurations shows a message and does not draw a map. The paste stays in this browser. It is not saved, and it is not written into a diagram. **Export SVG** and **Export HTML** save the current map with no link to a CDN. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark. **References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. The paste is still not saved.
 
 ## Topology view
 
@@ -1052,7 +1046,7 @@ User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and searc
 
 ### Where the mirror lives
 
-NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits after **Diagram health**. The same link in the editor top bar, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was.
+NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits under **Workspace**, after **Template gallery**. The same link in the editor top bar, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was.
 
 - Bundled mirror: `reference/manifest.json` and `reference/pages/*.md`, checked into the repo and copied read-only into the image.
 - When `NERDGRAM_DATA_DIR` is set, a sync writes to `<data>/.meta/reference`. Reads use that copy when it has a manifest, and the bundled tree otherwise.

@@ -1,6 +1,8 @@
 /**
  * @vitest-environment happy-dom
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -57,18 +59,19 @@ describe("sidebar syntax reference", () => {
     const order = [...(space?.querySelectorAll(".nav-link, .sidebar-block-title") ?? [])].map((item) =>
       item.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(order.slice(0, 11)).toEqual([
+    expect(order.slice(0, 12)).toEqual([
+      "Workspace",
       "Dashboard",
-      "Tools",
-      "Config explorer",
       "Recent",
       "Bookmarks",
       "Template gallery",
-      "Diagram health",
-      "Who's editing",
       "Syntax reference",
       "Settings",
       "Trash",
+      "Tools",
+      "Config explorer",
+      "Diagram health",
+      "Who's editing",
     ]);
     expect(space?.querySelector('a[href="/settings"]')?.textContent).toBe("Settings");
     expect(space?.querySelector('.nav-link[href^="/settings#"]')).toBeNull();
@@ -77,6 +80,22 @@ describe("sidebar syntax reference", () => {
     expect(reference?.textContent).toBe("Syntax reference");
     expect(document.querySelector(".attention-badge")).toBeNull();
     expect(document.querySelector('a[href="/health"]')?.getAttribute("aria-label")).toBe("Diagram health");
+    expect(document.querySelector("#workspace-heading")?.classList.contains("sidebar-section-title")).toBe(true);
+    expect(document.querySelector("#tools-heading")?.classList.contains("sidebar-section-title")).toBe(true);
+    expect(document.querySelector("#workspace-heading")?.textContent).toBe("Workspace");
+    const recent = [...document.querySelectorAll(".sidebar-block-title")].find((item) => item.textContent === "Recent");
+    const bookmarks = [...document.querySelectorAll(".sidebar-block-title")].find((item) => item.textContent === "Bookmarks");
+    expect(recent?.classList.contains("sidebar-section-title")).toBe(false);
+    expect(bookmarks?.classList.contains("sidebar-section-title")).toBe(false);
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    const folders = /\.folders-word\s*\{([^}]+)\}/.exec(css)?.[1] ?? "";
+    const section = /\.sidebar-section-title\s*\{([^}]+)\}/.exec(css)?.[1] ?? "";
+    for (const property of ["font-size: 0.72rem", "font-weight: 600", "letter-spacing: 0.08em", "text-transform: uppercase", "color: var(--accent)"]) {
+      expect(folders).toContain(property);
+      expect(section).toContain(property);
+    }
+    expect(css).not.toMatch(/\.sidebar-block-title\s*\{[^}]*text-transform/);
+    expect(css).not.toMatch(/\.sidebar-block-title\s*\{[^}]*font-weight:\s*650/);
     expect(builtinCommands.find((command) => command.id === "nav.reference")?.title).toBe("Syntax reference");
   });
 
