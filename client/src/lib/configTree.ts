@@ -428,14 +428,25 @@ export function maskLine(line: string): { text: string; masked: boolean } {
     masked = true;
     return `${prefix}${MASK}`;
   });
-  text = text.replace(/\b(priv\s+(?:aes-256|aes256|aes-192|aes192|aes-128|aes128|aes|des)\s+)(\S+)/gi, (_all, prefix: string) => {
-    masked = true;
-    return `${prefix}${MASK}`;
-  });
+  text = text.replace(
+    /\b(priv(?:\s+(?:aes-256|aes256|aes-192|aes192|aes-128|aes128|aes|des)(?:\s+\d+(?:bit)?)?)?\s+)(\S+)/gi,
+    (all, prefix: string, secret: string) => {
+      if (/^localized/i.test(secret)) return all;
+      masked = true;
+      return `${prefix}${MASK}`;
+    },
+  );
   text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
+  text = text.replace(
+    /\b(standby(?:\s+\d+)?\s+authentication(?:\s+md5)?(?:\s+(?:key-string|text))?(?:\s+(?:0|7))?\s+)(\S+)/gi,
+    (_all, prefix: string) => {
+      masked = true;
+      return `${prefix}${MASK}`;
+    },
+  );
   const wpa = maskWpaPsk(text);
   if (wpa.masked) masked = true;
   text = wpa.text;
@@ -452,10 +463,18 @@ export function maskLine(line: string): { text: string; masked: boolean } {
 function isNonSecretLine(line: string): boolean {
   if (/^\s*[!#]/.test(line)) return true;
   const trimmed = line.trim();
-  if (/^(?:description|name|remark|banner)\b/i.test(trimmed)) return true;
+  if (/^(?:name|remark|banner)\b/i.test(trimmed)) return true;
+  if (/^description\b/i.test(trimmed)) {
+    const rest = trimmed.slice("description".length);
+    if (/\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|community|md5)\b/i.test(rest)) {
+      return false;
+    }
+    return true;
+  }
   if (/^crypto\s+key\s+(?:generate|zeroize)\b/i.test(trimmed)) return true;
   if (/^key\s+chain\b/i.test(trimmed)) return true;
-  if (/^key\s+\d+(?:\s+\S+)?\s*$/i.test(trimmed)) return true;
+  if (/^key\s+\d+\s*$/i.test(trimmed)) return true;
+  if (/^key\s+(?!(?:0|4|5|6|7|8a?|9)\b)\d+\s+\S+\s*$/i.test(trimmed)) return true;
   if (/^ip\s+ssh\s+pubkey-chain\b/i.test(trimmed)) return true;
   return false;
 }
@@ -520,7 +539,7 @@ function isAddressToken(value: string): boolean {
 function secretScanStart(line: string): number {
   const named = /^(?:no\s+)?username\s+\S+/i.exec(line);
   if (named) return named.index + named[0].length;
-  const junos = /\buser\s+(?:secret|key|password)\b/i.exec(line);
+  const junos = /(?:^|\s)user\s+(?:secret|key|password)\b/i.exec(line);
   if (junos) return junos.index + junos[0].length;
   return 0;
 }
@@ -597,6 +616,10 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
+      if (/^key$/i.test(word) && /^(?:ascii|hex)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
       if (/^key$/i.test(word) && /^size$/i.test(value)) {
         index = at + value.length;
         const size = /^\s+\S+/.exec(line.slice(index));
@@ -664,7 +687,7 @@ const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-256|aes-192|ae
 
 /** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
 function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
-  if (!/\bospfv3\s+(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
+  if (!/\b(?:authentication|encryption)\s+ipsec\b/i.test(line)) return { text: line, masked: false };
   const algo = new RegExp(OSPFV3_ALGO.source, "gi");
   let masked = false;
   let cursor = 0;
@@ -703,29 +726,32 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
 }
 
 function maskSnmpHost(line: string): { text: string; masked: boolean } {
-  const head = /^(.*?\bsnmp-server\s+host\s+\S+)([\s\S]*)$/i.exec(line);
-  if (!head?.[1]) return { text: line, masked: false };
-  let prefix = "";
-  let rest = head[2] ?? "";
-  const vrf = /^(\s+vrf\s+\S+)/i.exec(rest);
-  if (vrf?.[1]) {
-    prefix += vrf[1];
-    rest = rest.slice(vrf[1].length);
+  const head = /^(.*?\bsnmp-server\s+host\s+)(\S+)/i.exec(line);
+  if (!head?.[1] || !head[2]) return { text: line, masked: false };
+  const restAt = head[0].length;
+  const tokens = [...line.slice(restAt).matchAll(/\S+/g)].map((match) => ({
+    raw: match[0],
+    at: restAt + (match.index ?? 0),
+  }));
+  for (let index = 0; index < tokens.length; index += 1) {
+    const word = tokens[index]?.raw ?? "";
+    if (/^(?:vrf|udp-port)$/i.test(word)) {
+      index += 1;
+      continue;
+    }
+    if (/^version$/i.test(word)) {
+      const version = tokens[index + 1]?.raw ?? "";
+      if (/^3$/i.test(version)) return { text: line, masked: false };
+      index += 1;
+      continue;
+    }
+    if (/^(?:traps|informs)$/i.test(word)) continue;
+    const token = tokens[index];
+    if (!token) break;
+    return {
+      text: `${line.slice(0, token.at)}${MASK}${line.slice(token.at + token.raw.length)}`,
+      masked: true,
+    };
   }
-  const traps = /^(\s+)(?:traps|informs)\b/i.exec(rest);
-  if (traps?.[0]) {
-    prefix += traps[0];
-    rest = rest.slice(traps[0].length);
-  }
-  const version = /^(\s+)version\s+(1|2c)\s+(\S+)/i.exec(rest);
-  if (version?.[3]) {
-    const end = version[0].length;
-    rest = `${rest.slice(0, end - version[3].length)}${MASK}${rest.slice(end)}`;
-    return { text: `${head[1]}${prefix}${rest}`, masked: true };
-  }
-  if (/^\s+version\s+3\b/i.test(rest)) return { text: line, masked: false };
-  const plain = /^\s+(\S+)/.exec(rest);
-  if (!plain?.[1] || /^(?:version|vrf|udp-port)$/i.test(plain[1])) return { text: line, masked: false };
-  rest = `${rest.slice(0, plain[0].length - plain[1].length)}${MASK}${rest.slice(plain[0].length)}`;
-  return { text: `${head[1]}${prefix}${rest}`, masked: true };
+  return { text: line, masked: false };
 }
