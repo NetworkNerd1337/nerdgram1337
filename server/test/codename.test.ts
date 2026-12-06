@@ -29,6 +29,7 @@ describe("code names", () => {
       "2.6.8": "Quadrant",
       "2.6.9": "Quadrant",
       "2.7": "Octant",
+      "2.7.5": "Chronometer",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -65,6 +66,9 @@ describe("code names", () => {
     expect(codenameForVersion("2.6.10", map)).toBe("Quadrant");
     expect(codenameForVersion("2.7.0", map)).toBe("Octant");
     expect(codenameForVersion("2.7.1", map)).toBe("Octant");
+    expect(codenameForVersion("2.7.4", map)).toBe("Octant");
+    expect(codenameForVersion("2.7.5", map)).toBe("Chronometer");
+    expect(codenameForVersion("2.7.6", map)).toBe("Chronometer");
     expect(codenameForVersion("3.0.0", map)).toBeNull();
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");

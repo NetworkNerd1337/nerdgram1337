@@ -230,11 +230,12 @@ describe("cable map parsers", () => {
       results: [{
         label: "F-2",
         type: "smf",
+        color: "aa1409",
         a_terminations: [{ object: { name: "1", device: { name: "FPP1" } } }],
         b_terminations: [{ object: { name: "1", device: { name: "FPP2" } } }],
       }],
     }));
-    expect(smf.runs[0]).toMatchObject({ media: "OS2", connector: "LC" });
+    expect(smf.runs[0]).toMatchObject({ media: "OS2", connector: "LC", color: "#aa1409" });
     const trace = parseNetbox(JSON.stringify({
       trace: [[
         { object_type: "dcim.interface", object: { name: "Eth1", device: { name: "leaf-a.example.net" } } },

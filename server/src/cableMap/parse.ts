@@ -390,7 +390,7 @@ function parseNetboxJson(text: string): ParseOutcome {
         ? textOf((unitRecord as { value: unknown }).value)
         : textOf(unitRecord);
     const length = [textOf(row.length), lengthUnit].filter(Boolean).join(" ");
-    runs.push(cableFromTerminations(runs.length, textOf(row.label) || textOf(row.id), textOf(row.type), textOf(row.status), textOf(row.color), length, a, b, ""));
+    runs.push(cableFromTerminations(runs.length, textOf(row.label) || textOf(row.id), textOf(row.type), textOf(row.status), traceColor(row), length, a, b, ""));
   }
   if (runs.length === 0) return outcome({ errors: ["No cables could be read from that NetBox export."], warnings });
   return outcome({ runs, warnings });

@@ -302,6 +302,35 @@ function groupTranslation(element: Element | null): { x: number; y: number } {
   return { x: Number(match[1]) || 0, y: Number(match[2]) || 0 };
 }
 
+/** A wrapped label's link stub stops at the plate instead of crossing the text. */
+function endLinkAtPlate(
+  nodeGroup: Element | null,
+  plate: { x: number; y: number; width: number; height: number },
+): void {
+  if (!nodeGroup) return;
+  const top = plate.y;
+  const bottom = plate.y + plate.height;
+  const right = plate.x + plate.width;
+  for (const child of [...nodeGroup.children]) {
+    if (child.localName !== "line") continue;
+    const y1 = Number(child.getAttribute("y1"));
+    const y2 = Number(child.getAttribute("y2"));
+    const x1 = Number(child.getAttribute("x1"));
+    const x2 = Number(child.getAttribute("x2"));
+    if (![y1, y2, x1, x2].every(Number.isFinite)) continue;
+    const y = (y1 + y2) / 2;
+    if (y < top - 0.5 || y > bottom + 0.5) continue;
+    if (x2 >= x1) {
+      if (x1 < plate.x && x2 > plate.x) child.setAttribute("x2", String(plate.x));
+      else if (x2 > right && x1 < right) child.setAttribute("x1", String(right));
+    } else if (x2 < plate.x && x1 > plate.x) {
+      child.setAttribute("x1", String(plate.x));
+    } else if (x1 > right && x2 < right) {
+      child.setAttribute("x2", String(right));
+    }
+  }
+}
+
 /** Put the label plate under the node circle and the link, which Markmap draws first. */
 function placeLabelPlate(plate: Element, foreignObject: Element): number {
   const nodeGroup = foreignObject.parentElement;
@@ -367,6 +396,12 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
       plate.setAttribute("width", String((Number.isFinite(boxWidth) ? boxWidth : 180) + 8));
       plate.setAttribute("height", String(blockHeight));
       plate.setAttribute("fill", bg);
+      endLinkAtPlate(node.parentElement, {
+        x: left - 4,
+        y: blockTop,
+        width: (Number.isFinite(boxWidth) ? boxWidth : 180) + 8,
+        height: blockHeight,
+      });
       const bottom = placeLabelPlate(plate, node);
       lowest = Math.max(lowest, bottom);
       el.setAttribute("x", String(left));
