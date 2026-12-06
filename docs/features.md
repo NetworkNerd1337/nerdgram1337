@@ -17,10 +17,10 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Editing](#editing)
   - [Header and rename](#header-and-rename)
   - [Editor lock](#editor-lock)
+  - [Save conflict](#save-conflict)
 - [Who's editing](#whos-editing)
 - [Config explorer](#config-explorer)
 - [Topology view](#topology-view)
-  - [Save conflict](#save-conflict)
 - [Layered views](#layered-views)
   - [Turning layers on](#turning-layers-on)
   - [Layer picker](#layer-picker)
@@ -707,7 +707,24 @@ History, Compare, trash, Diagram health's last checked line, GitHub sync's last 
 
 ### Diagram health page
 
-**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer. The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window. Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**. Filters narrow the list by severity, by folder, and by name. Findings are grouped by diagram. A line link opens the editor on that line. Groups collapse, and **Expand all** and **Collapse all** use the same control as the folder tree. **Repair links** is there when a diagram link is broken. Files that could not be read are listed in plain words. Muted diagrams are named without repeating the warning text. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**. **Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer.
+
+The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
+
+Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**.
+
+A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). Filters narrow the list by severity, by folder, and by name.
+
+Findings are grouped by diagram.
+
+- A line link opens the editor on that line.
+- Groups collapse. **Expand all** and **Collapse all** use the same control as the folder tree.
+- A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**.
+- **Repair links** is there when a diagram link is broken.
+- Files that could not be read are listed in plain words.
+- Muted diagrams are named without repeating the warning text.
+
+**Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
 
 ### Check cache
 
