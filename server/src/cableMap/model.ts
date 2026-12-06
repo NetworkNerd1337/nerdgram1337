@@ -20,6 +20,8 @@ export type CableEnd = {
   ru: string;
   panel: string;
   port: string;
+  /** front, rear, or interface when the source names a face. */
+  side: string;
   outlet: string;
 };
 
@@ -78,6 +80,7 @@ export const SCHEDULE_COLUMNS: { id: string; label: string }[] = [
   { id: "source.ru", label: "Source RU" },
   { id: "source.panel", label: "Source panel" },
   { id: "source.port", label: "Source port" },
+  { id: "source.side", label: "Source side" },
   { id: "destination.building", label: "Destination building" },
   { id: "destination.floor", label: "Destination floor" },
   { id: "destination.room", label: "Destination room" },
@@ -85,6 +88,7 @@ export const SCHEDULE_COLUMNS: { id: string; label: string }[] = [
   { id: "destination.ru", label: "Destination RU" },
   { id: "destination.panel", label: "Destination panel" },
   { id: "destination.port", label: "Destination port" },
+  { id: "destination.side", label: "Destination side" },
   { id: "destination.outlet", label: "Outlet" },
   { id: "media", label: "Media" },
   { id: "connector", label: "Connector" },
@@ -101,7 +105,7 @@ export const SCHEDULE_COLUMNS: { id: string; label: string }[] = [
   { id: "strand", label: "Strand" },
 ];
 
-const END_KEYS: (keyof CableEnd)[] = ["building", "floor", "room", "rack", "ru", "panel", "port", "outlet"];
+const END_KEYS: (keyof CableEnd)[] = ["building", "floor", "room", "rack", "ru", "panel", "port", "side", "outlet"];
 const RUN_KEYS = [
   "label",
   "media",
@@ -124,7 +128,7 @@ export function isCableMapPath(value: string): boolean {
 }
 
 export function blankEnd(): CableEnd {
-  return { building: "", floor: "", room: "", rack: "", ru: "", panel: "", port: "", outlet: "" };
+  return { building: "", floor: "", room: "", rack: "", ru: "", panel: "", port: "", side: "", outlet: "" };
 }
 
 export function runId(index: number): string {

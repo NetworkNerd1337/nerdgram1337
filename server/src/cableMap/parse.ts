@@ -1,5 +1,5 @@
 import { detectNeighborKind, parseNeighborSource } from "../neighbors/index.js";
-import { parseCsv } from "./csv.js";
+import { parseCsv, parseTable } from "./csv.js";
 import {
   DEFAULT_LABEL_PATTERN,
   blankRun,
@@ -162,23 +162,32 @@ export function parseNeighborDraft(neighborText: string, descriptionText: string
   return outcome({ runs, warnings, errors });
 }
 
-type Termination = { panel: string; port: string; room: string };
+type Termination = { panel: string; port: string; room: string; side: string };
 
 function readTermination(value: unknown): Termination {
   if (typeof value === "string") {
     const parts = value.split(":");
-    if (parts.length >= 2) return { panel: parts[0]?.trim() ?? "", port: parts.slice(1).join(":").trim(), room: "" };
-    return { panel: value.trim(), port: "", room: "" };
+    if (parts.length >= 2) return { panel: parts[0]?.trim() ?? "", port: parts.slice(1).join(":").trim(), room: "", side: "" };
+    return { panel: value.trim(), port: "", room: "", side: "" };
   }
-  if (!value || typeof value !== "object") return { panel: "", port: "", room: "" };
+  if (!value || typeof value !== "object") return { panel: "", port: "", room: "", side: "" };
   const record = value as Record<string, unknown>;
   const object = record.object && typeof record.object === "object" ? (record.object as Record<string, unknown>) : record;
   const device = object.device && typeof object.device === "object" ? (object.device as Record<string, unknown>) : null;
   const panel = textOf(device?.name) || textOf(device?.display) || textOf(object.device) || textOf(object.name);
   const port = textOf(object.name) && device ? textOf(object.name) : textOf(object.port) || textOf(record.name);
   const room = textOf(object.location) || textOf(device && (device as { location?: unknown }).location);
-  if (device) return { panel: textOf(device.name) || textOf(device.display), port: textOf(object.name), room };
-  return { panel, port, room };
+  const side = portSide(record.object_type);
+  if (device) return { panel: textOf(device.name) || textOf(device.display), port: textOf(object.name), room, side };
+  return { panel, port, room, side };
+}
+
+function portSide(value: unknown): string {
+  const kind = textOf(value).toLowerCase();
+  if (kind.includes("front")) return "front";
+  if (kind.includes("rear")) return "rear";
+  if (kind.includes("interface")) return "interface";
+  return "";
 }
 
 function textOf(value: unknown): string {
@@ -218,9 +227,11 @@ function cableFromTerminations(index: number, label: string, type: string, statu
   run.source.panel = a.panel;
   run.source.port = a.port;
   run.source.room = a.room;
+  run.source.side = a.side;
   run.destination.panel = b.panel;
   run.destination.port = b.port;
   run.destination.room = b.room;
+  run.destination.side = b.side;
   run.media = mediaOf(type);
   run.connector = /om|os|fiber|lc|sc|mpo/i.test(type) ? "LC" : "RJ45";
   run.status = statusOf(status);
@@ -337,6 +348,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   "source.ru": ["source ru", "a ru", "from ru", "ru"],
   "source.panel": ["source panel", "source device", "a panel", "from panel", "panel", "source"],
   "source.port": ["source port", "a port", "from port", "port"],
+  "source.side": ["source side", "a side", "source face"],
   "destination.building": ["destination building", "b building", "to building", "dest building"],
   "destination.floor": ["destination floor", "b floor", "to floor", "dest floor"],
   "destination.room": ["destination room", "b room", "to room", "dest room"],
@@ -344,6 +356,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   "destination.ru": ["destination ru", "b ru", "to ru", "dest ru"],
   "destination.panel": ["destination panel", "destination device", "b panel", "to panel", "dest panel", "destination"],
   "destination.port": ["destination port", "b port", "to port", "dest port"],
+  "destination.side": ["destination side", "b side", "destination face"],
   "destination.outlet": ["outlet", "jack", "faceplate", "destination outlet"],
   media: ["media", "cable type", "type"],
   connector: ["connector"],
@@ -373,10 +386,14 @@ export function suggestColumnMap(headers: readonly string[]): Record<string, str
   return map;
 }
 
+const TRUNK_MARK = "# trunks";
+
 export function parseScheduleCsv(text: string, columnMap?: Record<string, string>): ParseOutcome {
   const trimmed = text.trim();
   if (!trimmed) return outcome({ errors: ["Paste a cable schedule, or upload a CSV."] });
-  const rows = parseCsv(trimmed);
+  const table = parseTable(trimmed);
+  const trunkAt = table.findIndex((row) => (row[0] ?? "").trim() === TRUNK_MARK);
+  const rows = trunkAt >= 0 ? table.slice(0, trunkAt) : table;
   if (rows.length === 0) return outcome({ errors: ["That schedule is empty."] });
   const headers = rows[0] ?? [];
   const map = columnMap && Object.keys(columnMap).length > 0 ? columnMap : suggestColumnMap(headers);
@@ -395,16 +412,46 @@ export function parseScheduleCsv(text: string, columnMap?: Record<string, string
     for (const [position, field] of Object.entries(map)) {
       if (!fields.has(field)) continue;
       const value = row[Number(position)] ?? "";
-      run = withField(run, field, value.trim());
+      run = withField(run, field, value);
     }
-    if (!run.label && !fieldValue(run, "source.panel") && !fieldValue(run, "destination.panel") && !fieldValue(run, "destination.outlet")) {
+    if (!run.label.trim() && !fieldValue(run, "source.panel").trim() && !fieldValue(run, "destination.panel").trim() && !fieldValue(run, "destination.outlet").trim()) {
       warnings.push(`Row ${index + 1} has no label and no ends. It was skipped.`);
       continue;
     }
     runs.push(run);
   }
   if (runs.length === 0) return outcome({ errors: ["No cable rows could be read from that schedule."], warnings });
-  return outcome({ runs, warnings });
+  const trunks = trunkAt >= 0 ? readTrunkRows(table.slice(trunkAt + 1)) : [];
+  return outcome({ runs, warnings, trunks });
+}
+
+function readTrunkRows(rows: string[][]): FiberTrunk[] {
+  const trunks: FiberTrunk[] = [];
+  for (const row of rows) {
+    const id = row[0] ?? "";
+    if (!id.trim()) continue;
+    const strands = Number(row[4]);
+    trunks.push({
+      id: id.trim(),
+      label: (row[1] ?? "").trim() || id.trim(),
+      media: row[2] ?? "",
+      connector: row[3] ?? "",
+      strands: Number.isFinite(strands) ? Math.max(1, Math.min(288, Math.floor(strands))) : 1,
+      sourcePanel: row[5] ?? "",
+      destinationPanel: row[6] ?? "",
+    });
+  }
+  return trunks;
+}
+
+export function documentCsvRows(doc: CableMapDocument): string[][] {
+  const rows = scheduleRows(doc);
+  if (doc.trunks.length === 0) return rows;
+  rows.push(["# trunks", "Label", "Media", "Connector", "Strands", "Source panel", "Destination panel"]);
+  for (const trunk of doc.trunks) {
+    rows.push([trunk.id, trunk.label, trunk.media, trunk.connector, String(trunk.strands), trunk.sourcePanel, trunk.destinationPanel]);
+  }
+  return rows;
 }
 
 export function scheduleRows(doc: CableMapDocument): string[][] {

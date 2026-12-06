@@ -1,6 +1,7 @@
 import { toCsv } from "../../../server/src/cableMap/csv.ts";
-import { labelRows, scheduleRows } from "../../../server/src/cableMap/parse.ts";
+import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.ts";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { escapeXml, sanitizeSvg } from "../../../server/src/cableMap/svg.ts";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -16,7 +17,7 @@ export function downloadText(filename: string, text: string, type: string): void
 }
 
 export function downloadScheduleCsv(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}.csv`, toCsv(scheduleRows(doc)), "text/csv");
+  downloadText(`${safeName(doc.name)}.csv`, toCsv(documentCsvRows(doc)), "text/csv");
 }
 
 export function downloadLabelCsv(doc: CableMapDocument): void {
@@ -27,37 +28,31 @@ export function downloadCableJson(doc: CableMapDocument): void {
   downloadText(`${safeName(doc.name)}.cablemap.json`, `${JSON.stringify(doc, null, 2)}\n`, "application/json");
 }
 
+export function schedulePdfHtml(doc: CableMapDocument): string {
+  const rows = documentCsvRows(doc).filter((row) => (row[0] ?? "") !== "# trunks");
+  const header = rows[0] ?? [];
+  const keep = ["Cable ID", "Source room", "Source panel", "Source port", "Destination room", "Destination panel", "Destination port", "Outlet", "Media", "Length", "Status", "Notes"];
+  const indexes = keep.map((label) => header.indexOf(label)).filter((index) => index >= 0);
+  const head = indexes.map((index) => `<th>${escapeXml(header[index] ?? "")}</th>`).join("");
+  const body = rows.slice(1).map((row) => `<tr>${indexes.map((index) => `<td>${escapeXml(row[index] ?? "")}</td>`).join("")}</tr>`).join("");
+  const ink = cssColor("--ink", "#1c2420");
+  const bg = cssColor("--bg", "#f3f6f4");
+  return `<div style="font-family:sans-serif;color:${ink};background:${bg};padding:16px"><h1>${escapeXml(doc.name || "Cable map")}</h1><table><thead><tr>${head}</tr></thead><tbody>${body || "<tr><td>No cable runs yet.</td></tr>"}</tbody></table></div>`;
+}
+
 export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter" });
-  const ink = cssColor("--ink", "#1c2420");
-  const bg = cssColor("--bg", "#f3f6f4");
-  pdf.setFillColor(bg);
-  pdf.rect(0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight(), "F");
-  pdf.setTextColor(ink);
-  pdf.setFontSize(16);
-  pdf.text(doc.name || "Cable map", 40, 48);
-  pdf.setFontSize(9);
-  let y = 72;
-  const rows = scheduleRows(doc);
-  const header = rows[0] ?? [];
-  const keep = ["Cable ID", "Source panel", "Source port", "Destination panel", "Destination port", "Outlet", "Media", "Length", "Status"];
-  const indexes = keep.map((label) => header.indexOf(label)).filter((index) => index >= 0);
-  for (const row of rows.slice(1)) {
-    const line = indexes.map((index) => row[index] ?? "").filter(Boolean).join("   ");
-    if (!line) continue;
-    if (y > 740) {
-      pdf.addPage();
-      pdf.setFillColor(bg);
-      pdf.rect(0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight(), "F");
-      pdf.setTextColor(ink);
-      y = 48;
-    }
-    pdf.text(line.slice(0, 140), 40, y);
-    y += 14;
+  const host = document.createElement("div");
+  host.innerHTML = schedulePdfHtml(doc);
+  host.style.width = "540px";
+  document.body.appendChild(host);
+  try {
+    await pdf.html(host, { x: 28, y: 28, width: 540, windowWidth: 540, autoPaging: "text" });
+    pdf.save(`${safeName(doc.name)}-schedule.pdf`);
+  } finally {
+    host.remove();
   }
-  if (rows.length < 2) pdf.text("No cable runs yet.", 40, y);
-  pdf.save(`${safeName(doc.name)}-schedule.pdf`);
 }
 
 export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: string; panel: string; ports: { port: string; status: string; label: string }[] }[]): string {
@@ -89,8 +84,12 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
 }
 
 export async function svgToPng(svg: string): Promise<Blob> {
+  const clean = sanitizeSvg(svg);
+  if (/<foreignObject\b/i.test(clean) || /\son[a-z]+\s*=/i.test(clean)) {
+    throw new Error("Could not draw that view.");
+  }
   const image = new Image();
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const url = URL.createObjectURL(new Blob([clean], { type: "image/svg+xml" }));
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve();
@@ -122,6 +121,3 @@ function cssColor(name: string, fallback: string): string {
   return value || fallback;
 }
 
-function escapeXml(value: string): string {
-  return value.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char] ?? char);
-}

@@ -1,6 +1,18 @@
 /** Spreadsheet CSV. Quoted commas, quotes, and newlines round-trip. */
 
 export function parseCsv(text: string): string[][] {
+  return parseDelimited(text, ",");
+}
+
+/** A spreadsheet paste uses tabs when they outnumber commas. */
+export function parseTable(text: string): string[][] {
+  const sample = text.slice(0, 4000);
+  const tabs = sample.split("\t").length - 1;
+  const commas = sample.split(",").length - 1;
+  return parseDelimited(text, tabs > commas ? "\t" : ",");
+}
+
+function parseDelimited(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -21,7 +33,7 @@ export function parseCsv(text: string): string[][] {
       quoted = true;
       continue;
     }
-    if (ch === ",") {
+    if (ch === delimiter) {
       row.push(cell);
       cell = "";
       continue;
@@ -43,10 +55,17 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
+/** A cell that a spreadsheet would treat as a formula is stored as text. */
+export function neutralizeFormula(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) return `'${value}`;
+  return value;
+}
+
 export function toCsv(rows: readonly (readonly string[])[]): string {
   const escape = (value: string) => {
-    if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-    return value;
+    const safe = neutralizeFormula(value);
+    if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+    return safe;
   };
   return `${rows.map((row) => row.map((cell) => escape(cell)).join(",")).join("\n")}\n`;
 }

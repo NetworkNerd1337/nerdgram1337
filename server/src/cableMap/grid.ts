@@ -288,8 +288,8 @@ export function templateSingleIdf(): CableMapDocument {
   const runs: CableRun[] = [];
   for (let port = 1; port <= 12; port += 1) {
     const run = blankRun(runId(runs.length));
-    run.source = { building: "B1", floor: "2", room: "IDF1", rack: "R01", ru: "20", panel: "PP1", port: String(port), outlet: "" };
-    run.destination = { building: "B1", floor: "2", room: "Office", rack: "", ru: "", panel: "", port: "", outlet: `W1-${port}` };
+    run.source = { building: "B1", floor: "2", room: "IDF1", rack: "R01", ru: "20", panel: "PP1", port: String(port), side: "", outlet: "" };
+    run.destination = { building: "B1", floor: "2", room: "Office", rack: "", ru: "", panel: "", port: "", side: "", outlet: `W1-${port}` };
     run.media = "Cat6";
     run.connector = "RJ45";
     run.pairs = "4";
@@ -324,8 +324,8 @@ export function templateMdfTwoIdfs(): CableMapDocument {
   });
   const horizontal = blankRun(nextRunId(doc));
   horizontal.label = "B1-2-IDF1-R01-PP1-1";
-  horizontal.source = { building: "B1", floor: "2", room: "IDF1", rack: "R01", ru: "24", panel: "PP1", port: "1", outlet: "" };
-  horizontal.destination = { building: "B1", floor: "2", room: "Office", rack: "", ru: "", panel: "", port: "", outlet: "W2-1" };
+  horizontal.source = { building: "B1", floor: "2", room: "IDF1", rack: "R01", ru: "24", panel: "PP1", port: "1", side: "", outlet: "" };
+  horizontal.destination = { building: "B1", floor: "2", room: "Office", rack: "", ru: "", panel: "", port: "", side: "", outlet: "W2-1" };
   horizontal.media = "Cat6A";
   horizontal.connector = "RJ45";
   horizontal.pairs = "4";

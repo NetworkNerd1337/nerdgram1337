@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { templateMdfTwoIdfs, templateSingleIdf } from "../../../server/src/cableMap/grid.ts";
-import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 
 export function CableStart({
@@ -25,7 +25,7 @@ export function CableStart({
       <p className="reference-meta">A cable map is its own file. It is not a Mermaid diagram, and it does not change your .mmd files.</p>
       <div className="cable-choices">
         <Link className="btn btn-primary" to="/tools/cables/from-data">Generate from data</Link>
-        <button type="button" className="btn" onClick={() => onDraft(templateSingleIdf())}>Start a cable schedule</button>
+        <button type="button" className="btn" onClick={() => onDraft(emptyCableMap("Cable map"))}>Start a cable schedule</button>
       </div>
       <h2>Starter templates</h2>
       <div className="cable-choices">

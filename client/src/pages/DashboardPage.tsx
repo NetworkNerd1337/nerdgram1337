@@ -1603,7 +1603,7 @@ function TrashList({
           <div>
             <strong>{item.name}</strong>
             <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
-              {item.type === "folder" ? "Folder" : "Diagram"} · {item.originalPath} ·{" "}
+              {item.type === "folder" ? "Folder" : item.kind === "cablemap" ? "Cable map" : "Diagram"} · {item.originalPath} ·{" "}
               {formatDateTime(item.deletedAt)}
             </div>
           </div>

@@ -48,8 +48,23 @@ export function useWorkspace() {
   }, [applyTree]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let dead = false;
+    // The library list is loaded once. State updates after the requests finish.
+    // eslint-disable-next-line react/set-state-in-effect -- fetch the library, then store it
+    void applyTree()
+      .then(() => {
+        if (!dead) setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!dead) setError(err instanceof Error ? err.message : "Failed to load workspace");
+      })
+      .finally(() => {
+        if (!dead) setLoading(false);
+      });
+    return () => {
+      dead = true;
+    };
+  }, [applyTree]);
 
   const toggleFavorite = useCallback(async (path: string) => {
     const result = await api.toggleFavorite(path);

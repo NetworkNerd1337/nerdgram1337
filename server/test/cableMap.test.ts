@@ -4,17 +4,18 @@ import { fileURLToPath } from "node:url";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { toCsv } from "../src/cableMap/csv.js";
+import { neutralizeFormula, toCsv } from "../src/cableMap/csv.js";
 import { addFiberTrunk, seriesFill, templateSingleIdf, validateMap } from "../src/cableMap/grid.js";
-import { emptyCableMap, isCableMapPath } from "../src/cableMap/model.js";
+import { blankRun, emptyCableMap, isCableMapPath, runId } from "../src/cableMap/model.js";
 import {
+  documentCsvRows,
   parseCableLabels,
   parseNeighborDraft,
   parseNetbox,
   parseScheduleCsv,
-  scheduleRows,
 } from "../src/cableMap/parse.js";
-import { connectionMermaid, hierarchyMarkdown, traceCable } from "../src/cableMap/views.js";
+import { sanitizeSvg } from "../src/cableMap/svg.js";
+import { connectionMermaid, hierarchyMarkdown, hierarchySvg, traceCable } from "../src/cableMap/views.js";
 import { isDataFileName } from "../src/dataFiles.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -75,7 +76,11 @@ describe("cable map parsers", () => {
       destination: { panel: "PP1", port: "14" },
       length: "25 m",
     });
+    expect(parsed.runs[0]?.source.side).toBe("interface");
+    expect(parsed.runs[0]?.destination.side).toBe("front");
     expect(parsed.runs[1]).toMatchObject({ label: "F-001", media: "OM4", connector: "LC", status: "planned" });
+    expect(parsed.runs[1]?.source.side).toBe("rear");
+    expect(parsed.runs[1]?.destination.side).toBe("rear");
     const csv = "label,termination_a,termination_b,type,status\nC-9,leaf-a.example.net:Ethernet2,PP1:9,cat6a,connected\n";
     expect(parseNetbox(csv).runs[0]?.destination.port).toBe("9");
     expect(parseNetbox("{").errors[0]).toMatch(/not valid JSON/);
@@ -94,10 +99,18 @@ describe("cable map parsers", () => {
     });
     const doc = emptyCableMap("Round trip");
     doc.runs = parsed.runs;
-    const again = parseScheduleCsv(toCsv(scheduleRows(doc)));
-    expect(again.runs.map((run) => run.label)).toEqual(parsed.runs.map((run) => run.label));
-    expect(again.runs[0]?.notes).toBe("Home run, blue");
+    doc.runs[0] = { ...doc.runs[0]!, label: "  spaced label  ", notes: "keep  spaces" };
+    doc.trunks = [{ id: "trunk-1", label: "MDF-IDF1", media: "OM4", connector: "LC", strands: 6, sourcePanel: "FPP1", destinationPanel: "FPP2" }];
+    const again = parseScheduleCsv(toCsv(documentCsvRows(doc)));
+    expect(again.runs.map((run) => run.label)).toEqual(doc.runs.map((run) => run.label));
+    expect(again.runs[0]?.notes).toBe("keep  spaces");
+    expect(again.runs[0]?.label).toBe("  spaced label  ");
     expect(again.runs[0]?.destination.outlet).toBe("W1-1");
+    expect(again.trunks).toEqual(doc.trunks);
+    const tabs = ["Cable ID", "Source room", "Notes"].join("\t") + "\n" + ["C-1", "IDF1", "from a sheet"].join("\t") + "\n";
+    expect(parseScheduleCsv(tabs).runs[0]).toMatchObject({ label: "C-1", source: { room: "IDF1" }, notes: "from a sheet" });
+    expect(toCsv([["=1+1"], ["+cmd"], ["-1"], ["@sum"]])).toContain("'=1+1");
+    expect(neutralizeFormula("-1").startsWith("'")).toBe(true);
     expect(parseScheduleCsv("").errors[0]).toMatch(/Paste a cable schedule/);
     expect(parseScheduleCsv("nothing,useful\n").errors[0]).toMatch(/Choose which columns/);
   });
@@ -124,6 +137,34 @@ describe("cable map parsers", () => {
     expect(hierarchyMarkdown(doc)).toContain("## B1");
     expect(traceCable(doc, doc.runs[0]!.label).steps.length).toBeGreaterThan(0);
     expect(traceCable(doc, "").warning).toMatch(/Choose a cable/);
+    const attack = '<img src=x onerror="alert(1)">';
+    const hostile = emptyCableMap("Plant");
+    const run = blankRun(runId(0));
+    run.source = { ...run.source, building: "B1", room: attack, rack: "R01", panel: "PP1", port: "1" };
+    run.label = attack;
+    hostile.runs = [run];
+    const markdown = hierarchyMarkdown(hostile);
+    expect(markdown).not.toContain("<");
+    expect(markdown).toContain("&lt;img");
+    const svg = sanitizeSvg(`${hierarchySvg(hostile)}<foreignObject><img src=x onerror="alert(1)"></foreignObject>`);
+    expect(svg).not.toMatch(/<foreignObject/i);
+    expect(svg).not.toMatch(/<img/i);
+    expect(svg).not.toMatch(/<[^>]*\sonerror\s*=/i);
+    const idf1 = blankRun("a");
+    idf1.source = { ...idf1.source, room: "IDF1", panel: "PP1", port: "1" };
+    idf1.destination = { ...idf1.destination, room: "Office", panel: "PP9", port: "1" };
+    idf1.label = "A";
+    const idf2 = blankRun("b");
+    idf2.source = { ...idf2.source, room: "IDF2", panel: "PP1", port: "1" };
+    idf2.destination = { ...idf2.destination, room: "Office", panel: "PP8", port: "1" };
+    idf2.label = "B";
+    const onward = blankRun("c");
+    onward.source = { ...onward.source, room: "Office", panel: "PP9", port: "1" };
+    onward.destination = { ...onward.destination, room: "Closet", panel: "PP1", port: "2" };
+    onward.label = "C";
+    const traced = traceCable({ ...emptyCableMap("Trace"), runs: [idf2, idf1, onward] }, "A");
+    expect(traced.steps.map((step) => step.runId)).toEqual(["a", "a", "a", "c", "c", "c"]);
+    expect(traced.steps.some((step) => step.runId === "b")).toBe(false);
   });
 });
 
@@ -203,5 +244,21 @@ describe("cable map files stay apart from diagrams", () => {
     expect(exported.body.path.endsWith(".mmd")).toBe(true);
     const original = await request(api).get("/api/file").query({ path: "Welcome.mmd" }).set("Host", HOST);
     expect(original.body.content).toBe(diagram);
+
+    const taken = await request(api).put("/api/cablemaps/file").set(json).send({ path: saved.body.path, document: doc });
+    expect(taken.status).toBe(409);
+    expect(taken.body.code).toBe("exists");
+    expect(taken.body.suggestedPath).toMatch(/2\.cablemap\.json$/);
+    const before = await request(api).get("/api/cablemaps/file").query({ path: saved.body.path }).set("Host", HOST);
+    const overwritten = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: saved.body.path,
+      document: { ...before.body.document, name: "Replaced" },
+      force: true,
+    });
+    expect(overwritten.status).toBe(200);
+    const trash = await request(api).get("/api/trash").set("Host", HOST);
+    expect(trash.body.items.some((item: { kind?: string; originalPath: string }) => item.kind === "cablemap" && item.originalPath === saved.body.path)).toBe(true);
+    const replaced = await request(api).get("/api/cablemaps/file").query({ path: saved.body.path }).set("Host", HOST);
+    expect(replaced.body.document.name).toBe("Replaced");
   });
 });

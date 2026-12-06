@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { addFavorites } from "../favorites.js";
 import * as store from "../fsStore.js";
 import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
 import { hashContent, httpFail } from "../storage.js";
@@ -112,7 +113,15 @@ export async function writeCableMap(
       throw httpFail(409, "This cable map changed on disk.", "conflict", { currentHash: current });
     }
     if (!options.force && !options.expectedHash) {
-      throw httpFail(409, "A cable map already exists at that path. Choose a different name.", "exists", { path: toRelativePath(abs) });
+      throw httpFail(409, "A cable map already exists at that path. Choose a different name.", "exists", {
+        path: toRelativePath(abs),
+        suggestedPath: await nextFreeCablePath(normalized),
+      });
+    }
+    if (options.force) {
+      const trashed = await moveToTrash(normalized);
+      if (trashed.favorites.length > 0) await addFavorites(trashed.favorites);
+      exists = false;
     }
   }
   await fs.mkdir(path.dirname(abs), { recursive: true });
@@ -150,6 +159,17 @@ function requireCableMap(relativePath: string): string {
   const withExt = isCableMapPath(normalized) ? normalized : `${normalized}${".cablemap.json"}`;
   if (!isCableMapPath(withExt)) throw httpFail(400, "Cable maps use the .cablemap.json extension.", "invalid");
   return withExt;
+}
+
+export async function nextFreeCablePath(desired: string): Promise<string> {
+  const base = requireCableMap(desired);
+  if (!(await exists(base))) return base;
+  const stem = base.replace(/\.cablemap\.json$/i, "");
+  for (let suffix = 2; suffix < 200; suffix += 1) {
+    const candidate = `${stem} ${suffix}.cablemap.json`;
+    if (!(await exists(candidate))) return candidate;
+  }
+  throw httpFail(409, "Could not find a free cable map name.", "collision");
 }
 
 async function exists(relativePath: string): Promise<boolean> {

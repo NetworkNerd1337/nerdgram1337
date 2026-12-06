@@ -776,7 +776,7 @@ Passwords, secrets, keys, and SNMP communities are masked before they are drawn.
 
 **Cable map** is the first entry under **Tools**, and **Cable map** is in the command palette. It is a schedule for a cable plant, not a Mermaid diagram. A map is a `.cablemap.json` file in the library. Opening, saving, searching, bookmarking, and trash use that file. A `.mmd` file is never rewritten, moved, or deleted by this tool. The same library folder is what [Mode A and Mode B](team-use.md) share, so a saved map is there for every instance on that folder. GitHub sync does not upload `.cablemap.json` files, so they stay out of the diagram repository.
 
-The start screen offers **Generate from data**, **Start a cable schedule**, two templates (a single IDF, and an MDF with two IDFs), and the maps already in the library. Search on that page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
+The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), two templates (a single IDF, and an MDF with two IDFs), and the maps already in the library. Search on that page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
 
 **Generate from data** uses the same step shape as diagram From data: source, paste, then review. It does not change the diagram source list. The cabling sources are:
 

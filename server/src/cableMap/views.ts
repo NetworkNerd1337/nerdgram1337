@@ -1,4 +1,5 @@
-import { endpointText, fieldValue, type CableMapDocument, type CableRun } from "./model.js";
+import { endpointText, fieldValue, type CableEnd, type CableMapDocument, type CableRun } from "./model.js";
+import { escapeXml } from "./svg.js";
 
 export type TraceStep = {
   role: string;
@@ -78,14 +79,25 @@ export function connectionMermaid(doc: CableMapDocument, theme: "light" | "dark"
   return `${lines.join("\n")}\n`;
 }
 
+/** User text in Markmap must be plain. Raw `<` would be drawn as HTML. */
+export function escapeHierarchyText(value: string): string {
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function hierarchyMarkdown(doc: CableMapDocument): string {
-  const lines = [`# ${safe(doc.name) || "Cable plant"}`];
+  const lines = [`# ${escapeHierarchyText(doc.name) || "Cable plant"}`];
   const tree = new Map<string, Map<string, Map<string, Map<string, CableRun[]>>>>();
   for (const run of doc.runs) {
-    const building = run.source.building || run.destination.building || "Site";
-    const room = run.source.room || run.destination.room || "Room";
-    const rack = run.source.rack || run.destination.rack || "Rack";
-    const panel = run.source.panel || run.destination.panel || run.destination.outlet || "Panel";
+    const building = escapeHierarchyText(run.source.building || run.destination.building || "Site");
+    const room = escapeHierarchyText(run.source.room || run.destination.room || "Room");
+    const rack = escapeHierarchyText(run.source.rack || run.destination.rack || "Rack");
+    const panel = escapeHierarchyText(run.source.panel || run.destination.panel || run.destination.outlet || "Panel");
     const rooms = tree.get(building) ?? new Map();
     const racks = rooms.get(room) ?? new Map();
     const panels = racks.get(rack) ?? new Map();
@@ -109,8 +121,8 @@ export function hierarchyMarkdown(doc: CableMapDocument): string {
         for (const [panel, runs] of panels) {
           lines.push(`##### ${panel}`);
           for (const run of runs) {
-            const port = run.source.port || run.destination.port || run.destination.outlet || "port";
-            lines.push(`###### ${port} — ${run.label || run.id}`);
+            const port = escapeHierarchyText(run.source.port || run.destination.port || run.destination.outlet || "port");
+            lines.push(`###### ${port} — ${escapeHierarchyText(run.label || run.id)}`);
           }
         }
       }
@@ -124,6 +136,15 @@ function place(run: CableRun, side: "source" | "destination"): string {
   return endpointText(end) || (side === "source" ? "Source" : "Destination");
 }
 
+function endKey(end: CableEnd): string {
+  return [end.building, end.floor, end.room, end.rack, end.panel, end.port].map((part) => part.trim().toLowerCase()).join("|");
+}
+
+function samePlace(left: CableEnd, right: CableEnd): boolean {
+  if (!left.panel.trim() || !left.port.trim()) return false;
+  return endKey(left) === endKey(right);
+}
+
 export function traceCable(doc: CableMapDocument, query: string): { steps: TraceStep[]; warning: string } {
   const needle = query.trim().toLowerCase();
   if (!needle) return { steps: [], warning: "Choose a cable or a port to trace." };
@@ -133,40 +154,93 @@ export function traceCable(doc: CableMapDocument, query: string): { steps: Trace
     return blob.includes(needle);
   });
   if (!start) return { steps: [], warning: `No cable matches “${query.trim().slice(0, 80)}”.` };
-  const steps: TraceStep[] = [];
-  const used = new Set<string>();
-  let current: CableRun | undefined = start;
-  let guard = 0;
-  while (current && guard < 12) {
-    guard += 1;
-    used.add(current.id);
-    const trunk = current.trunkId ? doc.trunks.find((item) => item.id === current?.trunkId) : undefined;
-    steps.push({
-      role: "Source",
-      place: place(current, "source"),
-      detail: current.source.port ? `Port ${current.source.port}` : "Start",
-      runId: current.id,
-    });
-    steps.push({
-      role: trunk ? "Trunk" : "Cable",
-      place: current.label || current.id,
-      detail: [current.media, current.length, trunk ? `${trunk.label} strand ${current.strand}` : ""].filter(Boolean).join(" · "),
-      runId: current.id,
-    });
-    steps.push({
-      role: "Destination",
-      place: place(current, "destination"),
-      detail: current.destination.outlet ? `Outlet ${current.destination.outlet}` : current.destination.port ? `Port ${current.destination.port}` : "End",
-      runId: current.id,
-    });
-    const destPanel = current.destination.panel.trim().toLowerCase();
-    const destPort = current.destination.port.trim().toLowerCase();
-    current = doc.runs.find((run) => {
-      if (used.has(run.id)) return false;
-      return run.source.panel.trim().toLowerCase() === destPanel && destPanel !== "" && run.source.port.trim().toLowerCase() === destPort && destPort !== "";
-    });
+  const before: CableRun[] = [];
+  const after: CableRun[] = [];
+  const used = new Set<string>([start.id]);
+  let backward: CableRun | undefined = start;
+  for (let guard = 0; guard < 12; guard += 1) {
+    const previous = doc.runs.find((run) => !used.has(run.id) && samePlace(run.destination, backward!.source));
+    if (!previous) break;
+    used.add(previous.id);
+    before.unshift(previous);
+    backward = previous;
   }
+  let forward: CableRun | undefined = start;
+  for (let guard = 0; guard < 12; guard += 1) {
+    const next = doc.runs.find((run) => !used.has(run.id) && samePlace(forward!.destination, run.source));
+    if (!next) break;
+    used.add(next.id);
+    after.push(next);
+    forward = next;
+  }
+  const steps = [...before, start, ...after].flatMap((run) => stepsFor(doc, run));
   return { steps, warning: "" };
+}
+
+function stepsFor(doc: CableMapDocument, run: CableRun): TraceStep[] {
+  const trunk = run.trunkId ? doc.trunks.find((item) => item.id === run.trunkId) : undefined;
+  return [
+    {
+      role: "Source",
+      place: place(run, "source"),
+      detail: run.source.port ? `Port ${run.source.port}` : "Start",
+      runId: run.id,
+    },
+    {
+      role: trunk ? "Trunk" : "Cable",
+      place: run.label || run.id,
+      detail: [run.media, run.length, trunk ? `${trunk.label} strand ${run.strand}` : ""].filter(Boolean).join(" · "),
+      runId: run.id,
+    },
+    {
+      role: "Destination",
+      place: place(run, "destination"),
+      detail: run.destination.outlet ? `Outlet ${run.destination.outlet}` : run.destination.port ? `Port ${run.destination.port}` : "End",
+      runId: run.id,
+    },
+  ];
+}
+
+export function traceSvg(doc: CableMapDocument, query: string): string {
+  const result = traceCable(doc, query);
+  const lines = result.warning ? [result.warning] : result.steps.map((step) => `${step.role}: ${step.place} ${step.detail}`);
+  return textSvg(doc.name || "Trace", lines);
+}
+
+function textSvg(title: string, lines: string[]): string {
+  const height = Math.max(160, 56 + lines.length * 22);
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="${height}" viewBox="0 0 960 ${height}">`,
+    `<rect width="100%" height="100%" fill="#f3f6f4"/>`,
+    `<text x="16" y="28" fill="#1c2420" font-family="sans-serif" font-size="16">${escapeXml(title)}</text>`,
+  ];
+  lines.forEach((line, index) => {
+    parts.push(`<text x="16" y="${56 + index * 22}" fill="#1c2420" font-family="sans-serif" font-size="14">${escapeXml(line)}</text>`);
+  });
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+export function hierarchySvg(doc: CableMapDocument): string {
+  const lines: { level: number; text: string }[] = [{ level: 1, text: doc.name || "Cable plant" }];
+  for (const run of doc.runs) {
+    lines.push({ level: 2, text: run.source.building || run.destination.building || "Site" });
+    lines.push({ level: 3, text: run.source.room || run.destination.room || "Room" });
+    lines.push({ level: 4, text: run.source.rack || run.destination.rack || "Rack" });
+    lines.push({ level: 5, text: run.source.panel || run.destination.panel || run.destination.outlet || "Panel" });
+    lines.push({ level: 6, text: `${run.source.port || run.destination.port || "port"} — ${run.label || run.id}` });
+  }
+  if (doc.runs.length === 0) lines.push({ level: 2, text: "No cable runs yet" });
+  const height = Math.max(160, 28 + lines.length * 22);
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="${height}" viewBox="0 0 960 ${height}">`,
+    `<rect width="100%" height="100%" fill="#f3f6f4"/>`,
+  ];
+  lines.forEach((line, index) => {
+    parts.push(`<text x="${16 + (line.level - 1) * 16}" y="${28 + index * 22}" fill="#1c2420" font-family="sans-serif" font-size="14">${escapeXml(line.text)}</text>`);
+  });
+  parts.push("</svg>");
+  return parts.join("");
 }
 
 export function rackLayout(doc: CableMapDocument): RackPanel[] {
