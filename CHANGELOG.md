@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Changed:** Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled with the app. Pages do not request Google Fonts.
+- **Changed:** The sidebar groups Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash under Workspace. Config explorer, Diagram health, and Who's editing sit under Tools.
 
 ## 2.7.0 "Octant" - 2026-12-06
 

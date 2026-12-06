@@ -57,18 +57,19 @@ describe("sidebar syntax reference", () => {
     const order = [...(space?.querySelectorAll(".nav-link, .sidebar-block-title") ?? [])].map((item) =>
       item.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(order.slice(0, 11)).toEqual([
+    expect(order.slice(0, 12)).toEqual([
+      "Workspace",
       "Dashboard",
-      "Tools",
-      "Config explorer",
       "Recent",
       "Bookmarks",
       "Template gallery",
-      "Diagram health",
-      "Who's editing",
       "Syntax reference",
       "Settings",
       "Trash",
+      "Tools",
+      "Config explorer",
+      "Diagram health",
+      "Who's editing",
     ]);
     expect(space?.querySelector('a[href="/settings"]')?.textContent).toBe("Settings");
     expect(space?.querySelector('.nav-link[href^="/settings#"]')).toBeNull();
