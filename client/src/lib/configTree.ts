@@ -440,6 +440,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let word = match[1] ?? "";
     const start = match.index;
     if (/^key$/i.test(word) && /(?:ssh-|pubkey-)$/i.test(line.slice(Math.max(0, start - 8), start))) continue;
+    if (/\bdescription\b/i.test(line.slice(0, start))) continue;
     let index = start + word.length;
     const publicKey = /^\s+(\S+)/.exec(line.slice(index));
     if (/^key-string$/i.test(word) && publicKey?.[1] && PUBLIC_KEY.test(publicKey[1])) continue;
@@ -466,6 +467,29 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       if (/^password$/i.test(word) && /^encryption-key$/i.test(value)) {
         word = "encryption-key";
         index = at + value.length;
+        continue;
+      }
+      if (/^password$/i.test(word) && /^peer$/i.test(value)) {
+        index = at + value.length;
+        const peer = /^\s+\S+/.exec(line.slice(index));
+        if (peer) index += peer[0].length;
+        continue;
+      }
+      if (/^pre-shared-key$/i.test(word) && /^address$/i.test(value)) {
+        index = at + value.length;
+        const family = /^\s+(ipv4|ipv6)\b/i.exec(line.slice(index));
+        if (family) index += family[0].length;
+        const addr = /^\s+\S+/.exec(line.slice(index));
+        if (addr) index += addr[0].length;
+        const keyWord = /^\s+key\b/i.exec(line.slice(index));
+        if (keyWord) index += keyWord[0].length;
+        word = "key";
+        continue;
+      }
+      if (/^key$/i.test(word) && /^size$/i.test(value)) {
+        index = at + value.length;
+        const size = /^\s+\S+/.exec(line.slice(index));
+        if (size) index += size[0].length;
         continue;
       }
       if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^(?:common|local)$/i.test(value)) {

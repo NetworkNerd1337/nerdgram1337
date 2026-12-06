@@ -1,6 +1,6 @@
 # Roadmap
 
-2.7.0 Octant is the current release. It ships the Markmap Config explorer and the policy reference tree. 2.7.5 Chronometer is planned as cable maps. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.6.9 Quadrant is the previous release. This is a plan, not a commitment. Scope and order can change.
+2.7.1 Octant is the current release. It ships the Markmap Config explorer, including Arista EOS, and the policy reference tree. Fonts are bundled with the app. 2.7.5 Chronometer is planned as cable maps. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.0 Octant is the previous release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -13,6 +13,7 @@
 - [2.5.5 Theodolite](#255-theodolite)
 - [2.6.0 Astrolabe](#260-astrolabe)
 - [2.6.5 Quadrant](#265-quadrant)
+- [2.7.1 Octant](#271-octant)
 - [2.7.0 Octant](#270-octant)
 - [2.7.5 Chronometer](#275-chronometer)
 - [Later milestones](#later-milestones)
@@ -20,7 +21,7 @@
 
 ## Where we are
 
-The current release is 2.7.0, code name Octant. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.6.9 is the previous release. It was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.7.5 Chronometer is planned. Milestones after that are not planned yet.
+The current release is 2.7.1, code name Octant. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library. **Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 2.7.0 is the previous release. It was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). 2.7.5 Chronometer is planned. Milestones after that are not planned yet.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -30,7 +31,7 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 is Octant. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
@@ -41,6 +42,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.6.0 | Astrolabe | Released. Linked diagrams. Generate-from-data split. Date and time format. |
 | 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
 | 2.7.0 | Octant | Released. Markmap integration: Config explorer and policy reference tree. |
+| 2.7.1 | Octant | Released. Arista EOS, Workspace and Tools sidebar, local fonts, and fail-safe secret masking. |
 | 2.7.5 | Chronometer | Planned. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
@@ -98,9 +100,15 @@ In Mode B, several instances share one library, and a read-only view lists who i
 
 A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one. The view opens in its own browser tab and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. It uses the app's own themes and colours. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
 
+## 2.7.1 Octant
+
+Released as v2.7.1. This is the current release. 2.7.0 is the previous release on the same Octant line.
+
+Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not request Google Fonts. The sidebar is Workspace, then Tools, then Folders. Config explorer reads Arista EOS as well as Cisco IOS, IOS-XE, NX-OS, and Junos. Auto-detect uses EOS-only commands and the `! device:` header, and **Platform** can override that. Secrets are masked before they are drawn, copied, or exported. The paste stays in the browser.
+
 ## 2.7.0 Octant
 
-Released as v2.7.0. This is the current release.
+Released as v2.7.0.
 
 The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
 

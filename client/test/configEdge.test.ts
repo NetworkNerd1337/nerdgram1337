@@ -83,6 +83,23 @@ interface Ethernet1/1
     expect(junos.text).not.toContain("JUNOSPASS");
   });
 
+  it("masks an encryption PSK and an MSDP peer password without hiding the other words", () => {
+    const vlan = maskLine("encryption vlan 10 key 1 size 128bit SEC_vlanpsk");
+    expect(vlan.text).toContain("size 128bit");
+    expect(vlan.text).toContain("key 1");
+    expect(vlan.text).not.toContain("SEC_vlanpsk");
+    const msdp = maskLine("ip msdp password peer 192.0.2.5 0 SEC_msdp");
+    expect(msdp.text).toContain("peer 192.0.2.5");
+    expect(msdp.text).toMatch(/\b0\b/);
+    expect(msdp.text).not.toContain("SEC_msdp");
+    const described = maskLine("neighbor 192.0.2.3 description my secret life");
+    expect(described.text).toBe("neighbor 192.0.2.3 description my secret life");
+    const addressed = maskLine("pre-shared-key address 192.0.2.9 key SEC_addrkey");
+    expect(addressed.text).toContain("address 192.0.2.9");
+    expect(addressed.text).toContain("key");
+    expect(addressed.text).not.toContain("SEC_addrkey");
+  });
+
   it("keeps the ospfv3 key word and type digit and masks the value", () => {
     const line = maskLine("ospfv3 encryption ipsec spi 256 esp aes-128-cbc key 7 SECVALUE");
     expect(line.text).toContain("key");

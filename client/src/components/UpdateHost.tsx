@@ -670,7 +670,7 @@ function ConfigExplorerCredit() {
     <p>
       Config explorer inspired by <ExternalLink href={CAPOBIANCO_LINKEDIN}>John Capobianco</ExternalLink>
       {"'s "}
-      <ExternalLink href={MIND_NMAP_URL}>mind_nmap</ExternalLink>.
+      <ExternalLink href={MIND_NMAP_URL}>mind_nmap</ExternalLink>. A pasted configuration stays in this browser. It is not saved, uploaded, or added to a diagram.
     </p>
   );
 }
