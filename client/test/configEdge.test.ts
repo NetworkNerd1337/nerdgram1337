@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { detectConfig, maskLine } from "../src/lib/configTree";
+import { offlineConfigHtml } from "../src/lib/configMapTheme";
+import { configToMarkdown, detectConfig, maskLine, parseConfig, type ConfigFormat } from "../src/lib/configTree";
 
 describe("config explorer edge cases", () => {
   it("treats an EOS device header and other single EOS commands as EOS", () => {
@@ -88,5 +89,71 @@ interface Ethernet1/1
     expect(line.text).toMatch(/\b7\b/);
     expect(line.text).toContain("aes-128-cbc");
     expect(line.text).not.toContain("SECVALUE");
+  });
+
+  it("masks every planted secret on the line, in the tree, and in exported HTML", () => {
+    const samples = [
+      "username admin privilege 15 secret 5 $1$SEC_user$hash",
+      "username u1 privilege 15 role network-admin secret sha512 $6$SEC_sha",
+      "username u6 shell /bin/bash secret sha512 $6$SEC_shell",
+      "no username old secret 0 SEC_old",
+      "aaa root secret sha512 $6$SEC_root",
+      "aaa root secret 5 $1$SEC_root5",
+      "tacacs-server host 192.0.2.32 vrf MGMT key SEC_tacacs timeout 5",
+      "radius-server host 192.0.2.42 vrf MGMT key SEC_radius",
+      "shared-key 7 SEC_shared7",
+      "shared-key 0 SEC_shared0",
+      "shared-key SEC_shared",
+      "vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp",
+      "isis authentication key-id 1 algorithm sha-256 key 7 SEC_isis",
+      "bfd authentication keyed-sha1 key-id 1 key 7 SEC_bfd",
+      "crypto isakmp key SEC_isakmp address 192.0.2.1",
+      "wpa-psk ascii 0 SEC_wpa",
+      "enable secret 5 SEC_enable",
+      "snmp-server community SEC_community RO",
+      "ntp authentication-key 1 md5 SEC_ntp",
+      "ip ospf message-digest-key 1 md5 7 SEC_ospf",
+    ];
+    for (const line of samples) {
+      const masked = maskLine(line).text;
+      expect(masked, line).not.toContain("SEC_");
+    }
+    const isis = maskLine("isis authentication key-id 1 algorithm sha-256 key 7 SEC_isis").text;
+    expect(isis).toContain("sha-256");
+    expect(isis).toContain("key-id 1");
+    expect(isis).toMatch(/\bkey 7\b/);
+    const vrrp = maskLine("vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp").text;
+    expect(vrrp).toContain("key-string");
+    expect(vrrp).toMatch(/\b7\b/);
+    const pasted = ["hostname leaf1", ...samples].join("\n");
+    for (const format of ["ios", "nxos", "eos"] as const satisfies readonly ConfigFormat[]) {
+      const parsed = parseConfig(pasted, format);
+      expect(parsed.ok, format).toBe(true);
+      if (!parsed.ok) continue;
+      const shown = parsed.document.root.lines.join("\n");
+      expect(shown, format).not.toContain("SEC_");
+      const html = offlineConfigHtml(configToMarkdown(parsed.document.root), "leaf1");
+      expect(html, format).not.toContain("SEC_");
+    }
+    const junos = parseConfig(`system {
+    login {
+        user secret {
+            authentication {
+                plain-text-password "SEC_JUNOS";
+            }
+        }
+    }
+}
+snmp {
+    community SEC_SNMP {
+        authorization read-only;
+    }
+}
+`, "junos");
+    expect(junos.ok).toBe(true);
+    if (!junos.ok) return;
+    const junosText = junos.document.root.lines.join("\n");
+    expect(junosText).not.toContain("SEC_");
+    expect(offlineConfigHtml(configToMarkdown(junos.document.root), "leaf1")).not.toContain("SEC_");
   });
 });
