@@ -44,7 +44,7 @@ export function detectConfig(text: string): ConfigFormat | null {
   if (scored.deviceHeader || hasStrongEosCue(lines) || (scored.showRunning && hasEosStyle(lines))) return "eos";
   const joined = lines.join("\n");
   const braces = (joined.match(/[{}]/g) ?? []).length;
-  if (braces >= 2 && /;\s*$/m.test(joined) && setLines < 2) return "junos";
+  if (braces >= 2 && (/;\s*$/m.test(joined) || /;\s*\}/.test(joined)) && setLines < 2) return "junos";
   if (!lines.some((line) => /^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan )/i.test(line))) return null;
   if (lines.some((line) => /^feature /i.test(line) || /^vlan configuration /i.test(line))) return "nxos";
   return "ios";
@@ -172,15 +172,16 @@ function parseIos(text: string): ConfigNode[] {
 function parseJunosBraces(text: string): ConfigNode[] {
   const roots: ConfigNode[] = [];
   const stack: ConfigNode[] = [];
-  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+  for (const raw of expandJunosLines(text)) {
     const line = raw.trim();
     if (!line || line.startsWith("#") || line.startsWith("/*")) continue;
     if (line === "}" || line === "};") {
       stack.pop();
       continue;
     }
-    const opens = line.includes("{");
-    const body = line.replace(/\{[\s\S]*$/, "").replace(/;\s*$/, "").trim();
+    const braceAt = unquotedIndex(line, "{");
+    const opens = braceAt >= 0;
+    const body = (opens ? line.slice(0, braceAt) : line).replace(/;\s*$/, "").trim();
     if (!body) continue;
     const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
     const masked = insideSnmp ? maskSnmpBlockCommunity(body) : maskLine(body);
@@ -193,6 +194,80 @@ function parseJunosBraces(text: string): ConfigNode[] {
   }
   for (const root of roots) collectLines(root);
   return roots;
+}
+
+/** A one-line `system { host-name x; }` becomes the same open, statement, and close lines as a multi-line block. */
+function expandJunosLines(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || line.startsWith("/*")) {
+      out.push(line);
+      continue;
+    }
+    const open = unquotedIndex(line, "{");
+    if (open >= 0 && line.slice(open + 1).trim()) out.push(...splitJunosLine(line));
+    else out.push(line);
+  }
+  return out;
+}
+
+function unquotedIndex(line: string, target: "{" | ";" | "}"): number {
+  let quote = "";
+  for (let index = 0; index < line.length; index += 1) {
+    const ch = line[index] ?? "";
+    if (quote) {
+      if (ch === quote && line[index - 1] !== "\\") quote = "";
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === target) return index;
+  }
+  return -1;
+}
+
+function splitJunosLine(line: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  let quote = "";
+  for (const ch of line) {
+    if (quote) {
+      buf += ch;
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === "{") {
+      const header = buf.trim();
+      out.push(header ? `${header} {` : "{");
+      buf = "";
+      continue;
+    }
+    if (ch === "}") {
+      const body = buf.trim().replace(/;\s*$/, "");
+      if (body) out.push(body);
+      out.push("}");
+      buf = "";
+      continue;
+    }
+    if (ch === ";") {
+      const body = buf.trim();
+      if (body) out.push(body);
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  const rest = buf.trim().replace(/;\s*$/, "");
+  if (rest) out.push(rest);
+  return out;
 }
 
 function parseJunosSet(text: string): ConfigNode[] {
@@ -421,13 +496,20 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   return { text: line, masked: false };
 }
 
-/** A description command's free text is not a secret. A name that contains "description" is. */
+/** Any of these after `description` means the rest of the line is not free text. */
+const AFTER_DESCRIPTION_SECRET = /\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key|community|md5)\b/i;
+
+/**
+ * Free text after `description` only when no secret keyword follows it.
+ * Value shape does not matter. A keyword in any case keeps the fail-safe scan.
+ */
 function isDescriptionFreeText(line: string, index: number): boolean {
-  const trimmed = line.trimStart();
-  const lead = line.length - trimmed.length;
-  if (/^description\b/i.test(trimmed)) return index >= lead + "description".length;
-  const neighbor = /^neighbor\s+\S+\s+description\b/i.exec(trimmed);
-  return neighbor != null && index >= lead + neighbor[0].length;
+  const found = /(?:^|\s)description(?=\s|"|$)/i.exec(line);
+  if (!found) return false;
+  const textAt = found.index + found[0].length;
+  if (index < textAt) return false;
+  if (AFTER_DESCRIPTION_SECRET.test(line.slice(textAt))) return false;
+  return line.slice(textAt).trim().length > 0;
 }
 
 function isAddressToken(value: string): boolean {
@@ -461,7 +543,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedId = false;
     let skippedAlgo = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
-    for (let guard = 0; guard < 6; guard += 1) {
+    for (let guard = 0; guard < 8; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
       if (!gap) break;
       const at = index + gap[0].length;
@@ -505,6 +587,14 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         const keyWord = /^\s+key\b/i.exec(line.slice(index));
         if (keyWord) index += keyWord[0].length;
         word = "key";
+        continue;
+      }
+      if (/^key$/i.test(word) && /^(?:transmit-key|receive-key)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^key$/i.test(word) && /^key$/i.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+        index = at + value.length;
         continue;
       }
       if (/^key$/i.test(word) && /^size$/i.test(value)) {

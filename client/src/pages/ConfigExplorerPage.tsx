@@ -266,7 +266,7 @@ export function ConfigExplorerPage() {
       setNotice("Show a map before exporting.");
       return;
     }
-    const markup = svg.outerHTML;
+    const markup = inlineThemeColors(svg.outerHTML);
     if (kind === "svg") {
       download(`config-explorer.svg`, markup, "image/svg+xml");
       return;

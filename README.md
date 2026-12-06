@@ -14,6 +14,8 @@ You start with sample diagrams: `Welcome.mmd`, `NetworkMap.mmd`, `Examples/Seque
 
 ![Editor open on NetworkMap, with the live preview](docs/images/editor.png)
 
+![Config explorer with a pasted configuration. The map hides the password.](docs/images/config-explorer.png)
+
 The full-quality recording is [screenshots/nerdgram1337_dashboard_editor_demo.mp4](screenshots/nerdgram1337_dashboard_editor_demo.mp4).
 
 ## Support the project

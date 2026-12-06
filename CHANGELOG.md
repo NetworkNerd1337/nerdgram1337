@@ -6,12 +6,13 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** Config explorer hides an `encryption vlan` PSK when `key` comes before `transmit-key`. A mid-line description stays visible only when no secret keyword follows it, in any case. A one-line Junos brace block is part of the tree, including a quoted `{` or `;`. An exported map writes the open-circle colour as a colour, and the Markmap bundle does not include a remote script loader (#506).
+- **Changed:** The README shows the Config explorer screenshot (#506).
 
 ## 2.7.1 "Octant" - 2026-12-06
 
 - **Changed:** Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled with the app. Pages do not request Google Fonts (#501).
-- **Fixed:** `encryption vlan` keeps `size` and hides the PSK. `ip msdp password peer` hides the password, not the word peer. A description on the same line, and the address on `pre-shared-key address ... key`, stay visible.
+- **Fixed:** `encryption vlan` keeps `size` and hides the PSK. `ip msdp password peer` hides the password, not the word peer. A description on the same line, and the address on `pre-shared-key address ... key`, stay visible (#504).
 - **Changed:** The sidebar groups Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash under Workspace. Config explorer, Diagram health, and Who's editing sit under Tools (#502).
 - **Added:** Config explorer reads Arista EOS, including secret masking and the policy reference tree. A synthetic spine and leaf sample is in `docs/samples/configs/eos-spine-leaf.cfg` (#502).
 - **Fixed:** Config explorer masks the secret after an encryption type, including EOS SNMP, TerminAttr, OSPFv3 IPsec, and `secret 8a` forms. Management ACLs, interface NAT, VLAN ranges, and VRF lines no longer create false missing or orphaned objects. Workspace and Tools use the same header style as Folders (#502).

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Transformer } from "markmap-lib/no-plugins";
-import { offlineConfigHtml } from "../src/lib/configMapTheme";
+import { inlineThemeColors, offlineConfigHtml } from "../src/lib/configMapTheme";
 import { configToMarkdown, detectConfig, filterConfigTree, maskLine, parseConfig } from "../src/lib/configTree";
 
 const IOS = `hostname edge-rtr
@@ -108,6 +108,31 @@ describe("config explorer parser", () => {
     expect(sets.document.root.lines.join("\n")).toContain("10.1.0.1/24");
   });
 
+  it("detects a paste that is only a one-line Junos block", () => {
+    expect(detectConfig("system { host-name edge-rtr; }")).toBe("junos");
+  });
+
+  it("keeps a quoted brace or semicolon inside a Junos statement", () => {
+    const parsed = parseConfig('system { annotation "see {note}; please"; host-name edge-rtr; }', "junos");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const text = parsed.document.root.lines.join("\n");
+    expect(text).toContain('annotation "see {note}; please"');
+    expect(text).toContain("host-name edge-rtr");
+  });
+
+  it("reads a one-line Junos brace block into the tree", () => {
+    const parsed = parseConfig("system { host-name edge-rtr; services { ssh; } }", "junos");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const lines = parsed.document.root.lines.join("\n");
+    expect(lines).toContain("host-name edge-rtr");
+    expect(lines).toContain("ssh");
+    const labels = JSON.stringify(parsed.document.root);
+    expect(labels).toContain("host-name edge-rtr");
+    expect(labels).toContain("services");
+  });
+
   it("rejects a paste that is not a configuration and keeps a search ancestor", () => {
     expect(parseConfig("hello from a notebook\n").ok).toBe(false);
     expect(parseConfig("").ok).toBe(false);
@@ -211,9 +236,10 @@ interface GigabitEthernet0/0
     expect(html).not.toMatch(/\s(?:src|href)=["']https?:/i);
     expect(html).not.toContain("var(--ink)");
     expect(html).not.toContain("var(--line)");
+    expect(inlineThemeColors(`<circle fill="var(--markmap-circle-open-bg)"></circle>`)).not.toContain("var(--markmap-circle-open-bg)");
   });
 
-  it("builds the map locally and does not request a script", () => {
+  it("builds the map locally and does not request a script", async () => {
     const parsed = parseConfig(IOS);
     if (!parsed.ok) throw new Error("expected a parse");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
@@ -224,5 +250,9 @@ interface GigabitEthernet0/0
     const page = readFileSync(new URL("../src/pages/ConfigExplorerPage.tsx", import.meta.url), "utf8");
     expect(page).toContain('import("markmap-lib/no-plugins")');
     expect(page).not.toMatch(/unpkg|jsdelivr|cdn\.jsdelivr/);
+    const { UrlBuilder } = await import("markmap-common");
+    const builder = new UrlBuilder();
+    expect(builder.getFullUrl("markmap-view")).toBe("markmap-view");
+    expect(builder.getFullUrl.toString()).not.toMatch(/jsdelivr|unpkg|cdn\.jsdelivr/i);
   });
 });

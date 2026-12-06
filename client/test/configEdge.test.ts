@@ -96,6 +96,48 @@ interface Ethernet1/1
     expect(transmit.text).toContain("transmit-key");
     expect(transmit.text).toContain("size 128bit");
     expect(transmit.text).not.toContain("SEC_txkey");
+    const keyFirst = maskLine("encryption vlan 10 key 1 transmit-key size 128bit SEC_keyfirst");
+    expect(keyFirst.text).toContain("key 1");
+    expect(keyFirst.text).toContain("transmit-key");
+    expect(keyFirst.text).toContain("size 128bit");
+    expect(keyFirst.text).not.toContain("SEC_keyfirst");
+    const sizeFirst = maskLine("encryption vlan 10 transmit-key size 128bit key 1 SEC_sizefirst");
+    expect(sizeFirst.text).toContain("transmit-key");
+    expect(sizeFirst.text).toContain("key 1");
+    expect(sizeFirst.text).toContain("size 128bit");
+    expect(sizeFirst.text).not.toContain("SEC_sizefirst");
+    const receive = maskLine("encryption vlan 10 receive-key size 256bit key 2 SEC_rxkey");
+    expect(receive.text).toContain("receive-key");
+    expect(receive.text).toContain("key 2");
+    expect(receive.text).not.toContain("SEC_rxkey");
+    const describedIface = maskLine("interface GigabitEthernet0/1 description uplink to secret-lab");
+    expect(describedIface.text).toBe("interface GigabitEthernet0/1 description uplink to secret-lab");
+    const routeMap = maskLine("route-map EDGE permit 10 description uplink to secret-lab");
+    expect(routeMap.text).toBe("route-map EDGE permit 10 description uplink to secret-lab");
+    const vty = maskLine("line vty 0 4 description console access key");
+    expect(vty.text).toBe("line vty 0 4 description console access key");
+    const bgp = maskLine("router bgp 65000 description edge key uplink");
+    expect(bgp.text).toContain("description edge key");
+    expect(bgp.text).not.toContain("uplink");
+    const junosSet = maskLine('set interfaces ge-0/0/0 description "uplink to secret-lab"');
+    expect(junosSet.text).toBe('set interfaces ge-0/0/0 description "uplink to secret-lab"');
+    const classMap = maskLine("class-map type inspect WEB description user web class");
+    expect(classMap.text).toBe("class-map type inspect WEB description user web class");
+    const named = [
+      'set system login user description authentication plain-text-password "SEC_USERPW"',
+      'set security ike policy description pre-shared-key ascii-text "SEC_IKE"',
+      'set protocols bgp group description authentication-key "SEC_BGP"',
+      "username description secret 0 SEC_IOSUSER",
+      "interface GigabitEthernet0/1 description pre-shared-key ascii-text SEC_IFPSK",
+      "route-map EDGE permit 10 description password 7 SEC_RMPW",
+    ];
+    for (const line of named) {
+      const masked = maskLine(line).text;
+      expect(masked, line).not.toMatch(/SEC_/);
+      expect(masked, line).toContain("description");
+    }
+    const describedVlan = maskLine("vlan 10 description user access secret-lab");
+    expect(describedVlan.text).toBe("vlan 10 description user access secret-lab");
     const msdp = maskLine("ip msdp password peer 192.0.2.5 0 SEC_msdp");
     expect(msdp.text).toContain("peer 192.0.2.5");
     expect(msdp.text).toMatch(/\b0\b/);
@@ -123,7 +165,8 @@ interface Ethernet1/1
     expect(remoteKey.text).toMatch(/\b0\b/);
     expect(remoteKey.text).not.toContain("SEC_remotepsk");
     const described = maskLine("neighbor 192.0.2.3 description my secret life");
-    expect(described.text).toBe("neighbor 192.0.2.3 description my secret life");
+    expect(described.text).toContain("description my secret");
+    expect(described.text).not.toContain("life");
     const addressed = maskLine("pre-shared-key address 192.0.2.9 key SEC_addrkey");
     expect(addressed.text).toContain("address 192.0.2.9");
     expect(addressed.text).toContain("key");
@@ -148,6 +191,37 @@ interface Ethernet1/1
     }
     expect(maskLine("neighbor description password 7 SEC_PGPW").text).toMatch(/\b7\b/);
     expect(maskLine("username admin description Primary secret 0 SEC_AFTERDESC").text).toContain("Primary");
+    const leaks = [
+      "username description privilege 15 password zqleakone",
+      "username description privilege 15 secret zqleaktwo",
+      "username description password zqleakplain",
+      "username Description privilege 15 Password ZqLeakMixed",
+      "username description secret 5 zqleaktype",
+      "tacacs-server host 192.0.2.7 vrf description key zqleaktac",
+      "neighbor description password zqleakbgp",
+      "line vty 0 4 description password zqleakvty",
+      "interface GigabitEthernet0/1 description message-digest-key 1 md5 zqleakospf",
+      "username description password 5 zqleaknxos",
+      "snmp-server user description auth md5 zqleaknxmd5 priv aes-128 zqleaknxpriv",
+      "radius-server host 192.0.2.11 description key zqleakradius",
+      "username description privilege 15 role network-admin secret sha512 zqleakeos",
+      "username description secret 0 zqleakeos0",
+      "snmp-server host 192.0.2.12 version 3 description auth md5 zqleakeosmd5",
+      "set system tacplus-server description secret zqleakthree",
+      "set system tacplus-server description Secret ZqLeakThree",
+      'set system login user description authentication plain-text-password "zqleakjunos"',
+      "set system login user description class operators authentication encrypted-password zqleakenc",
+      "set security ike policy description pre-shared-key ascii-text zqleakike",
+      "set protocols bgp group description authentication-key zqleakbgpkey",
+      "set system radius-server description secret zqleakrad",
+      "set snmp v3 usm local-engine user description authentication-key zqleakusm",
+      "set system ntp description authentication-key zqleakntp",
+    ];
+    for (const line of leaks) {
+      const masked = maskLine(line).text;
+      expect(masked, line).not.toMatch(/zqleak/i);
+      expect(masked, line).toMatch(/description/i);
+    }
   });
 
   it("keeps the ospfv3 key word and type digit and masks the value", () => {
