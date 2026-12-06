@@ -167,6 +167,25 @@ function hasOwn(value: unknown, key: string): boolean {
   return !!value && typeof value === "object" && Object.prototype.hasOwnProperty.call(value, key);
 }
 
+/** Local @font-face files. Dist is what the image ships; public is the source tree. */
+function serveBundledFonts(app: express.Express): void {
+  const roots = [
+    path.join(REPO_ROOT, "client", "dist", "fonts"),
+    path.join(REPO_ROOT, "client", "public", "fonts"),
+  ];
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
+    app.use(
+      "/fonts",
+      express.static(root, {
+        setHeaders(res, filePath) {
+          if (filePath.endsWith(".woff2")) res.setHeader("Content-Type", "font/woff2");
+        },
+      }),
+    );
+  }
+}
+
 export function createApp(options: CreateAppOptions = {}): express.Express {
   const portRef = options.portRef ?? { port: options.port ?? Number(process.env.PORT || 8787) };
   if (options.port != null && options.port > 0) portRef.port = options.port;
@@ -1591,6 +1610,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const renderLimiter = createRateLimiter(options.renderRate ?? defaultRenderRate());
   mountAutomationApi(app, { renderLimiter });
   mountMcp(app, { renderLimiter });
+
+  serveBundledFonts(app);
 
   const clientDist = path.join(REPO_ROOT, "client", "dist");
   if (fs.existsSync(clientDist)) {

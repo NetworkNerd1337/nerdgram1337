@@ -25,11 +25,14 @@ export function inlineThemeColors(markup: string): string {
     .replaceAll("var(--font-sans)", font);
 }
 
+/** Standalone export. A system stack keeps the file small and off the network. */
+export const EXPORT_FONT_STACK = '"Segoe UI", system-ui, sans-serif';
+
 export function offlineConfigHtml(svg: string, title: string): string {
   const ink = resolvedThemeColor("--ink", "#1c2420");
   const bg = resolvedThemeColor("--bg", "#f3f6f4");
-  const font = resolvedThemeColor("--font-sans", "sans-serif");
-  const body = inlineThemeColors(svg);
+  const font = EXPORT_FONT_STACK;
+  const body = inlineThemeColors(svg).replace(/font-family:\s*[^;}{]+/g, `font-family: ${font}`);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
