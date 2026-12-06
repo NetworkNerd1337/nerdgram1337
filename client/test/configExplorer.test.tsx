@@ -150,6 +150,8 @@ describe("config explorer page", () => {
     expect(html).not.toContain("var(--line)");
     expect(html).not.toContain("var(--ink)");
     expect(html).toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    expect(html).not.toMatch(/fonts\.(?:googleapis|gstatic)\.com/);
+    expect(html).toContain("system-ui");
     expect(html).not.toMatch(/<script[^>]+src=/i);
     expect(html).not.toMatch(/cdn|unpkg|jsdelivr/i);
   });
