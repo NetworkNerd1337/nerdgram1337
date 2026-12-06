@@ -37,12 +37,12 @@ function notes(args: string[], changelog?: string): { code: number; stdout: stri
 describe("changelog notes", () => {
   it("prints the Astrolabe title and the 2.6.0 section without the heading", () => {
     const changelog = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8");
-    const title = notes(["--title", "v2.6.9"]);
+    const title = notes(["--title", "v2.7.0"]);
     expect(title.code).toBe(0);
-    expect(title.stdout).toBe("v2.6.9 Quadrant\n");
-    const current = notes(["--title", "v2.6.8"], changelog);
+    expect(title.stdout).toBe("v2.7.0 Octant\n");
+    const current = notes(["--title", "v2.6.9"], changelog);
     expect(current.code).toBe(0);
-    expect(current.stdout).toBe("v2.6.8 Quadrant\n");
+    expect(current.stdout).toBe("v2.6.9 Quadrant\n");
     const patch = notes(["--title", "v2.6.1"], changelog);
     expect(patch.code).toBe(0);
     expect(patch.stdout).toBe("v2.6.1 Astrolabe\n");
@@ -60,6 +60,14 @@ describe("changelog notes", () => {
     expect(body.stdout).not.toContain("New release available!");
     expect(body.stdout).not.toContain('## 2.6.0 "Astrolabe"');
     expect(body.stdout).not.toMatch(/^_No unreleased items\._$/m);
+    const octant = notes(["v2.7.0"], changelog);
+    expect(octant.code).toBe(0);
+    expect(octant.stdout).toContain("Config explorer");
+    expect(octant.stdout).toContain("John Capobianco");
+    expect(octant.stdout).toContain("mind_nmap");
+    expect(octant.stdout).toContain("policy reference tree");
+    expect(octant.stdout).not.toContain('## 2.7.0 "Octant"');
+    expect(octant.stdout).not.toMatch(/^_No unreleased items\._$/m);
   });
 
   it("keeps Atlas through 1.4, Compass on 1.5, and the later milestone names", () => {
@@ -118,13 +126,13 @@ describe("changelog notes", () => {
     const still = notes(["--title", "v1.8.5"], '## 1.8.5 "Meridian" - 2026-12-01\n\nStill that minor.\n');
     expect(still.code).toBe(0);
     expect(still.stdout).toBe("v1.8.5 Meridian\n");
-    const astrolabe = notes(["--title", "v2.6.9"]);
+    const astrolabe = notes(["--title", "v2.7.0"]);
     expect(astrolabe.code).toBe(0);
-    expect(astrolabe.stdout).toBe("v2.6.9 Quadrant\n");
+    expect(astrolabe.stdout).toBe("v2.7.0 Octant\n");
     const patch = notes(["--title", "v2.6.0"], fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8"));
     expect(patch.code).toBe(0);
     expect(patch.stdout).toBe("v2.6.0 Astrolabe\n");
-    const unmapped = notes(["--title", "v2.7.0"], "## 2.7.0 - 2026-12-01\n\nNext line.\n");
+    const unmapped = notes(["--title", "v2.8.0"], "## 2.8.0 - 2026-12-01\n\nNext line.\n");
     expect(unmapped.code).toBe(2);
     expect(unmapped.stderr).toMatch(/no entry/);
     const wrong = notes(["--title", "v1.0.5"], '## 1.0.5 "Wrong" - 2026-11-13\n\nBody.\n');
