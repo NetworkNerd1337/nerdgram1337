@@ -172,7 +172,7 @@ function parseIos(text: string): ConfigNode[] {
 function parseJunosBraces(text: string): ConfigNode[] {
   const roots: ConfigNode[] = [];
   const stack: ConfigNode[] = [];
-  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+  for (const raw of expandJunosLines(text)) {
     const line = raw.trim();
     if (!line || line.startsWith("#") || line.startsWith("/*")) continue;
     if (line === "}" || line === "};") {
@@ -193,6 +193,63 @@ function parseJunosBraces(text: string): ConfigNode[] {
   }
   for (const root of roots) collectLines(root);
   return roots;
+}
+
+/** A one-line `system { host-name x; }` becomes the same open, statement, and close lines as a multi-line block. */
+function expandJunosLines(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || line.startsWith("/*")) {
+      out.push(line);
+      continue;
+    }
+    const open = line.indexOf("{");
+    if (open >= 0 && line.slice(open + 1).trim()) out.push(...splitJunosLine(line));
+    else out.push(line);
+  }
+  return out;
+}
+
+function splitJunosLine(line: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  let quote = "";
+  for (const ch of line) {
+    if (quote) {
+      buf += ch;
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === "{") {
+      const header = buf.trim();
+      out.push(header ? `${header} {` : "{");
+      buf = "";
+      continue;
+    }
+    if (ch === "}") {
+      const body = buf.trim().replace(/;\s*$/, "");
+      if (body) out.push(body);
+      out.push("}");
+      buf = "";
+      continue;
+    }
+    if (ch === ";") {
+      const body = buf.trim();
+      if (body) out.push(body);
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  const rest = buf.trim().replace(/;\s*$/, "");
+  if (rest) out.push(rest);
+  return out;
 }
 
 function parseJunosSet(text: string): ConfigNode[] {
@@ -427,7 +484,9 @@ function isDescriptionFreeText(line: string, index: number): boolean {
   const lead = line.length - trimmed.length;
   if (/^description\b/i.test(trimmed)) return index >= lead + "description".length;
   const neighbor = /^neighbor\s+\S+\s+description\b/i.exec(trimmed);
-  return neighbor != null && index >= lead + neighbor[0].length;
+  if (neighbor && index >= lead + neighbor[0].length) return true;
+  const command = /\b(?:interface|vlan|class-map|policy-map|route-map|line|router)\s+\S+\s+description\b/i.exec(trimmed);
+  return command != null && index >= lead + command.index + command[0].length;
 }
 
 function isAddressToken(value: string): boolean {
@@ -461,7 +520,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedId = false;
     let skippedAlgo = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
-    for (let guard = 0; guard < 6; guard += 1) {
+    for (let guard = 0; guard < 8; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
       if (!gap) break;
       const at = index + gap[0].length;
@@ -505,6 +564,14 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         const keyWord = /^\s+key\b/i.exec(line.slice(index));
         if (keyWord) index += keyWord[0].length;
         word = "key";
+        continue;
+      }
+      if (/^key$/i.test(word) && /^(?:transmit-key|receive-key)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^key$/i.test(word) && /^key$/i.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+        index = at + value.length;
         continue;
       }
       if (/^key$/i.test(word) && /^size$/i.test(value)) {

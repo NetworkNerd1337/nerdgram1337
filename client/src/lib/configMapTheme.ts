@@ -12,13 +12,15 @@ export function resolvedThemeColor(name: string, fallback: string): string {
   return value || fallback;
 }
 
-/** Replace theme variables so a saved map still has lines and text. */
+/** Replace theme variables so a saved map still has lines, text, and open circles. */
 export function inlineThemeColors(markup: string): string {
   const ink = resolvedThemeColor("--ink", "#1c2420");
   const line = resolvedThemeColor("--line", "#8aa090");
   const bg = resolvedThemeColor("--bg", "#f3f6f4");
   const font = resolvedThemeColor("--font-sans", "sans-serif");
+  const circle = resolvedThemeColor("--bg-elevated", "#ffffff");
   return markup
+    .replaceAll("var(--markmap-circle-open-bg)", circle)
     .replaceAll("var(--ink)", ink)
     .replaceAll("var(--line)", line)
     .replaceAll("var(--bg)", bg)

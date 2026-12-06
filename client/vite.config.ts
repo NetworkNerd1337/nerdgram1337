@@ -46,6 +46,12 @@ export default defineConfig({
       },
     },
   },
+  resolve: {
+    alias: {
+      // markmap-common ships a jsDelivr and unpkg URL builder. The map never loads those scripts.
+      "markmap-common": path.join(clientRoot, "src/lib/markmapOffline.ts"),
+    },
+  },
   define: {
     __NERDGRAM_MERMAID_VERSION__: JSON.stringify(bundledPackageVersion("mermaid")),
     __NERDGRAM_MARKMAP_LIB_VERSION__: JSON.stringify(bundledPackageVersion("markmap-lib")),
