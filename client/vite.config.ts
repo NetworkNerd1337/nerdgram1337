@@ -1,17 +1,17 @@
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { injectAppearanceBoot } from "./src/lib/appearanceBoot.ts";
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(import.meta.url);
+const clientRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(clientRoot, "..");
 
-/** The mermaid package this client install will bundle. Empty when it cannot be read. */
-function bundledMermaidVersion(): string {
+/** A package this client install will bundle. Empty when it cannot be read. */
+function bundledPackageVersion(name: string): string {
   try {
-    const pkg = require("mermaid/package.json") as { version?: unknown };
+    const pkg = JSON.parse(readFileSync(path.join(clientRoot, "node_modules", name, "package.json"), "utf8")) as { version?: unknown };
     return typeof pkg.version === "string" ? pkg.version.trim() : "";
   } catch {
     return "";
@@ -47,7 +47,10 @@ export default defineConfig({
     },
   },
   define: {
-    __NERDGRAM_MERMAID_VERSION__: JSON.stringify(bundledMermaidVersion()),
+    __NERDGRAM_MERMAID_VERSION__: JSON.stringify(bundledPackageVersion("mermaid")),
+    __NERDGRAM_MARKMAP_LIB_VERSION__: JSON.stringify(bundledPackageVersion("markmap-lib")),
+    __NERDGRAM_MARKMAP_VIEW_VERSION__: JSON.stringify(bundledPackageVersion("markmap-view")),
+    __NERDGRAM_THREE_VERSION__: JSON.stringify(bundledPackageVersion("three")),
   },
   test: {
     environment: "node",

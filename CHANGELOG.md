@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** Config explorer opens from Tools and shows a pasted Cisco or Junos configuration as a Markmap. The engine is bundled. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap (#487).
 
 ## 2.6.9 "Quadrant" - 2026-12-06
 

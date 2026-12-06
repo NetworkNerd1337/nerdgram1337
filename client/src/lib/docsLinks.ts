@@ -14,6 +14,7 @@ export const PAGE_DOCS = {
   generate: "docs/generate-from-data.md",
   health: "docs/features.md#diagram-health-page",
   editing: "docs/features.md#whos-editing",
+  config: "docs/features.md#config-explorer",
   topology: "docs/features.md#topology-view",
   reference: "docs/features.md#syntax-reference",
   present: "docs/features.md#presentation",

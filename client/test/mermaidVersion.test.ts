@@ -21,7 +21,9 @@ describe("mermaid engine version", () => {
     expect(mermaidEngineReleaseUrl("not a version")).toBeNull();
 
     const about = readFileSync(new URL("../src/components/UpdateHost.tsx", import.meta.url), "utf8");
+    const engines = readFileSync(new URL("../src/lib/engineVersions.ts", import.meta.url), "utf8");
     expect(about).not.toContain(`Mermaid ${installed}`);
-    expect(about).toContain("mermaidEngineLabel()");
+    expect(about).toContain("bundledEngineEntries()");
+    expect(engines).toContain("mermaidEngineLabel()");
   });
 });

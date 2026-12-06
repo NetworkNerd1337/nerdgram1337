@@ -765,6 +765,10 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 **Who's editing** is in the sidebar. It lists every diagram that is open in this library. Each row names the diagram, the instance, when the lock was taken, and whether the lock looks stale. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
 
+## Config explorer
+
+**Config explorer** is the first entry under **Tools** in the sidebar, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, or a Junos configuration in braces or `set` form. NerdGram draws it as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines. Passwords, secrets, keys, and SNMP communities are replaced with a hidden marker, and the panel says **Secret hidden**. A file that is not one of those configurations shows a message and does not draw a map. The paste stays in this browser. It is not saved, and it is not written into a diagram. **Export SVG** and **Export HTML** save the current map with no link to a CDN. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
+
 ## Topology view
 
 A diagram generated from CDP or LLDP, a MAC address table, or Routing (L3) can open a **3-D view** or a **2-D view**. The commands are in **Diagram tools**, and only for those diagrams. They are not in template editing, Present, or the dashboard. Nothing is created until you pick one. The view opens in its own tab and does not change the Mermaid diagram.

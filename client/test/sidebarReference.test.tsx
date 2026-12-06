@@ -57,8 +57,10 @@ describe("sidebar syntax reference", () => {
     const order = [...(space?.querySelectorAll(".nav-link, .sidebar-block-title") ?? [])].map((item) =>
       item.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(order.slice(0, 9)).toEqual([
+    expect(order.slice(0, 11)).toEqual([
       "Dashboard",
+      "Tools",
+      "Config explorer",
       "Recent",
       "Bookmarks",
       "Template gallery",

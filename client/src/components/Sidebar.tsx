@@ -76,7 +76,9 @@ export function Sidebar({
   onTrashDrop,
   healthActive = false,
 }: SidebarProps) {
-  const editingActive = useLocation().pathname === "/editing";
+  const pathname = useLocation().pathname;
+  const editingActive = pathname === "/editing";
+  const configActive = pathname === "/tools/config";
   const [recentOpen, setRecentOpen] = useState(() => readFlag(browserStorage(), RECENT_OPEN_KEY, true));
   const rootDrop =
     dropHighlight?.path === ""
@@ -124,6 +126,14 @@ export function Sidebar({
         >
           Dashboard
         </button>
+        <section className="sidebar-block" aria-label="Tools">
+          <div className="sidebar-block-head">
+            <span className="sidebar-block-title">Tools</span>
+          </div>
+          <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
+            Config explorer
+          </Link>
+        </section>
         <section className="sidebar-block" aria-label="Recent">
           <div className="sidebar-block-head">
             <button

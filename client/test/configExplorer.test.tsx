@@ -1,0 +1,174 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const fit = vi.hoisted(() => vi.fn());
+const workspace = vi.hoisted(() => ({
+  tree: [] as never[],
+  bookmarks: null,
+  saveBookmarks: async () => undefined,
+  loading: false,
+}));
+
+vi.mock("markmap-view", () => ({
+  Markmap: {
+    create: () => ({
+      fit,
+      rescale: vi.fn(),
+      destroy: vi.fn(),
+    }),
+  },
+}));
+
+const transformed = vi.hoisted(() => ({ markdown: "" }));
+
+vi.mock("markmap-lib/no-plugins", () => ({
+  Transformer: class {
+    transform(markdown: string) {
+      transformed.markdown = markdown;
+      return { root: { content: markdown.slice(0, 40), children: [] } };
+    }
+  },
+}));
+
+vi.mock("../src/hooks/useWorkspace", () => ({
+  useWorkspace: () => workspace,
+}));
+
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
+import { markmapPalette, offlineConfigHtml } from "../src/lib/configMapTheme";
+import { ConfigExplorerPage } from "../src/pages/ConfigExplorerPage";
+import { bundledEngineEntries, bundledMarkmapLibVersion, bundledThreeVersion } from "../src/lib/engineVersions";
+import { AboutSummary } from "../src/components/UpdateHost";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const IOS = `hostname edge-rtr
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.252
+`;
+
+describe("config explorer page", () => {
+  let root: Root | null = null;
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    fit.mockClear();
+  });
+
+  it("renders a synthetic IOS config and the map controls without a native dialog", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <ConfigExplorerPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const paste = host.querySelector("textarea");
+    if (!(paste instanceof HTMLTextAreaElement)) throw new Error("missing paste box");
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+      proto?.set?.call(paste, IOS);
+      paste.dispatchEvent(new Event("input", { bubbles: true }));
+      paste.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const show = [...host.querySelectorAll("button")].find((button) => button.textContent === "Show map");
+    await act(async () => {
+      show?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(transformed.markdown).toContain("Interfaces");
+    expect(host.textContent).toContain("Cisco IOS");
+    expect(host.textContent).toContain("Fit");
+    expect(host.textContent).not.toMatch(/\balert\(|\bconfirm\(|\bprompt\(/);
+    const fitButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Fit");
+    await act(async () => {
+      fitButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(fit).toHaveBeenCalled();
+    const search = host.querySelector('input[aria-label="Search configuration"]');
+    if (!(search instanceof HTMLInputElement)) throw new Error("missing search");
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      proto?.set?.call(search, "GigabitEthernet");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      search.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("GigabitEthernet0/0");
+  });
+
+  it("uses theme tokens for light and dark", () => {
+    document.documentElement.style.setProperty("--accent", "#112233");
+    document.documentElement.dataset.theme = "light";
+    expect(markmapPalette()[0]).toBe("#112233");
+    document.documentElement.style.setProperty("--accent", "#ddeeff");
+    document.documentElement.dataset.theme = "dark";
+    expect(markmapPalette()[0]).toBe("#ddeeff");
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    expect(css).toMatch(/\.config-map-svg\s*\{[^}]*background:\s*var\(--bg\)/);
+    expect(css).toMatch(/\.config-page\s*\{[^}]*color:\s*var\(--ink\)/);
+    const html = offlineConfigHtml("<svg></svg>", "edge-rtr");
+    expect(html).not.toMatch(/<script[^>]+src=/i);
+    expect(html).not.toMatch(/cdn|unpkg|jsdelivr/i);
+  });
+});
+
+describe("about engines and attribution", () => {
+  it("shows installed Markmap and three.js versions and credits John Capobianco", () => {
+    const lib = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/markmap-lib/package.json"), "utf8")).version as string;
+    const view = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/markmap-view/package.json"), "utf8")).version as string;
+    const three = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/three/package.json"), "utf8")).version as string;
+    expect(bundledMarkmapLibVersion()).toBe(lib);
+    expect(bundledThreeVersion()).toBe(three);
+    const entries = bundledEngineEntries();
+    expect(entries.map((entry) => entry.term)).toEqual(expect.arrayContaining(["Engine", "Markmap", "Three.js"]));
+    expect(entries.find((entry) => entry.term === "Markmap")?.label).toContain(`markmap-lib ${lib}`);
+    expect(entries.find((entry) => entry.term === "Markmap")?.label).toContain(`markmap-view ${view}`);
+    expect(entries.find((entry) => entry.term === "Three.js")?.label).toBe(`Three.js ${three}`);
+    const html = renderToStaticMarkup(
+      createElement(AboutSummary, {
+        status: {
+          enabled: true,
+          automatic: true,
+          includePrerelease: false,
+          installKind: "git",
+          currentVersion: "2.6.9",
+          codename: "Quadrant",
+          commit: null,
+          phase: "current",
+          updateAvailable: false,
+          skipped: false,
+          dismissed: false,
+          skippedVersions: [],
+          latest: null,
+          checkedAt: null,
+          error: null,
+          canApply: false,
+          matchesLatest: true,
+          docker: null,
+        },
+        actionError: null,
+      }),
+    );
+    expect(html).toContain("John Capobianco");
+    expect(html).toContain("Config explorer inspired by");
+    expect(html).toContain("https://ca.linkedin.com/in/john-capobianco-644a1515");
+    expect(html).toContain("https://github.com/automateyournetwork/mind_nmap");
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    const source = readFileSync(path.join(process.cwd(), "src/pages/ConfigExplorerPage.tsx"), "utf8");
+    expect(source).not.toMatch(/\balert\s*\(|\bconfirm\s*\(|\bprompt\s*\(/);
+    expect(source).not.toMatch(/unpkg|jsdelivr|cdn\.jsdelivr/);
+  });
+});

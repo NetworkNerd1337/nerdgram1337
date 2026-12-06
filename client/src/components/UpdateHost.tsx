@@ -12,7 +12,7 @@ import {
   REPO_URL,
 } from "../lib/support";
 import { requestUpdateReload } from "../lib/updateReload";
-import { mermaidEngineLabel, mermaidEngineReleaseUrl } from "../lib/mermaidVersion";
+import { bundledEngineEntries, CAPOBIANCO_LINKEDIN, MIND_NMAP_URL, type EngineEntry } from "../lib/engineVersions";
 import { formatVersionLabel, knownCodeName } from "../lib/versionLabel";
 import type { UpdateJob, UpdateRelease, UpdateStatus, VersionInfo } from "../types";
 import { Brand } from "./Brand";
@@ -610,8 +610,6 @@ function AboutVersionFallback({
   const version = versionInfo?.version?.trim() ?? "";
   const versionText = version ? (version.startsWith("v") ? version : `v${version}`) : "Unknown";
   const codeName = knownCodeName(versionInfo?.codename);
-  const engine = mermaidEngineLabel();
-  const engineUrl = mermaidEngineReleaseUrl();
   return (
     <div className="about-summary">
       <div className="about-identity">
@@ -632,12 +630,7 @@ function AboutVersionFallback({
             <dd>{codeName}</dd>
           </>
         ) : null}
-        {engine ? (
-          <>
-            <dt>Engine</dt>
-            <dd>{engineUrl ? <ExternalLink href={engineUrl}>{engine}</ExternalLink> : engine}</dd>
-          </>
-        ) : null}
+        <EngineFacts />
         {versionInfo ? (
           <>
             <dt>Install</dt>
@@ -654,7 +647,31 @@ function AboutVersionFallback({
         ) : null}
       </dl>
       {updateError ? <p className="about-status">Update status unavailable: {updateError}</p> : null}
+      <ConfigExplorerCredit />
     </div>
+  );
+}
+
+function EngineFacts() {
+  return bundledEngineEntries().map((entry) => <EngineFact key={entry.term} entry={entry} />);
+}
+
+function EngineFact({ entry }: { entry: EngineEntry }) {
+  return (
+    <>
+      <dt>{entry.term}</dt>
+      <dd>{entry.href ? <ExternalLink href={entry.href}>{entry.label}</ExternalLink> : entry.label}</dd>
+    </>
+  );
+}
+
+function ConfigExplorerCredit() {
+  return (
+    <p>
+      Config explorer inspired by <ExternalLink href={CAPOBIANCO_LINKEDIN}>John Capobianco</ExternalLink>
+      {"'s "}
+      <ExternalLink href={MIND_NMAP_URL}>mind_nmap</ExternalLink>.
+    </p>
   );
 }
 
@@ -731,8 +748,6 @@ export function AboutSummary({
 }) {
   const summary = updateSummary(status);
   const codeName = knownCodeName(status.codename);
-  const engine = mermaidEngineLabel();
-  const engineUrl = mermaidEngineReleaseUrl();
   const versionWord = versionStatusWord(status);
   const versionText = status.currentVersion.trim().startsWith("v") ? status.currentVersion.trim() : `v${status.currentVersion.trim()}`;
   return (
@@ -761,12 +776,7 @@ export function AboutSummary({
             <dd>{codeName}</dd>
           </>
         ) : null}
-        {engine ? (
-          <>
-            <dt>Engine</dt>
-            <dd>{engineUrl ? <ExternalLink href={engineUrl}>{engine}</ExternalLink> : engine}</dd>
-          </>
-        ) : null}
+        <EngineFacts />
         <dt>Install</dt>
         <dd>{installLabel(status.installKind)}</dd>
         {status.commit ? (
@@ -787,6 +797,7 @@ export function AboutSummary({
           {"). "}
           <ExternalLink href={REPO_URL}>NerdGram1337 on GitHub</ExternalLink>
         </p>
+        <ConfigExplorerCredit />
         <p>
           <ExternalLink href={ISSUES_URL}>Report a bug or request a feature</ExternalLink>
           {" · "}
