@@ -353,6 +353,36 @@ interface Vlan10
     }
   });
 
+  it("masks an IOS-family NTP password that is the word value", () => {
+    const typed = maskLine("ntp authentication-key 1 md5 value 7").text;
+    expect(typed).not.toMatch(/\bvalue\b/);
+    expect(typed).toMatch(/\b7\b/);
+    expect(maskLine("ntp authentication-key 1 md5 value").text).not.toMatch(/\bvalue\b/);
+    for (const format of ["ios", "nxos", "eos"] as const) {
+      for (const line of ["ntp authentication-key 1 md5 value 7", "ntp authentication-key 1 md5 value"]) {
+        const parsed = parseConfig(`hostname edge\n${line}\n`, format);
+        expect(parsed.ok, `${format} ${line}`).toBe(true);
+        if (!parsed.ok) continue;
+        const shown = parsed.document.root.lines.join("\n");
+        expect(shown, `${format} ${line}`).not.toMatch(/\bvalue\b/);
+        if (line.endsWith(" 7")) expect(shown, format).toMatch(/\b7\b/);
+      }
+    }
+    expect(maskLine("set system ntp authentication-key 1 value SECn").text).toContain("value");
+    expect(maskLine("set system ntp authentication-key 1 type md5 value SECn").text).not.toContain("SECn");
+  });
+
+  it("hides the key after a junk keyword in the secret slot", () => {
+    expect(maskLine("wpa-psk ascii key-string SECw").text).not.toContain("SECw");
+    expect(maskLine("snmp-server user u g v3 auth md5 key-string SECs").text).not.toContain("SECs");
+    expect(maskLine("priv des key-string SECs").text).not.toContain("SECs");
+    expect(maskLine("priv des key-string localizedkey").text).toContain("localizedkey");
+    expect(maskLine("set protocols bgp group EDGE authentication-key type SECb").text).not.toContain("SECb");
+    expect(maskLine("set protocols ldp authentication-key type SECl").text).not.toContain("SECl");
+    expect(maskLine("set protocols rsvp interface ge-0/0/0 authentication-key type SECr").text).not.toContain("SECr");
+    expect(maskLine("set protocols bgp group EDGE neighbor 192.0.2.12 authentication-key zqJunosBgp").text).not.toContain("zqJunosBgp");
+  });
+
   it("hides the key after an HSRP or VRRP type digit or a junk keyword", () => {
     for (const digit of ["4", "5", "6", "8", "9"]) {
       const text = maskLine(`standby 1 authentication md5 key-string ${digit} SECh`).text;
@@ -379,7 +409,7 @@ interface Vlan10
       ["set system ntp authentication-key 1 value SECn type md5", "SECn"],
       ["authentication-key 1 value SECn type md5;", "SECn"],
       ["set system ntp authentication-key 1 type md5 value SECn", "SECn"],
-      ["ntp authentication-key 1 md5 value 7", "7"],
+      ["ntp authentication-key 1 md5 value 7", "value"],
       ["ntp authentication-key 5 md5 zqNtp 7", "zqNtp"],
       ["ntp authentication-key 2 md5 7 HASHVALUE", "HASHVALUE"],
       ["standby 1 authentication md5 key-string 5 SECh", "SECh"],
@@ -394,6 +424,7 @@ interface Vlan10
     for (const [line, secret] of hiddenSecrets) {
       expect(maskLine(line).text, line).not.toContain(secret);
     }
+    expect(maskLine("ntp authentication-key 1 md5 value 7").text).toMatch(/\b7\b/);
     expect(maskLine("ntp authentication-key 5 md5 zqNtp 7").text).toMatch(/\b7\b/);
     expect(maskLine("standby 1 authentication md5 key-string 0 zqHsrpMd5").text).toContain("key-string");
     expect(maskLine("standby 1 authentication md5 key-chain KC").text).toBe("standby 1 authentication md5 key-chain KC");

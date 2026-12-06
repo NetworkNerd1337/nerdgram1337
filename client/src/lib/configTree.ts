@@ -496,6 +496,10 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
       index = at + value.length;
       continue;
     }
+    if (/^(?:key-string|text)$/i.test(value) && junkSecretFollows(line, at + value.length)) {
+      index = at + value.length;
+      continue;
+    }
     return { text: `${line.slice(0, at)}${MASK}${line.slice(at + value.length)}`, masked: true };
   }
   return { text: line, masked: false };
@@ -521,6 +525,12 @@ const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
 
 const AUTH_ALGO = /^(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha384|sha-384|sha2|sha)$/i;
 const KEY_LENGTH = /^(?:128|192|256)(?:bit)?$/i;
+
+/** A keyword sitting where the secret belongs, with the real secret in the next token. */
+function junkSecretFollows(line: string, at: number): boolean {
+  const next = /^\s+(\S+)/.exec(line.slice(at));
+  return !!next?.[1] && !/^localized/i.test(next[1]);
+}
 
 function nextWord(line: string, at: number): { gap: string; word: string; at: number } | null {
   const gap = /^\s+/.exec(line.slice(at));
@@ -574,6 +584,20 @@ function maskPrivPasswords(line: string): { text: string; masked: boolean } {
         token = pass.word;
       }
     }
+    if (/^(?:key-string|text)$/i.test(token)) {
+      const pass = nextWord(line, at + token.length);
+      if (pass && !/^localized/i.test(pass.word)) {
+        at = pass.at;
+        token = pass.word;
+        if (ENCRYPTION_TYPE.test(token)) {
+          const afterType = nextWord(line, at + token.length);
+          if (afterType) {
+            at = afterType.at;
+            token = afterType.word;
+          }
+        }
+      }
+    }
     const length = secretTokenLength(token, line.slice(0, at));
     masked = true;
     out += line.slice(cursor, at);
@@ -610,6 +634,10 @@ function maskAuthPasswords(line: string): string {
         continue;
       }
       if (ENCRYPTION_TYPE.test(tok.word) && following && !/^priv$/i.test(following.word)) {
+        at = tok.at + tok.word.length;
+        continue;
+      }
+      if (/^(?:key-string|text)$/i.test(tok.word) && following && !/^priv$/i.test(following.word) && !/^localized/i.test(following.word)) {
         at = tok.at + tok.word.length;
         continue;
       }
@@ -677,6 +705,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedId = false;
     let skippedAlgo = false;
     let skippedValue = false;
+    let sawJunosType = false;
     let secretIsNext = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
     for (let guard = 0; guard < 8; guard += 1) {
@@ -755,11 +784,23 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       if (/^authentication-key$/i.test(word) && !skippedAlgo && /^type$/i.test(value)) {
         const nextAlgo = /^\s+(\S+)/.exec(line.slice(at + value.length));
         if (nextAlgo?.[1] && NTP_ALGO.test(nextAlgo[1])) {
+          sawJunosType = true;
+          index = at + value.length;
+          continue;
+        }
+        if (nextAlgo?.[1] && !/\bntp\b/i.test(line)) {
+          secretIsNext = true;
           index = at + value.length;
           continue;
         }
       }
-      if (/^authentication-key$/i.test(word) && !skippedValue && /^value$/i.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+      if (
+        /^authentication-key$/i.test(word) &&
+        !skippedValue &&
+        /^value$/i.test(value) &&
+        /^\s+\S/.test(line.slice(at + value.length)) &&
+        (!skippedAlgo || sawJunosType)
+      ) {
         skippedValue = true;
         secretIsNext = true;
         index = at + value.length;
