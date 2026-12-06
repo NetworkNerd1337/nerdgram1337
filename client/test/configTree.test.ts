@@ -118,7 +118,9 @@ describe("config explorer parser", () => {
     expect(filtered?.children.some((node) => node.label === "VLANs")).toBe(false);
     expect(maskLine("username admin secret 5 abcdef").text).toContain("••••");
     expect(maskLine("key chain WAN").text).toBe("key chain WAN");
-    expect(maskLine("key 1 cisco").text).toContain("••••");
+    expect(maskLine("key 1").text).toBe("key 1");
+    expect(maskLine("key-string 7 cisco").text).toContain("••••");
+    expect(maskLine("key-string 7 cisco").text).not.toContain("cisco");
     const banner = parseConfig("hostname edge-rtr\nbanner motd ^\nWelcome\n^\ncrypto pki certificate 1\n3082010A3082010A3082010A3082010A3082010A\n");
     expect(banner.ok).toBe(true);
     if (!banner.ok) return;

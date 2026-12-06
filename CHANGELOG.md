@@ -10,6 +10,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** The sidebar groups Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash under Workspace. Config explorer, Diagram health, and Who's editing sit under Tools.
 - **Added:** Config explorer reads Arista EOS, including secret masking and the policy reference tree. A synthetic spine and leaf sample is in `docs/samples/configs/eos-spine-leaf.cfg`.
 - **Fixed:** Config explorer masks the secret after an encryption type, including EOS SNMP, TerminAttr, OSPFv3 IPsec, and `secret 8a` forms. Management ACLs, interface NAT, VLAN ranges, and VRF lines no longer create false missing or orphaned objects. Workspace and Tools use the same header style as Folders.
+- **Fixed:** Config explorer treats an EOS `! device:` header, and other EOS-only commands, as EOS. Descriptions, names, banners, public keys, and key-chain ids are not masked. A username named secret still hides the password. OSPFv3 `key 7` keeps the word key and hides the value. Keyword masking still hides the other secret forms, including privilege and VRF options, `shared-key`, `key-string`, and `wpa-psk`.
 
 ## 2.7.0 "Octant" - 2026-12-06
 

@@ -65,7 +65,7 @@ interface GigabitEthernet0/0
 interface GigabitEthernet0/0
 `;
     expect(detectConfig(comments)).toBe("ios");
-    expect(detectConfig("hostname leaf1\ndaemon TerminAttr\ninterface Ethernet1\n")).toBe("ios");
+    expect(detectConfig("hostname leaf1\ndaemon TerminAttr\ninterface Ethernet1\n")).toBe("eos");
     expect(detectConfig("hostname dist-sw\nfeature bgp\ninterface Ethernet1/1\n! EOS-4.32\n")).toBe("nxos");
   });
 
