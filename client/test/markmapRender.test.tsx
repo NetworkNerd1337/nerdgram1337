@@ -22,13 +22,15 @@ describe("markmap renders without a remote loader", () => {
     ];
     for (const markdown of configs) {
       const { root } = transformer.transform(markdown);
+      const title = markdown.split("\n")[0]?.replace(/^#+\s*/, "") ?? "";
       expect(root.content.length).toBeGreaterThan(0);
+      expect(title.length).toBeGreaterThan(0);
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("width", "800");
       svg.setAttribute("height", "600");
       document.body.appendChild(svg);
       const map = Markmap.create(svg, { embedGlobalCSS: false, duration: 0, autoFit: false }, root);
-      expect(svg.textContent).toContain(root.content.replace(/<[^>]+>/g, "").trim() || "Interfaces");
+      expect(svg.textContent).toContain(title);
       expect(svg.innerHTML.length).toBeGreaterThan(20);
       expect(svg.querySelector("circle")).toBeTruthy();
       const exported = inlineThemeColors(svg.outerHTML);
