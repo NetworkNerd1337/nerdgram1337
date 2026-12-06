@@ -1,7 +1,8 @@
 import { toCsv } from "../../../server/src/cableMap/csv.ts";
 import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.ts";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
-import { escapeXml, sanitizeSvg } from "../../../server/src/cableMap/svg.ts";
+import { escapeXml } from "../../../server/src/cableMap/svg.ts";
+import { sanitizeSvg } from "./sanitizeSvg";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -85,7 +86,8 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
 
 export async function svgToPng(svg: string): Promise<Blob> {
   const clean = sanitizeSvg(svg);
-  if (/<foreignObject\b/i.test(clean) || /\son[a-z]+\s*=/i.test(clean)) {
+  const lower = clean.toLowerCase();
+  if (lower.includes("<foreignobject") || lower.includes("<script")) {
     throw new Error("Could not draw that view.");
   }
   const image = new Image();

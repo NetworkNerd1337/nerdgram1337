@@ -8,7 +8,7 @@ import { cableMapFileName } from "../lib/cablePaths";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
-import { sanitizeSvg } from "../../../server/src/cableMap/svg.ts";
+import { sanitizeSvg } from "./sanitizeSvg";
 import { renderForExport } from "../lib/mermaidRender";
 import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";

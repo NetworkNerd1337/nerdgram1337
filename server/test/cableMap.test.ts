@@ -14,7 +14,7 @@ import {
   parseNetbox,
   parseScheduleCsv,
 } from "../src/cableMap/parse.js";
-import { sanitizeSvg } from "../src/cableMap/svg.js";
+import { sanitizeSvg } from "../src/cableMap/sanitizeSvg.js";
 import { connectionMermaid, hierarchyMarkdown, hierarchySvg, traceCable } from "../src/cableMap/views.js";
 import { isDataFileName } from "../src/dataFiles.js";
 import { makeTempDataDir } from "./helpers.js";
@@ -150,6 +150,16 @@ describe("cable map parsers", () => {
     expect(svg).not.toMatch(/<foreignObject/i);
     expect(svg).not.toMatch(/<img/i);
     expect(svg).not.toMatch(/<[^>]*\sonerror\s*=/i);
+    const broken = [
+      "<svg><script>alert(1)</script ></svg>",
+      "<svg><scr<script></script>ipt>alert(1)</script></svg>",
+      '<svg><g ononclick="x" click="y"/></svg>',
+    ];
+    for (const sample of broken) {
+      const cleaned = sanitizeSvg(sample).toLowerCase();
+      expect(cleaned, sample).not.toContain("<script");
+      expect(cleaned, sample).not.toMatch(/\son[a-z]+\s*=/);
+    }
     const idf1 = blankRun("a");
     idf1.source = { ...idf1.source, room: "IDF1", panel: "PP1", port: "1" };
     idf1.destination = { ...idf1.destination, room: "Office", panel: "PP9", port: "1" };
