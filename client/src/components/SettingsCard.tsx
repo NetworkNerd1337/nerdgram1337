@@ -1,62 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  alignSampleSettled,
+  chooseSpySection,
+  defaultCardOpen,
+  headerScrollTop,
+  SettingsCardsContext,
+  useSettingsCards,
+  type AlignSample,
+  type SettingsCardsContextValue,
+} from "../lib/settingsCardModel";
 
 const STORAGE_KEY = "nerdgram.settingsCards";
 
-type CardsContext = {
-  isOpen: (id: string) => boolean;
-  toggle: (id: string) => void;
-  expand: (id: string) => void;
-  focus: (id: string) => void;
-  pin: (id: string) => void;
-  setAll: (ids: readonly string[], open: boolean) => void;
-  activeId: string | null;
-  activate: (id: string | null) => void;
-  spyId: string | null;
-  setSpy: (id: string | null) => void;
-};
-
-export type SpyCard = { id: string; top: number };
-
-/**
- * The section in view is the card whose header is closest to, and at or above,
- * a line just under the sticky bar. Tops are visual, so two columns stay in
- * reading order. The first card wins at the top of the page, and the last card
- * wins when the page cannot scroll any further.
- */
-export function chooseSpySection(
-  cards: readonly SpyCard[],
-  probe: number,
-  scroll: { top: number; max: number; focus?: string | null },
-): string | null {
-  if (scroll.focus) return scroll.focus;
-  if (cards.length === 0) return null;
-  if (scroll.top <= 1) return cards[0]?.id ?? null;
-  if (scroll.max > 8 && scroll.top >= scroll.max - 1) return cards[cards.length - 1]?.id ?? null;
-  let best: SpyCard | null = null;
-  for (const card of cards) {
-    if (card.top <= probe + 0.5 && (best == null || card.top >= best.top)) best = card;
-  }
-  return (best ?? cards[0])?.id ?? null;
-}
-
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
-
-/** Scroll offset that puts the header on the sticky bar's bottom edge, clamped to the page. */
-export function headerScrollTop(input: { scrollTop: number; headerTop: number; barBottom: number; maxScroll: number }): number {
-  const desired = input.scrollTop + (input.headerTop - input.barBottom);
-  const max = Math.max(0, input.maxScroll);
-  return Math.min(max, Math.max(0, desired));
-}
-
-export type AlignSample = { headerTop: number; barBottom: number };
-
-/** True once two samples in a row report the same header and bar. */
-export function alignSampleSettled(previous: AlignSample | null, next: AlignSample): boolean {
-  if (!previous) return false;
-  return previous.headerTop === next.headerTop && previous.barBottom === next.barBottom;
-}
-
-const SettingsCardsContext = createContext<CardsContext | null>(null);
 
 function readStored(): Record<string, boolean> {
   try {
@@ -80,12 +36,6 @@ function writeStored(value: Record<string, boolean>) {
   } catch {
     // The cards still open and close for this visit.
   }
-}
-
-/** Appearance starts open. Every other card starts collapsed until this browser remembers a choice. */
-export function defaultCardOpen(id: string, stored: Record<string, boolean>): boolean {
-  if (id in stored) return stored[id] === true;
-  return id === "appearance";
 }
 
 export function SettingsCardsProvider({
@@ -293,7 +243,7 @@ export function SettingsCardsProvider({
     };
   }, [alignHeader, ids, stored]);
 
-  const value = useMemo<CardsContext>(
+  const value = useMemo<SettingsCardsContextValue>(
     () => ({
       isOpen: (id) => defaultCardOpen(id, stored),
       toggle: (id) => persist({ ...stored, [id]: !defaultCardOpen(id, stored) }),
@@ -320,10 +270,6 @@ export function SettingsCardsProvider({
   );
 
   return <SettingsCardsContext.Provider value={value}>{children}</SettingsCardsContext.Provider>;
-}
-
-export function useSettingsCards(): CardsContext | null {
-  return useContext(SettingsCardsContext);
 }
 
 export function SettingsCard({

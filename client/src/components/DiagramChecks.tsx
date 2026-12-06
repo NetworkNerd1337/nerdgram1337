@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSharedDiagramLint } from "./DiagramLintProvider";
+import { useSharedDiagramLint } from "./diagramLintContext";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import {

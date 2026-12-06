@@ -259,4 +259,191 @@ interface Vlan10
     expect(filterConfigTree(junos.document.root, "zqTreeFw")).toBeNull();
     expect(offlineConfigHtml(configToMarkdown(junos.document.root), "edge")).not.toMatch(/zqTree/);
   });
+
+  it("hides a secret whose text is a keyword, cipher, length, or type word", () => {
+    const privRead = maskLine("snmp-server user u g v3 auth sha zqKeep priv aes 128 read").text;
+    expect(privRead).toContain("aes 128");
+    expect(privRead).not.toContain("read");
+    expect(privRead).not.toContain("zqKeep");
+    const privLen = maskLine("priv aes 128 256").text;
+    expect(privLen).toBe("priv aes 128 ••••");
+    expect(maskLine("priv aes 256").text).toBe("priv aes ••••");
+    expect(maskLine("priv aes 128").text).toBe("priv aes ••••");
+    const group = maskLine("snmp-server group G v3 priv read VIEW").text;
+    expect(group).toContain("priv read VIEW");
+    for (const keyword of ["write", "notify", "access", "context"]) {
+      expect(maskLine(`snmp-server group G v3 priv ${keyword} NAME`).text).toContain(`${keyword} NAME`);
+    }
+
+    const ntpType = maskLine("ntp authentication-key 1 md5 type 7").text;
+    expect(ntpType).toContain("md5");
+    expect(ntpType).not.toContain("type");
+    expect(ntpType).toMatch(/\b7\b/);
+    const ntpAfter = maskLine("ntp authentication-key 1 md5 7 type").text;
+    expect(ntpAfter).toMatch(/\b7\b/);
+    expect(ntpAfter).not.toContain("type");
+    const junos = maskLine("set system ntp authentication-key 1 type md5 value type").text;
+    expect(junos).toContain("type md5 value");
+    expect(junos).not.toMatch(/value type$/);
+    expect(junos.endsWith("value ••••")).toBe(true);
+
+    const localized = maskLine("snmp-server user u g v3 auth sha localizedkey priv aes 128 localizedkey").text;
+    expect(localized).not.toContain("localizedkey");
+    const keyword = maskLine("snmp-server user u g v3 auth sha localized zqLoc priv aes 128 localized zqPriv").text;
+    expect(keyword).toContain("localized");
+    expect(keyword).not.toContain("zqLoc");
+    expect(keyword).not.toContain("zqPriv");
+    const trailing = maskLine("snmp-server user ops auth sha zqAuth priv aes-128 zqPriv localizedkey").text;
+    expect(trailing).toContain("localizedkey");
+    expect(trailing).not.toContain("zqAuth");
+    expect(trailing).not.toContain("zqPriv");
+
+    expect(maskLine("radius-server host 192.0.2.9 key key").text).not.toMatch(/\bkey\s*$/);
+    expect(maskLine("crypto isakmp key key address 192.0.2.11").text).toContain("192.0.2.11");
+    expect(maskLine("crypto isakmp key key address 192.0.2.11").text).not.toMatch(/key key/);
+    expect(maskLine("key 1 cisco").text).toBe("key 1 cisco");
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
+    expect(maskLine("ospfv3 encryption ipsec spi 20 esp aes-cbc 128 zqK1 sha1 zqK2").text).toContain("spi 20");
+    expect(maskLine("tacacs-server host 192.0.2.32 vrf MGMT key zqTac timeout 5").text).toContain("timeout 5");
+    expect(maskLine("snmp-server host 192.0.2.22 vrf MGMT version 2c zqComm udp-port 162").text).toContain("udp-port 162");
+  });
+
+  it("hides the trailing value when a secret command is not in the usual order", () => {
+    const standby = maskLine("standby 1 authentication text 7 KEY").text;
+    expect(standby).toContain("text 7");
+    expect(standby).not.toContain("KEY");
+    expect(maskLine("standby 1 authentication text 7").text).not.toMatch(/\b7\b/);
+    const wpa = maskLine("security wpa psk KEY").text;
+    expect(wpa).not.toContain("KEY");
+    const wpaTyped = maskLine("security wpa psk ascii 0 KEY").text;
+    expect(wpaTyped).toContain("ascii 0");
+    expect(wpaTyped).not.toContain("KEY");
+    const auth = maskLine("auth sha 7 KEY").text;
+    expect(auth).toMatch(/\b7\b/);
+    expect(auth).not.toContain("KEY");
+    const user = maskLine("snmp-server user u g v3 auth sha 7 KEY priv aes 128 7 PRIV").text;
+    expect(user).toContain("auth sha 7");
+    expect(user).toContain("aes 128 7");
+    expect(user).not.toContain("KEY");
+    expect(user).not.toContain("PRIV");
+    expect(maskLine("username admin secret 5 KEY").text).not.toContain("KEY");
+    expect(maskLine("radius-server host 192.0.2.9 key 7 KEY").text).toMatch(/\b7\b/);
+    expect(maskLine("radius-server host 192.0.2.9 key 7 KEY").text).not.toContain("KEY");
+  });
+
+  it("hides a Junos NTP key when value comes first or type is absent", () => {
+    const first = maskLine("set system ntp authentication-key 1 value SECn").text;
+    expect(first).toContain("value");
+    expect(first).not.toContain("SECn");
+    const ordered = maskLine("set system ntp authentication-key 1 value SECn type md5").text;
+    expect(ordered).toContain("value");
+    expect(ordered).toContain("type md5");
+    expect(ordered).not.toContain("SECn");
+    const typed = maskLine("set system ntp authentication-key 1 type md5 value SECn").text;
+    expect(typed).toContain("type md5 value");
+    expect(typed).not.toContain("SECn");
+    expect(maskLine("authentication-key 1 value SECn type md5;").text).not.toContain("SECn");
+    const braced = parseConfig("system { ntp { authentication-key 1 value SECn type md5; } }\n", "junos");
+    expect(braced.ok).toBe(true);
+    if (braced.ok) {
+      const lines = braced.document.root.lines.join("\n");
+      expect(lines).toContain("value");
+      expect(lines).toContain("type md5");
+      expect(lines).not.toContain("SECn");
+    }
+  });
+
+  it("masks an IOS-family NTP password that is the word value", () => {
+    const typed = maskLine("ntp authentication-key 1 md5 value 7").text;
+    expect(typed).not.toMatch(/\bvalue\b/);
+    expect(typed).toMatch(/\b7\b/);
+    expect(maskLine("ntp authentication-key 1 md5 value").text).not.toMatch(/\bvalue\b/);
+    for (const format of ["ios", "nxos", "eos"] as const) {
+      for (const line of ["ntp authentication-key 1 md5 value 7", "ntp authentication-key 1 md5 value"]) {
+        const parsed = parseConfig(`hostname edge\n${line}\n`, format);
+        expect(parsed.ok, `${format} ${line}`).toBe(true);
+        if (!parsed.ok) continue;
+        const shown = parsed.document.root.lines.join("\n");
+        expect(shown, `${format} ${line}`).not.toMatch(/\bvalue\b/);
+        if (line.endsWith(" 7")) expect(shown, format).toMatch(/\b7\b/);
+      }
+    }
+    expect(maskLine("set system ntp authentication-key 1 value SECn").text).toContain("value");
+    expect(maskLine("set system ntp authentication-key 1 type md5 value SECn").text).not.toContain("SECn");
+  });
+
+  it("hides the key after a junk keyword in the secret slot", () => {
+    expect(maskLine("wpa-psk ascii key-string SECw").text).not.toContain("SECw");
+    expect(maskLine("snmp-server user u g v3 auth md5 key-string SECs").text).not.toContain("SECs");
+    expect(maskLine("priv des key-string SECs").text).not.toContain("SECs");
+    expect(maskLine("priv des key-string localizedkey").text).toContain("localizedkey");
+    expect(maskLine("set protocols bgp group EDGE authentication-key type SECb").text).not.toContain("SECb");
+    expect(maskLine("set protocols ldp authentication-key type SECl").text).not.toContain("SECl");
+    expect(maskLine("set protocols rsvp interface ge-0/0/0 authentication-key type SECr").text).not.toContain("SECr");
+    expect(maskLine("set protocols bgp group EDGE neighbor 192.0.2.12 authentication-key zqJunosBgp").text).not.toContain("zqJunosBgp");
+  });
+
+  it("hides the key after an HSRP or VRRP type digit or a junk keyword", () => {
+    for (const digit of ["4", "5", "6", "8", "9"]) {
+      const text = maskLine(`standby 1 authentication md5 key-string ${digit} SECh`).text;
+      expect(text, digit).toContain("key-string");
+      expect(text, digit).not.toContain("SECh");
+    }
+    const kept = maskLine("standby 1 authentication md5 key-string 0 SECh").text;
+    expect(kept).toContain("key-string 0");
+    expect(kept).not.toContain("SECh");
+    expect(maskLine("standby 1 authentication md5 key-string 7 SECh").text).toMatch(/\b7\b/);
+    const junk = maskLine("vrrp 1 authentication text key-string SECv").text;
+    expect(junk).not.toContain("SECv");
+    expect(junk).not.toContain("key-string");
+    const vrrp = maskLine("vrrp 1 authentication md5 key-string 5 SECh").text;
+    expect(vrrp).not.toContain("SECh");
+    expect(maskLine("vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp").text).toMatch(/\b7\b/);
+    expect(maskLine("vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp").text).not.toContain("SEC_vrrp");
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
+  });
+
+  it("does not reveal a secret these families already hide", () => {
+    const hiddenSecrets: Array<[string, string]> = [
+      ["set system ntp authentication-key 1 value SECn", "SECn"],
+      ["set system ntp authentication-key 1 value SECn type md5", "SECn"],
+      ["authentication-key 1 value SECn type md5;", "SECn"],
+      ["set system ntp authentication-key 1 type md5 value SECn", "SECn"],
+      ["ntp authentication-key 1 md5 value 7", "value"],
+      ["ntp authentication-key 5 md5 zqNtp 7", "zqNtp"],
+      ["ntp authentication-key 2 md5 7 HASHVALUE", "HASHVALUE"],
+      ["standby 1 authentication md5 key-string 5 SECh", "SECh"],
+      ["standby 1 authentication md5 key-string 0 zqHsrpMd5", "zqHsrpMd5"],
+      ["standby 1 authentication text zqHsrpText", "zqHsrpText"],
+      ["standby 1 authentication text 7 KEY", "KEY"],
+      ["vrrp 1 authentication text key-string SECv", "SECv"],
+      ["vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp", "SEC_vrrp"],
+      ["security wpa psk KEY", "KEY"],
+      ["auth sha 7 KEY", "KEY"],
+    ];
+    for (const [line, secret] of hiddenSecrets) {
+      expect(maskLine(line).text, line).not.toContain(secret);
+    }
+    expect(maskLine("ntp authentication-key 1 md5 value 7").text).toMatch(/\b7\b/);
+    expect(maskLine("ntp authentication-key 5 md5 zqNtp 7").text).toMatch(/\b7\b/);
+    expect(maskLine("standby 1 authentication md5 key-string 0 zqHsrpMd5").text).toContain("key-string");
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toBe("standby 1 authentication md5 key-chain KC");
+  });
+
+  it("keeps masking the word after a secret word in a description", () => {
+    const prose = maskLine("description this is the secret for the door").text;
+    expect(prose).toContain("description this is the secret");
+    expect(prose).not.toContain("for");
+    const life = maskLine("neighbor 192.0.2.3 description my secret life").text;
+    expect(life).toContain("my secret");
+    expect(life).not.toContain("life");
+    const edge = maskLine("router bgp 65000 description edge key uplink").text;
+    expect(edge).not.toContain("uplink");
+    expect(maskLine("interface GigabitEthernet0/1 description uplink to secret-lab").text).toContain("secret-lab");
+    expect(maskLine("line vty 0 4 description console access key").text).toContain("access key");
+    const named = maskLine("username description secret 0 zqDescUser").text;
+    expect(named).not.toContain("zqDescUser");
+    const junos = maskLine('set system login user description authentication plain-text-password "zqDescJunos"').text;
+    expect(junos).not.toContain("zqDescJunos");
+  });
 });

@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Changed:** The README names Config explorer, Who's editing, the topology view, Share a diagram, Suggest groups, Dashboard refresh, and New release notice. Syntax reference sits under Workspace. Config explorer is in the features contents, and Save conflict is listed under Editing. The long Config explorer, cable export, Diagram health page, diagram health cards, Diagram info, dashboard header, Docker install, and security sections are split into shorter paragraphs. The facts are the same (#511).
+- **Fixed:** Config explorer hides a password that sits in the secret slot even when that password is a keyword, a cipher name, a key length, or a type word. `auth sha 7`, `standby authentication text 7`, and `security wpa psk` hide the value after the type digit. A Junos NTP `value` introduces the key in either order with `type`. On IOS, NX-OS, and EOS the word `value` after the algorithm is the key. A type digit or `key-string` before an HSRP or VRRP key still hides that key, and so does a `key-string` in the secret slot or a Junos `authentication-key type`. A description that reads like a sentence still hides the next word after `secret`, `password`, or `key`, so a real password in that spot stays hidden (#510).
 
 ## 2.7.6 "Chronometer" - 2026-12-06
 
@@ -14,7 +15,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## 2.7.5 "Chronometer" - 2026-12-06
 
-- **Fixed:** A NetBox cable export stores colour with a leading `#`. A wrapped hierarchy link stops at the label instead of crossing the text.
+- **Fixed:** A NetBox cable export stores colour with a leading `#`. A wrapped hierarchy link stops at the label instead of crossing the text (#507).
 - **Fixed:** Config explorer hides an `encryption vlan` PSK when `key` comes before `transmit-key`. A mid-line description stays visible only when no secret keyword follows it, in any case. A one-line Junos brace block is part of the tree, including a quoted `{` or `;`. An exported map writes the open-circle colour as a colour, and the Markmap bundle does not include a remote script loader (#506).
 - **Changed:** The README shows the Config explorer screenshot (#506).
 - **Added:** Cable map, under Tools, keeps a cable schedule in its own `.cablemap.json` file. From data reads labels, CDP or LLDP with interface descriptions, a NetBox cable export or cable trace, or a schedule CSV. The grid, connection, trace, rack, and hierarchy views, and CSV export, do not change `.mmd` files. Saved SVG keeps the labels as text and resolved colours. A tall picture is more than one PNG. The PDF includes every filled column. An open map can be locked and is listed in Who's editing. The window that holds the lock can save and trash it, and overwriting keeps that lock. Another window is read-only. A NetBox 3.3 trace hop is a near-end list, a cable, and a far-end list, and keeps length and colour when the cable has them. Hierarchy label plates sit behind the circles and links (#490).

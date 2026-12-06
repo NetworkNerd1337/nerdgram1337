@@ -48,7 +48,7 @@ describe("cable map lock", () => {
   it("asks for a lock on the cable map path", async () => {
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
     releaseLock.mockResolvedValue(undefined);
-    const beacon = vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
     const host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);

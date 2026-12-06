@@ -14,7 +14,10 @@ export function SuggestGroupsDialog({ source, onClose, onAccept }: SuggestGroups
   const canAccept = suggestion.flowchart && checked.length > 0;
   const opener = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;

@@ -4,7 +4,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { SettingsCard, SettingsCardsProvider, alignSampleSettled, chooseSpySection, defaultCardOpen, headerScrollTop, useSettingsCards } from "../src/components/SettingsCard";
+import { SettingsCard, SettingsCardsProvider } from "../src/components/SettingsCard";
+import { alignSampleSettled, chooseSpySection, defaultCardOpen, headerScrollTop, useSettingsCards } from "../src/lib/settingsCardModel";
 
 const ids = ["appearance", "style-presets", "host", "bookmarks"];
 

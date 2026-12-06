@@ -11,6 +11,7 @@ const CRAFTED = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www
   <a id="local" xlink:href="nerdgram:Sites/Atlanta.mmd"><text>local</text></a>
   <a id="relative" href="../Other.mmd"><text>relative</text></a>
   <a id="js" href="javascript:alert(1)"><text>js</text></a>
+  <a id="tab" href="java&#9;script:alert(1)"><text>tab</text></a>
   <a id="vb" xlink:href="vbscript:msgbox(1)"><text>vb</text></a>
 </svg>`;
 
@@ -19,6 +20,7 @@ describe("client svg click urls", () => {
     const cleaned = stripDangerousSvgUrls(CRAFTED);
     expect(cleaned).not.toContain("data:image/svg+xml");
     expect(cleaned).not.toContain("javascript:");
+    expect(cleaned).not.toContain("java&#9;script:");
     expect(cleaned).not.toContain("vbscript:");
     expect(cleaned).toContain('href="data:image/png;base64,iVBORw0KGgo="');
     expect(cleaned).toContain('href="https://example.com/diagram"');
@@ -28,6 +30,7 @@ describe("client svg click urls", () => {
     const doc = new DOMParser().parseFromString(cleaned, "image/svg+xml");
     expect(doc.getElementById("svgxml")?.getAttribute("href")).toBeNull();
     expect(doc.getElementById("js")?.getAttribute("href")).toBeNull();
+    expect(doc.getElementById("tab")?.getAttribute("href")).toBeNull();
     expect(doc.getElementById("vb")?.getAttribute("xlink:href")).toBeNull();
     expect(doc.getElementById("png")?.getAttribute("href")).toBe("data:image/png;base64,iVBORw0KGgo=");
     expect(doc.getElementById("web")?.getAttribute("href")).toBe("https://example.com/diagram");
