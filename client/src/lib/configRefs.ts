@@ -98,7 +98,14 @@ export function refsToTree(report: RefReport, direction: RefDirection): ConfigNo
 
   const root = refNode(direction === "uses" ? "Uses" : "Used by");
   if (direction === "uses") {
-    for (const site of report.sites) root.children.push(walk(site, new Set([site.key])));
+    const nested = new Set<string>();
+    for (const site of report.sites) {
+      for (const use of site.uses) if (use.startsWith("site:")) nested.add(use);
+    }
+    for (const site of report.sites) {
+      if (nested.has(site.key)) continue;
+      root.children.push(walk(site, new Set([site.key])));
+    }
     if (report.orphans.length > 0) {
       const group = refNode("Orphaned");
       for (const obj of report.orphans) group.children.push(refNode(`${displayName(obj, 0)}`));
@@ -167,12 +174,78 @@ class Graph {
         const target = this.objects.get(use) ?? this.sites.find((item) => item.key === use);
         if (target) this.link(group, target);
       }
+      for (const owner of [...this.objects.values(), ...this.sites]) {
+        if (owner === site || !owner.uses.includes(site.key)) continue;
+        owner.uses = owner.uses.filter((key) => key !== site.key);
+        this.link(owner, group);
+      }
       this.sites = this.sites.filter((item) => item !== site);
     }
   }
 }
 
 type Frame = { indent: number; type: string; site: RefObject | null; object: RefObject | null };
+
+function attachNeighbor(graph: Graph, parent: RefObject | null, name: string): RefObject {
+  const neighbor = graph.site(`neighbor:${name}`, `neighbor ${name}`);
+  if (parent && parent.key !== neighbor.key) graph.link(parent, neighbor);
+  return neighbor;
+}
+
+function takeNeighborStatement(graph: Graph, parent: RefObject, line: string): boolean {
+  const named = /^neighbor\s+(\S+)\s+(peer-group|route-map|prefix-list|filter-list)\s+(\S+)/i.exec(line);
+  if (named?.[1] && named[2] && named[3]) {
+    const neighbor = attachNeighbor(graph, parent, named[1]);
+    const verb = named[2].toLowerCase();
+    if (verb === "peer-group") graph.link(neighbor, graph.use("peer-group", named[3]));
+    else if (verb === "route-map") graph.link(neighbor, graph.use("route-map", named[3]));
+    else if (verb === "prefix-list") graph.link(neighbor, graph.use("prefix-list", named[3]));
+    else graph.link(neighbor, graph.use("as-path", named[3]));
+    return true;
+  }
+  const direct = /^(route-map|prefix-list|filter-list)\s+(\S+)\s+(?:in|out)\b/i.exec(line);
+  if (!direct?.[1] || !direct[2] || !parent.key.startsWith("site:neighbor:")) return false;
+  const verb = direct[1].toLowerCase();
+  if (verb === "route-map") graph.link(parent, graph.use("route-map", direct[2]));
+  else if (verb === "prefix-list") graph.link(parent, graph.use("prefix-list", direct[2]));
+  else graph.link(parent, graph.use("as-path", direct[2]));
+  return true;
+}
+
+function takeNat(graph: Graph, line: string): boolean {
+  const match = /^ip nat (?:inside|outside) source (list|route-map)\s+(\S+)\s+(pool|interface)\s+(\S+)/i.exec(line);
+  if (!match?.[1] || !match[2] || !match[3] || !match[4]) return false;
+  const kind = match[1].toLowerCase();
+  const site = graph.site(`nat:${kind} ${match[2]}`, `NAT ${kind} ${match[2]}`);
+  graph.link(site, kind === "list" ? graph.use("acl", match[2]) : graph.use("route-map", match[2]));
+  if (match[3].toLowerCase() === "pool") graph.link(site, graph.use("nat-pool", match[4]));
+  return true;
+}
+
+function takeSnmpAcl(graph: Graph, line: string): boolean {
+  const ios = /^snmp-server\s+community\s+\S+\s+(?:RO|RW)\s+(\S+)/i.exec(line);
+  if (ios?.[1] && !/^(?:view|access|ipv6)$/i.test(ios[1])) {
+    graph.link(graph.site("snmp:community", "SNMP community"), graph.use("acl", ios[1]));
+    return true;
+  }
+  const nx = /^snmp-server\s+community\s+\S+\s+use-(?:acl|ipv4acl|ipv6acl)\s+(\S+)/i.exec(line);
+  if (nx?.[1]) {
+    graph.link(graph.site("snmp:community", "SNMP community"), graph.use("acl", nx[1]));
+    return true;
+  }
+  return false;
+}
+
+function linkPolicies(graph: Graph, site: RefObject | null, imported: string[], exported: string[]) {
+  if (!site) return;
+  for (const name of [...imported, ...exported]) graph.link(site, graph.use("policy-statement", name));
+}
+
+function protocolLabel(name: string): string {
+  if (name === "ospf") return "OSPF";
+  if (name === "ospf3") return "OSPFv3";
+  return "IS-IS";
+}
 
 function walkCisco(text: string, graph: Graph) {
   const stack: Frame[] = [];
@@ -195,7 +268,7 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
       graph.link(parent.site, graph.use("acl", access[1]));
       return true;
     }
-    const policy = /^service-policy\s+(?:input|output)\s+(\S+)/i.exec(line);
+    const policy = /^service-policy(?:\s+type\s+(?:qos|queuing|network-qos))?\s+(?:input|output)\s+(\S+)/i.exec(line);
     if (policy?.[1]) {
       graph.link(parent.site, graph.use("policy-map", policy[1]));
       return true;
@@ -230,16 +303,12 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
       graph.define("peer-group", definedGroup[1]);
       return true;
     }
-    const member = /^neighbor\s+(\S+)\s+peer-group\s+(\S+)/i.exec(line);
-    if (member?.[1] && member[2]) {
-      graph.link(graph.site(`neighbor:${member[1]}`, `neighbor ${member[1]}`), graph.use("peer-group", member[2]));
+    const bareNeighbor = /^neighbor\s+(\S+)\s*$/i.exec(line);
+    if (bareNeighbor?.[1]) {
+      stack.push({ indent, type: "neighbor", site: attachNeighbor(graph, parent.site, bareNeighbor[1]), object: null });
       return true;
     }
-    const routeMap = /^neighbor\s+(\S+)\s+route-map\s+(\S+)\s+(?:in|out)\b/i.exec(line);
-    if (routeMap?.[1] && routeMap[2]) {
-      graph.link(graph.site(`neighbor:${routeMap[1]}`, `neighbor ${routeMap[1]}`), graph.use("route-map", routeMap[2]));
-      return true;
-    }
+    if (takeNeighborStatement(graph, parent.site, line)) return true;
     const redist = /^redistribute\s+.+\broute-map\s+(\S+)/i.exec(line);
     if (redist?.[1]) {
       graph.link(parent.site, graph.use("route-map", redist[1]));
@@ -253,7 +322,21 @@ function takeChild(graph: Graph, stack: Frame[], parent: Frame, line: string, in
     }
     return false;
   }
+  if (parent.type === "neighbor" && parent.site) {
+    if (/^address-family\s+\S/i.test(line)) {
+      stack.push({ indent, type: "af", site: parent.site, object: null });
+      return true;
+    }
+    return takeNeighborStatement(graph, parent.site, line);
+  }
   if (parent.type === "route-map" && parent.object) {
+    const otherPrefix = /^match ip(?:v6)? (?:next-hop|route-source) prefix-list\s+(.+)/i.exec(line);
+    if (otherPrefix?.[1]) {
+      for (const name of otherPrefix[1].split(/\s+/)) {
+        if (name) graph.link(parent.object, graph.use("prefix-list", name));
+      }
+      return true;
+    }
     const prefixes = /^match ip(?:v6)? address prefix-list\s+(.+)/i.exec(line);
     if (prefixes?.[1]) {
       for (const name of prefixes[1].split(/\s+/)) {
@@ -394,18 +477,7 @@ function takeStanza(graph: Graph, stack: Frame[], line: string, indent: number) 
     graph.define("nat-pool", pool[1]);
     return;
   }
-  const natList = /^ip nat inside source list\s+(\S+)\s+pool\s+(\S+)/i.exec(line);
-  if (natList?.[1] && natList[2]) {
-    const site = graph.site(`nat:list ${natList[1]}`, `NAT list ${natList[1]}`);
-    graph.link(site, graph.use("acl", natList[1]));
-    graph.link(site, graph.use("nat-pool", natList[2]));
-    return;
-  }
-  const natMap = /^ip nat inside source route-map\s+(\S+)/i.exec(line);
-  if (natMap?.[1]) {
-    graph.link(graph.site(`nat:route-map ${natMap[1]}`, `NAT route-map ${natMap[1]}`), graph.use("route-map", natMap[1]));
-    return;
-  }
+  if (takeNat(graph, line) || takeSnmpAcl(graph, line)) return;
   const vrf = /^(?:vrf definition|vrf context|ip vrf)\s+(\S+)/i.exec(line);
   if (vrf?.[1]) {
     stack.push({ indent, type: "vrf", site: graph.site(`vrf:${vrf[1]}`, `vrf ${vrf[1]}`), object: null });
@@ -440,12 +512,10 @@ function walkJunosSet(text: string, graph: Graph) {
     if (parts[0] === "protocols" && parts[1] === "bgp") {
       const groupAt = parts.indexOf("group");
       const group = groupAt >= 0 ? parts[groupAt + 1] : "";
-      const imported = readList(parts, "import");
-      const exported = readList(parts, "export");
-      if (group && (imported.length > 0 || exported.length > 0)) {
-        const site = graph.site(`bgp:${group}`, `BGP group ${group}`);
-        for (const name of [...imported, ...exported]) graph.link(site, graph.use("policy-statement", name));
-      }
+      linkPolicies(graph, group ? graph.site(`bgp:${group}`, `BGP group ${group}`) : null, readList(parts, "import"), readList(parts, "export"));
+    }
+    if (parts[0] === "protocols" && (parts[1] === "ospf" || parts[1] === "ospf3" || parts[1] === "isis")) {
+      linkPolicies(graph, graph.site(`protocol:${parts[1]}`, protocolLabel(parts[1])), readList(parts, "import"), readList(parts, "export"));
     }
   }
 }
@@ -484,11 +554,15 @@ function walkJunosBraces(text: string, graph: Graph) {
       const name = direct?.[2] ?? nested?.[2];
       if (iface && name) graph.link(graph.site(`interface:${iface}`, `interface ${iface}`), graph.use("firewall-filter", name));
     }
-    if (path[0] === "protocols" && path[1] === "bgp" && /^(import|export)\b/i.test(body)) {
-      const group = path.find((item) => item.startsWith("group "))?.split(/\s+/)[1] ?? "bgp";
+    if (path[0] === "protocols" && /^(import|export)\b/i.test(body)) {
       const names = body.replace(/^(import|export)\s+/i, "").replaceAll("[", " ").replaceAll("]", " ").split(/\s+/).filter(Boolean);
-      const site = graph.site(`bgp:${group}`, `BGP group ${group}`);
-      for (const name of names) graph.link(site, graph.use("policy-statement", name));
+      const proto = path[1] ?? "";
+      if (proto === "bgp") {
+        const group = path.find((item) => item.startsWith("group "))?.split(/\s+/)[1] ?? "bgp";
+        linkPolicies(graph, graph.site(`bgp:${group}`, `BGP group ${group}`), /import/i.test(body) ? names : [], /export/i.test(body) ? names : []);
+      } else if (proto === "ospf" || proto === "ospf3" || proto === "isis") {
+        linkPolicies(graph, graph.site(`protocol:${proto}`, protocolLabel(proto)), /import/i.test(body) ? names : [], /export/i.test(body) ? names : []);
+      }
     }
   }
 }

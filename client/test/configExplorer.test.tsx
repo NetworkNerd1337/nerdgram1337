@@ -112,6 +112,28 @@ describe("config explorer page", () => {
       search.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(host.textContent).toContain("GigabitEthernet0/0");
+    const structure = [...host.querySelectorAll("button")].find((button) => button.textContent === "Structure");
+    await act(async () => {
+      structure?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      proto?.set?.call(search, "zzz-nothing");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      search.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("No matching branch.");
+    expect(host.querySelector('input[aria-label="Search configuration"]')).toBeInstanceOf(HTMLInputElement);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent === "Fit")).toBe(true);
+    expect(host.querySelector(".config-toolbar")).toBeTruthy();
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      proto?.set?.call(search, "");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      search.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.textContent).not.toContain("No matching branch.");
+    expect(transformed.markdown).toContain("Interfaces");
   });
 
   it("uses theme tokens for light and dark", () => {
@@ -124,7 +146,10 @@ describe("config explorer page", () => {
     const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
     expect(css).toMatch(/\.config-map-svg\s*\{[^}]*background:\s*var\(--bg\)/);
     expect(css).toMatch(/\.config-page\s*\{[^}]*color:\s*var\(--ink\)/);
-    const html = offlineConfigHtml("<svg></svg>", "edge-rtr");
+    const html = offlineConfigHtml('<svg><style>.a{stroke:var(--line);fill:var(--ink)}</style></svg>', "edge-rtr");
+    expect(html).not.toContain("var(--line)");
+    expect(html).not.toContain("var(--ink)");
+    expect(html).toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
     expect(html).not.toMatch(/<script[^>]+src=/i);
     expect(html).not.toMatch(/cdn|unpkg|jsdelivr/i);
   });

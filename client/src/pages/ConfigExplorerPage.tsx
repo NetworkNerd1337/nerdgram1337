@@ -10,7 +10,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMarkdown,
@@ -180,7 +180,7 @@ export function ConfigExplorerPage() {
           </div>
         </div>
         {error ? <p className="error-banner" role="alert">{error}</p> : null}
-        {shown ? (
+        {active ? (
           <>
             <div className="config-toolbar" role="toolbar" aria-label="Map controls">
               <span className="config-format">{formatLabel(format)}</span>
@@ -211,11 +211,11 @@ export function ConfigExplorerPage() {
                 Search
                 <input aria-label="Search configuration" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a branch" />
               </label>
-              <button type="button" className="btn btn-ghost" onClick={() => exportMap("svg", shown.label)}>Export SVG</button>
-              <button type="button" className="btn btn-ghost" onClick={() => exportMap("html", shown.label)}>Export HTML</button>
+              <button type="button" className="btn btn-ghost" onClick={() => exportMap("svg", active.label)}>Export SVG</button>
+              <button type="button" className="btn btn-ghost" onClick={() => exportMap("html", active.label)}>Export HTML</button>
             </div>
             {view === "references" && report ? <RefSummary report={report} /> : null}
-            {query.trim() && !shown.children.length && !shown.hit ? <p role="status">No matching branch.</p> : null}
+            {shown ? (
             <div className="config-stage">
               <ConfigMap
                 markdown={markdown}
@@ -231,6 +231,7 @@ export function ConfigExplorerPage() {
                 {notice ? <p role="status">{notice}</p> : null}
               </aside>
             </div>
+            ) : <p role="status">No matching branch.</p>}
           </>
         ) : null}
       </main>
@@ -332,7 +333,9 @@ function ConfigMap({
 }
 
 function configMapCss(): string {
-  return `.config-map-svg .markmap-node text, .config-map-svg .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .config-map-svg .markmap-link { stroke: var(--line); } .config-hit { font-weight: 700; }`;
+  return inlineThemeColors(
+    `.config-map-svg .markmap-node text, .config-map-svg .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .config-map-svg .markmap-link { stroke: var(--line); } .config-hit { font-weight: 700; }`,
+  );
 }
 
 function RefSummary({ report }: { report: RefReport }) {

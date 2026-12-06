@@ -152,6 +152,9 @@ describe("policy reference tree", () => {
     ]));
     const neighbor = findLabel(uses, "neighbor 192.0.2.2");
     expect(descendantLabels(neighbor ?? uses)).toEqual(expect.arrayContaining(["peer-group LEAF", "route-map BGP-OUT", "prefix-list LOCAL"]));
+    const router = findLabel(uses, "router bgp 65000");
+    expect(router?.children.map((child) => child.label)).toContain("neighbor 192.0.2.2");
+    expect(uses.children.map((child) => child.label)).not.toContain("neighbor 192.0.2.2");
     expect(findLabel(uses, "Orphaned")?.children.map((child) => child.label)).toEqual(expect.arrayContaining([
       "community-list UNUSED (orphaned)",
       "NAT pool ORPHAN-POOL (orphaned)",
@@ -205,6 +208,100 @@ describe("policy reference tree", () => {
       "prefix-list LOCAL",
     ]));
     expect(descendantLabels(refsToTree(braces, "usedBy"))).toContain("interface ge-0/0/0");
+  });
+
+  it("links ordinary NX-OS, IOS, and Junos policy syntax without false orphans", () => {
+    const nx = buildConfigRefs(`hostname dist-sw
+feature bgp
+interface Ethernet1/1
+ service-policy type qos input PM1
+policy-map type qos PM1
+ class class-default
+router bgp 65000
+ neighbor 192.0.2.2
+  address-family ipv4 unicast
+   route-map RM1 in
+   prefix-list PL1 out
+   filter-list 10 in
+route-map RM1 permit 10
+ip prefix-list PL1 seq 5 permit 10.0.0.0/8
+ip as-path access-list 10 permit _65000$
+ip access-list SNMP-ACL
+ 10 permit ip any any
+snmp-server community public use-acl SNMP-ACL
+`, "nxos");
+    expect(nx.orphans.map((item) => item.name)).toEqual([]);
+    expect(nx.missing.map((item) => item.name)).toEqual([]);
+    const nxUses = refsToTree(nx, "uses");
+    const nxRouter = findLabel(nxUses, "router bgp 65000");
+    expect(nxRouter?.children.map((child) => child.label)).toContain("neighbor 192.0.2.2");
+    expect(descendantLabels(findLabel(nxUses, "neighbor 192.0.2.2") ?? nxUses)).toEqual(expect.arrayContaining([
+      "route-map RM1",
+      "prefix-list PL1",
+      "as-path 10",
+    ]));
+    expect(descendantLabels(nxUses)).toEqual(expect.arrayContaining(["interface Ethernet1/1", "policy-map PM1", "SNMP community", "ACL SNMP-ACL"]));
+    const nxUsed = descendantLabels(refsToTree(nx, "usedBy"));
+    expect(nxUsed).toEqual(expect.arrayContaining(["neighbor 192.0.2.2", "interface Ethernet1/1", "SNMP community"]));
+
+    const ios = buildConfigRefs(`hostname edge-rtr
+router bgp 65000
+ neighbor 192.0.2.2 prefix-list PL1 in
+ neighbor 192.0.2.2 filter-list 10 out
+interface GigabitEthernet0/0
+ ip policy route-map PBR
+route-map PBR permit 10
+ match ip next-hop prefix-list NH
+ match ip route-source prefix-list SRC
+ip prefix-list PL1 seq 5 permit 10.0.0.0/8
+ip prefix-list NH seq 5 permit 10.0.0.0/8
+ip prefix-list SRC seq 5 permit 10.0.0.0/8
+ip as-path access-list 10 permit .*
+ip access-list standard NAT-ACL
+ permit 10.0.0.0 0.0.0.255
+ip nat inside source list NAT-ACL interface GigabitEthernet0/0 overload
+route-map NAT-RM permit 10
+ip nat inside source route-map NAT-RM interface GigabitEthernet0/1 overload
+ip access-list standard SNMP-ACL
+ permit 10.0.0.0 0.0.0.255
+snmp-server community public RO SNMP-ACL
+`, "ios");
+    expect(ios.orphans.map((item) => item.name)).toEqual([]);
+    expect(ios.missing.map((item) => item.name)).toEqual([]);
+    const iosUses = refsToTree(ios, "uses");
+    expect(findLabel(iosUses, "router bgp 65000")?.children.map((child) => child.label)).toContain("neighbor 192.0.2.2");
+    expect(descendantLabels(findLabel(iosUses, "neighbor 192.0.2.2") ?? iosUses)).toEqual(expect.arrayContaining(["prefix-list PL1", "as-path 10"]));
+    expect(descendantLabels(findLabel(iosUses, "route-map PBR") ?? iosUses)).toEqual(expect.arrayContaining(["prefix-list NH", "prefix-list SRC"]));
+    expect(descendantLabels(iosUses)).toEqual(expect.arrayContaining(["ACL NAT-ACL", "route-map NAT-RM", "ACL SNMP-ACL"]));
+    expect(descendantLabels(refsToTree(ios, "usedBy"))).toEqual(expect.arrayContaining(["neighbor 192.0.2.2", "route-map PBR", "SNMP community"]));
+
+    const sets = buildConfigRefs(`set policy-options policy-statement OSPF-OUT term 1 then accept
+set protocols ospf export OSPF-OUT
+set protocols ospf3 import OSPF-OUT
+set protocols isis export OSPF-OUT
+`, "junos-set");
+    expect(sets.orphans.map((item) => item.name)).toEqual([]);
+    expect(sets.missing.map((item) => item.name)).toEqual([]);
+    expect(descendantLabels(refsToTree(sets, "uses"))).toEqual(expect.arrayContaining(["OSPF", "OSPFv3", "IS-IS", "policy-statement OSPF-OUT"]));
+    expect(descendantLabels(refsToTree(sets, "usedBy"))).toEqual(expect.arrayContaining(["OSPF", "OSPFv3", "IS-IS"]));
+
+    const braces = buildConfigRefs(`policy-options {
+    policy-statement OSPF-OUT {
+        then accept;
+    }
+}
+protocols {
+    ospf {
+        export OSPF-OUT;
+    }
+    isis {
+        export OSPF-OUT;
+    }
+}
+`, "junos");
+    expect(braces.orphans.map((item) => item.name)).toEqual([]);
+    expect(descendantLabels(refsToTree(braces, "uses"))).toEqual(expect.arrayContaining(["OSPF", "IS-IS", "policy-statement OSPF-OUT"]));
+    expect(descendantLabels(refsToTree(braces, "usedBy"))).toContain("OSPF");
   });
 
   it("ignores a configuration with no policy objects", () => {

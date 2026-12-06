@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Transformer } from "markmap-lib/no-plugins";
+import { offlineConfigHtml } from "../src/lib/configMapTheme";
 import { configToMarkdown, detectConfig, filterConfigTree, maskLine, parseConfig } from "../src/lib/configTree";
 
 const IOS = `hostname edge-rtr
@@ -125,6 +126,89 @@ describe("config explorer parser", () => {
     expect(lines).toContain("banner motd");
     expect(lines).toContain("certificate data hidden");
     expect(lines).not.toContain("3082010A");
+    expect(filterConfigTree(parsed.document.root, "zzz-nothing")).toBeNull();
+  });
+
+  it("masks the secret value on Junos, OSPF, NTP, and SNMP forms", () => {
+    expect(maskLine('pre-shared-key ascii-text "s3cret"').text).toBe('pre-shared-key ascii-text "••••"');
+    expect(maskLine("pre-shared-key hexadecimal aabbcc").text).toBe("pre-shared-key hexadecimal ••••");
+    const ospf = maskLine("ip ospf message-digest-key 1 md5 OSPFSECRET");
+    expect(ospf.text).toContain("md5");
+    expect(ospf.text).not.toContain("OSPFSECRET");
+    const ntp = maskLine("ntp authentication-key 1 md5 NTPSECRET");
+    expect(ntp.text).toContain("md5");
+    expect(ntp.text).not.toContain("NTPSECRET");
+    expect(maskLine("snmp-server host 192.0.2.1 version 2c HOSTCOMM").text).not.toContain("HOSTCOMM");
+    expect(maskLine("snmp-server host 192.0.2.1 version 1 V1COMM").text).not.toContain("V1COMM");
+    expect(maskLine("snmp-server host 192.0.2.1 PLAINCOMM").text).not.toContain("PLAINCOMM");
+    const user = maskLine("snmp-server user ops network-admin auth md5 AUTHSECRET priv aes-128 PRIVSECRET localizedkey");
+    expect(user.text).not.toContain("AUTHSECRET");
+    expect(user.text).not.toContain("PRIVSECRET");
+    expect(user.text).toContain("localizedkey");
+    const localized = maskLine("snmp-server user ops auth sha PRIV2 priv aes-128 AUTH2 localizedV2key");
+    expect(localized.text).not.toContain("PRIV2");
+    expect(localized.text).not.toContain("AUTH2");
+    expect(localized.text).toContain("localizedV2key");
+
+    const braces = parseConfig(`system {
+    host-name edge;
+}
+snmp {
+    community JUNOSCOMM {
+        authorization read-only;
+    }
+}
+security {
+    ike {
+        policy VPN {
+            pre-shared-key ascii-text "bracekey";
+        }
+    }
+}
+`);
+    expect(braces.ok).toBe(true);
+    if (!braces.ok) return;
+    const braceLines = braces.document.root.lines.join("\n");
+    expect(braceLines).not.toContain("JUNOSCOMM");
+    expect(braceLines).not.toContain("bracekey");
+    expect(braceLines).toContain("••••");
+
+    const sets = parseConfig(`set system host-name edge
+set snmp community SETCOMM authorization read-only
+set security ike policy VPN pre-shared-key ascii-text "setkey"
+set security ike policy VPN pre-shared-key hexadecimal "aabbccdd"
+`);
+    expect(sets.ok).toBe(true);
+    if (!sets.ok) return;
+    const setLines = sets.document.root.lines.join("\n");
+    expect(setLines).not.toContain("SETCOMM");
+    expect(setLines).not.toContain("setkey");
+    expect(setLines).not.toContain("aabbccdd");
+  });
+
+  it("keeps hostile config text from becoming images, links, or formatting", () => {
+    const parsed = parseConfig(`hostname edge-rtr
+interface GigabitEthernet0/0
+ description ![x](https://evil.example/pixel.png) [click](https://evil.example/c) *bold* \`code\` <img src="https://evil.example/pixel.png"> <a href="https://evil.example/c">click</a>
+`);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const markdown = configToMarkdown(parsed.document.root);
+    expect(markdown).not.toContain("![");
+    expect(markdown).not.toContain("](https://evil.example");
+    expect(markdown).not.toContain("*bold*");
+    expect(markdown).not.toContain("<img");
+    expect(markdown).not.toContain("<a ");
+    const rendered = JSON.stringify(new Transformer([]).transform(markdown).root);
+    expect(rendered).not.toMatch(/<img\b/i);
+    expect(rendered).not.toMatch(/<a[\s>]/i);
+    expect(rendered).not.toMatch(/\s(?:src|href)=["']https?:/i);
+    const html = offlineConfigHtml(rendered, "edge-rtr");
+    expect(html).not.toMatch(/<img\b/i);
+    expect(html).not.toMatch(/<a[\s>]/i);
+    expect(html).not.toMatch(/\s(?:src|href)=["']https?:/i);
+    expect(html).not.toContain("var(--ink)");
+    expect(html).not.toContain("var(--line)");
   });
 
   it("builds the map locally and does not request a script", () => {

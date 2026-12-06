@@ -73,7 +73,7 @@ export function configToMarkdown(node: ConfigNode, depth = 1): string {
   const heading = "#".repeat(Math.min(Math.max(depth, 1), 6));
   const secret = node.masked ? " (secret hidden)" : "";
   const hit = node.hit ? ' class="config-hit"' : "";
-  const label = escapeHtml((node.label.split("\n")[0] ?? node.label).slice(0, 180));
+  const label = escapeConfigText((node.label.split("\n")[0] ?? node.label).slice(0, 180));
   const line = `${heading} <span data-config-id="${node.id}"${hit}>${label}${secret}</span>`;
   return [line, ...node.children.map((child) => configToMarkdown(child, depth + 1))].join("\n");
 }
@@ -131,7 +131,8 @@ function parseJunosBraces(text: string): ConfigNode[] {
     const opens = line.includes("{");
     const body = line.replace(/\{[\s\S]*$/, "").replace(/;\s*$/, "").trim();
     if (!body) continue;
-    const masked = maskLine(body);
+    const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
+    const masked = insideSnmp ? maskSnmpBlockCommunity(body) : maskLine(body);
     const item = node(masked.text, [masked.text]);
     item.masked = masked.masked;
     const parent = stack[stack.length - 1];
@@ -262,25 +263,112 @@ function node(label: string, lines: string[]): ConfigNode {
   return { id: `c${nextId}`, label, lines, masked: false, children: [] };
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Config text is shown as a label. Markdown and HTML in it must stay text. */
+export function escapeConfigText(value: string): string {
+  return value.replace(/[&<>"'*_`[\]()!#|~\\]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
+
+function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean } {
+  const community = line.match(/^community\s+(\S+)/i);
+  if (!community?.[1]) return maskLine(line);
+  return { text: line.replace(community[1], MASK), masked: true };
+}
+
+const SECRET_WORD = /\b(key-string|authentication-key|pre-shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des)$/i;
 
 export function maskLine(line: string): { text: string; masked: boolean } {
   let masked = false;
-  const hide = (_all: string, prefix: string) => {
+  let text = maskIntroducedSecrets(line, () => {
+    masked = true;
+  });
+  text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
-  };
-  let text = line.replace(/(\b(?:password|secret|key-string|authentication-key|pre-shared-key|encrypted-password|plain-text-password)\s+(?:\d+\s+)?)(\S+)/gi, hide);
-  text = text.replace(/(\bsnmp-server\s+community\s+)(\S+)/gi, hide);
-  text = text.replace(/(\bsnmp\s+community\s+)(\S+)/gi, hide);
-  if (!/^\s*key(?:-|\s+)chain\b/i.test(text)) {
-    text = text.replace(/(\bkey\s+(?:\d+\s+)?)(\S+)/gi, (all, prefix: string, value: string) => {
-      if (/^(chain|config-key)$/i.test(value)) return all;
-      masked = true;
-      return `${prefix}${MASK}`;
-    });
-  }
+  });
+  const host = maskSnmpHost(text);
+  if (host.masked) masked = true;
+  text = host.text;
+  text = text.replace(/\b(auth\s+(?:md5|sha|sha-1|sha-256|sha-512)\s+)(\S+)/gi, (all, prefix: string, secret: string) => {
+    if (/^localized/i.test(secret)) return all;
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  text = text.replace(/\b(priv\s+(?:aes-128|aes-192|aes-256|des)\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
   return { text, masked };
+}
+
+function maskIntroducedSecrets(line: string, mark: () => void): string {
+  const re = new RegExp(SECRET_WORD.source, "gi");
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    const word = match[1] ?? "";
+    const start = match.index;
+    let index = start + word.length;
+    let skippedChain = false;
+    let skippedId = false;
+    let skippedAlgo = false;
+    let secret: { from: number; to: number; quoted: boolean } | null = null;
+    for (let guard = 0; guard < 4; guard += 1) {
+      const gap = /^\s+/.exec(line.slice(index));
+      if (!gap) break;
+      const at = index + gap[0].length;
+      const quoted = /^"([^"]*)"|^'([^']*)'/.exec(line.slice(at));
+      if (quoted) {
+        secret = { from: at, to: at + quoted[0].length, quoted: true };
+        break;
+      }
+      const bare = /^\S+/.exec(line.slice(at));
+      if (!bare) break;
+      const value = bare[0];
+      if (!skippedId && !skippedAlgo && /^key$/i.test(word) && /^(?:chain|config-key)$/i.test(value)) {
+        skippedChain = true;
+        break;
+      }
+      if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
+        skippedId = true;
+        index = at + value.length;
+        continue;
+      }
+      if (!skippedAlgo && SECRET_ALGO.test(value)) {
+        skippedAlgo = true;
+        index = at + value.length;
+        continue;
+      }
+      secret = { from: at, to: at + value.length, quoted: false };
+      break;
+    }
+    if (skippedChain || !secret) continue;
+    mark();
+    out += line.slice(cursor, secret.from);
+    const quote = line[secret.from] === "'" ? "'" : '"';
+    out += secret.quoted ? `${quote}${MASK}${quote}` : MASK;
+    cursor = secret.to;
+    re.lastIndex = cursor;
+  }
+  out += line.slice(cursor);
+  return out;
+}
+
+function maskSnmpHost(line: string): { text: string; masked: boolean } {
+  const head = /^(.*?\bsnmp-server\s+host\s+\S+)([\s\S]*)$/i.exec(line);
+  if (!head?.[1]) return { text: line, masked: false };
+  const traps = /^(\s+)(?:traps|informs)\b/i.exec(head[2] ?? "");
+  let rest = (head[2] ?? "").slice(traps?.[0].length ?? 0);
+  const version = /^(\s+)version\s+(1|2c)\s+(\S+)/i.exec(rest);
+  if (version?.[3]) {
+    const end = version[0].length;
+    rest = `${rest.slice(0, end - version[3].length)}${MASK}${rest.slice(end)}`;
+    return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
+  }
+  if (/^\s+version\s+3\b/i.test(rest)) return { text: line, masked: false };
+  const plain = /^\s+(\S+)/.exec(rest);
+  if (!plain?.[1] || /^(?:version|vrf|udp-port)$/i.test(plain[1])) return { text: line, masked: false };
+  rest = `${rest.slice(0, plain[0].length - plain[1].length)}${MASK}${rest.slice(plain[0].length)}`;
+  return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
 }
