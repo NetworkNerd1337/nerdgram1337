@@ -900,10 +900,11 @@ export const api = {
   },
   ouiStatus: () =>
     request<{
-      source: "snapshot" | "cache";
+      source: "snapshot" | "cache" | "missing";
       generatedAt: string;
       counts: { "MA-L": number; "MA-M": number; "MA-S": number; CID: number };
       rows: number;
+      status?: string;
     }>("/api/oui"),
   syncOui: () =>
     request<{

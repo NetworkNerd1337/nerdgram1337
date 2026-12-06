@@ -40,11 +40,15 @@ export type OuiManifest = {
 };
 
 export type OuiStatus = {
-  source: "snapshot" | "cache";
+  source: "snapshot" | "cache" | "missing";
   generatedAt: string;
   counts: OuiCounts;
   rows: number;
+  /** Set when the bundled snapshot cannot be read. The view still opens. */
+  status?: string;
 };
+
+export const MISSING_OUI_SNAPSHOT = "bundled OUI snapshot missing";
 
 const VIRTUAL: { prefix: string; vendor: string; hint: string }[] = [
   { prefix: "00000C07AC", vendor: "HSRP", hint: "protocol" },
@@ -144,13 +148,35 @@ export function hintFor(org: string): string {
 }
 
 export function bundledManifest(): OuiManifest {
-  const parsed = JSON.parse(fs.readFileSync(bundledManifestPath, "utf8")) as OuiManifest;
+  const parsed = readManifest(bundledManifestPath);
+  if (!parsed) throw new Error(MISSING_OUI_SNAPSHOT);
   return parsed;
 }
 
 export function bundledOui(): OuiRow[] {
-  if (!bundledRows) bundledRows = decodeOuiTable(gunzipSync(fs.readFileSync(bundledTable)).toString("utf8"));
-  return bundledRows;
+  if (bundledRows) return bundledRows;
+  const rows = readGzipTable(bundledTable);
+  if (!rows) return [];
+  bundledRows = rows;
+  return rows;
+}
+
+/** Read one snapshot file. An empty result means the file is missing or unreadable. */
+export function readSnapshotRows(tablePath: string): OuiRow[] {
+  return readGzipTable(tablePath) ?? [];
+}
+
+/** Status for one snapshot. A missing or unreadable file does not throw. */
+export function snapshotStatus(tablePath: string, manifestPath: string): OuiStatus {
+  const rows = readGzipTable(tablePath);
+  if (!rows) return missingSnapshot();
+  const manifest = readManifest(manifestPath);
+  return {
+    source: "snapshot",
+    generatedAt: manifest?.generatedAt ?? "",
+    counts: manifest?.counts ?? countsOf(rows),
+    rows: rows.length,
+  };
 }
 
 export function ouiCachePaths(): { table: string; manifest: string } {
@@ -160,23 +186,17 @@ export function ouiCachePaths(): { table: string; manifest: string } {
 
 export function loadOuiRows(): OuiRow[] {
   const cache = ouiCachePaths();
-  try {
-    return decodeOuiTable(gunzipSync(fs.readFileSync(cache.table)).toString("utf8"));
-  } catch {
-    return bundledOui();
-  }
+  return readGzipTable(cache.table) ?? readGzipTable(bundledTable) ?? [];
 }
 
 export function ouiStatus(): OuiStatus {
   const cache = ouiCachePaths();
-  try {
-    const manifest = JSON.parse(fs.readFileSync(cache.manifest, "utf8")) as OuiManifest;
-    const rows = decodeOuiTable(gunzipSync(fs.readFileSync(cache.table)).toString("utf8"));
-    return { source: "cache", generatedAt: manifest.generatedAt, counts: manifest.counts, rows: rows.length };
-  } catch {
-    const manifest = bundledManifest();
-    return { source: "snapshot", generatedAt: manifest.generatedAt, counts: manifest.counts, rows: bundledOui().length };
+  const cachedRows = readGzipTable(cache.table);
+  const cachedManifest = readManifest(cache.manifest);
+  if (cachedRows && cachedManifest) {
+    return { source: "cache", generatedAt: cachedManifest.generatedAt, counts: cachedManifest.counts, rows: cachedRows.length };
   }
+  return snapshotStatus(bundledTable, bundledManifestPath);
 }
 
 export function countsOf(rows: readonly OuiRow[]): OuiCounts {
@@ -211,6 +231,33 @@ export async function syncOui(fetchImpl: typeof fetch = fetch): Promise<{ rows: 
 function ouiMap(rows: readonly OuiRow[] | ReadonlyMap<string, OuiRow>): ReadonlyMap<string, OuiRow> {
   if ("get" in rows) return rows;
   return indexOui(rows);
+}
+
+function emptyCounts(): OuiCounts {
+  return { "MA-L": 0, "MA-M": 0, "MA-S": 0, CID: 0 };
+}
+
+function missingSnapshot(): OuiStatus {
+  return { source: "missing", generatedAt: "", counts: emptyCounts(), rows: 0, status: MISSING_OUI_SNAPSHOT };
+}
+
+function readGzipTable(file: string): OuiRow[] | null {
+  try {
+    const rows = decodeOuiTable(gunzipSync(fs.readFileSync(file)).toString("utf8"));
+    return rows.length > 0 ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
+function readManifest(file: string): OuiManifest | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as OuiManifest;
+    if (!parsed || typeof parsed.generatedAt !== "string" || !parsed.counts) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 function matchPrefix(index: ReadonlyMap<string, OuiRow>, hex: string, only?: OuiRegistry): OuiRow | undefined {

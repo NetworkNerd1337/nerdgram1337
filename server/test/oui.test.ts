@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { bundledManifest, bundledOui, countsOf, loadOuiRows, lookupOui, ouiStatus, parseOuiCsv, syncOui } from "../src/oui.js";
+import { bundledManifest, bundledOui, countsOf, loadOuiRows, lookupOui, MISSING_OUI_SNAPSHOT, ouiStatus, parseOuiCsv, readSnapshotRows, snapshotStatus, syncOui } from "../src/oui.js";
 import { modelFromMacTable } from "../src/macTopology.js";
 
 const fixture = parseOuiCsv(fs.readFileSync(path.resolve("test/fixtures/oui-sample.csv"), "utf8"));
@@ -70,6 +70,24 @@ ${Array.from({ length: 8 }, (_, index) => `30    0011.22${String(index).padStart
     expect(unknown?.unknown).toBe(true);
     expect(model.devices.filter((device) => device.name === "uplink (8 MACs)")).toHaveLength(1);
     expect(model.devices.some((device) => device.name.includes("0099"))).toBe(false);
+  });
+
+  it("still draws the inventory when the bundled snapshot cannot be read", () => {
+    const rows = readSnapshotRows(path.join(os.tmpdir(), "nerdgram-missing-oui.txt.gz"));
+    expect(rows).toEqual([]);
+    const model = modelFromMacTable(text, rows);
+    expect(model.kind).toBe("ports");
+    expect(model.devices.some((device) => device.name === "access-sw")).toBe(true);
+    const leaf = model.devices.find((device) => device.capability.includes("0011.2200.0001"));
+    expect(leaf?.platform).toBe("Unknown vendor");
+    expect(leaf?.unknown).toBe(true);
+    const missing = path.join(os.tmpdir(), "nerdgram-missing-oui");
+    fs.mkdirSync(missing, { recursive: true });
+    fs.writeFileSync(path.join(missing, "oui.txt.gz"), "not a gzip snapshot");
+    const status = snapshotStatus(path.join(missing, "oui.txt.gz"), path.join(missing, "oui-manifest.json"));
+    expect(status).toMatchObject({ source: "missing", rows: 0, status: MISSING_OUI_SNAPSHOT });
+    expect(status.status).toBe("bundled OUI snapshot missing");
+    fs.rmSync(missing, { recursive: true, force: true });
   });
 });
 

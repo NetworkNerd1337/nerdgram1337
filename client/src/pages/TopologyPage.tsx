@@ -70,7 +70,7 @@ export function TopologyPage() {
   const [traceOn, setTraceOn] = useState(false);
   const [kind, setKind] = useState("");
   const [ouiNote, setOuiNote] = useState("");
-  const [ouiStatus, setOuiStatus] = useState<{ source: "snapshot" | "cache"; generatedAt: string; counts: Record<string, number> } | null>(null);
+  const [ouiStatus, setOuiStatus] = useState<{ source: "snapshot" | "cache" | "missing"; generatedAt: string; counts: Record<string, number>; status?: string } | null>(null);
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<LinkEdge[]>([]);
@@ -554,9 +554,11 @@ export function TopologyPage() {
             <section aria-label="Vendor data">
               <h2>Vendor data</h2>
               <p>
-                {ouiStatus
-                  ? `${ouiStatus.source === "cache" ? "Local refresh" : "IEEE snapshot"} ${ouiStatus.generatedAt}. MA-L ${ouiStatus.counts["MA-L"] ?? 0}, MA-M ${ouiStatus.counts["MA-M"] ?? 0}, MA-S ${ouiStatus.counts["MA-S"] ?? 0}, CID ${ouiStatus.counts.CID ?? 0}.`
-                  : "Names come from the bundled IEEE snapshot."}{" "}
+                {ouiStatus?.status
+                  ? `${ouiStatus.status}. Vendors show as Unknown until a refresh.`
+                  : ouiStatus
+                    ? `${ouiStatus.source === "cache" ? "Local refresh" : "IEEE snapshot"} ${ouiStatus.generatedAt}. MA-L ${ouiStatus.counts["MA-L"] ?? 0}, MA-M ${ouiStatus.counts["MA-M"] ?? 0}, MA-S ${ouiStatus.counts["MA-S"] ?? 0}, CID ${ouiStatus.counts.CID ?? 0}.`
+                    : "Names come from the bundled IEEE snapshot."}{" "}
                 Refresh downloads the IEEE tables into a local cache and does not run on its own.
               </p>
               <button
