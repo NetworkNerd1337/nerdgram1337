@@ -4,6 +4,7 @@ import { addFavorites } from "../favorites.js";
 import * as store from "../fsStore.js";
 import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
 import { hashContent, httpFail } from "../storage.js";
+import { assertWriteAllowed } from "../locks.js";
 import { moveToTrash } from "../trash.js";
 import { cableMapFileName, isCableMapPath, normalizeDocument, type CableMapDocument } from "./model.js";
 
@@ -89,11 +90,12 @@ export async function readCableMap(relativePath: string): Promise<{
 export async function writeCableMap(
   relativePath: string,
   value: unknown,
-  options: { expectedHash?: string; force?: boolean } = {},
+  options: { expectedHash?: string; force?: boolean; lockToken?: string | null } = {},
 ): Promise<{ path: string; hash: string; mtimeMs: number }> {
   const document = normalizeDocument(value);
   if (!document) throw httpFail(400, "That cable map is not valid.", "invalid");
   const normalized = requireCableMap(relativePath);
+  await assertWriteAllowed(normalized, options.lockToken);
   const text = `${JSON.stringify(document)}\n`;
   if (Buffer.byteLength(text) > MAX_BYTES) throw httpFail(413, "That cable map is larger than 8 MB.", "too_large");
   const abs = resolveSafePath(normalized);
@@ -119,7 +121,7 @@ export async function writeCableMap(
       });
     }
     if (options.force) {
-      const trashed = await moveToTrash(normalized);
+      const trashed = await moveToTrash(normalized, { lockToken: options.lockToken });
       if (trashed.favorites.length > 0) await addFavorites(trashed.favorites);
       exists = false;
     }
@@ -132,8 +134,9 @@ export async function writeCableMap(
   return { path: toRelativePath(abs), hash: hashContent(text), mtimeMs: stat.mtimeMs };
 }
 
-export async function trashCableMap(relativePath: string) {
-  return moveToTrash(requireCableMap(relativePath));
+export async function trashCableMap(relativePath: string, lockToken?: string | null) {
+  const normalized = requireCableMap(relativePath);
+  return moveToTrash(normalized, { lockToken });
 }
 
 export async function exportConnectionDiagram(name: string, mermaid: string): Promise<{ path: string }> {

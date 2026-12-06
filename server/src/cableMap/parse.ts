@@ -263,14 +263,30 @@ function isCableHop(item: unknown): boolean {
   return /cable/i.test(textOf(record.object_type)) || /\/cables\//i.test(textOf(record.url));
 }
 
+function isTraceHopObject(item: unknown): boolean {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const record = item as Record<string, unknown>;
+  if (record.origin || record.destination || record.near || record.far) return true;
+  return Boolean(record.cable && typeof record.cable === "object" && !("a_terminations" in record) && !("termination_a" in record));
+}
+
 function netboxTrace(parsed: unknown): ParseOutcome | null {
   let hops: unknown[] | null = null;
   if (Array.isArray(parsed)) {
-    const cableExport = parsed.some(
-      (item) => item && typeof item === "object" && !Array.isArray(item) && ("a_terminations" in item || "termination_a" in item),
-    );
-    if (cableExport) return null;
-    hops = parsed.every((item) => Array.isArray(item)) ? parsed : [parsed];
+    if (parsed.every((item) => Array.isArray(item))) hops = parsed;
+    else if (parsed.some((item) => isTraceHopObject(item))) hops = parsed;
+    else {
+      const cableExport = parsed.some(
+        (item) => item && typeof item === "object" && !Array.isArray(item) && ("a_terminations" in item || "termination_a" in item),
+      );
+      const endpoints = parsed.some((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+        const record = item as Record<string, unknown>;
+        return !("a_terminations" in record) && !("termination_a" in record) && Boolean(record.device || record.name || record.display);
+      });
+      if (cableExport && !endpoints) return null;
+      hops = [parsed];
+    }
   } else if (parsed && typeof parsed === "object") {
     const record = parsed as Record<string, unknown>;
     hops = Array.isArray(record.trace) ? record.trace : Array.isArray(record.path) ? record.path : null;
@@ -279,9 +295,15 @@ function netboxTrace(parsed: unknown): ParseOutcome | null {
   const warnings: string[] = [];
   const runs: CableRun[] = [];
   for (const hop of hops) {
-    const segment = Array.isArray(hop) ? hop : [hop];
-    const ends = segment.filter((item) => item && typeof item === "object" && !isCableHop(item));
-    const cable = segment.find((item) => isCableHop(item));
+    const hopRecord = !Array.isArray(hop) && hop && typeof hop === "object" ? (hop as Record<string, unknown>) : null;
+    const segment = Array.isArray(hop) ? hop : hopRecord && isTraceHopObject(hopRecord) ? [] : [hop];
+    const origin = hopRecord?.origin ?? hopRecord?.near;
+    const destination = hopRecord?.destination ?? hopRecord?.far;
+    const nestedCable = hopRecord?.cable;
+    const ends = origin || destination
+      ? [origin, destination]
+      : segment.filter((item) => item && typeof item === "object" && !isCableHop(item));
+    const cable = nestedCable ?? segment.find((item) => isCableHop(item));
     const a = readTermination(ends[0]);
     const b = readTermination(ends[1] ?? ends[0]);
     if (!a.panel && !a.port && !b.panel && !b.port) {

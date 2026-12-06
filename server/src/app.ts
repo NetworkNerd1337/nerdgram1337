@@ -1225,6 +1225,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const saved = await cableMaps.writeCableMap(filePath, req.body?.document, {
         expectedHash,
         force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
       });
       res.json(saved);
     } catch (err) {
@@ -1239,7 +1240,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "path is required", code: "invalid" });
         return;
       }
-      const item = await cableMaps.trashCableMap(filePath);
+      const item = await cableMaps.trashCableMap(
+        filePath,
+        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      );
       res.json(item);
     } catch (err) {
       sendError(res, err);

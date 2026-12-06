@@ -72,7 +72,8 @@ describe("cable map png size", () => {
     ];
     const groups = pdfColumnGroups(rows, 200);
     const indexes = groups.flat();
-    expect(indexes.map((index) => rows[0]?.[index])).toEqual(["Cable ID", "Source building", "Source room", "Connector", "Jacket"]);
+    expect(indexes.map((index) => rows[0]?.[index])).toEqual(["Cable ID", "Source building", "Source room", "Connector", "Cable ID", "Jacket"]);
     expect(groups.length).toBeGreaterThan(1);
+    expect(groups[1]?.[0]).toBe(0);
   });
 });

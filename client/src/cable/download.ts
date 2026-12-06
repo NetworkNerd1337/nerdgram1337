@@ -3,7 +3,7 @@ import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.t
 import { fieldValue, visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
-import { svgPages, svgWithPixelSize } from "./svgSize";
+import { svgPages, svgRasterSize, svgWithPixelSize } from "./svgSize";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -41,7 +41,12 @@ export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 7
   const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
   const groups: number[][] = [];
   for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
-  return groups.length > 0 ? groups : [[]];
+  const idAt = header.findIndex((label) => label.trim() === "Cable ID");
+  const withId =
+    idAt < 0
+      ? groups
+      : groups.map((group, index) => (index === 0 || group.includes(idAt) ? group : [idAt, ...group]));
+  return withId.length > 0 ? withId : [[]];
 }
 
 export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
@@ -167,13 +172,29 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
 }
 
 export async function svgToPngPages(svg: string): Promise<Blob[]> {
+  const pages = svgPages(svg);
+  const width = svgRasterSize(pages[0] ?? svg).width;
   const blobs: Blob[] = [];
-  for (const page of svgPages(svg)) blobs.push(await svgToPng(page));
+  for (const page of pages) {
+    const size = svgRasterSize(page);
+    const height = Math.max(2, Math.round(size.height * (width / Math.max(1, size.width))));
+    blobs.push(await svgToPng(page, { width, height }));
+  }
   return blobs;
 }
 
-export async function svgToPng(svg: string): Promise<Blob> {
+export async function svgToPng(svg: string, frame?: { width: number; height: number }): Promise<Blob> {
   const sized = svgWithPixelSize(sanitizeSvg(svg));
+  if (frame) {
+    sized.svg = sized.svg.replace(/<svg\b([^>]*)>/i, (_match, attrs: string) => {
+      const stripped = attrs
+        .replace(/\swidth\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .replace(/\sheight\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+      return `<svg${stripped} width="${frame.width}" height="${frame.height}">`;
+    });
+    sized.width = frame.width;
+    sized.height = frame.height;
+  }
   const lower = sized.svg.toLowerCase();
   if (lower.includes("<foreignobject") || lower.includes("<script")) {
     throw new Error("Could not draw that view.");
@@ -274,25 +295,53 @@ function rgbToHex(value: string): string {
   return `#${part(match[1] ?? "0")}${part(match[2] ?? "0")}${part(match[3] ?? "0")}`;
 }
 
+function wrapLabel(text: string, width: number): string[] {
+  const limit = Math.max(12, Math.floor(width / 7));
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length > limit && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines.length > 0 ? lines : [text];
+}
+
 /** Turn HTML labels into SVG text and give a frameless picture a viewBox. */
-export function labelsAsSvgText(svg: string): string {
+export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"): string {
   if (typeof DOMParser === "undefined") return svg;
+  const ink = theme === "dark" ? "#e8eef5" : "#1c2420";
+  const bg = theme === "dark" ? "#0f141a" : "#f3f6f4";
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
   if (!root || root.localName.toLowerCase() === "parsererror") return svg;
+  const ns = "http://www.w3.org/2000/svg";
   for (const node of [...root.querySelectorAll("foreignObject")]) {
     const text = (node.textContent || "").replace(/\s+/g, " ").trim();
     const x = Number(node.getAttribute("x") || "0");
     const y = Number(node.getAttribute("y") || "0");
+    const boxWidth = Number(node.getAttribute("width") || "180");
     const height = Number(node.getAttribute("height") || "16");
     if (text) {
-      const el = doc.createElementNS("http://www.w3.org/2000/svg", "text");
-      el.setAttribute("x", String(Number.isFinite(x) ? x + 4 : 4));
-      el.setAttribute("y", String((Number.isFinite(y) ? y : 0) + Math.max(12, (Number.isFinite(height) ? height : 16) * 0.72)));
-      el.setAttribute("fill", "#1c2420");
+      const el = doc.createElementNS(ns, "text");
+      const left = Number.isFinite(x) ? x + 4 : 4;
+      const top = (Number.isFinite(y) ? y : 0) + Math.max(12, (Number.isFinite(height) ? height : 16) * 0.72);
+      el.setAttribute("x", String(left));
+      el.setAttribute("y", String(top));
+      el.setAttribute("fill", ink);
       el.setAttribute("font-family", "sans-serif");
       el.setAttribute("font-size", "14");
-      el.textContent = text;
+      wrapLabel(text, Number.isFinite(boxWidth) ? boxWidth : 180).forEach((line, index) => {
+        const span = doc.createElementNS(ns, "tspan");
+        span.setAttribute("x", String(left));
+        span.setAttribute("dy", index === 0 ? "0" : "16");
+        span.textContent = line;
+        el.append(span);
+      });
       node.parentNode?.insertBefore(el, node);
     }
     node.remove();
@@ -306,6 +355,16 @@ export function labelsAsSvgText(svg: string): string {
     if (!(width > 2)) root.setAttribute("width", String(frameW));
     if (!(height > 2)) root.setAttribute("height", String(frameH));
   }
+  const box = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [];
+  const frameW = Math.abs(box[2] ?? 960) || 960;
+  const frameH = Math.abs(box[3] ?? 640) || 640;
+  const backdrop = doc.createElementNS(ns, "rect");
+  backdrop.setAttribute("x", String(box[0] ?? 0));
+  backdrop.setAttribute("y", String(box[1] ?? 0));
+  backdrop.setAttribute("width", String(frameW));
+  backdrop.setAttribute("height", String(frameH));
+  backdrop.setAttribute("fill", bg);
+  root.insertBefore(backdrop, root.firstChild);
   return new XMLSerializer().serializeToString(root);
 }
 

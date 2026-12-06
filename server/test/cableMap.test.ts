@@ -155,7 +155,8 @@ describe("cable map parsers", () => {
     expect(linked).not.toContain("![");
     expect(linked).not.toContain("](");
     expect(linked).not.toContain("http://evil.example/pix.png");
-    expect(linked).toContain("http:\u200b//");
+    expect(linked).toContain(":&#47;&#47;");
+    expect(linked).not.toContain("\u200b");
     expect(linked).not.toContain(": / /");
     const linkedDoc = emptyCableMap("Links");
     const linkedRun = blankRun(runId(0));
@@ -257,6 +258,22 @@ describe("cable map parsers", () => {
     ]));
     expect(bare.errors).toEqual([]);
     expect(bare.runs[0]).toMatchObject({ label: "C-20", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
+    const modern = parseNetbox(JSON.stringify([
+      {
+        origin: { object_type: "dcim.interface", object: { name: "Eth1", device: { name: "leaf-a.example.net" } } },
+        destination: { object_type: "dcim.frontport", object: { name: "20", device: { name: "PP1" } } },
+        cable: { id: 20, label: "C-20", type: "smf", a_terminations: [], b_terminations: [] },
+      },
+    ]));
+    expect(modern.errors).toEqual([]);
+    expect(modern.runs[0]).toMatchObject({ label: "C-20", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
+    const nested = parseNetbox(JSON.stringify([[
+      { url: "http://netbox.example/api/dcim/interfaces/1/", name: "Eth1", device: { name: "leaf-a.example.net" } },
+      { url: "http://netbox.example/api/dcim/cables/21/", label: "C-21", type: "cat6", a_terminations: [{ object: { name: "Eth1", device: { name: "leaf-a.example.net" } } }], b_terminations: [] },
+      { url: "http://netbox.example/api/dcim/front-ports/21/", name: "21", device: { name: "PP1" } },
+    ]]));
+    expect(nested.errors).toEqual([]);
+    expect(nested.runs[0]).toMatchObject({ label: "C-21", source: { port: "Eth1" }, destination: { port: "21" } });
   });
 
   it("keeps a few thousand runs inside the 8 MB cable map limit", () => {
@@ -369,6 +386,11 @@ describe("cable map files stay apart from diagrams", () => {
   });
 
   it("locks a cable map and lists it with the open diagrams", async () => {
+    const created = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      document: emptyCableMap("Lab"),
+    });
+    expect(created.status).toBe(200);
     const locked = await request(api).post("/api/lock").set(json).send({ path: "Sites/Lab.cablemap.json", sessionId: "tab-cable" });
     expect(locked.status).toBe(200);
     expect(locked.body.path).toBe("Sites/Lab.cablemap.json");
@@ -379,6 +401,26 @@ describe("cable map files stay apart from diagrams", () => {
     expect(refused.status).toBe(400);
     const escaped = await request(api).post("/api/lock").set(json).send({ path: "../secret.cablemap.json", sessionId: "tab-cable" });
     expect(escaped.status).toBe(400);
+    const blocked = await request(api).delete("/api/cablemaps/file").set(json).send({ path: "Sites/Lab.cablemap.json" });
+    expect(blocked.status).toBe(423);
+    expect(blocked.body.error).toMatch(/cable map/);
+    const replaced = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      document: { ...emptyCableMap("Lab"), name: "Replaced" },
+      force: true,
+      lockToken: locked.body.token,
+    });
+    expect(replaced.status).toBe(200);
+    const removed = await request(api).delete("/api/cablemaps/file").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      lockToken: locked.body.token,
+    });
+    expect(removed.status).toBe(200);
+    const trash = await request(api).get("/api/trash").set("Host", HOST);
+    const item = trash.body.items.find((entry: { originalPath: string }) => entry.originalPath === "Sites/Lab.cablemap.json");
+    expect(item?.kind).toBe("cablemap");
+    const payload = path.join(process.env.NERDGRAM_DATA_DIR ?? "", ".meta", "trash", "items", item.id, "payload.cablemap.json");
+    expect(await fs.stat(payload)).toBeTruthy();
     await request(api).post("/api/lock/release").set(json).send({ path: "Sites/Lab.cablemap.json", token: locked.body.token });
   });
 });

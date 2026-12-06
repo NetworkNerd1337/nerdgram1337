@@ -41,7 +41,9 @@ export { currentBootId };
 
 type LockFile = LockRecord & { stale: boolean };
 
-const SAME_INSTANCE_MESSAGE = "This diagram is open in another window.";
+function openFileNoun(relativePath: string): string {
+  return relativePath.toLowerCase().endsWith(".cablemap.json") ? "cable map" : "diagram";
+}
 
 /**
  * Lock filenames stay under 255 bytes. A short path keeps the reversible
@@ -174,11 +176,11 @@ function sameInstance(record: LockRecord, identity: InstanceIdentity): boolean {
 
 function diagramLabel(relativePath: string): string {
   const base = relativePath.split("/").pop() || relativePath;
-  return base.replace(/\.mmd$/i, "") || base;
+  return base.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "") || base;
 }
 
 export function lockedMessage(record: LockRecord, identity: InstanceIdentity): string {
-  if (sameInstance(record, identity)) return SAME_INSTANCE_MESSAGE;
+  if (sameInstance(record, identity)) return `This ${openFileNoun(record.path)} is open in another window.`;
   const name = record.instanceName || record.hostname || "another instance";
   const host =
     record.hostname && record.instanceName && record.hostname !== record.instanceName

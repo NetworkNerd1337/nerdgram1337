@@ -950,15 +950,25 @@ export const api = {
     request<{ path: string; hash: string; document: CableMapDocument }>(
       `/api/cablemaps/file?path=${encodeURIComponent(path)}`,
     ),
-  writeCableMap: (path: string, document: CableMapDocument, options: { expectedHash?: string; force?: boolean } = {}) =>
+  writeCableMap: (
+    path: string,
+    document: CableMapDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null } = {},
+  ) =>
     request<{ path: string; hash: string; mtimeMs: number }>("/api/cablemaps/file", {
       method: "PUT",
-      body: JSON.stringify({ path, document, ...options }),
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
     }),
-  trashCableMap: (path: string) =>
+  trashCableMap: (path: string, lockToken?: string | null) =>
     request<{ id: string; originalPath: string; name: string }>("/api/cablemaps/file", {
       method: "DELETE",
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ path, lockToken: lockToken ?? undefined }),
     }),
   exportCableDiagram: (name: string, mermaid: string) =>
     request<{ path: string }>("/api/cablemaps/diagram", {

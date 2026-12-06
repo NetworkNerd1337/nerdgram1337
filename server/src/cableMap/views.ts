@@ -88,7 +88,7 @@ export function escapeHierarchyText(value: string): string {
     }
     next += char;
   }
-  return next.replace(/:\/\//g, ":\u200b//");
+  return next.replace(/:\/\//g, ":&#47;&#47;");
 }
 
 /** Above this, the live connection view is a plain SVG. Mermaid layout of hundreds of runs is too slow. */

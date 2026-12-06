@@ -57,8 +57,17 @@ function manifestFile(id: string): string {
   return path.join(itemDir(id), "manifest.json");
 }
 
-function payloadFile(id: string, type: "file" | "folder"): string {
-  return path.join(itemDir(id), type === "file" ? "payload.mmd" : "payload");
+function payloadFile(id: string, type: "file" | "folder", cable = false): string {
+  if (type === "folder") return path.join(itemDir(id), "payload");
+  return path.join(itemDir(id), cable ? "payload.cablemap.json" : "payload.mmd");
+}
+
+async function storedPayload(id: string, type: "file" | "folder", cable: boolean): Promise<string> {
+  const preferred = payloadFile(id, type, cable);
+  if (!cable || (await pathExists(preferred))) return preferred;
+  const legacy = payloadFile(id, type, false);
+  if (await pathExists(legacy)) return legacy;
+  return preferred;
 }
 
 function dataStore(id: string): string {
@@ -168,7 +177,8 @@ export async function listTrash(): Promise<TrashItem[]> {
     const manifest = await readManifest(name);
     if (!manifest) continue;
     if (!manifest.ready) {
-      const payload = payloadFile(manifest.id, manifest.type);
+      const cable = manifest.kind === "cablemap" || isCableMapPath(manifest.originalPath);
+      const payload = await storedPayload(manifest.id, manifest.type, cable);
       if (!(await pathExists(payload))) {
         await fs.rm(itemDir(manifest.id), { recursive: true, force: true });
         continue;
@@ -185,7 +195,7 @@ export async function listTrash(): Promise<TrashItem[]> {
 
 export async function moveToTrash(
   relativePath: string,
-  options: { dataFiles?: readonly string[] } = {},
+  options: { dataFiles?: readonly string[]; lockToken?: string | null } = {},
 ): Promise<TrashItem> {
   const normalized = normalizeRelative(relativePath);
   if (!normalized) throw httpFail(400, "path is required", "invalid");
@@ -215,7 +225,7 @@ export async function moveToTrash(
   }
 
   const originalPath = toRelativePath(abs);
-  await assertUnlocked(originalPath, type === "folder");
+  await assertUnlocked(originalPath, type === "folder", options.lockToken ? { token: options.lockToken } : null);
 
   const id = createId();
   await fs.mkdir(itemDir(id), { recursive: true });
@@ -230,7 +240,7 @@ export async function moveToTrash(
     ...(cableMap ? { kind: "cablemap" as const } : {}),
   };
   await writeManifest(manifest);
-  await fs.rename(abs, payloadFile(id, type));
+  await fs.rename(abs, payloadFile(id, type, cableMap));
   const stored = await storeCompanionData(id, options.dataFiles ?? []);
   if (stored.length > 0) {
     manifest.dataFiles = stored;
@@ -276,7 +286,8 @@ export async function restoreTrashItem(
   let manifest = await readManifest(id);
   if (!manifest) throw httpFail(404, "Trash item not found", "not_found");
   if (!manifest.ready) {
-    if (!(await pathExists(payloadFile(id, manifest.type)))) {
+    const earlyCable = manifest.kind === "cablemap" || isCableMapPath(manifest.originalPath);
+    if (!(await pathExists(await storedPayload(id, manifest.type, earlyCable)))) {
       throw httpFail(404, "Trash item not found", "not_found");
     }
     await finishMove(manifest);
@@ -317,7 +328,7 @@ export async function restoreTrashItem(
     await retargetPayloadData(id, dataPlan);
     await restoreCompanionData(id, dataPlan);
   }
-  await fs.rename(payloadFile(id, manifest.type), destAbs);
+  await fs.rename(await storedPayload(id, manifest.type, cableMap), destAbs);
   await unarchiveHistory(
     versionsArchive(id),
     manifest.originalPath,

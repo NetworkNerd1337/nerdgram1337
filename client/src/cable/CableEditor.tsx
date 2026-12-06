@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAppearance } from "../hooks/useAppearance";
 import { cableMapFileName } from "../lib/cablePaths";
 import { editorSessionId, writeStoredLock } from "../lib/editorSession";
+import { releaseEditorLock } from "../lib/editorLock";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
@@ -15,6 +16,7 @@ import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
 import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, rackSvg, svgToPngPages } from "./download";
+import { svgWithPixelSize } from "./svgSize";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
 
@@ -47,6 +49,9 @@ export function CableEditor({
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
   const [presence, setPresence] = useState("");
+  const [readOnly, setReadOnly] = useState(false);
+  const [lockHeld, setLockHeld] = useState(false);
+  const lockTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!presenting) return;
@@ -110,28 +115,55 @@ export function CableEditor({
     let token = "";
     let timer = 0;
     const sessionId = editorSessionId();
+    const release = (held: string) => {
+      if (lockTokenRef.current === held) lockTokenRef.current = null;
+      releaseEditorLock(path, held);
+    };
     void api.acquireLock(path, sessionId).then(
       (lock) => {
         if (dead) {
-          void api.releaseLock(path, lock.token, { keepalive: true });
+          releaseEditorLock(path, lock.token);
           return;
         }
         token = lock.token;
+        lockTokenRef.current = lock.token;
         writeStoredLock(path, { token: lock.token, sessionId });
+        setLockHeld(true);
+        setReadOnly(false);
         setPresence("You have this cable map open.");
         const every = lock.heartbeatEveryMs > 0 ? lock.heartbeatEveryMs : 15_000;
         timer = window.setInterval(() => {
-          void api.heartbeatLock(path, token).catch(() => setPresence("The lock for this cable map was lost."));
+          void api.heartbeatLock(path, token).catch((err: unknown) => {
+            if (err instanceof ApiError && err.status === 423) {
+              lockTokenRef.current = null;
+              setLockHeld(false);
+              setReadOnly(true);
+              setPresence(err.message);
+              return;
+            }
+            setPresence("The lock for this cable map was lost.");
+          });
         }, every);
       },
       (err: unknown) => {
-        if (!dead) setPresence(err instanceof Error ? err.message : "Someone else has this cable map open.");
+        if (dead) return;
+        lockTokenRef.current = null;
+        setLockHeld(false);
+        const message = err instanceof Error ? err.message : "Someone else has this cable map open.";
+        setPresence(message);
+        if (err instanceof ApiError && err.status === 423) setReadOnly(true);
       },
     );
+    const onHide = () => {
+      if (token) release(token);
+    };
+    window.addEventListener("pagehide", onHide);
     return () => {
       dead = true;
       window.clearInterval(timer);
-      if (token) void api.releaseLock(path, token, { keepalive: true });
+      window.removeEventListener("pagehide", onHide);
+      if (token) release(token);
+      setLockHeld(false);
     };
   }, [path]);
 
@@ -142,7 +174,7 @@ export function CableEditor({
     const copy = { ...doc, name: copyDisplayName(doc.name || "Cable map") };
     const target = copyName || cableMapFileName(`${doc.name} copy`);
     try {
-      const saved = await api.writeCableMap(target, copy, {});
+      const saved = await api.writeCableMap(target, copy, { lockToken: target === path ? lockTokenRef.current : null });
       setNotice(`Saved your edits as ${saved.path}. Reloaded the other copy.`);
       setConflict("");
       setReloadKey((value) => value + 1);
@@ -167,11 +199,10 @@ export function CableEditor({
     };
     const target = mode === "copy" ? copyPath || copyName || cableMapFileName(`${doc.name} copy`) : path || cableMapFileName(doc.name);
     try {
-      const saved = await api.writeCableMap(
-        target,
-        document,
-        mode === "overwrite" ? { force: true } : path && mode === "write" ? { expectedHash: hash ?? undefined } : {},
-      );
+      const saved = await api.writeCableMap(target, document, {
+        ...(mode === "overwrite" ? { force: true } : path && mode === "write" ? { expectedHash: hash ?? undefined } : {}),
+        lockToken: target === path ? lockTokenRef.current : null,
+      });
       setDoc(document);
       setHash(saved.hash);
       setPath(saved.path);
@@ -188,6 +219,13 @@ export function CableEditor({
       } else if (err instanceof ApiError && err.status === 409) {
         setConflict(err.message);
         setCopyName(cableMapFileName(`${doc.name} copy`));
+      } else if (err instanceof ApiError && err.status === 423) {
+        setReadOnly(true);
+        setLockHeld(false);
+        lockTokenRef.current = null;
+        setConflict("");
+        setPresence(err.message);
+        setError(err.message);
       } else setError(err instanceof Error ? err.message : "Could not save that cable map.");
     } finally {
       setBusy(false);
@@ -195,18 +233,18 @@ export function CableEditor({
   }, [copyName, doc, filePath, hash, navigate, onSaved, path]);
 
   useEffect(() => {
-    if (!dirty || !path || !hash || conflict || nameClash || busy) return;
+    if (!dirty || !path || !hash || conflict || nameClash || busy || readOnly || !lockHeld) return;
     const timer = window.setTimeout(() => {
       void save("write");
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, hash, nameClash, path, save]);
+  }, [busy, conflict, dirty, hash, lockHeld, nameClash, path, readOnly, save]);
 
   const trash = async () => {
     if (!path) return;
     setConfirmTrash(false);
     try {
-      await api.trashCableMap(path);
+      await api.trashCableMap(path, lockTokenRef.current);
       onSaved();
       navigate("/tools/cables");
     } catch (err) {
@@ -226,7 +264,7 @@ export function CableEditor({
 
   const viewSvg = async (): Promise<string> => {
     if (!doc) return "";
-    const paint = (svg: string) => inlineExportColors(sanitizeSvg(labelsAsSvgText(svg)));
+    const paint = (svg: string) => svgWithPixelSize(inlineExportColors(sanitizeSvg(labelsAsSvgText(svg, resolved)))).svg;
     if (view === "grid") return paint(gridSvg(doc));
     if (view === "connection") {
       if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return paint(connectionFastSvg(doc));
@@ -290,12 +328,12 @@ export function CableEditor({
             <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-note">Not saved yet. The schedule is the source of truth.</p>}
-          {path && presence ? <p className="cable-note" role="status">{presence}</p> : null}
+          {path && presence ? <p className={readOnly ? "status-banner" : "cable-note"} role="status">{presence}{readOnly ? " You can look, and changes are not saved." : ""}</p> : null}
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </div>
         <div className="cable-toolbar">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save("write")}>Save</button>
-          <button type="button" className="btn" disabled={!path} onClick={() => setConfirmTrash(true)}>Move to trash</button>
+          <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>Save</button>
+          <button type="button" className="btn" disabled={!path || readOnly} onClick={() => setConfirmTrash(true)}>Move to trash</button>
           <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then((result) => { setNotice(result.favorited ? "Bookmark added." : "Bookmark removed."); onSaved(); }, (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
         </div>
       </header>
@@ -332,7 +370,7 @@ export function CableEditor({
         <button type="button" className="btn" onClick={() => window.print()}>Print</button>
         <button type="button" className="btn" onClick={() => downloadLabelCsv(doc)}>Labels</button>
       </div>
-      <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className="cable-stage" data-theme={resolved}>{stage}</div>
+      <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
       {presenting ? (
         <div className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
           <div className="cable-present-bar">
@@ -374,7 +412,7 @@ export function CableEditor({
         <div className="modal-backdrop" role="presentation">
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="cable-conflict-title">
             <h3 id="cable-conflict-title">Cable map changed</h3>
-            <p>{conflict} Overwrite keeps the previous file in Trash. Save as a copy leaves that file alone.</p>
+            <p>{conflict} {readOnly ? presence : "Overwrite keeps the previous file in Trash. Save as a copy leaves that file alone."}</p>
             <label className="cable-field">Copy name
               <input value={copyName} onChange={(event) => setCopyName(event.target.value)} />
             </label>
@@ -382,7 +420,7 @@ export function CableEditor({
               <button type="button" className="btn btn-ghost" onClick={() => { setConflict(""); setReloadKey((value) => value + 1); }}>Reload</button>
               <button type="button" className="btn" onClick={() => void save("copy", copyName)}>Save as a copy</button>
               <button type="button" className="btn" onClick={() => void keepMineAndReload()}>Reload and keep mine as a copy</button>
-              <button type="button" className="btn btn-primary" onClick={() => void save("overwrite")}>Overwrite</button>
+              <button type="button" className="btn btn-primary" disabled={readOnly} title={readOnly ? presence : undefined} onClick={() => void save("overwrite")}>Overwrite</button>
             </div>
           </div>
         </div>
