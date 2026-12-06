@@ -496,26 +496,24 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   return { text: line, masked: false };
 }
 
-/** A description command's free text is not a secret. A name that contains "description" is. */
+const STRONG_SECRET = /(?:^|\s)(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key)\b/i;
+const CREDENTIAL_VALUE = /(?:^|\s)(?:password|secret|key)\s+(?:"[^"]*"|'[^']*'|ascii-text|hexadecimal|md5|sha\d*|\d+|[A-Z0-9][A-Z0-9_$-]{2,})\b/;
+
+/**
+ * Free text after `description` only when that word is the last keyword and the
+ * rest is its quoted or bare text. A secret command on the line keeps the fail-safe scan.
+ */
 function isDescriptionFreeText(line: string, index: number): boolean {
-  const trimmed = line.trimStart();
-  const lead = line.length - trimmed.length;
-  if (/^description\b/i.test(trimmed)) return index >= lead + "description".length;
-  const neighbor = /^neighbor\s+\S+\s+description\b/i.exec(trimmed);
-  if (neighbor && index >= lead + neighbor[0].length) return true;
-  const command = [
-    /\binterface\s+\S+\s+description(?=\s|"|$)/i,
-    /\bvlan\s+\S+\s+description(?=\s|"|$)/i,
-    /\bclass-map\s+\S+\s+description(?=\s|"|$)/i,
-    /\bpolicy-map\s+\S+\s+description(?=\s|"|$)/i,
-    /\broute-map\s+\S+\s+(?:permit|deny)\s+\S+\s+description(?=\s|"|$)/i,
-    /\bline(?:\s+\S+){1,6}\s+description(?=\s|"|$)/i,
-    /\brouter\s+\S+\s+\S+\s+description(?=\s|"|$)/i,
-    /^set(?:\s+\S+)+\s+description(?=\s|"|$)/i,
-  ]
-    .map((pattern) => pattern.exec(trimmed))
-    .find((match) => match != null);
-  return command != null && index >= lead + command.index + command[0].length;
+  const found = /(?:^|\s)description(?=\s|"|$)/i.exec(line);
+  if (!found) return false;
+  const textAt = found.index + found[0].length;
+  if (index < textAt) return false;
+  if (STRONG_SECRET.test(line) || CREDENTIAL_VALUE.test(line)) return false;
+  const rest = line.slice(textAt).trim();
+  if (!rest) return false;
+  const quoted = /^"[^"]*"$/.test(rest) || /^'[^']*'$/.test(rest);
+  const bare = !/["']/.test(rest);
+  return quoted || bare;
 }
 
 function isAddressToken(value: string): boolean {

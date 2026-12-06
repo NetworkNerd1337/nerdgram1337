@@ -120,6 +120,21 @@ interface Ethernet1/1
     expect(bgp.text).toBe("router bgp 65000 description edge key uplink");
     const junosSet = maskLine('set interfaces ge-0/0/0 description "uplink to secret-lab"');
     expect(junosSet.text).toBe('set interfaces ge-0/0/0 description "uplink to secret-lab"');
+    const classMap = maskLine("class-map type inspect WEB description user web class");
+    expect(classMap.text).toBe("class-map type inspect WEB description user web class");
+    const named = [
+      'set system login user description authentication plain-text-password "SEC_USERPW"',
+      'set security ike policy description pre-shared-key ascii-text "SEC_IKE"',
+      'set protocols bgp group description authentication-key "SEC_BGP"',
+      "username description secret 0 SEC_IOSUSER",
+      "interface GigabitEthernet0/1 description pre-shared-key ascii-text SEC_IFPSK",
+      "route-map EDGE permit 10 description password 7 SEC_RMPW",
+    ];
+    for (const line of named) {
+      const masked = maskLine(line).text;
+      expect(masked, line).not.toMatch(/SEC_/);
+      expect(masked, line).toContain("description");
+    }
     const describedVlan = maskLine("vlan 10 description user access secret-lab");
     expect(describedVlan.text).toBe("vlan 10 description user access secret-lab");
     const msdp = maskLine("ip msdp password peer 192.0.2.5 0 SEC_msdp");

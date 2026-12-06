@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** Config explorer hides an `encryption vlan` PSK when `key` comes before `transmit-key`. A mid-line description, including `route-map`, `line`, `router`, and Junos `set ... description`, stays visible. A one-line Junos brace block is part of the tree, including a quoted `{` or `;`. An exported map writes the open-circle colour as a colour, and the Markmap bundle does not include a remote script loader.
+- **Fixed:** Config explorer hides an `encryption vlan` PSK when `key` comes before `transmit-key`. A mid-line description stays visible only when it is the last keyword and the line has no secret keyword. A one-line Junos brace block is part of the tree, including a quoted `{` or `;`. An exported map writes the open-circle colour as a colour, and the Markmap bundle does not include a remote script loader (#506).
 - **Changed:** The README shows the Config explorer screenshot.
 
 ## 2.7.1 "Octant" - 2026-12-06
