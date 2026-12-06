@@ -311,7 +311,7 @@ export function CableEditor({
 
   const stage = (
     <>
-      {view === "grid" ? <CableGrid doc={doc} onChange={setDoc} /> : null}
+      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} /> : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}

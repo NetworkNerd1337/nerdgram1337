@@ -21,7 +21,15 @@ import { fieldValue } from "../../../server/src/cableMap/model.ts";
 
 type GroupBy = "none" | "room" | "rack" | "panel";
 
-export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: (next: CableMapDocument) => void }) {
+export function CableGrid({
+  doc,
+  onChange,
+  readOnly = false,
+}: {
+  doc: CableMapDocument;
+  onChange: (next: CableMapDocument) => void;
+  readOnly?: boolean;
+}) {
   const listId = useId();
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ column: string; direction: "asc" | "desc" } | null>(null);
@@ -70,7 +78,7 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
   return (
     <div className="cable-grid-wrap">
       <div className="cable-toolbar" role="toolbar" aria-label="Schedule tools">
-        <button type="button" className="btn btn-primary" onClick={() => onChange(addRun(doc))}>Add row</button>
+        <button type="button" className="btn btn-primary" disabled={readOnly} onClick={() => onChange(addRun(doc))}>Add row</button>
         <button
           type="button"
           className="btn"
@@ -83,9 +91,9 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
         >
           Copy
         </button>
-        <button type="button" className="btn" disabled={!focus} onClick={() => focus && onChange(duplicateRun(doc, focus.id))}>Duplicate</button>
-        <button type="button" className="btn" disabled={selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
-        <button type="button" className="btn" onClick={() => {
+        <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateRun(doc, focus.id))}>Duplicate</button>
+        <button type="button" className="btn" disabled={readOnly || selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
+        <button type="button" className="btn" disabled={readOnly} onClick={() => {
           if (!focus) {
             setHint("Choose a cell, then fill down.");
             return;
@@ -96,10 +104,10 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
           const visible = groups.flatMap((item) => item.runs.map((row) => row.id));
           onChange(fillDownVisible(doc, focus.column, visible, focus.id, fieldValue(run, focus.column), selected));
         }}>Fill down</button>
-        <button type="button" className="btn" disabled={!focus} onClick={() => setSeriesOpen(true)}>Series fill</button>
-        <button type="button" className="btn" disabled={selected.length === 0} onClick={() => setBulkOpen(true)}>Bulk edit</button>
-        <button type="button" className="btn" onClick={() => onChange(generateLabels(doc, selected))}>Generate labels</button>
-        <button type="button" className="btn" onClick={() => setTrunkOpen(true)}>Fiber trunk</button>
+        <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => setSeriesOpen(true)}>Series fill</button>
+        <button type="button" className="btn" disabled={readOnly || selected.length === 0} onClick={() => setBulkOpen(true)}>Bulk edit</button>
+        <button type="button" className="btn" disabled={readOnly} onClick={() => onChange(generateLabels(doc, selected))}>Generate labels</button>
+        <button type="button" className="btn" disabled={readOnly} onClick={() => setTrunkOpen(true)}>Fiber trunk</button>
         <button type="button" className="btn" onClick={() => { setHiddenDraft(doc.hiddenColumns); setColumnsOpen(true); }}>Columns</button>
         <label className="cable-inline">
           Filter
@@ -116,11 +124,11 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
         </label>
         <label className="cable-inline">
           Pattern
-          <input aria-label="Label pattern" value={doc.labelPattern} onChange={(event) => onChange({ ...doc, labelPattern: event.target.value })} />
+          <input aria-label="Label pattern" readOnly={readOnly} value={doc.labelPattern} onChange={(event) => onChange({ ...doc, labelPattern: event.target.value })} />
         </label>
         <label className="cable-inline">
           Panel size
-          <input aria-label="Panel size" inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
+          <input aria-label="Panel size" readOnly={readOnly} inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
         </label>
       </div>
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
@@ -161,6 +169,7 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
                 onFocus={setFocus}
                 onMove={moveFocus}
                 onPaste={onPaste}
+                readOnly={readOnly}
               />
             ))}
           </tbody>
@@ -276,6 +285,7 @@ function GroupRows({
   onFocus,
   onMove,
   onPaste,
+  readOnly,
 }: {
   groupKey: string;
   columns: { id: string; label: string }[];
@@ -288,6 +298,7 @@ function GroupRows({
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
   onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
+  readOnly: boolean;
 }) {
   return (
     <>
@@ -299,7 +310,7 @@ function GroupRows({
       {runs.map((run) => (
         <tr key={run.id}>
           <td>
-            <input type="checkbox" aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
+            <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
           </td>
           {columns.map((column) => (
             <td key={column.id}>
@@ -307,8 +318,12 @@ function GroupRows({
                 data-cable-cell={`${run.id}:${column.id}`}
                 aria-label={`${column.label} for ${run.label || run.id}`}
                 list={`${listId}-${column.id}`}
+                readOnly={readOnly}
                 value={fieldValue(run, column.id)}
-                onChange={(event) => onChange(updateRun(doc, run.id, column.id, event.target.value))}
+                onChange={(event) => {
+                  if (readOnly) return;
+                  onChange(updateRun(doc, run.id, column.id, event.target.value));
+                }}
                 onFocus={() => onFocus({ id: run.id, column: column.id })}
                 onPaste={(event) => onPaste(run.id, column.id, event)}
                 onKeyDown={(event) => {

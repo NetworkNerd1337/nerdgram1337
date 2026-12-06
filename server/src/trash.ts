@@ -149,11 +149,11 @@ export async function relativePathTaken(relativePath: string): Promise<boolean> 
   return pathExists(resolveSafePath(relativePath));
 }
 
-async function finishMove(manifest: TrashManifest): Promise<TrashItem> {
+async function finishMove(manifest: TrashManifest, keepLock = false): Promise<TrashItem> {
   const isDir = manifest.type === "folder";
   await archiveHistory(manifest.originalPath, isDir, versionsArchive(manifest.id));
   await archiveThumbnails(manifest.originalPath, isDir, thumbsArchive(manifest.id));
-  await discardLocks(manifest.originalPath, isDir);
+  if (!keepLock) await discardLocks(manifest.originalPath, isDir);
   const taken = await takeFavorites(manifest.originalPath, isDir);
   const favorites = [...new Set([...manifest.favorites, ...taken])];
   const ready: TrashManifest = { ...manifest, favorites, ready: true };
@@ -195,7 +195,7 @@ export async function listTrash(): Promise<TrashItem[]> {
 
 export async function moveToTrash(
   relativePath: string,
-  options: { dataFiles?: readonly string[]; lockToken?: string | null } = {},
+  options: { dataFiles?: readonly string[]; lockToken?: string | null; keepLock?: boolean } = {},
 ): Promise<TrashItem> {
   const normalized = normalizeRelative(relativePath);
   if (!normalized) throw httpFail(400, "path is required", "invalid");
@@ -248,7 +248,7 @@ export async function moveToTrash(
   }
   const search = await import("./search.js");
   await search.removeSearchEntries(originalPath, type === "folder");
-  return finishMove(manifest);
+  return finishMove(manifest, options.keepLock === true);
 }
 
 async function storeCompanionData(id: string, dataFiles: readonly string[]): Promise<TrashDataFile[]> {

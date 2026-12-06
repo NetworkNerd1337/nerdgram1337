@@ -294,7 +294,31 @@ function netboxTrace(parsed: unknown): ParseOutcome | null {
   if (!hops) return null;
   const warnings: string[] = [];
   const runs: CableRun[] = [];
+  const addPair = (near: unknown, far: unknown, cable: unknown) => {
+    const a = readTermination(near);
+    const b = readTermination(far);
+    if (!a.panel && !a.port && !b.panel && !b.port) {
+      warnings.push("Skipped a trace hop with no ends.");
+      return;
+    }
+    const cableRecord = cable && typeof cable === "object" ? ((cable as { object?: unknown }).object ?? cable) : {};
+    const label = textOf((cableRecord as { label?: unknown }).label) || textOf((cableRecord as { id?: unknown }).id);
+    const type = textOf((cableRecord as { type?: unknown }).type);
+    runs.push(cableFromTerminations(runs.length, label, type, "", "", "", a, b, "NetBox cable trace"));
+  };
   for (const hop of hops) {
+    if (Array.isArray(hop) && Array.isArray(hop[0]) && hop.length >= 3 && (hop[2] == null || Array.isArray(hop[2]))) {
+      const nears = (hop[0] as unknown[]).filter((item) => item != null);
+      const fars = Array.isArray(hop[2]) ? hop[2].filter((item) => item != null) : [];
+      const count = Math.max(nears.length, fars.length);
+      if (count === 0) {
+        warnings.push("Skipped a trace hop with no ends.");
+        continue;
+      }
+      if (nears.length > 1 || fars.length > 1) warnings.push("A trace hop had more than one end. Each pair is its own row.");
+      for (let index = 0; index < count; index += 1) addPair(nears[index] ?? nears[0], fars[index] ?? fars[0], hop[1]);
+      continue;
+    }
     const hopRecord = !Array.isArray(hop) && hop && typeof hop === "object" ? (hop as Record<string, unknown>) : null;
     const segment = Array.isArray(hop) ? hop : hopRecord && isTraceHopObject(hopRecord) ? [] : [hop];
     const origin = hopRecord?.origin ?? hopRecord?.near;
@@ -302,18 +326,9 @@ function netboxTrace(parsed: unknown): ParseOutcome | null {
     const nestedCable = hopRecord?.cable;
     const ends = origin || destination
       ? [origin, destination]
-      : segment.filter((item) => item && typeof item === "object" && !isCableHop(item));
+      : segment.filter((item) => item && typeof item === "object" && !Array.isArray(item) && !isCableHop(item));
     const cable = nestedCable ?? segment.find((item) => isCableHop(item));
-    const a = readTermination(ends[0]);
-    const b = readTermination(ends[1] ?? ends[0]);
-    if (!a.panel && !a.port && !b.panel && !b.port) {
-      warnings.push("Skipped a trace hop with no ends.");
-      continue;
-    }
-    const cableRecord = cable && typeof cable === "object" ? ((cable as { object?: unknown }).object ?? cable) : {};
-    const label = textOf((cableRecord as { label?: unknown }).label) || textOf((cableRecord as { id?: unknown }).id);
-    const type = textOf((cableRecord as { type?: unknown }).type);
-    runs.push(cableFromTerminations(runs.length, label, type, "", "", "", a, b, "NetBox cable trace"));
+    addPair(ends[0], ends[1] ?? ends[0], cable);
   }
   if (runs.length === 0) return outcome({ errors: ["That NetBox cable trace has no hops."], warnings });
   return outcome({ runs, warnings });

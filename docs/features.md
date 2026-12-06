@@ -782,7 +782,7 @@ The start screen offers **Generate from data**, **Start a cable schedule** (an e
 
 - **Cable labels.** A TIA-606 style label such as `B1-F2-IDF3-R02-PP1-14`, with a pattern you can change. A line that does not match is kept as a label and called out.
 - **CDP or LLDP plus descriptions.** `show cdp neighbors detail` or `show lldp neighbors detail`, plus optional `show interfaces description` lines such as `PP2-14 to IDF3`. The result is a draft.
-- **NetBox cable export.** A cables JSON list, a `results` list, a CSV with `termination_a` and `termination_b`, or a cable trace whose JSON has a `trace` or `path` list of hops. A hop is a termination, a cable, and the next termination. `smf` is single-mode fiber with an LC connector.
+- **NetBox cable export.** A cables JSON list, a `results` list, a CSV with `termination_a` and `termination_b`, or a cable trace whose JSON has a `trace` or `path` list of hops. A hop is a termination, a cable, and the next termination. A NetBox 3.3 hop is a list of near ends, a cable or null, and a list of far ends. Each pair becomes a row. `smf` is single-mode fiber with an LC connector.
 - **Cable schedule CSV.** A spreadsheet paste with a column map. The export CSV uses the same columns, so a round trip keeps the rows.
 
 An empty paste, a file that is not the chosen format, and a partial read each stay on the review step with a message. Rows that could be read open in the schedule. Nothing is saved until you save there. The grid is the source of truth.

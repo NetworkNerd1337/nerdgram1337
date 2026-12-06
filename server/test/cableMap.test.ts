@@ -274,6 +274,21 @@ describe("cable map parsers", () => {
     ]]));
     expect(nested.errors).toEqual([]);
     expect(nested.runs[0]).toMatchObject({ label: "C-21", source: { port: "Eth1" }, destination: { port: "21" } });
+    const grouped = parseNetbox(JSON.stringify([
+      [
+        [{ url: "http://netbox.example/api/dcim/interfaces/1/", name: "Eth1", device: { name: "leaf-a.example.net" } }],
+        { url: "http://netbox.example/api/dcim/cables/33/", label: "C-33", type: "smf" },
+        [
+          { url: "http://netbox.example/api/dcim/front-ports/20/", name: "20", device: { name: "PP1" } },
+          { url: "http://netbox.example/api/dcim/front-ports/21/", name: "21", device: { name: "PP1" } },
+        ],
+      ],
+    ]));
+    expect(grouped.errors).toEqual([]);
+    expect(grouped.runs).toHaveLength(2);
+    expect(grouped.runs[0]).toMatchObject({ label: "C-33", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
+    expect(grouped.runs[1]).toMatchObject({ destination: { port: "21" } });
+    expect(grouped.warnings.some((warning) => warning.includes("more than one end"))).toBe(true);
   });
 
   it("keeps a few thousand runs inside the 8 MB cable map limit", () => {
@@ -411,6 +426,13 @@ describe("cable map files stay apart from diagrams", () => {
       lockToken: locked.body.token,
     });
     expect(replaced.status).toBe(200);
+    const foreign = await request(api).delete("/api/cablemaps/file").set(json).send({ path: "Sites/Lab.cablemap.json" });
+    expect(foreign.status).toBe(423);
+    const heartbeat = await request(api).post("/api/lock/heartbeat").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      token: locked.body.token,
+    });
+    expect(heartbeat.status).toBe(200);
     const removed = await request(api).delete("/api/cablemaps/file").set(json).send({
       path: "Sites/Lab.cablemap.json",
       lockToken: locked.body.token,

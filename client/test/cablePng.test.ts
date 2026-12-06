@@ -53,6 +53,13 @@ describe("cable map png size", () => {
     expect(painted).not.toContain("var(--");
     expect(painted).toMatch(/viewBox=/);
     expect(connectionMermaid(emptyCableMap("Links"), "light")).toContain("htmlLabels: false");
+    const wrapped = labelsAsSvgText(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" width="200" height="40"><path d="M0 20 L200 20"/><foreignObject x="8" y="4" width="80" height="20"><div>Building one long label that wraps past the row</div></foreignObject></svg>`,
+      "dark",
+    );
+    expect(wrapped).toContain('fill="#0f141a"');
+    const height = Number(/viewBox="0 0 200 ([\d.]+)"/.exec(wrapped)?.[1]);
+    expect(height).toBeGreaterThan(64);
   });
 
   it("splits a tall list so the PNG stays wide enough to read", () => {

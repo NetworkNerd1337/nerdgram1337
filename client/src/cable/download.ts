@@ -320,6 +320,7 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
   const root = doc.documentElement;
   if (!root || root.localName.toLowerCase() === "parsererror") return svg;
   const ns = "http://www.w3.org/2000/svg";
+  let lowest = 0;
   for (const node of [...root.querySelectorAll("foreignObject")]) {
     const text = (node.textContent || "").replace(/\s+/g, " ").trim();
     const x = Number(node.getAttribute("x") || "0");
@@ -330,19 +331,30 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
       const el = doc.createElementNS(ns, "text");
       const left = Number.isFinite(x) ? x + 4 : 4;
       const top = (Number.isFinite(y) ? y : 0) + Math.max(12, (Number.isFinite(height) ? height : 16) * 0.72);
+      const lines = wrapLabel(text, Number.isFinite(boxWidth) ? boxWidth : 180);
+      const blockTop = top - 14;
+      const blockHeight = Math.max(Number.isFinite(height) ? height : 16, lines.length * 16) + 8;
+      const plate = doc.createElementNS(ns, "rect");
+      plate.setAttribute("x", String(left - 4));
+      plate.setAttribute("y", String(blockTop));
+      plate.setAttribute("width", String((Number.isFinite(boxWidth) ? boxWidth : 180) + 8));
+      plate.setAttribute("height", String(blockHeight));
+      plate.setAttribute("fill", bg);
       el.setAttribute("x", String(left));
       el.setAttribute("y", String(top));
       el.setAttribute("fill", ink);
       el.setAttribute("font-family", "sans-serif");
       el.setAttribute("font-size", "14");
-      wrapLabel(text, Number.isFinite(boxWidth) ? boxWidth : 180).forEach((line, index) => {
+      lines.forEach((line, index) => {
         const span = doc.createElementNS(ns, "tspan");
         span.setAttribute("x", String(left));
         span.setAttribute("dy", index === 0 ? "0" : "16");
         span.textContent = line;
         el.append(span);
       });
+      node.parentNode?.insertBefore(plate, node);
       node.parentNode?.insertBefore(el, node);
+      lowest = Math.max(lowest, blockTop + blockHeight);
     }
     node.remove();
   }
@@ -356,11 +368,16 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
     if (!(height > 2)) root.setAttribute("height", String(frameH));
   }
   const box = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [];
+  const originX = box[0] ?? 0;
+  const originY = box[1] ?? 0;
   const frameW = Math.abs(box[2] ?? 960) || 960;
-  const frameH = Math.abs(box[3] ?? 640) || 640;
+  const contentBottom = Math.max((originY + (Math.abs(box[3] ?? 640) || 640)), lowest);
+  const frameH = contentBottom - originY + 24;
+  root.setAttribute("viewBox", `${originX} ${originY} ${frameW} ${frameH}`);
+  if (Number(root.getAttribute("height")) > 2) root.setAttribute("height", String(frameH));
   const backdrop = doc.createElementNS(ns, "rect");
-  backdrop.setAttribute("x", String(box[0] ?? 0));
-  backdrop.setAttribute("y", String(box[1] ?? 0));
+  backdrop.setAttribute("x", String(originX));
+  backdrop.setAttribute("y", String(originY));
   backdrop.setAttribute("width", String(frameW));
   backdrop.setAttribute("height", String(frameH));
   backdrop.setAttribute("fill", bg);

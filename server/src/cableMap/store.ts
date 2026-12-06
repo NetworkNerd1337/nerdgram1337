@@ -121,7 +121,7 @@ export async function writeCableMap(
       });
     }
     if (options.force) {
-      const trashed = await moveToTrash(normalized, { lockToken: options.lockToken });
+      const trashed = await moveToTrash(normalized, { lockToken: options.lockToken, keepLock: true });
       if (trashed.favorites.length > 0) await addFavorites(trashed.favorites);
       exists = false;
     }
