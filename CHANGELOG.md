@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** The README names Config explorer, Who's editing, and the topology view, and Syntax reference sits under Workspace. Config explorer is in the features contents. The long Config explorer, cable export, diagram health, Diagram info, dashboard header, Docker install, and security sections are split into shorter paragraphs. The facts are the same.
 
 ## 2.7.6 "Chronometer" - 2026-12-06
 
