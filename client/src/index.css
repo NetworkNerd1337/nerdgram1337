@@ -7075,6 +7075,16 @@ g.edgeLabel.is-traced {
 .config-hit {
   font-weight: 700;
 }
+.config-view {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.config-ref-summary {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--ink);
+}
 @media (max-width: 800px) {
   .config-stage {
     grid-template-columns: 1fr;

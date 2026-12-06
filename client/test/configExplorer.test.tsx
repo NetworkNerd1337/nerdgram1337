@@ -91,6 +91,12 @@ describe("config explorer page", () => {
     expect(transformed.markdown).toContain("Interfaces");
     expect(host.textContent).toContain("Cisco IOS");
     expect(host.textContent).toContain("Fit");
+    const references = [...host.querySelectorAll("button")].find((button) => button.textContent === "References");
+    await act(async () => {
+      references?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host.textContent).toContain("No missing or orphaned policy objects.");
+    expect(host.textContent).toContain("Used by");
     expect(host.textContent).not.toMatch(/\balert\(|\bconfirm\(|\bprompt\(/);
     const fitButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Fit");
     await act(async () => {

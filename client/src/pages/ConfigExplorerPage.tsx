@@ -11,12 +11,14 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMarkdown,
   countConfigNodes,
   filterConfigTree,
   findConfigNode,
   parseConfig,
+  type ConfigFormat,
   type ConfigNode,
 } from "../lib/configTree";
 import { pageTitle } from "../lib/pageTitle";
@@ -34,7 +36,10 @@ export function ConfigExplorerPage() {
   const [paste, setPaste] = useState("");
   const [error, setError] = useState("");
   const [root, setRoot] = useState<ConfigNode | null>(null);
-  const [format, setFormat] = useState("");
+  const [source, setSource] = useState("");
+  const [format, setFormat] = useState<ConfigFormat | "">("");
+  const [view, setView] = useState<"structure" | "references">("structure");
+  const [direction, setDirection] = useState<RefDirection>("uses");
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState(2);
   const [selected, setSelected] = useState<string>("");
@@ -73,20 +78,31 @@ export function ConfigExplorerPage() {
     remember();
   }, [knownPaths, loading]);
 
-  const shown = useMemo(() => (root && query.trim() ? filterConfigTree(root, query) : root), [query, root]);
+  const report = useMemo(() => (source && format ? buildConfigRefs(source, format) : null), [format, source]);
+  const refRoot = useMemo(() => (report ? refsToTree(report, direction) : null), [direction, report]);
+  const active = view === "references" ? refRoot : root;
+  const shown = useMemo(() => (active && query.trim() ? filterConfigTree(active, query) : active), [active, query]);
   const markdown = useMemo(() => (shown ? configToMarkdown(shown) : ""), [shown]);
-  const selectedNode = root && selected ? findConfigNode(root, selected) : null;
+  const selectedNode = active && selected ? findConfigNode(active, selected) : null;
+
+  useEffect(() => {
+    if (!active) return;
+    const choose = () => setSelected(active.id);
+    choose();
+  }, [active, direction, source, view]);
 
   const applyText = (text: string) => {
     const parsed = parseConfig(text);
     if (!parsed.ok) {
       setRoot(null);
+      setSource("");
       setFormat("");
       setSelected("");
       setError(parsed.error);
       return;
     }
     setError("");
+    setSource(text);
     setRoot(parsed.document.root);
     setFormat(parsed.document.format);
     setSelected(parsed.document.root.id);
@@ -168,6 +184,16 @@ export function ConfigExplorerPage() {
           <>
             <div className="config-toolbar" role="toolbar" aria-label="Map controls">
               <span className="config-format">{formatLabel(format)}</span>
+              <div className="config-view" role="group" aria-label="Explorer view">
+                <button type="button" className={`btn ${view === "structure" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "structure"} onClick={() => setView("structure")}>Structure</button>
+                <button type="button" className={`btn ${view === "references" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "references"} onClick={() => setView("references")}>References</button>
+              </div>
+              {view === "references" ? (
+                <div className="config-view" role="group" aria-label="Reference direction">
+                  <button type="button" className={`btn ${direction === "uses" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "uses"} onClick={() => setDirection("uses")}>Uses</button>
+                  <button type="button" className={`btn ${direction === "usedBy" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "usedBy"} onClick={() => setDirection("usedBy")}>Used by</button>
+                </div>
+              ) : null}
               <button type="button" className="btn btn-ghost" onClick={() => setLevel(6)}>Expand all</button>
               <button type="button" className="btn btn-ghost" onClick={() => setLevel(1)}>Collapse all</button>
               <label>
@@ -188,6 +214,7 @@ export function ConfigExplorerPage() {
               <button type="button" className="btn btn-ghost" onClick={() => exportMap("svg", shown.label)}>Export SVG</button>
               <button type="button" className="btn btn-ghost" onClick={() => exportMap("html", shown.label)}>Export HTML</button>
             </div>
+            {view === "references" && report ? <RefSummary report={report} /> : null}
             {query.trim() && !shown.children.length && !shown.hit ? <p role="status">No matching branch.</p> : null}
             <div className="config-stage">
               <ConfigMap
@@ -306,6 +333,22 @@ function ConfigMap({
 
 function configMapCss(): string {
   return `.config-map-svg .markmap-node text, .config-map-svg .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .config-map-svg .markmap-link { stroke: var(--line); } .config-hit { font-weight: 700; }`;
+}
+
+function RefSummary({ report }: { report: RefReport }) {
+  if (report.missing.length === 0 && report.orphans.length === 0) {
+    return <p role="status">No missing or orphaned policy objects.</p>;
+  }
+  return (
+    <ul className="config-ref-summary" aria-label="Missing and orphaned objects">
+      {report.missing.map((obj) => (
+        <li key={obj.key}>{`Missing: ${obj.kind} ${obj.name}`}</li>
+      ))}
+      {report.orphans.map((obj) => (
+        <li key={obj.key}>{`Orphaned: ${obj.kind} ${obj.name}`}</li>
+      ))}
+    </ul>
+  );
 }
 
 function formatLabel(format: string): string {

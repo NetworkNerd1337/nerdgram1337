@@ -112,7 +112,7 @@ Markmap is a standalone complementary feature. It is not an overlay on a generat
 
 ### Policy reference tree (phase 2)
 
-Phase 2 builds on phase 1 and uses that same page and engine. It shows what references what inside the configuration, and where an object is used (#488).
+**References** on the same Config explorer page shows what a configuration uses and where an object is used (#488). Missing and orphaned objects are named in the map and in a list. `class-default` is not treated as either. This is unreleased work for 2.7.0. It uses the phase 1 page and engine.
 
 ## 2.7.5 Chronometer
 
