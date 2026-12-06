@@ -25,6 +25,14 @@ describe("config explorer secret gaps", () => {
     hidden("snmp-server user u g v3 auth sha zqAuth6 priv aes 256 zqPriv6", "zqAuth6", "zqPriv6");
     hidden("snmp-server user u g v3 auth sha zqAuth7 priv AES 128 zqPriv7", "zqAuth7", "zqPriv7");
     hidden("snmp-server user u g v3 auth sha\tzqAuthTab priv\t3des\tzqPrivTab", "zqAuthTab", "zqPrivTab");
+    const aesPriv = maskLine("snmp-server user u g v3 auth sha zqAuthKeep priv aes 128 aesPriv").text;
+    expect(aesPriv).toContain("aes 128");
+    expect(aesPriv).not.toContain("aesPriv");
+    expect(aesPriv).not.toContain("zqAuthKeep");
+    const desPriv = maskLine("snmp-server user u g v3 auth md5 zqAuthKeep2 priv des desPriv").text;
+    expect(desPriv).toContain("priv des");
+    expect(desPriv).not.toContain("desPriv");
+    expect(desPriv).not.toContain("zqAuthKeep2");
     const group = maskLine("snmp-server group G v3 priv read VIEW").text;
     expect(group).toContain("read");
     expect(group).toContain("VIEW");
@@ -65,6 +73,26 @@ describe("config explorer secret gaps", () => {
     }
     hidden("set system ntp authentication-key 4 type md5 value zqNtpSet", "zqNtpSet");
     hidden("set system ntp authentication-key 4 type sha1 value zqNtpSet2", "zqNtpSet2");
+    const prefixKeys = [
+      "ntp authentication-key 1 md5 shared-secret 0",
+      "ntp authentication-key 2 md5 desertpass 7",
+      "ntp authentication-key 3 sha1 hmacpass 7",
+      "ntp authentication-key 4 md5 aesKey # c",
+      "ntp authentication-key 5\tmd5\tshared-secret\t0",
+    ];
+    for (const line of prefixKeys) {
+      const text = maskLine(line).text;
+      expect(text, line).not.toMatch(/shared-secret|desertpass|hmacpass|aesKey/);
+      expect(text, line).toMatch(/\b(?:md5|sha1)\b/);
+      if (/\b0\b/.test(line)) expect(text, line).toMatch(/\b0\b/);
+      if (/\b7\b/.test(line)) expect(text, line).toMatch(/\b7\b/);
+      if (line.includes("#")) expect(text, line).toContain("# c");
+    }
+    for (const format of ["nxos", "eos"] as const) {
+      const parsed = parseConfig("ntp authentication-key 2 md5 desertpass 7\n", format);
+      expect(parsed.ok, format).toBe(true);
+      if (parsed.ok) expect(parsed.document.root.lines.join("\n"), format).not.toContain("desertpass");
+    }
     const ntpBrace = parseConfig("system { ntp { authentication-key 4 type md5 value zqNtpBrace; } }\n", "junos");
     expect(ntpBrace.ok).toBe(true);
     if (ntpBrace.ok) expect(ntpBrace.document.root.lines.join("\n")).not.toContain("zqNtpBrace");
@@ -93,6 +121,20 @@ describe("config explorer secret gaps", () => {
     const typed = maskLine("ospfv3 authentication ipsec spi 301 sha1 0 zqOspfType").text;
     expect(typed).toMatch(/\b0\b/);
     expect(typed).not.toContain("zqOspfType");
+    const typedSize = maskLine("ospfv3 encryption ipsec spi 20 esp aes-cbc 128 7 zqK1 sha1 zqK2").text;
+    expect(typedSize).toContain("spi 20");
+    expect(typedSize).toContain("aes-cbc 128");
+    expect(typedSize).toMatch(/\b7\b/);
+    expect(typedSize).not.toContain("zqK1");
+    expect(typedSize).not.toContain("zqK2");
+    const cipherPass = maskLine("ospfv3 encryption ipsec spi 23 esp aes-cbc 128 aesPriv sha1 desertpass").text;
+    expect(cipherPass).toContain("spi 23");
+    expect(cipherPass).not.toContain("aesPriv");
+    expect(cipherPass).not.toContain("desertpass");
+    const desPass = maskLine("ospfv3 encryption ipsec spi 24 esp des desPriv").text;
+    expect(desPass).toContain("spi 24");
+    expect(desPass).toContain("esp des");
+    expect(desPass).not.toContain("desPriv");
     const both = maskLine("ospfv3 encryption ipsec spi 20 esp aes-cbc 128 zqK1 sha1 zqK2").text;
     expect(both).toContain("spi 20");
     expect(both).toContain("aes-cbc 128");

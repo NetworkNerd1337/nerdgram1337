@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** Config explorer hides both SNMP user passwords for every privacy cipher, an SNMP host community in any order, NTP keys for any algorithm, RADIUS and TACACS keys, WLAN `set-key`, HSRP authentication, both OSPFv3 IPsec keys, a Junos `firewall-user` password, and `plain-text-password-value`. A description stays visible only when no secret command follows it. Public keys stay visible (#508).
+- **Fixed:** Config explorer hides both SNMP user passwords for every privacy cipher, an SNMP host community in any order, NTP keys after md5, sha, sha1, sha2, sha256, sha384, sha512, hmac-sha1, hmac-sha2-256, hmac-sha2-384, hmac-sha2-512, cmac-aes-128, and cmac-aes-256, RADIUS and TACACS keys, WLAN `set-key`, HSRP authentication, both OSPFv3 IPsec keys, a Junos `firewall-user` password, and `plain-text-password-value`. A description stays visible only when no secret command follows it. Public keys stay visible (#508).
 
 ## 2.7.5 "Chronometer" - 2026-12-06
 

@@ -526,7 +526,7 @@ function secretTokenLength(token: string, before: string): number {
   return token.length;
 }
 
-const PRIV_CIPHER = /^(?:3des(?:-ede)?|des56|des-56|des|aes(?:-?(?:128|192|256))?(?:bit)?(?:-(?:cbc|gcm))?|aes128|aes192|aes256)$/i;
+const PRIV_CIPHER = /^(?:3des|3des-ede|des56|des-56|des|aes|aes128|aes192|aes256|aes-128|aes-192|aes-256|aes128bit|aes192bit|aes256bit|aes-128bit|aes-192bit|aes-256bit|aes-cbc|aes-128-cbc|aes-192-cbc|aes-256-cbc|aes-gcm|aes-128-gcm|aes-192-gcm|aes-256-gcm)$/i;
 const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
 
 /** The privacy password follows the cipher and an optional key length. Group keywords are not passwords. */
@@ -690,11 +690,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      if (
-        /^authentication-key$/i.test(word) &&
-        /^(?:hmac|cmac|sha|md5|aes|des)/i.test(value) &&
-        /^\s+\S/.test(line.slice(at + value.length))
-      ) {
+      if (/^authentication-key$/i.test(word) && !skippedAlgo && NTP_ALGO.test(value)) {
         skippedAlgo = true;
         index = at + value.length;
         continue;
@@ -753,7 +749,9 @@ function maskDaemonArgs(line: string): { text: string; masked: boolean } {
   return { text, masked };
 }
 
-const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha2|sha1|sha|md5|3des|des)\b/gi;
+const NTP_ALGO = /^(?:md5|sha|sha1|sha2|sha256|sha384|sha512|sha-1|sha-256|sha-384|sha-512|hmac-sha1|hmac-sha2-256|hmac-sha2-384|hmac-sha2-512|cmac-aes-128|cmac-aes-256)$/i;
+const OSPF_ALGO = /^(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha2|sha1|sha|md5|3des|des)$/i;
+const OSPFV3_ALGO = new RegExp(`\\b(?:${OSPF_ALGO.source.slice(1, -1)})\\b`, "gi");
 
 /** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
 function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
@@ -777,14 +775,22 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
       at += token[0].length + keyGap[0].length;
       token = keyNext;
     }
-    if (ENCRYPTION_TYPE.test(token[0]) || /^(?:128|192|256)(?:bit)?$/i.test(token[0])) {
+    let skippedSize = false;
+    for (let hop = 0; hop < 2; hop += 1) {
+      const isSize = !skippedSize && /^(?:128|192|256)(?:bit)?$/i.test(token[0]);
+      const isType = ENCRYPTION_TYPE.test(token[0]);
+      if (!isSize && !isType) break;
       const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
       const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
-      if (!nextGap || !next) continue;
+      if (!nextGap || !next) {
+        token = null;
+        break;
+      }
+      if (isSize) skippedSize = true;
       at = at + token[0].length + nextGap[0].length;
       token = next;
     }
-    if (new RegExp(OSPFV3_ALGO.source, "i").test(token[0])) continue;
+    if (!token || OSPF_ALGO.test(token[0])) continue;
     masked = true;
     out += line.slice(cursor, at);
     out += MASK;
