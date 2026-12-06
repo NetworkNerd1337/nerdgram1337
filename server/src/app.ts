@@ -213,7 +213,26 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     app.use(createDevCors({ getPort, extraOrigins, extraHosts: originHosts }));
   }
   app.use(createMutationGuard({ getPort, mode, extraOrigins, extraHosts: originHosts }));
-  app.use(express.json({ limit: "5mb" }));
+  app.use((req, res, next) => {
+    const cableWrite = req.method === "PUT" && req.path === "/api/cablemaps/file";
+    express.json({ limit: cableWrite ? "9mb" : "5mb" })(req, res, (err: unknown) => {
+      if (!err) {
+        next();
+        return;
+      }
+      const parsed = err as { status?: number; type?: string };
+      if (parsed.status === 413 || parsed.type === "entity.too.large") {
+        res.status(413).json({
+          error: cableWrite
+            ? "That cable map is larger than 8 MB. Shorten it, then save again."
+            : "Request body is too large.",
+          code: "too_large",
+        });
+        return;
+      }
+      next(err);
+    });
+  });
 
   const listenHostStatus = async () => {
     const saved = await readSavedListenHost();
@@ -1344,8 +1363,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
     const absolute = resolveSafePath(requested);
     const relative = toRelativePath(absolute);
-    if (!relative.toLowerCase().endsWith(".mmd")) {
-      throw Object.assign(new Error("Only .mmd diagram files are supported"), {
+    const lower = relative.toLowerCase();
+    if (!lower.endsWith(".mmd") && !lower.endsWith(".cablemap.json")) {
+      throw Object.assign(new Error("Only .mmd diagram files and .cablemap.json cable maps can be locked"), {
         status: 400,
         code: "invalid",
       });

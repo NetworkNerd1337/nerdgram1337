@@ -1,5 +1,8 @@
+const PNG_MAX_EDGE = 4096;
+const PNG_MIN_WIDTH = 720;
+
 /** Pixel size for a PNG. Percentage widths are ignored; the viewBox is the size. */
-export function svgRasterSize(svg: string, maxEdge = 4096): { width: number; height: number } {
+export function svgRasterSize(svg: string, maxEdge = PNG_MAX_EDGE): { width: number; height: number } {
   const box = viewBoxSize(svg);
   let width = box?.width ?? 0;
   let height = box?.height ?? 0;
@@ -36,12 +39,31 @@ export function svgWithPixelSize(svg: string): { svg: string; width: number; hei
   return { svg: next, width: size.width, height: size.height };
 }
 
-function viewBoxSize(svg: string): { width: number; height: number } | null {
+function viewBoxSize(svg: string): { x: number; y: number; width: number; height: number } | null {
   const raw = /viewBox\s*=\s*["']([^"']+)["']/i.exec(svg)?.[1];
   if (!raw) return null;
   const parts = raw.trim().split(/[\s,]+/).map(Number);
   if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) return null;
-  return { width: Math.abs(parts[2] ?? 0), height: Math.abs(parts[3] ?? 0) };
+  return { x: parts[0] ?? 0, y: parts[1] ?? 0, width: Math.abs(parts[2] ?? 0), height: Math.abs(parts[3] ?? 0) };
+}
+
+/** Split a picture that would become too narrow once the long edge is capped. */
+export function svgPages(svg: string): string[] {
+  const box = viewBoxSize(svg);
+  if (!box || box.width < 2 || box.height < 2) return [svg];
+  const pageHeight = Math.max(160, Math.floor(box.width * (PNG_MAX_EDGE / PNG_MIN_WIDTH)));
+  const scaledWidth = box.width * Math.min(1, PNG_MAX_EDGE / Math.max(box.width, box.height));
+  if (box.height <= pageHeight || scaledWidth >= PNG_MIN_WIDTH) return [svg];
+  const pages: string[] = [];
+  for (let y = box.y; y < box.y + box.height - 1; y += pageHeight) {
+    const height = Math.min(pageHeight, box.y + box.height - y);
+    const viewBox = `${box.x} ${y} ${box.width} ${height}`;
+    const next = /viewBox\s*=\s*["'][^"']+["']/i.test(svg)
+      ? svg.replace(/viewBox\s*=\s*["'][^"']+["']/i, `viewBox="${viewBox}"`)
+      : svg.replace(/<svg\b/i, `<svg viewBox="${viewBox}"`);
+    pages.push(next);
+  }
+  return pages.length > 0 ? pages : [svg];
 }
 
 function lengthAttr(svg: string, name: string): number {

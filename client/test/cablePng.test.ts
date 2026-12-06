@@ -1,7 +1,11 @@
+/**
+ * @vitest-environment happy-dom
+ */
 import { describe, expect, it } from "vitest";
-import { gridSvg, inlineExportColors, rackSvg } from "../src/cable/download";
+import { gridSvg, inlineExportColors, labelsAsSvgText, pdfColumnGroups, rackSvg } from "../src/cable/download";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
-import { svgRasterSize, svgWithPixelSize } from "../src/cable/svgSize";
+import { connectionMermaid } from "../../server/src/cableMap/views.ts";
+import { svgPages, svgRasterSize, svgWithPixelSize } from "../src/cable/svgSize";
 
 describe("cable map png size", () => {
   it("uses the viewBox instead of a percentage width", () => {
@@ -39,5 +43,36 @@ describe("cable map png size", () => {
     expect(rack).not.toContain("var(--");
     expect(rack).toContain("#e8f4ec");
     expect(inlineExportColors(`<svg fill="var(--ink)"></svg>`)).not.toContain("var(--ink)");
+  });
+
+  it("keeps node labels as text and does not leave theme variables", () => {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg"><g class="node"><rect width="40" height="20"/><foreignObject x="8" y="4" width="40" height="20"><div xmlns="http://www.w3.org/1999/xhtml">PP1</div></foreignObject></g><circle fill="var(--markmap-circle-open-bg)" cx="12" cy="12" r="6"/></svg>`;
+    const painted = inlineExportColors(labelsAsSvgText(source));
+    expect(painted).toContain("PP1");
+    expect(painted).not.toMatch(/foreignObject/i);
+    expect(painted).not.toContain("var(--");
+    expect(painted).toMatch(/viewBox=/);
+    expect(connectionMermaid(emptyCableMap("Links"), "light")).toContain("htmlLabels: false");
+  });
+
+  it("splits a tall list so the PNG stays wide enough to read", () => {
+    const tall = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 20000" width="960" height="20000"></svg>`;
+    const pages = svgPages(tall);
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      const size = svgRasterSize(page);
+      expect(size.width).toBeGreaterThanOrEqual(720);
+    }
+  });
+
+  it("includes filled schedule columns and leaves empty ones out", () => {
+    const rows = [
+      ["Cable ID", "Source building", "Source room", "Connector", "Jacket", "Notes"],
+      ["C-1", "B1", "IDF1", "LC", "blue", ""],
+    ];
+    const groups = pdfColumnGroups(rows, 200);
+    const indexes = groups.flat();
+    expect(indexes.map((index) => rows[0]?.[index])).toEqual(["Cable ID", "Source building", "Source room", "Connector", "Jacket"]);
+    expect(groups.length).toBeGreaterThan(1);
   });
 });

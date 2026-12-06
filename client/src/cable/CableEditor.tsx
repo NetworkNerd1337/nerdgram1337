@@ -14,7 +14,7 @@ import { renderForExport } from "../lib/mermaidRender";
 import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
-import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, rackSvg, svgToPng } from "./download";
+import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, rackSvg, svgToPngPages } from "./download";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
 
@@ -60,6 +60,7 @@ export function CableEditor({
   }, [presenting]);
 
   const dirty = doc != null && JSON.stringify(doc) !== savedJson;
+  const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
     onDirty?.(dirty);
@@ -225,7 +226,7 @@ export function CableEditor({
 
   const viewSvg = async (): Promise<string> => {
     if (!doc) return "";
-    const paint = (svg: string) => sanitizeSvg(inlineExportColors(svg));
+    const paint = (svg: string) => inlineExportColors(sanitizeSvg(labelsAsSvgText(svg)));
     if (view === "grid") return paint(gridSvg(doc));
     if (view === "connection") {
       if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return paint(connectionFastSvg(doc));
@@ -233,7 +234,7 @@ export function CableEditor({
     }
     if (view === "hierarchy") {
       const live = document.querySelector(".cable-hierarchy svg");
-      const raw = live && live.innerHTML.trim() ? new XMLSerializer().serializeToString(live) : hierarchySvg(doc);
+      const raw = live instanceof SVGSVGElement && live.innerHTML.trim() ? framedSvg(live) : hierarchySvg(doc);
       return paint(raw);
     }
     if (view === "trace") {
@@ -256,7 +257,11 @@ export function CableEditor({
   const exportPng = async () => {
     if (!doc) return;
     try {
-      downloadBlob(await svgToPng(await viewSvg()), `${doc.name}.png`);
+      const pages = await svgToPngPages(await viewSvg());
+      pages.forEach((blob, index) => {
+        downloadBlob(blob, pages.length === 1 ? `${doc.name}.png` : `${doc.name}-${index + 1}.png`);
+      });
+      if (pages.length > 1) setNotice(`Saved ${pages.length} PNG pages so the picture stays readable.`);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export PNG.");
@@ -286,6 +291,7 @@ export function CableEditor({
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-note">Not saved yet. The schedule is the source of truth.</p>}
           {path && presence ? <p className="cable-note" role="status">{presence}</p> : null}
+          {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </div>
         <div className="cable-toolbar">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save("write")}>Save</button>
@@ -383,6 +389,22 @@ export function CableEditor({
       ) : null}
     </div>
   );
+}
+
+function framedSvg(svg: SVGSVGElement): string {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  try {
+    const box = svg.getBBox();
+    if (box.width > 2 && box.height > 2) {
+      const pad = 24;
+      clone.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.width + pad * 2} ${box.height + pad * 2}`);
+      clone.setAttribute("width", String(Math.max(640, Math.ceil(box.width + pad * 2))));
+      clone.setAttribute("height", String(Math.max(160, Math.ceil(box.height + pad * 2))));
+    }
+  } catch {
+    // A picture that cannot be measured still gets a frame in labelsAsSvgText.
+  }
+  return new XMLSerializer().serializeToString(clone);
 }
 
 function onViewKey(event: ReactKeyboardEvent<HTMLButtonElement>, id: ViewId, setView: (next: ViewId) => void) {

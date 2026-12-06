@@ -41,9 +41,9 @@ function nodeLabel(parts: string[]): string {
 export function connectionMermaid(doc: CableMapDocument, theme: "light" | "dark" = "light"): string {
   const mermaidTheme = theme === "dark" ? "dark" : "neutral";
   if (doc.runs.length === 0) {
-    return `---\nconfig:\n  theme: ${mermaidTheme}\n---\nflowchart LR\n  empty["No cable runs yet"]\n`;
+    return `---\nconfig:\n  theme: ${mermaidTheme}\n  flowchart:\n    htmlLabels: false\n---\nflowchart LR\n  empty["No cable runs yet"]\n`;
   }
-  const lines = ["---", "config:", `  theme: ${mermaidTheme}`, "---", "flowchart LR"];
+  const lines = ["---", "config:", `  theme: ${mermaidTheme}`, "  flowchart:", "    htmlLabels: false", "---", "flowchart LR"];
   const rooms = new Map<string, { id: string; nodes: string[] }>();
   const ends = new Map<string, string>();
   let roomCount = 0;
@@ -88,7 +88,7 @@ export function escapeHierarchyText(value: string): string {
     }
     next += char;
   }
-  return next.replace(/:\/\//g, ": / /");
+  return next.replace(/:\/\//g, ":\u200b//");
 }
 
 /** Above this, the live connection view is a plain SVG. Mermaid layout of hundreds of runs is too slow. */

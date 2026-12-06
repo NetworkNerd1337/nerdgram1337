@@ -3,7 +3,7 @@ import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.t
 import { fieldValue, visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
-import { svgWithPixelSize } from "./svgSize";
+import { svgPages, svgWithPixelSize } from "./svgSize";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -30,7 +30,19 @@ export function downloadCableJson(doc: CableMapDocument): void {
   downloadText(`${safeName(doc.name)}.cablemap.json`, `${JSON.stringify(doc, null, 2)}\n`, "application/json");
 }
 
-const PDF_COLUMNS = ["Cable ID", "Source room", "Source panel", "Source port", "Destination room", "Destination panel", "Destination port", "Outlet", "Media", "Length", "Status", "Notes"];
+const PDF_MIN_COLUMN = 48;
+
+/** Columns that have a value, split so each page stays wide enough to read. */
+export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 736): number[][] {
+  const header = rows[0] ?? [];
+  const body = rows.slice(1);
+  const used = header.map((_, index) => index).filter((index) => body.some((row) => (row[index] ?? "").trim()));
+  const columns = used.length > 0 ? used : header.map((_, index) => index);
+  const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
+  const groups: number[][] = [];
+  for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
+  return groups.length > 0 ? groups : [[]];
+}
 
 export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
   const rows = documentCsvRows(doc);
@@ -46,62 +58,75 @@ export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> 
   const allRows = documentCsvRows(doc);
   const trunkAt = allRows.findIndex((row) => (row[0] ?? "").trim() === "# trunks" && (row[1] ?? "").trim() === "Label");
   const rows = trunkAt >= 0 ? allRows.slice(0, trunkAt) : allRows;
-  const header = rows[0] ?? [];
-  const indexes = PDF_COLUMNS.map((label) => header.indexOf(label)).filter((index) => index >= 0);
-  const labels = indexes.map((index) => header[index] ?? "");
   const usable = pageWidth - margin * 2;
-  const colW = usable / Math.max(1, labels.length);
+  const groups = pdfColumnGroups(rows, usable);
   const nonLatin = scheduleNeedsPrint(doc);
   let y = margin;
-  const paintHeader = () => {
+  const paintHeader = (indexes: number[]) => {
+    const colW = usable / Math.max(1, indexes.length);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8);
-    labels.forEach((label, index) => {
-      const lines = pdf.splitTextToSize(latin(label), colW - 4);
+    indexes.forEach((column, index) => {
+      const lines = pdf.splitTextToSize(latin(rows[0]?.[column] ?? ""), colW - 4);
       pdf.text(lines, margin + index * colW, y);
     });
     y += 16;
     pdf.setFont("helvetica", "normal");
+    return colW;
   };
   const paintPage = () => {
     pdf.setFillColor(255, 255, 255);
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
     pdf.setTextColor(0, 0, 0);
   };
-  paintPage();
-  pdf.setFontSize(14);
-  pdf.text(latin(doc.name || "Cable map"), margin, y);
-  y += 16;
-  if (nonLatin) {
-    pdf.setFontSize(8);
-    const note = pdf.splitTextToSize(
-      "This PDF uses a Latin font. Characters outside that set are shown as ?. Use Print, then print to PDF, to keep other scripts.",
-      usable,
-    );
-    pdf.text(note, margin, y);
-    y += note.length * 10 + 6;
-  }
-  paintHeader();
-  pdf.setFontSize(7);
-  for (const row of rows.slice(1)) {
-    const cells = indexes.map((index) => {
-      const value = latin(row[index] ?? "");
-      return pdf.splitTextToSize(value.trim() ? value : " ", colW - 4);
-    });
-    const height = Math.max(12, ...cells.map((lines) => Math.max(1, lines.length) * 9));
-    if (y + height > pageHeight - margin) {
+  groups.forEach((indexes, groupIndex) => {
+    if (groupIndex > 0) {
       pdf.addPage();
-      paintPage();
       y = margin;
-      paintHeader();
-      pdf.setFontSize(7);
     }
-    cells.forEach((lines, index) => {
-      pdf.text(lines, margin + index * colW, y);
-    });
-    y += height;
-  }
-  if (rows.length < 2) pdf.text("No cable runs yet.", margin, y);
+    paintPage();
+    pdf.setFontSize(14);
+    pdf.text(latin(doc.name || "Cable map"), margin, y);
+    y += 16;
+    if (groups.length > 1) {
+      pdf.setFontSize(8);
+      pdf.text(`Columns ${groupIndex + 1} of ${groups.length}`, margin, y);
+      y += 12;
+    }
+    if (nonLatin && groupIndex === 0) {
+      pdf.setFontSize(8);
+      const note = pdf.splitTextToSize(
+        "This PDF uses a Latin font. Characters outside that set are shown as ?. Use Print, then print to PDF, to keep other scripts.",
+        usable,
+      );
+      pdf.text(note, margin, y);
+      y += note.length * 10 + 6;
+    }
+    const colW = paintHeader(indexes);
+    pdf.setFontSize(7);
+    if (rows.length < 2) {
+      pdf.text("No cable runs yet.", margin, y);
+      return;
+    }
+    for (const row of rows.slice(1)) {
+      const cells = indexes.map((index) => {
+        const value = latin(row[index] ?? "");
+        return pdf.splitTextToSize(value.trim() ? value : " ", colW - 4);
+      });
+      const height = Math.max(12, ...cells.map((lines) => Math.max(1, lines.length) * 9));
+      if (y + height > pageHeight - margin) {
+        pdf.addPage();
+        paintPage();
+        y = margin;
+        paintHeader(indexes);
+        pdf.setFontSize(7);
+      }
+      cells.forEach((lines, index) => {
+        pdf.text(lines, margin + index * colW, y);
+      });
+      y += height;
+    }
+  });
   pdf.save(`${safeName(doc.name)}-schedule.pdf`);
 }
 
@@ -139,6 +164,12 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
   }
   parts.push("</svg>");
   return parts.join("");
+}
+
+export async function svgToPngPages(svg: string): Promise<Blob[]> {
+  const blobs: Blob[] = [];
+  for (const page of svgPages(svg)) blobs.push(await svgToPng(page));
+  return blobs;
 }
 
 export async function svgToPng(svg: string): Promise<Blob> {
@@ -209,6 +240,8 @@ const EXPORT_COLORS: Record<string, string> = {
   "--accent-soft": "#d7ebf4",
   "--banner-ok-bg": "#e8f4ec",
   "--banner-ok-ink": "#1c2420",
+  "--markmap-circle-open-bg": "#ffffff",
+  "--markmap-text-color": "#1c2420",
 };
 
 /** A saved SVG keeps the colours it was drawn with, not `var(--…)`. */
@@ -239,6 +272,41 @@ function rgbToHex(value: string): string {
   }
   const part = (channel: string) => Math.round(Number(channel)).toString(16).padStart(2, "0");
   return `#${part(match[1] ?? "0")}${part(match[2] ?? "0")}${part(match[3] ?? "0")}`;
+}
+
+/** Turn HTML labels into SVG text and give a frameless picture a viewBox. */
+export function labelsAsSvgText(svg: string): string {
+  if (typeof DOMParser === "undefined") return svg;
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root || root.localName.toLowerCase() === "parsererror") return svg;
+  for (const node of [...root.querySelectorAll("foreignObject")]) {
+    const text = (node.textContent || "").replace(/\s+/g, " ").trim();
+    const x = Number(node.getAttribute("x") || "0");
+    const y = Number(node.getAttribute("y") || "0");
+    const height = Number(node.getAttribute("height") || "16");
+    if (text) {
+      const el = doc.createElementNS("http://www.w3.org/2000/svg", "text");
+      el.setAttribute("x", String(Number.isFinite(x) ? x + 4 : 4));
+      el.setAttribute("y", String((Number.isFinite(y) ? y : 0) + Math.max(12, (Number.isFinite(height) ? height : 16) * 0.72)));
+      el.setAttribute("fill", "#1c2420");
+      el.setAttribute("font-family", "sans-serif");
+      el.setAttribute("font-size", "14");
+      el.textContent = text;
+      node.parentNode?.insertBefore(el, node);
+    }
+    node.remove();
+  }
+  const width = Number(root.getAttribute("width"));
+  const height = Number(root.getAttribute("height"));
+  if (!root.getAttribute("viewBox")) {
+    const frameW = width > 2 ? width : 960;
+    const frameH = height > 2 ? height : 640;
+    root.setAttribute("viewBox", `0 0 ${frameW} ${frameH}`);
+    if (!(width > 2)) root.setAttribute("width", String(frameW));
+    if (!(height > 2)) root.setAttribute("height", String(frameH));
+  }
+  return new XMLSerializer().serializeToString(root);
 }
 
 export function gridSvg(doc: CableMapDocument): string {

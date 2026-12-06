@@ -155,6 +155,8 @@ describe("cable map parsers", () => {
     expect(linked).not.toContain("![");
     expect(linked).not.toContain("](");
     expect(linked).not.toContain("http://evil.example/pix.png");
+    expect(linked).toContain("http:\u200b//");
+    expect(linked).not.toContain(": / /");
     const linkedDoc = emptyCableMap("Links");
     const linkedRun = blankRun(runId(0));
     linkedRun.source.room = "![pix](http://evil.example/pix.png)";
@@ -246,6 +248,15 @@ describe("cable map parsers", () => {
       source: { panel: "leaf-a.example.net", port: "Eth1" },
       destination: { panel: "PP1", port: "20" },
     });
+    const bare = parseNetbox(JSON.stringify([
+      [
+        { url: "http://netbox.example/api/dcim/interfaces/1/", name: "Eth1", device: { name: "leaf-a.example.net" } },
+        { url: "http://netbox.example/api/dcim/cables/20/", label: "C-20", type: "smf" },
+        { url: "http://netbox.example/api/dcim/front-ports/20/", name: "20", device: { name: "PP1" } },
+      ],
+    ]));
+    expect(bare.errors).toEqual([]);
+    expect(bare.runs[0]).toMatchObject({ label: "C-20", source: { panel: "leaf-a.example.net", port: "Eth1" }, destination: { panel: "PP1", port: "20" } });
   });
 
   it("keeps a few thousand runs inside the 8 MB cable map limit", () => {
@@ -355,5 +366,19 @@ describe("cable map files stay apart from diagrams", () => {
     expect(trash.body.items.some((item: { kind?: string; originalPath: string }) => item.kind === "cablemap" && item.originalPath === saved.body.path)).toBe(true);
     const replaced = await request(api).get("/api/cablemaps/file").query({ path: saved.body.path }).set("Host", HOST);
     expect(replaced.body.document.name).toBe("Replaced");
+  });
+
+  it("locks a cable map and lists it with the open diagrams", async () => {
+    const locked = await request(api).post("/api/lock").set(json).send({ path: "Sites/Lab.cablemap.json", sessionId: "tab-cable" });
+    expect(locked.status).toBe(200);
+    expect(locked.body.path).toBe("Sites/Lab.cablemap.json");
+    expect(locked.body.token).toBeTruthy();
+    const editors = await request(api).get("/api/editors").set("Host", HOST);
+    expect(editors.body.editors.some((row: { path: string }) => row.path === "Sites/Lab.cablemap.json")).toBe(true);
+    const refused = await request(api).post("/api/lock").set(json).send({ path: "notes.txt", sessionId: "tab-cable" });
+    expect(refused.status).toBe(400);
+    const escaped = await request(api).post("/api/lock").set(json).send({ path: "../secret.cablemap.json", sessionId: "tab-cable" });
+    expect(escaped.status).toBe(400);
+    await request(api).post("/api/lock/release").set(json).send({ path: "Sites/Lab.cablemap.json", token: locked.body.token });
   });
 });
