@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -35,6 +36,17 @@ export function CableEditor({
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [conflict, setConflict] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!presenting) return;
+    const root = document.getElementById("presentation-root");
+    if (root) void requestElementFullscreen(root);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPresenting(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presenting]);
 
   useEffect(() => {
     if (!filePath) {
