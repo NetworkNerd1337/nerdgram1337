@@ -108,6 +108,19 @@ describe("config explorer parser", () => {
     expect(sets.document.root.lines.join("\n")).toContain("10.1.0.1/24");
   });
 
+  it("detects a paste that is only a one-line Junos block", () => {
+    expect(detectConfig("system { host-name edge-rtr; }")).toBe("junos");
+  });
+
+  it("keeps a quoted brace or semicolon inside a Junos statement", () => {
+    const parsed = parseConfig('system { annotation "see {note}; please"; host-name edge-rtr; }', "junos");
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const text = parsed.document.root.lines.join("\n");
+    expect(text).toContain('annotation "see {note}; please"');
+    expect(text).toContain("host-name edge-rtr");
+  });
+
   it("reads a one-line Junos brace block into the tree", () => {
     const parsed = parseConfig("system { host-name edge-rtr; services { ssh; } }", "junos");
     expect(parsed.ok).toBe(true);
@@ -226,7 +239,7 @@ interface GigabitEthernet0/0
     expect(inlineThemeColors(`<circle fill="var(--markmap-circle-open-bg)"></circle>`)).not.toContain("var(--markmap-circle-open-bg)");
   });
 
-  it("builds the map locally and does not request a script", () => {
+  it("builds the map locally and does not request a script", async () => {
     const parsed = parseConfig(IOS);
     if (!parsed.ok) throw new Error("expected a parse");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
@@ -237,10 +250,9 @@ interface GigabitEthernet0/0
     const page = readFileSync(new URL("../src/pages/ConfigExplorerPage.tsx", import.meta.url), "utf8");
     expect(page).toContain('import("markmap-lib/no-plugins")');
     expect(page).not.toMatch(/unpkg|jsdelivr|cdn\.jsdelivr/);
-    const offline = readFileSync(new URL("../src/lib/markmapOffline.ts", import.meta.url), "utf8");
-    const vite = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
-    expect(offline).not.toMatch(/jsdelivr|unpkg|cdn\.jsdelivr/i);
-    expect(vite).toContain('alias');
-    expect(vite).toContain("markmapOffline.ts");
+    const { UrlBuilder } = await import("markmap-common");
+    const builder = new UrlBuilder();
+    expect(builder.getFullUrl("markmap-view")).toBe("markmap-view");
+    expect(builder.getFullUrl.toString()).not.toMatch(/jsdelivr|unpkg|cdn\.jsdelivr/i);
   });
 });

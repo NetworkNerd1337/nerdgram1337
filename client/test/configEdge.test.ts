@@ -112,6 +112,14 @@ interface Ethernet1/1
     expect(receive.text).not.toContain("SEC_rxkey");
     const describedIface = maskLine("interface GigabitEthernet0/1 description uplink to secret-lab");
     expect(describedIface.text).toBe("interface GigabitEthernet0/1 description uplink to secret-lab");
+    const routeMap = maskLine("route-map EDGE permit 10 description uplink to secret-lab");
+    expect(routeMap.text).toBe("route-map EDGE permit 10 description uplink to secret-lab");
+    const vty = maskLine("line vty 0 4 description console access key");
+    expect(vty.text).toBe("line vty 0 4 description console access key");
+    const bgp = maskLine("router bgp 65000 description edge key uplink");
+    expect(bgp.text).toBe("router bgp 65000 description edge key uplink");
+    const junosSet = maskLine('set interfaces ge-0/0/0 description "uplink to secret-lab"');
+    expect(junosSet.text).toBe('set interfaces ge-0/0/0 description "uplink to secret-lab"');
     const describedVlan = maskLine("vlan 10 description user access secret-lab");
     expect(describedVlan.text).toBe("vlan 10 description user access secret-lab");
     const msdp = maskLine("ip msdp password peer 192.0.2.5 0 SEC_msdp");

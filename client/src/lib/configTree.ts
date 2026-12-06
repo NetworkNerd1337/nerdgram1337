@@ -44,7 +44,7 @@ export function detectConfig(text: string): ConfigFormat | null {
   if (scored.deviceHeader || hasStrongEosCue(lines) || (scored.showRunning && hasEosStyle(lines))) return "eos";
   const joined = lines.join("\n");
   const braces = (joined.match(/[{}]/g) ?? []).length;
-  if (braces >= 2 && /;\s*$/m.test(joined) && setLines < 2) return "junos";
+  if (braces >= 2 && (/;\s*$/m.test(joined) || /;\s*\}/.test(joined)) && setLines < 2) return "junos";
   if (!lines.some((line) => /^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan )/i.test(line))) return null;
   if (lines.some((line) => /^feature /i.test(line) || /^vlan configuration /i.test(line))) return "nxos";
   return "ios";
@@ -179,8 +179,9 @@ function parseJunosBraces(text: string): ConfigNode[] {
       stack.pop();
       continue;
     }
-    const opens = line.includes("{");
-    const body = line.replace(/\{[\s\S]*$/, "").replace(/;\s*$/, "").trim();
+    const braceAt = unquotedIndex(line, "{");
+    const opens = braceAt >= 0;
+    const body = (opens ? line.slice(0, braceAt) : line).replace(/;\s*$/, "").trim();
     if (!body) continue;
     const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
     const masked = insideSnmp ? maskSnmpBlockCommunity(body) : maskLine(body);
@@ -204,11 +205,28 @@ function expandJunosLines(text: string): string[] {
       out.push(line);
       continue;
     }
-    const open = line.indexOf("{");
+    const open = unquotedIndex(line, "{");
     if (open >= 0 && line.slice(open + 1).trim()) out.push(...splitJunosLine(line));
     else out.push(line);
   }
   return out;
+}
+
+function unquotedIndex(line: string, target: "{" | ";" | "}"): number {
+  let quote = "";
+  for (let index = 0; index < line.length; index += 1) {
+    const ch = line[index] ?? "";
+    if (quote) {
+      if (ch === quote && line[index - 1] !== "\\") quote = "";
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === target) return index;
+  }
+  return -1;
 }
 
 function splitJunosLine(line: string): string[] {
@@ -485,7 +503,18 @@ function isDescriptionFreeText(line: string, index: number): boolean {
   if (/^description\b/i.test(trimmed)) return index >= lead + "description".length;
   const neighbor = /^neighbor\s+\S+\s+description\b/i.exec(trimmed);
   if (neighbor && index >= lead + neighbor[0].length) return true;
-  const command = /\b(?:interface|vlan|class-map|policy-map|route-map|line|router)\s+\S+\s+description\b/i.exec(trimmed);
+  const command = [
+    /\binterface\s+\S+\s+description(?=\s|"|$)/i,
+    /\bvlan\s+\S+\s+description(?=\s|"|$)/i,
+    /\bclass-map\s+\S+\s+description(?=\s|"|$)/i,
+    /\bpolicy-map\s+\S+\s+description(?=\s|"|$)/i,
+    /\broute-map\s+\S+\s+(?:permit|deny)\s+\S+\s+description(?=\s|"|$)/i,
+    /\bline(?:\s+\S+){1,6}\s+description(?=\s|"|$)/i,
+    /\brouter\s+\S+\s+\S+\s+description(?=\s|"|$)/i,
+    /^set(?:\s+\S+)+\s+description(?=\s|"|$)/i,
+  ]
+    .map((pattern) => pattern.exec(trimmed))
+    .find((match) => match != null);
   return command != null && index >= lead + command.index + command[0].length;
 }
 
