@@ -1,0 +1,32 @@
+{
+  "count": 2,
+  "results": [
+    {
+      "id": 14,
+      "label": "C-014",
+      "type": "cat6",
+      "status": { "value": "connected", "label": "Connected" },
+      "color": "blue",
+      "length": 25,
+      "length_unit": { "value": "m", "label": "Meters" },
+      "a_terminations": [
+        { "object_type": "dcim.interface", "object": { "name": "Ethernet1", "device": { "name": "leaf-a.example.net" } } }
+      ],
+      "b_terminations": [
+        { "object_type": "dcim.frontport", "object": { "name": "14", "device": { "name": "PP1" } } }
+      ]
+    },
+    {
+      "id": 15,
+      "label": "F-001",
+      "type": "om4",
+      "status": { "value": "planned", "label": "Planned" },
+      "a_terminations": [
+        { "object_type": "dcim.rearport", "object": { "name": "1", "device": { "name": "FPP1" } } }
+      ],
+      "b_terminations": [
+        { "object_type": "dcim.rearport", "object": { "name": "1", "device": { "name": "FPP2" } } }
+      ]
+    }
+  ]
+}

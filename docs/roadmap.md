@@ -1,6 +1,6 @@
 # Roadmap
 
-2.7.1 Octant is the current release. It ships the Markmap Config explorer, including Arista EOS, and the policy reference tree. Fonts are bundled with the app. 2.7.5 Chronometer is planned as cable maps. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.0 Octant is the previous release. This is a plan, not a commitment. Scope and order can change.
+2.7.1 Octant is the current release. It ships the Markmap Config explorer, including Arista EOS, and the policy reference tree. Fonts are bundled with the app. 2.7.5 Chronometer is the cable map milestone. The cable map is in the working tree and ships with that release (#490). Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.0 Octant is the previous release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -43,7 +43,7 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.6.5 | Quadrant | Released. Who's editing. 3-D and 2-D topology view. |
 | 2.7.0 | Octant | Released. Markmap integration: Config explorer and policy reference tree. |
 | 2.7.1 | Octant | Released. Arista EOS, Workspace and Tools sidebar, local fonts, and fail-safe secret masking. |
-| 2.7.5 | Chronometer | Planned. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). |
+| 2.7.5 | Chronometer | Done in the working tree. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). Ships with 2.7.5. |
 | 2.8.0 | Latitude | Features to be determined. |
 | 2.8.5 | Longitude | Features to be determined. |
 | 2.9.0 | Equator | Features to be determined. |
@@ -124,15 +124,9 @@ Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not reque
 
 ## 2.7.5 Chronometer
 
-Planned. Cable maps. This is a plan, not a commitment. Scope and order can change.
+Implemented in the working tree (#490). This is not a release yet. 2.7.1 is still the current release. The release-prep pull request will add the 2.7.5 heading.
 
-The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
-
-Cable maps are a standalone, foundational feature beside standard diagrams. They are not an add-on to a Mermaid diagram. The entry is in the **Tools** section that 2.7.0 creates (#490).
-
-A cable map can start in either of two ways. **From data** matches the existing From data experience, with its own cabling sources, and does not change the sources already used for diagrams. A **cable schedule** is a spreadsheet-style grid, built the way low-voltage contractors work, for a map that has no data yet.
-
-The visual views are a connection view, trace a cable, a rack and panel view, and a hierarchy. CSV is the primary export. Other exports are planned beside it.
+Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank or templated schedule, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. From data reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV. The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme. CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it. See [Cable maps](features.md#cable-maps).
 
 ## Later milestones
 

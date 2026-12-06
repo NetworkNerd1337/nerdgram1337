@@ -78,6 +78,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Date and time format](#date-and-time-format)
   - [Choices](#choices)
   - [Where the format is used](#where-the-format-is-used)
+- [Cable maps](#cable-maps)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Check cache](#check-cache)
@@ -330,7 +331,7 @@ The timer waits while the browser tab is hidden, and refreshes once when the tab
 The sidebar navigation is, from top to bottom:
 
 1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, Trash
-2. **Tools:** Config explorer, Diagram health, Who's editing
+2. **Tools:** Cable map, Config explorer, Diagram health, Who's editing
 
 A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks keep their section titles. The navigation keeps its own accessible name.
 
@@ -358,14 +359,14 @@ Drag the divider between the sidebar and the page to widen or narrow the sidebar
 
 - The width stays between 200 pixels and the smaller of 560 pixels and half the window.
 - Double-click, Home, or Enter puts it back to 280 pixels. Arrow keys move it when the divider is focused.
-- The width is saved in this browser and kept across pages that use this sidebar, which are the dashboard, a folder, Diagram health, Who's editing, and Config explorer.
+- The width is saved in this browser and kept across pages that use this sidebar, which are the dashboard, a folder, Diagram health, Who's editing, Config explorer, and Cable map.
 - A window that is too narrow for the saved width clamps what you see and does not replace the saved width.
 - A narrow window, the same 960 pixel width that stacks the editor, stacks the sidebar and hides this divider.
 - The editor's code and preview split keeps its own saved ratio. Presentation does not use this divider.
 
 ### Recent
 
-Recent is the last 10 diagrams opened in this browser. It is stored in the browser, not on the server.
+Recent is the last 10 diagrams or cable maps opened in this browser. It is stored in the browser, not on the server. A cable map opens in Cable map. A diagram opens in the editor.
 
 - A rename or move keeps the row.
 - A deleted or trashed diagram drops off.
@@ -763,13 +764,36 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 ## Config explorer
 
-**Config explorer** is the first entry under **Tools** in the sidebar, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form. **Platform** starts on Auto-detect and can be set to Cisco IOS, Cisco NX-OS, Arista EOS, Junos, or Junos set. Auto-detect treats an EOS `! device: NAME (MODEL, EOS-x.y)` header, before the first command, as EOS on its own. The same is true of `management api http-commands`, `daemon TerminAttr`, `service routing protocols model`, `transceiver qsfp default-mode`, `vrf instance`, `peer group`, `ip routing vrf`, and `interface EthernetN` with `switchport`. A banner, a description, or a comment after the configuration that only mentions EOS stays IOS or NX-OS. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`. NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
+**Config explorer** is under **Tools** in the sidebar, after Cable map, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form. **Platform** starts on Auto-detect and can be set to Cisco IOS, Cisco NX-OS, Arista EOS, Junos, or Junos set. Auto-detect treats an EOS `! device: NAME (MODEL, EOS-x.y)` header, before the first command, as EOS on its own. The same is true of `management api http-commands`, `daemon TerminAttr`, `service routing protocols model`, `transceiver qsfp default-mode`, `vrf instance`, `peer group`, `ip routing vrf`, and `interface EthernetN` with `switchport`. A banner, a description, or a comment after the configuration that only mentions EOS stays IOS or NX-OS. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`. NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
 
 Passwords, secrets, keys, and SNMP communities are masked before they are drawn. The panel says **Secret hidden**. Masking looks for those command words and then hides the value. A type digit such as `5` or `7` stays visible, as in `secret 5 ••••`. `encryption vlan ... key 1 transmit-key size 128bit` hides the PSK and keeps the key id, `transmit-key`, and the size. A description, including `interface ... description` on the same line, a name, a remark, a banner, a comment, an SSH public key, `crypto key generate`, a `key chain` name, and a bare `key` id are left as written. A name that only contains the word description is still masked when a secret follows it. A Junos brace block on one line, such as `system { host-name x; }`, is the same tree as the multi-line form. **Export SVG**, **Export HTML**, and a copy of the shown lines use that same masked text. Nothing in the paste is saved, uploaded, or written into a diagram. It stays in this browser. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
 
 ![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
 
 **References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. IOS and NX-OS follow ACLs, route maps, prefix lists, communities, peer groups, service policies, NAT, SNMP, and VRFs, including `vrf member` and `vrf forwarding`. EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, VLAN ranges, and route maps on BGP and IS-IS. Junos follows policy statements, prefix lists, firewall filters, and import or export on BGP, OSPF, OSPFv3, and IS-IS. The paste is still not saved.
+
+## Cable maps
+
+**Cable map** is the first entry under **Tools**, and **Cable map** is in the command palette. It is a schedule for a cable plant, not a Mermaid diagram. A map is a `.cablemap.json` file in the library. Opening, saving, searching, bookmarking, and trash use that file. A `.mmd` file is never rewritten, moved, or deleted by this tool. The same library folder is what [Mode A and Mode B](team-use.md) share, so a saved map is there for every instance on that folder. GitHub sync does not upload `.cablemap.json` files, so they stay out of the diagram repository.
+
+The start screen offers **Generate from data**, **Start a cable schedule**, two templates (a single IDF, and an MDF with two IDFs), and the maps already in the library. Search on that page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
+
+**Generate from data** uses the same step shape as diagram From data: source, paste, then review. It does not change the diagram source list. The cabling sources are:
+
+- **Cable labels.** A TIA-606 style label such as `B1-F2-IDF3-R02-PP1-14`, with a pattern you can change. A line that does not match is kept as a label and called out.
+- **CDP or LLDP plus descriptions.** `show cdp neighbors detail` or `show lldp neighbors detail`, plus optional `show interfaces description` lines such as `PP2-14 to IDF3`. The result is a draft.
+- **NetBox cable export.** A cables JSON list, a `results` list, or a CSV with `termination_a` and `termination_b`.
+- **Cable schedule CSV.** A spreadsheet paste with a column map. The export CSV uses the same columns, so a round trip keeps the rows.
+
+An empty paste, a file that is not the chosen format, and a partial read each stay on the review step with a message. Rows that could be read open in the schedule. Nothing is saved until you save there. The grid is the source of truth.
+
+The schedule columns are the cable ID, source and destination building, floor, room, rack, RU, panel, and port, the outlet, media, connector, pairs, length, jacket, color, pathway, status, test result, test date, notes, trunk, and strand. Columns can be hidden. The grid supports arrow keys, a spreadsheet paste, fill down, a series fill such as ports 1 to 48, duplicate, bulk edit, a column heading that sorts, filter, and grouping by room, rack, or panel. Rooms, racks, panels, and ports already in the map are suggested as you type. **Generate labels** fills the cable ID from the pattern. A port used twice, a port past the panel size, a missing end, or copper with a fiber connector is a warning. Save is still allowed. **Fiber trunk** adds one row per strand between two panels.
+
+**Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws ports colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload.
+
+Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV. Samples live in `docs/samples/cables/`.
+
+![Cable map schedule for a synthetic IDF, with a duplicate-port warning.](images/cable-map.png)
 
 ## Topology view
 

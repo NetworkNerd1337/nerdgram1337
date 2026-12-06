@@ -9,6 +9,7 @@ import { assertUnlocked, discardLocks } from "./locks.js";
 import { safeReadState } from "./dataHealth.js";
 import { ensureDataRoot, resolveSafePath, toRelativePath } from "./paths.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
+import { isCableMapPath } from "./cableMap/model.js";
 import {
   assertSafeId,
   atomicWriteJson,
@@ -29,6 +30,8 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
+  /** Set for a cable map. Diagrams omit it so older clients stay the same. */
+  kind?: "cablemap";
 };
 
 type TrashDataFile = {
@@ -71,7 +74,7 @@ function thumbsArchive(id: string): string {
 }
 
 function toPublic(manifest: TrashManifest): TrashItem {
-  return {
+  const item: TrashItem = {
     id: manifest.id,
     originalPath: manifest.originalPath,
     name: manifest.name,
@@ -79,6 +82,8 @@ function toPublic(manifest: TrashManifest): TrashItem {
     deletedAt: manifest.deletedAt,
     favorites: Array.isArray(manifest.favorites) ? manifest.favorites : [],
   };
+  if (manifest.kind === "cablemap" || isCableMapPath(manifest.originalPath)) item.kind = "cablemap";
+  return item;
 }
 
 async function writeManifest(manifest: TrashManifest): Promise<void> {
@@ -204,7 +209,8 @@ export async function moveToTrash(
   }
 
   const type: "file" | "folder" = stat.isDirectory() ? "folder" : "file";
-  if (type === "file" && !normalized.toLowerCase().endsWith(".mmd")) {
+  const cableMap = type === "file" && isCableMapPath(normalized);
+  if (type === "file" && !normalized.toLowerCase().endsWith(".mmd") && !cableMap) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
 
@@ -221,6 +227,7 @@ export async function moveToTrash(
     deletedAt: new Date().toISOString(),
     favorites: favoritePathsFor(await getFavorites(), originalPath, type === "folder"),
     ready: false,
+    ...(cableMap ? { kind: "cablemap" as const } : {}),
   };
   await writeManifest(manifest);
   await fs.rename(abs, payloadFile(id, type));
@@ -278,7 +285,11 @@ export async function restoreTrashItem(
 
   const destination = normalizeRelative(options.destination || manifest.originalPath);
   if (!destination) throw httpFail(400, "path is required", "invalid");
-  if (manifest.type === "file" && !destination.toLowerCase().endsWith(".mmd")) {
+  const cableMap = manifest.kind === "cablemap" || isCableMapPath(manifest.originalPath);
+  if (manifest.type === "file" && cableMap && !isCableMapPath(destination)) {
+    throw httpFail(400, "Cable maps use the .cablemap.json extension.", "invalid");
+  }
+  if (manifest.type === "file" && !cableMap && !destination.toLowerCase().endsWith(".mmd")) {
     throw httpFail(400, "Diagram files must use .mmd extension", "invalid");
   }
 
@@ -298,7 +309,7 @@ export async function restoreTrashItem(
 
   await fs.mkdir(path.dirname(destAbs), { recursive: true });
   const dataPlan =
-    manifest.type === "file" ? await companionRestorePlan(manifest, destination) : [];
+    manifest.type === "file" && !cableMap ? await companionRestorePlan(manifest, destination) : [];
   if (manifest.type === "folder" && destination !== manifest.originalPath) {
     await rewritePayloadSources(payloadFile(id, "folder"), manifest.originalPath, destination);
   }
@@ -326,8 +337,10 @@ export async function restoreTrashItem(
   await fs.rm(itemDir(id), { recursive: true, force: true });
   const restored = toRelativePath(destAbs);
   noteSync({ kind: "structural", summary: `Restore ${restored}` });
-  if (manifest.type === "folder") invalidateDiagramLint(await diagramFilesUnder(destAbs));
-  else invalidateDiagramLint([restored]);
+  if (!cableMap) {
+    if (manifest.type === "folder") invalidateDiagramLint(await diagramFilesUnder(destAbs));
+    else invalidateDiagramLint([restored]);
+  }
   return { path: restored, type: manifest.type };
 }
 

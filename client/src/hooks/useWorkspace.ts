@@ -3,16 +3,29 @@ import { api } from "../api";
 import { bookmarkPaths, EMPTY_BOOKMARKS, normalizeBookmarks, type BookmarkState } from "../lib/bookmarks";
 import type { TreeNode } from "../types";
 
+export type CableMapIndex = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  runs: number;
+  labels: string[];
+};
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
+  const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const applyTree = useCallback(async () => {
-    const [treeRes, bookRes] = await Promise.all([api.tree(), api.bookmarks()]);
+    const mapsPromise = api.listCableMaps
+      ? api.listCableMaps().catch(() => ({ maps: [] as CableMapIndex[] }))
+      : Promise.resolve({ maps: [] as CableMapIndex[] });
+    const [treeRes, bookRes, mapsRes] = await Promise.all([api.tree(), api.bookmarks(), mapsPromise]);
     setTree(treeRes.tree);
+    setCableMaps(mapsRes.maps);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -52,6 +65,7 @@ export function useWorkspace() {
 
   return {
     tree,
+    cableMaps,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

@@ -21,7 +21,7 @@ export function ensureMmd(name: string): string {
 }
 
 export function displayName(filePath: string): string {
-  return basename(filePath).replace(/\.mmd$/i, "");
+  return basename(filePath).replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "");
 }
 
 /** Read-only presentation route. Mirrors `/edit/<path>` and does not open the editor. */

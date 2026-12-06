@@ -8,6 +8,7 @@ import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
+import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -34,7 +35,8 @@ export function HealthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
-  const { tree, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -109,8 +111,9 @@ export function HealthPage() {
       }
     };
     walk(tree);
+    for (const map of cableMaps) paths.add(map.path);
     return paths;
-  }, [tree]);
+  }, [cableMaps, tree]);
 
   useEffect(() => {
     if (loading) return;

@@ -1,0 +1,328 @@
+import { useId, useMemo, useState, type ClipboardEvent } from "react";
+import { Modal } from "../components/Modal";
+import {
+  addFiberTrunk,
+  addRun,
+  bulkEdit,
+  deleteRuns,
+  duplicateRun,
+  fillDown,
+  sortRuns,
+  generateLabels,
+  groupRuns,
+  pasteBlock,
+  seriesFill,
+  suggestions,
+  updateRun,
+  validateMap,
+} from "../../../server/src/cableMap/grid.ts";
+import { visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { fieldValue } from "../../../server/src/cableMap/model.ts";
+
+type GroupBy = "none" | "room" | "rack" | "panel";
+
+export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: (next: CableMapDocument) => void }) {
+  const listId = useId();
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<{ column: string; direction: "asc" | "desc" } | null>(null);
+  const [group, setGroup] = useState<GroupBy>("none");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [focus, setFocus] = useState<{ id: string; column: string } | null>(null);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [trunkOpen, setTrunkOpen] = useState(false);
+  const [seriesOpen, setSeriesOpen] = useState(false);
+  const [hiddenDraft, setHiddenDraft] = useState<string[]>(doc.hiddenColumns);
+  const [bulkStatus, setBulkStatus] = useState("planned");
+  const [bulkMedia, setBulkMedia] = useState("");
+  const [seriesCount, setSeriesCount] = useState("48");
+  const [trunk, setTrunk] = useState({ label: "Trunk", strands: "12", media: "OM4", connector: "LC", sourcePanel: "FPP1", destPanel: "FPP2", sourceRoom: "MDF", destRoom: "IDF1" });
+  const columns = visibleColumns(doc);
+  const warnings = useMemo(() => validateMap(doc), [doc]);
+  const groups = useMemo(() => groupRuns(doc.runs.filter((run) => matches(run, filter)), group), [doc.runs, filter, group]);
+
+  const toggleSelected = (id: string, on: boolean) => {
+    setSelected((current) => (on ? [...new Set([...current, id])] : current.filter((item) => item !== id)));
+  };
+
+  const moveFocus = (id: string, column: string, rowDelta: number, colDelta: number) => {
+    const flat = groups.flatMap((item) => item.runs);
+    const row = flat.findIndex((run) => run.id === id);
+    const columnIndex = columns.findIndex((item) => item.id === column);
+    const nextRun = flat[row + rowDelta];
+    const nextColumn = columns[columnIndex + colDelta];
+    if (!nextRun || !nextColumn) return;
+    const target = document.querySelector<HTMLInputElement>(`[data-cable-cell="${nextRun.id}:${nextColumn.id}"]`);
+    target?.focus();
+    setFocus({ id: nextRun.id, column: nextColumn.id });
+  };
+
+  const onPaste = (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData("text/plain");
+    if (!text.includes("\t") && !text.includes("\n")) return;
+    event.preventDefault();
+    const flat = groups.flatMap((item) => item.runs);
+    const rowIndex = doc.runs.findIndex((run) => run.id === (flat.find((run) => run.id === id)?.id ?? id));
+    const columnIndex = columns.findIndex((item) => item.id === column);
+    onChange(pasteBlock(doc, columns.map((item) => item.id), Math.max(0, rowIndex), Math.max(0, columnIndex), text));
+  };
+
+  return (
+    <div className="cable-grid-wrap">
+      <div className="cable-toolbar" role="toolbar" aria-label="Schedule tools">
+        <button type="button" className="btn btn-primary" onClick={() => onChange(addRun(doc))}>Add row</button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const text = groups.flatMap((item) => item.runs).map((run) => columns.map((column) => fieldValue(run, column.id)).join("\t")).join("\n");
+            const clipboard = navigator.clipboard;
+            if (!clipboard) return;
+            void clipboard.writeText(text);
+          }}
+        >
+          Copy
+        </button>
+        <button type="button" className="btn" disabled={!focus} onClick={() => focus && onChange(duplicateRun(doc, focus.id))}>Duplicate</button>
+        <button type="button" className="btn" disabled={selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
+        <button type="button" className="btn" disabled={!focus} onClick={() => {
+          if (!focus) return;
+          const run = doc.runs.find((item) => item.id === focus.id);
+          if (!run) return;
+          onChange(fillDown(doc, focus.column, selected.length > 0 ? selected : [focus.id], fieldValue(run, focus.column)));
+        }}>Fill down</button>
+        <button type="button" className="btn" disabled={!focus} onClick={() => setSeriesOpen(true)}>Series fill</button>
+        <button type="button" className="btn" disabled={selected.length === 0} onClick={() => setBulkOpen(true)}>Bulk edit</button>
+        <button type="button" className="btn" onClick={() => onChange(generateLabels(doc, selected))}>Generate labels</button>
+        <button type="button" className="btn" onClick={() => setTrunkOpen(true)}>Fiber trunk</button>
+        <button type="button" className="btn" onClick={() => { setHiddenDraft(doc.hiddenColumns); setColumnsOpen(true); }}>Columns</button>
+        <label className="cable-inline">
+          Filter
+          <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter cable runs" />
+        </label>
+        <label className="cable-inline">
+          Group
+          <select value={group} aria-label="Group cable runs" onChange={(event) => setGroup(event.target.value as GroupBy)}>
+            <option value="none">None</option>
+            <option value="room">Room</option>
+            <option value="rack">Rack</option>
+            <option value="panel">Panel</option>
+          </select>
+        </label>
+        <label className="cable-inline">
+          Pattern
+          <input aria-label="Label pattern" value={doc.labelPattern} onChange={(event) => onChange({ ...doc, labelPattern: event.target.value })} />
+        </label>
+        <label className="cable-inline">
+          Panel size
+          <input aria-label="Panel size" inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
+        </label>
+      </div>
+      {doc.runs.length === 0 ? <p className="empty-state">No cable runs yet. Add a row, paste a spreadsheet, or generate from data.</p> : null}
+      <div className="cable-table-scroll">
+        <table className="cable-table">
+          <thead>
+            <tr>
+              <th scope="col"><span className="visually-hidden">Select</span></th>
+              {columns.map((column) => (
+                <th key={column.id} scope="col" aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const direction = sort?.column === column.id && sort.direction === "asc" ? "desc" : "asc";
+                      setSort({ column: column.id, direction });
+                      onChange(sortRuns(doc, column.id, direction));
+                    }}
+                  >
+                    {column.label}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((item) => (
+              <GroupRows
+                key={item.key || "all"}
+                groupKey={item.key}
+                columns={columns}
+                runs={item.runs}
+                selected={selected}
+                listId={listId}
+                doc={doc}
+                onToggle={toggleSelected}
+                onChange={onChange}
+                onFocus={setFocus}
+                onMove={moveFocus}
+                onPaste={onPaste}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {columns.map((column) => (
+        <datalist id={`${listId}-${column.id}`} key={column.id}>
+          {suggestions(doc, column.id).map((value) => <option key={value} value={value} />)}
+        </datalist>
+      ))}
+      <div className="cable-warnings" role="status" aria-live="polite">
+        {warnings.length === 0 ? <p>No schedule warnings.</p> : warnings.map((warning) => <p key={`${warning.runId}-${warning.message}`}>{warning.message}</p>)}
+      </div>
+      {columnsOpen ? (
+        <Modal title="Columns" confirmLabel="Apply" onClose={() => setColumnsOpen(false)} onConfirm={() => { onChange({ ...doc, hiddenColumns: hiddenDraft }); setColumnsOpen(false); }}>
+          <div className="cable-checks">
+            {visibleColumns({ ...doc, hiddenColumns: [] }).map((column) => (
+              <label key={column.id}>
+                <input
+                  type="checkbox"
+                  checked={!hiddenDraft.includes(column.id)}
+                  onChange={(event) => setHiddenDraft((current) => event.target.checked ? current.filter((id) => id !== column.id) : [...current, column.id])}
+                />
+                {column.label}
+              </label>
+            ))}
+          </div>
+        </Modal>
+      ) : null}
+      {bulkOpen ? (
+        <Modal title="Bulk edit" confirmLabel="Apply" onClose={() => setBulkOpen(false)} onConfirm={() => { onChange(bulkEdit(doc, selected, { status: bulkStatus, media: bulkMedia })); setBulkOpen(false); }}>
+          <label className="cable-field">Status
+            <select value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)}>
+              <option value="planned">Planned</option>
+              <option value="installed">Installed</option>
+              <option value="tested">Tested</option>
+              <option value="abandoned">Abandoned</option>
+            </select>
+          </label>
+          <label className="cable-field">Media
+            <input value={bulkMedia} onChange={(event) => setBulkMedia(event.target.value)} placeholder="Leave blank to keep" />
+          </label>
+        </Modal>
+      ) : null}
+      {seriesOpen && focus ? (
+        <Modal
+          title="Series fill"
+          confirmLabel="Fill"
+          onClose={() => setSeriesOpen(false)}
+          onConfirm={() => {
+            const start = doc.runs.findIndex((run) => run.id === focus.id);
+            const run = doc.runs[Math.max(0, start)];
+            if (!run) return;
+            const value = fieldValue(run, focus.column);
+            onChange(seriesFill(doc, focus.column, Math.max(0, start), Number(seriesCount) || 1, value));
+            setSeriesOpen(false);
+          }}
+        >
+          <p>Fills downward from the selected cell. A value that ends in a number counts up, so port 1 becomes 1 through 48.</p>
+          <label className="cable-field">Count
+            <input inputMode="numeric" value={seriesCount} onChange={(event) => setSeriesCount(event.target.value)} />
+          </label>
+        </Modal>
+      ) : null}
+      {trunkOpen ? (
+        <Modal
+          title="Fiber trunk"
+          confirmLabel="Add trunk"
+          onClose={() => setTrunkOpen(false)}
+          onConfirm={() => {
+            onChange(addFiberTrunk(doc, {
+              label: trunk.label,
+              strands: Number(trunk.strands) || 1,
+              media: trunk.media,
+              connector: trunk.connector,
+              source: { room: trunk.sourceRoom, panel: trunk.sourcePanel },
+              destination: { room: trunk.destRoom, panel: trunk.destPanel },
+            }));
+            setTrunkOpen(false);
+          }}
+        >
+          <div className="cable-form">
+            <label>Label<input value={trunk.label} onChange={(event) => setTrunk({ ...trunk, label: event.target.value })} /></label>
+            <label>Strands<input inputMode="numeric" value={trunk.strands} onChange={(event) => setTrunk({ ...trunk, strands: event.target.value })} /></label>
+            <label>Media<input value={trunk.media} onChange={(event) => setTrunk({ ...trunk, media: event.target.value })} /></label>
+            <label>Connector<input value={trunk.connector} onChange={(event) => setTrunk({ ...trunk, connector: event.target.value })} /></label>
+            <label>Source room<input value={trunk.sourceRoom} onChange={(event) => setTrunk({ ...trunk, sourceRoom: event.target.value })} /></label>
+            <label>Source panel<input value={trunk.sourcePanel} onChange={(event) => setTrunk({ ...trunk, sourcePanel: event.target.value })} /></label>
+            <label>Destination room<input value={trunk.destRoom} onChange={(event) => setTrunk({ ...trunk, destRoom: event.target.value })} /></label>
+            <label>Destination panel<input value={trunk.destPanel} onChange={(event) => setTrunk({ ...trunk, destPanel: event.target.value })} /></label>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+function matches(run: { label: string; notes: string; source: { room: string; panel: string; port: string }; destination: { room: string; panel: string; port: string; outlet: string } }, filter: string): boolean {
+  const needle = filter.trim().toLowerCase();
+  if (!needle) return true;
+  return JSON.stringify(run).toLowerCase().includes(needle);
+}
+
+function GroupRows({
+  groupKey,
+  columns,
+  runs,
+  selected,
+  listId,
+  doc,
+  onToggle,
+  onChange,
+  onFocus,
+  onMove,
+  onPaste,
+}: {
+  groupKey: string;
+  columns: { id: string; label: string }[];
+  runs: CableMapDocument["runs"];
+  selected: string[];
+  listId: string;
+  doc: CableMapDocument;
+  onToggle: (id: string, on: boolean) => void;
+  onChange: (next: CableMapDocument) => void;
+  onFocus: (focus: { id: string; column: string }) => void;
+  onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
+  onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <>
+      {groupKey ? (
+        <tr className="cable-group">
+          <th colSpan={columns.length + 1} scope="colgroup">{groupKey}</th>
+        </tr>
+      ) : null}
+      {runs.map((run) => (
+        <tr key={run.id}>
+          <td>
+            <input type="checkbox" aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
+          </td>
+          {columns.map((column) => (
+            <td key={column.id}>
+              <input
+                data-cable-cell={`${run.id}:${column.id}`}
+                aria-label={`${column.label} for ${run.label || run.id}`}
+                list={`${listId}-${column.id}`}
+                value={fieldValue(run, column.id)}
+                onChange={(event) => onChange(updateRun(doc, run.id, column.id, event.target.value))}
+                onFocus={() => onFocus({ id: run.id, column: column.id })}
+                onPaste={(event) => onPaste(run.id, column.id, event)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    onMove(run.id, column.id, 1, 0);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    onMove(run.id, column.id, -1, 0);
+                  } else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) {
+                    onMove(run.id, column.id, 0, 1);
+                  } else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) {
+                    onMove(run.id, column.id, 0, -1);
+                  }
+                }}
+              />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
+  );
+}

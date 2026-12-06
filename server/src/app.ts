@@ -10,6 +10,7 @@ import * as locks from "./locks.js";
 import { ensureDataRoot, REPO_ROOT, resolveSafePath, toRelativePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
+import * as cableMaps from "./cableMap/store.js";
 import {
   createDevCors,
   createHostGuard,
@@ -1168,6 +1169,70 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       }
       await trash.purgeTrashItem(id);
       res.status(204).send();
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cablemaps", async (_req, res) => {
+    try {
+      res.json({ maps: await cableMaps.listCableMaps() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await cableMaps.readCableMap(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await cableMaps.writeCableMap(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/cablemaps/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await cableMaps.trashCableMap(filePath);
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/cablemaps/diagram", async (req, res) => {
+    try {
+      const name = String(req.body?.name || "Cable map");
+      const mermaid = String(req.body?.mermaid || "");
+      const saved = await cableMaps.exportConnectionDiagram(name, mermaid);
+      res.status(201).json(saved);
     } catch (err) {
       sendError(res, err);
     }

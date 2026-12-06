@@ -27,6 +27,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
+import { NO_CABLE_MAPS, cableMapEditHref } from "../lib/cablePaths";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -138,7 +139,8 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -415,6 +417,16 @@ export function DashboardPage() {
     ? freshSearch.hits.filter((hit) => tagAllowed(hit.path) && includeWhenLayered(layeredOn(hit.path), layeredOnly))
     : null;
   const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
+  const cableQuery = query.toLowerCase();
+  const cableQueryHits = query
+    ? cableMaps.filter((map) => [map.name, map.path, ...map.labels].join(" ").toLowerCase().includes(cableQuery))
+    : [];
+  const cableFolderHits = query
+    ? []
+    : cableMaps.filter((map) => {
+        const parent = map.path.includes("/") ? map.path.slice(0, map.path.lastIndexOf("/")) : "";
+        return parent === folder;
+      });
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -912,7 +924,11 @@ export function DashboardPage() {
     conflictOpen: false,
   });
 
-  const knownPaths = useMemo(() => new Set(flattenFiles(tree).map((file) => file.path)), [tree]);
+  const knownPaths = useMemo(() => {
+    const paths = new Set(flattenFiles(tree).map((file) => file.path));
+    for (const map of cableMaps) paths.add(map.path);
+    return paths;
+  }, [cableMaps, tree]);
   useEffect(() => {
     if (loading) return;
     const pruned = pruneRecent(readRecent(browserStore()), knownPaths);
@@ -1186,6 +1202,19 @@ export function DashboardPage() {
             {shownSearch && shownSearch.length === 0 ? (
               <div className="empty-state">No diagrams match that search.</div>
             ) : null}
+            {cableQueryHits.length > 0 ? (
+              <div className="cable-library">
+                <h2>Cable maps</h2>
+                <ul>
+                  {cableQueryHits.map((map) => (
+                    <li key={map.path}>
+                      <Link to={cableMapEditHref(map.path)}>{map.name}</Link>
+                      <span className="cable-path">{map.path}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {shownSearch && shownSearch.length > 0 && view === "grid" ? (
               <div className="card-grid">
                 {shownSearch.map((hit) => (
@@ -1247,6 +1276,19 @@ export function DashboardPage() {
           </>
         ) : (
           <>
+            {cableFolderHits.length > 0 ? (
+              <div className="cable-library">
+                <h2>Cable maps</h2>
+                <ul>
+                  {cableFolderHits.map((map) => (
+                    <li key={map.path}>
+                      <Link to={cableMapEditHref(map.path)}>{map.name}</Link>
+                      <span>{map.runs} {map.runs === 1 ? "run" : "runs"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {folders.length > 0 &&
               browseSection(
                 folder !== "",

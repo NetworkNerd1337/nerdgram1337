@@ -1,6 +1,6 @@
 # Generate from data
 
-A CSV, JSON, routing table, OSPF database, BGP-LS, ARP and MAC tables, or network JSON file can build the diagram.
+A CSV, JSON, routing table, OSPF database, BGP-LS, ARP and MAC tables, or network JSON file can build the diagram. Cable maps use a separate From data flow under Tools and do not change this source list. See [Cable maps](features.md#cable-maps).
 
 [Back to the documentation index](README.md)
 

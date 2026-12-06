@@ -1,0 +1,3 @@
+Interface                      Status         Protocol Description
+Gi1/0/1                        up             up       PP2-14 to IDF3
+Gi1/0/2                        up             up       uplink
