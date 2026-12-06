@@ -1,5 +1,5 @@
 import { detectNeighborKind, parseNeighborSource } from "../neighbors/index.js";
-import { parseCsv, parseTable, restoreFormula } from "./csv.js";
+import { parseCsv, parseTableReport, restoreFormula } from "./csv.js";
 import {
   DEFAULT_LABEL_PATTERN,
   blankRun,
@@ -233,7 +233,7 @@ function cableFromTerminations(index: number, label: string, type: string, statu
   run.destination.room = b.room;
   run.destination.side = b.side;
   run.media = mediaOf(type);
-  run.connector = /om|os|fiber|lc|sc|mpo/i.test(type) ? "LC" : "RJ45";
+  run.connector = /om|os2|\bos\b|smf|fiber|lc|sc|mpo/i.test(type) ? "LC" : "RJ45";
   run.status = statusOf(status);
   run.color = color;
   run.length = length;
@@ -244,8 +244,43 @@ function cableFromTerminations(index: number, label: string, type: string, statu
 export function parseNetbox(text: string): ParseOutcome {
   const trimmed = text.trim();
   if (!trimmed) return outcome({ errors: ["Paste a NetBox cable export."] });
-  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return parseNetboxJson(trimmed);
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      const trace = netboxTrace(parsed);
+      if (trace) return trace;
+    } catch {
+      return outcome({ errors: ["That NetBox export is not valid JSON."] });
+    }
+    return parseNetboxJson(trimmed);
+  }
   return parseNetboxCsv(trimmed);
+}
+
+function netboxTrace(parsed: unknown): ParseOutcome | null {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const record = parsed as Record<string, unknown>;
+  const hops = Array.isArray(record.trace) ? record.trace : Array.isArray(record.path) ? record.path : null;
+  if (!hops) return null;
+  const warnings: string[] = [];
+  const runs: CableRun[] = [];
+  for (const hop of hops) {
+    const segment = Array.isArray(hop) ? hop : [hop];
+    const ends = segment.filter((item) => item && typeof item === "object" && !/cable/i.test(textOf((item as { object_type?: unknown }).object_type)));
+    const cable = segment.find((item) => item && typeof item === "object" && /cable/i.test(textOf((item as { object_type?: unknown }).object_type)));
+    const a = readTermination(ends[0]);
+    const b = readTermination(ends[1] ?? ends[0]);
+    if (!a.panel && !a.port && !b.panel && !b.port) {
+      warnings.push("Skipped a trace hop with no ends.");
+      continue;
+    }
+    const cableRecord = cable && typeof cable === "object" ? ((cable as { object?: unknown }).object ?? cable) : {};
+    const label = textOf((cableRecord as { label?: unknown }).label) || textOf((cableRecord as { id?: unknown }).id);
+    const type = textOf((cableRecord as { type?: unknown }).type);
+    runs.push(cableFromTerminations(runs.length, label, type, "", "", "", a, b, "NetBox cable trace"));
+  }
+  if (runs.length === 0) return outcome({ errors: ["That NetBox cable trace has no hops."], warnings });
+  return outcome({ runs, warnings });
 }
 
 function parseNetboxJson(text: string): ParseOutcome {
@@ -392,7 +427,11 @@ const TRUNK_HEADER = "Label";
 export function parseScheduleCsv(text: string, columnMap?: Record<string, string>): ParseOutcome {
   const trimmed = text.trim();
   if (!trimmed) return outcome({ errors: ["Paste a cable schedule, or upload a CSV."] });
-  const table = parseTable(trimmed);
+  const tableReport = parseTableReport(trimmed);
+  if (tableReport.unterminated) {
+    return outcome({ errors: ["A quote was started and not closed. Close the quote and try again."] });
+  }
+  const table = tableReport.rows;
   const trunkAt = table.findIndex((row) => (row[0] ?? "").trim() === TRUNK_MARK && (row[1] ?? "").trim() === TRUNK_HEADER);
   const rows = trunkAt >= 0 ? table.slice(0, trunkAt) : table;
   if (rows.length === 0) return outcome({ errors: ["That schedule is empty."] });

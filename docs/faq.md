@@ -37,7 +37,7 @@ No. Config explorer keeps the paste in this browser. It is not written to a diag
 
 ## What is a cable map?
 
-A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file in the library. **Tools → Cable map** starts it from data or from a grid. It is not a Mermaid diagram, and it does not change `.mmd` files. The file stays in the library folder, so [Mode A and Mode B](team-use.md) both open it. See [Cable maps](features.md#cable-maps).
+A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file in the library. **Tools → Cable map** starts it from data or from a grid. It is not a Mermaid diagram, and it does not change `.mmd` files. The file stays in the library folder, so [Mode A and Mode B](team-use.md) both open it. An open map shows in Who's editing. A map in the trash leaves Recent. See [Cable maps](features.md#cable-maps).
 
 ## Can I use another port or host?
 

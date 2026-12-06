@@ -21,4 +21,16 @@ describe("recent diagrams", () => {
     const existing = new Set(["File 11.mmd"]);
     expect(pruneRecent(entries, existing).map((item) => item.path)).toEqual(["File 11.mmd"]);
   });
+
+  it("drops a cable map that is no longer in the library", () => {
+    const entries = [
+      { path: "IDF.cablemap.json", at: 2 },
+      { path: "Core.mmd", at: 1 },
+    ];
+    expect(pruneRecent(entries, new Set(["Core.mmd"])).map((item) => item.path)).toEqual(["Core.mmd"]);
+    expect(pruneRecent(entries, new Set(["Core.mmd"]), new Set(["IDF.cablemap.json"])).map((item) => item.path)).toEqual([
+      "IDF.cablemap.json",
+      "Core.mmd",
+    ]);
+  });
 });

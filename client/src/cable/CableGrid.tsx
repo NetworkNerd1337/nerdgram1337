@@ -6,11 +6,11 @@ import {
   bulkEdit,
   deleteRuns,
   duplicateRun,
-  fillDown,
+  fillDownVisible,
   sortRuns,
   generateLabels,
   groupRuns,
-  pasteBlock,
+  pasteVisible,
   seriesFill,
   suggestions,
   updateRun,
@@ -36,6 +36,7 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
   const [bulkStatus, setBulkStatus] = useState("planned");
   const [bulkMedia, setBulkMedia] = useState("");
   const [seriesCount, setSeriesCount] = useState("48");
+  const [hint, setHint] = useState("");
   const [trunk, setTrunk] = useState({ label: "Trunk", strands: "12", media: "OM4", connector: "LC", sourcePanel: "FPP1", destPanel: "FPP2", sourceRoom: "MDF", destRoom: "IDF1" });
   const columns = visibleColumns(doc);
   const warnings = useMemo(() => validateMap(doc), [doc]);
@@ -61,10 +62,9 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
     const text = event.clipboardData.getData("text/plain");
     if (!text.includes("\t") && !text.includes("\n")) return;
     event.preventDefault();
-    const flat = groups.flatMap((item) => item.runs);
-    const rowIndex = doc.runs.findIndex((run) => run.id === (flat.find((run) => run.id === id)?.id ?? id));
+    const visible = groups.flatMap((item) => item.runs.map((run) => run.id));
     const columnIndex = columns.findIndex((item) => item.id === column);
-    onChange(pasteBlock(doc, columns.map((item) => item.id), Math.max(0, rowIndex), Math.max(0, columnIndex), text));
+    onChange(pasteVisible(doc, columns.map((item) => item.id), visible, id, Math.max(0, columnIndex), text));
   };
 
   return (
@@ -85,11 +85,16 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
         </button>
         <button type="button" className="btn" disabled={!focus} onClick={() => focus && onChange(duplicateRun(doc, focus.id))}>Duplicate</button>
         <button type="button" className="btn" disabled={selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
-        <button type="button" className="btn" disabled={!focus} onClick={() => {
-          if (!focus) return;
+        <button type="button" className="btn" onClick={() => {
+          if (!focus) {
+            setHint("Choose a cell, then fill down.");
+            return;
+          }
           const run = doc.runs.find((item) => item.id === focus.id);
           if (!run) return;
-          onChange(fillDown(doc, focus.column, selected.length > 0 ? selected : [focus.id], fieldValue(run, focus.column)));
+          setHint("");
+          const visible = groups.flatMap((item) => item.runs.map((row) => row.id));
+          onChange(fillDownVisible(doc, focus.column, visible, focus.id, fieldValue(run, focus.column), selected));
         }}>Fill down</button>
         <button type="button" className="btn" disabled={!focus} onClick={() => setSeriesOpen(true)}>Series fill</button>
         <button type="button" className="btn" disabled={selected.length === 0} onClick={() => setBulkOpen(true)}>Bulk edit</button>
@@ -118,6 +123,7 @@ export function CableGrid({ doc, onChange }: { doc: CableMapDocument; onChange: 
           <input aria-label="Panel size" inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
         </label>
       </div>
+      {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {doc.runs.length === 0 ? <p className="empty-state">No cable runs yet. Add a row, paste a spreadsheet, or generate from data.</p> : null}
       <div className="cable-table-scroll">
         <table className="cable-table">

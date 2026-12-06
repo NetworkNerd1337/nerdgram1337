@@ -560,7 +560,7 @@ export type EditorPresence = {
 export async function listEditing(): Promise<EditorPresence[]> {
   const locks = await eachLock();
   return locks
-    .filter((lock) => lock.token !== "unreadable" && lock.path.endsWith(".mmd"))
+    .filter((lock) => lock.token !== "unreadable" && (lock.path.endsWith(".mmd") || lock.path.toLowerCase().endsWith(".cablemap.json")))
     .map((lock) => ({
       path: lock.path,
       instanceName: lock.instanceName || lock.hostname || "This computer",

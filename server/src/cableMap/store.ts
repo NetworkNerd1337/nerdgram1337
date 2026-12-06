@@ -15,7 +15,7 @@ export type CableMapSummary = {
   labels: string[];
 };
 
-const MAX_BYTES = 2_000_000;
+const MAX_BYTES = 8_000_000;
 
 export async function listCableMaps(): Promise<CableMapSummary[]> {
   const root = ensureDataRoot();
@@ -94,8 +94,8 @@ export async function writeCableMap(
   const document = normalizeDocument(value);
   if (!document) throw httpFail(400, "That cable map is not valid.", "invalid");
   const normalized = requireCableMap(relativePath);
-  const text = `${JSON.stringify(document, null, 2)}\n`;
-  if (Buffer.byteLength(text) > MAX_BYTES) throw httpFail(413, "That cable map is larger than 2 MB.", "too_large");
+  const text = `${JSON.stringify(document)}\n`;
+  if (Buffer.byteLength(text) > MAX_BYTES) throw httpFail(413, "That cable map is larger than 8 MB.", "too_large");
   const abs = resolveSafePath(normalized);
   let existing = "";
   let exists = false;

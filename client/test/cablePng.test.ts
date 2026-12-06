@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { gridSvg, inlineExportColors, rackSvg } from "../src/cable/download";
+import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 import { svgRasterSize, svgWithPixelSize } from "../src/cable/svgSize";
 
 describe("cable map png size", () => {
@@ -22,5 +24,20 @@ describe("cable map png size", () => {
     const huge = svgRasterSize(`<svg viewBox="0 0 20000 10000"></svg>`);
     expect(Math.max(huge.width, huge.height)).toBe(4096);
     expect(huge.width).toBeGreaterThan(huge.height);
+  });
+
+  it("writes a grid table and inlines theme colours", () => {
+    const doc = emptyCableMap("Grid");
+    const svg = gridSvg(doc);
+    expect(svg).toContain("<rect");
+    expect(svg).toContain("Cable ID");
+    expect(svg).not.toContain("var(--");
+    const rack = rackSvg(doc, [{ room: "IDF1", rack: "R1", panel: "PP1", ports: [
+      { port: "1", status: "installed", label: "C-1" },
+      { port: "2", status: "open", label: "" },
+    ] }]);
+    expect(rack).not.toContain("var(--");
+    expect(rack).toContain("#e8f4ec");
+    expect(inlineExportColors(`<svg fill="var(--ink)"></svg>`)).not.toContain("var(--ink)");
   });
 });

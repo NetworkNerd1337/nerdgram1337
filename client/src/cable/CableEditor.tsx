@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAppearance } from "../hooks/useAppearance";
 import { cableMapFileName } from "../lib/cablePaths";
+import { editorSessionId, writeStoredLock } from "../lib/editorSession";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
@@ -13,7 +14,7 @@ import { renderForExport } from "../lib/mermaidRender";
 import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
-import { downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, rackSvg, svgToPng, downloadBlob } from "./download";
+import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, rackSvg, svgToPng } from "./download";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
 
@@ -44,6 +45,8 @@ export function CableEditor({
   const [nameClash, setNameClash] = useState("");
   const [copyName, setCopyName] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
+  const [presence, setPresence] = useState("");
 
   useEffect(() => {
     if (!presenting) return;
@@ -85,6 +88,7 @@ export function CableEditor({
         setHash(loaded.hash);
         setPath(loaded.path);
         setError("");
+        setTraceQuery(loaded.document.runs[0]?.label ?? "");
         const store = localStorage;
         writeRecent(store, touchRecent(readRecent(store), loaded.path));
       },
@@ -98,6 +102,59 @@ export function CableEditor({
       dead = true;
     };
   }, [filePath, reloadKey]);
+
+  useEffect(() => {
+    if (!path) return;
+    let dead = false;
+    let token = "";
+    let timer = 0;
+    const sessionId = editorSessionId();
+    void api.acquireLock(path, sessionId).then(
+      (lock) => {
+        if (dead) {
+          void api.releaseLock(path, lock.token, { keepalive: true });
+          return;
+        }
+        token = lock.token;
+        writeStoredLock(path, { token: lock.token, sessionId });
+        setPresence("You have this cable map open.");
+        const every = lock.heartbeatEveryMs > 0 ? lock.heartbeatEveryMs : 15_000;
+        timer = window.setInterval(() => {
+          void api.heartbeatLock(path, token).catch(() => setPresence("The lock for this cable map was lost."));
+        }, every);
+      },
+      (err: unknown) => {
+        if (!dead) setPresence(err instanceof Error ? err.message : "Someone else has this cable map open.");
+      },
+    );
+    return () => {
+      dead = true;
+      window.clearInterval(timer);
+      if (token) void api.releaseLock(path, token, { keepalive: true });
+    };
+  }, [path]);
+
+  const keepMineAndReload = async () => {
+    if (!doc || !path) return;
+    setBusy(true);
+    setError("");
+    const copy = { ...doc, name: copyDisplayName(doc.name || "Cable map") };
+    const target = copyName || cableMapFileName(`${doc.name} copy`);
+    try {
+      const saved = await api.writeCableMap(target, copy, {});
+      setNotice(`Saved your edits as ${saved.path}. Reloaded the other copy.`);
+      setConflict("");
+      setReloadKey((value) => value + 1);
+      onSaved();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.code === "exists") {
+        setNameClash(err.message);
+        setCopyName(err.suggestedPath || cableMapFileName(`${doc.name} 2`));
+      } else setError(err instanceof Error ? err.message : "Could not keep a copy of your edits.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = useCallback(async (mode: "write" | "overwrite" | "copy" = "write", copyPath = "") => {
     if (!doc) return;
@@ -168,13 +225,22 @@ export function CableEditor({
 
   const viewSvg = async (): Promise<string> => {
     if (!doc) return "";
+    const paint = (svg: string) => sanitizeSvg(inlineExportColors(svg));
+    if (view === "grid") return paint(gridSvg(doc));
     if (view === "connection") {
-      if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return sanitizeSvg(connectionFastSvg(doc));
-      return sanitizeSvg(await renderForExport(connectionMermaid(doc, resolved)));
+      if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return paint(connectionFastSvg(doc));
+      return paint(await renderForExport(connectionMermaid(doc, resolved)));
     }
-    if (view === "hierarchy") return sanitizeSvg(hierarchySvg(doc));
-    if (view === "trace") return sanitizeSvg(traceSvg(doc, doc.runs[0]?.label || doc.runs[0]?.id || ""));
-    return sanitizeSvg(rackSvg(doc, rackLayout(doc)));
+    if (view === "hierarchy") {
+      const live = document.querySelector(".cable-hierarchy svg");
+      const raw = live && live.innerHTML.trim() ? new XMLSerializer().serializeToString(live) : hierarchySvg(doc);
+      return paint(raw);
+    }
+    if (view === "trace") {
+      if (!traceQuery.trim()) throw new Error("Choose a cable or port to trace before exporting SVG or PNG.");
+      return paint(traceSvg(doc, traceQuery));
+    }
+    return paint(rackSvg(doc, rackLayout(doc)));
   };
 
   const exportSvg = async () => {
@@ -204,7 +270,7 @@ export function CableEditor({
     <>
       {view === "grid" ? <CableGrid doc={doc} onChange={setDoc} /> : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
-      {view === "trace" ? <TraceView doc={doc} /> : null}
+      {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
     </>
@@ -219,32 +285,48 @@ export function CableEditor({
             <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-note">Not saved yet. The schedule is the source of truth.</p>}
+          {path && presence ? <p className="cable-note" role="status">{presence}</p> : null}
         </div>
         <div className="cable-toolbar">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save("write")}>Save</button>
           <button type="button" className="btn" disabled={!path} onClick={() => setConfirmTrash(true)}>Move to trash</button>
-          <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then(() => setNotice("Bookmark updated."), (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
+          <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then((result) => { setNotice(result.favorited ? "Bookmark added." : "Bookmark removed."); onSaved(); }, (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
         </div>
       </header>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <p className="status-banner" role="status">{notice}</p> : null}
-      <div className="cable-views" role="tablist" aria-label="Cable map views">
-        {(["grid", "connection", "trace", "racks", "hierarchy"] as const).map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "btn is-selected" : "btn"} onClick={() => { setError(""); setView(id); }}>{viewTitle(id)}</button>
-        ))}
+      <div className="cable-views">
+        <div role="tablist" aria-label="Cable map views">
+          {(["grid", "connection", "trace", "racks", "hierarchy"] as const).map((id) => (
+            <button
+              key={id}
+              id={`cable-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              aria-controls={`cable-panel-${id}`}
+              tabIndex={view === id ? 0 : -1}
+              className={view === id ? "btn is-selected" : "btn"}
+              onClick={() => { setError(""); setView(id); }}
+              onKeyDown={(event) => onViewKey(event, id, setView)}
+            >
+              {viewTitle(id)}
+            </button>
+          ))}
+        </div>
         <button type="button" className="btn" onClick={() => setPresenting(true)}>Present</button>
       </div>
       <div className="cable-exports" aria-label="Exports">
         <button type="button" className="btn" onClick={() => downloadScheduleCsv(doc)}>CSV</button>
         <button type="button" className="btn" onClick={() => downloadCableJson(doc)}>JSON</button>
         <button type="button" className="btn" onClick={() => void exportDiagram()}>Mermaid</button>
-        <button type="button" className="btn" onClick={() => void exportSvg()}>SVG</button>
-        <button type="button" className="btn" onClick={() => void exportPng()}>PNG</button>
+        <button type="button" className="btn" disabled={view === "trace" && !traceQuery.trim()} title={view === "trace" && !traceQuery.trim() ? "Choose a cable or port to trace before exporting SVG or PNG." : "Export this view as SVG"} onClick={() => void exportSvg()}>SVG</button>
+        <button type="button" className="btn" disabled={view === "trace" && !traceQuery.trim()} title={view === "trace" && !traceQuery.trim() ? "Choose a cable or port to trace before exporting SVG or PNG." : "Export this view as PNG"} onClick={() => void exportPng()}>PNG</button>
         <button type="button" className="btn" onClick={() => void downloadSchedulePdf(doc)}>PDF</button>
         <button type="button" className="btn" onClick={() => window.print()}>Print</button>
         <button type="button" className="btn" onClick={() => downloadLabelCsv(doc)}>Labels</button>
       </div>
-      <div className="cable-stage" data-theme={resolved}>{stage}</div>
+      <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className="cable-stage" data-theme={resolved}>{stage}</div>
       {presenting ? (
         <div className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
           <div className="cable-present-bar">
@@ -293,6 +375,7 @@ export function CableEditor({
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => { setConflict(""); setReloadKey((value) => value + 1); }}>Reload</button>
               <button type="button" className="btn" onClick={() => void save("copy", copyName)}>Save as a copy</button>
+              <button type="button" className="btn" onClick={() => void keepMineAndReload()}>Reload and keep mine as a copy</button>
               <button type="button" className="btn btn-primary" onClick={() => void save("overwrite")}>Overwrite</button>
             </div>
           </div>
@@ -300,6 +383,21 @@ export function CableEditor({
       ) : null}
     </div>
   );
+}
+
+function onViewKey(event: ReactKeyboardEvent<HTMLButtonElement>, id: ViewId, setView: (next: ViewId) => void) {
+  const views: ViewId[] = ["grid", "connection", "trace", "racks", "hierarchy"];
+  const index = views.indexOf(id);
+  let next = index;
+  if (event.key === "ArrowRight") next = (index + 1) % views.length;
+  else if (event.key === "ArrowLeft") next = (index - 1 + views.length) % views.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = views.length - 1;
+  else return;
+  event.preventDefault();
+  const idNext = views[next] ?? id;
+  setView(idNext);
+  document.getElementById(`cable-tab-${idNext}`)?.focus();
 }
 
 function copyDisplayName(name: string): string {

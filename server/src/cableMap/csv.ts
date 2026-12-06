@@ -1,18 +1,22 @@
 /** Spreadsheet CSV. Quoted commas, quotes, and newlines round-trip. */
 
 export function parseCsv(text: string): string[][] {
-  return parseDelimited(text, ",");
+  return parseDelimited(text, ",").rows;
 }
 
 /** A spreadsheet paste uses tabs when they outnumber commas. */
 export function parseTable(text: string): string[][] {
+  return parseTableReport(text).rows;
+}
+
+export function parseTableReport(text: string): { rows: string[][]; unterminated: boolean } {
   const sample = text.slice(0, 4000);
   const tabs = sample.split("\t").length - 1;
   const commas = sample.split(",").length - 1;
   return parseDelimited(text, tabs > commas ? "\t" : ",");
 }
 
-function parseDelimited(text: string, delimiter: string): string[][] {
+function parseDelimited(text: string, delimiter: string): { rows: string[][]; unterminated: boolean } {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -52,7 +56,7 @@ function parseDelimited(text: string, delimiter: string): string[][] {
     row.push(cell);
     if (row.some((part) => part.trim())) rows.push(row);
   }
-  return rows;
+  return { rows, unterminated: quoted };
 }
 
 function isPlainNumber(value: string): boolean {

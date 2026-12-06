@@ -29,6 +29,11 @@ function safe(value: string): string {
   return value.replace(/[<>#"[\]{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
+function placeKey(end: CableEnd): string {
+  const device = (end.panel || end.outlet || "open").trim().toLowerCase();
+  return [end.building, end.room, end.rack, device].map((part) => part.trim().toLowerCase()).join("|");
+}
+
 function nodeLabel(parts: string[]): string {
   return safe(parts.filter(Boolean).join(" ")) || "Open";
 }
@@ -57,16 +62,8 @@ export function connectionMermaid(doc: CableMapDocument, theme: "light" | "dark"
   doc.runs.forEach((run) => {
     const sourceRoom = safe(run.source.room || run.source.building || "Source");
     const destRoom = safe(run.destination.room || run.destination.outlet || run.destination.building || "Destination");
-    const sourceId = idFor(
-      `s:${run.id}`,
-      sourceRoom,
-      nodeLabel([run.source.panel || run.source.room, run.source.port]),
-    );
-    const destId = idFor(
-      `d:${run.id}`,
-      destRoom,
-      nodeLabel([run.destination.panel || run.destination.outlet, run.destination.port]),
-    );
+    const sourceId = idFor(placeKey(run.source), sourceRoom, nodeLabel([run.source.panel || run.source.outlet || run.source.room || "Source"]));
+    const destId = idFor(placeKey(run.destination), destRoom, nodeLabel([run.destination.panel || run.destination.outlet || run.destination.room || "Destination"]));
     const caption = safe([run.label, run.media, run.length].filter(Boolean).join(" · "));
     edges.push(`  ${sourceId} -->|${caption ? `"${caption}"` : "run"}| ${destId}`);
   });
@@ -274,17 +271,20 @@ export function rackLayout(doc: CableMapDocument): RackPanel[] {
   const panels = new Map<string, RackPanel>();
   const add = (run: CableRun, side: "source" | "destination") => {
     const end = side === "source" ? run.source : run.destination;
-    if (!end.panel.trim() && !end.port.trim()) return;
-    const key = [end.building, end.room, end.rack, end.panel].join("|").toLowerCase();
+    const outletOnly = !end.panel.trim() && !end.port.trim() && !!end.outlet.trim();
+    if (!end.panel.trim() && !end.port.trim() && !outletOnly) return;
+    const key = outletOnly
+      ? ["outlet", end.building, end.room, end.outlet].join("|").toLowerCase()
+      : [end.building, end.room, end.rack, end.panel].join("|").toLowerCase();
     const panel = panels.get(key) ?? {
       key,
       building: end.building,
       room: end.room,
       rack: end.rack,
-      panel: end.panel || "Panel",
+      panel: outletOnly ? end.outlet : end.panel || "Panel",
       ports: [],
     };
-    const port = end.port || end.outlet;
+    const port = outletOnly ? end.outlet : end.port || end.outlet;
     if (port && !panel.ports.some((item) => item.port === port && item.runId === run.id)) {
       panel.ports.push({ port, status: run.status || "planned", media: run.media, label: run.label, runId: run.id });
     }
@@ -294,7 +294,15 @@ export function rackLayout(doc: CableMapDocument): RackPanel[] {
     add(run, "source");
     add(run, "destination");
   }
+  const size = doc.panelSize > 0 ? Math.min(288, doc.panelSize) : 0;
   for (const panel of panels.values()) {
+    if (size > 0 && !panel.key.startsWith("outlet|")) {
+      const have = new Set(panel.ports.map((item) => item.port));
+      for (let number = 1; number <= size; number += 1) {
+        const port = String(number);
+        if (!have.has(port)) panel.ports.push({ port, status: "open", media: "", label: "", runId: "" });
+      }
+    }
     panel.ports.sort((a, b) => a.port.localeCompare(b.port, undefined, { numeric: true }));
   }
   return [...panels.values()].sort((a, b) => a.key.localeCompare(b.key));

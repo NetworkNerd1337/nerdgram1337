@@ -7306,6 +7306,7 @@ g.edgeLabel.is-traced {
 .cable-port[data-status="installed"] { background: var(--banner-ok-bg); color: var(--banner-ok-ink); }
 .cable-port[data-status="tested"] { background: var(--accent); color: var(--bg-elevated); }
 .cable-port[data-status="abandoned"] { color: var(--ink-soft); text-decoration: line-through; }
+.cable-port[data-status="open"] { background: var(--bg); color: var(--ink-soft); border-style: dashed; }
 .cable-port[data-media="OM3"],
 .cable-port[data-media="OM4"],
 .cable-port[data-media="OS2"] { box-shadow: inset 3px 0 0 var(--accent); }

@@ -5,7 +5,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { neutralizeFormula, toCsv } from "../src/cableMap/csv.js";
-import { addFiberTrunk, seriesFill, templateSingleIdf, validateMap } from "../src/cableMap/grid.js";
+import { addFiberTrunk, fillDownVisible, pasteVisible, seriesFill, templateSingleIdf, validateMap } from "../src/cableMap/grid.js";
 import { blankRun, emptyCableMap, isCableMapPath, runId } from "../src/cableMap/model.js";
 import {
   documentCsvRows,
@@ -15,7 +15,7 @@ import {
   parseScheduleCsv,
 } from "../src/cableMap/parse.js";
 import { sanitizeSvg } from "../src/cableMap/sanitizeSvg.js";
-import { connectionMermaid, escapeHierarchyText, hierarchyMarkdown, hierarchySvg, traceCable } from "../src/cableMap/views.js";
+import { connectionMermaid, escapeHierarchyText, hierarchyMarkdown, hierarchySvg, rackLayout, traceCable } from "../src/cableMap/views.js";
 import { isDataFileName } from "../src/dataFiles.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -194,6 +194,72 @@ describe("cable map parsers", () => {
     const traced = traceCable({ ...emptyCableMap("Trace"), runs: [idf2, idf1, onward] }, "A");
     expect(traced.steps.map((step) => step.runId)).toEqual(["a", "a", "a", "c", "c", "c"]);
     expect(traced.steps.some((step) => step.runId === "b")).toBe(false);
+  });
+
+  it("merges a shared panel, draws the full rack, and pastes visible rows", () => {
+    const first = blankRun("a");
+    first.label = "C-1";
+    first.source = { ...first.source, building: "B1", room: "IDF1", rack: "R1", panel: "PP1", port: "1" };
+    first.destination = { ...first.destination, room: "Office", outlet: "W1" };
+    const second = blankRun("b");
+    second.label = "C-2";
+    second.source = { ...second.source, building: "B1", room: "IDF1", rack: "R1", panel: "PP1", port: "2" };
+    second.destination = { ...second.destination, room: "Office", panel: "PP2", port: "1" };
+    const doc = { ...emptyCableMap("Merge"), panelSize: 4, runs: [second, first] };
+    const mermaid = connectionMermaid(doc, "light");
+    expect(mermaid.match(/n\d+\[/g)).toHaveLength(3);
+    const panels = rackLayout(doc);
+    const shared = panels.find((panel) => panel.panel === "PP1");
+    expect(shared?.ports.map((port) => port.port)).toEqual(["1", "2", "3", "4"]);
+    expect(shared?.ports.find((port) => port.port === "3")?.status).toBe("open");
+    expect(panels.some((panel) => panel.panel === "W1")).toBe(true);
+    const visible = ["b", "a"];
+    const pasted = pasteVisible(doc, ["label", "source.port"], visible, "b", 0, "C-9\t9\nC-8\t8");
+    expect(pasted.runs.find((run) => run.id === "b")).toMatchObject({ label: "C-9", source: { port: "9" } });
+    expect(pasted.runs.find((run) => run.id === "a")).toMatchObject({ label: "C-8", source: { port: "8" } });
+    const filled = fillDownVisible(pasted, "media", visible, "b", "Cat6", []);
+    expect(filled.runs.map((run) => run.media)).toEqual(["Cat6", "Cat6"]);
+  });
+
+  it("rejects an open quote, maps smf to fiber, and reads a NetBox trace", () => {
+    expect(parseScheduleCsv('Cable ID,Source panel\n"C-1,PP1\n').errors[0]).toMatch(/quote/i);
+    const smf = parseNetbox(JSON.stringify({
+      results: [{
+        label: "F-2",
+        type: "smf",
+        a_terminations: [{ object: { name: "1", device: { name: "FPP1" } } }],
+        b_terminations: [{ object: { name: "1", device: { name: "FPP2" } } }],
+      }],
+    }));
+    expect(smf.runs[0]).toMatchObject({ media: "OS2", connector: "LC" });
+    const trace = parseNetbox(JSON.stringify({
+      trace: [[
+        { object_type: "dcim.interface", object: { name: "Eth1", device: { name: "leaf-a.example.net" } } },
+        { object_type: "dcim.cable", object: { label: "C-20", type: "smf" } },
+        { object_type: "dcim.frontport", object: { name: "20", device: { name: "PP1" } } },
+      ]],
+    }));
+    expect(trace.errors).toEqual([]);
+    expect(trace.runs[0]).toMatchObject({
+      label: "C-20",
+      connector: "LC",
+      source: { panel: "leaf-a.example.net", port: "Eth1" },
+      destination: { panel: "PP1", port: "20" },
+    });
+  });
+
+  it("keeps a few thousand runs inside the 8 MB cable map limit", () => {
+    const doc = emptyCableMap("Large");
+    doc.runs = Array.from({ length: 4000 }, (_, index) => {
+      const run = blankRun(runId(index));
+      run.label = `C-${index}`;
+      run.source.panel = "PP1";
+      run.source.port = String((index % 48) + 1);
+      run.destination.outlet = `W-${index}`;
+      run.media = "Cat6";
+      return run;
+    });
+    expect(Buffer.byteLength(JSON.stringify(doc))).toBeLessThan(8_000_000);
   });
 });
 

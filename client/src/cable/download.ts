@@ -1,6 +1,6 @@
 import { toCsv } from "../../../server/src/cableMap/csv.ts";
 import { documentCsvRows, labelRows } from "../../../server/src/cableMap/parse.ts";
-import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { fieldValue, visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { svgWithPixelSize } from "./svgSize";
@@ -63,6 +63,12 @@ export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> 
     y += 16;
     pdf.setFont("helvetica", "normal");
   };
+  const paintPage = () => {
+    pdf.setFillColor(255, 255, 255);
+    pdf.rect(0, 0, pageWidth, pageHeight, "F");
+    pdf.setTextColor(0, 0, 0);
+  };
+  paintPage();
   pdf.setFontSize(14);
   pdf.text(latin(doc.name || "Cable map"), margin, y);
   y += 16;
@@ -78,10 +84,14 @@ export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> 
   paintHeader();
   pdf.setFontSize(7);
   for (const row of rows.slice(1)) {
-    const cells = indexes.map((index) => pdf.splitTextToSize(latin(row[index] ?? ""), colW - 4));
-    const height = Math.max(12, ...cells.map((lines) => lines.length * 9));
+    const cells = indexes.map((index) => {
+      const value = latin(row[index] ?? "");
+      return pdf.splitTextToSize(value.trim() ? value : " ", colW - 4);
+    });
+    const height = Math.max(12, ...cells.map((lines) => Math.max(1, lines.length) * 9));
     if (y + height > pageHeight - margin) {
       pdf.addPage();
+      paintPage();
       y = margin;
       paintHeader();
       pdf.setFontSize(7);
@@ -120,8 +130,10 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
       const row = Math.floor(index / 12);
       const x = 24 + column * 76;
       const top = y + row * 36;
-      parts.push(`<rect x="${x}" y="${top}" width="70" height="28" rx="4" fill="${bg}" stroke="${line}"/>`);
-      parts.push(`<text x="${x + 8}" y="${top + 18}" fill="${ink}" font-family="sans-serif" font-size="11">${escapeXml(port.port)} ${escapeXml(port.status)}</text>`);
+      const fill = statusFill(port.status);
+      const text = statusInk(port.status);
+      parts.push(`<rect x="${x}" y="${top}" width="70" height="28" rx="4" fill="${fill}" stroke="${line}"/>`);
+      parts.push(`<text x="${x + 8}" y="${top + 18}" fill="${text}" font-family="sans-serif" font-size="11">${escapeXml(port.port)}${port.status && port.status !== "open" ? ` ${escapeXml(port.status)}` : ""}</text>`);
     });
     y += Math.ceil(Math.max(panel.ports.length, 1) / 12) * 36 + 18;
   }
@@ -164,7 +176,101 @@ function safeName(name: string): string {
 
 function cssColor(name: string, fallback: string): string {
   if (typeof document === "undefined") return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!raw) return fallback;
+  if (raw.startsWith("#")) return raw;
+  if (raw.startsWith("rgb")) return rgbToHex(raw) || fallback;
+  if (raw.startsWith("var(") || raw.startsWith("color-mix")) return resolvedCssColor(name) || fallback;
+  return raw;
+}
+
+function statusFill(status: string): string {
+  if (status === "installed") return cssColor("--banner-ok-bg", "#e8f4ec");
+  if (status === "tested") return cssColor("--accent", "#2f6f8f");
+  if (status === "abandoned") return cssColor("--bg-muted", "#e8eeea");
+  if (status === "open") return cssColor("--bg", "#f7faf8");
+  return cssColor("--accent-soft", "#d7ebf4");
+}
+
+function statusInk(status: string): string {
+  if (status === "tested") return cssColor("--bg-elevated", "#ffffff");
+  if (status === "abandoned" || status === "open") return cssColor("--ink-soft", "#5c6b63");
+  return cssColor("--ink", "#1c2420");
+}
+
+const EXPORT_COLORS: Record<string, string> = {
+  "--ink": "#1c2420",
+  "--ink-soft": "#5c6b63",
+  "--line": "#d5ddd7",
+  "--bg": "#f3f6f4",
+  "--bg-elevated": "#ffffff",
+  "--bg-muted": "#e8eeea",
+  "--accent": "#2f6f8f",
+  "--accent-soft": "#d7ebf4",
+  "--banner-ok-bg": "#e8f4ec",
+  "--banner-ok-ink": "#1c2420",
+};
+
+/** A saved SVG keeps the colours it was drawn with, not `var(--…)`. */
+export function inlineExportColors(svg: string): string {
+  return svg.replace(/var\(\s*(--[a-z0-9-]+)(?:\s*,\s*([^)]*))?\)/gi, (match, name: string, fallback?: string) => {
+    const key = name.toLowerCase();
+    if (/font/i.test(key)) return fallback?.trim() || "sans-serif";
+    return resolvedCssColor(name) || fallback?.trim() || EXPORT_COLORS[key] || match;
+  });
+}
+
+function resolvedCssColor(name: string): string {
+  if (typeof document === "undefined") return "";
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!raw) return "";
+  const probe = document.createElement("span");
+  probe.style.color = `var(${name})`;
+  (document.body ?? document.documentElement).appendChild(probe);
+  const computed = getComputedStyle(probe).color;
+  probe.remove();
+  return rgbToHex(computed);
+}
+
+function rgbToHex(value: string): string {
+  const match = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(value.trim());
+  if (!match) {
+    return /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim()) ? value.trim() : "";
+  }
+  const part = (channel: string) => Math.round(Number(channel)).toString(16).padStart(2, "0");
+  return `#${part(match[1] ?? "0")}${part(match[2] ?? "0")}${part(match[3] ?? "0")}`;
+}
+
+export function gridSvg(doc: CableMapDocument): string {
+  const columns = visibleColumns(doc);
+  const ink = cssColor("--ink", "#1c2420");
+  const line = cssColor("--line", "#d5ddd7");
+  const bg = cssColor("--bg-elevated", "#ffffff");
+  const head = cssColor("--bg-muted", "#e8eeea");
+  const rowH = 22;
+  const colW = 118;
+  const width = 16 + Math.max(1, columns.length) * colW;
+  const height = 36 + (doc.runs.length + 1) * rowH;
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect width="${width}" height="${height}" fill="${bg}"/>`,
+    `<text x="16" y="22" fill="${ink}" font-family="sans-serif" font-size="14">${escapeXml(doc.name || "Cable map")}</text>`,
+  ];
+  const top = 36;
+  columns.forEach((column, index) => {
+    const x = 8 + index * colW;
+    parts.push(`<rect x="${x}" y="${top}" width="${colW - 4}" height="${rowH}" fill="${head}" stroke="${line}"/>`);
+    parts.push(`<text x="${x + 4}" y="${top + 15}" fill="${ink}" font-family="sans-serif" font-size="10">${escapeXml(column.label)}</text>`);
+  });
+  doc.runs.forEach((run, row) => {
+    columns.forEach((column, index) => {
+      const x = 8 + index * colW;
+      const y = top + (row + 1) * rowH;
+      parts.push(`<rect x="${x}" y="${y}" width="${colW - 4}" height="${rowH}" fill="${bg}" stroke="${line}"/>`);
+      parts.push(`<text x="${x + 4}" y="${y + 15}" fill="${ink}" font-family="sans-serif" font-size="10">${escapeXml(fieldValue(run, column.id))}</text>`);
+    });
+  });
+  parts.push("</svg>");
+  return parts.join("");
 }
 

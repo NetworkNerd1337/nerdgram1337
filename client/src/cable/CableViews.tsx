@@ -41,14 +41,13 @@ export function ConnectionView({ doc, theme }: { doc: CableMapDocument; theme: "
   return <div className="cable-mermaid" role="img" aria-label="Connection view" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-export function TraceView({ doc }: { doc: CableMapDocument }) {
-  const [query, setQuery] = useState(doc.runs[0]?.label ?? "");
+export function TraceView({ doc, query, onQuery }: { doc: CableMapDocument; query: string; onQuery: (value: string) => void }) {
   const result = traceCable(doc, query);
   return (
     <div className="cable-trace">
       <label className="cable-field">
         Cable or port
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cable ID or port" />
+        <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Cable ID or port" />
       </label>
       {result.warning ? <p className="cable-note" role="status">{result.warning}</p> : null}
       <ol className="cable-trace-list">

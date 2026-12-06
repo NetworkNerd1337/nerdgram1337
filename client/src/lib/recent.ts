@@ -63,7 +63,7 @@ export function rewriteRecent(entries: readonly RecentEntry[], from: string, to:
   return unique.slice(0, RECENT_LIMIT);
 }
 
-/** Drop diagrams that are gone or in the trash. Cable maps stay unless `cableMaps` is passed. */
+/** Drop diagrams and cable maps that are gone or in the trash. */
 export function pruneRecent(
   entries: readonly RecentEntry[],
   existing: ReadonlySet<string>,
@@ -71,7 +71,7 @@ export function pruneRecent(
 ): RecentEntry[] {
   return entries
     .filter((item) => {
-      if (item.path.toLowerCase().endsWith(".cablemap.json")) return cableMaps ? cableMaps.has(item.path) : true;
+      if (item.path.toLowerCase().endsWith(".cablemap.json")) return (cableMaps ?? existing).has(item.path);
       return existing.has(item.path);
     })
     .slice(0, RECENT_LIMIT);

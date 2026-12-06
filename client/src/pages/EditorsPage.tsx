@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { Sidebar } from "../components/Sidebar";
@@ -9,9 +9,10 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
+import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
-import { readRecent, writeRecent, type RecentEntry } from "../lib/recent";
+import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
 
 type EditorRow = {
   path: string;
@@ -27,8 +28,9 @@ export function EditorsPage() {
   usePageTitle(pageTitle("Who's editing"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, bookmarks, saveBookmarks } = useWorkspace();
-  const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(window.localStorage));
+  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
+  const [recentCleared, setRecentCleared] = useState(false);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
   const [error, setError] = useState("");
   useCommandHost({
@@ -41,6 +43,27 @@ export function EditorsPage() {
     readOnly: true,
     conflictOpen: false,
   });
+
+  const recent = useMemo(() => {
+    if (recentCleared) return [];
+    const stored = readRecent(window.localStorage);
+    if (loading) return stored;
+    const paths = new Set<string>();
+    const walk = (nodes: typeof tree) => {
+      for (const node of nodes) {
+        if (node.type === "file") paths.add(node.path);
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(tree);
+    for (const map of cableMaps) paths.add(map.path);
+    return pruneRecent(stored, paths);
+  }, [cableMaps, loading, recentCleared, tree]);
+
+  useEffect(() => {
+    if (loading || recentCleared) return;
+    writeRecent(window.localStorage, recent);
+  }, [loading, recent, recentCleared]);
 
   useEffect(() => {
     let timer = 0;
@@ -77,7 +100,7 @@ export function EditorsPage() {
           recent={recent}
           onClearRecent={() => {
             writeRecent(window.localStorage, []);
-            setRecent([]);
+            setRecentCleared(true);
           }}
           attentionCount={null}
           currentFolder="__editing__"
@@ -95,15 +118,15 @@ export function EditorsPage() {
           <h1>Who's editing</h1>
         </header>
         <p className="sidebar-hint">
-          Open diagrams in this library. The list is read from the editor locks and does not take or break a lock.
+          Open diagrams and cable maps in this library. The list is read from the editor locks and does not take or break a lock.
         </p>
         {error ? <p className="error-banner">{error}</p> : null}
-        {rows && rows.length === 0 ? <p>No diagrams are open.</p> : null}
+        {rows && rows.length === 0 ? <p>Nothing is open.</p> : null}
         {rows && rows.length > 0 ? (
           <table className="editors-table">
             <thead>
               <tr>
-                <th>Diagram</th>
+                <th>File</th>
                 <th>Instance</th>
                 <th>Opened</th>
                 <th>State</th>
@@ -113,7 +136,9 @@ export function EditorsPage() {
               {rows.map((row) => (
                 <tr key={`${row.path}:${row.instanceId}:${row.acquiredAt}`}>
                   <td>
-                    <Link to={`/edit/${row.path}`}>{row.path.replace(/\.mmd$/i, "")}</Link>
+                    <Link to={row.path.toLowerCase().endsWith(".cablemap.json") ? `/tools/cables/edit/${row.path}` : `/edit/${row.path}`}>
+                      {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "")}
+                    </Link>
                   </td>
                   <td>
                     {row.instanceName}

@@ -79,6 +79,54 @@ function seriesValue(start: string, offset: number): string {
   return `${match[1] ?? ""}${next.padStart(width, "0")}`;
 }
 
+/** Fill the active cell through the rest of the visible rows when nothing else is selected. */
+export function fillDownVisible(
+  doc: CableMapDocument,
+  column: string,
+  visibleIds: readonly string[],
+  startId: string,
+  value: string,
+  selected: readonly string[],
+): CableMapDocument {
+  const start = visibleIds.indexOf(startId);
+  const ids = selected.length > 1 ? selected : visibleIds.slice(Math.max(0, start));
+  return fillDown(doc, column, ids.length > 0 ? ids : [startId], value);
+}
+
+export function pasteVisible(
+  doc: CableMapDocument,
+  columns: readonly string[],
+  visibleIds: readonly string[],
+  startId: string,
+  columnIndex: number,
+  text: string,
+): CableMapDocument {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  if (lines.length === 0) return doc;
+  const start = Math.max(0, visibleIds.indexOf(startId));
+  const byId = new Map(doc.runs.map((run) => [run.id, run]));
+  const runs = doc.runs.map((run) => ({ ...run, source: { ...run.source }, destination: { ...run.destination } }));
+  lines.forEach((line, rowOffset) => {
+    const cells = line.split("\t");
+    const id = visibleIds[start + rowOffset];
+    let run = id ? byId.get(id) : undefined;
+    if (!run) {
+      run = blankRun(runId(runs.length + 1000 + rowOffset));
+      runs.push(run);
+      byId.set(run.id, run);
+    }
+    cells.forEach((cell, cellOffset) => {
+      const column = columns[columnIndex + cellOffset];
+      if (!column) return;
+      run = withField(run!, column, cell.trim());
+    });
+    const index = runs.findIndex((item) => item.id === run!.id);
+    if (index >= 0) runs[index] = run;
+  });
+  return { ...doc, runs };
+}
+
 export function fillDown(doc: CableMapDocument, column: string, ids: readonly string[], value: string): CableMapDocument {
   const chosen = new Set(ids);
   return {
