@@ -28,6 +28,7 @@ describe("code names", () => {
       "2.6.7": "Quadrant",
       "2.6.8": "Quadrant",
       "2.6.9": "Quadrant",
+      "2.7": "Octant",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -62,7 +63,8 @@ describe("code names", () => {
     expect(codenameForVersion("2.6.8", map)).toBe("Quadrant");
     expect(codenameForVersion("2.6.9", map)).toBe("Quadrant");
     expect(codenameForVersion("2.6.10", map)).toBe("Quadrant");
-    expect(codenameForVersion("2.7.0", map)).toBeNull();
+    expect(codenameForVersion("2.7.0", map)).toBe("Octant");
+    expect(codenameForVersion("2.7.1", map)).toBe("Octant");
     expect(codenameForVersion("3.0.0", map)).toBeNull();
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");
@@ -70,8 +72,8 @@ describe("code names", () => {
     expect(releaseCodename("2.2.0", 'v2.2.0 "Nope"', map)).toBe("Azimuth");
     expect(releaseCodename("2.6.0", 'v2.6.0 "Nope"', map)).toBe("Astrolabe");
     expect(releaseCodename("2.6.0", 'v9.9.9 "Nope"', map)).toBe("Astrolabe");
-    expect(releaseCodename("2.7.0", 'v2.7.0 "Nope"', map)).toBe("Nope");
-    expect(releaseCodename("2.7.0", 'v9.9.9 "Nope"', map)).toBeNull();
+    expect(releaseCodename("2.7.0", 'v2.7.0 "Nope"', map)).toBe("Octant");
+    expect(releaseCodename("2.7.0", 'v9.9.9 "Nope"', map)).toBe("Octant");
     expect(releaseCodename("2.5.0", 'v9.9.9 "Nope"', map)).toBe("Crossstaff");
     expect(releaseCodename("2.5.6", 'v9.9.9 "Nope"', map)).toBe("Theodolite");
     expect(formatVersionLabel("v1.6.0", "Galileo")).toBe("v1.6.0 Galileo");
