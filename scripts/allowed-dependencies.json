@@ -27,6 +27,8 @@
         "@uiw/react-codemirror",
         "codemirror-lang-mermaid",
         "jspdf",
+        "markmap-lib",
+        "markmap-view",
         "mermaid",
         "react",
         "react-dom",

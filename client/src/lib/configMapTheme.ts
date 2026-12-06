@@ -1,0 +1,52 @@
+/** Theme colours and the offline HTML export for the Config explorer map. */
+
+export function markmapPalette(): string[] {
+  const style = getComputedStyle(document.documentElement);
+  const pick = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  return [pick("--accent", "#2f6f8f"), pick("--topo-router", "#1e5c86"), pick("--topo-switch", "#2a6a4a"), pick("--topo-firewall", "#8a5a12"), pick("--ink", "#1c2420")];
+}
+
+export function resolvedThemeColor(name: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+/** Replace theme variables so a saved map still has lines and text. */
+export function inlineThemeColors(markup: string): string {
+  const ink = resolvedThemeColor("--ink", "#1c2420");
+  const line = resolvedThemeColor("--line", "#8aa090");
+  const bg = resolvedThemeColor("--bg", "#f3f6f4");
+  const font = resolvedThemeColor("--font-sans", "sans-serif");
+  return markup
+    .replaceAll("var(--ink)", ink)
+    .replaceAll("var(--line)", line)
+    .replaceAll("var(--bg)", bg)
+    .replaceAll("var(--font-sans)", font);
+}
+
+export function offlineConfigHtml(svg: string, title: string): string {
+  const ink = resolvedThemeColor("--ink", "#1c2420");
+  const bg = resolvedThemeColor("--bg", "#f3f6f4");
+  const font = resolvedThemeColor("--font-sans", "sans-serif");
+  const body = inlineThemeColors(svg);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<style>
+  body { margin: 0; background: ${bg}; color: ${ink}; font-family: ${font}; }
+  svg { width: 100%; height: 100vh; background: ${bg}; }
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}

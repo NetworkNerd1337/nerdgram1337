@@ -6,7 +6,9 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** Config explorer opens from Tools and shows a pasted Cisco or Junos configuration as a Markmap. The engine is bundled. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap (#487).
+- **Added:** Config explorer can show a policy reference tree for the same paste, in both directions, and lists missing and orphaned objects (#488).
+- **Fixed:** A Config explorer search with no match keeps the toolbar. Configuration text is not drawn as Markdown. More password and SNMP secrets are hidden. Policy references cover NX-OS service-policy and neighbor blocks, IOS prefix-lists, filter-lists, NAT, and SNMP ACLs, and Junos OSPF and IS-IS policies (#487, #488).
 
 ## 2.6.9 "Quadrant" - 2026-12-06
 

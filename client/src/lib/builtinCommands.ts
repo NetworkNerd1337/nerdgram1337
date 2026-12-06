@@ -51,6 +51,14 @@ const builtin: PaletteCommand[] = [
     },
   },
   {
+    id: "nav.configExplorer",
+    title: "Config explorer",
+    section: "Go",
+    keywords: ["markmap", "config", "ios", "junos", "tools"],
+    order: 33,
+    run: (ctx) => ctx.navigate("/tools/config"),
+  },
+  {
     id: "nav.editing",
     title: "Who's editing",
     section: "Go",

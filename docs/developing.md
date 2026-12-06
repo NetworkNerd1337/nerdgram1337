@@ -59,7 +59,7 @@ NerdGram stays on the stack it already uses. Adding a language, a runtime, a fra
 
 **Server.** `express` and `cors` for HTTP. `mermaid` for parsing and rendering. `puppeteer` for headless rendering and export. `isomorphic-git` for GitHub sync, with no git binary. `@modelcontextprotocol/sdk` for the MCP server. `zod` for validation. `yaml` for front matter. `cheerio` and `turndown` for the syntax reference sync.
 
-**Client.** `react`, `react-dom`, and `react-router-dom`. CodeMirror 6 (`@codemirror/*`, `@uiw/react-codemirror`, `codemirror-lang-mermaid`). `mermaid`. `react-markdown`. `jspdf` and `svg2pdf.js` for PDF export. `three` for the CDP and LLDP topology view, loaded only on that route.
+**Client.** `react`, `react-dom`, and `react-router-dom`. CodeMirror 6 (`@codemirror/*`, `@uiw/react-codemirror`, `codemirror-lang-mermaid`). `mermaid`. `markmap-lib` and `markmap-view` for the Config explorer, bundled locally and loaded only on that page. `react-markdown`. `jspdf` and `svg2pdf.js` for PDF export. `three` for the CDP and LLDP topology view, loaded only on that route.
 
 **CLI.** A subset of the server packages: `@modelcontextprotocol/sdk`, `cheerio`, `mermaid`, `puppeteer`, `yaml`, and `zod`.
 

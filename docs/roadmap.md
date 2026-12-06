@@ -104,15 +104,15 @@ Planned. Markmap integration. This is a plan, not a commitment. Scope and order 
 
 The feature follows the style and themes the rest of the app already uses. Light mode and dark mode are supported equally for every visual element. Every modal, pop-up, and confirm uses the app's existing styled, themed dialogs, never the browser's default alert, confirm, or prompt.
 
-Markmap is a standalone complementary feature. It is not an overlay on a generated diagram. The likely home is a new **Tools** section in the left sidebar. The Markmap engine is bundled with the app, the same way Mermaid is, and it does not load from a CDN. **About** shows the Markmap version and the three.js version the same way it shows the Mermaid engine.
+Markmap is a standalone complementary feature. It is not an overlay on a generated diagram. The home is a **Tools** section in the left sidebar. The Markmap engine is bundled with the app, the same way Mermaid is, and it does not load from a CDN. **About** shows the Markmap version and the three.js version the same way it shows the Mermaid engine.
 
 ### Config explorer (phase 1)
 
-A person pastes or opens a device configuration and NerdGram shows it as an interactive, collapsible tree (#487). The config stays on this computer. It is not written into a diagram.
+**Tools** in the sidebar opens the Config explorer (#487). A pasted Cisco or Junos configuration becomes a collapsible Markmap. The engine is bundled, and **About** shows the Markmap and three.js versions with the Mermaid engine. The explorer credits John Capobianco's mind_nmap. The config stays on this computer. It is not written into a diagram. This is unreleased work for 2.7.0.
 
 ### Policy reference tree (phase 2)
 
-Phase 2 builds on phase 1 and uses that same page and engine. It shows what references what inside the configuration, and where an object is used (#488).
+**References** on the same Config explorer page shows what a configuration uses and where an object is used (#488). Missing and orphaned objects are named in the map and in a list. `class-default` is not treated as either. This is unreleased work for 2.7.0. It uses the phase 1 page and engine.
 
 ## 2.7.5 Chronometer
 

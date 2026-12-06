@@ -1,0 +1,374 @@
+/**
+ * Local config-to-tree parser for the Config explorer.
+ * The paste stays in the browser. It is not saved and it is not sent anywhere.
+ */
+
+export type ConfigFormat = "ios" | "nxos" | "junos" | "junos-set";
+
+export type ConfigNode = {
+  id: string;
+  label: string;
+  /** Masked lines that belong to this node, including its children. */
+  lines: string[];
+  masked: boolean;
+  /** Set when a search matched this node itself. */
+  hit?: boolean;
+  children: ConfigNode[];
+};
+
+export type ConfigDocument = {
+  format: ConfigFormat;
+  root: ConfigNode;
+};
+
+export type ConfigParse = { ok: true; document: ConfigDocument } | { ok: false; error: string };
+
+const UNSUPPORTED = "This paste is not a Cisco IOS, IOS-XE, NX-OS, or Junos configuration.";
+const MASK = "••••";
+const GROUPS = ["Interfaces", "Routing", "ACLs", "Route policy", "QoS", "VLANs", "Management", "Other"] as const;
+
+export function parseConfig(text: string): ConfigParse {
+  const format = detectConfig(text);
+  if (!format) return { ok: false, error: UNSUPPORTED };
+  const root = format === "junos" ? finish(parseJunosBraces(text), format) : format === "junos-set" ? finish(parseJunosSet(text), format) : finish(parseIos(text), format);
+  if (root.children.length === 0) return { ok: false, error: UNSUPPORTED };
+  return { ok: true, document: { format, root } };
+}
+
+export function detectConfig(text: string): ConfigFormat | null {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+  const setLines = lines.filter((line) => /^set\s+\S/i.test(line)).length;
+  if (setLines >= 2 && setLines * 2 >= lines.length) return "junos-set";
+  const braces = (text.match(/[{}]/g) ?? []).length;
+  if (braces >= 2 && /;\s*$/m.test(text) && setLines < 2) return "junos";
+  if (!/^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan |!)/m.test(text)) return null;
+  if (/^feature /m.test(text) || /^vlan configuration /m.test(text)) return "nxos";
+  return "ios";
+}
+
+/** Keep a node when it, its text, or a descendant matches. Ancestors of a match stay. */
+export function filterConfigTree(node: ConfigNode, query: string): ConfigNode | null {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return node;
+  const children = node.children.flatMap((child) => {
+    const next = filterConfigTree(child, needle);
+    return next ? [next] : [];
+  });
+  const self = `${node.label}\n${node.lines.join("\n")}`.toLowerCase().includes(needle);
+  if (!self && children.length === 0) return null;
+  return { ...node, hit: self, children };
+}
+
+export function findConfigNode(node: ConfigNode, id: string): ConfigNode | null {
+  if (node.id === id) return node;
+  for (const child of node.children) {
+    const found = findConfigNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function configToMarkdown(node: ConfigNode, depth = 1): string {
+  const heading = "#".repeat(Math.min(Math.max(depth, 1), 6));
+  const secret = node.masked ? " (secret hidden)" : "";
+  const hit = node.hit ? ' class="config-hit"' : "";
+  const label = escapeConfigText((node.label.split("\n")[0] ?? node.label).slice(0, 180));
+  const line = `${heading} <span data-config-id="${node.id}"${hit}>${label}${secret}</span>`;
+  return [line, ...node.children.map((child) => configToMarkdown(child, depth + 1))].join("\n");
+}
+
+export function countConfigNodes(node: ConfigNode): number {
+  return 1 + node.children.reduce((sum, child) => sum + countConfigNodes(child), 0);
+}
+
+function finish(children: ConfigNode[], format: ConfigFormat): ConfigNode {
+  const hostname = children.find((node) => /^hostname\s+/i.test(node.label) || /^host-name\s+/i.test(node.label));
+  const title = hostname?.label.replace(/^(hostname|host-name)\s+/i, "") || "Configuration";
+  const grouped = format === "ios" || format === "nxos" ? groupStanzas(children) : groupJunos(children);
+  const root = node(title, grouped.flatMap((child) => child.lines));
+  root.children = grouped;
+  root.masked = grouped.some((child) => child.masked);
+  return root;
+}
+
+function parseIos(text: string): ConfigNode[] {
+  const source = absorbBanners(text.replace(/^\uFEFF/, "").split(/\r?\n/));
+  const roots: ConfigNode[] = [];
+  const stack: { indent: number; item: ConfigNode }[] = [];
+  for (const raw of source) {
+    if (!raw.trim() || raw.trim() === "!" || raw.trim() === "end") continue;
+    if (/^[0-9A-Fa-f]{32,}$/.test(raw.trim())) {
+      const previous = stack[stack.length - 1]?.item;
+      if (previous) previous.lines.push(`${MASK} (certificate data hidden)`);
+      continue;
+    }
+    const indent = raw.match(/^\s*/)?.[0].replace(/\t/g, "    ").length ?? 0;
+    const masked = maskLine(raw.trim());
+    const first = masked.text.split("\n")[0] ?? masked.text;
+    const item = node(first, masked.text.split("\n"));
+    item.masked = masked.masked;
+    while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? 0) >= indent) stack.pop();
+    const parent = stack[stack.length - 1]?.item;
+    if (parent) parent.children.push(item);
+    else roots.push(item);
+    stack.push({ indent, item });
+  }
+  for (const root of roots) collectLines(root);
+  return roots;
+}
+
+function parseJunosBraces(text: string): ConfigNode[] {
+  const roots: ConfigNode[] = [];
+  const stack: ConfigNode[] = [];
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || line.startsWith("/*")) continue;
+    if (line === "}" || line === "};") {
+      stack.pop();
+      continue;
+    }
+    const opens = line.includes("{");
+    const body = line.replace(/\{[\s\S]*$/, "").replace(/;\s*$/, "").trim();
+    if (!body) continue;
+    const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
+    const masked = insideSnmp ? maskSnmpBlockCommunity(body) : maskLine(body);
+    const item = node(masked.text, [masked.text]);
+    item.masked = masked.masked;
+    const parent = stack[stack.length - 1];
+    if (parent) parent.children.push(item);
+    else roots.push(item);
+    if (opens) stack.push(item);
+  }
+  for (const root of roots) collectLines(root);
+  return roots;
+}
+
+function parseJunosSet(text: string): ConfigNode[] {
+  const root = node("Configuration", []);
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!/^set\s+/i.test(line)) continue;
+    const masked = maskLine(line);
+    const parts = masked.text.replace(/^set\s+/i, "").split(/\s+/).filter(Boolean);
+    let cursor = root;
+    for (const part of parts) {
+      let child = cursor.children.find((item) => item.label === part);
+      if (!child) {
+        child = node(part, []);
+        cursor.children.push(child);
+      }
+      cursor = child;
+    }
+    cursor.lines.push(masked.text);
+    if (masked.masked) cursor.masked = true;
+  }
+  for (const child of root.children) collectLines(child);
+  return root.children;
+}
+
+function groupStanzas(stanzas: ConfigNode[]): ConfigNode[] {
+  const buckets = new Map<string, ConfigNode[]>();
+  for (const stanza of stanzas) {
+    const name = iosGroup(stanza.label);
+    const list = buckets.get(name) ?? [];
+    list.push(stanza);
+    buckets.set(name, list);
+  }
+  return GROUPS.flatMap((name) => {
+    const items = buckets.get(name);
+    if (!items || items.length === 0) return [];
+    const group = node(name, items.flatMap((item) => item.lines));
+    group.children = items;
+    group.masked = items.some((item) => item.masked);
+    return [group];
+  });
+}
+
+function groupJunos(stanzas: ConfigNode[]): ConfigNode[] {
+  const buckets = new Map<string, ConfigNode[]>();
+  for (const stanza of stanzas) {
+    const name = junosGroup(stanza.label);
+    const list = buckets.get(name) ?? [];
+    list.push(stanza);
+    buckets.set(name, list);
+  }
+  return GROUPS.flatMap((name) => {
+    const items = buckets.get(name);
+    if (!items || items.length === 0) return [];
+    const group = node(name, items.flatMap((item) => item.lines));
+    group.children = items;
+    group.masked = items.some((item) => item.masked);
+    return [group];
+  });
+}
+
+function iosGroup(label: string): (typeof GROUPS)[number] {
+  const text = label.trim().toLowerCase();
+  if (text.startsWith("interface ")) return "Interfaces";
+  if (/^(router |ip route |ipv6 route |vrf |vrf context )/.test(text)) return "Routing";
+  if (text.includes("access-list") || text.startsWith("access-list ")) return "ACLs";
+  if (/^(route-map |ip prefix-list |ip community-list |ip as-path |ip extcommunity)/.test(text)) return "Route policy";
+  if (/^(policy-map |class-map )/.test(text)) return "QoS";
+  if (text.startsWith("vlan")) return "VLANs";
+  if (/^(line |snmp-server |ntp |username |aaa |enable |hostname |banner |logging |spanning-tree |vtp |feature |ip domain |ip name-server )/.test(text)) return "Management";
+  return "Other";
+}
+
+function junosGroup(label: string): (typeof GROUPS)[number] {
+  const text = label.trim().toLowerCase();
+  if (text === "interfaces" || text.startsWith("interfaces ")) return "Interfaces";
+  if (text === "protocols" || text === "routing-options" || text.startsWith("protocols ")) return "Routing";
+  if (text === "firewall" || text.startsWith("firewall ")) return "ACLs";
+  if (text === "policy-options" || text.startsWith("policy-options ")) return "Route policy";
+  if (text === "class-of-service") return "QoS";
+  if (text === "vlans" || text === "bridge-domains") return "VLANs";
+  if (text === "system" || text === "snmp") return "Management";
+  return "Other";
+}
+
+function absorbBanners(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const banner = line.match(/^banner\s+\S+\s+(\S)/i);
+    if (!banner?.[1]) {
+      out.push(line);
+      continue;
+    }
+    const delimiter = banner[1];
+    const block = [line];
+    for (index += 1; index < lines.length; index += 1) {
+      const next = lines[index] ?? "";
+      block.push(next);
+      if (next.includes(delimiter)) break;
+    }
+    out.push(block.join("\n"));
+  }
+  return out;
+}
+
+function collectLines(item: ConfigNode): string[] {
+  const lines = [...item.lines];
+  for (const child of item.children) lines.push(...collectLines(child));
+  item.lines = lines;
+  item.masked = item.masked || item.children.some((child) => child.masked);
+  return lines;
+}
+
+let nextId = 0;
+
+function node(label: string, lines: string[]): ConfigNode {
+  nextId += 1;
+  return { id: `c${nextId}`, label, lines, masked: false, children: [] };
+}
+
+/** Config text is shown as a label. Markdown and HTML in it must stay text. */
+export function escapeConfigText(value: string): string {
+  return value.replace(/[&<>"'*_`[\]()!#|~\\]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean } {
+  const community = line.match(/^community\s+(\S+)/i);
+  if (!community?.[1]) return maskLine(line);
+  return { text: line.replace(community[1], MASK), masked: true };
+}
+
+const SECRET_WORD = /\b(key-string|authentication-key|pre-shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des)$/i;
+
+export function maskLine(line: string): { text: string; masked: boolean } {
+  let masked = false;
+  let text = maskIntroducedSecrets(line, () => {
+    masked = true;
+  });
+  text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  const host = maskSnmpHost(text);
+  if (host.masked) masked = true;
+  text = host.text;
+  text = text.replace(/\b(auth\s+(?:md5|sha|sha-1|sha-256|sha-512)\s+)(\S+)/gi, (all, prefix: string, secret: string) => {
+    if (/^localized/i.test(secret)) return all;
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  text = text.replace(/\b(priv\s+(?:aes-128|aes-192|aes-256|des)\s+)(\S+)/gi, (_all, prefix: string) => {
+    masked = true;
+    return `${prefix}${MASK}`;
+  });
+  return { text, masked };
+}
+
+function maskIntroducedSecrets(line: string, mark: () => void): string {
+  const re = new RegExp(SECRET_WORD.source, "gi");
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    const word = match[1] ?? "";
+    const start = match.index;
+    let index = start + word.length;
+    let skippedChain = false;
+    let skippedId = false;
+    let skippedAlgo = false;
+    let secret: { from: number; to: number; quoted: boolean } | null = null;
+    for (let guard = 0; guard < 4; guard += 1) {
+      const gap = /^\s+/.exec(line.slice(index));
+      if (!gap) break;
+      const at = index + gap[0].length;
+      const quoted = /^"([^"]*)"|^'([^']*)'/.exec(line.slice(at));
+      if (quoted) {
+        secret = { from: at, to: at + quoted[0].length, quoted: true };
+        break;
+      }
+      const bare = /^\S+/.exec(line.slice(at));
+      if (!bare) break;
+      const value = bare[0];
+      if (!skippedId && !skippedAlgo && /^key$/i.test(word) && /^(?:chain|config-key)$/i.test(value)) {
+        skippedChain = true;
+        break;
+      }
+      if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
+        skippedId = true;
+        index = at + value.length;
+        continue;
+      }
+      if (!skippedAlgo && SECRET_ALGO.test(value)) {
+        skippedAlgo = true;
+        index = at + value.length;
+        continue;
+      }
+      secret = { from: at, to: at + value.length, quoted: false };
+      break;
+    }
+    if (skippedChain || !secret) continue;
+    mark();
+    out += line.slice(cursor, secret.from);
+    const quote = line[secret.from] === "'" ? "'" : '"';
+    out += secret.quoted ? `${quote}${MASK}${quote}` : MASK;
+    cursor = secret.to;
+    re.lastIndex = cursor;
+  }
+  out += line.slice(cursor);
+  return out;
+}
+
+function maskSnmpHost(line: string): { text: string; masked: boolean } {
+  const head = /^(.*?\bsnmp-server\s+host\s+\S+)([\s\S]*)$/i.exec(line);
+  if (!head?.[1]) return { text: line, masked: false };
+  const traps = /^(\s+)(?:traps|informs)\b/i.exec(head[2] ?? "");
+  let rest = (head[2] ?? "").slice(traps?.[0].length ?? 0);
+  const version = /^(\s+)version\s+(1|2c)\s+(\S+)/i.exec(rest);
+  if (version?.[3]) {
+    const end = version[0].length;
+    rest = `${rest.slice(0, end - version[3].length)}${MASK}${rest.slice(end)}`;
+    return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
+  }
+  if (/^\s+version\s+3\b/i.test(rest)) return { text: line, masked: false };
+  const plain = /^\s+(\S+)/.exec(rest);
+  if (!plain?.[1] || /^(?:version|vrf|udp-port)$/i.test(plain[1])) return { text: line, masked: false };
+  rest = `${rest.slice(0, plain[0].length - plain[1].length)}${MASK}${rest.slice(plain[0].length)}`;
+  return { text: `${head[1]}${traps?.[0] ?? ""}${rest}`, masked: true };
+}
