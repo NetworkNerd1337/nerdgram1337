@@ -331,6 +331,74 @@ interface Vlan10
     expect(maskLine("radius-server host 192.0.2.9 key 7 KEY").text).not.toContain("KEY");
   });
 
+  it("hides a Junos NTP key when value comes first or type is absent", () => {
+    const first = maskLine("set system ntp authentication-key 1 value SECn").text;
+    expect(first).toContain("value");
+    expect(first).not.toContain("SECn");
+    const ordered = maskLine("set system ntp authentication-key 1 value SECn type md5").text;
+    expect(ordered).toContain("value");
+    expect(ordered).toContain("type md5");
+    expect(ordered).not.toContain("SECn");
+    const typed = maskLine("set system ntp authentication-key 1 type md5 value SECn").text;
+    expect(typed).toContain("type md5 value");
+    expect(typed).not.toContain("SECn");
+    expect(maskLine("authentication-key 1 value SECn type md5;").text).not.toContain("SECn");
+    const braced = parseConfig("system { ntp { authentication-key 1 value SECn type md5; } }\n", "junos");
+    expect(braced.ok).toBe(true);
+    if (braced.ok) {
+      const lines = braced.document.root.lines.join("\n");
+      expect(lines).toContain("value");
+      expect(lines).toContain("type md5");
+      expect(lines).not.toContain("SECn");
+    }
+  });
+
+  it("hides the key after an HSRP or VRRP type digit or a junk keyword", () => {
+    for (const digit of ["4", "5", "6", "8", "9"]) {
+      const text = maskLine(`standby 1 authentication md5 key-string ${digit} SECh`).text;
+      expect(text, digit).toContain("key-string");
+      expect(text, digit).not.toContain("SECh");
+    }
+    const kept = maskLine("standby 1 authentication md5 key-string 0 SECh").text;
+    expect(kept).toContain("key-string 0");
+    expect(kept).not.toContain("SECh");
+    expect(maskLine("standby 1 authentication md5 key-string 7 SECh").text).toMatch(/\b7\b/);
+    const junk = maskLine("vrrp 1 authentication text key-string SECv").text;
+    expect(junk).not.toContain("SECv");
+    expect(junk).not.toContain("key-string");
+    const vrrp = maskLine("vrrp 1 authentication md5 key-string 5 SECh").text;
+    expect(vrrp).not.toContain("SECh");
+    expect(maskLine("vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp").text).toMatch(/\b7\b/);
+    expect(maskLine("vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp").text).not.toContain("SEC_vrrp");
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
+  });
+
+  it("does not reveal a secret these families already hide", () => {
+    const hiddenSecrets: Array<[string, string]> = [
+      ["set system ntp authentication-key 1 value SECn", "SECn"],
+      ["set system ntp authentication-key 1 value SECn type md5", "SECn"],
+      ["authentication-key 1 value SECn type md5;", "SECn"],
+      ["set system ntp authentication-key 1 type md5 value SECn", "SECn"],
+      ["ntp authentication-key 1 md5 value 7", "7"],
+      ["ntp authentication-key 5 md5 zqNtp 7", "zqNtp"],
+      ["ntp authentication-key 2 md5 7 HASHVALUE", "HASHVALUE"],
+      ["standby 1 authentication md5 key-string 5 SECh", "SECh"],
+      ["standby 1 authentication md5 key-string 0 zqHsrpMd5", "zqHsrpMd5"],
+      ["standby 1 authentication text zqHsrpText", "zqHsrpText"],
+      ["standby 1 authentication text 7 KEY", "KEY"],
+      ["vrrp 1 authentication text key-string SECv", "SECv"],
+      ["vrrp 11 authentication ietf-md5 key-string 7 SEC_vrrp", "SEC_vrrp"],
+      ["security wpa psk KEY", "KEY"],
+      ["auth sha 7 KEY", "KEY"],
+    ];
+    for (const [line, secret] of hiddenSecrets) {
+      expect(maskLine(line).text, line).not.toContain(secret);
+    }
+    expect(maskLine("ntp authentication-key 5 md5 zqNtp 7").text).toMatch(/\b7\b/);
+    expect(maskLine("standby 1 authentication md5 key-string 0 zqHsrpMd5").text).toContain("key-string");
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toBe("standby 1 authentication md5 key-chain KC");
+  });
+
   it("keeps masking the word after a secret word in a description", () => {
     const prose = maskLine("description this is the secret for the door").text;
     expect(prose).toContain("description this is the secret");

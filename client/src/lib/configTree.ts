@@ -423,22 +423,12 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   const privacy = maskPrivPasswords(text);
   if (privacy.masked) mark();
   text = privacy.text;
-  text = text.replace(/\b(authentication\s+text(?:\s+(?:0|7))?\s+)(\S+)/gi, (_all, prefix: string) => {
-    mark();
-    return `${prefix}${MASK}`;
-  });
-  text = text.replace(
-    /\b(standby(?:\s+\d+)?\s+authentication(?:\s+md5)?(?:\s+(?:key-string|text))?(?:\s+(?:0|7))?\s+)(\S+)/gi,
-    (all, prefix: string, secret: string) => {
-      if (/^key-chain$/i.test(secret)) return all;
-      mark();
-      return `${prefix}${MASK}`;
-    },
-  );
   const wpa = maskWpaPsk(text);
   if (wpa.masked) mark();
   text = wpa.text;
   text = maskIntroducedSecrets(text, mark);
+  text = maskAuthenticationText(text, mark);
+  text = maskStandbySecret(text, mark);
   text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
     mark();
     return `${prefix}${MASK}`;
@@ -687,6 +677,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedId = false;
     let skippedAlgo = false;
     let skippedValue = false;
+    let secretIsNext = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
     for (let guard = 0; guard < 8; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
@@ -700,6 +691,11 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       const bare = /^\S+/.exec(line.slice(at));
       if (!bare) break;
       const value = bare[0];
+      if (secretIsNext) {
+        const secretLength = secretTokenLength(value, line.slice(0, at));
+        secret = { from: at, to: at + secretLength, quoted: false };
+        break;
+      }
       if (!skippedId && !skippedAlgo && /^key$/i.test(word) && /^(?:chain|config-key)$/i.test(value)) {
         skippedChain = true;
         break;
@@ -763,15 +759,11 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
           continue;
         }
       }
-      if (/^authentication-key$/i.test(word) && skippedAlgo && !skippedValue && /^value$/i.test(value)) {
-        const nextValue = /^\s+(\S+)/.exec(line.slice(at + value.length));
-        const afterValue = nextValue ? line.slice(at + value.length + nextValue[0].length) : "";
-        const bareType = !!nextValue?.[1] && ENCRYPTION_TYPE.test(nextValue[1]) && !/^\s+\S/.test(afterValue);
-        if (nextValue?.[1] && !bareType) {
-          skippedValue = true;
-          index = at + value.length;
-          continue;
-        }
+      if (/^authentication-key$/i.test(word) && !skippedValue && /^value$/i.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+        skippedValue = true;
+        secretIsNext = true;
+        index = at + value.length;
+        continue;
       }
       if (/^authentication-key$/i.test(word) && !skippedAlgo && NTP_ALGO.test(value)) {
         skippedAlgo = true;
@@ -806,6 +798,35 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
   }
   out += line.slice(cursor);
   return out;
+}
+
+const TYPE_DIGIT = "(?:0|4|5|6|7|8a?|9)";
+
+/** `authentication text` hides the value, including one after a type digit or a `key-string`. */
+function maskAuthenticationText(line: string, mark: () => void): string {
+  const re = new RegExp(`\\b(authentication\\s+text(?:\\s+${TYPE_DIGIT})?\\s+)(\\S+)`, "gi");
+  return line.replace(re, (_all, prefix: string) => {
+    mark();
+    return `${prefix}${MASK}`;
+  });
+}
+
+/**
+ * HSRP and VRRP. A type digit other than 0 or 7 is still a type digit: the
+ * key-string walker has already hidden the value after it, and this pass hides
+ * that digit too, which is what a plain `authentication` match used to hide.
+ * `key-chain` names stay visible.
+ */
+function maskStandbySecret(line: string, mark: () => void): string {
+  const re = new RegExp(
+    `\\b((?:standby|vrrp)(?:\\s+\\d+)?\\s+authentication(?:\\s+(?:ietf-md5|md5))?(?:\\s+(?:key-string|text))?(?:\\s+(?:0|7))?\\s+)(\\S+)`,
+    "gi",
+  );
+  return line.replace(re, (all, prefix: string, secret: string) => {
+    if (/^key-chain$/i.test(secret)) return all;
+    mark();
+    return `${prefix}${MASK}`;
+  });
 }
 
 function maskWpaPsk(line: string): { text: string; masked: boolean } {
