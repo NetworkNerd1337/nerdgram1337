@@ -775,26 +775,30 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
       at += token[0].length + keyGap[0].length;
       token = keyNext;
     }
+    let word: string = token[0];
     let skippedSize = false;
+    let dropped = false;
     for (let hop = 0; hop < 2; hop += 1) {
-      const isSize = !skippedSize && /^(?:128|192|256)(?:bit)?$/i.test(token[0]);
-      const isType = ENCRYPTION_TYPE.test(token[0]);
+      const isSize = !skippedSize && /^(?:128|192|256)(?:bit)?$/i.test(word);
+      const isType = ENCRYPTION_TYPE.test(word);
       if (!isSize && !isType) break;
-      const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
-      const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
-      if (!nextGap || !next) {
-        token = null;
+      const nextGap = /^\s+/.exec(line.slice(at + word.length));
+      const nextMatch: RegExpExecArray | null = nextGap
+        ? /^\S+/.exec(line.slice(at + word.length + nextGap[0].length))
+        : null;
+      if (!nextGap || !nextMatch) {
+        dropped = true;
         break;
       }
       if (isSize) skippedSize = true;
-      at = at + token[0].length + nextGap[0].length;
-      token = next;
+      at = at + word.length + nextGap[0].length;
+      word = nextMatch[0];
     }
-    if (!token || OSPF_ALGO.test(token[0])) continue;
+    if (dropped || OSPF_ALGO.test(word)) continue;
     masked = true;
     out += line.slice(cursor, at);
     out += MASK;
-    cursor = at + token[0].length;
+    cursor = at + word.length;
     algo.lastIndex = cursor;
   }
   out += line.slice(cursor);
