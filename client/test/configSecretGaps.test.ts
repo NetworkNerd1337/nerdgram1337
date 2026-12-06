@@ -19,6 +19,20 @@ describe("config explorer secret gaps", () => {
     const kept = maskLine("snmp-server user NAME GROUP v3 auth sha zqAuth1 priv aes 128 zqPriv1").text;
     expect(kept).toContain("aes 128");
     expect(kept).toContain("GROUP");
+    hidden("snmp-server user u g v3 auth sha zqAuth3 priv 3des zqPriv3", "zqAuth3", "zqPriv3");
+    hidden("snmp-server user u g v3 auth sha zqAuth4 priv des56 zqPriv4", "zqAuth4", "zqPriv4");
+    hidden("snmp-server user u g v3 auth sha zqAuth5 priv aes 192 zqPriv5", "zqAuth5", "zqPriv5");
+    hidden("snmp-server user u g v3 auth sha zqAuth6 priv aes 256 zqPriv6", "zqAuth6", "zqPriv6");
+    hidden("snmp-server user u g v3 auth sha zqAuth7 priv AES 128 zqPriv7", "zqAuth7", "zqPriv7");
+    hidden("snmp-server user u g v3 auth sha\tzqAuthTab priv\t3des\tzqPrivTab", "zqAuthTab", "zqPrivTab");
+    const group = maskLine("snmp-server group G v3 priv read VIEW").text;
+    expect(group).toContain("read");
+    expect(group).toContain("VIEW");
+    for (const keyword of ["write", "notify", "access", "context"]) {
+      const text = maskLine(`snmp-server group G v3 priv ${keyword} NAME`).text;
+      expect(text, keyword).toContain(keyword);
+      expect(text, keyword).toContain("NAME");
+    }
   });
 
   it("hides the SNMP host community in every order", () => {
@@ -42,6 +56,18 @@ describe("config explorer secret gaps", () => {
   it("hides NTP, RADIUS, WLAN, and HSRP secrets", () => {
     hidden("ntp authentication-key 5 md5 zqNtp 7", "zqNtp");
     expect(maskLine("ntp authentication-key 5 md5 zqNtp 7").text).toMatch(/\b7\b/);
+    for (const algo of ["hmac-sha1", "hmac-sha2-256", "cmac-aes-128", "sha1", "sha2"]) {
+      hidden(`ntp authentication-key 8 ${algo} zqNtpAlgo 7`, "zqNtpAlgo");
+      const shown = maskLine(`ntp authentication-key 8 ${algo} zqNtpAlgo 7`).text;
+      expect(shown, algo).toContain(algo);
+      expect(shown, algo).toMatch(/\b7\b/);
+      hidden(`ntp authentication-key 9\t${algo.toUpperCase()}\tzqNtpCase`, "zqNtpCase");
+    }
+    hidden("set system ntp authentication-key 4 type md5 value zqNtpSet", "zqNtpSet");
+    hidden("set system ntp authentication-key 4 type sha1 value zqNtpSet2", "zqNtpSet2");
+    const ntpBrace = parseConfig("system { ntp { authentication-key 4 type md5 value zqNtpBrace; } }\n", "junos");
+    expect(ntpBrace.ok).toBe(true);
+    if (ntpBrace.ok) expect(ntpBrace.document.root.lines.join("\n")).not.toContain("zqNtpBrace");
     hidden("key 7 zqRad7", "zqRad7");
     hidden("key 0 zqRad0", "zqRad0");
     hidden("key zqRadPlain", "zqRadPlain");
@@ -67,12 +93,36 @@ describe("config explorer secret gaps", () => {
     const typed = maskLine("ospfv3 authentication ipsec spi 301 sha1 0 zqOspfType").text;
     expect(typed).toMatch(/\b0\b/);
     expect(typed).not.toContain("zqOspfType");
+    const both = maskLine("ospfv3 encryption ipsec spi 20 esp aes-cbc 128 zqK1 sha1 zqK2").text;
+    expect(both).toContain("spi 20");
+    expect(both).toContain("aes-cbc 128");
+    expect(both).not.toContain("zqK1");
+    expect(both).not.toContain("zqK2");
+    const area = maskLine("area 0 encryption ipsec spi 21 esp aes-cbc 256 zqArea1 sha1 zqArea2").text;
+    expect(area).toContain("spi 21");
+    expect(area).not.toContain("zqArea1");
+    expect(area).not.toContain("zqArea2");
+    const mixed = maskLine("interface Ethernet1\tospfv3 encryption ipsec spi 22 esp aes-cbc 192 zqMix1 SHA1 zqMix2").text;
+    expect(mixed).toContain("spi 22");
+    expect(mixed).not.toContain("zqMix1");
+    expect(mixed).not.toContain("zqMix2");
+    const chain = maskLine("standby 1 authentication md5 key-chain KC").text;
+    expect(chain).toContain("key-chain");
+    expect(chain).toContain("KC");
   });
 
   it("hides a Junos firewall-user password in set and braces", () => {
     hidden("set access profile P client C firewall-user password zqFw", "zqFw");
     hidden("set access profile P client C firewall-user password zqFwCase", "zqFwCase");
     hidden("firewall-user password zqFwBrace", "zqFwBrace");
+    hidden("set system login user u authentication plain-text-password-value zqPlain", "zqPlain");
+    hidden("plain-text-password-value zqPlainBrace", "zqPlainBrace");
+    const plainBrace = parseConfig("system { login { user u { authentication { plain-text-password-value zqPlainBlock; } } } }\n", "junos");
+    expect(plainBrace.ok).toBe(true);
+    if (plainBrace.ok) expect(plainBrace.document.root.lines.join("\n")).not.toContain("zqPlainBlock");
+    const described = maskLine('set interfaces ge-0/0/0 description "uplink password zqDescQ";').text;
+    expect(described).not.toContain("zqDescQ");
+    expect(described).toContain('";');
     const set = parseConfig("set access profile P client C firewall-user password zqFwSet\n", "junos-set");
     expect(set.ok).toBe(true);
     if (!set.ok) return;

@@ -400,7 +400,7 @@ function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean }
   return { text: line.replace(community[1], MASK), masked: true };
 }
 
-const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password|secret|key)\b/gi;
 const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des|keyed-sha1)$/i;
 const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 const PUBLIC_KEY = /^(?:ssh-rsa|ssh-dss|ssh-ed25519|ecdsa-sha2-\S+|ssh-ecdsa)$/i;
@@ -428,21 +428,17 @@ export function maskLine(line: string): { text: string; masked: boolean } {
     masked = true;
     return `${prefix}${MASK}`;
   });
-  text = text.replace(
-    /\b(priv(?:\s+(?:aes-256|aes256|aes-192|aes192|aes-128|aes128|aes|des)(?:\s+\d+(?:bit)?)?)?\s+)(\S+)/gi,
-    (all, prefix: string, secret: string) => {
-      if (/^localized/i.test(secret)) return all;
-      masked = true;
-      return `${prefix}${MASK}`;
-    },
-  );
+  const privacy = maskPrivPasswords(text);
+  if (privacy.masked) masked = true;
+  text = privacy.text;
   text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
     masked = true;
     return `${prefix}${MASK}`;
   });
   text = text.replace(
     /\b(standby(?:\s+\d+)?\s+authentication(?:\s+md5)?(?:\s+(?:key-string|text))?(?:\s+(?:0|7))?\s+)(\S+)/gi,
-    (_all, prefix: string) => {
+    (all, prefix: string, secret: string) => {
+      if (/^key-chain$/i.test(secret)) return all;
       masked = true;
       return `${prefix}${MASK}`;
     },
@@ -513,6 +509,66 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
     return { text: `${line.slice(0, at)}${MASK}${line.slice(at + value.length)}`, masked: true };
   }
   return { text: line, masked: false };
+}
+
+/** A closing Junos quote, and a following semicolon, stay outside the mask. */
+function secretTokenLength(token: string, before: string): number {
+  const doubleOpen = (before.match(/"/g) ?? []).length % 2 === 1;
+  const singleOpen = (before.match(/'/g) ?? []).length % 2 === 1;
+  if (doubleOpen) {
+    const peeled = /^(.*)"(;?)$/.exec(token);
+    if (peeled?.[1]) return peeled[1].length;
+  }
+  if (singleOpen) {
+    const peeled = /^(.*)'(;?)$/.exec(token);
+    if (peeled?.[1]) return peeled[1].length;
+  }
+  return token.length;
+}
+
+const PRIV_CIPHER = /^(?:3des(?:-ede)?|des56|des-56|des|aes(?:-?(?:128|192|256))?(?:bit)?(?:-(?:cbc|gcm))?|aes128|aes192|aes256)$/i;
+const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
+
+/** The privacy password follows the cipher and an optional key length. Group keywords are not passwords. */
+function maskPrivPasswords(line: string): { text: string; masked: boolean } {
+  const re = /\bpriv\b/gi;
+  let masked = false;
+  let cursor = 0;
+  let out = "";
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    const gap = /^\s+/.exec(line.slice(match.index + match[0].length));
+    if (!gap) continue;
+    let at = match.index + match[0].length + gap[0].length;
+    const first = /^\S+/.exec(line.slice(at));
+    if (!first || /^localized/i.test(first[0]) || PRIV_KEYWORD.test(first[0])) continue;
+    let token = first[0];
+    if (PRIV_CIPHER.test(token)) {
+      const afterCipher = at + token.length;
+      const sizeGap = /^\s+/.exec(line.slice(afterCipher));
+      const size = sizeGap ? /^(?:128|192|256)(?:bit)?\b/i.exec(line.slice(afterCipher + sizeGap[0].length)) : null;
+      let passFrom = afterCipher;
+      if (sizeGap && size) {
+        const afterSize = afterCipher + sizeGap[0].length + size[0].length;
+        if (!/^\s+\S/.test(line.slice(afterSize))) continue;
+        passFrom = afterSize;
+      }
+      const passGap = /^\s+/.exec(line.slice(passFrom));
+      const pass = passGap ? /^\S+/.exec(line.slice(passFrom + passGap[0].length)) : null;
+      if (!passGap || !pass || /^localized/i.test(pass[0]) || PRIV_KEYWORD.test(pass[0])) continue;
+      at = passFrom + passGap[0].length;
+      token = pass[0];
+    }
+    const length = secretTokenLength(token, line.slice(0, at));
+    masked = true;
+    out += line.slice(cursor, at);
+    out += MASK;
+    cursor = at + length;
+    re.lastIndex = cursor;
+  }
+  if (!masked) return { text: line, masked: false };
+  out += line.slice(cursor);
+  return { text: out, masked: true };
 }
 
 /** Any of these after `description` means the rest of the line is not free text. */
@@ -630,6 +686,19 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
+      if (/^authentication-key$/i.test(word) && /^(?:type|value)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (
+        /^authentication-key$/i.test(word) &&
+        /^(?:hmac|cmac|sha|md5|aes|des)/i.test(value) &&
+        /^\s+\S/.test(line.slice(at + value.length))
+      ) {
+        skippedAlgo = true;
+        index = at + value.length;
+        continue;
+      }
       if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
         skippedId = true;
         index = at + value.length;
@@ -644,7 +713,8 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      secret = { from: at, to: at + value.length, quoted: false };
+      const secretLength = secretTokenLength(value, line.slice(0, at));
+      secret = { from: at, to: at + secretLength, quoted: false };
       break;
     }
     if (skippedChain || !secret) continue;
@@ -683,7 +753,7 @@ function maskDaemonArgs(line: string): { text: string; masked: boolean } {
   return { text, masked };
 }
 
-const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha1|sha|md5|3des|des)\b/gi;
+const OSPFV3_ALGO = /\b(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha2|sha1|sha|md5|3des|des)\b/gi;
 
 /** `ospfv3 authentication|encryption ipsec` hides the key after each algorithm, not the type digit. */
 function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
@@ -707,7 +777,7 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
       at += token[0].length + keyGap[0].length;
       token = keyNext;
     }
-    if (ENCRYPTION_TYPE.test(token[0])) {
+    if (ENCRYPTION_TYPE.test(token[0]) || /^(?:128|192|256)(?:bit)?$/i.test(token[0])) {
       const nextGap = /^\s+/.exec(line.slice(at + token[0].length));
       const next = nextGap ? /^\S+/.exec(line.slice(at + token[0].length + nextGap[0].length)) : null;
       if (!nextGap || !next) continue;
