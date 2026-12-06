@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.7 "Chronometer" - 2026-12-06
+
 - **Changed:** The README names Config explorer, Who's editing, the topology view, Share a diagram, Suggest groups, Dashboard refresh, and New release notice. Syntax reference sits under Workspace. Config explorer is in the features contents, and Save conflict is listed under Editing. The long Config explorer, cable export, Diagram health page, diagram health cards, Diagram info, dashboard header, Docker install, and security sections are split into shorter paragraphs. The facts are the same (#511).
 - **Fixed:** Config explorer hides a password that sits in the secret slot even when that password is a keyword, a cipher name, a key length, or a type word. `auth sha 7`, `standby authentication text 7`, and `security wpa psk` hide the value after the type digit. A Junos NTP `value` introduces the key in either order with `type`. On IOS, NX-OS, and EOS the word `value` after the algorithm is the key. A type digit or `key-string` before an HSRP or VRRP key still hides that key, and so does a `key-string` in the secret slot or a Junos `authentication-key type`. A description that reads like a sentence still hides the next word after `secret`, `password`, or `key`, so a real password in that spot stays hidden (#510).
 
