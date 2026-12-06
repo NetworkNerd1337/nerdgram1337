@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.6.9 "Quadrant" - 2026-12-06
+
 - **Fixed:** The Docker image includes the bundled OUI snapshot. If that file cannot be read, the MAC view still opens with unknown vendors and says the snapshot is missing (#485).
 - **Added:** A MAC-table diagram can open the 2-D and 3-D views as a port inventory. Vendor names come from a bundled IEEE OUI snapshot dated in the view, and an optional IEEE refresh writes a local cache, rebuilds that view, and does not run on its own (#485).
 - **Fixed:** A collapsed routing prefix node says "1 prefix" when there is only one (#492).
