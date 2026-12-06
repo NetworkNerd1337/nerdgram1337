@@ -17,9 +17,10 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Editing](#editing)
   - [Header and rename](#header-and-rename)
   - [Editor lock](#editor-lock)
-- [Who's editing](#whos-editing)
-- [Topology view](#topology-view)
   - [Save conflict](#save-conflict)
+- [Who's editing](#whos-editing)
+- [Config explorer](#config-explorer)
+- [Topology view](#topology-view)
 - [Layered views](#layered-views)
   - [Turning layers on](#turning-layers-on)
   - [Layer picker](#layer-picker)
@@ -596,7 +597,13 @@ flowchart LR
 
 ### Diagram info
 
-**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged. The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined. An empty field, once focused, lists the most-used tags. Tags already on this diagram are left out. Up and Down move through the list. Enter or Tab uses the highlighted tag. Escape closes the list. Enter or a comma with nothing highlighted adds the text you typed. When that text is not an existing spelling, the last row is **Create** followed by the text. If you type a different case of a tag that already exists, that existing spelling is the first suggestion, so `Firewall` offers `firewall` before a new variant. `GET /api/tags` returns each stored spelling and how many diagrams use it. Trash is not included. The same spelling on one diagram counts once, and `firewall` and `Firewall` stay two tags. The dashboard tag row uses the same suggestions to filter. The chips stay. The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar. The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
+**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged.
+
+The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined. An empty field, once focused, lists the most-used tags. Tags already on this diagram are left out. Up and Down move through the list. Enter or Tab uses the highlighted tag. Escape closes the list. Enter or a comma with nothing highlighted adds the text you typed. When that text is not an existing spelling, the last row is **Create** followed by the text. If you type a different case of a tag that already exists, that existing spelling is the first suggestion, so `Firewall` offers `firewall` before a new variant.
+
+`GET /api/tags` returns each stored spelling and how many diagrams use it. Trash is not included. The same spelling on one diagram counts once, and `firewall` and `Firewall` stay two tags. The dashboard tag row uses the same suggestions to filter. The chips stay.
+
+The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar. The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
 
 ### Font family
 
@@ -608,7 +615,11 @@ The built-in Mermaid themes are `default`, `neutral`, `dark`, `forest`, `base`, 
 
 ### Dashboard create row
 
-On the dashboard the create row is **New diagram**, **New folder**, **Templates**, **From data**, **Paste Mermaid**, **Import**, then a divider and **Replace across…**. **Paste Mermaid** uses the same style as the other create buttons. The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**. The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Docs**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar. If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About. The command palette still lists **Paste Mermaid**. The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
+On the dashboard the create row is **New diagram**, **New folder**, **Templates**, **From data**, **Paste Mermaid**, **Import**, then a divider and **Replace across…**. **Paste Mermaid** uses the same style as the other create buttons. The command palette still lists **Paste Mermaid**. The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
+
+The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**. The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Docs**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
+
+If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
 
 ### Choosing a file name
 
@@ -696,7 +707,24 @@ History, Compare, trash, Diagram health's last checked line, GitHub sync's last 
 
 ### Diagram health page
 
-**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer. The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window. Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**. Filters narrow the list by severity, by folder, and by name. Findings are grouped by diagram. A line link opens the editor on that line. Groups collapse, and **Expand all** and **Collapse all** use the same control as the folder tree. **Repair links** is there when a diagram link is broken. Files that could not be read are listed in plain words. Muted diagrams are named without repeating the warning text. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**. **Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer.
+
+The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
+
+Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**.
+
+A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). Filters narrow the list by severity, by folder, and by name.
+
+Findings are grouped by diagram.
+
+- A line link opens the editor on that line.
+- Groups collapse. **Expand all** and **Collapse all** use the same control as the folder tree.
+- A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**.
+- **Repair links** is there when a diagram link is broken.
+- Files that could not be read are listed in plain words.
+- Muted diagrams are named without repeating the warning text.
+
+**Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
 
 ### Check cache
 
@@ -754,7 +782,15 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 ### Cards and badges
 
-**Diagram health** is that list for the whole library. It is not a box on the dashboard. A thumbnail whose file could not be read still shows **Can't read file**, with the reason and **Retry**. A thumbnail whose diagram cannot be drawn shows a **Parse error** badge, and the card border is the same red as that badge. A diagram that still draws, but has error-level check problems, shows a red error count and the same red border. Warnings that are not muted show a yellow pill, such as **3 warnings**, and a yellow border. The yellow is the warning color already used for checks, and the pill text is dark in the light theme and the dark theme. Muted warnings add no pill and no yellow border. An error hides the warning pill. The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment. A header that cannot be parsed shows **Settings error** on the grid and in the list, with that same red border. Hovering the pill says the settings block at the top of the file (front matter) has an error, and it includes the line when the file has one. It does not say **Parse error**. **Parse error** stays the badge when Mermaid cannot draw the diagram, on the card and in the list. A syntax error is not shown as a count such as **1 error**. When the header is the only problem and the diagram body can still be drawn, the thumbnail draws the body and leaves the broken header out, so the card is not left on Preview unavailable. One unreadable diagram does not stop the server, the dashboard, search, sync, or link checks. The log names that file in one line, and those walks skip it. The diagram list, the tag list, and **Repair links** name it as unreadable and still return the rest. Opening the file itself, or asking for its thumbnail, still reports the error.
+**Diagram health** is that list for the whole library. It is not a box on the dashboard.
+
+A thumbnail whose file could not be read still shows **Can't read file**, with the reason and **Retry**. A thumbnail whose diagram cannot be drawn shows a **Parse error** badge, and the card border is the same red as that badge. A diagram that still draws, but has error-level check problems, shows a red error count and the same red border. Warnings that are not muted show a yellow pill, such as **3 warnings**, and a yellow border. The yellow is the warning color already used for checks, and the pill text is dark in the light theme and the dark theme. Muted warnings add no pill and no yellow border. An error hides the warning pill.
+
+The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment.
+
+A header that cannot be parsed shows **Settings error** on the grid and in the list, with that same red border. Hovering the pill says the settings block at the top of the file (front matter) has an error, and it includes the line when the file has one. It does not say **Parse error**. **Parse error** stays the badge when Mermaid cannot draw the diagram, on the card and in the list. A syntax error is not shown as a count such as **1 error**. When the header is the only problem and the diagram body can still be drawn, the thumbnail draws the body and leaves the broken header out, so the card is not left on Preview unavailable.
+
+One unreadable diagram does not stop the server, the dashboard, search, sync, or link checks. The log names that file in one line, and those walks skip it. The diagram list, the tag list, and **Repair links** name it as unreadable and still return the rest. Opening the file itself, or asking for its thumbnail, still reports the error.
 
 ![Diagram health lists findings for the library, with a summary strip and filters.](images/diagram-health.png)
 
@@ -764,9 +800,47 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 
 ## Config explorer
 
-**Config explorer** is under **Tools** in the sidebar, after Cable map, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form. **Platform** starts on Auto-detect and can be set to Cisco IOS, Cisco NX-OS, Arista EOS, Junos, or Junos set. Auto-detect treats an EOS `! device: NAME (MODEL, EOS-x.y)` header, before the first command, as EOS on its own. The same is true of `management api http-commands`, `daemon TerminAttr`, `service routing protocols model`, `transceiver qsfp default-mode`, `vrf instance`, `peer group`, `ip routing vrf`, and `interface EthernetN` with `switchport`. A banner, a description, or a comment after the configuration that only mentions EOS stays IOS or NX-OS. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`. NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
+**Config explorer** is under **Tools** in the sidebar, after Cable map, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form.
 
-Passwords, secrets, keys, and SNMP communities are masked before they are drawn. The panel says **Secret hidden**. Masking looks for those command words and then hides the value. A type digit such as `5` or `7` stays visible, as in `secret 5 ••••`. `encryption vlan ... key 1 transmit-key size 128bit` hides the PSK and keeps the key id, `transmit-key`, and the size. A description, including `interface ... description` on the same line, a name, a remark, a banner, a comment, an SSH public key, `crypto key generate`, a `key chain` name, and a bare `key` id are left as written. A name that only contains the word description is still masked when a secret follows it. The same pass hides both passwords on an SNMP user line for every privacy cipher, the community on `snmp-server host` whether it uses traps, informs, version, or a plain community, an NTP authentication key after md5, sha, sha1, sha2, sha256, sha384, sha512, hmac-sha1, hmac-sha2-256, hmac-sha2-384, hmac-sha2-512, cmac-aes-128, or cmac-aes-256, a RADIUS or TACACS `key`, `security wpa psk set-key`, `standby authentication`, both keys on an OSPFv3 IPsec line, a Junos `firewall-user password`, and `plain-text-password-value`. `key-hash ssh-rsa` and an SSH public key stay visible. A Junos brace block on one line, such as `system { host-name x; }`, is the same tree as the multi-line form. **Export SVG**, **Export HTML**, and a copy of the shown lines use that same masked text. Nothing in the paste is saved, uploaded, or written into a diagram. It stays in this browser. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
+**Platform** starts on Auto-detect and can be set to Cisco IOS, Cisco NX-OS, Arista EOS, Junos, or Junos set. Auto-detect treats an EOS `! device: NAME (MODEL, EOS-x.y)` header, before the first command, as EOS on its own. The same is true of these commands:
+
+- `management api http-commands`
+- `daemon TerminAttr`
+- `service routing protocols model`
+- `transceiver qsfp default-mode`
+- `vrf instance`
+- `peer group`
+- `ip routing vrf`
+- `interface EthernetN` with `switchport`
+
+A banner, a description, or a comment after the configuration that only mentions EOS stays IOS or NX-OS. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`.
+
+NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
+
+Passwords, secrets, keys, and SNMP communities are masked before they are drawn. The panel says **Secret hidden**. Masking looks for those command words and then hides the value. A type digit such as `5` or `7` stays visible, as in `secret 5 ••••`. `encryption vlan ... key 1 transmit-key size 128bit` hides the PSK and keeps the key id, `transmit-key`, and the size.
+
+These stay as written:
+
+- A description, including `interface ... description` on the same line
+- A name, a remark, a banner, and a comment
+- An SSH public key, `key-hash ssh-rsa`, `crypto key generate`, a `key chain` name, and a bare `key` id
+
+A name that only contains the word description is still masked when a secret follows it. The same pass also hides:
+
+- Both passwords on an SNMP user line, for every privacy cipher
+- The community on `snmp-server host`, whether it uses traps, informs, version, or a plain community
+- An NTP authentication key after md5, sha, sha1, sha2, sha256, sha384, sha512, hmac-sha1, hmac-sha2-256, hmac-sha2-384, hmac-sha2-512, cmac-aes-128, or cmac-aes-256
+- A RADIUS or TACACS `key`
+- `security wpa psk set-key`
+- `standby authentication`
+- Both keys on an OSPFv3 IPsec line
+- A Junos `firewall-user password`, and `plain-text-password-value`
+
+A Junos brace block on one line, such as `system { host-name x; }`, is the same tree as the multi-line form.
+
+**Export SVG**, **Export HTML**, and a copy of the shown lines use that same masked text. Nothing in the paste is saved, uploaded, or written into a diagram. It stays in this browser. A file that is not one of those configurations shows a message and does not draw a map.
+
+**Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
 
 ![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
 
@@ -791,7 +865,13 @@ The schedule columns are the cable ID, source and destination building, floor, r
 
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
 
-Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV. SVG and PNG follow the view you are on. The grid exports a table. Trace exports the cable or port in the trace field, and those buttons stay off until that field has text. Saved SVG uses the colours you see, written as colour values, so the file still has colour outside the app. Rack SVG uses the same status colours as the rack view. The PDF is a white landscape page. It includes every column that has a value, including building, floor, rack, RU, connector, jacket, pathway, test result, test date, trunk, and strand, and continues on another page when those columns do not fit. It repeats the column headings on each page. An empty field stays an empty cell in its column. It uses a Latin font. A character outside that set is shown as `?`, and the page says to use **Print**, then print to PDF, when the schedule has other scripts. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A picture that would become too narrow is saved as more than one PNG, and the page says how many. A map with more than 48 runs draws the connection view as a list. A saved map is compact JSON, up to 8 MB. The editor says when a map is close to that limit. Other requests stay at 5 MB. Samples live in `docs/samples/cables/`.
+Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV.
+
+SVG and PNG follow the view you are on. The grid exports a table. Trace exports the cable or port in the trace field, and those buttons stay off until that field has text. Saved SVG uses the colours you see, written as colour values, so the file still has colour outside the app. Rack SVG uses the same status colours as the rack view. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A picture that would become too narrow is saved as more than one PNG, and the page says how many. A map with more than 48 runs draws the connection view as a list.
+
+The PDF is a white landscape page. It includes every column that has a value, including building, floor, rack, RU, connector, jacket, pathway, test result, test date, trunk, and strand, and continues on another page when those columns do not fit. It repeats the column headings on each page. An empty field stays an empty cell in its column. It uses a Latin font. A character outside that set is shown as `?`, and the page says to use **Print**, then print to PDF, when the schedule has other scripts.
+
+A saved map is compact JSON, up to 8 MB. The editor says when a map is close to that limit. Other requests stay at 5 MB. Samples live in `docs/samples/cables/`.
 
 **Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. If the file changed while you were editing, you can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash.
 

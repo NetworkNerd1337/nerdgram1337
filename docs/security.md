@@ -38,7 +38,32 @@ The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1
 
 Opening the UI on an address this process discovered, or on a saved Host, also allows that origin (`http://<address>:<port>`) for browser edits. A name added only in `NERDGRAM_ALLOWED_HOSTS` does not. In Docker that is the usual LAN case: the container cannot see the host's addresses, so `http://<lan-ip>:<port>` needs `NERDGRAM_CORS_ORIGINS` even though the origin host equals the published host. A different origin, including a DNS name, needs it on a Node install too. The steps are [Publish on a LAN](install.md#publish-on-a-lan). A browser page that fails the Host check gets an HTML 403. `/api` and MCP stay JSON. `curl` does not send `Origin`, so a token call only has to pass the Host check.
 
-**Checks on changes.** `POST`, `PUT`, `PATCH`, and `DELETE` on `/api` and `/api/v1` require `Content-Type: application/json`. That includes `DELETE` and the POST routes that take no fields: `/api/trash/empty`, `/api/reference/sync`, `/api/sync/now`, `/api/sync/pull`, `/api/sync/device/start`, `/api/updates/check`, `/api/updates/skip`, `/api/updates/later`, and `/api/updates/apply`. Anything else, including a missing header or a browser form, is **415** with `{"error":"Content-Type must be application/json"}`. The curl examples include a JSON body. `{}` is enough when the path or id is already in the URL or the query string: `DELETE /api/item`, `DELETE /api/trash/item`, `DELETE /api/tokens/:id`, `POST /api/tokens/:id/delete`, `POST /api/tokens/clear-revoked`, and `DELETE /api/v1/diagrams`. `DELETE /api/item` and `DELETE /api/trash/item` answer **204**. `DELETE /api/tokens/:id` answers **200** and revokes the token. `POST /api/tokens/:id/delete` answers **200** when that token is already revoked, and **409** when it is still active. `POST /api/tokens/clear-revoked` answers **200** with the number removed. Neither delete route returns the token. Browsers also send `Origin` and `Sec-Fetch-Site`. The origin has to be the API itself (`http://127.0.0.1:8787`, `http://localhost:8787`, or `http://[::1]:8787`, on whatever `PORT` is). A saved Host, or the address this process is bound to, is also allowed when that address is another loopback address such as `127.0.0.2`. `http://127.0.0.3:8787` is not, unless that address is the saved or effective Host. In development, `http://localhost:5173`, `http://127.0.0.1:5173`, and `http://[::1]:5173` are allowed too. `NERDGRAM_CORS_ORIGINS` adds explicit origins. It is not a wildcard. A foreign origin is **403**. `Sec-Fetch-Site` of `cross-site` is rejected unless that `Origin` is on the list. `same-origin`, `same-site`, and `none` are accepted. A local `curl` that sends neither `Origin` nor `Sec-Fetch-Site` is accepted. It still has to send `Content-Type: application/json`.
+**Checks on changes.** `POST`, `PUT`, `PATCH`, and `DELETE` on `/api` and `/api/v1` require `Content-Type: application/json`. That includes `DELETE` and the POST routes that take no fields:
+
+- `/api/trash/empty`
+- `/api/reference/sync`
+- `/api/sync/now`
+- `/api/sync/pull`
+- `/api/sync/device/start`
+- `/api/updates/check`
+- `/api/updates/skip`
+- `/api/updates/later`
+- `/api/updates/apply`
+
+Anything else, including a missing header or a browser form, is **415** with `{"error":"Content-Type must be application/json"}`. The curl examples include a JSON body. `{}` is enough when the path or id is already in the URL or the query string.
+
+| Route | Result |
+| --- | --- |
+| `DELETE /api/item` and `DELETE /api/trash/item` | **204** |
+| `DELETE /api/tokens/:id` | **200**, and the token is revoked. The body does not include the token. |
+| `POST /api/tokens/:id/delete` | **200** when that token is already revoked, and **409** when it is still active. The body does not include the token. |
+| `POST /api/tokens/clear-revoked` | **200** with the number removed |
+| `DELETE /api/v1/diagrams` | JSON body `{}` is enough |
+
+Browsers also send `Origin` and `Sec-Fetch-Site`. The origin has to be the API itself (`http://127.0.0.1:8787`, `http://localhost:8787`, or `http://[::1]:8787`, on whatever `PORT` is). A saved Host, or the address this process is bound to, is also allowed when that address is another loopback address such as `127.0.0.2`. `http://127.0.0.3:8787` is not, unless that address is the saved or effective Host. In development, `http://localhost:5173`, `http://127.0.0.1:5173`, and `http://[::1]:5173` are allowed too.
+
+`NERDGRAM_CORS_ORIGINS` adds explicit origins. It is not a wildcard. A foreign origin is **403**. `Sec-Fetch-Site` of `cross-site` is rejected unless that `Origin` is on the list. `same-origin`, `same-site`, and `none` are accepted. A local `curl` that sends neither `Origin` nor `Sec-Fetch-Site` is accepted. It still has to send `Content-Type: application/json`.
+
 
 ```bash
 curl -fsS -X PUT "http://127.0.0.1:8787/api/file" \
@@ -62,7 +87,13 @@ The diagram curls above run against the browser routes. The token `DELETE` appli
 
 Production does not enable cross-origin browser access, because the UI and the API are the same port. Development CORS allows only the origins listed above.
 
-**MCP.** `/mcp` is streamable HTTP for an MCP client. It requires `Authorization: Bearer` and the automation token from Settings or from `nerdgram token create`. A missing, unknown, or revoked token is **401**. The call does not fall back to `/api`. The token does not stop someone who can reach the browser routes, and it does not let another machine create a token. Token routes, GitHub sign-in, and disconnect accept only a TCP connection from the machine that runs NerdGram. Creating the repository does not, because that call does not take or return a token. The check uses the socket address, not the Host header and not `X-Forwarded-For`. Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, including GET. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, the Host has to be loopback (`localhost`, `127.0.0.1`, or `::1`). A missing Origin is allowed. An Origin that is present has to be one `/api/v1` allows. A Host or Origin the API rejects is **403**. When `NERDGRAM_ALLOWED_HOSTS` and the bind let `/api/v1` accept a Host, `/mcp` accepts that Host too. `nerdgram mcp` is a stdio proxy to `/api/v1` and uses the same token. Point `NERDGRAM_URL` at another machine only when that machine already accepts your Host. MCP stores no new credential. The listen address and the Docker publish `127.0.0.1:8787:8787` are unchanged. How to create the token and connect a client, including Docker and a LAN device, is in [Use cases](mcp.md#use-cases).
+**MCP.** `/mcp` is streamable HTTP for an MCP client. It requires `Authorization: Bearer` and the automation token from Settings or from `nerdgram token create`. A missing, unknown, or revoked token is **401**. The call does not fall back to `/api`.
+
+The token does not stop someone who can reach the browser routes, and it does not let another machine create a token. Token routes, GitHub sign-in, and disconnect accept only a TCP connection from the machine that runs NerdGram. Creating the repository does not, because that call does not take or return a token. The check uses the socket address, not the Host header and not `X-Forwarded-For`.
+
+Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, including GET. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, the Host has to be loopback (`localhost`, `127.0.0.1`, or `::1`). A missing Origin is allowed. An Origin that is present has to be one `/api/v1` allows. A Host or Origin the API rejects is **403**. When `NERDGRAM_ALLOWED_HOSTS` and the bind let `/api/v1` accept a Host, `/mcp` accepts that Host too.
+
+`nerdgram mcp` is a stdio proxy to `/api/v1` and uses the same token. Point `NERDGRAM_URL` at another machine only when that machine already accepts your Host. MCP stores no new credential. The listen address and the Docker publish `127.0.0.1:8787:8787` are unchanged. How to create the token and connect a client, including Docker and a LAN device, is in [Use cases](mcp.md#use-cases).
 
 **Files.** Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. Editor locks only keep two windows from writing the same diagram.
 

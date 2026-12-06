@@ -100,7 +100,9 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab. A lock from another instance shows the open time with [Date and time format](docs/features.md#date-and-time-format). The server sends that time as an ISO timestamp.
 - **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
 - **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Workspace lists Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash. Tools lists Cable map, Config explorer, Diagram health, and Who's editing. Drag the edge of the sidebar to widen it. **Move to…** is on every diagram and folder, next to Rename and Delete.
-- **[Cable maps](docs/features.md#cable-maps).** A cable schedule in its own `.cablemap.json` file. From data, a grid, connection and trace views, and CSV export. It does not change `.mmd` files.
+- **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule. From data, a grid, and connection, trace, rack, and hierarchy views. CSV, SVG, PNG, and PDF export. An open map can be locked. It does not change `.mmd` files.
+- **[Config explorer](docs/features.md#config-explorer).** Paste a Cisco, Arista EOS, or Junos configuration. The map stays in this browser, and passwords are hidden before they are drawn, copied, or exported.
+- **[Who's editing](docs/features.md#whos-editing).** Lists every diagram and cable map open in this library, including other instances on a shared folder.
 - **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. Mermaid files are copied in. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.
 - **[Trash and history](docs/features.md#trash-and-history).** Delete moves a diagram or a folder into the trash. The confirm follows the theme. Compare stays on screen, and side-by-side and text mark what changed. Those times follow [Date and time format](docs/features.md#date-and-time-format).
 - **[Titles, themes, and notes](docs/features.md#titles-themes-and-notes).** A diagram can start with [Mermaid's YAML front matter](https://mermaid.js.org/config/configuration.html). Cards show the file name, and a different title on a second line.
@@ -116,10 +118,15 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Search](docs/features.md#search).** The sidebar search box matches file names and paths, titles, tags, descriptions, notes, and the visible text in a diagram: node and edge labels, subgraph titles, sequence messages, and similar labels.
 - **[Presentation](docs/features.md#presentation).** **Present** shows the diagram on its own, using the theme, look, and layout stored in the file.
 - **[Path tracing](docs/features.md#path-tracing).** Pick two nodes in the editor and highlight the path. Routing data is used when the diagram has it.
+- **[Share a diagram](docs/features.md#share-a-diagram).** **Share** and **HTML** download one file. It opens in a browser with no network and no editor.
+- **[Suggest groups](docs/features.md#suggest-groups).** On a flowchart, **Suggest groups** previews site, tier, zone, or name groups. Nothing is written until you accept.
+- **[Dashboard refresh](docs/features.md#dashboard-refresh).** Auto-refresh re-reads the diagram list while the dashboard is open. Off is the default. It does not check for a new release.
 - **[Template gallery](docs/features.md#template-gallery).** Templates are grouped by category. **Create as template** saves the open diagram under User created.
 - **[GitHub sync](docs/github-sync.md).** GitHub sync is optional.
 - **[In-app updates](docs/upgrading.md#in-app-updates).** The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette.
-- **[Syntax reference](docs/features.md#syntax-reference).** NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs. **Syntax reference** in **Your space** opens it in a new tab.
+- **[New release notice](docs/features.md#new-release-notice).** When this install is behind the latest release, the side pane shows **New release available!** and opens About.
+- **[Syntax reference](docs/features.md#syntax-reference).** NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs. **Syntax reference** under Workspace opens it in a new tab.
+- **[Topology view](docs/features.md#topology-view).** A CDP, LLDP, MAC, or Routing (L3) diagram can open a 2-D or 3-D view in its own tab. The Mermaid file is not changed.
 - **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams on this machine or from the LAN. The setups are [Use cases](docs/mcp.md#use-cases).
 
 ## Documentation
