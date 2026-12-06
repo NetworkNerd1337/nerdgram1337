@@ -83,6 +83,73 @@ interface Ethernet1/1
     expect(junos.text).not.toContain("JUNOSPASS");
   });
 
+  it("masks an encryption PSK and an MSDP peer password without hiding the other words", () => {
+    const vlan = maskLine("encryption vlan 10 key 1 size 128bit SEC_vlanpsk");
+    expect(vlan.text).toContain("size 128bit");
+    expect(vlan.text).toContain("key 1");
+    expect(vlan.text).not.toContain("SEC_vlanpsk");
+    const vlan7 = maskLine("encryption vlan 20 key 2 size 256bit 7 SEC_vlan7");
+    expect(vlan7.text).toContain("size 256bit");
+    expect(vlan7.text).toMatch(/\b7\b/);
+    expect(vlan7.text).not.toContain("SEC_vlan7");
+    const transmit = maskLine("encryption vlan 10 transmit-key 1 size 128bit SEC_txkey");
+    expect(transmit.text).toContain("transmit-key");
+    expect(transmit.text).toContain("size 128bit");
+    expect(transmit.text).not.toContain("SEC_txkey");
+    const msdp = maskLine("ip msdp password peer 192.0.2.5 0 SEC_msdp");
+    expect(msdp.text).toContain("peer 192.0.2.5");
+    expect(msdp.text).toMatch(/\b0\b/);
+    expect(msdp.text).not.toContain("SEC_msdp");
+    const msdp7 = maskLine("ip msdp password peer 192.0.2.6 7 SEC_msdp7");
+    expect(msdp7.text).toContain("peer 192.0.2.6");
+    expect(msdp7.text).toMatch(/\b7\b/);
+    expect(msdp7.text).not.toContain("SEC_msdp7");
+    const vrf = maskLine("ip msdp vrf MGMT password peer 192.0.2.8 0 SEC_msdpvrf");
+    expect(vrf.text).toContain("vrf MGMT");
+    expect(vrf.text).toContain("peer 192.0.2.8");
+    expect(vrf.text).not.toContain("SEC_msdpvrf");
+    const v6 = maskLine("ip msdp password peer 2001:db8::5 0 SEC_msdpv6");
+    expect(v6.text).toContain("peer 2001:db8::5");
+    expect(v6.text).not.toContain("SEC_msdpv6");
+    const nxos = maskLine("ip msdp password 192.0.2.9 3 SEC_nxosmsdp");
+    expect(nxos.text).toContain("192.0.2.9");
+    expect(nxos.text).toMatch(/\b3\b/);
+    expect(nxos.text).not.toContain("SEC_nxosmsdp");
+    const localKey = maskLine("pre-shared-key local SEC_localpsk");
+    expect(localKey.text).toContain("local");
+    expect(localKey.text).not.toContain("SEC_localpsk");
+    const remoteKey = maskLine("pre-shared-key remote 0 SEC_remotepsk");
+    expect(remoteKey.text).toContain("remote");
+    expect(remoteKey.text).toMatch(/\b0\b/);
+    expect(remoteKey.text).not.toContain("SEC_remotepsk");
+    const described = maskLine("neighbor 192.0.2.3 description my secret life");
+    expect(described.text).toBe("neighbor 192.0.2.3 description my secret life");
+    const addressed = maskLine("pre-shared-key address 192.0.2.9 key SEC_addrkey");
+    expect(addressed.text).toContain("address 192.0.2.9");
+    expect(addressed.text).toContain("key");
+    expect(addressed.text).not.toContain("SEC_addrkey");
+  });
+
+  it("does not treat a name that contains description as description text", () => {
+    const lines = [
+      "username description secret 0 SEC_DESCUSER",
+      "username user-description secret 0 SEC_HYPHUSER",
+      "neighbor description password 7 SEC_PGPW",
+      "neighbor description-lab password 7 SEC_PGLAB",
+      "tacacs-server host 192.0.2.7 vrf description key SEC_TACVRF",
+      "neighbor 10.0.0.1 route-map description in password SEC_RMPW",
+      'set protocols bgp group description-test neighbor 192.0.2.1 authentication-key "$9$SEC_BGPKEY"',
+      "username admin description Primary secret 0 SEC_AFTERDESC",
+    ];
+    for (const line of lines) {
+      const masked = maskLine(line).text;
+      expect(masked, line).not.toMatch(/SEC_/);
+      expect(masked, line).toContain("description");
+    }
+    expect(maskLine("neighbor description password 7 SEC_PGPW").text).toMatch(/\b7\b/);
+    expect(maskLine("username admin description Primary secret 0 SEC_AFTERDESC").text).toContain("Primary");
+  });
+
   it("keeps the ospfv3 key word and type digit and masks the value", () => {
     const line = maskLine("ospfv3 encryption ipsec spi 256 esp aes-128-cbc key 7 SECVALUE");
     expect(line.text).toContain("key");

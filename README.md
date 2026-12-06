@@ -8,7 +8,7 @@ NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https:
 
 The **client** is a React app: the dashboard, the paste page, and the split editor. The **server** is an Express API that reads and writes the files. In development they run side by side. A production build, including the Docker image, serves the built client and the API from one process.
 
-You start with sample diagrams: `Welcome.mmd`, `NetworkMap.mmd`, `Examples/Sequence.mmd`, and a linked pair, `WAN.mmd` and `Sites/Atlanta.mmd`. Anything you create is another file in that same folder.
+You start with sample diagrams: `Welcome.mmd`, `NetworkMap.mmd`, `Examples/Sequence.mmd`, and a linked pair, `WAN.mmd` and `Sites/Atlanta.mmd`. Anything you create is another file in that same folder. The sidebar is Workspace, then Tools, then Folders. Tools opens the Config explorer, which reads a pasted Cisco, Arista EOS, or Junos configuration in this browser and does not save it. Display fonts are bundled, so the app does not request them from the internet.
 
 ![Dashboard listing the sample diagrams](docs/images/dashboard.png)
 
@@ -140,7 +140,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Data and backups](docs/data-and-backups.md).** By default, diagrams live in `diagrams/` inside the project.
 - **[Upgrading](docs/upgrading.md).** Stop the app before you replace it.
 - **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.7 line is supported until the next minor or major release. Only the newest release is published. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term.
-- **[Roadmap](docs/roadmap.md).** 2.7.0 Octant is the current release. Later milestones run through 3.0.0 Horizon and are not planned yet. Future ideas at the end are not committed.
+- **[Roadmap](docs/roadmap.md).** 2.7.1 Octant is the current release. Later milestones run through 3.0.0 Horizon and are not planned yet. Future ideas at the end are not committed.
 - **[Troubleshooting](docs/troubleshooting.md).** If the API port is taken, the server exits and prints the listen error.
 - **[Developing](docs/developing.md).** The project folders, the npm scripts, and what CI runs.
 

@@ -421,6 +421,19 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   return { text: line, masked: false };
 }
 
+/** A description command's free text is not a secret. A name that contains "description" is. */
+function isDescriptionFreeText(line: string, index: number): boolean {
+  const trimmed = line.trimStart();
+  const lead = line.length - trimmed.length;
+  if (/^description\b/i.test(trimmed)) return index >= lead + "description".length;
+  const neighbor = /^neighbor\s+\S+\s+description\b/i.exec(trimmed);
+  return neighbor != null && index >= lead + neighbor[0].length;
+}
+
+function isAddressToken(value: string): boolean {
+  return /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:]+)$/i.test(value);
+}
+
 /** The account name is not a secret, even when that name is secret, key, or password. */
 function secretScanStart(line: string): number {
   const named = /^(?:no\s+)?username\s+\S+/i.exec(line);
@@ -440,6 +453,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let word = match[1] ?? "";
     const start = match.index;
     if (/^key$/i.test(word) && /(?:ssh-|pubkey-)$/i.test(line.slice(Math.max(0, start - 8), start))) continue;
+    if (isDescriptionFreeText(line, start)) continue;
     let index = start + word.length;
     const publicKey = /^\s+(\S+)/.exec(line.slice(index));
     if (/^key-string$/i.test(word) && publicKey?.[1] && PUBLIC_KEY.test(publicKey[1])) continue;
@@ -466,6 +480,37 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       if (/^password$/i.test(word) && /^encryption-key$/i.test(value)) {
         word = "encryption-key";
         index = at + value.length;
+        continue;
+      }
+      if (/^password$/i.test(word) && /^peer$/i.test(value)) {
+        index = at + value.length;
+        const peer = /^\s+\S+/.exec(line.slice(index));
+        if (peer) index += peer[0].length;
+        continue;
+      }
+      if (/^password$/i.test(word) && isAddressToken(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^pre-shared-key$/i.test(word) && /^(?:local|remote)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
+      if (/^pre-shared-key$/i.test(word) && /^address$/i.test(value)) {
+        index = at + value.length;
+        const family = /^\s+(ipv4|ipv6)\b/i.exec(line.slice(index));
+        if (family) index += family[0].length;
+        const addr = /^\s+\S+/.exec(line.slice(index));
+        if (addr) index += addr[0].length;
+        const keyWord = /^\s+key\b/i.exec(line.slice(index));
+        if (keyWord) index += keyWord[0].length;
+        word = "key";
+        continue;
+      }
+      if (/^key$/i.test(word) && /^size$/i.test(value)) {
+        index = at + value.length;
+        const size = /^\s+\S+/.exec(line.slice(index));
+        if (size) index += size[0].length;
         continue;
       }
       if (!skippedId && !skippedAlgo && /^encryption-key$/i.test(word) && /^(?:common|local)$/i.test(value)) {
