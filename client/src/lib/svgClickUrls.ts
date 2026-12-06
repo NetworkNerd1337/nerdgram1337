@@ -8,7 +8,7 @@ const XLINK = "http://www.w3.org/1999/xlink";
 const RASTER_DATA = /^data:image\/(png|jpe?g|gif|webp)[;,]/;
 
 function decodeUrl(value: string): string {
-  return value
+  const decoded = value
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
       const code = Number.parseInt(hex, 16);
       return Number.isFinite(code) ? String.fromCodePoint(code) : "";
@@ -16,10 +16,18 @@ function decodeUrl(value: string): string {
     .replace(/&#(\d+);/g, (_, num: string) => {
       const code = Number.parseInt(num, 10);
       return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
-    .replace(/[\u0000-\u0020]+/g, "")
-    .trim()
-    .toLowerCase();
+    });
+  return stripUrlPadding(decoded).trim().toLowerCase();
+}
+
+/** Drop spaces and control characters so `java\tscript:` is still `javascript:`. */
+function stripUrlPadding(value: string): string {
+  let out = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code > 0x20) out += char;
+  }
+  return out;
 }
 
 export function isDangerousClickUrl(value: string): boolean {

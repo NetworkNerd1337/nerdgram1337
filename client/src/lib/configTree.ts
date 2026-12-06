@@ -413,39 +413,39 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   }
   if (isNonSecretLine(line)) return { text: line, masked: false };
   let masked = false;
-  let text = maskIntroducedSecrets(line, () => {
+  const mark = () => {
     masked = true;
-  });
-  text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
-    masked = true;
-    return `${prefix}${MASK}`;
-  });
-  const host = maskSnmpHost(text);
-  if (host.masked) masked = true;
-  text = host.text;
-  text = text.replace(/\b(auth\s+(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha)\s+)(\S+)/gi, (all, prefix: string, secret: string) => {
-    if (/^localized/i.test(secret)) return all;
-    masked = true;
-    return `${prefix}${MASK}`;
-  });
+  };
+  // Structured commands first, so a password that is itself a keyword is already hidden
+  // before the generic secret-word scan treats that word as a command.
+  let text = maskAuthPasswords(line);
+  if (text !== line) mark();
   const privacy = maskPrivPasswords(text);
-  if (privacy.masked) masked = true;
+  if (privacy.masked) mark();
   text = privacy.text;
-  text = text.replace(/\b(authentication\s+text\s+)(\S+)/gi, (_all, prefix: string) => {
-    masked = true;
+  text = text.replace(/\b(authentication\s+text(?:\s+(?:0|7))?\s+)(\S+)/gi, (_all, prefix: string) => {
+    mark();
     return `${prefix}${MASK}`;
   });
   text = text.replace(
     /\b(standby(?:\s+\d+)?\s+authentication(?:\s+md5)?(?:\s+(?:key-string|text))?(?:\s+(?:0|7))?\s+)(\S+)/gi,
     (all, prefix: string, secret: string) => {
       if (/^key-chain$/i.test(secret)) return all;
-      masked = true;
+      mark();
       return `${prefix}${MASK}`;
     },
   );
   const wpa = maskWpaPsk(text);
-  if (wpa.masked) masked = true;
+  if (wpa.masked) mark();
   text = wpa.text;
+  text = maskIntroducedSecrets(text, mark);
+  text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
+    mark();
+    return `${prefix}${MASK}`;
+  });
+  const host = maskSnmpHost(text);
+  if (host.masked) mark();
+  text = host.text;
   const daemon = maskDaemonArgs(text);
   if (daemon.masked) masked = true;
   text = daemon.text;
@@ -529,7 +529,23 @@ function secretTokenLength(token: string, before: string): number {
 const PRIV_CIPHER = /^(?:3des|3des-ede|des56|des-56|des|aes|aes128|aes192|aes256|aes-128|aes-192|aes-256|aes128bit|aes192bit|aes256bit|aes-128bit|aes-192bit|aes-256bit|aes-cbc|aes-128-cbc|aes-192-cbc|aes-256-cbc|aes-gcm|aes-128-gcm|aes-192-gcm|aes-256-gcm)$/i;
 const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
 
-/** The privacy password follows the cipher and an optional key length. Group keywords are not passwords. */
+const AUTH_ALGO = /^(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha384|sha-384|sha2|sha)$/i;
+const KEY_LENGTH = /^(?:128|192|256)(?:bit)?$/i;
+
+function nextWord(line: string, at: number): { gap: string; word: string; at: number } | null {
+  const gap = /^\s+/.exec(line.slice(at));
+  if (!gap) return null;
+  const wordAt = at + gap[0].length;
+  const word = /^\S+/.exec(line.slice(wordAt));
+  if (!word) return null;
+  return { gap: gap[0], word: word[0], at: wordAt };
+}
+
+/**
+ * The token in the secret slot, after cipher, size, `localized`, and type tokens.
+ * A group keyword (`priv read|write|notify|access|context`) is not a password.
+ * A password is masked even when its text is a keyword, a cipher, a length, or `localizedkey`.
+ */
 function maskPrivPasswords(line: string): { text: string; masked: boolean } {
   const re = /\bpriv\b/gi;
   let masked = false;
@@ -537,27 +553,36 @@ function maskPrivPasswords(line: string): { text: string; masked: boolean } {
   let out = "";
   let match: RegExpExecArray | null;
   while ((match = re.exec(line))) {
-    const gap = /^\s+/.exec(line.slice(match.index + match[0].length));
-    if (!gap) continue;
-    let at = match.index + match[0].length + gap[0].length;
-    const first = /^\S+/.exec(line.slice(at));
-    if (!first || /^localized/i.test(first[0]) || PRIV_KEYWORD.test(first[0])) continue;
-    let token = first[0];
+    const first = nextWord(line, match.index + match[0].length);
+    if (!first || PRIV_KEYWORD.test(first.word)) continue;
+    let at = first.at;
+    let token = first.word;
     if (PRIV_CIPHER.test(token)) {
-      const afterCipher = at + token.length;
-      const sizeGap = /^\s+/.exec(line.slice(afterCipher));
-      const size = sizeGap ? /^(?:128|192|256)(?:bit)?\b/i.exec(line.slice(afterCipher + sizeGap[0].length)) : null;
-      let passFrom = afterCipher;
-      if (sizeGap && size) {
-        const afterSize = afterCipher + sizeGap[0].length + size[0].length;
-        if (!/^\s+\S/.test(line.slice(afterSize))) continue;
-        passFrom = afterSize;
+      const sized = nextWord(line, at + token.length);
+      if (sized && KEY_LENGTH.test(sized.word) && nextWord(line, sized.at + sized.word.length)) {
+        at = sized.at + sized.word.length;
+        const pass = nextWord(line, at);
+        if (!pass) continue;
+        at = pass.at;
+        token = pass.word;
+      } else if (sized) {
+        at = sized.at;
+        token = sized.word;
       }
-      const passGap = /^\s+/.exec(line.slice(passFrom));
-      const pass = passGap ? /^\S+/.exec(line.slice(passFrom + passGap[0].length)) : null;
-      if (!passGap || !pass || /^localized/i.test(pass[0]) || PRIV_KEYWORD.test(pass[0])) continue;
-      at = passFrom + passGap[0].length;
-      token = pass[0];
+    }
+    if (/^localized$/i.test(token)) {
+      const pass = nextWord(line, at + token.length);
+      if (pass) {
+        at = pass.at;
+        token = pass.word;
+      }
+    }
+    if (ENCRYPTION_TYPE.test(token)) {
+      const pass = nextWord(line, at + token.length);
+      if (pass) {
+        at = pass.at;
+        token = pass.word;
+      }
     }
     const length = secretTokenLength(token, line.slice(0, at));
     masked = true;
@@ -571,12 +596,56 @@ function maskPrivPasswords(line: string): { text: string; masked: boolean } {
   return { text: out, masked: true };
 }
 
+/** `auth <algorithm>` hides the password in that slot, including a type digit before it. */
+function maskAuthPasswords(line: string): string {
+  const re = /\bauth\s+/gi;
+  let cursor = 0;
+  let out = "";
+  let masked = false;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    const algoAt = match.index + match[0].length;
+    const algoTok = /^\S+/.exec(line.slice(algoAt));
+    if (!algoTok || !AUTH_ALGO.test(algoTok[0])) continue;
+    let at = algoAt + algoTok[0].length;
+    let secret: { at: number; word: string } | null = null;
+    for (let hop = 0; hop < 4; hop += 1) {
+      const tok = nextWord(line, at);
+      if (!tok) break;
+      const following = nextWord(line, tok.at + tok.word.length);
+      if (/^priv$/i.test(tok.word)) break;
+      if (/^localized$/i.test(tok.word) && following && /^priv$/i.test(following.word)) break;
+      if (/^localized$/i.test(tok.word) && following) {
+        at = tok.at + tok.word.length;
+        continue;
+      }
+      if (ENCRYPTION_TYPE.test(tok.word) && following && !/^priv$/i.test(following.word)) {
+        at = tok.at + tok.word.length;
+        continue;
+      }
+      secret = { at: tok.at, word: tok.word };
+      break;
+    }
+    if (!secret) continue;
+    const length = secretTokenLength(secret.word, line.slice(0, secret.at));
+    masked = true;
+    out += line.slice(cursor, secret.at);
+    out += MASK;
+    cursor = secret.at + length;
+    re.lastIndex = cursor;
+  }
+  if (!masked) return line;
+  out += line.slice(cursor);
+  return out;
+}
+
 /** Any of these after `description` means the rest of the line is not free text. */
 const AFTER_DESCRIPTION_SECRET = /\b(?:encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password|message-digest-key|password|secret|key|community|md5)\b/i;
 
 /**
  * Free text after `description` only when no secret keyword follows it.
- * Value shape does not matter. A keyword in any case keeps the fail-safe scan.
+ * A sentence such as "my secret life" still hides the next word: that shape is
+ * also `secret VALUE`, and showing the word would reveal a real password.
  */
 function isDescriptionFreeText(line: string, index: number): boolean {
   const found = /(?:^|\s)description(?=\s|"|$)/i.exec(line);
@@ -617,6 +686,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let skippedChain = false;
     let skippedId = false;
     let skippedAlgo = false;
+    let skippedValue = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
     for (let guard = 0; guard < 8; guard += 1) {
       const gap = /^\s+/.exec(line.slice(index));
@@ -668,7 +738,7 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      if (/^key$/i.test(word) && /^key$/i.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+      if (/^key$/i.test(word) && /^key$/i.test(value) && /^\s+\d+\s+\S/.test(line.slice(at + value.length))) {
         index = at + value.length;
         continue;
       }
@@ -686,9 +756,22 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
         index = at + value.length;
         continue;
       }
-      if (/^authentication-key$/i.test(word) && /^(?:type|value)$/i.test(value)) {
-        index = at + value.length;
-        continue;
+      if (/^authentication-key$/i.test(word) && !skippedAlgo && /^type$/i.test(value)) {
+        const nextAlgo = /^\s+(\S+)/.exec(line.slice(at + value.length));
+        if (nextAlgo?.[1] && NTP_ALGO.test(nextAlgo[1])) {
+          index = at + value.length;
+          continue;
+        }
+      }
+      if (/^authentication-key$/i.test(word) && skippedAlgo && !skippedValue && /^value$/i.test(value)) {
+        const nextValue = /^\s+(\S+)/.exec(line.slice(at + value.length));
+        const afterValue = nextValue ? line.slice(at + value.length + nextValue[0].length) : "";
+        const bareType = !!nextValue?.[1] && ENCRYPTION_TYPE.test(nextValue[1]) && !/^\s+\S/.test(afterValue);
+        if (nextValue?.[1] && !bareType) {
+          skippedValue = true;
+          index = at + value.length;
+          continue;
+        }
       }
       if (/^authentication-key$/i.test(word) && !skippedAlgo && NTP_ALGO.test(value)) {
         skippedAlgo = true;
@@ -726,9 +809,11 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
 }
 
 function maskWpaPsk(line: string): { text: string; masked: boolean } {
-  const match = /\bwpa-psk\b/i.exec(line);
+  const match = /\bwpa-psk\b|\bwpa(?:\s+wpa2)?\s+psk\b/i.exec(line);
   if (!match) return { text: line, masked: false };
   let index = match.index + match[0].length;
+  const setKey = /^\s+set-key\b/i.exec(line.slice(index));
+  if (setKey) index += setKey[0].length;
   const kind = /^\s+(?:ascii|hex)\b/i.exec(line.slice(index));
   if (kind) index += kind[0].length;
   return maskTokensAfter(line, index);
@@ -794,7 +879,8 @@ function maskOspfv3Ipsec(line: string): { text: string; masked: boolean } {
       at = at + word.length + nextGap[0].length;
       word = nextMatch[0];
     }
-    if (dropped || OSPF_ALGO.test(word)) continue;
+    if (dropped) continue;
+    if (OSPF_ALGO.test(word) && /^\s+\S/.test(line.slice(at + word.length))) continue;
     masked = true;
     out += line.slice(cursor, at);
     out += MASK;

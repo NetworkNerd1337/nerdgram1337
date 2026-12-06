@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ReleaseNotice, releaseNoticeVersion, updateToastVisible } from "../src/components/ReleaseNotice";
+import { ReleaseNotice } from "../src/components/ReleaseNotice";
+import { releaseNoticeVersion, updateToastVisible } from "../src/lib/releaseNotice";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import type { UpdateStatus } from "../src/types";
 

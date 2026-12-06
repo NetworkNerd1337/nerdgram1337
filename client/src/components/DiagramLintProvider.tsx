@@ -1,18 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { findingsFromLint, type DiagramCheckFinding } from "../lib/diagramChecks";
 import type { UnreadableDiagram } from "../../../server/src/readError.ts";
-
-export type DiagramLintSnapshot = {
-  findings: DiagramCheckFinding[] | null;
-  unreadable: UnreadableDiagram[];
-  /** Paths with muted warnings. No warning text. */
-  muted: string[];
-  error: string | null;
-  reload: () => void;
-};
-
-const DiagramLintContext = createContext<DiagramLintSnapshot | null>(null);
+import { DiagramLintContext, type DiagramLintSnapshot } from "./diagramLintContext";
 
 /**
  * One workspace check shared by Diagram checks and the Diagram health badge.
@@ -61,8 +51,4 @@ export function DiagramLintProvider({ revision, children }: { revision: number; 
     reload: () => setTick((value) => value + 1),
   };
   return <DiagramLintContext.Provider value={value}>{children}</DiagramLintContext.Provider>;
-}
-
-export function useSharedDiagramLint(): DiagramLintSnapshot | null {
-  return useContext(DiagramLintContext);
 }

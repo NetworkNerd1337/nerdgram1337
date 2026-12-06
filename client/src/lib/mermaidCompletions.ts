@@ -161,7 +161,7 @@ export function extractNodeIds(doc: string): string[] {
 
     // Node forms: Id[...], Id(...), Id((...)), Id{...}, Id>
     const nodeShapes = trimmed.matchAll(
-      /\b([A-Za-z_][\w-]*)\s*(?=[\[\(\{>@])/g,
+      /\b([A-Za-z_][\w-]*)\s*(?=[[({>@])/g,
     );
     for (const m of nodeShapes) {
       if (m[1] && !isReserved(m[1])) ids.add(m[1]);

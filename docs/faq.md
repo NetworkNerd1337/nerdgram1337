@@ -33,7 +33,9 @@ No, unless you turn on GitHub sync. There is no account and no hosted service. T
 
 ## Does a pasted configuration leave this browser?
 
-No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes. A description stays as written unless a secret command follows it. A name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
+No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes. The hidden token is the one in the secret slot, after the algorithm, cipher, key length, and type digit. That token is hidden even when it is a keyword, a cipher name, a length, or a type word.
+
+A description stays as written when no secret word follows it. If `secret`, `password`, `key`, or `key-string` does follow it, the next word is hidden, including when the line reads like a sentence (`my secret life` hides `life`). That shape is also a real command, `secret VALUE`. Showing the next word would reveal a password that happens to be an ordinary word. When the line is ambiguous, the next word stays hidden. A name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
 
 ## What is a cable map?
 
