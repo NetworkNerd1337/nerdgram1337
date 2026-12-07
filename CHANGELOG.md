@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.9 "Chronometer" - 2026-12-07
+
 - **Docs:** Support dates sit in one grace-period table. Packed sections in the features, security, API, configuration, GitHub sync, and install pages use headings and shorter paragraphs. The facts are the same (#516).
 - **Added:** The guides ship with a git clone and the Docker image. Every Docs button opens that copy in a new tab, including its section, and the pages do not load from the internet. The npm package does not include the guides (#518).
 
