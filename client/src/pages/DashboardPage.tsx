@@ -339,8 +339,11 @@ export function DashboardPage() {
     for (const item of diagramMeta) {
       for (const tag of item.tags) tags.add(tag);
     }
+    for (const map of cableMaps) {
+      for (const tag of map.tags ?? []) tags.add(tag);
+    }
     return [...tags].sort((a, b) => a.localeCompare(b));
-  }, [diagramMeta]);
+  }, [cableMaps, diagramMeta]);
 
   const tagAllowed = (itemPath: string) => {
     if (tagFilter.length === 0) return true;
@@ -420,8 +423,13 @@ export function DashboardPage() {
     ? freshSearch.hits.filter((hit) => tagAllowed(hit.path) && includeWhenLayered(layeredOn(hit.path), layeredOnly))
     : null;
   const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
-  const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query)) : [];
-  const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder));
+  const cableAllowsTag = (map: { tags?: string[] }) => {
+    if (tagFilter.length === 0) return true;
+    const tags = map.tags ?? [];
+    return tagFilter.some((tag) => tags.includes(tag));
+  };
+  const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query).filter(cableAllowsTag)) : [];
+  const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
 
   const openCreateFolder = () => {
@@ -1225,6 +1233,7 @@ export function DashboardPage() {
                   onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
                   onDuplicate={(item) => void duplicateItem(item)}
                   onDelete={(item) => void handleDelete(item)}
+                  onTag={toggleTag}
                 />
               </div>
             ) : null}
@@ -1306,6 +1315,7 @@ export function DashboardPage() {
                 onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
                 onDuplicate={(item) => void duplicateItem(item)}
                 onDelete={(item) => void handleDelete(item)}
+                onTag={toggleTag}
               />
             </div>
             {folders.length > 0 &&
@@ -1759,7 +1769,7 @@ export function DiagramCard({
           <p className="card-description">{meta.description}</p>
         ) : null}
         {meta?.malformed ? <p className="card-description">{SETTINGS_FIX_LINE}</p> : null}
-        {previewSvg ? null : <TagList tags={meta?.tags ?? []} onTag={onTag} />}
+        <TagList tags={meta?.tags ?? []} onTag={onTag} />
         <p>Updated {formatRelativeTime(mtimeMs)}</p>
         <ItemActions
           label={label.name}
@@ -1864,7 +1874,7 @@ export function ListRow({
         {meta?.description && match?.field !== "description" ? (
           <div className="card-description">{meta.description}</div>
         ) : null}
-        {previewSvg ? null : <TagList tags={meta?.tags ?? []} onTag={onTag} />}
+        <TagList tags={meta?.tags ?? []} onTag={onTag} />
         <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
           {folderLabel ? `${folderLabel} · ` : ""}
           {path} · Updated {formatRelativeTime(mtimeMs)}
@@ -2004,6 +2014,7 @@ export function CableMapCards({
   onMove,
   onDuplicate,
   onDelete,
+  onTag,
 }: {
   maps: CableMapIndex[];
   view: "grid" | "list";
@@ -2019,6 +2030,7 @@ export function CableMapCards({
   onMove: (path: string) => void;
   onDuplicate: (path: string) => void;
   onDelete: (path: string) => void;
+  onTag: (tag: string) => void;
 }) {
   if (maps.length === 0) {
     return (
@@ -2037,7 +2049,7 @@ export function CableMapCards({
         title: null,
         description: "",
         notes: "",
-        tags: [],
+        tags: map.tags ?? [],
         theme: null,
         look: null,
         layout: null,
@@ -2046,7 +2058,7 @@ export function CableMapCards({
         errorLine: null,
         cacheKey: `${map.path}:${map.mtimeMs}`,
       },
-      onTag: () => undefined,
+      onTag,
       mtimeMs: map.mtimeMs,
       favorited: favorited(map.path),
       dragging: dragPath === map.path,

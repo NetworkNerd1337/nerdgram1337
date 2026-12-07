@@ -17,6 +17,7 @@ export type CableMapSummary = {
   runs: number;
   labels: string[];
   preview: string;
+  tags: string[];
 };
 
 const MAX_BYTES = 8_000_000;
@@ -65,6 +66,7 @@ async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promis
         runs: document?.runs.length ?? 0,
         labels: (document?.runs ?? []).map((run) => run.label).filter(Boolean).slice(0, 80),
         preview: cablePreviewSvg(document ? { ...document, name: fileTitle } : emptyCableMap(fileTitle)),
+        tags: document?.tags ?? [],
       });
     } catch {
       const fileTitle = cablePreviewTitle(entry.name);
@@ -75,6 +77,7 @@ async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promis
         runs: 0,
         labels: [],
         preview: cablePreviewSvg(emptyCableMap(fileTitle)),
+        tags: [],
       });
     }
   }

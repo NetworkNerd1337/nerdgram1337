@@ -43,7 +43,7 @@ export function CableStart({
       <h2>Open a cable map</h2>
       <label className="cable-field">
         Search cable maps
-        <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name, path, or cable ID" />
+        <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name, path, cable ID, or tag" />
       </label>
       <div className="view-toggle" role="group" aria-label="View mode">
         <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
@@ -65,6 +65,7 @@ export function CableStart({
           onMove={actions.onMove}
           onDuplicate={actions.onDuplicate}
           onDelete={actions.onDelete}
+          onTag={() => undefined}
         />
       )}
       {actions.dialogs}

@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
+import { TagCombobox } from "../components/TagCombobox";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { cableMapFileName } from "../lib/cablePaths";
@@ -548,6 +549,7 @@ export function CableEditor({
             <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
+          <CableTags doc={doc} readOnly={readOnly} onChange={setDoc} />
           {path && presenceText ? (
             <EditorLockBanner
               note={presenceText}
@@ -712,6 +714,67 @@ function framedSvg(svg: SVGSVGElement): string {
     // A picture that cannot be measured still gets a frame in labelsAsSvgText.
   }
   return new XMLSerializer().serializeToString(clone);
+}
+
+function CableTags({
+  doc,
+  readOnly,
+  onChange,
+}: {
+  doc: CableMapDocument;
+  readOnly: boolean;
+  onChange: (doc: CableMapDocument) => void;
+}) {
+  const [catalog, setCatalog] = useState<{ tag: string; count: number }[]>([]);
+  useEffect(() => {
+    let dead = false;
+    void api.tags().then(
+      (result) => {
+        if (!dead) setCatalog(result.tags);
+      },
+      () => {
+        if (!dead) setCatalog([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, []);
+  const tags = doc.tags ?? [];
+  const setTags = (next: string[]) => {
+    const copy = { ...doc };
+    if (next.length === 0) delete copy.tags;
+    else copy.tags = next;
+    onChange(copy);
+  };
+  return (
+    <div className="info-tags">
+      <span>Tags</span>
+      <div className="tag-row">
+        {tags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            className="tag-chip"
+            disabled={readOnly}
+            onClick={() => setTags(tags.filter((item) => item !== tag))}
+          >
+            {tag} ×
+          </button>
+        ))}
+      </div>
+      <TagCombobox
+        catalog={catalog}
+        exclude={tags}
+        disabled={readOnly}
+        onAdd={(tag) => {
+          const text = tag.trim();
+          if (!text || tags.some((item) => item.toLowerCase() === text.toLowerCase())) return;
+          setTags([...tags, text]);
+        }}
+      />
+    </div>
+  );
 }
 
 function onViewKey(event: ReactKeyboardEvent<HTMLButtonElement>, id: ViewId, setView: (next: ViewId) => void) {

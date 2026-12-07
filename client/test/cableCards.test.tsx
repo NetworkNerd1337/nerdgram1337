@@ -14,7 +14,7 @@ import type { CableMapIndex } from "../src/hooks/useWorkspace";
 
 const maps: CableMapIndex[] = [
   { path: "Sites/Zebra.cablemap.json", name: "Zebra", mtimeMs: 10, runs: 0, labels: [], preview: cablePreviewSvg(emptyCableMap("Zebra")) },
-  { path: "Sites/Alpha.cablemap.json", name: "Alpha", mtimeMs: 20, runs: 2, labels: ["A-1"], preview: cablePreviewSvg(emptyCableMap("Alpha")) },
+  { path: "Sites/Alpha.cablemap.json", name: "Alpha", mtimeMs: 20, runs: 2, labels: ["A-1"], tags: ["fiber"], preview: cablePreviewSvg(emptyCableMap("Alpha")) },
   { path: "Other/Beta.cablemap.json", name: "Beta", mtimeMs: 30, runs: 1, labels: ["B-1"], preview: cablePreviewSvg(emptyCableMap("Beta")) },
 ];
 
@@ -31,6 +31,7 @@ describe("cable map cards", () => {
     expect(sortCableMaps(maps).map((map) => map.name)).toEqual(["Alpha", "Beta", "Zebra"]);
     expect(cableMapsInFolder(maps, "Sites").map((map) => map.name).sort()).toEqual(["Alpha", "Zebra"]);
     expect(cableMapsMatching(maps, "a-1").map((map) => map.name)).toEqual(["Alpha"]);
+    expect(cableMapsMatching(maps, "fiber").map((map) => map.name)).toEqual(["Alpha"]);
 
     const onRename = vi.fn();
     const onDelete = vi.fn();
@@ -56,6 +57,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={onDelete}
+            onTag={noop}
           />
         </MemoryRouter>,
       );
@@ -75,6 +77,7 @@ describe("cable map cards", () => {
     expect(onRename).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
     expect(onDelete).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
     expect(host.textContent).not.toContain("Share");
+    expect(host.textContent).toContain("fiber");
   });
 
   it("uses the list layout and the empty state link", async () => {
@@ -100,6 +103,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={noop}
+            onTag={noop}
           />
         </MemoryRouter>,
       );

@@ -10,6 +10,7 @@ export type CableMapIndex = {
   runs: number;
   labels: string[];
   preview?: string;
+  tags?: string[];
 };
 
 export function useWorkspace() {

@@ -1,3 +1,4 @@
+import { listCableMaps } from "./cableMap/store.js";
 import { parseDiagram } from "./frontMatter.js";
 import { buildTree, readFile, skippedUnreadable, type TreeNode } from "./fsStore.js";
 import type { UnreadableDiagram } from "./readError.js";
@@ -35,10 +36,20 @@ function flattenFiles(nodes: TreeNode[]): TreeNode[] {
 
 export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unreadable: UnreadableDiagram[] }> {
   const files = flattenFiles(await buildTree());
-  const key = files.map((file) => `${file.path}\0${file.mtimeMs ?? 0}`).join("\n");
+  const maps = await listCableMaps();
+  const key = [
+    ...files.map((file) => `${file.path}\0${file.mtimeMs ?? 0}`),
+    ...maps.map((map) => `cable:${map.path}\0${map.mtimeMs}`),
+  ].join("\n");
   if (cache?.key === key) return { tags: cache.tags, unreadable: [] };
   const unreadable: UnreadableDiagram[] = [];
   const counts = new Map<string, number>();
+  const addTag = (tag: string, seen: Set<string>) => {
+    const text = tag.trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text);
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+  };
   for (const file of files) {
     let content: string;
     try {
@@ -50,12 +61,11 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
       continue;
     }
     const seen = new Set<string>();
-    for (const tag of parseDiagram(content).tags) {
-      const text = tag.trim();
-      if (!text || seen.has(text)) continue;
-      seen.add(text);
-      counts.set(text, (counts.get(text) ?? 0) + 1);
-    }
+    for (const tag of parseDiagram(content).tags) addTag(tag, seen);
+  }
+  for (const map of maps) {
+    const seen = new Set<string>();
+    for (const tag of map.tags) addTag(tag, seen);
   }
   const tags = [...counts.entries()]
     .map(([tag, count]) => ({ tag, count }))
