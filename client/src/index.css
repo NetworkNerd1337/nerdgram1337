@@ -7333,6 +7333,10 @@ g.edgeLabel.is-traced {
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
 }
+.cable-hint {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+}
 .cable-path {
   color: var(--ink-soft);
   font-family: var(--font-mono);

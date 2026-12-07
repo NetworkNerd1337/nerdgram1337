@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** Opening a cable map no longer shows a notice just because this tab holds the lock. A conflict, a lost lock, and read-only mode still show a banner. An empty schedule warning list stays quiet (#521).
+- **Fixed:** Opening a cable map no longer shows a notice just because this tab holds the lock. A conflict, a lost lock, and read-only mode still show a banner, and a lost lock uses the same wording as the diagram editor. The schedule warning list stays quiet when it is empty, and a screen reader can still hear a warning when one appears. A refused heartbeat stops polling (#521).
 
 ## 2.7.9 "Chronometer" - 2026-12-07
 

@@ -125,11 +125,30 @@ describe("cable map lock", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(host.textContent).toContain("The lock for this cable map was lost.");
+    expect(host.textContent).toContain("Another window took over this cable map. Autosave has stopped.");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(host.textContent).not.toContain("The lock for this cable map was lost.");
+    expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
     expect(host.textContent).not.toContain("You have this cable map open.");
+  });
+
+  it("a 423 heartbeat is read-only and stops polling", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 1000 });
+    releaseLock.mockResolvedValue(undefined);
+    heartbeatLock.mockRejectedValue(new ApiError(423, { error: "Lab is open on Engineer B. Try again when it's closed." }));
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = await renderEditor();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(host.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
+    expect(host.textContent).toContain("You can look, and changes are not saved.");
+    const calls = heartbeatLock.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(heartbeatLock.mock.calls.length).toBe(calls);
   });
 });

@@ -180,11 +180,13 @@ export function CableGrid({
           {suggestions(doc, column.id).map((value) => <option key={value} value={value} />)}
         </datalist>
       ))}
-      {warnings.length > 0 ? (
-        <div className="cable-warnings" role="status" aria-live="polite">
-          {warnings.map((warning) => <p key={`${warning.runId}-${warning.message}`}>{warning.message}</p>)}
-        </div>
-      ) : null}
+      <div role="status" aria-live="polite">
+        {warnings.length > 0 ? (
+          <div className="cable-warnings">
+            {warnings.map((warning) => <p key={`${warning.runId}-${warning.message}`}>{warning.message}</p>)}
+          </div>
+        ) : null}
+      </div>
       {columnsOpen ? (
         <Modal title="Columns" confirmLabel="Apply" onClose={() => setColumnsOpen(false)} onConfirm={() => { onChange({ ...doc, hiddenColumns: hiddenDraft }); setColumnsOpen(false); }}>
           <div className="cable-checks">
