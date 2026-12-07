@@ -118,15 +118,19 @@ export function TemplatesPage() {
     if (!cableUse) return;
     const doc = cableTemplateById(requestedUse);
     if (!doc) return;
-    navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: requestedUse } });
+    navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
   }, [cableUse, requestedUse, navigate]);
 
+  const scrolledHash = useRef("");
   useEffect(() => {
     if (loading) return;
     const id = decodeURIComponent(location.hash.replace(/^#/, ""));
-    if (!id) return;
-    document.getElementById(id)?.scrollIntoView({ block: "start" });
-  }, [loading, location.hash, sections]);
+    if (!id || scrolledHash.current === id) return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    scrolledHash.current = id;
+  }, [loading, location.hash]);
   if (selected && namedFor !== selected.id) {
     setNamedFor(selected.id);
     setName(selected.title);
@@ -357,9 +361,23 @@ export function TemplatesPage() {
                                     : template.description}
                                 </p>
                                 <p className="template-meta">
-                                  <span>{template.category || "General"}</span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{template.diagramType}</span>
+                                  {template.kind === "cable" ? (
+                                    <>
+                                      <span>{template.preview[0]}</span>
+                                      {template.preview[2] ? (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span>{template.preview[2]}</span>
+                                        </>
+                                      ) : null}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span>{template.category || "General"}</span>
+                                      <span aria-hidden="true">·</span>
+                                      <span>{template.diagramType}</span>
+                                    </>
+                                  )}
                                 </p>
                                 {template.tags.length > 0 ? (
                                   <div className="tag-row">

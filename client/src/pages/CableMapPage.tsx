@@ -17,6 +17,7 @@ import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { readCableDraft } from "../lib/cableDraft";
 import type { TreeNode } from "../types";
 
 function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
@@ -71,7 +72,8 @@ export function CableMapPage() {
   }, [loading, recent, recentCleared]);
 
   const fromGallery = location.pathname === "/tools/cables/new" ? draftFromState(location.state) : null;
-  const activeDraft = fromGallery?.doc ?? draft;
+  const remembered = location.pathname === "/tools/cables/new" && !fromGallery && !draft ? readCableDraft() : null;
+  const activeDraft = fromGallery?.doc ?? draft ?? remembered;
 
   const mode = location.pathname.startsWith("/tools/cables/from-data")
     ? "data"

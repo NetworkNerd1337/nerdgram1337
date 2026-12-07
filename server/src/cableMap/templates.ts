@@ -80,6 +80,7 @@ export function templateCampus(): CableMapDocument {
     source: { building: "North", floor: "1", room: "MDF", rack: "R01", panel: "FPP2" },
     destination: { building: "West", floor: "1", room: "IDF", rack: "R01", panel: "FPP1" },
   });
+  doc = stampTrunkRuns(doc, "150 m", "OSP");
   const drop = horizontal(
     doc.runs.length,
     { building: "North", floor: "1", room: "MDF", rack: "R01", ru: "24", panel: "PP1", port: "1" },
@@ -134,6 +135,7 @@ export function templateMultiFloor(): CableMapDocument {
     source: { building: "Tower", floor: "1", room: "MDF", rack: "R01", panel: "FPP2" },
     destination: { building: "Tower", floor: "3", room: "IDF3", rack: "R01", panel: "FPP1" },
   });
+  doc = stampTrunkRuns(doc, "40 m", "riser");
   const extra: CableRun[] = [];
   for (const floor of [
     { floor: "2", room: "IDF2", outlet: "W2-1" },
@@ -151,7 +153,7 @@ export function templateMultiFloor(): CableMapDocument {
   return { ...doc, runs: [...doc.runs, ...extra] };
 }
 
-export const CABLE_TEMPLATES: readonly CableTemplate[] = [
+const CABLE_TEMPLATE_DEFS: readonly CableTemplate[] = [
   {
     id: "cable-single-idf",
     title: "Single IDF",
@@ -162,11 +164,11 @@ export const CABLE_TEMPLATES: readonly CableTemplate[] = [
   },
   {
     id: "cable-mdf-two-idfs",
-    title: "MDF with two IDFs",
+    title: "MDF and two IDFs",
     description: "A main closet and two IDFs on OM4 trunks, plus one horizontal run.",
     tags: ["mdf", "idf", "fiber"],
-    summary: ["13 runs", "OM4 and Cat6A", "Building B1"],
-    build: () => ({ ...templateMdfTwoIdfs(), name: "MDF with two IDFs" }),
+    summary: ["13 runs", "OM4 and Cat6A", "B1"],
+    build: templateMdfTwoIdfs,
   },
   {
     id: "cable-branch-office",
@@ -201,6 +203,30 @@ export const CABLE_TEMPLATES: readonly CableTemplate[] = [
     build: templateMultiFloor,
   },
 ];
+
+/** Card lines taken from the schedule so the preview cannot drift from the runs. */
+export function templateSummary(doc: CableMapDocument): readonly string[] {
+  const media = [...new Set(doc.runs.map((run) => run.media.trim()).filter(Boolean))];
+  const sites = [...new Set(doc.runs.flatMap((run) => [run.source.building, run.destination.building].map((part) => part.trim()).filter(Boolean)))];
+  const count = doc.runs.length;
+  return [
+    `${count} ${count === 1 ? "run" : "runs"}`,
+    media.length > 0 ? media.join(" and ") : "Cable",
+    sites.length > 0 ? sites.join(", ") : "Site",
+  ];
+}
+
+export const CABLE_TEMPLATES: readonly CableTemplate[] = CABLE_TEMPLATE_DEFS.map((item) => ({
+  ...item,
+  summary: templateSummary(item.build()),
+}));
+
+function stampTrunkRuns(doc: CableMapDocument, length: string, jacket: string): CableMapDocument {
+  return {
+    ...doc,
+    runs: doc.runs.map((run) => (run.trunkId && !run.length.trim() ? { ...run, length, jacket: run.jacket.trim() || jacket } : run)),
+  };
+}
 
 export function isCableTemplateId(id: string): boolean {
   return CABLE_TEMPLATES.some((item) => item.id === id);

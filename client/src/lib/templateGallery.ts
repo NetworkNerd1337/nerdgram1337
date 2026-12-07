@@ -8,6 +8,8 @@ export type TemplateCardFields = {
   tags: readonly string[];
   category: string;
   diagramType: string;
+  /** Extra card text, such as a cable map preview, included in search. */
+  previewText?: string;
 };
 
 export type TemplateFilters = {
@@ -57,6 +59,7 @@ export function filterTemplates<T extends TemplateCardFields>(
       template.category,
       template.diagramType,
       template.id,
+      template.previewText ?? "",
       ...template.tags,
     ]
       .join("\n")

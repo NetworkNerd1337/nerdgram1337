@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { requestElementFullscreen } from "../lib/presentationFullscreen";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAppearance } from "../hooks/useAppearance";
+import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { cableMapFileName } from "../lib/cablePaths";
 import { editorSessionId, writeStoredLock } from "../lib/editorSession";
 import { releaseEditorLock } from "../lib/editorLock";
@@ -32,6 +33,7 @@ export function CableEditor({
   onDirty?: (dirty: boolean) => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { resolved } = useAppearance();
   const [doc, setDoc] = useState<CableMapDocument | null>(filePath ? null : draft ?? emptyCableMap("Cable map"));
   const [savedJson, setSavedJson] = useState(() => (filePath ? "" : JSON.stringify(draft ?? emptyCableMap("Cable map"))));
@@ -40,7 +42,10 @@ export function CableEditor({
   const [view, setView] = useState<ViewId>("grid");
   const [presenting, setPresenting] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => {
+    const state = location.state as { savedNotice?: string } | null;
+    return typeof state?.savedNotice === "string" ? state.savedNotice : "";
+  });
   const [busy, setBusy] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [conflict, setConflict] = useState("");
@@ -66,6 +71,11 @@ export function CableEditor({
   }, [presenting]);
 
   const dirty = doc != null && JSON.stringify(doc) !== savedJson;
+
+  useEffect(() => {
+    if (path || !doc) return;
+    writeCableDraft(doc);
+  }, [doc, path]);
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
@@ -213,11 +223,15 @@ export function CableEditor({
       setHash(saved.hash);
       setPath(saved.path);
       setSavedJson(JSON.stringify(document));
-      setNotice(mode === "overwrite" ? `Saved ${saved.path}. The previous copy is in Trash.` : `Saved ${saved.path}`);
+      const savedNotice = mode === "overwrite" ? `Saved ${saved.path}. The previous copy is in Trash.` : `Saved ${saved.path}`;
+      setNotice(savedNotice);
       setConflict("");
       setNameClash("");
+      clearCableDraft();
       onSaved();
-      if (!filePath || filePath !== saved.path) navigate(`/tools/cables/edit/${saved.path}`, { replace: true });
+      if (!filePath || filePath !== saved.path) {
+        navigate(`/tools/cables/edit/${saved.path}`, { replace: true, state: { savedNotice } });
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.code === "exists") {
         setNameClash(err.message);

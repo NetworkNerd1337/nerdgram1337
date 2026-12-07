@@ -35,7 +35,16 @@ describe("cable map templates", () => {
       expect(item.summary.length).toBeGreaterThan(0);
       expect(doc.name).toBe(item.title);
       expect(doc.runs.length).toBeGreaterThan(0);
-      expect(item.summary[0]).toBe(`${doc.runs.length} runs`);
+      expect(item.summary).toEqual([
+        `${doc.runs.length} runs`,
+        [...new Set(doc.runs.map((run) => run.media.trim()).filter(Boolean))].join(" and "),
+        [...new Set(doc.runs.flatMap((run) => [run.source.building, run.destination.building].map((part) => part.trim()).filter(Boolean)))].join(", "),
+      ]);
+      if (item.id === "cable-campus" || item.id === "cable-multi-floor") {
+        const fiber = doc.runs.filter((run) => run.trunkId);
+        expect(fiber.length).toBeGreaterThan(0);
+        expect(fiber.every((run) => run.length.trim() && run.jacket.trim())).toBe(true);
+      }
       expect(validateMap(doc)).toEqual([]);
       expect(normalizeDocument(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
 

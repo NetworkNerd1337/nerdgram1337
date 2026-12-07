@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CABLE_TEMPLATES } from "../../server/src/cableMap/templates.ts";
 import { PaletteContext } from "../src/components/commandPaletteContext";
@@ -99,7 +99,13 @@ const updates = {
 
 function Where() {
   const location = useLocation();
-  return <div id="where">{location.pathname}{location.search}{location.hash}|{JSON.stringify(location.state)}</div>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate(-1)}>Go back</button>
+      <div id="where">{location.pathname}{location.search}{location.hash}|{JSON.stringify(location.state)}</div>
+    </>
+  );
 }
 
 describe("cable templates in the gallery", () => {
@@ -152,7 +158,9 @@ describe("cable templates in the gallery", () => {
         const node = card(item.title);
         expect(node.textContent).toContain(item.description);
         expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[0]);
-        expect(node.textContent).toContain("Cable map");
+        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[1]);
+        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[2]);
+        expect(node.textContent).not.toContain("Cable maps");
         expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
       }
       const diagram = card("Network topology");
@@ -176,6 +184,25 @@ describe("cable templates in the gallery", () => {
     expect(document.getElementById("template-cable-maps")).toBeTruthy();
     expect(document.querySelector("#template-network")).toBeNull();
     expect(card("Branch office")).toBeTruthy();
+    const scrolls: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll() {
+      scrolls.push(this.id);
+    };
+    try {
+      await render("/templates?category=Cable%20maps#template-cable-maps");
+      const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
+      await act(async () => {
+        const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        proto?.set?.call(search, "oak");
+        search?.dispatchEvent(new Event("input", { bubbles: true }));
+        search?.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(card("Branch office")).toBeTruthy();
+      expect(scrolls.filter((id) => id === "template-cable-maps").length).toBeLessThanOrEqual(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
 
     await render();
     const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
@@ -187,6 +214,32 @@ describe("cable templates in the gallery", () => {
     });
     expect(card("Multi-floor riser")).toBeTruthy();
     expect(document.querySelectorAll(".template-card")).toHaveLength(1);
+  });
+
+  it("replaces a template link so Back leaves the draft", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/templates", "/templates?use=cable-multi-floor"]} initialIndex={1}>
+          <UpdateContext.Provider value={updates}>
+            <PaletteContext.Provider value={{ setHost: () => undefined, openPalette: () => undefined }}>
+              <Where />
+              <TemplatesPage />
+            </PaletteContext.Provider>
+          </UpdateContext.Provider>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.getElementById("where")?.textContent?.startsWith("/tools/cables/new")).toBe(true);
+    await act(async () => {
+      document.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates|")).toBe(true);
   });
 
   it("opens a cable template in the cable editor and keeps diagram use on the file dialog", async () => {

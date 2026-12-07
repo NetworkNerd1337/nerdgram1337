@@ -9,6 +9,7 @@ import type { TemplateSummary } from "../types";
 export type GalleryTemplate = TemplateSummary & {
   kind: "diagram" | "cable";
   preview: readonly string[];
+  previewText?: string;
 };
 
 export function cableGalleryCards(): GalleryTemplate[] {
@@ -27,6 +28,7 @@ export function cableGalleryCards(): GalleryTemplate[] {
     origin: "builtin",
     kind: "cable",
     preview: item.summary,
+    previewText: item.summary.join("\n"),
   }));
 }
 

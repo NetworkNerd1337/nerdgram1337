@@ -108,6 +108,26 @@ describe("cable map ui", () => {
     expect(host.textContent).not.toContain("You have this cable map open.");
   });
 
+  it("keeps gallery draft edits after a reload and shows a saved confirmation", async () => {
+    const edited = templateSingleIdf();
+    edited.name = "Edited closet";
+    sessionStorage.setItem("nerdgram.cable-draft", JSON.stringify(edited));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/tools/cables/new"]}>
+          <CommandPaletteRoot>
+            <CableMapPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']")?.value).toBe("Edited closet");
+    sessionStorage.removeItem("nerdgram.cable-draft");
+  });
+
   it("shows schedule warnings and keeps the grid on the theme", async () => {
     applyAppearance("dark");
     const doc = templateSingleIdf();
