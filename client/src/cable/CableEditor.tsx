@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { requestElementFullscreen } from "../lib/presentationFullscreen";
+import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -67,14 +67,32 @@ export function CableEditor({
   useEffect(() => {
     if (!presenting) return;
     const root = document.getElementById("presentation-root");
-    if (root) void requestElementFullscreen(root);
+    let engaged = false;
+    if (root) {
+      void requestElementFullscreen(root).then((ok) => {
+        engaged = ok;
+      });
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPresenting(false);
     };
+    const onFullscreen = () => {
+      const active = root && root.isConnected && currentFullscreen() === root;
+      if (active) {
+        engaged = true;
+        return;
+      }
+      if (engaged) setPresenting(false);
+    };
     window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("webkitfullscreenchange", onFullscreen);
     return () => {
+      engaged = false;
       window.removeEventListener("keydown", onKey);
-      if (document.fullscreenElement) void document.exitFullscreen?.();
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("webkitfullscreenchange", onFullscreen);
+      if (currentFullscreen()) void document.exitFullscreen?.();
     };
   }, [presenting]);
 

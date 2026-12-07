@@ -9,12 +9,16 @@ import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 
 const fullscreen = vi.hoisted(() => ({ current: null as Element | null }));
 
-vi.mock("../src/lib/presentationFullscreen", () => ({
-  requestElementFullscreen: (element: HTMLElement) => {
-    fullscreen.current = element;
-    return Promise.resolve(true);
-  },
-}));
+vi.mock("../src/lib/presentationFullscreen", async () => {
+  const actual = await vi.importActual<typeof import("../src/lib/presentationFullscreen")>("../src/lib/presentationFullscreen");
+  return {
+    ...actual,
+    requestElementFullscreen: (element: HTMLElement) => {
+      fullscreen.current = element;
+      return Promise.resolve(true);
+    },
+  };
+});
 
 import { CableEditor } from "../src/cable/CableEditor";
 import { HierarchyView } from "../src/cable/CableViews";
@@ -164,6 +168,18 @@ describe("cable hierarchy presentation", () => {
       expect(document.fullscreenElement).toBeNull();
       expect(again?.isConnected).toBe(false);
       expect(host.querySelector("#presentation-root")).toBeNull();
+
+      await act(async () => {
+        openPresent()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+      });
+      expect(document.fullscreenElement?.id).toBe("presentation-root");
+      fullscreen.current = null;
+      await act(async () => {
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      expect(host.querySelector("#presentation-root")).toBeNull();
+      expect(document.fullscreenElement).toBeNull();
     } finally {
       fullscreen.current = null;
       if (previousExit) document.exitFullscreen = previousExit;
