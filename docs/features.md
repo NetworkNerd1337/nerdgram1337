@@ -346,6 +346,8 @@ When the workspace has at least one folder, a Folders header sits under the divi
 
 With no folders, or when the folder list cannot be loaded, the header and the tree are not shown, and the empty bar is not drawn. The divider stays.
 
+### Folder tree
+
 In the sidebar, a folder that contains a diagram or another folder has a chevron.
 
 - The chevron expands or collapses that branch, including a branch you currently have open. The folder name still opens the folder.
@@ -603,15 +605,25 @@ flowchart LR
 
 **Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged.
 
-The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined. An empty field, once focused, lists the most-used tags. Tags already on this diagram are left out. Up and Down move through the list. Enter or Tab uses the highlighted tag. Escape closes the list. Enter or a comma with nothing highlighted adds the text you typed. When that text is not an existing spelling, the last row is **Create** followed by the text. If you type a different case of a tag that already exists, that existing spelling is the first suggestion, so `Firewall` offers `firewall` before a new variant.
+The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined.
+
+An empty field, once focused, lists the most-used tags. Tags already on this diagram are left out. Up and Down move through the list. Enter or Tab uses the highlighted tag. Escape closes the list.
+
+Enter or a comma with nothing highlighted adds the text you typed. When that text is not an existing spelling, the last row is **Create** followed by the text. If you type a different case of a tag that already exists, that existing spelling is the first suggestion, so `Firewall` offers `firewall` before a new variant.
 
 `GET /api/tags` returns each stored spelling and how many diagrams use it. Trash is not included. The same spelling on one diagram counts once, and `firewall` and `Firewall` stay two tags. The dashboard tag row uses the same suggestions to filter. The chips stay.
 
-The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar. The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
+The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar.
+
+The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
 
 ### Font family
 
-Font family is a list: **Default**, **System UI**, **Sans-serif**, **Serif**, **Monospace**, and **Custom…**. Default clears `config.fontFamily` and the diagram uses the engine font. Custom is a CSS font list. It is saved when you leave the box or press Enter, and spaces between words stay. The fonts have to be installed on the computer that views or renders the diagram. Separate fallbacks with commas. A file that already names one of the presets opens on that preset. Any other value opens as Custom. Custom suggests families already stored on diagrams in this workspace. Theme variable color fields show swatches of colors those diagrams already use. **Save as preset** and **Apply preset** are in the same panel. [Style presets](#style-presets) describes both.
+Font family is a list: **Default**, **System UI**, **Sans-serif**, **Serif**, **Monospace**, and **Custom…**. Default clears `config.fontFamily` and the diagram uses the engine font.
+
+Custom is a CSS font list. It is saved when you leave the box or press Enter, and spaces between words stay. The fonts have to be installed on the computer that views or renders the diagram. Separate fallbacks with commas.
+
+A file that already names one of the presets opens on that preset. Any other value opens as Custom. Custom suggests families already stored on diagrams in this workspace. Theme variable color fields show swatches of colors those diagrams already use. **Save as preset** and **Apply preset** are in the same panel. [Style presets](#style-presets) describes both.
 
 ### Built-in values
 
@@ -619,11 +631,17 @@ The built-in Mermaid themes are `default`, `neutral`, `dark`, `forest`, `base`, 
 
 ### Dashboard create row
 
-On the dashboard the create row is **New diagram**, **New folder**, **Templates**, **From data**, **Paste Mermaid**, **Import**, then a divider and **Replace across…**. **Paste Mermaid** uses the same style as the other create buttons. The command palette still lists **Paste Mermaid**. The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
+On the dashboard the create row is **New diagram**, **New folder**, **Templates**, **From data**, **Paste Mermaid**, **Import**, then a divider and **Replace across…**. **Paste Mermaid** uses the same style as the other create buttons. The command palette still lists **Paste Mermaid**.
 
-The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**. The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Docs**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
+The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
 
-If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
+The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**.
+
+The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Docs**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
+
+If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one.
+
+The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
 
 ### Choosing a file name
 
@@ -631,7 +649,11 @@ If update status cannot be loaded, About still shows Version, Code name, and Eng
 
 ### File name and title
 
-The editor header and the dashboard show the file name, without `.mmd`. A front matter title does not replace that name. When a title is set and it is not the same as the file name, the card shows it on a smaller second line. A title that matches the file name does not repeat. The rendered diagram and **Present** still use the title, as Mermaid does. A description is shown under the name. Tags are chips. Click a chip, or use the tag row, to filter the dashboard. Search matches the file name and the title, and also the description, notes, and tags. A file name match is listed before a title, tag, description, note, or label match.
+The editor header and the dashboard show the file name, without `.mmd`. A front matter title does not replace that name. When a title is set and it is not the same as the file name, the card shows it on a smaller second line. A title that matches the file name does not repeat.
+
+The rendered diagram and **Present** still use the title, as Mermaid does. A description is shown under the name. Tags are chips. Click a chip, or use the tag row, to filter the dashboard.
+
+Search matches the file name and the title, and also the description, notes, and tags. A file name match is listed before a title, tag, description, note, or label match.
 
 ### Notes and comments
 
@@ -675,7 +697,9 @@ The command palette commands **Apply style preset** and **Save style as preset**
 
 ### Custom font suggestions
 
-When Font family is **Custom…**, the box suggests font families already stored in the workspace, with how many diagrams use each one. The list works like the tag field. A prefix match comes before a match later in the text, a more-used family comes first, and the matching letters are underlined. An empty box, once focused, lists the most-used families. Up and Down move. Enter or Tab uses the highlighted family. Enter with nothing highlighted saves the text you typed. Escape closes the list. A comma stays in the value, because a font list uses commas between fallbacks. `GET /api/fonts` returns each stored spelling and the count. Trash is not included. The same spelling on one diagram counts once. `IBM Plex Sans` and `ibm plex sans` stay two families.
+When Font family is **Custom…**, the box suggests font families already stored in the workspace, with how many diagrams use each one. The list works like the [tag field](#diagram-info), except a comma stays in the value, because a font list uses commas between fallbacks.
+
+`GET /api/fonts` returns each stored spelling and the count. Trash is not included. The same spelling on one diagram counts once. `IBM Plex Sans` and `ibm plex sans` stay two families.
 
 ### Color swatches
 
@@ -782,7 +806,7 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | --- | --- |
 | Duplicate ids | The same id is defined again with a different label. Flowcharts, sequence diagrams, and state diagrams. |
 | Unconnected nodes | A flowchart node is defined but never used in a connection. A single node with no connections is left alone. |
-| Unlabeled endpoints | A connection names a node that was never given a label. That is usually a typo. A link to a subgraph id is not a typo, including `subgraph ID`, `subgraph ID["Label"]`, `subgraph "Title only"`, and a subgraph inside another. A case-only mismatch, such as `SouthBound` against `Southbound`, still warns, and the message names the closest id when there is one. A flowchart that mostly uses bare ids, such as `A --> B`, is left alone, including when one extra node has a label. A dotted `-.->` link is a normal connector. |
+| Unlabeled endpoints | A connection names a node that was never given a label. That is usually a typo. These are not that warning: a link to a subgraph id (`subgraph ID`, `subgraph ID["Label"]`, `subgraph "Title only"`, or a subgraph inside another); a flowchart that mostly uses bare ids, such as `A --> B`, including when one extra node has a label; a dotted `-.->` link. A case-only mismatch, such as `SouthBound` against `Southbound`, still warns, and the message names the closest id when there is one. |
 | Unused classes | A `classDef` is never applied with `class` or `:::`. `classDef default` is treated as used. |
 | Undefined classes | A `class` or `:::` name has no `classDef`. |
 | Front matter | The YAML header cannot be parsed, or a theme, look, layout, curve, ELK placement, title, description, or tag list is not one the file format accepts. |
@@ -816,7 +840,7 @@ One unreadable diagram does not stop the server, the dashboard, search, sync, or
 
 ## Config explorer
 
-**Config explorer** is under **Tools** in the sidebar, after Cable map, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form.
+**Config explorer** is under **Tools** in the sidebar, after Cable map, and it is also in the command palette. Paste a Cisco IOS, IOS-XE, or NX-OS configuration, an Arista EOS configuration, or a Junos configuration in braces or `set` form. Nothing in the paste is saved, uploaded, or written into a diagram. It stays in this browser.
 
 **Platform** starts on Auto-detect and can be set to Cisco IOS, Cisco NX-OS, Arista EOS, Junos, or Junos set. Auto-detect treats an EOS `! device: NAME (MODEL, EOS-x.y)` header, before the first command, as EOS on its own. The same is true of these commands:
 
@@ -832,6 +856,16 @@ One unreadable diagram does not stop the server, the dashboard, search, sync, or
 A banner, a description, or a comment after the configuration that only mentions EOS stays IOS or NX-OS. A synthetic EOS spine and leaf sample is `docs/samples/configs/eos-spine-leaf.cfg`.
 
 NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
+
+**Export SVG**, **Export HTML**, and a copy of the shown lines use the masked text. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
+
+![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
+
+**References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. IOS and NX-OS follow ACLs, route maps, prefix lists, communities, peer groups, service policies, NAT, SNMP, and VRFs, including `vrf member` and `vrf forwarding`.
+
+EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, VLAN ranges, and route maps on BGP and IS-IS. Junos follows policy statements, prefix lists, firewall filters, and import or export on BGP, OSPF, OSPFv3, and IS-IS. The paste is still not saved.
+
+### Masking rules
 
 Passwords, secrets, keys, and SNMP communities are masked before they are drawn. The panel says **Secret hidden**. Masking looks for those command words and then hides the value. A type digit such as `5` or `7` stays visible, as in `secret 5 ••••`. `encryption vlan ... key 1 transmit-key size 128bit` hides the PSK and keeps the key id, `transmit-key`, and the size.
 
@@ -854,10 +888,6 @@ A name that only contains the word description is still masked when a secret fol
 
 A Junos brace block on one line, such as `system { host-name x; }`, is the same tree as the multi-line form.
 
-**Export SVG**, **Export HTML**, and a copy of the shown lines use that same masked text. Nothing in the paste is saved, uploaded, or written into a diagram. It stays in this browser. A file that is not one of those configurations shows a message and does not draw a map.
-
-**Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
-
 The hidden token is the one in the secret slot, after the algorithm, cipher, key length, and type digit are read. A password is still hidden when that token is a keyword, a cipher name, a key length, or a type word, such as `read`, `256`, `type`, or `localizedkey`. The word `localized` in front of a password stays visible, and so does a trailing `localizedkey` after both SNMP passwords. On an SNMP group, `priv read`, `priv write`, `priv notify`, `priv access`, and `priv context` stay visible, along with the view name. `key-chain` names, a bare key-chain id, `spi` numbers, and `timeout`, `udp-port`, and `vrf` stay visible.
 
 A line that starts as a secret command but is not in the usual order still hides the trailing value. `auth sha 7 KEY`, `standby 1 authentication text 7 KEY`, and `security wpa psk KEY` hide `KEY` and keep the type digit when one is present. Junos `value` introduces the NTP key whether it comes before or after `type`, including a line with no `type`. On IOS, NX-OS, and EOS, `ntp authentication-key 1 md5 value 7` hides `value` and keeps `7`. `ntp authentication-key 1 hmac-sha1 sha1 7` hides the key `sha1` and keeps `7`. `ntp authentication-key 1 aes-cmac` hides the key after `aes-cmac`.
@@ -870,15 +900,11 @@ The Config explorer map sets a pixel width and height only while Markmap is crea
 
 A description that contains `secret`, `password`, `key`, or `key-string` hides the next word, even when the rest of the line is a sentence. `my secret life` hides `life`, because that is the same shape as the command `secret VALUE`, and the next word may be a real password. A description with no secret word stays as written. So does `secret-lab`, and a line that ends on `key` with no value after it.
 
-![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
-
-**References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. IOS and NX-OS follow ACLs, route maps, prefix lists, communities, peer groups, service policies, NAT, SNMP, and VRFs, including `vrf member` and `vrf forwarding`.
-
-EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, VLAN ranges, and route maps on BGP and IS-IS. Junos follows policy statements, prefix lists, firewall filters, and import or export on BGP, OSPF, OSPFv3, and IS-IS. The paste is still not saved.
-
 ## Cable maps
 
 **Cable map** is the first entry under **Tools**, and **Cable map** is in the command palette. It is a schedule for a cable plant, not a Mermaid diagram. A map is a `.cablemap.json` file in the library. Opening, saving, searching, bookmarking, and trash use that file. A `.mmd` file is never rewritten, moved, or deleted by this tool. The same library folder is what [Mode A and Mode B](team-use.md) share, so a saved map is there for every instance on that folder. GitHub sync does not upload `.cablemap.json` files, so they stay out of the diagram repository.
+
+### Start screen
 
 The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), two templates (a single IDF, and an MDF with two IDFs), and the maps already in the library. Search on that page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
 
@@ -895,9 +921,13 @@ The schedule columns are the cable ID, source and destination building, floor, r
 
 A paste while the grid is sorted, grouped, or filtered lands in that visible order. A quote that is opened and not closed is an error, and those rows are not merged in. Rooms, racks, panels, and ports already in the map are suggested as you type. **Generate labels** fills the cable ID from the pattern. A port used twice, a port past the panel size, a missing end, or copper with a fiber connector is a warning. Save is still allowed. **Fiber trunk** adds one row per strand between two panels.
 
+### Views
+
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled.
 
 The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
+
+### Export
 
 Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV.
 
@@ -907,15 +937,21 @@ The PDF is a white landscape page. It includes every column that has a value, in
 
 A saved map is compact JSON, up to 8 MB. The editor says when a map is close to that limit. Other requests stay at 5 MB. Samples live in `docs/samples/cables/`.
 
+### Sharing and locks
+
 **Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. If the file changed while you were editing, you can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash.
 
 ![Cable map schedule for a synthetic IDF, with a duplicate-port warning.](images/cable-map.png)
 
 ## Topology view
 
+### When it opens
+
 A diagram generated from CDP or LLDP, a MAC address table, or Routing (L3) can open a **3-D view** or a **2-D view**. The commands are in **Diagram tools**, and only for those diagrams. They are not in template editing, Present, or the dashboard. Nothing is created until you pick one. The view opens in its own tab and does not change the Mermaid diagram.
 
 The picture is saved as `<name>.topology.json` next to the diagram, and the path is stored in the file header. **Refresh from data**, a later save of the data file, and opening the tab when the data has changed rebuild that file. A refresh you do not apply changes nothing. A diagram you never opt in for stays as it was. If a rebuild fails, the previous picture stays and the tab says why. **Remove 3-D/2-D view** deletes only that file.
+
+### How it looks
 
 Both views use the same starburst. Devices are small chassis shapes coloured by role: router, switch, firewall, access point, phone, server, or other. The colours come from the app theme. Router, switch, firewall, phone, access point, host, and other each have their own hue, tuned for light and dark. Links use one colour and a port-channel bundle uses another. In 3-D those colours, and the pulse dots, stay the same from every camera angle. The floor and the ring can stay softer. Selecting or hovering a device uses the theme accent. The cards use the theme surface and text, and the legend matches the chassis.
 
@@ -926,6 +962,8 @@ Each card sits next to its device, offset along that device's spoke. A card that
 ![A synthetic lab in 3-D: role-coloured chassis, curved links, and hostnames that fit on their cards.](images/topology-3d.png)
 
 ![The same synthetic lab in 2-D, with the same roles, curves, and label cards.](images/topology-2d.png)
+
+### Controls
 
 The side list shows a role colour, the platform, the management address, and how many links that device has. Choosing a row or a device highlights that device and its links and quiets the rest. The detail card names the platform, the role, the address, the software, and each interface.
 
@@ -939,6 +977,8 @@ The line between the diagram and the details panel drags, the same way the sideb
 
 The divider, the scrolling, the zoom, and the selection stay as they were. **Exit presentation** puts the toolbar back. **Back to diagram** stays in the corner. **Auto-rotate** is off until you turn it on. Colors come from the app theme and follow Light, Dark, and Match system.
 
+### Routing and MAC views
+
 A Routing (L3) diagram opens the same views. That includes a `show ip route` paste and a diagram built from an OSPF database or BGP-LS. Routers keep the router shape. A link is an adjacency or a shared subnet, labeled with the subnet and, when the paste has it, the cost and protocol. Prefixes stay collapsed when a router has more than a few, so a large table does not flood the view. A default route or a BGP or external prefix points at an **Upstream** cloud. A next hop whose router is not in the paste is an **Unknown neighbor**, drawn with a dashed outline that follows the theme.
 
 The side panel says how much of the fabric was seen, for example route tables for 3 of 7 routers, or whether an OSPF area is complete or partial. A link seen from only one side stays on the view and says so in the details. One routing table is enough: the local router, its connected subnets, the next hops, and the upstream cloud. When Trace path has a result for this diagram, **Highlight trace path** marks those hops, including a hop that leaves known data.
@@ -946,6 +986,8 @@ The side panel says how much of the fabric was seen, for example route tables fo
 A MAC-table diagram opens the same views as a port inventory. The switch is the hub, each port is a spoke, and the learned MAC is a leaf. A port with 8 or more MACs is one **uplink (N MACs)** node. The vendor name comes from a bundled IEEE snapshot, so the view works offline. The image ships that snapshot. If the file cannot be read, the view still opens and every unmatched vendor is Unknown. The snapshot date is shown on that view. **Refresh vendor data** downloads the IEEE MA-L, MA-M, MA-S, and CID tables into a local cache and rebuilds the open view. It never runs by itself. A locally administered MAC is **Private/random**.
 
 A well-known virtual or protocol MAC, such as VMware, HSRP, or VRRP, keeps that name. Anything else with no assignment is **Unknown vendor**, drawn with the same dashed outline as an unknown neighbor. A guess such as phone or camera is a hint in the details, next to the MAC, VLAN, and port.
+
+### Limits
 
 The canvas is measured after the panes are laid out. It is never drawn at 0×0. The drawing buffer stays within 4096 pixels on a side, including a 1920×1080 window and a 3440×1440 window. A long neighbor list scrolls in the details panel and does not stretch the picture. CDP detail and LLDP detail at 10, 50, 100, and 200 neighbors, including parallel links, parse and lay out in under a second. The picture stays a starburst. Each layout step is limited, so a capture of 100 or more neighbors still draws instead of flying past the camera. If a layout ever stops being a finite picture, the tab says so.
 

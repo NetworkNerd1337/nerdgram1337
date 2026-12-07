@@ -22,7 +22,9 @@ The install also downloads Mermaid and Puppeteer's chrome-headless-shell. Offlin
 
 ## Use
 
-When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that. `NERDGRAM_TOKEN` is an automation token from Settings, or from `nerdgram token create` on that machine. `--token` overrides it. `--json` prints one JSON object. The process exits `1` when the command fails.
+- When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that.
+- `NERDGRAM_TOKEN` is an automation token from Settings, or from `nerdgram token create` on that machine. `--token` overrides it.
+- `--json` prints one JSON object. The process exits `1` when the command fails.
 
 ```bash
 export NERDGRAM_URL=http://127.0.0.1:8787

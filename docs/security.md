@@ -4,6 +4,17 @@ NerdGram1337 is a local, single-user personal tool.
 
 [Back to the documentation index](README.md)
 
+## Contents
+
+- [Principles](#principles)
+- [What the process binds to](#what-the-process-binds-to)
+- [Checks on every request](#checks-on-every-request)
+- [Checks on changes](#checks-on-changes)
+- [MCP](#mcp)
+- [Files](#files)
+- [GitHub and updates](#github-and-updates)
+- [Repository supply chain](#repository-supply-chain)
+
 ## Principles
 
 - NerdGram is a local, single-user tool, and having no login is a deliberate choice.
@@ -30,19 +41,31 @@ Two ways to share the library are in [Team use](team-use.md).
 
 NerdGram was built for one person on one machine. It was not designed as a client/server application, and it does not grow an account system when the port is reachable. The API is a tool port: other programs on a network you trust can ask for a diagram on demand. It is not an always-on service for many users. *DO NOT* forward port 8787 or 5173 from an ISP router. Know what a published port opens before you publish it.
 
-**What the process binds to.** With `HOST` unset and no non-default Host setting saved, the API listens on `127.0.0.1` and then `::1` on the same port. If `::1` is unavailable, IPv4 loopback still serves, and the log says to use `http://127.0.0.1:<port>` when `localhost` does not open. Vite's dev server listens on `localhost` only. `HOST`, when set, wins over the Host saved in the instance config, and the settings page shows that override. A saved `127.0.0.1` is the default pair, not IPv4-only. A saved machine IP listens on that address only. `0.0.0.0` and `::` listen on every interface of that family.
+### What the process binds to
+
+With `HOST` unset and no non-default Host setting saved, the API listens on `127.0.0.1` and then `::1` on the same port. If `::1` is unavailable, IPv4 loopback still serves, and the log says to use `http://127.0.0.1:<port>` when `localhost` does not open. Vite's dev server listens on `localhost` only. `HOST`, when set, wins over the Host saved in the instance config, and the settings page shows that override. A saved `127.0.0.1` is the default pair, not IPv4-only. A saved machine IP listens on that address only. `0.0.0.0` and `::` listen on every interface of that family.
 
 The log then notes that the bind is not loopback, that `/api` has no authentication, and that anyone who can reach the port can change your diagrams. That note is expected. It is there so you know what you opened.
 
 The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1:8787:8787` to keep the tool port on the host loopback. Publish `<lan-ip>:8787:8787` when another machine should call it. Publishing `8787:8787` opens every host interface. A bearer token on `/api/v1` does not protect `/api`. The Host box is read-only in Docker because the container env already chose the bind.
 
-**Checks on every request.** The `Host` header has to be a name the server allows, including the API port (`192.168.1.10:8787` and `192.168.1.10` are the same name plus the port check). Loopback names are always allowed: `localhost`, `127.0.0.1`, and `::1`. A specific saved IP or `HOST` value is allowed as well. For `0.0.0.0` and `::`, the wildcard itself is not a Host name. NerdGram allows the machine's non-loopback interface addresses discovered at startup, so a caller can use those IPs without `NERDGRAM_ALLOWED_HOSTS`. Values in `NERDGRAM_ALLOWED_HOSTS` are merged in. A star, `0.0.0.0`, and `::` in that list are ignored.
+### Checks on every request
+
+The `Host` header has to be a name the server allows, including the API port (`192.168.1.10:8787` and `192.168.1.10` are the same name plus the port check). Loopback names are always allowed: `localhost`, `127.0.0.1`, and `::1`. A specific saved IP or `HOST` value is allowed as well.
+
+For `0.0.0.0` and `::`, the wildcard itself is not a Host name. NerdGram allows the machine's non-loopback interface addresses discovered at startup, so a caller can use those IPs without `NERDGRAM_ALLOWED_HOSTS`. Values in `NERDGRAM_ALLOWED_HOSTS` are merged in. A star, `0.0.0.0`, and `::` in that list are ignored.
 
 Any other `Host` is **403** (`Forbidden host`). That still blocks a public DNS name that points at your machine unless you add the name yourself. Inside Docker, discovery sees the container's interfaces. Add the host address callers use to `NERDGRAM_ALLOWED_HOSTS`.
 
-Opening the UI on an address this process discovered, or on a saved Host, also allows that origin (`http://<address>:<port>`) for browser edits. A name added only in `NERDGRAM_ALLOWED_HOSTS` does not. In Docker that is the usual LAN case: the container cannot see the host's addresses, so `http://<lan-ip>:<port>` needs `NERDGRAM_CORS_ORIGINS` even though the origin host equals the published host. A different origin, including a DNS name, needs it on a Node install too. The steps are [Publish on a LAN](install.md#publish-on-a-lan). A browser page that fails the Host check gets an HTML 403. `/api` and MCP stay JSON. `curl` does not send `Origin`, so a token call only has to pass the Host check.
+Opening the UI on an address this process discovered, or on a saved Host, also allows that origin (`http://<address>:<port>`) for browser edits. A name added only in `NERDGRAM_ALLOWED_HOSTS` does not.
 
-**Checks on changes.** `POST`, `PUT`, `PATCH`, and `DELETE` on `/api` and `/api/v1` require `Content-Type: application/json`. That includes `DELETE` and the POST routes that take no fields:
+In Docker that is the usual LAN case: the container cannot see the host's addresses, so `http://<lan-ip>:<port>` needs `NERDGRAM_CORS_ORIGINS` even though the origin host equals the published host. A different origin, including a DNS name, needs it on a Node install too. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
+
+A browser page that fails the Host check gets an HTML 403. `/api` and MCP stay JSON. `curl` does not send `Origin`, so a token call only has to pass the Host check.
+
+### Checks on changes
+
+`POST`, `PUT`, `PATCH`, and `DELETE` on `/api` and `/api/v1` require `Content-Type: application/json`. That includes `DELETE` and the POST routes that take no fields:
 
 - `/api/trash/empty`
 - `/api/reference/sync`
@@ -91,7 +114,9 @@ The diagram curls above run against the browser routes. The token `DELETE` appli
 
 Production does not enable cross-origin browser access, because the UI and the API are the same port. Development CORS allows only the origins listed above.
 
-**MCP.** `/mcp` is streamable HTTP for an MCP client. It requires `Authorization: Bearer` and the automation token from Settings or from `nerdgram token create`. A missing, unknown, or revoked token is **401**. The call does not fall back to `/api`.
+### MCP
+
+`/mcp` is streamable HTTP for an MCP client. It requires `Authorization: Bearer` and the automation token from Settings or from `nerdgram token create`. A missing, unknown, or revoked token is **401**. The call does not fall back to `/api`.
 
 The token does not stop someone who can reach the browser routes, and it does not let another machine create a token. Token routes, GitHub sign-in, and disconnect accept only a TCP connection from the machine that runs NerdGram. Creating the repository does not, because that call does not take or return a token. The check uses the socket address, not the Host header and not `X-Forwarded-For`.
 
@@ -99,9 +124,13 @@ Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, in
 
 `nerdgram mcp` is a stdio proxy to `/api/v1` and uses the same token. Point `NERDGRAM_URL` at another machine only when that machine already accepts your Host. MCP stores no new credential. The listen address and the Docker publish `127.0.0.1:8787:8787` are unchanged. How to create the token and connect a client, including Docker and a LAN device, is in [Use cases](mcp.md#use-cases).
 
-**Files.** Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. Editor locks only keep two windows from writing the same diagram.
+### Files
 
-**GitHub and updates.** The sync token is stored as described in [GitHub sync](github-sync.md#github-sync). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
+Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. Editor locks only keep two windows from writing the same diagram.
+
+### GitHub and updates
+
+The sync token is stored as described in [GitHub sync](github-sync.md#github-sync). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
 
 ## Repository supply chain
 

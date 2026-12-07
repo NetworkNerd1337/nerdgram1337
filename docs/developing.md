@@ -49,9 +49,18 @@ Server tests set `fileParallelism: false` in `server/vitest.config.ts` because t
 
 The current tree also reports known warnings: `react(set-state-in-effect)` in the workspace, editor, settings, and reference pages, and `eslint(no-useless-escape)` in the Mermaid completion pattern. `react/only-export-components` is set to warn in `client/.oxlintrc.json`.
 
-CI (`.github/workflows/ci.yml`) has two jobs. **verify** checks out the repo without keeping git credentials, uses Node 20, runs `node scripts/check-version.mjs`, which checks versions and Markdown links, and `node scripts/check-supply-chain.mjs`, which requires every Action to be pinned to a 40-character SHA, rejects a `preinstall`, `install`, or `postinstall` script, and requires every direct dependency to be on `scripts/allowed-dependencies.json`. It runs that check again after `npm ci` so an installed package with a disallowed license fails.
+CI (`.github/workflows/ci.yml`) has two jobs.
 
-It runs `npm ci` for the root, client, and server, then fails if `git status --porcelain` is not empty, so a lockfile cannot drift from its `package.json`. It then runs lint, build, and test. It then runs `bash scripts/pack-cli-smoke.sh`, which dry-runs `npm pack` in `cli/` to validate the file list, then packs for real, installs that tarball in a clean directory, and runs `nerdgram --help`, a local `lint`, and `npx` from the tarball. **docker** uses Node 22, runs the version check, builds the image with `push` left false, and runs `bash scripts/docker-smoke.sh`.
+**verify** checks out the repo without keeping git credentials and uses Node 20. It runs:
+
+- `node scripts/check-version.mjs`, which checks versions and Markdown links
+- `node scripts/check-supply-chain.mjs`, which requires every Action to be pinned to a 40-character SHA, rejects a `preinstall`, `install`, or `postinstall` script, and requires every direct dependency to be on `scripts/allowed-dependencies.json`
+- that supply-chain check again after `npm ci`, so an installed package with a disallowed license fails
+- `npm ci` for the root, client, and server, then fails if `git status --porcelain` is not empty, so a lockfile cannot drift from its `package.json`
+- lint, build, and test
+- `bash scripts/pack-cli-smoke.sh`, which dry-runs `npm pack` in `cli/` to validate the file list, then packs for real, installs that tarball in a clean directory, and runs `nerdgram --help`, a local `lint`, and `npx` from the tarball
+
+**docker** uses Node 22, runs the version check, builds the image with `push` left false, and runs `bash scripts/docker-smoke.sh`.
 
 That script starts the image on `127.0.0.1:8787` with a read-only root and `tmpfs` on `/tmp`, checks health, templates, the syntax reference, a JSON write, uid 1001, mode `0600` on a token file, the absence of a git binary, and that a diagram is still there after `docker stop` and `docker start`. A root-owned bind mount stays up, reports a degraded data folder, refuses a save, and `nerdgram doctor` exits 2. A bind mount owned by `1001:1001` must accept a write. The script removes only the containers, volume, and temp directories it created.
 
