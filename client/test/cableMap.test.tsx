@@ -70,6 +70,22 @@ describe("cable map ui", () => {
     }
   });
 
+  it("keeps a quiet live region when the schedule has no warnings", async () => {
+    const doc = templateSingleIdf();
+    expect(validateMap(doc)).toEqual([]);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(<CableGrid doc={doc} onChange={() => undefined} />);
+    });
+    const live = host.querySelector("[role='status'][aria-live='polite']");
+    expect(live).toBeTruthy();
+    expect(live?.textContent?.trim()).toBe("");
+    expect(host.querySelector(".cable-warnings")).toBeNull();
+    expect(host.textContent).not.toContain("No schedule warnings");
+  });
+
   it("shows schedule warnings and keeps the grid on the theme", async () => {
     applyAppearance("dark");
     const doc = templateSingleIdf();

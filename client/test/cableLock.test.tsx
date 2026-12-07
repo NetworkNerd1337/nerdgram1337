@@ -8,12 +8,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 
 const acquireLock = vi.hoisted(() => vi.fn());
+const heartbeatLock = vi.hoisted(() => vi.fn());
 const releaseLock = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", () => ({
   ApiError: class ApiError extends Error {
-    status = 400;
-    code = "invalid";
+    status: number;
+    code = "locked";
+    constructor(status: number, body: { error?: string } = {}) {
+      super(typeof body.error === "string" ? body.error : `Request failed (${status})`);
+      this.status = status;
+    }
   },
   api: {
     readCableMap: vi.fn(async () => ({
@@ -22,7 +27,7 @@ vi.mock("../src/api", () => ({
       document: emptyCableMap("Lab"),
     })),
     acquireLock,
-    heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
+    heartbeatLock,
     releaseLock,
     toggleFavorite: vi.fn(),
     trashCableMap: vi.fn(),
@@ -31,6 +36,7 @@ vi.mock("../src/api", () => ({
   },
 }));
 
+import { ApiError } from "../src/api";
 import { CableEditor } from "../src/cable/CableEditor";
 
 describe("cable map lock", () => {
@@ -41,9 +47,28 @@ describe("cable map lock", () => {
     root = null;
     document.body.innerHTML = "";
     acquireLock.mockReset();
+    heartbeatLock.mockReset();
     releaseLock.mockReset();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
+
+  async function renderEditor() {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return host;
+  }
 
   it("asks for a lock on the cable map path", async () => {
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
@@ -64,6 +89,64 @@ describe("cable map lock", () => {
     });
     expect(acquireLock).toHaveBeenCalledWith("Sites/Lab.cablemap.json", expect.any(String));
     expect(host.textContent).not.toContain("Only .mmd diagram files are supported");
-    expect(host.textContent).toContain("You have this cable map open.");
+    expect(host.textContent).not.toContain("You have this cable map open.");
+  });
+
+  it("shows the other-holder banner when the lock is refused", async () => {
+    const refused = new ApiError(423, { error: "Lab is open on Engineer B. Try again when it's closed." });
+    acquireLock.mockRejectedValue(refused);
+    const host = await renderEditor();
+    expect(acquireLock).toHaveBeenCalled();
+    expect(host.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
+    expect(host.textContent).toContain("You can look, and changes are not saved.");
+    expect(host.textContent).not.toContain("You have this cable map open.");
+  });
+
+  it("stays quiet and keeps Save when a heartbeat fails for another reason", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 1000 });
+    releaseLock.mockResolvedValue(undefined);
+    heartbeatLock.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ heartbeatEveryMs: 1000 });
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = await renderEditor();
+    expect(host.textContent).not.toContain("You have this cable map open.");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    expect(save).toBeTruthy();
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    const calls = heartbeatLock.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(heartbeatLock.mock.calls.length).toBeGreaterThan(calls);
+    expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
+    expect(host.textContent).not.toContain("You have this cable map open.");
+  });
+
+  it("a 423 heartbeat is read-only and stops polling", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 1000 });
+    releaseLock.mockResolvedValue(undefined);
+    heartbeatLock.mockRejectedValue(new ApiError(423, { error: "Lab is open on Engineer B. Try again when it's closed." }));
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = await renderEditor();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const note = host.querySelector(".cable-editor-head [role='status'][aria-live='polite']");
+    expect(note).toBeTruthy();
+    expect(note?.textContent).toContain("Another window took over this cable map. Autosave has stopped.");
+    expect(note?.textContent).toContain("You can look, and changes are not saved.");
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const calls = heartbeatLock.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(heartbeatLock.mock.calls.length).toBe(calls);
   });
 });
