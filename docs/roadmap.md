@@ -138,7 +138,7 @@ Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not reque
 
 Released as v2.7.5. 2.7.1 is the previous release on the line before this one.
 
-Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank or templated schedule, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. From data reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV. The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme. CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it. See [Cable maps](features.md#cable-maps).
+Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank schedule, the cable map templates in the gallery, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. From data reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV. The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme. CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it. See [Cable maps](features.md#cable-maps).
 
 ## 2.7.6 Chronometer
 

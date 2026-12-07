@@ -1139,6 +1139,29 @@ a.docs-link .docs-link-icon {
   font-size: 0.9rem;
 }
 
+.card-thumb.cable-template-preview {
+  background: var(--bg-elevated);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  text-align: left;
+}
+
+.cable-template-preview p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.cable-template-preview p + p {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
 .card-body {
   padding: 0.85rem 0.95rem 1rem;
 }

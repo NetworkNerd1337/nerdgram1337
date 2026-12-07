@@ -1,3 +1,4 @@
+import { CABLE_TEMPLATE_CATEGORY } from "../../../server/src/cableMap/templates.ts";
 import type { TreeNode } from "../types";
 
 export type TemplateCardFields = {
@@ -7,6 +8,8 @@ export type TemplateCardFields = {
   tags: readonly string[];
   category: string;
   diagramType: string;
+  /** Extra card text, such as a cable map preview, included in search. */
+  previewText?: string;
 };
 
 export type TemplateFilters = {
@@ -56,6 +59,7 @@ export function filterTemplates<T extends TemplateCardFields>(
       template.category,
       template.diagramType,
       template.id,
+      template.previewText ?? "",
       ...template.tags,
     ]
       .join("\n")
@@ -80,6 +84,17 @@ export function templatePresentHref(id: string): string {
   return `/templates/present/${encodeURIComponent(id)}`;
 }
 
+/** Section anchor used by the gallery jump links and the cable map shortcut. */
+export function templateSectionId(category: string): string {
+  const slug = category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `template-${slug}`;
+}
+
+/** Gallery address that lands on the Cable maps section after a reload. */
+export function cableTemplatesHref(): string {
+  return `/templates?category=${encodeURIComponent(CABLE_TEMPLATE_CATEGORY)}#${templateSectionId(CABLE_TEMPLATE_CATEGORY)}`;
+}
+
 export function templateEditHref(id: string): string {
   return `/templates/edit/${encodeURIComponent(id)}`;
 }
@@ -93,6 +108,7 @@ export const TEMPLATE_CATEGORIES = [
   "OT & Industrial",
   "Data Center",
   "Operations & Planning",
+  CABLE_TEMPLATE_CATEGORY,
   "User created",
 ] as const;
 

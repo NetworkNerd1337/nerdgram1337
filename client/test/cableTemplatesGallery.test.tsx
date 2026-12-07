@@ -1,0 +1,285 @@
+/**
+ * @vitest-environment happy-dom
+ */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CABLE_TEMPLATES } from "../../server/src/cableMap/templates.ts";
+import { PaletteContext } from "../src/components/commandPaletteContext";
+import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
+import { applyAppearance } from "../src/lib/appearance";
+import { cableTemplatesHref } from "../src/lib/templateGallery";
+import { TemplatesPage } from "../src/pages/TemplatesPage";
+import { downloadSchedulePdf, gridSvg, labelsAsSvgText, pdfColumnGroups, rackSvg } from "../src/cable/download";
+import { toCsv } from "../../server/src/cableMap/csv.ts";
+import { documentCsvRows, labelRows } from "../../server/src/cableMap/parse.ts";
+import { rackLayout } from "../../server/src/cableMap/views.ts";
+
+vi.mock("../src/api", async () => {
+  const actual = await vi.importActual<typeof import("../src/api")>("../src/api");
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      tree: vi.fn(async () => ({ tree: [] })),
+      bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
+      setBookmarks: vi.fn(async (value: unknown) => value),
+      listCableMaps: vi.fn(async () => ({ maps: [] })),
+      templates: vi.fn(async () => ({
+        templates: [
+          {
+            id: "network-topology",
+            title: "Network topology",
+            description: "A campus access path for the lab",
+            tags: ["network"],
+            category: "Network",
+            theme: "neutral",
+            diagramType: "Flowchart",
+            cacheKey: "abc:1",
+            malformed: false,
+            error: null,
+            source: "flowchart LR\n  A-->B",
+            origin: "builtin",
+          },
+        ],
+      })),
+      syncStatus: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+      stylePresets: vi.fn(async () => ({ version: 1, defaultId: null, presets: [] })),
+    },
+  };
+});
+
+vi.mock("../src/components/MermaidThumbnail", () => ({
+  SourceThumbnail: () => <div className="card-thumb">diagram preview</div>,
+}));
+
+vi.mock("jspdf", async () => {
+  const actual = await vi.importActual<typeof import("jspdf")>("jspdf");
+  const Real = actual.jsPDF;
+  function QuietPdf(this: InstanceType<typeof Real>, ...args: ConstructorParameters<typeof Real>) {
+    const doc = new Real(...args);
+    doc.save = () => doc;
+    return doc;
+  }
+  return { ...actual, jsPDF: QuietPdf as unknown as typeof actual.jsPDF };
+});
+
+const updates = {
+  status: null,
+  versionInfo: null,
+  updateError: null,
+  job: null,
+  busy: false,
+  checking: false,
+  checkFeedback: null,
+  notice: null,
+  panel: null,
+  actionError: null,
+  openAbout: () => undefined,
+  closePanel: () => undefined,
+  checkNow: async () => undefined,
+  later: async () => undefined,
+  skip: async () => undefined,
+  clearSkipped: async () => undefined,
+  setAutomatic: async () => undefined,
+  setPrerelease: async () => undefined,
+  openNotes: () => undefined,
+  openUpgrade: () => undefined,
+  startApply: async () => undefined,
+  reload: () => undefined,
+  dismissNotice: () => undefined,
+} as UpdateContextValue;
+
+function Where() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate(-1)}>Go back</button>
+      <div id="where">{location.pathname}{location.search}{location.hash}|{JSON.stringify(location.state)}</div>
+    </>
+  );
+}
+
+describe("cable templates in the gallery", () => {
+  let root: Root | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+  });
+
+  async function render(entry = "/templates") {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[entry]}>
+          <UpdateContext.Provider value={updates}>
+            <PaletteContext.Provider value={{ setHost: () => undefined, openPalette: () => undefined }}>
+              <Where />
+              <TemplatesPage />
+            </PaletteContext.Provider>
+          </UpdateContext.Provider>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return host;
+  }
+
+  function card(title: string): HTMLElement {
+    const found = [...document.querySelectorAll(".template-card")].find((item) => item.querySelector("h3")?.textContent === title);
+    if (!found) throw new Error(`Missing card ${title}`);
+    return found as HTMLElement;
+  }
+
+  it("lists cable templates beside diagram templates, in light and dark", async () => {
+    for (const theme of ["light", "dark"] as const) {
+      applyAppearance(theme);
+      await render();
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(document.getElementById("template-cable-maps")).toBeTruthy();
+      for (const item of CABLE_TEMPLATES) {
+        const node = card(item.title);
+        expect(node.textContent).toContain(item.description);
+        expect(node.querySelectorAll(".template-meta")).toHaveLength(1);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[0]);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[2]);
+        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[1]);
+        expect(node.querySelector(".cable-template-preview")?.textContent).not.toContain(item.summary[0]);
+        expect(node.textContent).not.toContain("Cable maps");
+        expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
+      }
+      const diagram = card("Network topology");
+      expect(diagram.querySelector("a[href='/templates/present/network-topology']")).toBeTruthy();
+      expect(diagram.querySelector(".cable-template-preview")).toBeNull();
+      act(() => root?.unmount());
+      root = null;
+      document.body.innerHTML = "";
+    }
+    const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
+    expect(css).toContain(".card-thumb.cable-template-preview");
+    expect(css).toContain("var(--bg-elevated)");
+    expect(css).toContain("var(--ink)");
+  });
+
+  it("searches and filters cable templates, and the deep link survives the address", async () => {
+    await render("/templates?category=Cable%20maps#template-cable-maps");
+    expect(document.querySelector("select[aria-label='Filter by category']")).toBeTruthy();
+    const select = document.querySelector<HTMLSelectElement>("select[aria-label='Filter by category']");
+    expect(select?.value).toBe("Cable maps");
+    expect(document.getElementById("template-cable-maps")).toBeTruthy();
+    expect(document.querySelector("#template-network")).toBeNull();
+    expect(card("Branch office")).toBeTruthy();
+    const scrolls: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll() {
+      scrolls.push(this.id);
+    };
+    try {
+      await render("/templates?category=Cable%20maps#template-cable-maps");
+      const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
+      await act(async () => {
+        const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        proto?.set?.call(search, "oak");
+        search?.dispatchEvent(new Event("input", { bubbles: true }));
+        search?.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(card("Branch office")).toBeTruthy();
+      expect(scrolls.filter((id) => id === "template-cable-maps").length).toBeLessThanOrEqual(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    await render();
+    const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(search, "riser");
+      search?.dispatchEvent(new Event("input", { bubbles: true }));
+      search?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(card("Multi-floor riser")).toBeTruthy();
+    expect(document.querySelectorAll(".template-card")).toHaveLength(1);
+  });
+
+  it("replaces a template link so Back leaves the draft", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/templates", "/templates?use=cable-multi-floor"]} initialIndex={1}>
+          <UpdateContext.Provider value={updates}>
+            <PaletteContext.Provider value={{ setHost: () => undefined, openPalette: () => undefined }}>
+              <Where />
+              <TemplatesPage />
+            </PaletteContext.Provider>
+          </UpdateContext.Provider>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.getElementById("where")?.textContent?.startsWith("/tools/cables/new")).toBe(true);
+    await act(async () => {
+      document.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates|")).toBe(true);
+  });
+
+  it("opens a cable template in the cable editor and keeps diagram use on the file dialog", async () => {
+    await render();
+    const cable = card("Single IDF");
+    await act(async () => {
+      cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const where = document.getElementById("where")?.textContent ?? "";
+    expect(where.startsWith("/tools/cables/new")).toBe(true);
+    expect(where).toContain("Single IDF");
+    expect(where).toContain("cable-single-idf");
+    expect(document.body.textContent).not.toContain("Create diagram");
+
+    await render();
+    const diagram = card("Network topology");
+    await act(async () => {
+      diagram.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
+    expect(document.body.textContent).toContain("Create diagram");
+  });
+
+  it("exports every cable template as SVG, PDF, and labels", async () => {
+    for (const item of CABLE_TEMPLATES) {
+        const doc = item.build();
+        const grid = gridSvg(doc);
+        const racks = rackSvg(doc, rackLayout(doc));
+        expect(grid).toContain("<svg");
+        expect(grid).not.toContain("var(--");
+        expect(racks).toContain("<svg");
+        expect(racks).not.toContain("var(--");
+        expect(labelsAsSvgText(grid, "light")).toContain("<svg");
+        expect(labelsAsSvgText(racks, "dark")).toContain("<svg");
+        expect(toCsv(labelRows(doc))).toContain(doc.runs[0]?.label ?? "");
+        expect(pdfColumnGroups(documentCsvRows(doc)).length).toBeGreaterThan(0);
+        await downloadSchedulePdf(doc);
+      }
+    expect(cableTemplatesHref()).toBe("/templates?category=Cable%20maps#template-cable-maps");
+  });
+});

@@ -45,7 +45,10 @@ import {
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const FILE_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}\.mmd$/;
 
-/** Gallery sections, in display order. User created is always last. */
+/**
+ * Gallery sections, in display order. User created is always last.
+ * Cable maps is filled by the cable template catalog, not by `.mmd` files.
+ */
 export const TEMPLATE_CATEGORIES = [
   "Network",
   "Software",
@@ -54,6 +57,7 @@ export const TEMPLATE_CATEGORIES = [
   "OT & Industrial",
   "Data Center",
   "Operations & Planning",
+  "Cable maps",
   "User created",
 ] as const;
 

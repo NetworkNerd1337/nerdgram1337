@@ -16,8 +16,18 @@ import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
-import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { readCableDraft } from "../lib/cableDraft";
 import type { TreeNode } from "../types";
+
+function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
+  if (!state || typeof state !== "object") return null;
+  const record = state as { cableDraft?: unknown; cableTemplateId?: unknown };
+  const doc = normalizeDocument(record.cableDraft);
+  if (!doc) return null;
+  const templateId = typeof record.cableTemplateId === "string" ? record.cableTemplateId : "";
+  return { doc, templateId };
+}
 
 function filePaths(nodes: TreeNode[]): Set<string> {
   const paths = new Set<string>();
@@ -60,6 +70,10 @@ export function CableMapPage() {
     if (loading || recentCleared) return;
     writeRecent(localStorage, recent);
   }, [loading, recent, recentCleared]);
+
+  const fromGallery = location.pathname === "/tools/cables/new" ? draftFromState(location.state) : null;
+  const remembered = location.pathname === "/tools/cables/new" && !fromGallery && !draft ? readCableDraft() : null;
+  const activeDraft = fromGallery?.doc ?? draft ?? remembered;
 
   const mode = location.pathname.startsWith("/tools/cables/from-data")
     ? "data"
@@ -153,7 +167,15 @@ export function CableMapPage() {
         </header>
         {mode === "start" ? <CableStart maps={cableMaps} query={query} onQuery={setQuery} onDraft={openDraft} /> : null}
         {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
-        {mode === "edit" ? <CableEditor filePath={filePath} draft={draft} onSaved={() => void refreshQuiet()} onDirty={setDirty} /> : null}
+        {mode === "edit" ? (
+          <CableEditor
+            key={fromGallery?.templateId || filePath || "draft"}
+            filePath={filePath}
+            draft={activeDraft}
+            onSaved={() => void refreshQuiet()}
+            onDirty={setDirty}
+          />
+        ) : null}
       </main>
       {leaveHref ? (
         <ConfirmDialog

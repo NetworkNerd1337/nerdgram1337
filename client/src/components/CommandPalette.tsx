@@ -11,6 +11,7 @@ import {
 } from "../lib/commands";
 import { api } from "../api";
 import { searchDiagrams } from "../lib/diagramSearch";
+import { cableGalleryCards } from "../lib/cableGallery";
 import { syncTemplateCommands } from "../lib/templateCommands";
 import type { DiagramSearchHit } from "../types";
 import "../lib/builtinCommands";
@@ -62,7 +63,17 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
       .templates()
       .then((result) => {
         if (cancelled) return;
-        syncTemplateCommands(result.templates);
+        syncTemplateCommands([
+          ...result.templates,
+          ...cableGalleryCards().map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            category: item.category,
+            diagramType: item.diagramType,
+            tags: item.tags,
+          })),
+        ]);
         setTemplateEpoch((value) => value + 1);
       })
       .catch(() => undefined);

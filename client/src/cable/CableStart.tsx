@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { templateMdfTwoIdfs, templateSingleIdf } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CableMapIndex } from "../hooks/useWorkspace";
+import { cableTemplatesHref } from "../lib/templateGallery";
 
 export function CableStart({
   maps,
@@ -29,8 +29,7 @@ export function CableStart({
       </div>
       <h2>Starter templates</h2>
       <div className="cable-choices">
-        <button type="button" className="btn" onClick={() => onDraft(templateSingleIdf())}>Single IDF</button>
-        <button type="button" className="btn" onClick={() => onDraft(templateMdfTwoIdfs())}>MDF with two IDFs</button>
+        <Link className="btn" to={cableTemplatesHref()}>Browse cable map templates</Link>
       </div>
       <h2>Open a cable map</h2>
       <label className="cable-field">
