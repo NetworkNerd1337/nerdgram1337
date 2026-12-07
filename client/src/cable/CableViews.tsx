@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
-import { giveMarkmapViewport, inlineThemeColors, markmapPalette } from "../lib/configMapTheme";
+import { clearNanTransforms, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -92,7 +92,8 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
     const svg = svgRef.current;
     if (!svg) return;
     let dead = false;
-    void (async () => {
+    let started = false;
+    const mount = async () => {
       const { Transformer } = await import("markmap-lib/no-plugins");
       const { Markmap } = await import("markmap-view");
       if (dead || !svgRef.current) return;
@@ -108,9 +109,22 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
         color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
         style: () => inlineThemeColors(".cable-hierarchy .markmap-node text, .cable-hierarchy .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .cable-hierarchy .markmap-link { stroke: var(--line); }"),
       }, root);
-    })();
+      clearNanTransforms(svgRef.current);
+      window.setTimeout(() => {
+        if (!dead && svgRef.current) clearNanTransforms(svgRef.current);
+      }, 200);
+    };
+    const start = () => {
+      if (dead || started || !markmapHostIsReady(svg)) return;
+      started = true;
+      void mount();
+    };
+    start();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => start());
+    observer?.observe(svg);
     return () => {
       dead = true;
+      observer?.disconnect();
       mapRef.current?.destroy();
       mapRef.current = null;
     };

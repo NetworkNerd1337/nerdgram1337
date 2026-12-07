@@ -3635,14 +3635,29 @@ path.is-dimmed {
 }
 
 @media (max-width: 720px) {
-  .reference-top {
+  .reference-top,
+  .page-header,
+  .config-head,
+  .editor-top {
     flex-wrap: wrap;
     align-items: flex-start;
   }
 
   .reference-top-actions,
-  .header-actions {
+  .header-actions,
+  .page-header-actions {
+    flex: 1 1 100%;
     flex-wrap: wrap;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  .reference-top-left,
+  .page-header h1 {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 

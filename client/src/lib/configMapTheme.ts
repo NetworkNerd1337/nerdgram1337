@@ -13,6 +13,20 @@ export function giveMarkmapViewport(svg: SVGSVGElement): void {
   svg.setAttribute("height", String(height));
 }
 
+/** Markmap writes translate(NaN,NaN) when it fits a picture that has no size yet. */
+export function clearNanTransforms(svg: SVGSVGElement): void {
+  svg.querySelectorAll("[transform]").forEach((node) => {
+    const value = node.getAttribute("transform") ?? "";
+    if (!value.includes("NaN")) return;
+    node.setAttribute("transform", value.replace(/NaN/g, "0"));
+  });
+}
+
+export function markmapHostIsReady(svg: SVGSVGElement): boolean {
+  const box = svg.getBoundingClientRect();
+  return box.width > 1 && box.height > 1;
+}
+
 export function markmapPalette(): string[] {
   const style = getComputedStyle(document.documentElement);
   const pick = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
