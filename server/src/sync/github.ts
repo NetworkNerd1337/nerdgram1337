@@ -1,4 +1,4 @@
-import { SYNC_DOCS_URL, githubTimeoutMs } from "./constants.js";
+import { SYNC_DOCS_TEXT, githubTimeoutMs } from "./constants.js";
 import { clientIdOf, loadConfig } from "./configStore.js";
 import { readErrorStatus, rememberSecret, redactText } from "./redact.js";
 import { readStoredAuth, writeToken, type StoredAuth } from "./secrets.js";
@@ -81,7 +81,7 @@ export async function requestDeviceCode(clientId: string): Promise<DeviceCode> {
   const userCode = stringField(body, "user_code");
   const verificationUri = stringField(body, "verification_uri") || "https://github.com/login/device";
   if (!deviceCode || !userCode) {
-    throw httpFail(502, `${DEVICE_HELP} ${SYNC_DOCS_URL}`, "invalid_client");
+    throw httpFail(502, `${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   rememberSecret(deviceCode);
   return {
@@ -321,7 +321,7 @@ function deviceStartError(status: number, body: Record<string, unknown>): Error 
   ) {
     return httpFail(
       400,
-      `Device flow is not enabled for this OAuth app. ${DEVICE_HELP} ${SYNC_DOCS_URL}`,
+      `Device flow is not enabled for this OAuth app. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`,
       "device_flow_disabled",
     );
   }
@@ -333,7 +333,7 @@ function deviceStartError(status: number, body: Record<string, unknown>): Error 
     error === "unauthorized_client" ||
     error === "invalid_client"
   ) {
-    return httpFail(400, `GitHub rejected this client ID. ${DEVICE_HELP} ${SYNC_DOCS_URL}`, "invalid_client");
+    return httpFail(400, `GitHub rejected this client ID. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   return classifyResponse(status, body, new Headers());
 }

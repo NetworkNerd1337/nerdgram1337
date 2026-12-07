@@ -48,6 +48,10 @@ describe("forbidden host page", () => {
     expect(docker).toContain("docker compose up -d");
     expect(docker).toContain("cannot see the host");
     expect(docker).toContain("There is no login");
+    expect(docker.match(/Docker LAN settings/g)).toHaveLength(1);
+    expect(docker).toContain("Troubleshooting");
+    expect(docker).toContain("not loaded from the internet");
+    expect(docker).not.toContain('href="/docs');
     expect(docker).not.toContain("settings#host");
 
     const node = renderForbiddenHostPage({
@@ -60,6 +64,8 @@ describe("forbidden host page", () => {
     expect(node).toContain("http://127.0.0.1:8787/settings#host");
     expect(node).not.toContain("docker compose up -d");
     expect(node).not.toContain("NERDGRAM_ALLOWED_HOSTS: &quot;172.16.10.228&quot;");
+    expect(node).toContain("Troubleshooting");
+    expect(node).not.toContain('href="/docs');
   });
 
   it("serves HTML for a browser GET and JSON for /api, MCP, and other requests", async () => {
@@ -111,5 +117,24 @@ describe("forbidden host page", () => {
     expect(html.text).toContain("http://172.16.10.228:8787");
     expect(html.text).toContain("cannot see the host");
     expect(html.text).not.toContain("settings#host");
+    expect(html.text).toContain("Docker LAN settings");
+    expect(html.text).not.toContain('href="/docs');
+
+    const guide = await request(app())
+      .get("/docs/docs/install.md")
+      .set("Host", "172.16.10.228:8787")
+      .set("Accept", "text/html");
+    expect(guide.status).toBe(403);
+    expect(guide.text).toContain("Docker LAN settings");
+    expect(guide.text).toContain("not loaded from the internet");
+    expect(guide.text).not.toContain('href="/docs');
+
+    const docsApi = await request(app())
+      .get("/api/docs/page")
+      .query({ path: "docs/install.md" })
+      .set("Host", "172.16.10.228:8787")
+      .set("Accept", "text/html");
+    expect(docsApi.status).toBe(403);
+    expect(docsApi.body).toEqual({ error: "Forbidden host" });
   });
 });

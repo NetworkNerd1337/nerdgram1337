@@ -207,6 +207,11 @@ if (treeTag) {
   console.error(treeTag);
   process.exit(1);
 }
+const docsShip = bundledDocsShipError(root);
+if (docsShip) {
+  console.error(docsShip);
+  process.exit(1);
+}
 for (const file of markdownFiles(root)) {
   const listError = staleCodenameListError(readFileSync(file, "utf8"), expected, codename);
   if (listError) {
@@ -348,9 +353,230 @@ function assertMarkdownLinks(repoRoot) {
   }
 }
 
+/**
+ * The guides open on this machine from a git clone and the Docker image.
+ * A Docs control that still points at GitHub, a missing anchor, an npm package
+ * that ships the guides, or an image that leaves the guides out fails this check.
+ *
+ * @param {string} repoRoot
+ * @returns {string | null}
+ */
+export function bundledDocsShipError(repoRoot) {
+  const problems = [];
+  const roots = ["client/src", "server/src"];
+  const seenHref = new Set();
+  for (const dir of roots) {
+    for (const file of sourceFiles(join(repoRoot, dir))) {
+      const text = readFileSync(file, "utf8");
+      const rel = relative(repoRoot, file);
+      if (text.includes("blob/main/docs")) problems.push(`${rel} still points a doc link at GitHub blob/main/docs.`);
+      if (text.includes("tree/main/docs")) problems.push(`${rel} still points a doc link at GitHub tree/main/docs.`);
+      if (loadsRawGithubDoc(text)) problems.push(`${rel} still loads a doc from raw.githubusercontent.com.`);
+      for (const match of text.matchAll(/\/docs\/([A-Za-z0-9_./-]+\.md)(?:#([A-Za-z0-9_-]+))?/g)) {
+        const repoPath = match[1] ?? "";
+        const anchor = match[2] ?? "";
+        const key = `${repoPath}#${anchor}`;
+        if (seenHref.has(key)) continue;
+        seenHref.add(key);
+        checkDocTarget(repoRoot, problems, `${rel} href`, repoPath, anchor);
+      }
+    }
+  }
+  const links = readFileSync(join(repoRoot, "client/src/lib/docsLinks.ts"), "utf8");
+  if (!links.includes('return `/docs/${target.replace(/^\\/+/, "")}`;') && !links.includes("return `/docs/")) {
+    problems.push("docsHref must build a /docs/ path on this app.");
+  }
+  const pageDocs = [...links.matchAll(/:\s*"([^"]+)"/g)].map((match) => match[1] ?? "");
+  for (const target of pageDocs) {
+    const [file, anchor] = target.split("#");
+    checkDocTarget(repoRoot, problems, "PAGE_DOCS", file ?? "", anchor ?? "");
+  }
+  const notice = readFileSync(join(repoRoot, "client/src/lib/sourceNotice.ts"), "utf8");
+  for (const match of notice.matchAll(/heading:\s*"([^"]+)"/g)) {
+    checkDocTarget(repoRoot, problems, "source notice", "docs/generate-from-data.md", githubSlug(match[1] ?? ""));
+  }
+  for (const match of notice.matchAll(/\n\s+name:\s*"([^"]+)"/g)) {
+    checkDocTarget(repoRoot, problems, "source notice", "docs/translators.md", githubSlug(match[1] ?? ""));
+  }
+  const dockerfile = readFileSync(join(repoRoot, "Dockerfile"), "utf8");
+  if (!dockerfile.includes("COPY docs docs")) {
+    problems.push("Dockerfile build stage must COPY docs docs.");
+  }
+  if (!dockerfile.includes("scripts/allowed-dependencies.json")) {
+    problems.push("Dockerfile build stage must copy scripts/allowed-dependencies.json.");
+  }
+  if (!dockerfile.includes("COPY --link --from=build /src/docs /app/docs")) {
+    problems.push("Dockerfile runtime must copy /src/docs to /app/docs.");
+  }
+  if (!dockerfile.includes("COPY --link --from=build /src/README.md /src/SECURITY.md /src/CHANGELOG.md /app/")) {
+    problems.push("Dockerfile runtime must copy README.md, SECURITY.md, and CHANGELOG.md.");
+  }
+  const clientPkg = JSON.parse(readFileSync(join(repoRoot, "client/package.json"), "utf8"));
+  if (!clientPkg.dependencies?.["remark-gfm"]) {
+    problems.push("client/package.json must depend on remark-gfm.");
+  }
+  const lock = readFileSync(join(repoRoot, "client/package-lock.json"), "utf8");
+  if (!lock.includes('"remark-gfm"')) problems.push("client/package-lock.json must include remark-gfm.");
+  const allowed = readFileSync(join(repoRoot, "scripts/allowed-dependencies.json"), "utf8");
+  if (!allowed.includes("remark-gfm")) problems.push("scripts/allowed-dependencies.json must allow remark-gfm.");
+  const cliPkg = JSON.parse(readFileSync(join(repoRoot, "cli/package.json"), "utf8"));
+  const cliFiles = Array.isArray(cliPkg.files) ? cliPkg.files : [];
+  if (cliFiles.includes("bundled-docs")) {
+    problems.push("cli/package.json must not ship bundled-docs. Guides live in a git clone and the Docker image.");
+  }
+  const packScript = readFileSync(join(repoRoot, "scripts/build-cli-package.mjs"), "utf8");
+  if (packScript.includes("bundled-docs")) {
+    problems.push("scripts/build-cli-package.mjs must not stage bundled-docs.");
+  }
+  const ignorePath = join(repoRoot, ".dockerignore");
+  for (const name of ["docs/images/diagram-checks.png", "docs/images/social-preview.png"]) {
+    const linked = markdownMentions(repoRoot, name.split("/").pop() ?? name);
+    if (linked) {
+      problems.push(`${name} is linked from ${linked}, so the image must keep it.`);
+      continue;
+    }
+    if (existsSync(ignorePath)) {
+      const ignore = readFileSync(ignorePath, "utf8");
+      if (!ignore.includes(name)) problems.push(`.dockerignore must exclude unused ${name}.`);
+    } else if (existsSync(join(repoRoot, name))) {
+      problems.push(`${name} is in the image. Exclude it.`);
+    }
+  }
+  if (existsSync(ignorePath)) {
+    const ignore = readFileSync(ignorePath, "utf8");
+    if (ignore.includes("docs/demo.gif") || ignore.includes("**/*.gif")) {
+      problems.push("docs/demo.gif is used by README.md and must stay in the image.");
+    }
+  } else if (!existsSync(join(repoRoot, "docs/demo.gif"))) {
+    problems.push("docs/demo.gif is used by README.md and must stay in the image.");
+  }
+  for (const file of sourceFiles(join(repoRoot, "client/src"))) {
+    if (file.endsWith("DocMarkdown.tsx")) continue;
+    const sameTab = sameTabDocAnchor(readFileSync(file, "utf8"));
+    if (sameTab) problems.push(`${relative(repoRoot, file)} has a same-tab docs link (${sameTab}). Use DocsLink.`);
+  }
+  return problems.length > 0 ? problems.join("\n") : null;
+}
+
+function sameTabDocAnchor(text) {
+  const names = new Set();
+  for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/docs\/[^"'`]+)["'`]/g)) {
+    names.add(match[1]);
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+);/g)) {
+      if (names.has(match[1])) continue;
+      const expr = match[2] ?? "";
+      const mentions = [...names].some((name) => new RegExp(`\\b${name}\\b`).test(expr));
+      if (mentions || /["'`]\/docs\//.test(expr)) {
+        names.add(match[1]);
+        grew = true;
+      }
+    }
+  }
+  const tags = text.match(/<a\b(?:[^>"']|"[^"]*"|'[^']*')*>/g) ?? [];
+  for (const tag of tags) {
+    if (/\btarget\s*=\s*["']_blank["']/.test(tag) || /\btarget\s*=\s*\{["']_blank["']\}/.test(tag)) continue;
+    const href = /\bhref\s*=\s*(?:"(\/docs\/[^"]*)"|'(\/docs\/[^']*)'|\{([A-Za-z_$][\w$]*)\})/.exec(tag);
+    if (!href) continue;
+    if (href[1] || href[2] || (href[3] && names.has(href[3]))) return href[1] || href[2] || href[3];
+  }
+  return "";
+}
+
+function loadsRawGithubDoc(text) {
+  for (const match of text.matchAll(/https?:\/\/[^\s"'`<>)]+/gi)) {
+    let parsed;
+    try {
+      parsed = new URL(match[0]);
+    } catch {
+      continue;
+    }
+    if (parsed.hostname === "raw.githubusercontent.com") return true;
+  }
+  return false;
+}
+
+function checkDocTarget(repoRoot, problems, label, file, anchor) {
+  if (!file || file.includes("..") || (!file.startsWith("docs/") && !["README.md", "SECURITY.md", "CHANGELOG.md"].includes(file))) {
+    problems.push(`${label} target ${file}${anchor ? `#${anchor}` : ""} is not a bundled guide.`);
+    return;
+  }
+  const full = join(repoRoot, file);
+  if (!existsSync(full)) {
+    problems.push(`${label} file is missing: ${file}`);
+    return;
+  }
+  if (anchor && !headingSlugs(readFileSync(full, "utf8")).has(anchor)) {
+    problems.push(`${label} anchor #${anchor} is missing from ${file}.`);
+  }
+}
+
+function githubSlug(text) {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
+function markdownMentions(repoRoot, needle) {
+  const files = ["README.md", "SECURITY.md", ...markdownFiles(join(repoRoot, "docs"))];
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`\\]\\([^)]*${escaped}\\)`);
+  for (const file of files) {
+    const full = file.startsWith(repoRoot) ? file : join(repoRoot, file);
+    if (!existsSync(full)) continue;
+    if (pattern.test(readFileSync(full, "utf8"))) return relative(repoRoot, full);
+  }
+  return "";
+}
+
+function sourceFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules") continue;
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) sourceFiles(full, out);
+    else if (name.endsWith(".ts") || name.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
+
+function headingSlugs(markdown) {
+  const seen = new Map();
+  const slugs = new Set();
+  let fence = null;
+  for (const line of markdown.split(/\r?\n/)) {
+    const fenceMatch = /^(```+|~~~+)/.exec(line.trim());
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      if (!fence) fence = marker;
+      else if (fence === marker) fence = null;
+      continue;
+    }
+    if (fence) continue;
+    const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!heading) continue;
+    const base = heading[2]
+      .replace(/`([^`]+)`/g, "$1")
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s-]/gu, "")
+      .replace(/\s+/g, "-");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    slugs.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return slugs;
+}
+
 function markdownFiles(dir, out = []) {
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === "reference" || name === ".git") continue;
+    if (name === "node_modules" || name === "reference" || name === ".git" || name === "bundled-docs") continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) markdownFiles(full, out);
     else if (name.endsWith(".md")) out.push(full);

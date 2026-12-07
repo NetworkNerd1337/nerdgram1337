@@ -195,6 +195,8 @@ export type SyncStatus = {
   conflicts: SyncConflict[];
   device: { userCode: string; verificationUri: string; expiresAt: string } | null;
   docsUrl: string;
+  /** Repo path, such as docs/github-sync.md. docsUrl is the in-app route. */
+  docsGuide?: string;
   mirror: string;
   disconnected?: boolean;
   repoRemains?: boolean;

@@ -35,14 +35,20 @@ if (!pack || pack.name !== "nerdgram1337") {
   process.exit(1);
 }
 const files = (pack.files ?? []).map((file) => (typeof file === "string" ? file : file.path));
-const required = ["package.json", "bin/nerdgram.js", "dist/cli.js", "README.md", "LICENSE"];
+const required = [
+  "package.json",
+  "bin/nerdgram.js",
+  "dist/cli.js",
+  "README.md",
+  "LICENSE",
+];
 const missing = required.filter((file) => !files.includes(file));
 if (missing.length > 0) {
   console.error(`Tarball is missing ${missing.join(", ")}.`);
   console.error(files.join("\n"));
   process.exit(1);
 }
-if (files.some((file) => file.includes("node_modules") || file.startsWith("server/"))) {
+if (files.some((file) => file.includes("node_modules") || file.startsWith("server/") || file.startsWith("bundled-docs/"))) {
   console.error("Tarball includes files outside the CLI package.");
   process.exit(1);
 }

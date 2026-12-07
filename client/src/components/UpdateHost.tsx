@@ -28,7 +28,7 @@ import { UpdateContext, useUpdate, type CheckFeedback, type UpdatePanel } from "
 
 const TARGET_KEY = "nerdgram-update-target";
 const TLS_INSPECTION_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection";
+  "/docs/docs/troubleshooting.md#corporate-tls-inspection";
 
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message;
@@ -53,14 +53,16 @@ function manualCheckMessage(next: UpdateStatus): string | null {
   return null;
 }
 
+const TLS_INSPECTION_PHRASE = "corporate TLS inspection guide";
+
 function UpdateErrorMessage({ message }: { message: string }) {
-  const index = message.indexOf(TLS_INSPECTION_DOCS_URL);
+  const index = message.indexOf(TLS_INSPECTION_PHRASE);
   if (index < 0) return message;
   return (
     <>
       {message.slice(0, index)}
-      <ExternalLink href={TLS_INSPECTION_DOCS_URL}>corporate TLS inspection</ExternalLink>
-      {message.slice(index + TLS_INSPECTION_DOCS_URL.length)}
+      <DocsLink href={TLS_INSPECTION_DOCS_URL}>{TLS_INSPECTION_PHRASE}</DocsLink>
+      {message.slice(index + TLS_INSPECTION_PHRASE.length)}
     </>
   );
 }

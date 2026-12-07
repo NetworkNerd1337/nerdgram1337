@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
+import { DocsLink } from "../components/DocsLink";
 import { HeaderActions } from "../components/HeaderActions";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -179,7 +180,7 @@ export function ReferencePage() {
             </p>
             <p className="reference-meta">
               Cable maps are a separate tool. Their help is on the{" "}
-              <a href="https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#cable-maps">Cable map docs</a>.
+              <DocsLink href="/docs/docs/features.md#cable-maps">Cable map docs</DocsLink>.
             </p>
           </div>
         </div>

@@ -12,6 +12,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { setCableLeaveGuard } from "../lib/cableLeave";
+import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
@@ -106,17 +107,8 @@ export function CableMapPage() {
       return;
     }
     setCableLeaveGuard((href) => setLeaveHref(href));
-    const onClick = (event: MouseEvent) => {
-      const anchor = (event.target as Element | null)?.closest?.("a[href]");
-      if (!(anchor instanceof HTMLAnchorElement)) return;
-      if (anchor.target === "_blank" || anchor.origin !== window.location.origin) return;
-      const href = `${anchor.pathname}${anchor.search}`;
-      if (href === `${location.pathname}${location.search}`) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setLeaveHref(href);
-    };
-    document.addEventListener("click", onClick, true);
+    const onClick = (event: MouseEvent) => guardDirtyClick(event, setLeaveHref);
+    window.addEventListener("click", onClick, true);
     window.history.pushState({ cableGuard: true }, "");
     const onPop = () => {
       window.history.pushState({ cableGuard: true }, "");
@@ -125,7 +117,7 @@ export function CableMapPage() {
     window.addEventListener("popstate", onPop);
     return () => {
       setCableLeaveGuard(null);
-      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPop);
       if (!allowBack.current && window.history.state?.cableGuard) window.history.back();
     };

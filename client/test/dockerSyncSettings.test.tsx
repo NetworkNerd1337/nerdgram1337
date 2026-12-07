@@ -117,6 +117,16 @@ describe("Docker GitHub sync settings", () => {
     return [...document.querySelectorAll("button")].map((button) => (button.textContent ?? "").replace(/\s+/g, " ").trim());
   }
 
+  it("opens Full setup steps in a new tab", async () => {
+    sync.local = true;
+    sync.status = { ...signedIn(), tokenSource: null, docsUrl: "/docs/docs/github-sync.md" };
+    await render(<SettingsPage />);
+    const link = [...document.querySelectorAll("a")].find((item) => item.textContent === "Full setup steps");
+    expect(link?.getAttribute("href")).toBe("/docs/docs/github-sync.md");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener");
+  });
+
   it("shows Create repository in Docker and keeps Disconnect on the command line", async () => {
     await render(<SettingsPage />);
     const note = document.querySelector("[data-testid='docker-sync-note']")?.textContent ?? "";

@@ -6,6 +6,7 @@ Short answers to the questions that come up first, with a link to the page that 
 
 ## Contents
 
+- [Where are the docs?](#where-are-the-docs)
 - [What is NerdGram?](#what-is-nerdgram)
 - [Does my data leave this machine?](#does-my-data-leave-this-machine)
 - [Does a pasted configuration leave this browser?](#does-a-pasted-configuration-leave-this-browser)
@@ -22,6 +23,10 @@ Short answers to the questions that come up first, with a link to the page that 
 - [How does a node open another diagram?](#how-does-a-node-open-another-diagram)
 - [Is there a mobile app?](#is-there-a-mobile-app)
 - [Where do I ask a question or report a problem?](#where-do-i-ask-a-question-or-report-a-problem)
+
+## Where are the docs?
+
+They ship with a git clone and the Docker image. The Docs button in the header opens the copy for this version in a new tab. It does not load them from the internet, and there is no separate refresh. The npm package does not include the guides. See [Documentation](README.md).
 
 ## What is NerdGram?
 

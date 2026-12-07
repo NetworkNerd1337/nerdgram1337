@@ -17,6 +17,8 @@ import {
   GITHUB_DEVICE_URL,
   GITHUB_GRANT_SETTINGS_URL,
   STRUCTURAL_IDLE_MS,
+  SYNC_DOCS_GUIDE,
+  SYNC_DOCS_TEXT,
   SYNC_DOCS_URL,
   idleMs,
   reconcileMs,
@@ -96,6 +98,8 @@ export type SyncStatus = {
     expiresAt: string;
   } | null;
   docsUrl: string;
+  /** Repo path for the guide. docsUrl is the route inside the app. */
+  docsGuide: string;
   mirror: string;
 };
 
@@ -288,7 +292,7 @@ export async function startDeviceFlow(): Promise<SyncStatus> {
   const config = await loadConfig();
   const client = clientIdOf(config);
   if (!client.id) {
-    throw httpFail(400, `Add your GitHub OAuth app's client ID first. ${DEVICE_HELP} ${SYNC_DOCS_URL}`, "invalid_client");
+    throw httpFail(400, `Add your GitHub OAuth app's client ID first. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   const existing = await readToken();
   if (existing.source === "env") {
@@ -910,6 +914,7 @@ async function publicStatus(): Promise<SyncStatus> {
     })),
     device: deviceView,
     docsUrl: SYNC_DOCS_URL,
+    docsGuide: SYNC_DOCS_GUIDE,
     mirror: process.env.NERDGRAM_SYNC_MIRROR?.trim() ? "custom" : ".nerdgram-git",
   };
 }
@@ -971,7 +976,7 @@ async function requireToken(): Promise<{ token: string; source: TokenSource }> {
 function assertClientId(value: string): string {
   const id = value.trim();
   if (/^(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)/.test(id) || !CLIENT_ID_RE.test(id)) {
-    throw httpFail(400, `That client ID is not valid. ${DEVICE_HELP} ${SYNC_DOCS_URL}`, "invalid_client");
+    throw httpFail(400, `That client ID is not valid. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   return id;
 }
@@ -1169,7 +1174,7 @@ async function pollDevice(generation: number): Promise<void> {
   while (device && device.generation === generation && device.phase === "pending") {
     if (Date.now() >= device.expiresAt) {
       device.phase = "error";
-      device.error = { code: "invalid_client", message: `The sign-in code expired. Start again. ${SYNC_DOCS_URL}` };
+      device.error = { code: "invalid_client", message: `The sign-in code expired. Start again. ${SYNC_DOCS_TEXT}` };
       return;
     }
     await waitForDevicePoll(device?.intervalMs ?? 1000);

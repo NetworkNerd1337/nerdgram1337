@@ -22,12 +22,13 @@ describe("source notice anchors", () => {
     const notices = documentedSourceNotices();
     expect(notices.length).toBeGreaterThan(8);
     for (const notice of notices) {
-      const url = new URL(notice.href);
-      expect(url.pathname.endsWith(".md")).toBe(true);
-      const file = url.pathname.split("/docs/")[1] ?? "";
-      const hash = url.hash.slice(1);
+      expect(notice.href.startsWith("/docs/")).toBe(true);
+      const hashAt = notice.href.indexOf("#");
+      const file = notice.href.slice("/docs/".length, hashAt);
+      const hash = notice.href.slice(hashAt + 1);
+      expect(file.endsWith(".md")).toBe(true);
       expect(hash.length).toBeGreaterThan(0);
-      const anchors = docs.get(file) ?? headings(`docs/${file}`);
+      const anchors = docs.get(file) ?? headings(file);
       docs.set(file, anchors);
       expect(anchors.has(hash), `${notice.id} -> ${file}#${hash}`).toBe(true);
     }

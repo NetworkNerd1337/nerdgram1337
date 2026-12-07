@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
@@ -116,6 +117,7 @@ export function EditorsPage() {
       <main className="main editors-page">
         <header className="page-header">
           <h1>Who's editing</h1>
+          <HeaderActions docs="editing" />
         </header>
         <p className="sidebar-hint">
           Open diagrams and cable maps in this library. The list is read from the editor locks and does not take or break a lock.

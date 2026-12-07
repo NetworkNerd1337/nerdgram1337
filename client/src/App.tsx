@@ -11,6 +11,7 @@ import { NewDiagramPage } from "./pages/NewDiagramPage";
 import { PresentPage } from "./pages/PresentPage";
 import { ReferencePage } from "./pages/ReferencePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { DocsGuidePage } from "./pages/DocsGuidePage";
 import { HealthPage } from "./pages/HealthPage";
 import { EditorsPage } from "./pages/EditorsPage";
 import { TemplatePresentPage } from "./pages/TemplatePresentPage";
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/edit/*" element={<EditorPage />} />
         <Route path="/present/*" element={<PresentPage />} />
         <Route path="/reference" element={<ReferencePage />} />
+        <Route path="/docs/*" element={<DocsGuidePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/editing" element={<EditorsPage />} />

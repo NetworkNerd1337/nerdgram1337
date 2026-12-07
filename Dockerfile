@@ -50,7 +50,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY client/package.json client/package-lock.json client/
 COPY server/package.json server/package-lock.json server/
-COPY scripts/check-version.mjs scripts/codenames.mjs scripts/changelog-notes.mjs scripts/
+COPY scripts/check-version.mjs scripts/codenames.mjs scripts/changelog-notes.mjs scripts/build-cli-package.mjs scripts/allowed-dependencies.json scripts/
 # The server compile does not render diagrams. Skip the browser download here.
 ENV PUPPETEER_SKIP_DOWNLOAD=1
 RUN --mount=type=cache,target=/root/.npm \
@@ -62,6 +62,7 @@ COPY templates templates
 COPY reference reference
 COPY diagrams diagrams
 COPY Dockerfile compose.yaml compose.build.yaml README.md CHANGELOG.md LICENSE SECURITY.md ./
+COPY docs docs
 ARG NERDGRAM_VERSION=2.7.8
 ARG NERDGRAM_CODENAME=Chronometer
 ENV NERDGRAM_VERSION=${NERDGRAM_VERSION} \
@@ -128,12 +129,13 @@ COPY --link --from=build /src/templates /app/templates
 COPY --link --from=build /src/reference /app/reference
 COPY --link --from=build /src/diagrams /app/diagrams
 COPY --link --from=build /src/server/data /app/server/data
-COPY docs/schema /app/docs/schema
+COPY --link --from=build /src/README.md /src/SECURITY.md /src/CHANGELOG.md /app/
+COPY --link --from=build /src/docs /app/docs
 
 # The process can read these. It cannot change the bundled templates,
 # reference, or sample files. Synced reference pages go to /data.
-RUN chmod -R a-w /app/templates /app/reference /app/diagrams /app/docs/schema /app/server/dist /app/package.json /app/server/package.json \
- && chmod -R a+rX /app/templates /app/reference /app/diagrams /app/docs/schema /app/server /app/client /app/package.json \
+RUN chmod -R a-w /app/templates /app/reference /app/diagrams /app/docs /app/server/dist /app/package.json /app/server/package.json \
+ && chmod -R a+rX /app/templates /app/reference /app/diagrams /app/docs /app/server /app/client /app/package.json \
  && chmod -R a+rX /opt/puppeteer \
  && chmod -R a+x /opt/puppeteer \
  && printf '%s\n' '#!/bin/sh' 'exec node /app/server/dist/cli.js "$@"' > /usr/local/bin/nerdgram \

@@ -1,11 +1,6 @@
 import type { Request } from "express";
 import { parseHostHeader } from "./security.js";
 
-const DOCS_INSTALL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/install.md#publish-on-a-lan";
-const DOCS_TROUBLESHOOTING =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#the-browser-says-nerdgram-blocked-this-address";
-
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => {
     switch (ch) {
@@ -102,7 +97,7 @@ export function renderForbiddenHostPage(input: {
   docker: boolean;
 }): string {
   const copy = forbiddenHostCopy(input.hostHeader, input.port);
-  const fix = input.docker ? dockerFix(copy) : nodeFix(copy);
+  const fix = input.docker ? `<h2>Docker LAN settings</h2>\n${dockerFix(copy)}` : nodeFix(copy);
   const install = input.docker ? "Docker" : "Node";
   return `<!DOCTYPE html>
 <html lang="en">
@@ -167,6 +162,11 @@ export function renderForbiddenHostPage(input: {
     letter-spacing: -0.02em;
     line-height: 1.15;
   }
+  h2 {
+    margin: 1.4rem 0 0.4rem;
+    font-size: 1.15rem;
+    font-weight: 560;
+  }
   p { margin: 0 0 1rem; }
   .card {
     background: var(--card);
@@ -214,7 +214,8 @@ export function renderForbiddenHostPage(input: {
     ${fix}
   </div>
   <p class="note">Opening NerdGram on a network lets anyone who can reach the port use it. There is no login.</p>
-  <p class="links"><a href="${DOCS_INSTALL}">Docker LAN settings</a> · <a href="${DOCS_TROUBLESHOOTING}">Troubleshooting</a></p>
+  <h2>Troubleshooting</h2>
+  <p>This page is the response for a browser request whose <code>Host</code> is not allowed. <code>/api</code> and MCP still return JSON and do not show this page. The page does not list other allowed hosts. Open NerdGram at an allowed address, such as <code>http://127.0.0.1:${copy.port}</code>, to use the app. The guides are in that copy. They are not loaded from the internet.</p>
 </main>
 </body>
 </html>

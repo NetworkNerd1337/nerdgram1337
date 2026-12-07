@@ -27,7 +27,7 @@ import { githubSyncStatusCopy } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
-const DOCS = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/github-sync.md";
+const DOCS = "/docs/docs/github-sync.md";
 
 const SETTINGS_LINKS = [
   ["data-folder", "Data", "Data folder"],
@@ -339,7 +339,7 @@ export function SettingsPage() {
                 <li>Paste the Client ID below.</li>
               </ol>
               <p>
-                <a href={docs}>Full setup steps</a>
+                <DocsLink href={docs}>Full setup steps</DocsLink>
               </p>
               <label htmlFor="github-client-id">Client ID</label>
               <input

@@ -34,9 +34,7 @@ const TLS_CERT_CODES = new Set([
   "CERT_HAS_EXPIRED",
   "DEPTH_ZERO_SELF_SIGNED_CERT",
 ]);
-const TLS_INSPECTION_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection";
-const TLS_INSPECTION_MESSAGE = `A proxy or TLS inspection on this network is likely intercepting HTTPS. See ${TLS_INSPECTION_DOCS_URL}.`;
+const TLS_INSPECTION_MESSAGE = `A proxy or TLS inspection on this network is likely intercepting HTTPS. See the corporate TLS inspection guide (Docs in the NerdGram app, or docs/troubleshooting.md in the repo).`;
 
 export type UpdatePhase = "disabled" | "current" | "available" | "ahead" | "unknown" | "no_release";
 
