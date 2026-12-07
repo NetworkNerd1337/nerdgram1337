@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
@@ -28,6 +28,7 @@ function DocsGuideBody({ file, hash }: { file: string; hash: string }) {
   const [loadedFile, setLoadedFile] = useState(file);
   const [label, setLabel] = useState("Docs for this version");
   const [error, setError] = useState<string | null>(file ? null : "That page is not in the bundled docs.");
+  const placed = useRef(false);
   usePageTitle(pageTitle("Docs"));
   useCommandHost({
     route: "other",
@@ -70,11 +71,15 @@ function DocsGuideBody({ file, hash }: { file: string; hash: string }) {
   useEffect(() => {
     if (!markdown) return;
     const id = decodeURIComponent(hash.replace(/^#/, ""));
-    if (!id) {
-      window.scrollTo(0, 0);
+    if (id) {
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+      placed.current = true;
       return;
     }
-    document.getElementById(id)?.scrollIntoView({ block: "start" });
+    // A fresh page starts at the top. Back to the unhashed URL keeps the
+    // scroll position the browser restored.
+    if (!placed.current) window.scrollTo(0, 0);
+    placed.current = true;
   }, [markdown, hash]);
 
   return (
