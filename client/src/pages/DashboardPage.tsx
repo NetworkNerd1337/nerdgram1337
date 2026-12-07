@@ -27,7 +27,10 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
-import { NO_CABLE_MAPS, cableMapEditHref } from "../lib/cablePaths";
+import { sanitizeSvg } from "../cable/sanitizeSvg";
+import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
+import { CABLE_TEMPLATES_HREF, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import type { CableMapIndex } from "../hooks/useWorkspace";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -417,16 +420,8 @@ export function DashboardPage() {
     ? freshSearch.hits.filter((hit) => tagAllowed(hit.path) && includeWhenLayered(layeredOn(hit.path), layeredOnly))
     : null;
   const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
-  const cableQuery = query.toLowerCase();
-  const cableQueryHits = query
-    ? cableMaps.filter((map) => [map.name, map.path, ...map.labels].join(" ").toLowerCase().includes(cableQuery))
-    : [];
-  const cableFolderHits = query
-    ? []
-    : cableMaps.filter((map) => {
-        const parent = map.path.includes("/") ? map.path.slice(0, map.path.lastIndexOf("/")) : "";
-        return parent === folder;
-      });
+  const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query)) : [];
+  const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder));
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -477,7 +472,11 @@ export function DashboardPage() {
         navigate(`/edit/${path}`);
         return;
       } else if (modal.type === "rename") {
-        const nextName = modal.isFolder ? nameValue.trim() : ensureMmd(nameValue);
+        const nextName = modal.isFolder
+          ? nameValue.trim()
+          : isCableMapFile(modal.path)
+            ? cableRenameTarget(nameValue)
+            : ensureMmd(nameValue);
         if (!nextName) throw new Error("Name is required");
         const parent = modal.path.includes("/")
           ? modal.path.slice(0, modal.path.lastIndexOf("/"))
@@ -1205,14 +1204,22 @@ export function DashboardPage() {
             {cableQueryHits.length > 0 ? (
               <div className="cable-library">
                 <h2>Cable maps</h2>
-                <ul>
-                  {cableQueryHits.map((map) => (
-                    <li key={map.path}>
-                      <Link to={cableMapEditHref(map.path)}>{map.name}</Link>
-                      <span className="cable-path">{map.path}</span>
-                    </li>
-                  ))}
-                </ul>
+                <CableMapCards
+                  maps={cableQueryHits}
+                  view={view}
+                  favorited={(item) => favorites.includes(item)}
+                  dragPath={dragPath}
+                  onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                  onDragEnd={endDrag}
+                  onDragOver={rejectFileDrop}
+                  onDrop={dropOnFile}
+                  onFavorite={(item) => void toggleFavorite(item)}
+                  onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
+                  onRename={(item) => openRename(item, false)}
+                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                  onDuplicate={(item) => void duplicateItem(item)}
+                  onDelete={(item) => void handleDelete(item)}
+                />
               </div>
             ) : null}
             {shownSearch && shownSearch.length > 0 && view === "grid" ? (
@@ -1276,19 +1283,25 @@ export function DashboardPage() {
           </>
         ) : (
           <>
-            {cableFolderHits.length > 0 ? (
-              <div className="cable-library">
-                <h2>Cable maps</h2>
-                <ul>
-                  {cableFolderHits.map((map) => (
-                    <li key={map.path}>
-                      <Link to={cableMapEditHref(map.path)}>{map.name}</Link>
-                      <span>{map.runs} {map.runs === 1 ? "run" : "runs"}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            <div className="cable-library">
+              <h2>Cable maps <span className="template-count">{cableFolderHits.length}</span></h2>
+              <CableMapCards
+                maps={cableFolderHits}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+              />
+            </div>
             {folders.length > 0 &&
               browseSection(
                 folder !== "",
@@ -1650,6 +1663,8 @@ export function DiagramCard({
   onDuplicate,
   onDelete,
   onShare,
+  previewSvg,
+  folderLabel,
 }: {
   path: string;
   href?: string;
@@ -1670,7 +1685,10 @@ export function DiagramCard({
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  onShare: () => void;
+  onShare?: () => void;
+  /** Inline SVG for a cable map card. Diagram cards leave this empty and draw Mermaid. */
+  previewSvg?: string;
+  folderLabel?: string;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus | null>(null);
@@ -1699,15 +1717,19 @@ export function DiagramCard({
       onDrop={onDrop}
     >
       <div className="card-thumb-frame">
-        <MermaidThumbnail
-          path={path}
-          mtimeMs={mtimeMs}
-          cacheKey={meta?.cacheKey ?? null}
-          frontMatter={meta?.malformed === true}
-          frontMatterLine={meta?.errorLine}
-          onStatus={onThumbStatus}
-        />
-        <DiagramHealthBadge health={health} thumbnailShowsParseError={parseError} />
+        {previewSvg ? (
+          <div className="card-thumb cable-card-preview" dangerouslySetInnerHTML={{ __html: sanitizeSvg(previewSvg) }} />
+        ) : (
+          <MermaidThumbnail
+            path={path}
+            mtimeMs={mtimeMs}
+            cacheKey={meta?.cacheKey ?? null}
+            frontMatter={meta?.malformed === true}
+            frontMatterLine={meta?.errorLine}
+            onStatus={onThumbStatus}
+          />
+        )}
+        {previewSvg ? null : <DiagramHealthBadge health={health} thumbnailShowsParseError={parseError} />}
         <Link className="card-thumb-open" to={href} draggable={false} aria-label={`Open ${label.name}`} />
       </div>
       <div className="card-body">
@@ -1724,12 +1746,13 @@ export function DiagramCard({
             {label.subtitle}
           </p>
         ) : null}
+        {folderLabel ? <p className="card-title-line">{folderLabel}</p> : null}
         {match ? <SearchMatch hit={match} /> : null}
         {meta?.description && match?.field !== "description" ? (
           <p className="card-description">{meta.description}</p>
         ) : null}
         {meta?.malformed ? <p className="card-description">{SETTINGS_FIX_LINE}</p> : null}
-        <TagList tags={meta?.tags ?? []} onTag={onTag} />
+        {previewSvg ? null : <TagList tags={meta?.tags ?? []} onTag={onTag} />}
         <p>Updated {formatRelativeTime(mtimeMs)}</p>
         <ItemActions
           label={label.name}
@@ -1768,6 +1791,8 @@ export function ListRow({
   onDuplicate,
   onDelete,
   onShare,
+  previewSvg,
+  folderLabel,
 }: {
   path: string;
   href?: string;
@@ -1788,7 +1813,9 @@ export function ListRow({
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  onShare: () => void;
+  onShare?: () => void;
+  previewSvg?: string;
+  folderLabel?: string;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const health = diagramSurfaceHealth({
@@ -1810,7 +1837,11 @@ export function ListRow({
       onDrop={onDrop}
     >
       <div className="list-row-main">
-        <DiagramHealthBadge health={health} />
+        {previewSvg ? (
+          <div className="card-thumb cable-card-preview cable-list-preview" dangerouslySetInnerHTML={{ __html: sanitizeSvg(previewSvg) }} />
+        ) : (
+          <DiagramHealthBadge health={health} />
+        )}
         <div className="list-name-line">
           <Link to={href} draggable={false}>
             <strong>{label.name}</strong>
@@ -1826,8 +1857,9 @@ export function ListRow({
         {meta?.description && match?.field !== "description" ? (
           <div className="card-description">{meta.description}</div>
         ) : null}
-        <TagList tags={meta?.tags ?? []} onTag={onTag} />
+        {previewSvg ? null : <TagList tags={meta?.tags ?? []} onTag={onTag} />}
         <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
+          {folderLabel ? `${folderLabel} · ` : ""}
           {path} · Updated {formatRelativeTime(mtimeMs)}
           {meta?.malformed ? ` · ${SETTINGS_FIX_LINE}` : ""}
         </div>
@@ -1946,4 +1978,82 @@ function FolderCard({
       </div>
     </article>
   );
+}
+
+export function CableMapCards({
+  maps,
+  view,
+  favorited,
+  dragPath,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+  onFavorite,
+  onPresent,
+  onRename,
+  onMove,
+  onDuplicate,
+  onDelete,
+}: {
+  maps: CableMapIndex[];
+  view: "grid" | "list";
+  favorited: (path: string) => boolean;
+  dragPath: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragPayload) => void;
+  onDrop: (event: DragPayload) => void;
+  onFavorite: (path: string) => void;
+  onPresent: (path: string) => void;
+  onRename: (path: string) => void;
+  onMove: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDelete: (path: string) => void;
+}) {
+  if (maps.length === 0) {
+    return (
+      <div className="empty-state">
+        No cable maps here yet. <Link to={CABLE_TEMPLATES_HREF}>Browse cable map templates</Link>
+      </div>
+    );
+  }
+  const cards = maps.map((map) => {
+    const shared = {
+      path: map.path,
+      href: cableMapEditHref(map.path),
+      meta: {
+        path: map.path,
+        title: map.name,
+        description: "",
+        notes: "",
+        tags: [],
+        theme: null,
+        look: null,
+        layout: null,
+        malformed: false,
+        error: null,
+        errorLine: null,
+        cacheKey: `${map.path}:${map.mtimeMs}`,
+      },
+      onTag: () => undefined,
+      mtimeMs: map.mtimeMs,
+      favorited: favorited(map.path),
+      dragging: dragPath === map.path,
+      onDragStart: (event: DragEvent<HTMLElement>) => onDragStart(event, map.path),
+      onDragEnd,
+      onDragOver,
+      onDrop,
+      onFavorite: () => onFavorite(map.path),
+      onPresent: () => onPresent(map.path),
+      onRename: () => onRename(map.path),
+      onMove: () => onMove(map.path),
+      onDuplicate: () => onDuplicate(map.path),
+      onDelete: () => onDelete(map.path),
+      previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
+      folderLabel: cableFolderLabel(map.path),
+    };
+    return view === "list" ? <ListRow key={map.path} {...shared} /> : <DiagramCard key={map.path} {...shared} />;
+  });
+  return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
 }

@@ -245,6 +245,54 @@ function textSvg(title: string, lines: string[]): string {
   return parts.join("");
 }
 
+const PREVIEW_RUN_CAP = 48;
+const PREVIEW_LINE_CAP = 8;
+
+/** A short SVG for a dashboard card. Large maps stay a summary, not one line per run. */
+export function cablePreviewSvg(doc: CableMapDocument): string {
+  const title = doc.name.trim() || "Cable map";
+  const lines = [title];
+  if (doc.runs.length === 0) {
+    lines.push("No cable runs yet");
+  } else if (doc.runs.length > PREVIEW_RUN_CAP) {
+    lines.push(`${doc.runs.length} runs`);
+    const places = new Set<string>();
+    for (const run of doc.runs) {
+      const place = [run.source.building, run.source.room].map((part) => part.trim()).filter(Boolean).join(" ");
+      if (place) places.add(place);
+      if (places.size >= 4) break;
+    }
+    for (const place of places) lines.push(place);
+    lines.push("Summary");
+  } else {
+    const places = new Set<string>();
+    for (const run of doc.runs) {
+      const place = [run.source.building, run.source.room, run.source.panel || run.destination.outlet]
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(" · ");
+      if (!place || places.has(place)) continue;
+      places.add(place);
+      lines.push(place);
+      if (lines.length >= PREVIEW_LINE_CAP) break;
+    }
+    if (lines.length === 1) lines.push(`${doc.runs.length} ${doc.runs.length === 1 ? "run" : "runs"}`);
+  }
+  const height = 28 + lines.length * 18;
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="${height}" viewBox="0 0 320 ${height}">`,
+    `<rect width="320" height="${height}" fill="transparent"/>`,
+  ];
+  lines.forEach((line, index) => {
+    const size = index === 0 ? 15 : 12;
+    parts.push(
+      `<text x="12" y="${22 + index * 18}" fill="currentColor" font-family="sans-serif" font-size="${size}">${escapeXml(line)}</text>`,
+    );
+  });
+  parts.push("</svg>");
+  return parts.join("");
+}
+
 export function hierarchySvg(doc: CableMapDocument): string {
   const lines: { level: number; text: string }[] = [{ level: 1, text: doc.name || "Cable plant" }];
   for (const run of doc.runs) {

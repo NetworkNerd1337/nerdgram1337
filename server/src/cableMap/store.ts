@@ -6,7 +6,8 @@ import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
 import { hashContent, httpFail } from "../storage.js";
 import { assertWriteAllowed } from "../locks.js";
 import { moveToTrash } from "../trash.js";
-import { cableMapFileName, isCableMapPath, normalizeDocument, type CableMapDocument } from "./model.js";
+import { cablePreviewSvg } from "./views.js";
+import { cableMapFileName, emptyCableMap, isCableMapPath, normalizeDocument, type CableMapDocument } from "./model.js";
 
 export type CableMapSummary = {
   path: string;
@@ -14,6 +15,7 @@ export type CableMapSummary = {
   mtimeMs: number;
   runs: number;
   labels: string[];
+  preview: string;
 };
 
 const MAX_BYTES = 8_000_000;
@@ -48,15 +50,24 @@ async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promis
       const stat = await fs.stat(abs);
       const raw = await fs.readFile(abs, "utf8");
       const document = normalizeDocument(JSON.parse(raw) as unknown);
+      const name = document?.name || entry.name;
       out.push({
         path: rel,
-        name: document?.name || entry.name,
+        name,
         mtimeMs: stat.mtimeMs,
         runs: document?.runs.length ?? 0,
         labels: (document?.runs ?? []).map((run) => run.label).filter(Boolean).slice(0, 80),
+        preview: cablePreviewSvg(document ?? emptyCableMap(name)),
       });
     } catch {
-      out.push({ path: rel, name: entry.name, mtimeMs: 0, runs: 0, labels: [] });
+      out.push({
+        path: rel,
+        name: entry.name,
+        mtimeMs: 0,
+        runs: 0,
+        labels: [],
+        preview: cablePreviewSvg(emptyCableMap(entry.name.replace(/\.cablemap\.json$/i, ""))),
+      });
     }
   }
 }

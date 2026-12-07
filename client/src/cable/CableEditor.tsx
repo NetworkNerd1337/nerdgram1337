@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
@@ -39,13 +39,14 @@ export function CableEditor({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { resolved } = useAppearance();
   const [doc, setDoc] = useState<CableMapDocument | null>(filePath ? null : draft ?? emptyCableMap("Cable map"));
   const [savedJson, setSavedJson] = useState(() => (filePath ? "" : JSON.stringify(draft ?? emptyCableMap("Cable map"))));
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState(filePath);
   const [view, setView] = useState<ViewId>("grid");
-  const [presenting, setPresenting] = useState(false);
+  const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [error, setError] = useState("");
   const savedFromNav = (() => {
     const state = location.state as { savedNotice?: string } | null;

@@ -1,24 +1,33 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { CableMapCards } from "../pages/DashboardPage";
+import { useCableMapActions } from "./CableMapActions";
+import { cableMapsMatching, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import { cableTemplatesHref } from "../lib/templateGallery";
+import type { TreeNode } from "../types";
 
 export function CableStart({
   maps,
   query,
   onQuery,
   onDraft,
+  tree,
+  favorites = [],
+  onChanged,
 }: {
   maps: CableMapIndex[];
   query: string;
   onQuery: (value: string) => void;
   onDraft: (doc: CableMapDocument) => void;
+  tree: TreeNode[];
+  favorites?: readonly string[];
+  onChanged: () => void;
 }) {
-  const needle = query.trim().toLowerCase();
-  const shown = maps.filter((map) => {
-    if (!needle) return true;
-    return [map.name, map.path, ...map.labels].join(" ").toLowerCase().includes(needle);
-  });
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const actions = useCableMapActions(tree, favorites, onChanged);
+  const shown = sortCableMaps(cableMapsMatching(maps, query));
   return (
     <div className="cable-start">
       <h1>Cable map</h1>
@@ -36,17 +45,29 @@ export function CableStart({
         Search cable maps
         <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name, path, or cable ID" />
       </label>
-      {maps.length === 0 ? <p className="empty-state">No cable maps in this library yet.</p> : null}
-      {maps.length > 0 && shown.length === 0 ? <p className="empty-state">No cable maps match that search.</p> : null}
-      <ul className="cable-library">
-        {shown.map((map) => (
-          <li key={map.path}>
-            <Link to={`/tools/cables/edit/${map.path}`}>{map.name}</Link>
-            <span>{map.runs} {map.runs === 1 ? "run" : "runs"}</span>
-            <span className="cable-path">{map.path}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="view-toggle" role="group" aria-label="View mode">
+        <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
+        <button type="button" className={view === "list" ? "active" : ""} onClick={() => setView("list")}>List</button>
+      </div>
+      {maps.length > 0 && shown.length === 0 ? <p className="empty-state">No cable maps match that search.</p> : (
+        <CableMapCards
+          maps={shown}
+          view={view}
+          favorited={actions.favorited}
+          dragPath={actions.dragPath}
+          onDragStart={actions.onDragStart}
+          onDragEnd={actions.onDragEnd}
+          onDragOver={actions.onDragOver}
+          onDrop={actions.onDrop}
+          onFavorite={actions.onFavorite}
+          onPresent={actions.onPresent}
+          onRename={actions.onRename}
+          onMove={actions.onMove}
+          onDuplicate={actions.onDuplicate}
+          onDelete={actions.onDelete}
+        />
+      )}
+      {actions.dialogs}
     </div>
   );
 }

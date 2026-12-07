@@ -6,3 +6,7 @@ export const NO_CABLE_MAPS: { path: string; name: string; mtimeMs: number; runs:
 export function cableMapEditHref(filePath: string): string {
   return `/tools/cables/edit/${filePath}`;
 }
+
+export function cableMapPresentHref(filePath: string): string {
+  return `/tools/cables/edit/${filePath}?present=1`;
+}

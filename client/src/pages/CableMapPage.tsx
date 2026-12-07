@@ -45,7 +45,7 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, bookmarks, saveBookmarks, loading, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, refreshQuiet } = useWorkspace();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<CableMapDocument | null>(null);
   const [recentCleared, setRecentCleared] = useState(false);
@@ -199,7 +199,17 @@ export function CableMapPage() {
         <header className="config-head">
           <HeaderActions className="header-actions" docs="cables" backToDashboard />
         </header>
-        {mode === "start" ? <CableStart maps={cableMaps} query={query} onQuery={setQuery} onDraft={openDraft} /> : null}
+        {mode === "start" ? (
+          <CableStart
+            maps={cableMaps}
+            query={query}
+            onQuery={setQuery}
+            onDraft={openDraft}
+            tree={tree}
+            favorites={favorites}
+            onChanged={() => void refreshQuiet()}
+          />
+        ) : null}
         {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
         {mode === "edit" ? (
           <CableEditor
