@@ -50,7 +50,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY client/package.json client/package-lock.json client/
 COPY server/package.json server/package-lock.json server/
-COPY scripts/check-version.mjs scripts/codenames.mjs scripts/changelog-notes.mjs scripts/build-cli-package.mjs scripts/
+COPY scripts/check-version.mjs scripts/codenames.mjs scripts/changelog-notes.mjs scripts/build-cli-package.mjs scripts/allowed-dependencies.json scripts/
 # The server compile does not render diagrams. Skip the browser download here.
 ENV PUPPETEER_SKIP_DOWNLOAD=1
 RUN --mount=type=cache,target=/root/.npm \

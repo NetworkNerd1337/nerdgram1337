@@ -371,7 +371,7 @@ export function bundledDocsShipError(repoRoot) {
       const rel = relative(repoRoot, file);
       if (text.includes("blob/main/docs")) problems.push(`${rel} still points a doc link at GitHub blob/main/docs.`);
       if (text.includes("tree/main/docs")) problems.push(`${rel} still points a doc link at GitHub tree/main/docs.`);
-      if (text.includes("raw.githubusercontent.com")) problems.push(`${rel} still loads a doc from raw.githubusercontent.com.`);
+      if (loadsRawGithubDoc(text)) problems.push(`${rel} still loads a doc from raw.githubusercontent.com.`);
       for (const match of text.matchAll(/\/docs\/([A-Za-z0-9_./-]+\.md)(?:#([A-Za-z0-9_-]+))?/g)) {
         const repoPath = match[1] ?? "";
         const anchor = match[2] ?? "";
@@ -402,6 +402,9 @@ export function bundledDocsShipError(repoRoot) {
   if (!dockerfile.includes("COPY docs docs")) {
     problems.push("Dockerfile build stage must COPY docs docs.");
   }
+  if (!dockerfile.includes("scripts/allowed-dependencies.json")) {
+    problems.push("Dockerfile build stage must copy scripts/allowed-dependencies.json.");
+  }
   if (!dockerfile.includes("COPY --link --from=build /src/docs /app/docs")) {
     problems.push("Dockerfile runtime must copy /src/docs to /app/docs.");
   }
@@ -425,16 +428,42 @@ export function bundledDocsShipError(repoRoot) {
   if (packScript.includes("bundled-docs")) {
     problems.push("scripts/build-cli-package.mjs must not stage bundled-docs.");
   }
-  const ignore = readFileSync(join(repoRoot, ".dockerignore"), "utf8");
+  const ignorePath = join(repoRoot, ".dockerignore");
   for (const name of ["docs/images/diagram-checks.png", "docs/images/social-preview.png"]) {
     const linked = markdownMentions(repoRoot, name.split("/").pop() ?? name);
-    if (linked) problems.push(`${name} is linked from ${linked}, so the image must keep it.`);
-    else if (!ignore.includes(name)) problems.push(`.dockerignore must exclude unused ${name}.`);
+    if (linked) {
+      problems.push(`${name} is linked from ${linked}, so the image must keep it.`);
+      continue;
+    }
+    if (existsSync(ignorePath)) {
+      const ignore = readFileSync(ignorePath, "utf8");
+      if (!ignore.includes(name)) problems.push(`.dockerignore must exclude unused ${name}.`);
+    } else if (existsSync(join(repoRoot, name))) {
+      problems.push(`${name} is in the image. Exclude it.`);
+    }
   }
-  if (ignore.includes("docs/demo.gif") || ignore.includes("**/*.gif")) {
+  if (existsSync(ignorePath)) {
+    const ignore = readFileSync(ignorePath, "utf8");
+    if (ignore.includes("docs/demo.gif") || ignore.includes("**/*.gif")) {
+      problems.push("docs/demo.gif is used by README.md and must stay in the image.");
+    }
+  } else if (!existsSync(join(repoRoot, "docs/demo.gif"))) {
     problems.push("docs/demo.gif is used by README.md and must stay in the image.");
   }
   return problems.length > 0 ? problems.join("\n") : null;
+}
+
+function loadsRawGithubDoc(text) {
+  for (const match of text.matchAll(/https?:\/\/[^\s"'`<>)]+/gi)) {
+    let parsed;
+    try {
+      parsed = new URL(match[0]);
+    } catch {
+      continue;
+    }
+    if (parsed.hostname === "raw.githubusercontent.com") return true;
+  }
+  return false;
 }
 
 function checkDocTarget(repoRoot, problems, label, file, anchor) {
