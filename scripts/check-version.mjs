@@ -443,7 +443,7 @@ function headingSlugs(markdown) {
 
 function markdownFiles(dir, out = []) {
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === "reference" || name === ".git") continue;
+    if (name === "node_modules" || name === "reference" || name === ".git" || name === "bundled-docs") continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) markdownFiles(full, out);
     else if (name.endsWith(".md")) out.push(full);

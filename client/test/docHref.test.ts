@@ -33,5 +33,7 @@ describe("bundled doc links", () => {
     expect(resolveDocHref("docs/install.md", "../package.json").kind).toBe("none");
     expect(resolveDocHref("docs/features.md", "../../server/src/app.ts").kind).toBe("none");
     expect(resolveDocHref("README.md", "javascript:alert(1)").kind).toBe("none");
+    expect(resolveDocHref("README.md", "data:text/html,hi").kind).toBe("none");
+    expect(resolveDocHref("README.md", "vbscript:msgbox(1)").kind).toBe("none");
   });
 });

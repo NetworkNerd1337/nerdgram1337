@@ -55,7 +55,8 @@ function allowedAsset(relative: string): boolean {
  */
 export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref {
   const raw = href.trim();
-  if (!raw || raw.toLowerCase().startsWith("javascript:")) return { kind: "none" };
+  const scheme = raw.slice(0, raw.indexOf(":") + 1).toLowerCase();
+  if (!raw || scheme === "javascript:" || scheme === "data:" || scheme === "vbscript:") return { kind: "none" };
   if (raw.startsWith("#")) return { kind: "page", path: fromFile, hash: raw.slice(1) };
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) return { kind: "external", href: raw };
 
