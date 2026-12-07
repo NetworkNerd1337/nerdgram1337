@@ -181,7 +181,7 @@ function parseJunosBraces(text: string): ConfigNode[] {
       carrySecret = false;
       continue;
     }
-    if (carrySecret && /^(?:\/\*[\s\S]*?\*\/\s*)*\{/.test(line)) carrySecret = false;
+    if (carrySecret && lineOpensBlock(line)) carrySecret = false;
     if (carrySecret) {
       const without = line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/;\s*$/, "").trim();
       if (!without) {
@@ -227,10 +227,40 @@ function parseJunosBraces(text: string): ConfigNode[] {
   return roots;
 }
 
+/** Index just after the last character that is not a trailing block comment. */
+function endBeforeTrailingComments(line: string): number {
+  let end = line.length;
+  for (;;) {
+    let cursor = end;
+    while (cursor > 0 && /\s/.test(line[cursor - 1] ?? "")) cursor -= 1;
+    if (cursor < 2 || line[cursor - 1] !== "/" || line[cursor - 2] !== "*") return cursor;
+    const open = line.lastIndexOf("/*", cursor - 2);
+    if (open < 0) return cursor;
+    end = open;
+  }
+}
+
 /** A `;` ends the statement, including one with a trailing block comment. */
 function statementClosed(line: string): boolean {
-  const bare = line.replace(/(?:\s*\/\*[\s\S]*?\*\/)+\s*$/g, "").trim();
-  return bare.endsWith(";");
+  const end = endBeforeTrailingComments(line);
+  return end > 0 && line[end - 1] === ";";
+}
+
+/** The first token is `{`, after any leading block comments. */
+function lineOpensBlock(line: string): boolean {
+  let at = 0;
+  while (at < line.length) {
+    const ch = line[at] ?? "";
+    if (/\s/.test(ch)) {
+      at += 1;
+      continue;
+    }
+    if (!line.startsWith("/*", at)) return ch === "{";
+    const close = line.indexOf("*/", at + 2);
+    if (close < 0) return false;
+    at = close + 2;
+  }
+  return false;
 }
 
 /** Comments before the first token. The secret mask still sees that token. */
