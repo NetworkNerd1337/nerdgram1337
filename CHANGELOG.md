@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** The preview refs, the link-dialog search, style-preset loading, the settings status request, and the editor's cancel-render callback no longer trip the React hooks lint. The first paint and the commits those effects run on are unchanged (#514).
 
 ## 2.7.7 "Chronometer" - 2026-12-06
 

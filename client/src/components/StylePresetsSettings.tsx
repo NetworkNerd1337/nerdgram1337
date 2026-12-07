@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import { api } from "../api";
 import { SettingsCard } from "./SettingsCard";
@@ -32,9 +32,10 @@ export function StylePresetsSettings() {
   };
 
   useEffect(() => {
-    void load().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Style presets could not be loaded.");
-    });
+    void api.stylePresets().then(
+      (next) => setDoc(next),
+      (err: unknown) => setError(err instanceof Error ? err.message : "Style presets could not be loaded."),
+    );
   }, []);
 
   const run = async (action: () => Promise<void>) => {
@@ -103,11 +104,13 @@ export function StylePresetsSettings() {
     await importText(await file.text());
   };
 
+  const importTextRef = useRef(importText);
+
   useEffect(() => {
     const raw = sessionStorage.getItem(IMPORT_PRESET_KEY);
     if (!raw) return;
     sessionStorage.removeItem(IMPORT_PRESET_KEY);
-    void importText(raw);
+    void importTextRef.current(raw);
   }, []);
 
   return (

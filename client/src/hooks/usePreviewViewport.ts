@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 import { useDiagramView } from "./useDiagramView";
 import { useStageSize } from "./useStageSize";
 import { useViewGestures } from "./useViewGestures";
@@ -9,9 +9,11 @@ import { cssTransform, type Size } from "../lib/viewTransform";
  * Pan and zoom for the editor preview. The camera lives here, not in render
  * state that follows the source, so a keystroke does not snap the view back.
  */
-export function usePreviewViewport(svgHtml: string) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
+export function usePreviewViewport(
+  svgHtml: string,
+  stageRef: RefObject<HTMLDivElement | null>,
+  canvasRef: RefObject<HTMLDivElement | null>,
+) {
   const [content, setContent] = useState<Size | null>(null);
   const viewport = useStageSize(stageRef);
   const camera = useDiagramView(viewport, content, { readable: true });
@@ -30,7 +32,7 @@ export function usePreviewViewport(svgHtml: string) {
     setContent((prev) =>
       prev && prev.width === next.width && prev.height === next.height ? prev : next,
     );
-  }, [svgHtml]);
+  }, [canvasRef, svgHtml]);
 
   const ready = content != null && viewport != null && viewport.width > 0 && viewport.height > 0;
   const revealed = ready && camera.placed;
@@ -44,8 +46,6 @@ export function usePreviewViewport(svgHtml: string) {
     : { visibility: "hidden" as const };
 
   return {
-    stageRef,
-    canvasRef,
     camera,
     gestures,
     canvasStyle,
