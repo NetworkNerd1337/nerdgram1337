@@ -6,7 +6,7 @@ NerdGram handles API tokens, GitHub sync credentials, and network inventory on y
 
 Support covers the life of a major.minor line. The supported line is 2.7. Every 2.7.x patch is supported until the next minor or major release, for example 2.8.0 or 3.0.0. After that release, 2.7.x gets no support and no fixes.
 
-Within the line, only the newest release is published. That release is 2.7.8. Security fixes land there. 2.7.8 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
+Within the line, only the newest release is published. That release is 2.7.9. Security fixes land there. 2.7.9 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version is unpublished from npm where npm allows it, and its GHCR version tag is removed. Only the previous release gets that grace period.
 
@@ -14,8 +14,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 2.7.8 | | | Current release. Chronometer. |
-| 2.7.7 | 2026-12-07 | 2027-01-06 | Previous release. Chronometer. |
+| 2.7.9 | | | Current release. Chronometer. |
+| 2.7.8 | 2026-12-07 | 2027-01-06 | Previous release. Chronometer. |
+| 2.7.7 | 2026-12-07 | 2027-01-06 | Chronometer. |
 | 2.7.6 | 2026-12-06 | 2027-01-05 | Chronometer. |
 | 2.7.5 | 2026-12-06 | 2027-01-05 | Chronometer. |
 | 2.7.1 | 2026-12-06 | 2027-01-05 | Octant. |
@@ -28,7 +29,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 | 2.6.4 | 2026-12-03 | 2027-01-02 | Astrolabe. |
 | 2.1.22, 2.1.23, and 2.1.24 | | | Docker and GHCR only. Never published to npm. Azimuth. |
 
-2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite. 2.6.0 through 2.6.4 are Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, and 2.7.8 are Chronometer.
+2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite. 2.6.0 through 2.6.4 are Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, 2.7.8, and 2.7.9 are Chronometer.
 
 | Version | Supported |
 | --- | --- |
