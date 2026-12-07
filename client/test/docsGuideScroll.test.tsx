@@ -15,7 +15,7 @@ vi.mock("../src/api", () => ({
       path: "docs/features.md",
       markdown: "# Guide\n\n## Tokens\n\nA long page.\n",
     })),
-    version: vi.fn(async () => ({ version: "2.7.8", codename: "Chronometer" })),
+    version: vi.fn(async () => ({ version: "0.0.0", codename: "Fixture" })),
   },
 }));
 
