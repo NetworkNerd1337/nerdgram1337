@@ -595,6 +595,93 @@ interface Vlan10
     }
   });
 
+  it("hides a Junos secret continued on the next line when the statement has no semicolon", () => {
+    const cases: Array<[string, string]> = [
+      [
+        "system {\n login {\n user u {\n authentication {\n encrypted-password\n zqEnc;\n }\n }\n }\n}\n",
+        "zqEnc",
+      ],
+      ["security {\n ike {\n policy P {\n pre-shared-key ascii-text\n zqPsk;\n }\n }\n }\n", "zqPsk"],
+      ["system {\n login {\n user u {\n authentication {\n secret\n zqSec;\n }\n }\n }\n}\n", "zqSec"],
+      ["protocols {\n bgp {\n group G {\n md5 1 key\n zqMd5;\n }\n }\n }\n", "zqMd5"],
+      ["protocols {\n bgp {\n group G {\n authentication-key\n zqAuth;\n peer-as 65001;\n }\n }\n }\n", "zqAuth"],
+    ];
+    for (const [src, secret] of cases) {
+      const parsed = parseConfig(src, "junos");
+      expect(parsed.ok, secret).toBe(true);
+      if (!parsed.ok) continue;
+      const lines = parsed.document.root.lines.join("\n");
+      expect(lines, secret).not.toContain(secret);
+      expect(lines, secret).toContain(MARK);
+    }
+    const closed = parseConfig(
+      "protocols {\n bgp {\n group G {\n authentication-key zqClosed;\n peer-as 65001;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(closed.ok).toBe(true);
+    if (closed.ok) {
+      const lines = closed.document.root.lines.join("\n");
+      expect(lines).not.toContain("zqClosed");
+      expect(lines).toContain("peer-as 65001");
+    }
+  });
+
+  it("does not carry a secret into a Junos block opened by the keyword", () => {
+    const login = parseConfig(
+      "system { login { password { format sha512; minimum-length 8; } } }\n",
+      "junos",
+    );
+    expect(login.ok).toBe(true);
+    if (login.ok) {
+      const lines = login.document.root.lines.join("\n");
+      expect(lines).toContain("format sha512");
+      expect(lines).toContain("minimum-length 8");
+      expect(lines).not.toContain(MARK);
+    }
+    const changes = parseConfig("system { login { password { minimum-changes 2; } } }\n", "junos");
+    expect(changes.ok).toBe(true);
+    if (changes.ok) expect(changes.document.root.lines.join("\n")).toContain("minimum-changes 2");
+    const clients = parseConfig("snmp { community password { clients 10.0.0.0/8; } }\n", "junos");
+    expect(clients.ok).toBe(true);
+    if (clients.ok) expect(clients.document.root.lines.join("\n")).toContain("clients 10.0.0.0/8");
+    const macsec = parseConfig(
+      "security { macsec { connectivity-association CA1 { pre-shared-key { ckn hex zqName; cak hex zqCak; } } } }\n",
+      "junos",
+    );
+    expect(macsec.ok).toBe(true);
+    if (macsec.ok) {
+      const lines = macsec.document.root.lines.join("\n");
+      expect(lines).toContain("ckn hex zqName");
+      expect(lines).toContain("cak");
+      expect(lines).not.toContain("zqCak");
+    }
+  });
+
+  it("hides a junk keyword in the secret slot when another token follows", () => {
+    const snmp = maskLine("snmp-server user u g v3 auth sha set-key zqSnmp").text;
+    expect(snmp).toContain("set-key");
+    expect(snmp).not.toContain("zqSnmp");
+    const both = maskLine("snmp-server user u g v3 auth md5 set-key zqSnmp priv aes 128 zqPriv").text;
+    expect(both).not.toContain("zqSnmp");
+    expect(both).not.toContain("zqPriv");
+    expect(both).toContain("aes 128");
+    const typed = maskLine("set protocols bgp group G authentication-key type 7 zqBgp").text;
+    expect(typed).toContain("type 7");
+    expect(typed).not.toContain("zqBgp");
+    expect(maskLine("authentication-key type 7").text).toContain(MARK);
+    const value = maskLine("ntp authentication-key 1 md5 value zqNtp").text;
+    expect(value).toContain("value");
+    expect(value).not.toContain("zqNtp");
+    const typedNtp = maskLine("ntp authentication-key 1 md5 type zqNtp").text;
+    expect(typedNtp).toContain("type");
+    expect(typedNtp).not.toContain("zqNtp");
+    const kept = maskLine("ntp authentication-key 1 md5 value 7").text;
+    expect(kept).not.toMatch(/\bvalue\b/);
+    expect(kept).toMatch(/\b7\b/);
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
+    expect(maskLine("priv des key-string localizedkey").text).toContain("localizedkey");
+  });
+
   it("leaves a description that is not a secret command as written", () => {
     expect(maskLine("description x md5 SECRET").text).toBe("description x md5 SECRET");
     const quoted = maskLine('description "a ; password SEC Q"').text;

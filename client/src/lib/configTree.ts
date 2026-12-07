@@ -181,6 +181,7 @@ function parseJunosBraces(text: string): ConfigNode[] {
       carrySecret = false;
       continue;
     }
+    if (carrySecret && /^(?:\/\*[\s\S]*?\*\/\s*)*\{/.test(line)) carrySecret = false;
     if (carrySecret) {
       const without = line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/;\s*$/, "").trim();
       if (!without) {
@@ -220,7 +221,7 @@ function parseJunosBraces(text: string): ConfigNode[] {
     if (parent) parent.children.push(item);
     else roots.push(item);
     if (opens) stack.push(item);
-    carrySecret = !closed && (keepOpenNtpValue || secretStatementContinues(peeled.rest));
+    carrySecret = !closed && !opens && (keepOpenNtpValue || secretStatementContinues(peeled.rest));
   }
   for (const root of roots) collectLines(root);
   return roots;
@@ -494,7 +495,7 @@ function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean }
   return { text: `${line.slice(0, at)}${MASK}${line.slice(at + bare[0].length)}`, masked: true };
 }
 
-const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password-hash|password|secret|key)\b/gi;
+const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password-hash|cak|password|secret|key)\b/gi;
 const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des|keyed-sha1)$/i;
 const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 const PUBLIC_KEY = /^(?:ssh-rsa|ssh-dss|ssh-ed25519|ecdsa-sha2-\S+|ssh-ecdsa)$/i;
@@ -713,7 +714,7 @@ function maskPrivPasswords(line: string): { text: string; masked: boolean } {
         token = pass.word;
       }
     }
-    if (/^(?:key-string|text)$/i.test(token)) {
+    if (/^(?:key-string|text|set-key)$/i.test(token)) {
       const pass = nextWord(line, at + token.length);
       if (pass && !/^localized/i.test(pass.word)) {
         at = pass.at;
@@ -766,7 +767,7 @@ function maskAuthPasswords(line: string): string {
         at = tok.at + tok.word.length;
         continue;
       }
-      if (/^(?:key-string|text)$/i.test(tok.word) && following && !/^priv$/i.test(following.word) && !/^localized/i.test(following.word)) {
+      if (/^(?:key-string|text|set-key)$/i.test(tok.word) && following && !/^priv$/i.test(following.word) && !/^localized/i.test(following.word)) {
         at = tok.at + tok.word.length;
         continue;
       }
@@ -872,6 +873,14 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         index = at + value.length;
         continue;
       }
+      if (/^pre-shared-key$/i.test(word) && /^ckn$/i.test(value)) {
+        skippedChain = true;
+        break;
+      }
+      if ((/^pre-shared-key$/i.test(word) || /^cak$/i.test(word)) && /^(?:cak|hex|hexadecimal|ascii-text|ascii)$/i.test(value)) {
+        index = at + value.length;
+        continue;
+      }
       if (/^pre-shared-key$/i.test(word) && /^(?:local|remote)$/i.test(value)) {
         index = at + value.length;
         continue;
@@ -910,13 +919,31 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         continue;
       }
       if (/^authentication-key$/i.test(word) && !skippedAlgo && /^type$/i.test(value)) {
-        const nextAlgo = /^\s+(\S+)/.exec(line.slice(at + value.length));
-        if (nextAlgo?.[1] && NTP_ALGO.test(nextAlgo[1])) {
+        const nextAt = skipGap(line, at + value.length);
+        const nextAlgo = /^\S+/.exec(line.slice(nextAt));
+        if (nextAlgo?.[0] && NTP_ALGO.test(nextAlgo[0])) {
           sawJunosType = true;
           index = at + value.length;
           continue;
         }
-        if (nextAlgo?.[1] && !/\bntp\b/i.test(line)) {
+        if (nextAlgo?.[0] && ENCRYPTION_TYPE.test(nextAlgo[0]) && !/\bntp\b/i.test(line)) {
+          const afterDigit = skipGap(line, nextAt + nextAlgo[0].length);
+          if (afterDigit < line.length) {
+            secretIsNext = true;
+            index = nextAt + nextAlgo[0].length;
+            continue;
+          }
+        }
+        if (nextAlgo?.[0] && !/\bntp\b/i.test(line)) {
+          secretIsNext = true;
+          index = at + value.length;
+          continue;
+        }
+      }
+      if (/^(?:value|type)$/i.test(value) && skippedAlgo && !sawJunosType) {
+        const nextAt = skipGap(line, at + value.length);
+        const following = /^\S+/.exec(line.slice(nextAt));
+        if (following && !ENCRYPTION_TYPE.test(following[0])) {
           secretIsNext = true;
           index = at + value.length;
           continue;
