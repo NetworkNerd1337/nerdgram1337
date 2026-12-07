@@ -40,7 +40,7 @@ Ryan calls a milestone release. Until that call, changes start as issues, fold i
 
 Support covers the life of a major.minor line. When a milestone is published, the previous release is deprecated that day and keeps a 30-day grace period. The table and the wording are under [Supported versions](releases.md#supported-versions). How to move an install is in [Upgrading](upgrading.md).
 
-The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, and 2.7.7 are Chronometer. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
+The code names below are the names planned for those milestones. A name goes into the `codenames` map when that milestone is cut. 2.5.0 Crossstaff, 2.5.5 Theodolite, 2.5.6 Theodolite, 2.5.7 Theodolite, 2.6 Astrolabe, 2.6.5 Quadrant, 2.6.6 Quadrant, 2.6.7 Quadrant, 2.6.8 Quadrant, 2.6.9 Quadrant, and 2.7 Octant are in the map. 2.6.0, 2.6.1, 2.6.2, 2.6.3, and 2.6.4 use Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, and 2.7.8 are Chronometer. Later names are not, until those milestones are cut. The map, and the names already shipped, are in [Version numbers and code names](releases.md#version-numbers-and-code-names).
 
 ## Milestones
 
