@@ -437,9 +437,9 @@ describe("update check API", () => {
       const manual = await manualCheck();
       expect(manual.error?.code).toBe("tls");
       expect(manual.error?.message).toMatch(/proxy or TLS inspection/i);
-      expect(manual.error?.message).toContain(
-        "/docs/docs/troubleshooting.md#corporate-tls-inspection",
-      );
+      expect(manual.error?.message).toContain("corporate TLS inspection guide");
+      expect(manual.error?.message).toContain("docs/troubleshooting.md in the repo");
+      expect(manual.error?.message).not.toContain("/docs/docs/");
       expect(manual.error?.message).not.toMatch(/NODE_TLS_REJECT_UNAUTHORIZED|rejectUnauthorized/i);
     }
 

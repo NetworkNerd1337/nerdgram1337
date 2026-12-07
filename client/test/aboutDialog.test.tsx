@@ -225,7 +225,8 @@ describe("About dialog", () => {
     tls.matchesLatest = false;
     tls.error = {
       code: "tls",
-      message: `A proxy or TLS inspection on this network is likely intercepting HTTPS. See ${TLS_DOCS_URL}.`,
+      message:
+        "A proxy or TLS inspection on this network is likely intercepting HTTPS. See the corporate TLS inspection guide (Docs in the NerdGram app, or docs/troubleshooting.md in the repo).",
     };
     let resolveCheck: ((body: UpdateStatus) => void) | null = null;
     vi.stubGlobal(
@@ -270,9 +271,9 @@ describe("About dialog", () => {
     const dialog = () => document.querySelector('[role="dialog"]');
     expect(dialog()?.textContent).toContain("proxy or TLS inspection");
     const stored = dialog()?.querySelector(`a[href="${TLS_DOCS_URL}"]`);
-    expect(stored?.textContent).toBe("corporate TLS inspection");
+    expect(stored?.textContent).toBe("corporate TLS inspection guide");
     expect(stored?.getAttribute("target")).toBe("_blank");
-    expect(stored?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(stored?.getAttribute("rel")).toBe("noopener");
 
     const button = () =>
       Array.from(dialog()?.querySelectorAll("button") ?? []).find((item) =>
@@ -290,7 +291,7 @@ describe("About dialog", () => {
       await Promise.resolve();
     });
     const again = dialog()?.querySelector(`a[href="${TLS_DOCS_URL}"]`);
-    expect(again?.textContent).toBe("corporate TLS inspection");
+    expect(again?.textContent).toBe("corporate TLS inspection guide");
     expect(dialog()?.textContent).toContain("proxy or TLS inspection");
     expect(dialog()?.textContent).not.toContain("Checking for updates…");
   });

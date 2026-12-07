@@ -1098,13 +1098,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/docs/asset", (req, res) => {
     try {
       const doc = resolveBundledDoc(String(req.query.path ?? ""));
-      if (doc.kind !== "image") {
+      if (doc.kind === "markdown") {
         res.status(404).json({ error: "That documentation file is not bundled" });
         return;
       }
       res.setHeader("Content-Type", doc.contentType);
       res.setHeader("Cache-Control", "private, max-age=0");
       res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'");
       res.send(readBundledDoc(doc));
     } catch (err) {
       sendError(res, err);

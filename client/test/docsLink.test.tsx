@@ -51,7 +51,8 @@ describe("docs links", () => {
     expect(link?.getAttribute("href")).toBe(LAYERS);
     expect(link?.getAttribute("role")).toBeNull();
     expect(link?.tagName).toBe("A");
-    expect(link?.getAttribute("target")).toBeNull();
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener");
     expect(link?.querySelector("svg")).toBeNull();
   });
 
@@ -67,7 +68,8 @@ describe("docs links", () => {
     );
     const link = [...(host?.querySelectorAll("a.docs-link") ?? [])].find((item) => item.textContent?.includes("Learn about linked diagrams"));
     expect(link?.getAttribute("href")).toBe(LINKS);
-    expect(link?.getAttribute("target")).toBeNull();
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener");
     expect(link?.className).toContain("docs-link");
   });
 });

@@ -354,9 +354,9 @@ function assertMarkdownLinks(repoRoot) {
 }
 
 /**
- * The guides have to ship with the app and open on this machine.
- * A Docs control that still points at GitHub, a missing anchor, or a package
- * or image that leaves the guides out fails this check.
+ * The guides open on this machine from a git clone and the Docker image.
+ * A Docs control that still points at GitHub, a missing anchor, an npm package
+ * that ships the guides, or an image that leaves the guides out fails this check.
  *
  * @param {string} repoRoot
  * @returns {string | null}
@@ -364,11 +364,21 @@ function assertMarkdownLinks(repoRoot) {
 export function bundledDocsShipError(repoRoot) {
   const problems = [];
   const roots = ["client/src", "server/src"];
+  const seenHref = new Set();
   for (const dir of roots) {
     for (const file of sourceFiles(join(repoRoot, dir))) {
       const text = readFileSync(file, "utf8");
-      if (text.includes("blob/main/docs")) {
-        problems.push(`${relative(repoRoot, file)} still points a doc link at GitHub.`);
+      const rel = relative(repoRoot, file);
+      if (text.includes("blob/main/docs")) problems.push(`${rel} still points a doc link at GitHub blob/main/docs.`);
+      if (text.includes("tree/main/docs")) problems.push(`${rel} still points a doc link at GitHub tree/main/docs.`);
+      if (text.includes("raw.githubusercontent.com")) problems.push(`${rel} still loads a doc from raw.githubusercontent.com.`);
+      for (const match of text.matchAll(/\/docs\/([A-Za-z0-9_./-]+\.md)(?:#([A-Za-z0-9_-]+))?/g)) {
+        const repoPath = match[1] ?? "";
+        const anchor = match[2] ?? "";
+        const key = `${repoPath}#${anchor}`;
+        if (seenHref.has(key)) continue;
+        seenHref.add(key);
+        checkDocTarget(repoRoot, problems, `${rel} href`, repoPath, anchor);
       }
     }
   }
@@ -379,18 +389,14 @@ export function bundledDocsShipError(repoRoot) {
   const pageDocs = [...links.matchAll(/:\s*"([^"]+)"/g)].map((match) => match[1] ?? "");
   for (const target of pageDocs) {
     const [file, anchor] = target.split("#");
-    if (!file || file.includes("..") || (!file.startsWith("docs/") && file !== "README.md")) {
-      problems.push(`PAGE_DOCS target ${target} is not a bundled guide.`);
-      continue;
-    }
-    const full = join(repoRoot, file);
-    if (!existsSync(full)) {
-      problems.push(`PAGE_DOCS file is missing: ${file}`);
-      continue;
-    }
-    if (anchor && !headingSlugs(readFileSync(full, "utf8")).has(anchor)) {
-      problems.push(`PAGE_DOCS anchor #${anchor} is missing from ${file}.`);
-    }
+    checkDocTarget(repoRoot, problems, "PAGE_DOCS", file ?? "", anchor ?? "");
+  }
+  const notice = readFileSync(join(repoRoot, "client/src/lib/sourceNotice.ts"), "utf8");
+  for (const match of notice.matchAll(/heading:\s*"([^"]+)"/g)) {
+    checkDocTarget(repoRoot, problems, "source notice", "docs/generate-from-data.md", githubSlug(match[1] ?? ""));
+  }
+  for (const match of notice.matchAll(/\n\s+name:\s*"([^"]+)"/g)) {
+    checkDocTarget(repoRoot, problems, "source notice", "docs/translators.md", githubSlug(match[1] ?? ""));
   }
   const dockerfile = readFileSync(join(repoRoot, "Dockerfile"), "utf8");
   if (!dockerfile.includes("COPY docs docs")) {
@@ -399,16 +405,72 @@ export function bundledDocsShipError(repoRoot) {
   if (!dockerfile.includes("COPY --link --from=build /src/docs /app/docs")) {
     problems.push("Dockerfile runtime must copy /src/docs to /app/docs.");
   }
+  if (!dockerfile.includes("COPY --link --from=build /src/README.md /src/SECURITY.md /src/CHANGELOG.md /app/")) {
+    problems.push("Dockerfile runtime must copy README.md, SECURITY.md, and CHANGELOG.md.");
+  }
+  const clientPkg = JSON.parse(readFileSync(join(repoRoot, "client/package.json"), "utf8"));
+  if (!clientPkg.dependencies?.["remark-gfm"]) {
+    problems.push("client/package.json must depend on remark-gfm.");
+  }
+  const lock = readFileSync(join(repoRoot, "client/package-lock.json"), "utf8");
+  if (!lock.includes('"remark-gfm"')) problems.push("client/package-lock.json must include remark-gfm.");
+  const allowed = readFileSync(join(repoRoot, "scripts/allowed-dependencies.json"), "utf8");
+  if (!allowed.includes("remark-gfm")) problems.push("scripts/allowed-dependencies.json must allow remark-gfm.");
   const cliPkg = JSON.parse(readFileSync(join(repoRoot, "cli/package.json"), "utf8"));
   const cliFiles = Array.isArray(cliPkg.files) ? cliPkg.files : [];
-  if (!cliFiles.includes("bundled-docs")) {
-    problems.push("cli/package.json files must include bundled-docs.");
+  if (cliFiles.includes("bundled-docs")) {
+    problems.push("cli/package.json must not ship bundled-docs. Guides live in a git clone and the Docker image.");
   }
   const packScript = readFileSync(join(repoRoot, "scripts/build-cli-package.mjs"), "utf8");
-  if (!packScript.includes("bundled-docs")) {
-    problems.push("scripts/build-cli-package.mjs must stage bundled-docs for the npm package.");
+  if (packScript.includes("bundled-docs")) {
+    problems.push("scripts/build-cli-package.mjs must not stage bundled-docs.");
+  }
+  const ignore = readFileSync(join(repoRoot, ".dockerignore"), "utf8");
+  for (const name of ["docs/images/diagram-checks.png", "docs/images/social-preview.png"]) {
+    const linked = markdownMentions(repoRoot, name.split("/").pop() ?? name);
+    if (linked) problems.push(`${name} is linked from ${linked}, so the image must keep it.`);
+    else if (!ignore.includes(name)) problems.push(`.dockerignore must exclude unused ${name}.`);
+  }
+  if (ignore.includes("docs/demo.gif") || ignore.includes("**/*.gif")) {
+    problems.push("docs/demo.gif is used by README.md and must stay in the image.");
   }
   return problems.length > 0 ? problems.join("\n") : null;
+}
+
+function checkDocTarget(repoRoot, problems, label, file, anchor) {
+  if (!file || file.includes("..") || (!file.startsWith("docs/") && !["README.md", "SECURITY.md", "CHANGELOG.md"].includes(file))) {
+    problems.push(`${label} target ${file}${anchor ? `#${anchor}` : ""} is not a bundled guide.`);
+    return;
+  }
+  const full = join(repoRoot, file);
+  if (!existsSync(full)) {
+    problems.push(`${label} file is missing: ${file}`);
+    return;
+  }
+  if (anchor && !headingSlugs(readFileSync(full, "utf8")).has(anchor)) {
+    problems.push(`${label} anchor #${anchor} is missing from ${file}.`);
+  }
+}
+
+function githubSlug(text) {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
+function markdownMentions(repoRoot, needle) {
+  const files = ["README.md", "SECURITY.md", ...markdownFiles(join(repoRoot, "docs"))];
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`\\]\\([^)]*${escaped}\\)`);
+  for (const file of files) {
+    const full = file.startsWith(repoRoot) ? file : join(repoRoot, file);
+    if (!existsSync(full)) continue;
+    if (pattern.test(readFileSync(full, "utf8"))) return relative(repoRoot, full);
+  }
+  return "";
 }
 
 function sourceFiles(dir, out = []) {
@@ -425,7 +487,16 @@ function sourceFiles(dir, out = []) {
 function headingSlugs(markdown) {
   const seen = new Map();
   const slugs = new Set();
+  let fence = null;
   for (const line of markdown.split(/\r?\n/)) {
+    const fenceMatch = /^(```+|~~~+)/.exec(line.trim());
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      if (!fence) fence = marker;
+      else if (fence === marker) fence = null;
+      continue;
+    }
+    if (fence) continue;
     const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
     if (!heading) continue;
     const base = heading[2]

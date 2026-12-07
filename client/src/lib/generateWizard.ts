@@ -405,15 +405,6 @@ export function noticeStorageKey(id: string): string {
   return `nerdgram.generate.notice.${id}`;
 }
 
-export function translatorDocsHref(name: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  return `/docs/docs/translators.md#${slug}`;
-}
-
 export function dataFilePath(state: WizardState): string {
   if (state.translatorId) {
     const stem = (state.diagramName.trim() || "data").replace(/\.mmd$/i, "");

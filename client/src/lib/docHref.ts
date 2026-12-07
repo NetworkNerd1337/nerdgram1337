@@ -1,9 +1,12 @@
-const IMAGE_EXT = new Set([".png", ".gif", ".jpg", ".jpeg", ".webp", ".svg"]);
+const IMAGE_EXT = new Set([".png", ".gif", ".jpg", ".jpeg", ".webp"]);
+const BLOCKED_EXT = new Set([".html", ".htm", ".js", ".mjs", ".svg", ".svgz", ".xhtml"]);
+const REPO_BLOB = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/";
 
 export type ResolvedDocHref =
   | { kind: "page"; path: string; hash: string }
   | { kind: "asset"; path: string }
   | { kind: "external"; href: string }
+  | { kind: "repo"; href: string }
   | { kind: "none" };
 
 /** GitHub's heading anchor: lowercase, punctuation dropped, spaces become hyphens. */
@@ -45,13 +48,23 @@ function allowedPage(relative: string): boolean {
 }
 
 function allowedAsset(relative: string): boolean {
+  if (!relative.startsWith("docs/") || relative.split("/").includes("..")) return false;
   const ext = relative.slice(relative.lastIndexOf(".")).toLowerCase();
-  return relative.startsWith("docs/") && IMAGE_EXT.has(ext) && !relative.split("/").includes("..");
+  if (IMAGE_EXT.has(ext)) return true;
+  if (relative.endsWith(".md") || BLOCKED_EXT.has(ext)) return false;
+  return relative.startsWith("docs/samples/") || relative.startsWith("docs/schema/");
+}
+
+function repoHref(relative: string): string | null {
+  if (!relative || relative.split("/").some((part) => part === ".." || part.startsWith(".env"))) return null;
+  const encoded = relative.split("/").map((part) => encodeURIComponent(part)).join("/");
+  return `${REPO_BLOB}${encoded}`;
 }
 
 /**
- * A link or image in a bundled page. Relative guides and images stay on this
- * app. http(s) stays outbound. Anything else is not requested.
+ * A link or image in a bundled page. Guides stay in the docs tab. Raster
+ * images, samples, and schemas are served by this app. A repo file outside
+ * that set is a GitHub link the reader chooses to open. http(s) stays outbound.
  */
 export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref {
   const raw = href.trim();
@@ -78,6 +91,8 @@ export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref 
   if (!pathPart) return { kind: "page", path: fromFile, hash };
   if (allowedPage(next)) return { kind: "page", path: next, hash };
   if (allowedAsset(next)) return { kind: "asset", path: next };
+  const repo = repoHref(next);
+  if (repo) return { kind: "repo", href: repo };
   return { kind: "none" };
 }
 

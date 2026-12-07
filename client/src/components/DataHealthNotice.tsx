@@ -22,16 +22,16 @@ function browserStore(): Storage | null {
 }
 
 export function DataIssueText({ issue }: { issue: DataHealthIssue }) {
-  const urlAt = issue.message.indexOf(CLOUD_SYNC_DOCS_URL);
-  if (urlAt < 0) {
+  const at = issue.message.indexOf(CLOUD_SYNC_DOCS_LINK_TEXT);
+  if (at < 0) {
     return (
       <>
         {issue.file ? <code>{issue.file}</code> : null} {issue.message}
       </>
     );
   }
-  const before = issue.message.slice(0, urlAt).replace(new RegExp(`${CLOUD_SYNC_DOCS_LINK_TEXT}:\\s*$`), "");
-  const after = issue.message.slice(urlAt + CLOUD_SYNC_DOCS_URL.length);
+  const before = issue.message.slice(0, at).replace(/:\s*$/, "");
+  const after = issue.message.slice(at + CLOUD_SYNC_DOCS_LINK_TEXT.length).replace(/^:\s*/, "");
   return (
     <>
       {issue.file ? <code>{issue.file}</code> : null} {before}

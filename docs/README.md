@@ -1,6 +1,6 @@
 # Documentation
 
-Guides for installing NerdGram1337, using it, and working on it. These pages ship with the app. The Docs button opens this copy, and it does not load them from the internet.
+Guides for installing NerdGram1337, using it, and working on it. These pages ship with a git clone and the Docker image. The Docs button opens this copy in a new tab, and it does not load them from the internet. The npm package does not include the guides.
 
 [Back to the README](../README.md)
 

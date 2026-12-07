@@ -39,10 +39,34 @@ function ExternalMark() {
   );
 }
 
+function scrollToSection(id: string) {
+  const next = `${window.location.pathname}${window.location.search}${id ? `#${id}` : ""}`;
+  window.history.replaceState(window.history.state, "", next);
+  if (!id) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  document.getElementById(id)?.scrollIntoView({ block: "start" });
+}
+
 export function DocMarkdown({ markdown, file }: { markdown: string; file: string }) {
   const components: Components = {
     a: ({ href, children }) => {
       const resolved = resolveDocHref(file, typeof href === "string" ? href : "");
+      if (resolved.kind === "page" && resolved.path === file) {
+        return (
+          <a
+            className="docs-link"
+            href={resolved.hash ? `#${resolved.hash}` : "#top"}
+            onClick={(event) => {
+              event.preventDefault();
+              scrollToSection(resolved.hash);
+            }}
+          >
+            {children}
+          </a>
+        );
+      }
       if (resolved.kind === "page") {
         const to = `${localDocHref(resolved.path)}${resolved.hash ? `#${resolved.hash}` : ""}`;
         return (
@@ -51,9 +75,16 @@ export function DocMarkdown({ markdown, file }: { markdown: string; file: string
           </Link>
         );
       }
-      if (resolved.kind === "external") {
+      if (resolved.kind === "asset") {
         return (
-          <a className="docs-link" href={resolved.href} target="_blank" rel="noopener noreferrer" title="Opens outside this app">
+          <a className="docs-link" href={docAssetUrl(resolved.path)}>
+            {children}
+          </a>
+        );
+      }
+      if (resolved.kind === "repo" || resolved.kind === "external") {
+        return (
+          <a className="docs-link" href={resolved.href} target="_blank" rel="noopener" title="Opens outside this app">
             {children}
             <ExternalMark />
             <span className="visually-hidden"> (opens outside this app)</span>
@@ -69,6 +100,11 @@ export function DocMarkdown({ markdown, file }: { markdown: string; file: string
       }
       return <img src={docAssetUrl(resolved.path)} alt={alt ?? ""} />;
     },
+    table: ({ children }) => (
+      <div className="docs-table-scroll">
+        <table>{children}</table>
+      </div>
+    ),
   };
 
   return (

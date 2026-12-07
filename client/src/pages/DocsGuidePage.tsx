@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
 import { DocMarkdown } from "../components/DocMarkdown";
@@ -20,7 +20,7 @@ function fileFromPath(pathname: string): string {
 export function DocsGuidePage() {
   const location = useLocation();
   const file = fileFromPath(location.pathname);
-  return <DocsGuideBody key={`${file}${location.hash}`} file={file} hash={location.hash} />;
+  return <DocsGuideBody key={file} file={file} hash={location.hash} />;
 }
 
 function DocsGuideBody({ file, hash }: { file: string; hash: string }) {
@@ -78,13 +78,20 @@ function DocsGuideBody({ file, hash }: { file: string; hash: string }) {
   }, [markdown, hash]);
 
   return (
-    <div className="page docs-guide-page">
-      <header className="page-header">
-        <Brand />
-        <HeaderActions docs="dashboard" backToDashboard />
+    <div className="reference-layout docs-guide-page">
+      <header className="reference-top">
+        <div className="reference-top-left">
+          <Link to="/" aria-label="NerdGram1337">
+            <Brand compact />
+          </Link>
+          <div>
+            <h1>Docs</h1>
+            <p className="reference-meta">{label}</p>
+          </div>
+        </div>
+        <HeaderActions className="reference-top-actions header-actions" docs="dashboard" />
       </header>
-      <main className="docs-guide">
-        <p className="docs-guide-version">{label}</p>
+      <main className="reference-article docs-guide">
         {error ? <p className="docs-guide-error">{error}</p> : null}
         {markdown ? (
           <article className="markdown-body">

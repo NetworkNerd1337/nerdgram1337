@@ -30,7 +30,23 @@ describe("bundled doc links", () => {
       kind: "external",
       href: "https://mermaid.js.org/",
     });
-    expect(resolveDocHref("docs/install.md", "../package.json").kind).toBe("none");
+    expect(resolveDocHref("docs/install.md", "../package.json")).toEqual({
+      kind: "repo",
+      href: "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/package.json",
+    });
+    expect(resolveDocHref("docs/install.md", "../compose.yaml")).toEqual({
+      kind: "repo",
+      href: "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/compose.yaml",
+    });
+    expect(resolveDocHref("docs/features.md", "samples/imports/lucid-campus.csv")).toEqual({
+      kind: "asset",
+      path: "docs/samples/imports/lucid-campus.csv",
+    });
+    expect(resolveDocHref("docs/features.md", "schema/network.schema.json")).toEqual({
+      kind: "asset",
+      path: "docs/schema/network.schema.json",
+    });
+    expect(resolveDocHref("docs/features.md", "images/icon.svg").kind).toBe("repo");
     expect(resolveDocHref("docs/features.md", "../../server/src/app.ts").kind).toBe("none");
     expect(resolveDocHref("README.md", "javascript:alert(1)").kind).toBe("none");
     expect(resolveDocHref("README.md", "data:text/html,hi").kind).toBe("none");

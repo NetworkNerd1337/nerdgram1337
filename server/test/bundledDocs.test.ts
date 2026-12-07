@@ -21,6 +21,27 @@ describe("bundled docs", () => {
     expect(image.status).toBe(200);
     expect(image.headers["content-type"]).toMatch(/image\/png/);
     expect(image.body.subarray(0, 4).toString("hex")).toBe("89504e47");
+    expect(image.headers["x-content-type-options"]).toBe("nosniff");
+
+    const sample = await request(app())
+      .get("/api/docs/asset")
+      .query({ path: "docs/samples/imports/lucid-campus.csv" })
+      .set("Host", "127.0.0.1:8787");
+    expect(sample.status).toBe(200);
+    expect(sample.headers["content-type"]).toMatch(/text\/csv/);
+
+    const schema = await request(app())
+      .get("/api/docs/asset")
+      .query({ path: "docs/schema/network.schema.json" })
+      .set("Host", "127.0.0.1:8787");
+    expect(schema.status).toBe(200);
+    expect(schema.headers["content-type"]).toMatch(/application\/json/);
+
+    const svg = await request(app())
+      .get("/api/docs/asset")
+      .query({ path: "docs/images/icon.svg" })
+      .set("Host", "127.0.0.1:8787");
+    expect(svg.status).toBeGreaterThanOrEqual(400);
 
     const readme = await request(app()).get("/api/docs/page").query({ path: "README.md" }).set("Host", "127.0.0.1:8787");
     expect(readme.status).toBe(200);

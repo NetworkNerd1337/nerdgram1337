@@ -11,6 +11,7 @@ import { CommandsButton } from "../components/CommandPalette";
 import { HeaderActions } from "../components/HeaderActions";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { ConflictDialog } from "../components/ConflictDialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DiagramInfoPanel, type DiagramLinkRow } from "../components/DiagramInfoPanel";
 import { ExportWarnings } from "../components/ExportWarnings";
 import { ExportFormatMenu } from "../components/LabExportGroup";
@@ -27,6 +28,8 @@ import { ProblemsPanel } from "../components/ProblemsPanel";
 import { RepairLinksDialog } from "../components/RepairLinksDialog";
 import { PresentationView } from "../components/PresentationView";
 import { actionForClickTarget, clickTargetOnElement, openExternalLink } from "../lib/diagramClicks";
+import { setCableLeaveGuard } from "../lib/cableLeave";
+import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EditorDivider } from "../components/EditorDivider";
 import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { useEditorSplit } from "../hooks/useEditorSplit";
@@ -1374,11 +1377,40 @@ export function EditorPage() {
   };
 
   const dirty = code !== savedCode;
+  const [leaveHref, setLeaveHref] = useState<string | null>(null);
+  const allowLeave = useRef(false);
   useEffect(() => {
     if (dirty) document.body.dataset.unsaved = "true";
     else delete document.body.dataset.unsaved;
     return () => {
       delete document.body.dataset.unsaved;
+    };
+  }, [dirty]);
+  useEffect(() => {
+    if (!dirty) {
+      setCableLeaveGuard(null);
+      return;
+    }
+    setCableLeaveGuard((href) => setLeaveHref(href));
+    const onClick = (event: globalThis.MouseEvent) => guardDirtyClick(event, setLeaveHref);
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onLeave);
+    window.history.pushState({ editorGuard: true }, "");
+    const onPop = () => {
+      window.history.pushState({ editorGuard: true }, "");
+      setLeaveHref("__back__");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      setCableLeaveGuard(null);
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onLeave);
+      window.removeEventListener("popstate", onPop);
+      if (!allowLeave.current && window.history.state?.editorGuard) window.history.back();
     };
   }, [dirty]);
   const saveLabel = saveStatusLabel(saveState, access === "readonly");
@@ -1970,6 +2002,25 @@ export function EditorPage() {
             setRepairOpen(false);
             if (saved.includes(filePath)) void reloadFromDisk();
           }}
+        />
+      ) : null}
+      {leaveHref ? (
+        <ConfirmDialog
+          title="Leave this diagram?"
+          message="This diagram has unsaved edits. Leave without saving them?"
+          confirmLabel="Leave"
+          danger
+          onConfirm={() => {
+            const href = leaveHref;
+            setLeaveHref(null);
+            allowLeave.current = true;
+            if (href === "__back__") {
+              window.setTimeout(() => window.history.go(-2), 0);
+              return;
+            }
+            navigate(href);
+          }}
+          onCancel={() => setLeaveHref(null)}
         />
       ) : null}
       {historyOpen && (

@@ -41,12 +41,6 @@ const required = [
   "dist/cli.js",
   "README.md",
   "LICENSE",
-  "bundled-docs/README.md",
-  "bundled-docs/SECURITY.md",
-  "bundled-docs/CHANGELOG.md",
-  "bundled-docs/docs/features.md",
-  "bundled-docs/docs/demo.gif",
-  "bundled-docs/docs/images/dashboard.png",
 ];
 const missing = required.filter((file) => !files.includes(file));
 if (missing.length > 0) {
@@ -54,12 +48,12 @@ if (missing.length > 0) {
   console.error(files.join("\n"));
   process.exit(1);
 }
-if (files.some((file) => file.includes("node_modules") || file.startsWith("server/"))) {
+if (files.some((file) => file.includes("node_modules") || file.startsWith("server/") || file.startsWith("bundled-docs/"))) {
   console.error("Tarball includes files outside the CLI package.");
   process.exit(1);
 }
 const unpacked = Number(pack.unpackedSize ?? 0);
-if (!Number.isFinite(unpacked) || unpacked <= 0 || unpacked > 16_000_000) {
+if (!Number.isFinite(unpacked) || unpacked <= 0 || unpacked > 5_000_000) {
   console.error(`Tarball unpacked size ${unpacked} is outside the expected range.`);
   process.exit(1);
 }

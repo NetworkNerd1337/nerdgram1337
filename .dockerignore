@@ -33,6 +33,9 @@ reference.bak
 screenshots
 # Dev-only generator for docs/images/social-preview.png. Not part of the image.
 scripts/make-social-preview.py
+# Unused in the guides. The social card stays in git for GitHub. demo.gif stays: README.md uses it.
+docs/images/diagram-checks.png
+docs/images/social-preview.png
 # The user guides, their images, and docs/schema ship in the image.
 **/*.mp4
 **/*.webp

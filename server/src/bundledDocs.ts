@@ -3,7 +3,8 @@ import path from "node:path";
 import { REPO_ROOT } from "./paths.js";
 
 const ROOT_MARKDOWN = new Set(["README.md", "SECURITY.md", "CHANGELOG.md"]);
-const IMAGE_EXT = new Set([".png", ".gif", ".jpg", ".jpeg", ".webp", ".svg"]);
+const RASTER_EXT = new Set([".png", ".gif", ".jpg", ".jpeg", ".webp"]);
+const BLOCKED_EXT = new Set([".html", ".htm", ".js", ".mjs", ".svg", ".svgz", ".xhtml"]);
 
 const CONTENT_TYPE: Record<string, string> = {
   ".png": "image/png",
@@ -11,13 +12,15 @@ const CONTENT_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
-  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".vsdx": "application/octet-stream",
 };
 
 export type BundledDoc = {
   relative: string;
   absolute: string;
-  kind: "markdown" | "image";
+  kind: "markdown" | "image" | "file";
   contentType: string;
 };
 
@@ -25,10 +28,16 @@ function docError(status: number, message: string): Error {
   return Object.assign(new Error(message), { status });
 }
 
+function sampleFile(portable: string, ext: string): boolean {
+  if (!portable.startsWith("docs/samples/") && !portable.startsWith("docs/schema/")) return false;
+  if (ext === ".md" || BLOCKED_EXT.has(ext)) return false;
+  return true;
+}
+
 /**
- * A request path for a shipped guide or one of its images.
+ * A request path for a shipped guide, a raster image, or a sample or schema file.
  * Only README.md, SECURITY.md, CHANGELOG.md, and files under docs/ qualify.
- * Anything that leaves that set, including `..`, is rejected.
+ * Anything that leaves that set, including `..` and SVG, is rejected.
  */
 export function resolveBundledDoc(requestPath: string): BundledDoc {
   if (typeof requestPath !== "string" || requestPath.includes("\0")) {
@@ -52,8 +61,9 @@ export function resolveBundledDoc(requestPath: string): BundledDoc {
   const ext = path.extname(portable).toLowerCase();
   const top = portable.split("/")[0] ?? "";
   const markdown = ext === ".md" && (ROOT_MARKDOWN.has(portable) || top === "docs");
-  const image = top === "docs" && IMAGE_EXT.has(ext);
-  if (!markdown && !image) {
+  const image = top === "docs" && RASTER_EXT.has(ext);
+  const file = sampleFile(portable, ext);
+  if (!markdown && !image && !file) {
     throw docError(404, "That documentation file is not bundled");
   }
 
@@ -74,8 +84,8 @@ export function resolveBundledDoc(requestPath: string): BundledDoc {
   return {
     relative: portable,
     absolute,
-    kind: markdown ? "markdown" : "image",
-    contentType: markdown ? "text/markdown; charset=utf-8" : (CONTENT_TYPE[ext] ?? "application/octet-stream"),
+    kind: markdown ? "markdown" : image ? "image" : "file",
+    contentType: markdown ? "text/markdown; charset=utf-8" : (CONTENT_TYPE[ext] ?? "text/plain; charset=utf-8"),
   };
 }
 

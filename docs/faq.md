@@ -26,7 +26,7 @@ Short answers to the questions that come up first, with a link to the page that 
 
 ## Where are the docs?
 
-They ship with the app. The Docs button in the header opens the copy for this version. It does not load them from the internet, and there is no separate refresh. See [Documentation](README.md).
+They ship with a git clone and the Docker image. The Docs button in the header opens the copy for this version in a new tab. It does not load them from the internet, and there is no separate refresh. The npm package does not include the guides. See [Documentation](README.md).
 
 ## What is NerdGram?
 

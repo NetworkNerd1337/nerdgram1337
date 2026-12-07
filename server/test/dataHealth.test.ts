@@ -176,9 +176,8 @@ describe("data folder health", () => {
     );
     expect(syncIssue.message).toContain("SMB (Samba or Windows file share) or NFS share");
     expect(syncIssue.message).toContain("Move it to a local folder or a Docker volume for one machine, and use GitHub sync to share diagrams.");
-    expect(syncIssue.message).toContain(
-      "/docs/docs/troubleshooting.md#why-cloud-synced-folders-are-unsupported",
-    );
+    expect(syncIssue.message).toContain("docs/troubleshooting.md in the repo");
+    expect(syncIssue.message).not.toContain("/docs/docs/");
     expect(JSON.stringify(doctor.body)).not.toContain("ghp_");
   });
 

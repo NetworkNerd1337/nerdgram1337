@@ -1,5 +1,7 @@
-/** Public setup instructions. The page is docs/github-sync.md. */
+/** In-app guide. The settings page links here. Terminal text uses SYNC_DOCS_TEXT. */
 export const SYNC_DOCS_URL = "/docs/docs/github-sync.md";
+export const SYNC_DOCS_TEXT =
+  "See the GitHub sync guide (Docs in the NerdGram app, or docs/github-sync.md in the repo).";
 
 /** Where the user finishes Device Flow. The server never sends the device code here. */
 export const GITHUB_DEVICE_URL = "https://github.com/login/device";

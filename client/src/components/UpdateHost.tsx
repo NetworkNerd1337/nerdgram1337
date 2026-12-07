@@ -53,14 +53,16 @@ function manualCheckMessage(next: UpdateStatus): string | null {
   return null;
 }
 
+const TLS_INSPECTION_PHRASE = "corporate TLS inspection guide";
+
 function UpdateErrorMessage({ message }: { message: string }) {
-  const index = message.indexOf(TLS_INSPECTION_DOCS_URL);
+  const index = message.indexOf(TLS_INSPECTION_PHRASE);
   if (index < 0) return message;
   return (
     <>
       {message.slice(0, index)}
-      <ExternalLink href={TLS_INSPECTION_DOCS_URL}>corporate TLS inspection</ExternalLink>
-      {message.slice(index + TLS_INSPECTION_DOCS_URL.length)}
+      <DocsLink href={TLS_INSPECTION_DOCS_URL}>{TLS_INSPECTION_PHRASE}</DocsLink>
+      {message.slice(index + TLS_INSPECTION_PHRASE.length)}
     </>
   );
 }
