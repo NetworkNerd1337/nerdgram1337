@@ -1082,10 +1082,13 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         index = at + value.length;
         continue;
       }
-      if (!skippedId && !skippedAlgo && /^\d+$/.test(value) && hasRealTokenAfter(line, at + value.length)) {
-        skippedId = true;
-        index = at + value.length;
-        continue;
+      if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
+        const afterKeyType = sawPskType || /^cak$/i.test(word);
+        if (!(afterKeyType && !hasRealTokenAfter(line, at + value.length))) {
+          skippedId = true;
+          index = at + value.length;
+          continue;
+        }
       }
       if (!skippedAlgo && SECRET_ALGO.test(value)) {
         const nextAt = skipGap(line, at + value.length);

@@ -763,6 +763,32 @@ interface Vlan10
     expect(maskLine("key 1").text).toBe("key 1");
   });
 
+  it("keeps NTP and key-chain ids that are only a number", () => {
+    const visible = [
+      "ntp trusted-key 1",
+      "ntp server 192.0.2.1 key 1",
+      "ntp peer 192.0.2.2 key 2",
+      "sntp server 192.0.2.3 key 3",
+      "ntp broadcast 192.0.2.4 key 4",
+      "ntp multicast 192.0.2.5 key 5",
+      "ntp passive 192.0.2.6 key 6",
+      "set system ntp trusted-key 1",
+      "set system ntp server 192.0.2.1 key 1",
+      "set security authentication-key-chains key-chain K key 1",
+    ];
+    for (const line of visible) expect(maskLine(line).text, line).toBe(line);
+    const trusted = parseConfig("system { ntp { trusted-key 1; server 192.0.2.1 key 1; } }\n", "junos");
+    expect(trusted.ok).toBe(true);
+    if (trusted.ok) {
+      const lines = trusted.document.root.lines.join("\n");
+      expect(lines).toContain("trusted-key 1");
+      expect(lines).toContain("server 192.0.2.1 key 1");
+    }
+    const block = parseConfig("protocols { bgp { group G { authentication-key 1 { algorithm md5; } } } }\n", "junos");
+    expect(block.ok).toBe(true);
+    if (block.ok) expect(block.document.root.lines.join("\n")).toContain("authentication-key 1");
+  });
+
   it("keeps a continued IKE type word and hides the key on the next line", () => {
     const typed = parseConfig(
       "security {\n ike {\n policy P {\n pre-shared-key ascii-text\n zqIke;\n }\n }\n }\n",
