@@ -173,17 +173,38 @@ function parseJunosBraces(text: string): ConfigNode[] {
   const roots: ConfigNode[] = [];
   const stack: ConfigNode[] = [];
   let carrySecret = false;
+  let carryCommunity = false;
   for (const raw of expandJunosLines(text)) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     if (line === "}" || line === "};") {
       stack.pop();
       carrySecret = false;
+      carryCommunity = false;
       continue;
+    }
+    if (carryCommunity) {
+      carryCommunity = false;
+      const braceAt = unquotedIndex(line, "{");
+      if (braceAt > 0) {
+        const nameLine = line.slice(0, braceAt).trim();
+        const peeledName = peelLeadingComments(nameLine);
+        const token = /^\S+/.exec(peeledName.rest);
+        if (token && token[0] !== "{") {
+          const shown = `${peeledName.prefix ? `${peeledName.prefix} ` : ""}${MASK}${peeledName.rest.slice(token[0].length)}`;
+          const item = node(shown.trim(), [shown.trim()]);
+          item.masked = true;
+          const parent = stack[stack.length - 1];
+          if (parent) parent.children.push(item);
+          else roots.push(item);
+          stack.push(item);
+          continue;
+        }
+      }
     }
     if (carrySecret && lineOpensBlock(line)) carrySecret = false;
     if (carrySecret) {
-      const without = line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/;\s*$/, "").trim();
+      const without = stripBlockComments(line).replace(/;\s*$/, "").trim();
       if (!without) {
         const comment = node(line, [line]);
         const parent = stack[stack.length - 1];
@@ -212,7 +233,8 @@ function parseJunosBraces(text: string): ConfigNode[] {
     const peeled = peelLeadingComments(body);
     if (!peeled.rest) continue;
     const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
-    const keepOpenNtpValue = !closed && ntpValueContinues(peeled.rest);
+    const keepOpenNtpValue = !closed && !opens && ntpValueContinues(peeled.rest);
+    const communityName = !closed && !opens && insideSnmp && /^\s*community\s*$/i.test(peeled.rest);
     const masked = insideSnmp ? maskSnmpBlockCommunity(peeled.rest) : maskLine(peeled.rest, keepOpenNtpValue);
     const text = peeled.prefix ? `${peeled.prefix} ${masked.text}` : masked.text;
     const item = node(text, [text]);
@@ -221,7 +243,8 @@ function parseJunosBraces(text: string): ConfigNode[] {
     if (parent) parent.children.push(item);
     else roots.push(item);
     if (opens) stack.push(item);
-    carrySecret = !closed && !opens && (keepOpenNtpValue || secretStatementContinues(peeled.rest));
+    carrySecret = !communityName && !closed && !opens && (keepOpenNtpValue || secretStatementContinues(peeled.rest));
+    carryCommunity = communityName;
   }
   for (const root of roots) collectLines(root);
   return roots;
@@ -280,19 +303,36 @@ function peelLeadingComments(line: string): { prefix: string; rest: string } {
   return { prefix: line.slice(0, at).trim(), rest: line.slice(at).trim() };
 }
 
+/** Replace each finished block comment with a space. An unclosed comment stays as written. */
+function stripBlockComments(line: string): string {
+  let out = "";
+  let at = 0;
+  while (at < line.length) {
+    const open = line.indexOf("/*", at);
+    if (open < 0) return out + line.slice(at);
+    out += line.slice(at, open);
+    const close = line.indexOf("*/", open + 2);
+    if (close < 0) return out + line.slice(open);
+    out += " ";
+    at = close + 2;
+  }
+  return out;
+}
+
 /** `type <algo> value` with the key still to come. Any other trailing `value` is the key. */
 function ntpValueContinues(body: string): boolean {
-  const stripped = body.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
+  const stripped = stripBlockComments(body).trim();
   const match = /\btype\s+(\S+)\s+value$/i.exec(stripped);
   return !!match?.[1] && /\bauthentication-key\b/i.test(stripped) && NTP_ALGO.test(match[1]);
 }
 
 /** A secret keyword with no value yet. The next line holds that value. */
 function secretStatementContinues(body: string): boolean {
-  const stripped = body.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
+  const stripped = stripBlockComments(body).trim();
   if (!stripped || ntpValueContinues(body)) return false;
-  if (/\bpre-shared-key\s+(?:ascii-text|hexadecimal)$/i.test(stripped)) return true;
-  if (/\bmessage-digest-key(?:\s+(?:md5|sha1|sha-1|sha256|sha-256))?$/i.test(stripped)) return true;
+  if (/\bpre-shared-key\s+(?:ascii-text|hexadecimal|hex|ascii)$/i.test(stripped)) return true;
+  if (/\bmessage-digest-key(?:\s+\d+)?(?:\s+(?:md5|sha1|sha-1|sha256|sha-256))?$/i.test(stripped)) return true;
+  if (/^cak(?:\s+(?:hex|hexadecimal|ascii-text|ascii))?$/i.test(stripped)) return true;
   return /\b(?:encrypted-password|plain-text-password-value|plain-text-password|password-hash|password|secret|authentication-key|pre-shared-key|key-string|key)$/i.test(
     stripped,
   );
@@ -856,6 +896,10 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
   while ((match = re.exec(line))) {
     let word = match[1] ?? "";
     const start = match.index;
+    if (/^cak$/i.test(word)) {
+      const before = line.slice(0, start).trim();
+      if (before.length > 0 && !/\bpre-shared-key$/i.test(before)) continue;
+    }
     if (/^key$/i.test(word) && /(?:ssh-|pubkey-)$/i.test(line.slice(Math.max(0, start - 8), start))) continue;
     if (isDescriptionFreeText(line, start)) continue;
     let index = start + word.length;
@@ -866,6 +910,7 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
     let skippedAlgo = false;
     let skippedValue = false;
     let sawJunosType = false;
+    let sawPskType = false;
     let secretIsNext = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
     for (let guard = 0; guard < 8; guard += 1) {
@@ -907,9 +952,23 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         skippedChain = true;
         break;
       }
-      if ((/^pre-shared-key$/i.test(word) || /^cak$/i.test(word)) && /^(?:cak|hex|hexadecimal|ascii-text|ascii)$/i.test(value)) {
+      if (/^pre-shared-key$/i.test(word) && /^cak$/i.test(value)) {
+        const nextAt = skipGap(line, at + value.length);
+        if (nextAt >= line.length) {
+          skippedChain = true;
+          break;
+        }
+        word = "cak";
         index = at + value.length;
         continue;
+      }
+      if ((/^pre-shared-key$/i.test(word) || /^cak$/i.test(word)) && /^(?:hex|hexadecimal|ascii-text|ascii)$/i.test(value)) {
+        const nextAt = skipGap(line, at + value.length);
+        if (nextAt < line.length) {
+          sawPskType = true;
+          index = at + value.length;
+          continue;
+        }
       }
       if (/^pre-shared-key$/i.test(word) && /^(?:local|remote)$/i.test(value)) {
         index = at + value.length;
@@ -970,10 +1029,10 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
           continue;
         }
       }
-      if (/^(?:value|type)$/i.test(value) && skippedAlgo && !sawJunosType) {
+      if (/^(?:value|type)$/i.test(value) && skippedAlgo && !sawJunosType && (/^\s*set\s+/i.test(line) || !/\bntp\b/i.test(line))) {
         const nextAt = skipGap(line, at + value.length);
         const following = /^\S+/.exec(line.slice(nextAt));
-        if (following && !ENCRYPTION_TYPE.test(following[0])) {
+        if (following && !ENCRYPTION_TYPE.test(following[0]) && !following[0].startsWith("#") && !following[0].startsWith("!")) {
           secretIsNext = true;
           index = at + value.length;
           continue;
@@ -1000,9 +1059,16 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         continue;
       }
       if (!skippedAlgo && SECRET_ALGO.test(value)) {
-        skippedAlgo = true;
-        index = at + value.length;
-        continue;
+        const nextAt = skipGap(line, at + value.length);
+        const pskTypeWord = /^(?:ascii-text|hex|hexadecimal|ascii|sha1|sha|md5)$/i.test(value);
+        if (nextAt >= line.length && (sawPskType || (/^pre-shared-key$/i.test(word) && pskTypeWord))) {
+          // The last type word on an IKE key line is the key.
+        } else {
+          if (/^pre-shared-key$/i.test(word) && /^(?:ascii-text|hex|hexadecimal|ascii)$/i.test(value)) sawPskType = true;
+          skippedAlgo = true;
+          index = at + value.length;
+          continue;
+        }
       }
       if (ENCRYPTION_TYPE.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
         index = at + value.length;

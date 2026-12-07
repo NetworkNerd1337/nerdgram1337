@@ -669,17 +669,71 @@ interface Vlan10
     expect(typed).toContain("type 7");
     expect(typed).not.toContain("zqBgp");
     expect(maskLine("authentication-key type 7").text).toContain(MARK);
-    const value = maskLine("ntp authentication-key 1 md5 value zqNtp").text;
-    expect(value).toContain("value");
-    expect(value).not.toContain("zqNtp");
-    const typedNtp = maskLine("ntp authentication-key 1 md5 type zqNtp").text;
-    expect(typedNtp).toContain("type");
-    expect(typedNtp).not.toContain("zqNtp");
+    const junosValue = maskLine("set system ntp authentication-key 1 md5 value zqNtp").text;
+    expect(junosValue).toContain("value");
+    expect(junosValue).not.toContain("zqNtp");
     const kept = maskLine("ntp authentication-key 1 md5 value 7").text;
     expect(kept).not.toMatch(/\bvalue\b/);
     expect(kept).toMatch(/\b7\b/);
     expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
     expect(maskLine("priv des key-string localizedkey").text).toContain("localizedkey");
+  });
+
+  it("hides an IOS NTP key that is the word type or value, including before a comment", () => {
+    for (const word of ["type", "value"]) {
+      const text = maskLine(`ntp authentication-key 1 md5 ${word}  # c`).text;
+      expect(text, word).toBe(`ntp authentication-key 1 md5 ${MARK}  # c`);
+      expect(text, word).not.toMatch(new RegExp(`\\b${word}\\b`));
+    }
+    expect(maskLine("ntp authentication-key 1 md5 type").text).not.toMatch(/\btype\b/);
+    expect(maskLine("ntp authentication-key 1 md5 value").text).not.toMatch(/\bvalue\b/);
+  });
+
+  it("hides an IKE key that is itself an algorithm word", () => {
+    const bare = maskLine("set security ike policy P pre-shared-key ascii-text sha1").text;
+    expect(bare).toContain("ascii-text");
+    expect(bare).not.toContain("sha1");
+    const extra = maskLine("set security ike policy P pre-shared-key ascii-text sha1 zqIke").text;
+    expect(extra).toContain("sha1");
+    expect(extra).not.toContain("zqIke");
+  });
+
+  it("treats cak as a MACsec key only in a pre-shared-key command", () => {
+    expect(maskLine("snmp-server contact cak team").text).toBe("snmp-server contact cak team");
+    expect(maskLine("connectivity-association cak security-mode static").text).toContain("security-mode static");
+    const set = maskLine("set security macsec connectivity-association CA1 pre-shared-key cak zqCak").text;
+    expect(set).toContain("cak");
+    expect(set).not.toContain("zqCak");
+    expect(maskLine("set security macsec connectivity-association CA1 pre-shared-key ckn zqName").text).toContain("ckn zqName");
+  });
+
+  it("hides a Junos message-digest key, MACsec cak, or community name continued on the next line", () => {
+    const digest = parseConfig(
+      "protocols {\n ospf {\n area 0 {\n interface ge-0/0/0 {\n message-digest-key 1 md5\n zqMd;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(digest.ok).toBe(true);
+    if (digest.ok) expect(digest.document.root.lines.join("\n")).not.toContain("zqMd");
+    const cak = parseConfig(
+      "security {\n macsec {\n connectivity-association CA1 {\n pre-shared-key {\n cak\n zqCak;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(cak.ok).toBe(true);
+    if (cak.ok) {
+      const lines = cak.document.root.lines.join("\n");
+      expect(lines).toContain("cak");
+      expect(lines).not.toContain("zqCak");
+    }
+    const community = parseConfig("snmp {\n community\n zqComm {\n clients 10.0.0.0/8;\n }\n}\n", "junos");
+    expect(community.ok).toBe(true);
+    if (community.ok) {
+      const lines = community.document.root.lines.join("\n");
+      expect(lines).not.toContain("zqComm");
+      expect(lines).toContain("clients 10.0.0.0/8");
+    }
+    const command = parseConfig("snmp {\n community\n authorization read-only;\n}\n", "junos");
+    expect(command.ok).toBe(true);
+    if (command.ok) expect(command.document.root.lines.join("\n")).toContain("authorization read-only");
   });
 
   it("leaves a description that is not a secret command as written", () => {
