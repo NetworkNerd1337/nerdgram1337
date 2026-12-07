@@ -6867,6 +6867,22 @@ g.edgeLabel.is-traced {
   padding: 0.55rem 0.75rem;
   text-align: left;
 }
+@media (max-width: 720px) {
+  .editors-page {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .editors-table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .editors-table th,
+  .editors-table td {
+    overflow-wrap: anywhere;
+  }
+}
 .topology-page {
   position: relative;
   height: 100vh;

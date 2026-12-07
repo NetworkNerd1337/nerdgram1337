@@ -283,9 +283,11 @@ describe("editor read errors", () => {
     await settle();
 
     expect(host?.querySelector("[data-testid='cant-read-file']")).toBeNull();
-    const alert = host?.querySelector("[data-testid='instance-lock-alert']");
-    expect(alert?.textContent).toContain("Ryan's laptop");
-    expect(alert?.textContent).toContain("macbook");
+    const note = host?.querySelector("[data-testid='editor-lock-banner']");
+    expect(note?.getAttribute("role")).toBe("status");
+    expect(note?.getAttribute("aria-live")).toBe("polite");
+    expect(note?.textContent).toContain("Ryan's laptop has this diagram open.");
+    expect(host?.querySelector("[data-testid='instance-lock-alert']")).toBeNull();
     expect(document.body.textContent).not.toContain("Can't read file");
   });
 

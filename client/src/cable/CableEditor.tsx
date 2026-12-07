@@ -10,6 +10,7 @@ import { cableMapFileName } from "../lib/cablePaths";
 import { editorSessionId, writeStoredLock } from "../lib/editorSession";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
+import { updateRun } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "./autosave";
@@ -78,6 +79,8 @@ export function CableEditor({
   const savingRef = useRef(false);
   const queuedRef = useRef(false);
   const retryRef = useRef(0);
+  const pendingCell = useRef<{ runId: string; column: string; value: string } | null>(null);
+  const [cellDirty, setCellDirty] = useState(false);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
@@ -112,7 +115,15 @@ export function CableEditor({
     };
   }, [presenting]);
 
-  const dirty = doc != null && JSON.stringify(doc) !== savedJson;
+  const dirty = (doc != null && JSON.stringify(doc) !== savedJson) || cellDirty;
+  const noteCell = useCallback((runId: string, column: string, value: string, committed: string) => {
+    if (value === committed) {
+      if (pendingCell.current?.runId === runId && pendingCell.current.column === column) pendingCell.current = null;
+    } else {
+      pendingCell.current = { runId, column, value };
+    }
+    setCellDirty(pendingCell.current != null);
+  }, []);
 
   useEffect(() => {
     if (path || !doc) return;
@@ -302,7 +313,15 @@ export function CableEditor({
 
   const flushAutosave = useCallback(async () => {
     const currentPath = pathRef.current;
-    const current = docRef.current;
+    let current = docRef.current;
+    const pending = pendingCell.current;
+    if (current && pending) {
+      current = updateRun(current, pending.runId, pending.column, pending.value);
+      pendingCell.current = null;
+      setCellDirty(false);
+      docRef.current = current;
+      setDoc(current);
+    }
     if (!currentPath || !current || readOnlyRef.current || !lockHeldRef.current || conflictRef.current) return;
     if (!normalizeDocument(current)) {
       setSaveState("error");
@@ -330,6 +349,7 @@ export function CableEditor({
         setSavedJson(body);
         savedJsonRef.current = body;
         setSaveState("saved");
+        setNotice("");
         retryRef.current = 0;
       }
       onSaved();
@@ -352,12 +372,13 @@ export function CableEditor({
         return;
       }
       setSaveState("error");
+      setNotice("Could not save that cable map. Retrying.");
       const status = err instanceof ApiError ? err.status : null;
-      if (cableSaveShouldRetry(status) && retryRef.current < 2) {
+      if (cableSaveShouldRetry(status)) {
         retryRef.current += 1;
         window.setTimeout(() => {
           void flushRef.current();
-        }, CABLE_AUTOSAVE_MS);
+        }, CABLE_AUTOSAVE_MS * Math.min(retryRef.current, 4));
       }
     } finally {
       savingRef.current = false;
@@ -488,7 +509,7 @@ export function CableEditor({
 
   const stage = (
     <>
-      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} /> : null}
+      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} /> : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}

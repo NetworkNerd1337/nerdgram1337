@@ -95,6 +95,7 @@ describe("save status", () => {
     expect(saveStatusLabel("error", false)).toBe("Save failed");
     expect(saveStatusLabel("paused", false)).toBe("Autosave paused");
     expect(saveStatusLabel("idle", true)).toBe("Read-only");
+    expect(saveStatusLabel("error", true)).toBe("Read-only");
     expect(saveStatusLabel("idle", false)).toBe("");
     const page = readFileSync(path.resolve("src/pages/EditorPage.tsx"), "utf8");
     const header = page.slice(page.indexOf('<header className="editor-top">'), page.indexOf("</header>"));

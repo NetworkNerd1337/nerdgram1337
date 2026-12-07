@@ -108,6 +108,33 @@ describe("cable map autosave", () => {
     expect(writeCableMap.mock.calls[0]?.[2]).toMatchObject({ expectedHash: "abc", lockToken: "tok" });
     expect(host.textContent).toContain("Saved to disk");
     expect(dirty.at(-1)).toBe(false);
+  });
+
+  it("treats uncommitted schedule text as dirty and saves it on page hide", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
+    const doc = emptyCableMap("Lab");
+    const run = blankRun(runId(0));
+    run.label = "C-1";
+    doc.runs = [run];
+    const { api } = await import("../src/api");
+    vi.mocked(api.readCableMap).mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "abc", document: doc });
+    const { host, dirty } = await renderEditor();
+    const cell = host.querySelector<HTMLInputElement>("input[aria-label^='Cable ID']");
+    if (!cell) throw new Error("missing cell");
+    await act(async () => {
+      setValue(cell, "C-9");
+    });
+    expect(dirty.at(-1)).toBe(true);
+    expect(document.body.dataset.unsaved).toBe("true");
+    expect(writeCableMap).not.toHaveBeenCalled();
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await Promise.resolve();
+    });
+    expect(writeCableMap).toHaveBeenCalled();
+    expect(JSON.stringify(writeCableMap.mock.calls.at(-1)?.[1])).toContain("C-9");
     expect(host.textContent).not.toContain("Leave this cable map?");
   });
 

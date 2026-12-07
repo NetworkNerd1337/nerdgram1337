@@ -25,10 +25,12 @@ export function CableGrid({
   doc,
   onChange,
   readOnly = false,
+  onCellDraft,
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
   readOnly?: boolean;
+  onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -169,6 +171,7 @@ export function CableGrid({
                 onFocus={setFocus}
                 onMove={moveFocus}
                 onPaste={onPaste}
+                onCellDraft={onCellDraft}
                 readOnly={readOnly}
               />
             ))}
@@ -289,6 +292,7 @@ function GroupRows({
   onFocus,
   onMove,
   onPaste,
+  onCellDraft,
   readOnly,
 }: {
   groupKey: string;
@@ -302,6 +306,7 @@ function GroupRows({
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
   onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
+  onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
 }) {
   return (
@@ -326,6 +331,7 @@ function GroupRows({
                 listId={`${listId}-${column.id}`}
                 readOnly={readOnly}
                 committed={fieldValue(run, column.id)}
+                onDraft={(value) => onCellDraft?.(run.id, column.id, value, fieldValue(run, column.id))}
                 onCommit={(value) => onChange(updateRun(doc, run.id, column.id, value))}
                 onFocus={() => onFocus({ id: run.id, column: column.id })}
                 onPaste={(event) => onPaste(run.id, column.id, event)}
@@ -347,6 +353,7 @@ function CableCell({
   listId,
   readOnly,
   committed,
+  onDraft,
   onCommit,
   onFocus,
   onPaste,
@@ -358,6 +365,7 @@ function CableCell({
   listId: string;
   readOnly: boolean;
   committed: string;
+  onDraft?: (value: string) => void;
   onCommit: (value: string) => void;
   onFocus: () => void;
   onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
@@ -399,7 +407,9 @@ function CableCell({
       value={text}
       onChange={(event) => {
         if (readOnly) return;
-        setText(event.target.value);
+        const value = event.target.value;
+        setText(value);
+        onDraft?.(value);
       }}
       onBlur={() => commit(text)}
       onFocus={onFocus}

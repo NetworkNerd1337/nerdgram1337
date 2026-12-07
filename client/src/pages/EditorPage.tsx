@@ -67,10 +67,8 @@ import { applyLintFix } from "../lib/lintActions";
 import type { ReportedDiagnostic } from "../lib/mermaidLint";
 import { setWarningsMuted, warningsMuted } from "../../../server/src/warningMute.ts";
 import {
-  OTHER_WINDOW_NOTE,
   lockStatusNote,
   releaseEditorLock,
-  remoteLockAlert,
   remoteLockAlertWhileHeld,
   stillHeldNote,
   type RemoteLockAlert,
@@ -569,9 +567,8 @@ export function EditorPage() {
         } catch (err) {
           if (!(err instanceof ApiError) || err.code !== "locked") throw err;
           if (!editorEpochIsCurrent(filePath, epoch)) return;
-          const remote = remoteLockAlert(diagramHeading(parseDiagram(file.content).title, filePath), err.lock);
-          setLockRemote(remote);
-          setLockNote(remote ? null : OTHER_WINDOW_NOTE);
+          setLockRemote(null);
+          setLockNote(lockStatusNote("diagram", err));
         }
 
         if (!editorEpochIsCurrent(filePath, epoch)) return;
