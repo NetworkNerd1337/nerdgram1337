@@ -42,10 +42,15 @@ export function CableEditor({
   const [view, setView] = useState<ViewId>("grid");
   const [presenting, setPresenting] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(() => {
+  const savedFromNav = (() => {
     const state = location.state as { savedNotice?: string } | null;
     return typeof state?.savedNotice === "string" ? state.savedNotice : "";
-  });
+  })();
+  const [notice, setNotice] = useState(savedFromNav);
+  useEffect(() => {
+    if (!savedFromNav) return;
+    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+  }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [conflict, setConflict] = useState("");

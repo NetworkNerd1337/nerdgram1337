@@ -168,7 +168,7 @@ const CABLE_TEMPLATE_DEFS: readonly CableTemplate[] = [
     description: "A main closet and two IDFs on OM4 trunks, plus one horizontal run.",
     tags: ["mdf", "idf", "fiber"],
     summary: ["13 runs", "OM4 and Cat6A", "B1"],
-    build: templateMdfTwoIdfs,
+    build: () => stampTrunkRuns(templateMdfTwoIdfs(), "40 m", "riser"),
   },
   {
     id: "cable-branch-office",

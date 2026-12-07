@@ -346,9 +346,7 @@ export function TemplatesPage() {
                             <article className="card template-card" key={template.id}>
                               {template.kind === "cable" ? (
                                 <div className="card-thumb cable-template-preview">
-                                  {template.preview.map((line) => (
-                                    <p key={line}>{line}</p>
-                                  ))}
+                                  {template.preview[1] ? <p>{template.preview[1]}</p> : null}
                                 </div>
                               ) : (
                                 <SourceThumbnail id={template.id} source={template.source} cacheKey={template.cacheKey} />

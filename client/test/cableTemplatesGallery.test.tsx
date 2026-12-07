@@ -157,9 +157,11 @@ describe("cable templates in the gallery", () => {
       for (const item of CABLE_TEMPLATES) {
         const node = card(item.title);
         expect(node.textContent).toContain(item.description);
-        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[0]);
+        expect(node.querySelectorAll(".template-meta")).toHaveLength(1);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[0]);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[2]);
         expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[1]);
-        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[2]);
+        expect(node.querySelector(".cable-template-preview")?.textContent).not.toContain(item.summary[0]);
         expect(node.textContent).not.toContain("Cable maps");
         expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
       }

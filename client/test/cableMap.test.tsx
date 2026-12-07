@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { templateSingleIdf, validateMap } from "../../server/src/cableMap/grid.ts";
 import { connectionMermaid } from "../../server/src/cableMap/views.ts";
@@ -24,6 +24,7 @@ vi.mock("../src/hooks/useWorkspace", () => ({
 }));
 
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
+import { CableEditor } from "../src/cable/CableEditor";
 import { CableGrid } from "../src/cable/CableGrid";
 import { CableMapPage } from "../src/pages/CableMapPage";
 import { applyAppearance } from "../src/lib/appearance";
@@ -126,6 +127,40 @@ describe("cable map ui", () => {
     });
     expect(host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']")?.value).toBe("Edited closet");
     sessionStorage.removeItem("nerdgram.cable-draft");
+  });
+
+  it("shows a saved confirmation once, then drops it so a reload stays quiet", async () => {
+    const text = "Saved Sites/Lab.cablemap.json";
+    function LocationState() {
+      const location = useLocation();
+      return <span data-state={location.state == null ? "" : JSON.stringify(location.state)} />;
+    }
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[{ pathname: "/tools/cables/new", state: { savedNotice: text } }]}>
+          <LocationState />
+          <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain(text);
+    expect(host.querySelector("[data-state]")?.getAttribute("data-state")).toBe("");
+    act(() => root?.unmount());
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/tools/cables/new"]}>
+          <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.textContent).not.toContain(text);
   });
 
   it("shows schedule warnings and keeps the grid on the theme", async () => {

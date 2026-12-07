@@ -40,7 +40,7 @@ describe("cable map templates", () => {
         [...new Set(doc.runs.map((run) => run.media.trim()).filter(Boolean))].join(" and "),
         [...new Set(doc.runs.flatMap((run) => [run.source.building, run.destination.building].map((part) => part.trim()).filter(Boolean)))].join(", "),
       ]);
-      if (item.id === "cable-campus" || item.id === "cable-multi-floor") {
+      if (item.id === "cable-mdf-two-idfs" || item.id === "cable-campus" || item.id === "cable-multi-floor") {
         const fiber = doc.runs.filter((run) => run.trunkId);
         expect(fiber.length).toBeGreaterThan(0);
         expect(fiber.every((run) => run.length.trim() && run.jacket.trim())).toBe(true);
