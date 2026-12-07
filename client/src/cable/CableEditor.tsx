@@ -397,7 +397,6 @@ export function CableEditor({
         <button type="button" className="btn" onClick={() => window.print()}>Print</button>
         <button type="button" className="btn" onClick={() => downloadLabelCsv(doc)}>Labels</button>
       </div>
-      <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
       {presenting ? (
         <div className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
           <div className="cable-present-bar">
@@ -407,7 +406,9 @@ export function CableEditor({
           </div>
           <div className="cable-stage" data-theme={resolved}>{stage}</div>
         </div>
-      ) : null}
+      ) : (
+        <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
+      )}
       {confirmTrash ? (
         <ConfirmDialog title="Move to trash" message="This cable map leaves the library. Diagrams are not changed. You can restore it from Trash." confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
       ) : null}

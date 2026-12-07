@@ -13,13 +13,13 @@ export function giveMarkmapViewport(svg: SVGSVGElement): void {
   svg.setAttribute("height", String(height));
 }
 
-/** Markmap writes translate(NaN,NaN) when it fits a picture that has no size yet. */
-export function clearNanTransforms(svg: SVGSVGElement): void {
-  svg.querySelectorAll("[transform]").forEach((node) => {
-    const value = node.getAttribute("transform") ?? "";
-    if (!value.includes("NaN")) return;
-    node.setAttribute("transform", value.replace(/NaN/g, "0"));
-  });
+/**
+ * Fit only when the svg has a real box. A zero-size host makes Markmap write
+ * translate(NaN,NaN) scale(NaN). Replacing NaN with 0 leaves scale(0).
+ */
+export function fitMarkmapWhenReady(map: { fit: (maxScale?: number) => Promise<unknown> }, svg: SVGSVGElement): Promise<unknown> {
+  if (!markmapHostIsReady(svg)) return Promise.resolve();
+  return map.fit();
 }
 
 export function markmapHostIsReady(svg: SVGSVGElement): boolean {

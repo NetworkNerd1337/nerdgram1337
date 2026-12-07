@@ -3659,6 +3659,38 @@ path.is-dimmed {
     flex: 1 1 auto;
     min-width: 0;
   }
+
+  .reference-top-left {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .toolbar,
+  .toolbar-end,
+  .auto-refresh,
+  .auto-refresh fieldset {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .toolbar-end {
+    margin-left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .toolbar-end .view-toggle {
+    margin-left: 0;
+  }
+
+  .auto-refresh-options {
+    display: flex;
+    flex-wrap: wrap;
+    white-space: normal;
+    max-width: 100%;
+  }
 }
 
 .reference-annotation {
@@ -7487,7 +7519,6 @@ g.edgeLabel.is-traced {
   border-bottom: 1px solid var(--line);
   color: var(--ink);
 }
-.cable-editor.is-presenting > .cable-stage { display: none; }
 @media print {
   .sidebar,
   .app-split,
