@@ -38,6 +38,15 @@ describe("bundled doc links", () => {
       kind: "repo",
       href: "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/compose.yaml",
     });
+    expect(resolveDocHref("docs/generate-from-data.md", "samples/neighbors")).toEqual({
+      kind: "page",
+      path: "docs/samples/neighbors",
+      hash: "",
+    });
+    expect(resolveDocHref("docs/samples/neighbors", "cisco-ios-cdp.cdp")).toEqual({
+      kind: "asset",
+      path: "docs/samples/neighbors/cisco-ios-cdp.cdp",
+    });
     expect(resolveDocHref("docs/features.md", "samples/imports/lucid-campus.csv")).toEqual({
       kind: "asset",
       path: "docs/samples/imports/lucid-campus.csv",

@@ -450,7 +450,40 @@ export function bundledDocsShipError(repoRoot) {
   } else if (!existsSync(join(repoRoot, "docs/demo.gif"))) {
     problems.push("docs/demo.gif is used by README.md and must stay in the image.");
   }
+  for (const file of sourceFiles(join(repoRoot, "client/src"))) {
+    if (file.endsWith("DocMarkdown.tsx")) continue;
+    const sameTab = sameTabDocAnchor(readFileSync(file, "utf8"));
+    if (sameTab) problems.push(`${relative(repoRoot, file)} has a same-tab docs link (${sameTab}). Use DocsLink.`);
+  }
   return problems.length > 0 ? problems.join("\n") : null;
+}
+
+function sameTabDocAnchor(text) {
+  const names = new Set();
+  for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/docs\/[^"'`]+)["'`]/g)) {
+    names.add(match[1]);
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+);/g)) {
+      if (names.has(match[1])) continue;
+      const expr = match[2] ?? "";
+      const mentions = [...names].some((name) => new RegExp(`\\b${name}\\b`).test(expr));
+      if (mentions || /["'`]\/docs\//.test(expr)) {
+        names.add(match[1]);
+        grew = true;
+      }
+    }
+  }
+  const tags = text.match(/<a\b(?:[^>"']|"[^"]*"|'[^']*')*>/g) ?? [];
+  for (const tag of tags) {
+    if (/\btarget\s*=\s*["']_blank["']/.test(tag) || /\btarget\s*=\s*\{["']_blank["']\}/.test(tag)) continue;
+    const href = /\bhref\s*=\s*(?:"(\/docs\/[^"]*)"|'(\/docs\/[^']*)'|\{([A-Za-z_$][\w$]*)\})/.exec(tag);
+    if (!href) continue;
+    if (href[1] || href[2] || (href[3] && names.has(href[3]))) return href[1] || href[2] || href[3];
+  }
+  return "";
 }
 
 function loadsRawGithubDoc(text) {

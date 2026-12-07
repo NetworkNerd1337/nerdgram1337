@@ -47,12 +47,28 @@ function allowedPage(relative: string): boolean {
   return relative.startsWith("docs/") && relative.toLowerCase().endsWith(".md") && !relative.split("/").includes("..");
 }
 
+function sampleTree(relative: string): boolean {
+  return relative === "docs/samples" || relative.startsWith("docs/samples/") || relative === "docs/schema" || relative.startsWith("docs/schema/");
+}
+
+function sampleDirectory(relative: string): boolean {
+  if (!sampleTree(relative) || relative.split("/").includes("..")) return false;
+  const name = relative.split("/").pop() ?? "";
+  return name.length > 0 && !name.includes(".");
+}
+
 function allowedAsset(relative: string): boolean {
   if (!relative.startsWith("docs/") || relative.split("/").includes("..")) return false;
   const ext = relative.slice(relative.lastIndexOf(".")).toLowerCase();
   if (IMAGE_EXT.has(ext)) return true;
-  if (relative.endsWith(".md") || BLOCKED_EXT.has(ext)) return false;
+  if (relative.endsWith(".md") || BLOCKED_EXT.has(ext) || sampleDirectory(relative)) return false;
   return relative.startsWith("docs/samples/") || relative.startsWith("docs/schema/");
+}
+
+function linkBase(fromFile: string): string[] {
+  const parts = fromFile.split("/").filter((part) => part.length > 0);
+  if (sampleDirectory(fromFile)) return parts;
+  return parts.slice(0, -1);
 }
 
 function repoHref(relative: string): string | null {
@@ -76,8 +92,7 @@ export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref 
   const hashAt = raw.indexOf("#");
   const pathPart = hashAt >= 0 ? raw.slice(0, hashAt) : raw;
   const hash = hashAt >= 0 ? raw.slice(hashAt + 1) : "";
-  const base = fromFile.split("/").slice(0, -1);
-  const parts = [...base];
+  const parts = [...linkBase(fromFile)];
   for (const segment of pathPart.split("/")) {
     if (segment === "" || segment === ".") continue;
     if (segment === "..") {
@@ -89,6 +104,7 @@ export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref 
   }
   const next = parts.join("/");
   if (!pathPart) return { kind: "page", path: fromFile, hash };
+  if (sampleDirectory(next)) return { kind: "page", path: next, hash };
   if (allowedPage(next)) return { kind: "page", path: next, hash };
   if (allowedAsset(next)) return { kind: "asset", path: next };
   const repo = repoHref(next);

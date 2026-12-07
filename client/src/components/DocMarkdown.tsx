@@ -41,7 +41,8 @@ function ExternalMark() {
 
 function scrollToSection(id: string) {
   const next = `${window.location.pathname}${window.location.search}${id ? `#${id}` : ""}`;
-  window.history.replaceState(window.history.state, "", next);
+  const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (here !== next) window.history.pushState(window.history.state, "", next);
   if (!id) {
     window.scrollTo(0, 0);
     return;

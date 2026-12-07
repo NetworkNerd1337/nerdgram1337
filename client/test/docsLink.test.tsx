@@ -3,7 +3,8 @@
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mockHappyFetch } from "./mockHappyFetch";
 import { LayerControls } from "../src/components/LayerControls";
 import { LinkNodeDialog } from "../src/components/LinkNodeDialog";
 import { applyDiagramPatch } from "../src/lib/frontMatter";
@@ -14,6 +15,10 @@ const LINKS = "/docs/docs/features.md#linked-diagrams";
 describe("docs links", () => {
   let root: Root | null = null;
   let host: HTMLDivElement | null = null;
+
+  beforeEach(() => {
+    mockHappyFetch();
+  });
 
   afterEach(() => {
     act(() => root?.unmount());

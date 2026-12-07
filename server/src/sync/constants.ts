@@ -1,5 +1,7 @@
 /** In-app guide. The settings page links here. Terminal text uses SYNC_DOCS_TEXT. */
 export const SYNC_DOCS_URL = "/docs/docs/github-sync.md";
+/** Repo path named by `sync status --json` as docsGuide. docsUrl is the in-app route. */
+export const SYNC_DOCS_GUIDE = "docs/github-sync.md";
 export const SYNC_DOCS_TEXT =
   "See the GitHub sync guide (Docs in the NerdGram app, or docs/github-sync.md in the repo).";
 

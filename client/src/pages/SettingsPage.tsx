@@ -339,7 +339,7 @@ export function SettingsPage() {
                 <li>Paste the Client ID below.</li>
               </ol>
               <p>
-                <a href={docs}>Full setup steps</a>
+                <DocsLink href={docs}>Full setup steps</DocsLink>
               </p>
               <label htmlFor="github-client-id">Client ID</label>
               <input

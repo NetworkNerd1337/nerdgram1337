@@ -4,12 +4,17 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mockHappyFetch } from "./mockHappyFetch";
 import { DocsButton } from "../src/components/DocsButton";
 import { PAGE_DOCS, docsHref } from "../src/lib/docsLinks";
 
 describe("Docs button", () => {
   let root: Root | null = null;
+
+  beforeEach(() => {
+    mockHappyFetch();
+  });
 
   afterEach(() => {
     act(() => root?.unmount());

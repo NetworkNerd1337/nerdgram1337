@@ -3547,6 +3547,7 @@ path.is-dimmed {
   border: 1px solid var(--docs-rule);
   border-radius: 12px;
   padding: 0.9rem 1rem;
+  max-width: 100%;
   overflow: auto;
   font-family: var(--font-mono);
   font-size: 0.86rem;
@@ -3563,6 +3564,8 @@ path.is-dimmed {
   border: 1px solid var(--docs-rule);
   padding: 0.1rem 0.35rem;
   border-radius: 6px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .docs-table-scroll {

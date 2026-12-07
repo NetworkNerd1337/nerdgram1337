@@ -20,7 +20,7 @@ const CONTENT_TYPE: Record<string, string> = {
 export type BundledDoc = {
   relative: string;
   absolute: string;
-  kind: "markdown" | "image" | "file";
+  kind: "markdown" | "image" | "file" | "directory";
   contentType: string;
 };
 
@@ -73,7 +73,16 @@ export function resolveBundledDoc(requestPath: string): BundledDoc {
   } catch {
     throw docError(404, "That documentation file is not bundled");
   }
-  if (!stat.isFile()) throw docError(404, "That documentation file is not bundled");
+  const sampleTree =
+    portable === "docs/samples" ||
+    portable.startsWith("docs/samples/") ||
+    portable === "docs/schema" ||
+    portable.startsWith("docs/schema/");
+  if (stat.isDirectory()) {
+    if (!sampleTree) throw docError(404, "That documentation file is not bundled");
+  } else if (!stat.isFile()) {
+    throw docError(404, "That documentation file is not bundled");
+  }
   const realRoot = fs.realpathSync(REPO_ROOT);
   const realFile = fs.realpathSync(absolute);
   const realRelative = path.relative(realRoot, realFile);
@@ -84,9 +93,26 @@ export function resolveBundledDoc(requestPath: string): BundledDoc {
   return {
     relative: portable,
     absolute,
-    kind: markdown ? "markdown" : image ? "image" : "file",
+    kind: stat.isDirectory() ? "directory" : markdown ? "markdown" : image ? "image" : "file",
     contentType: markdown ? "text/markdown; charset=utf-8" : (CONTENT_TYPE[ext] ?? "text/plain; charset=utf-8"),
   };
+}
+
+function linkLabel(name: string): string {
+  return name.replace(/[\[\]]/g, "");
+}
+
+/** A themed-page body for one sample or schema folder. Entries are names in that folder only. */
+export function sampleDirectoryMarkdown(doc: BundledDoc): string {
+  const entries = fs.readdirSync(doc.absolute, { withFileTypes: true });
+  const lines: string[] = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) lines.push(`- [${linkLabel(entry.name)}](${entry.name}/)`);
+    else if (entry.isFile()) lines.push(`- [${linkLabel(entry.name)}](${entry.name})`);
+  }
+  lines.sort((a, b) => a.localeCompare(b));
+  return `# ${doc.relative}\n\nFiles in this sample folder.\n\n${lines.join("\n")}\n`;
 }
 
 export function readBundledDoc(doc: BundledDoc): Buffer {

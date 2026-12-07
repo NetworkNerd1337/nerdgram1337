@@ -48,7 +48,7 @@ describe("forbidden host page", () => {
     expect(docker).toContain("docker compose up -d");
     expect(docker).toContain("cannot see the host");
     expect(docker).toContain("There is no login");
-    expect(docker).toContain("Docker LAN settings");
+    expect(docker.match(/Docker LAN settings/g)).toHaveLength(1);
     expect(docker).toContain("Troubleshooting");
     expect(docker).toContain("not loaded from the internet");
     expect(docker).not.toContain('href="/docs');

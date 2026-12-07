@@ -43,6 +43,22 @@ describe("bundled docs", () => {
       .set("Host", "127.0.0.1:8787");
     expect(svg.status).toBeGreaterThanOrEqual(400);
 
+    for (const folder of ["docs/samples/neighbors", "docs/samples/routes", "docs/samples/translators", "docs/samples/exports/nornir"]) {
+      const listing = await request(app()).get("/api/docs/page").query({ path: folder }).set("Host", "127.0.0.1:8787");
+      expect(listing.status, folder).toBe(200);
+      expect(listing.body.path).toBe(folder);
+      expect(listing.body.markdown).toContain(`# ${folder}`);
+      expect(listing.body.markdown).not.toContain("package.json");
+      const jumped = await request(app()).get("/api/docs/asset").query({ path: folder }).set("Host", "127.0.0.1:8787");
+      expect(jumped.status, folder).toBe(302);
+      expect(jumped.headers.location).toBe(`/docs/${folder}`);
+    }
+    const neighbors = await request(app()).get("/api/docs/page").query({ path: "docs/samples/neighbors" }).set("Host", "127.0.0.1:8787");
+    expect(neighbors.body.markdown).toContain("cisco-ios-cdp.cdp");
+    const outside = await request(app()).get("/api/docs/page").query({ path: "docs/samples/neighbors/../../package.json" }).set("Host", "127.0.0.1:8787");
+    expect(outside.status).toBeGreaterThanOrEqual(400);
+    expect(outside.status).toBeLessThan(500);
+
     const readme = await request(app()).get("/api/docs/page").query({ path: "README.md" }).set("Host", "127.0.0.1:8787");
     expect(readme.status).toBe(200);
     expect(readme.body.markdown).toContain("NerdGram1337");

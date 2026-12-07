@@ -17,6 +17,7 @@ import {
   GITHUB_DEVICE_URL,
   GITHUB_GRANT_SETTINGS_URL,
   STRUCTURAL_IDLE_MS,
+  SYNC_DOCS_GUIDE,
   SYNC_DOCS_TEXT,
   SYNC_DOCS_URL,
   idleMs,
@@ -97,6 +98,8 @@ export type SyncStatus = {
     expiresAt: string;
   } | null;
   docsUrl: string;
+  /** Repo path for the guide. docsUrl is the route inside the app. */
+  docsGuide: string;
   mirror: string;
 };
 
@@ -911,6 +914,7 @@ async function publicStatus(): Promise<SyncStatus> {
     })),
     device: deviceView,
     docsUrl: SYNC_DOCS_URL,
+    docsGuide: SYNC_DOCS_GUIDE,
     mirror: process.env.NERDGRAM_SYNC_MIRROR?.trim() ? "custom" : ".nerdgram-git",
   };
 }

@@ -4,8 +4,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocMarkdown } from "../src/components/DocMarkdown";
+import { mockHappyFetch } from "./mockHappyFetch";
 
 const MARKDOWN = [
   "# Guide",
@@ -22,10 +23,19 @@ const MARKDOWN = [
 describe("guide markdown", () => {
   let root: Root | null = null;
 
+  beforeEach(() => {
+    mockHappyFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 200, headers: { "Content-Type": "text/plain" } })),
+    );
+  });
+
   afterEach(() => {
     act(() => root?.unmount());
     root = null;
     document.body.innerHTML = "";
+    vi.unstubAllGlobals();
   });
 
   it("keeps guide links in this tab, scrolls same-page anchors, and marks repo files", () => {
