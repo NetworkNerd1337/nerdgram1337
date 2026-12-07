@@ -955,10 +955,11 @@ export const api = {
   writeCableMap: (
     path: string,
     document: CableMapDocument,
-    options: { expectedHash?: string; force?: boolean; lockToken?: string | null } = {},
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
   ) =>
     request<{ path: string; hash: string; mtimeMs: number }>("/api/cablemaps/file", {
       method: "PUT",
+      keepalive: options.keepalive,
       body: JSON.stringify({
         path,
         document,

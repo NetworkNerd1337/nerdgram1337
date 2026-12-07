@@ -3174,6 +3174,17 @@ path.is-dimmed {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
 }
 
+.status-pill[data-state="paused"] {
+  color: var(--banner-warn-ink);
+  background: var(--banner-warn-bg);
+  border-color: var(--banner-warn-line);
+}
+
+button.status-pill {
+  font: inherit;
+  cursor: pointer;
+}
+
 .export-menu {
   position: relative;
   display: inline-flex;

@@ -9,7 +9,9 @@ import { cableMapFileName } from "../lib/cablePaths";
 import { editorSessionId, writeStoredLock } from "../lib/editorSession";
 import { releaseEditorLock } from "../lib/editorLock";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
-import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { saveStatusLabel } from "../lib/saveStatus";
+import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, CABLE_LOCK_LOST, cableSaveShouldRetry } from "./autosave";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { renderForExport } from "../lib/mermaidRender";
@@ -62,7 +64,19 @@ export function CableEditor({
   const presenceText = presence?.path === path ? presence.message : "";
   const [readOnly, setReadOnly] = useState(false);
   const [lockHeld, setLockHeld] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "paused">("idle");
   const lockTokenRef = useRef<string | null>(null);
+  const docRef = useRef(doc);
+  const savedJsonRef = useRef(savedJson);
+  const pathRef = useRef(path);
+  const hashRef = useRef(hash);
+  const readOnlyRef = useRef(readOnly);
+  const lockHeldRef = useRef(lockHeld);
+  const conflictRef = useRef(conflict);
+  const savingRef = useRef(false);
+  const queuedRef = useRef(false);
+  const retryRef = useRef(0);
+  const flushRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     if (!presenting) return;
@@ -110,6 +124,7 @@ export function CableEditor({
     else delete document.body.dataset.unsaved;
     const onLeave = (event: BeforeUnloadEvent) => {
       if (!dirty) return;
+      void flushRef.current();
       event.preventDefault();
       event.returnValue = "";
     };
@@ -130,6 +145,7 @@ export function CableEditor({
         setSavedJson(JSON.stringify(loaded.document));
         setHash(loaded.hash);
         setPath(loaded.path);
+        setSaveState("saved");
         setError("");
         setTraceQuery(loaded.document.runs[0]?.label ?? "");
         const store = localStorage;
@@ -182,7 +198,8 @@ export function CableEditor({
               lockTokenRef.current = null;
               setLockHeld(false);
               setReadOnly(true);
-              setPresence({ path, message: "Another window took over this cable map. Autosave has stopped." });
+              setSaveState("error");
+              setPresence({ path, message: CABLE_LOCK_LOST });
             },
           );
         }, every);
@@ -197,6 +214,7 @@ export function CableEditor({
       },
     );
     const onHide = () => {
+      void flushRef.current();
       if (token) release(token);
     };
     window.addEventListener("pagehide", onHide);
@@ -249,7 +267,8 @@ export function CableEditor({
       setHash(saved.hash);
       setPath(saved.path);
       setSavedJson(JSON.stringify(document));
-      const savedNotice = mode === "overwrite" ? `Saved ${saved.path}. The previous copy is in Trash.` : `Saved ${saved.path}`;
+      setSaveState("saved");
+      const savedNotice = mode === "overwrite" ? `Saved ${saved.path}. The previous copy is in Trash.` : path ? "" : `Saved ${saved.path}`;
       setNotice(savedNotice);
       setConflict("");
       setNameClash("");
@@ -263,28 +282,108 @@ export function CableEditor({
         setNameClash(err.message);
         setCopyName(err.suggestedPath || cableMapFileName(`${doc.name} 2`));
       } else if (err instanceof ApiError && err.status === 409) {
-        setConflict(err.message);
+        setConflict(err.message || CABLE_AUTOSAVE_PAUSED);
         setCopyName(cableMapFileName(`${doc.name} copy`));
+        setSaveState("paused");
       } else if (err instanceof ApiError && err.status === 423) {
         setReadOnly(true);
         setLockHeld(false);
         lockTokenRef.current = null;
         setConflict("");
-        setPresence({ path, message: err.message });
-        setError(err.message);
+        setPresence({ path, message: err.message || CABLE_LOCK_LOST });
+        setSaveState("error");
       } else setError(err instanceof Error ? err.message : "Could not save that cable map.");
     } finally {
       setBusy(false);
     }
   }, [copyName, doc, filePath, hash, navigate, onSaved, path]);
 
+  const flushAutosave = useCallback(async () => {
+    const currentPath = pathRef.current;
+    const current = docRef.current;
+    if (!currentPath || !current || readOnlyRef.current || !lockHeldRef.current || conflictRef.current) return;
+    if (!normalizeDocument(current)) {
+      setSaveState("error");
+      return;
+    }
+    const body = JSON.stringify(current);
+    if (body === savedJsonRef.current) return;
+    if (savingRef.current) {
+      queuedRef.current = true;
+      return;
+    }
+    savingRef.current = true;
+    setSaveState("saving");
+    try {
+      const saved = await api.writeCableMap(currentPath, current, {
+        expectedHash: hashRef.current ?? undefined,
+        lockToken: lockTokenRef.current,
+        keepalive: document.visibilityState === "hidden",
+      });
+      if (pathRef.current !== currentPath) return;
+      const latest = JSON.stringify(docRef.current);
+      setHash(saved.hash);
+      hashRef.current = saved.hash;
+      if (latest === body) {
+        setSavedJson(body);
+        savedJsonRef.current = body;
+        setSaveState("saved");
+        retryRef.current = 0;
+      }
+      onSaved();
+    } catch (err) {
+      if (pathRef.current !== currentPath) return;
+      if (err instanceof ApiError && err.status === 409 && err.code !== "exists") {
+        const message = err.message || CABLE_AUTOSAVE_PAUSED;
+        conflictRef.current = message;
+        setConflict(message);
+        setCopyName(cableMapFileName(`${current.name} copy`));
+        setSaveState("paused");
+        return;
+      }
+      if (err instanceof ApiError && err.status === 423) {
+        lockTokenRef.current = null;
+        setLockHeld(false);
+        setReadOnly(true);
+        setPresence(CABLE_LOCK_LOST);
+        setSaveState("error");
+        return;
+      }
+      setSaveState("error");
+      const status = err instanceof ApiError ? err.status : null;
+      if (cableSaveShouldRetry(status) && retryRef.current < 2) {
+        retryRef.current += 1;
+        window.setTimeout(() => {
+          void flushRef.current();
+        }, CABLE_AUTOSAVE_MS);
+      }
+    } finally {
+      savingRef.current = false;
+      if (queuedRef.current) {
+        queuedRef.current = false;
+        void flushRef.current();
+      }
+    }
+  }, [onSaved]);
+
+  useEffect(() => {
+    docRef.current = doc;
+    savedJsonRef.current = savedJson;
+    pathRef.current = path;
+    hashRef.current = hash;
+    readOnlyRef.current = readOnly;
+    lockHeldRef.current = lockHeld;
+    conflictRef.current = conflict;
+    flushRef.current = flushAutosave;
+  }, [conflict, doc, flushAutosave, hash, lockHeld, path, readOnly, savedJson]);
+
   useEffect(() => {
     if (!dirty || !path || !hash || conflict || nameClash || busy || readOnly || !lockHeld) return;
     const timer = window.setTimeout(() => {
-      void save("write");
-    }, 500);
+      void flushAutosave();
+    }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, hash, lockHeld, nameClash, path, readOnly, save]);
+  }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
 
   const trash = async () => {
     if (!path) return;
@@ -380,7 +479,20 @@ export function CableEditor({
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </div>
         <div className="cable-toolbar">
-          <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>Save</button>
+          {path ? (
+            <button
+              type="button"
+              className="status-pill"
+              data-state={readOnly ? "readonly" : saveState === "idle" ? "saved" : saveState}
+              aria-live="polite"
+              disabled={readOnly}
+              onClick={() => void flushAutosave()}
+            >
+              {saveStatusLabel(readOnly ? "idle" : saveState === "idle" ? "saved" : saveState, readOnly)}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>Save</button>
+          )}
           <button type="button" className="btn" disabled={!path || readOnly} onClick={() => setConfirmTrash(true)}>Move to trash</button>
           <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then((result) => { setNotice(result.favorited ? "Bookmark added." : "Bookmark removed."); onSaved(); }, (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
         </div>
