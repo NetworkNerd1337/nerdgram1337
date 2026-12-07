@@ -203,32 +203,68 @@ function parseJunosBraces(text: string): ConfigNode[] {
       }
       carrySecret = false;
     }
-    if (line.startsWith("/*")) {
-      const rest = line.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-      if (!rest) continue;
-    }
+    const closed = statementClosed(line);
     const braceAt = unquotedIndex(line, "{");
     const opens = braceAt >= 0;
     const body = (opens ? line.slice(0, braceAt) : line).replace(/;\s*$/, "").trim();
     if (!body) continue;
+    const peeled = peelLeadingComments(body);
+    if (!peeled.rest) continue;
     const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
-    const masked = insideSnmp ? maskSnmpBlockCommunity(body) : maskLine(body);
-    const item = node(masked.text, [masked.text]);
+    const keepOpenNtpValue = !closed && ntpValueContinues(peeled.rest);
+    const masked = insideSnmp ? maskSnmpBlockCommunity(peeled.rest) : maskLine(peeled.rest, keepOpenNtpValue);
+    const text = peeled.prefix ? `${peeled.prefix} ${masked.text}` : masked.text;
+    const item = node(text, [text]);
     item.masked = masked.masked;
     const parent = stack[stack.length - 1];
     if (parent) parent.children.push(item);
     else roots.push(item);
     if (opens) stack.push(item);
-    carrySecret = statementEndsWithOpenValue(body);
+    carrySecret = !closed && (keepOpenNtpValue || secretStatementContinues(peeled.rest));
   }
   for (const root of roots) collectLines(root);
   return roots;
 }
 
-/** `authentication-key ... value` with the secret on the next line. */
-function statementEndsWithOpenValue(body: string): boolean {
+/** A `;` ends the statement, including one with a trailing block comment. */
+function statementClosed(line: string): boolean {
+  const bare = line.replace(/(?:\s*\/\*[\s\S]*?\*\/)+\s*$/g, "").trim();
+  return bare.endsWith(";");
+}
+
+/** Comments before the first token. The secret mask still sees that token. */
+function peelLeadingComments(line: string): { prefix: string; rest: string } {
+  let at = 0;
+  while (at < line.length) {
+    const space = /^\s+/.exec(line.slice(at));
+    if (space) {
+      at += space[0].length;
+      continue;
+    }
+    if (!line.startsWith("/*", at)) break;
+    const end = line.indexOf("*/", at + 2);
+    if (end < 0) return { prefix: line.trim(), rest: "" };
+    at = end + 2;
+  }
+  return { prefix: line.slice(0, at).trim(), rest: line.slice(at).trim() };
+}
+
+/** `type <algo> value` with the key still to come. Any other trailing `value` is the key. */
+function ntpValueContinues(body: string): boolean {
   const stripped = body.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
-  return /\bauthentication-key\b/i.test(stripped) && /\bvalue$/i.test(stripped);
+  const match = /\btype\s+(\S+)\s+value$/i.exec(stripped);
+  return !!match?.[1] && /\bauthentication-key\b/i.test(stripped) && NTP_ALGO.test(match[1]);
+}
+
+/** A secret keyword with no value yet. The next line holds that value. */
+function secretStatementContinues(body: string): boolean {
+  const stripped = body.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
+  if (!stripped || ntpValueContinues(body)) return false;
+  if (/\bpre-shared-key\s+(?:ascii-text|hexadecimal)$/i.test(stripped)) return true;
+  if (/\bmessage-digest-key(?:\s+(?:md5|sha1|sha-1|sha256|sha-256))?$/i.test(stripped)) return true;
+  return /\b(?:encrypted-password|plain-text-password-value|plain-text-password|password-hash|password|secret|authentication-key|pre-shared-key|key-string|key)$/i.test(
+    stripped,
+  );
 }
 
 /** Hide the first token of a continued Junos secret, including one after a block comment. */
@@ -308,7 +344,7 @@ function splitJunosLine(line: string): string[] {
     }
     if (ch === ";") {
       const body = buf.trim();
-      if (body) out.push(body);
+      if (body) out.push(`${body};`);
       buf = "";
       continue;
     }
@@ -444,9 +480,18 @@ export function escapeConfigText(value: string): string {
 }
 
 function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean } {
-  const community = line.match(/^community\s+(\S+)/i);
-  if (!community?.[1]) return maskLine(line);
-  return { text: line.replace(community[1], MASK), masked: true };
+  const head = /^community\b/i.exec(line);
+  if (!head) return maskLine(line);
+  const at = skipGap(line, head[0].length);
+  if (at >= line.length) return maskLine(line);
+  const quoted = readQuoted(line, at);
+  if (quoted && (line[at] === '"' || line[at] === "'")) {
+    const quote = line[at] === "'" ? "'" : '"';
+    return { text: `${line.slice(0, at)}${quote}${MASK}${quote}${line.slice(quoted.end)}`, masked: true };
+  }
+  const bare = /^\S+/.exec(line.slice(at));
+  if (!bare) return maskLine(line);
+  return { text: `${line.slice(0, at)}${MASK}${line.slice(at + bare[0].length)}`, masked: true };
 }
 
 const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password-hash|password|secret|key)\b/gi;
@@ -454,7 +499,7 @@ const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-25
 const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 const PUBLIC_KEY = /^(?:ssh-rsa|ssh-dss|ssh-ed25519|ecdsa-sha2-\S+|ssh-ecdsa)$/i;
 
-export function maskLine(line: string): { text: string; masked: boolean } {
+export function maskLine(line: string, keepOpenNtpValue = false): { text: string; masked: boolean } {
   if (line.includes("\n") && /^\s*banner\b/i.test(line)) {
     const [command, ...body] = line.split("\n");
     const head = maskLine(command ?? "");
@@ -482,7 +527,7 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   const host = maskSnmpHost(text);
   if (host.masked) mark();
   text = host.text;
-  text = maskIntroducedSecrets(text, mark);
+  text = maskIntroducedSecrets(text, mark, keepOpenNtpValue);
   text = maskAuthenticationText(text, mark);
   text = maskStandbySecret(text, mark);
   const daemon = maskDaemonArgs(text);
@@ -771,7 +816,7 @@ function secretScanStart(line: string): number {
   return 0;
 }
 
-function maskIntroducedSecrets(line: string, mark: () => void): string {
+function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue = false): string {
   const re = new RegExp(SECRET_WORD.source, "gi");
   re.lastIndex = secretScanStart(line);
   let cursor = 0;
@@ -879,11 +924,13 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
       }
       if (/^authentication-key$/i.test(word) && !skippedValue && /^value$/i.test(value) && (!skippedAlgo || sawJunosType)) {
         const nextAt = skipGap(line, at + value.length);
-        skippedValue = true;
-        if (nextAt >= line.length) break;
-        secretIsNext = true;
-        index = at + value.length;
-        continue;
+        if (nextAt < line.length) {
+          skippedValue = true;
+          secretIsNext = true;
+          index = at + value.length;
+          continue;
+        }
+        if (keepOpenNtpValue && sawJunosType) break;
       }
       if (/^authentication-key$/i.test(word) && !skippedAlgo && NTP_ALGO.test(value)) {
         skippedAlgo = true;

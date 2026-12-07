@@ -516,6 +516,85 @@ interface Vlan10
     }
   });
 
+  it("hides a secret that follows a Junos comment, and keeps a finished statement on its own line", () => {
+    const community = parseConfig(
+      "snmp {\n    /* c */ community zq513comm {\n        authorization read-only;\n    }\n}\n",
+      "junos",
+    );
+    expect(community.ok).toBe(true);
+    if (community.ok) {
+      const lines = community.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */ community");
+      expect(lines).toContain(MARK);
+      expect(lines).not.toContain("zq513comm");
+      expect(lines).toContain("authorization read-only");
+    }
+    const password = parseConfig(
+      "system {\n login {\n user u {\n authentication {\n encrypted-password\n /* c */ zqEnc;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(password.ok).toBe(true);
+    if (password.ok) {
+      const lines = password.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */");
+      expect(lines).not.toContain("zqEnc");
+    }
+    const psk = parseConfig(
+      "security {\n ike {\n policy P {\n pre-shared-key ascii-text\n /* c */ zqPsk;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(psk.ok).toBe(true);
+    if (psk.ok) expect(psk.document.root.lines.join("\n")).not.toContain("zqPsk");
+    const keyed = parseConfig("protocols {\n bgp {\n group G {\n md5 1 key\n /* c */ zqMd5;\n }\n }\n }\n", "junos");
+    expect(keyed.ok).toBe(true);
+    if (keyed.ok) expect(keyed.document.root.lines.join("\n")).not.toContain("zqMd5");
+
+    for (const line of [
+      "set protocols bgp group G authentication-key value",
+      "set protocols isis interface ge-0/0/0.0 level 1 hello-authentication-key value",
+      "set protocols ldp authentication-key value",
+      "set protocols rsvp interface ge-0/0/0 authentication-key value",
+      "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.1/30 vrrp-group 1 authentication-key value",
+    ]) {
+      const text = maskLine(line).text;
+      expect(text, line).not.toMatch(/\bvalue\b/);
+      expect(text, line).toContain(MARK);
+    }
+
+    const bgp = parseConfig(
+      "protocols {\n bgp {\n group G {\n authentication-key value;\n peer-as 65001;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(bgp.ok).toBe(true);
+    if (bgp.ok) {
+      const lines = bgp.document.root.lines.join("\n");
+      expect(lines).not.toMatch(/\bvalue\b/);
+      expect(lines).toContain("peer-as 65001");
+    }
+    const ntp = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value;\n server 192.0.2.1;\n }\n }\n",
+      "junos",
+    );
+    expect(ntp.ok).toBe(true);
+    if (ntp.ok) {
+      const lines = ntp.document.root.lines.join("\n");
+      expect(lines).toContain("type md5");
+      expect(lines).not.toMatch(/\bvalue\b/);
+      expect(lines).toContain("server 192.0.2.1");
+    }
+    const continued = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n zqNtp;\n server 192.0.2.1;\n }\n }\n",
+      "junos",
+    );
+    expect(continued.ok).toBe(true);
+    if (continued.ok) {
+      const lines = continued.document.root.lines.join("\n");
+      expect(lines).toContain("authentication-key 1 type md5 value");
+      expect(lines).not.toContain("zqNtp");
+      expect(lines).toContain("server 192.0.2.1");
+    }
+  });
+
   it("leaves a description that is not a secret command as written", () => {
     expect(maskLine("description x md5 SECRET").text).toBe("description x md5 SECRET");
     const quoted = maskLine('description "a ; password SEC Q"').text;

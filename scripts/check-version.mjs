@@ -33,6 +33,16 @@ export function currentTreeTagError(releasesMd, expected, options = {}) {
   if (stale.length > 0) {
     return `docs/releases.md current-tree GHCR tag must be v${expected}. Found v${stale.join(", v")}.`;
   }
+  const images = [
+    ...releasesMd.matchAll(/The image for this tree is `ghcr\.io\/networknerd1337\/nerdgram1337:v([^`]+)`/g),
+  ].map((match) => match[1]);
+  if (images.length === 0) {
+    return "docs/releases.md must name the image for this tree, as `ghcr.io/networknerd1337/nerdgram1337:vX.Y.Z`.";
+  }
+  const staleImage = images.filter((tag) => tag !== expected);
+  if (staleImage.length > 0) {
+    return `docs/releases.md image for this tree must be :v${expected}. Found :v${staleImage.join(", :v")}.`;
+  }
   return null;
 }
 

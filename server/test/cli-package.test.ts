@@ -67,6 +67,11 @@ describe("cli package version", () => {
       "GHCR also keeps the tag for this tree, `v2.7.6`",
     );
     expect(currentTreeTagError(stale, root.version)).toMatch(/v2\.7\.6/);
+    const staleImage = releases.replace(
+      /The image for this tree is `ghcr\.io\/networknerd1337\/nerdgram1337:v[^`]+`/,
+      "The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v2.7.6`",
+    );
+    expect(currentTreeTagError(staleImage, root.version)).toMatch(/:v2\.7\.6/);
     expect(currentTreeTagError("No tag line here.", root.version)).toMatch(/this tree/);
     expect(currentTreeTagError(null, root.version)).toMatch(/missing/);
     expect(currentTreeTagError(null, root.version, { imageBuild: true })).toBeNull();

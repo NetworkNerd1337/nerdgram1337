@@ -7,7 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Changed:** The preview refs, the link-dialog search, style-preset loading, the settings status request, and the editor's cancel-render callback no longer trip the React hooks lint. The first paint and the commits those effects run on are unchanged (#514).
-- **Fixed:** Config explorer hides an NX-OS SNMP host community after `use-vrf` or `source-interface`, a Junos `password-hash`, an NTP key after `aes-cmac` or Junos `type cmac`, a Junos NTP key that continues on the next line, and a quoted secret that contains an escaped quote. A description stays under the same fail-safe. `version:check` fails when the releases doc names a stale GHCR tag for this tree. Long documentation paragraphs are split, and the facts are the same (#513).
+- **Fixed:** Config explorer hides an NX-OS SNMP host community after `use-vrf` or `source-interface`, a Junos `password-hash`, an NTP key after `aes-cmac` or Junos `type cmac`, a Junos NTP key that continues on the next line, and a quoted secret that contains an escaped quote. A comment before a secret does not leave it visible, and a Junos statement that ends with a semicolon does not hide the next line. A description stays under the same fail-safe. `version:check` fails when the releases doc names a stale GHCR tag for this tree. Long documentation paragraphs are split, and the facts are the same (#513).
 
 ## 2.7.7 "Chronometer" - 2026-12-06
 
