@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** Opening a cable map no longer shows a notice just because this tab holds the lock. A conflict, a lost lock, and read-only mode still show a banner. An empty schedule warning list stays quiet (#521).
 
 ## 2.7.9 "Chronometer" - 2026-12-07
 

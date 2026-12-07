@@ -48,7 +48,8 @@ export function CableEditor({
   const [copyName, setCopyName] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
-  const [presence, setPresence] = useState("");
+  const [presence, setPresence] = useState<{ path: string; message: string } | null>(null);
+  const presenceText = presence?.path === path ? presence.message : "";
   const [readOnly, setReadOnly] = useState(false);
   const [lockHeld, setLockHeld] = useState(false);
   const lockTokenRef = useRef<string | null>(null);
@@ -130,19 +131,24 @@ export function CableEditor({
         writeStoredLock(path, { token: lock.token, sessionId });
         setLockHeld(true);
         setReadOnly(false);
-        setPresence("You have this cable map open.");
+        setPresence(null);
         const every = lock.heartbeatEveryMs > 0 ? lock.heartbeatEveryMs : 15_000;
         timer = window.setInterval(() => {
-          void api.heartbeatLock(path, token).catch((err: unknown) => {
-            if (err instanceof ApiError && err.status === 423) {
-              lockTokenRef.current = null;
-              setLockHeld(false);
-              setReadOnly(true);
-              setPresence(err.message);
-              return;
-            }
-            setPresence("The lock for this cable map was lost.");
-          });
+          void api.heartbeatLock(path, token).then(
+            () => {
+              if (!dead) setPresence(null);
+            },
+            (err: unknown) => {
+              if (err instanceof ApiError && err.status === 423) {
+                lockTokenRef.current = null;
+                setLockHeld(false);
+                setReadOnly(true);
+                setPresence({ path, message: err.message });
+                return;
+              }
+              setPresence({ path, message: "The lock for this cable map was lost." });
+            },
+          );
         }, every);
       },
       (err: unknown) => {
@@ -150,7 +156,7 @@ export function CableEditor({
         lockTokenRef.current = null;
         setLockHeld(false);
         const message = err instanceof Error ? err.message : "Someone else has this cable map open.";
-        setPresence(message);
+        setPresence({ path, message });
         if (err instanceof ApiError && err.status === 423) setReadOnly(true);
       },
     );
@@ -224,7 +230,7 @@ export function CableEditor({
         setLockHeld(false);
         lockTokenRef.current = null;
         setConflict("");
-        setPresence(err.message);
+        setPresence({ path, message: err.message });
         setError(err.message);
       } else setError(err instanceof Error ? err.message : "Could not save that cable map.");
     } finally {
@@ -328,7 +334,7 @@ export function CableEditor({
             <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-note">Not saved yet. The schedule is the source of truth.</p>}
-          {path && presence ? <p className={readOnly ? "status-banner" : "cable-note"} role="status">{presence}{readOnly ? " You can look, and changes are not saved." : ""}</p> : null}
+          {path && presenceText ? <p className="cable-note" role="status">{presenceText}{readOnly ? " You can look, and changes are not saved." : ""}</p> : null}
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </div>
         <div className="cable-toolbar">
@@ -412,7 +418,7 @@ export function CableEditor({
         <div className="modal-backdrop" role="presentation">
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="cable-conflict-title">
             <h3 id="cable-conflict-title">Cable map changed</h3>
-            <p>{conflict} {readOnly ? presence : "Overwrite keeps the previous file in Trash. Save as a copy leaves that file alone."}</p>
+            <p>{conflict} {readOnly ? presenceText : "Overwrite keeps the previous file in Trash. Save as a copy leaves that file alone."}</p>
             <label className="cable-field">Copy name
               <input value={copyName} onChange={(event) => setCopyName(event.target.value)} />
             </label>
@@ -420,7 +426,7 @@ export function CableEditor({
               <button type="button" className="btn btn-ghost" onClick={() => { setConflict(""); setReloadKey((value) => value + 1); }}>Reload</button>
               <button type="button" className="btn" onClick={() => void save("copy", copyName)}>Save as a copy</button>
               <button type="button" className="btn" onClick={() => void keepMineAndReload()}>Reload and keep mine as a copy</button>
-              <button type="button" className="btn btn-primary" disabled={readOnly} title={readOnly ? presence : undefined} onClick={() => void save("overwrite")}>Overwrite</button>
+              <button type="button" className="btn btn-primary" disabled={readOnly} title={readOnly ? presenceText : undefined} onClick={() => void save("overwrite")}>Overwrite</button>
             </div>
           </div>
         </div>
