@@ -28,7 +28,7 @@ import { UpdateContext, useUpdate, type CheckFeedback, type UpdatePanel } from "
 
 const TARGET_KEY = "nerdgram-update-target";
 const TLS_INSPECTION_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection";
+  "/docs/docs/troubleshooting.md#corporate-tls-inspection";
 
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message;

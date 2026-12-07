@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { DOCS_REPO, PAGE_DOCS, docsHref } from "../src/lib/docsLinks";
+import { PAGE_DOCS, docsHref } from "../src/lib/docsLinks";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -31,14 +31,16 @@ function headingSlugs(markdown: string): Set<string> {
 
 describe("page docs links", () => {
   it("points every page at a file and anchor that exist", () => {
-    expect(DOCS_REPO).toBe("https://github.com/NetworkNerd1337/nerdgram1337/blob/main/");
     for (const [page, target] of Object.entries(PAGE_DOCS)) {
       const [file, anchor] = target.split("#");
       expect(file, page).toBeTruthy();
       const full = path.join(repoRoot, file ?? "");
       const markdown = readFileSync(full, "utf8");
       if (anchor) expect(headingSlugs(markdown), `${page} #${anchor}`).toContain(anchor);
-      expect(docsHref(page as keyof typeof PAGE_DOCS)).toBe(`${DOCS_REPO}${target}`);
+      const href = docsHref(page as keyof typeof PAGE_DOCS);
+      expect(href.startsWith("/docs/")).toBe(true);
+      expect(href.includes("://")).toBe(false);
+      expect(href).toBe(`/docs/${target}`);
     }
     expect(PAGE_DOCS.dashboard).toBe("docs/README.md");
     expect(PAGE_DOCS.dashboard.includes("#")).toBe(false);

@@ -438,7 +438,7 @@ describe("update check API", () => {
       expect(manual.error?.code).toBe("tls");
       expect(manual.error?.message).toMatch(/proxy or TLS inspection/i);
       expect(manual.error?.message).toContain(
-        "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection",
+        "/docs/docs/troubleshooting.md#corporate-tls-inspection",
       );
       expect(manual.error?.message).not.toMatch(/NODE_TLS_REJECT_UNAUTHORIZED|rejectUnauthorized/i);
     }

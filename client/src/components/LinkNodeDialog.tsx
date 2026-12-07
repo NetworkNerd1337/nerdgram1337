@@ -13,7 +13,7 @@ import type { TreeNode } from "../types";
 import { DocsLink } from "./DocsLink";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
-const LINK_DOCS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#linked-diagrams";
+const LINK_DOCS = "/docs/docs/features.md#linked-diagrams";
 
 type LinkNodeDialogProps = {
   nodeId: string;

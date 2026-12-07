@@ -33,6 +33,7 @@
         "react",
         "react-dom",
         "react-markdown",
+        "remark-gfm",
         "react-router-dom",
         "svg2pdf.js",
         "three"

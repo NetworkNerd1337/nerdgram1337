@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentCodename } from "./codenames.mjs";
@@ -107,3 +107,11 @@ if (leaked.length > 0) {
 }
 
 console.error("Built cli/dist from server/src/cli.ts.");
+
+const bundled = join(root, "cli", "bundled-docs");
+rmSync(bundled, { recursive: true, force: true });
+cpSync(join(root, "docs"), join(bundled, "docs"), { recursive: true });
+for (const name of ["README.md", "SECURITY.md", "CHANGELOG.md"]) {
+  cpSync(join(root, name), join(bundled, name));
+}
+console.error("Staged cli/bundled-docs for the npm package.");

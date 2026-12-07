@@ -1,19 +1,13 @@
+import { Link } from "react-router-dom";
 import { docsHref, type DocsPage } from "../lib/docsLinks";
 
-/** Header Docs control. It opens this page's documentation in a new tab. */
+/** Header Docs control. It opens this page's bundled guide in the app. */
 export function DocsButton({ page }: { page: DocsPage }) {
   return (
-    <a
-      className="docs-header-link"
-      href={docsHref(page)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Docs"
-      title="Docs"
-    >
+    <Link className="docs-header-link" to={docsHref(page)} aria-label="Docs" title="Docs">
       <DocsIcon />
       <span className="docs-header-label">Docs</span>
-    </a>
+    </Link>
   );
 }
 

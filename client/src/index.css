@@ -3459,9 +3459,40 @@ path.is-dimmed {
   font-size: 0.9rem;
 }
 
+.docs-guide-page {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.docs-guide {
+  padding: 0.25rem 1.5rem 3rem;
+}
+
+.docs-guide-version {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.docs-guide-error {
+  color: var(--ink);
+}
+
+.docs-guide img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
 .markdown-body {
   line-height: 1.6;
   max-width: 820px;
+  color: var(--ink);
 }
 
 .markdown-body h1,

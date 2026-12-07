@@ -35,7 +35,7 @@ const TLS_CERT_CODES = new Set([
   "DEPTH_ZERO_SELF_SIGNED_CERT",
 ]);
 const TLS_INSPECTION_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection";
+  "/docs/docs/troubleshooting.md#corporate-tls-inspection";
 const TLS_INSPECTION_MESSAGE = `A proxy or TLS inspection on this network is likely intercepting HTTPS. See ${TLS_INSPECTION_DOCS_URL}.`;
 
 export type UpdatePhase = "disabled" | "current" | "available" | "ahead" | "unknown" | "no_release";

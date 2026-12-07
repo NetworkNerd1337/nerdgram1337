@@ -7,6 +7,7 @@ import { importDiagrams } from "./import.js";
 import * as history from "./history.js";
 import * as historyApi from "./historyApi.js";
 import * as locks from "./locks.js";
+import { readBundledDoc, resolveBundledDoc } from "./bundledDocs.js";
 import { ensureDataRoot, REPO_ROOT, resolveSafePath, toRelativePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
@@ -1076,6 +1077,35 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       const saved = await store.setBookmarks(req.body);
       res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/docs/page", (req, res) => {
+    try {
+      const doc = resolveBundledDoc(String(req.query.path ?? ""));
+      if (doc.kind !== "markdown") {
+        res.status(404).json({ error: "That documentation file is not bundled" });
+        return;
+      }
+      res.json({ path: doc.relative, markdown: readBundledDoc(doc).toString("utf8") });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/docs/asset", (req, res) => {
+    try {
+      const doc = resolveBundledDoc(String(req.query.path ?? ""));
+      if (doc.kind !== "image") {
+        res.status(404).json({ error: "That documentation file is not bundled" });
+        return;
+      }
+      res.setHeader("Content-Type", doc.contentType);
+      res.setHeader("Cache-Control", "private, max-age=0");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(readBundledDoc(doc));
     } catch (err) {
       sendError(res, err);
     }

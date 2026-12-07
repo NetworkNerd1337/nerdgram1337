@@ -135,7 +135,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 ## Documentation
 
-- **[Documentation index](docs/README.md).** Guides for installing NerdGram1337, using it, and working on it.
+- **[Documentation index](docs/README.md).** The guides ship with the app. The Docs button opens the copy for this version, on this computer.
 - **[FAQ](docs/faq.md).** Short answers, with a link to the page that has the detail.
 - **[Security policy](SECURITY.md).** How to report a vulnerability in private.
 - **[Install](docs/install.md).** Run NerdGram with Docker, or with Node.js on the machine.

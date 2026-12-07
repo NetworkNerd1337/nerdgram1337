@@ -14,7 +14,7 @@ import { mermaidEngineLabel } from "../src/lib/mermaidVersion";
 import type { UpdateStatus } from "../src/types";
 
 const TLS_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#corporate-tls-inspection";
+  "/docs/docs/troubleshooting.md#corporate-tls-inspection";
 
 function status(): UpdateStatus {
   return {

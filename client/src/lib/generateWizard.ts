@@ -411,7 +411,7 @@ export function translatorDocsHref(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return `https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/translators.md#${slug}`;
+  return `/docs/docs/translators.md#${slug}`;
 }
 
 export function dataFilePath(state: WizardState): string {

@@ -1,0 +1,85 @@
+const IMAGE_EXT = new Set([".png", ".gif", ".jpg", ".jpeg", ".webp", ".svg"]);
+
+export type ResolvedDocHref =
+  | { kind: "page"; path: string; hash: string }
+  | { kind: "asset"; path: string }
+  | { kind: "external"; href: string }
+  | { kind: "none" };
+
+/** GitHub's heading anchor: lowercase, punctuation dropped, spaces become hyphens. */
+export function githubSlug(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
+export function headingIds(markdown: string): string[] {
+  const seen = new Map<string, number>();
+  const ids: string[] = [];
+  let fence: string | null = null;
+  for (const line of markdown.split(/\r?\n/)) {
+    const fenceMatch = /^(```+|~~~+)/.exec(line.trim());
+    if (fenceMatch) {
+      const marker = fenceMatch[1]?.[0] ?? "`";
+      if (!fence) fence = marker;
+      else if (fence === marker) fence = null;
+      continue;
+    }
+    if (fence) continue;
+    const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!heading?.[2]) continue;
+    const base = githubSlug(heading[2]);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    ids.push(count === 0 ? base : `${base}-${count}`);
+  }
+  return ids;
+}
+
+function allowedPage(relative: string): boolean {
+  if (relative === "README.md" || relative === "SECURITY.md" || relative === "CHANGELOG.md") return true;
+  return relative.startsWith("docs/") && relative.toLowerCase().endsWith(".md") && !relative.split("/").includes("..");
+}
+
+function allowedAsset(relative: string): boolean {
+  const ext = relative.slice(relative.lastIndexOf(".")).toLowerCase();
+  return relative.startsWith("docs/") && IMAGE_EXT.has(ext) && !relative.split("/").includes("..");
+}
+
+/**
+ * A link or image in a bundled page. Relative guides and images stay on this
+ * app. http(s) stays outbound. Anything else is not requested.
+ */
+export function resolveDocHref(fromFile: string, href: string): ResolvedDocHref {
+  const raw = href.trim();
+  if (!raw || raw.toLowerCase().startsWith("javascript:")) return { kind: "none" };
+  if (raw.startsWith("#")) return { kind: "page", path: fromFile, hash: raw.slice(1) };
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) return { kind: "external", href: raw };
+
+  const hashAt = raw.indexOf("#");
+  const pathPart = hashAt >= 0 ? raw.slice(0, hashAt) : raw;
+  const hash = hashAt >= 0 ? raw.slice(hashAt + 1) : "";
+  const base = fromFile.split("/").slice(0, -1);
+  const parts = [...base];
+  for (const segment of pathPart.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (parts.length === 0) return { kind: "none" };
+      parts.pop();
+      continue;
+    }
+    parts.push(segment);
+  }
+  const next = parts.join("/");
+  if (!pathPart) return { kind: "page", path: fromFile, hash };
+  if (allowedPage(next)) return { kind: "page", path: next, hash };
+  if (allowedAsset(next)) return { kind: "asset", path: next };
+  return { kind: "none" };
+}
+
+export function docAssetUrl(relativePath: string): string {
+  return `/api/docs/asset?path=${encodeURIComponent(relativePath)}`;
+}

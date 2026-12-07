@@ -8,8 +8,8 @@ import { LayerControls } from "../src/components/LayerControls";
 import { LinkNodeDialog } from "../src/components/LinkNodeDialog";
 import { applyDiagramPatch } from "../src/lib/frontMatter";
 
-const LAYERS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#layered-views";
-const LINKS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#linked-diagrams";
+const LAYERS = "/docs/docs/features.md#layered-views";
+const LINKS = "/docs/docs/features.md#linked-diagrams";
 
 describe("docs links", () => {
   let root: Root | null = null;
@@ -51,8 +51,8 @@ describe("docs links", () => {
     expect(link?.getAttribute("href")).toBe(LAYERS);
     expect(link?.getAttribute("role")).toBeNull();
     expect(link?.tagName).toBe("A");
-    expect(link?.getAttribute("target")).toBe("_blank");
-    expect(link?.querySelector("svg")).toBeTruthy();
+    expect(link?.getAttribute("target")).toBeNull();
+    expect(link?.querySelector("svg")).toBeNull();
   });
 
   it("renders the link-to-diagram help link on the linked diagrams section", () => {
@@ -67,7 +67,7 @@ describe("docs links", () => {
     );
     const link = [...(host?.querySelectorAll("a.docs-link") ?? [])].find((item) => item.textContent?.includes("Learn about linked diagrams"));
     expect(link?.getAttribute("href")).toBe(LINKS);
-    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("target")).toBeNull();
     expect(link?.className).toContain("docs-link");
   });
 });

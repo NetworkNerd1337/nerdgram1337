@@ -33,10 +33,7 @@ reference.bak
 screenshots
 # Dev-only generator for docs/images/social-preview.png. Not part of the image.
 scripts/make-social-preview.py
-# The published JSON Schemas are served from /app/docs/schema. The rest of docs stays out.
-docs/*
-!docs/schema
-!docs/schema/**
+# The user guides, their images, and docs/schema ship in the image.
 **/*.mp4
 **/*.webp
 

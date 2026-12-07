@@ -35,7 +35,19 @@ if (!pack || pack.name !== "nerdgram1337") {
   process.exit(1);
 }
 const files = (pack.files ?? []).map((file) => (typeof file === "string" ? file : file.path));
-const required = ["package.json", "bin/nerdgram.js", "dist/cli.js", "README.md", "LICENSE"];
+const required = [
+  "package.json",
+  "bin/nerdgram.js",
+  "dist/cli.js",
+  "README.md",
+  "LICENSE",
+  "bundled-docs/README.md",
+  "bundled-docs/SECURITY.md",
+  "bundled-docs/CHANGELOG.md",
+  "bundled-docs/docs/features.md",
+  "bundled-docs/docs/demo.gif",
+  "bundled-docs/docs/images/dashboard.png",
+];
 const missing = required.filter((file) => !files.includes(file));
 if (missing.length > 0) {
   console.error(`Tarball is missing ${missing.join(", ")}.`);
@@ -47,7 +59,7 @@ if (files.some((file) => file.includes("node_modules") || file.startsWith("serve
   process.exit(1);
 }
 const unpacked = Number(pack.unpackedSize ?? 0);
-if (!Number.isFinite(unpacked) || unpacked <= 0 || unpacked > 5_000_000) {
+if (!Number.isFinite(unpacked) || unpacked <= 0 || unpacked > 16_000_000) {
   console.error(`Tarball unpacked size ${unpacked} is outside the expected range.`);
   process.exit(1);
 }

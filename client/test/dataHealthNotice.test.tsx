@@ -136,8 +136,7 @@ describe("data folder banner", () => {
     expect(link?.textContent).toBe("Why cloud-synced folders are unsupported");
     expect(link?.classList.contains("docs-link")).toBe(true);
     expect(link?.getAttribute("href")).toBe(CLOUD_SYNC_DOCS_URL);
-    expect(link?.getAttribute("target")).toBe("_blank");
-    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link?.getAttribute("target")).toBeNull();
   });
 
   it("remembers a dismiss until the problem set changes, then clears when the problems are gone", () => {

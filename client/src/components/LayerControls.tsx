@@ -15,7 +15,7 @@ import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoic
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
 
-const DOCS = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#layered-views";
+const DOCS = "/docs/docs/features.md#layered-views";
 
 export function LayerControls({
   source,

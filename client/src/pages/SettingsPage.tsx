@@ -27,7 +27,7 @@ import { githubSyncStatusCopy } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
-const DOCS = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/github-sync.md";
+const DOCS = "/docs/docs/github-sync.md";
 
 const SETTINGS_LINKS = [
   ["data-folder", "Data", "Data folder"],

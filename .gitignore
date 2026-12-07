@@ -6,6 +6,7 @@ dist/
 server/.cache/
 client/dist/
 server/dist/
+cli/bundled-docs/
 .DS_Store
 *.log
 .env

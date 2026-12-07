@@ -1,10 +1,9 @@
 import type { Request } from "express";
 import { parseHostHeader } from "./security.js";
 
-const DOCS_INSTALL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/install.md#publish-on-a-lan";
+const DOCS_INSTALL = "/docs/docs/install.md#publish-on-a-lan";
 const DOCS_TROUBLESHOOTING =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#the-browser-says-nerdgram-blocked-this-address";
+  "/docs/docs/troubleshooting.md#the-browser-says-nerdgram-blocked-this-address";
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => {

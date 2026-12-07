@@ -12,7 +12,8 @@
     "bin",
     "dist",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "bundled-docs"
   ],
   "engines": {
     "node": ">=20",

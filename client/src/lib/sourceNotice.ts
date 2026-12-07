@@ -1,4 +1,4 @@
-const DOCS = "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs";
+const DOCS = "/docs/docs";
 
 export type SourceNotice = {
   id: string;

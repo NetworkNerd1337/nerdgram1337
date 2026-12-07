@@ -1,9 +1,8 @@
 /**
  * One map from a screen to the documentation it should open.
  * The dashboard is the only page that opens the index.
+ * Every target is a file that ships with this version of the app.
  */
-export const DOCS_REPO = "https://github.com/NetworkNerd1337/nerdgram1337/blob/main/";
-
 export const PAGE_DOCS = {
   dashboard: "docs/README.md",
   settings: "docs/configuration.md#settings",
@@ -23,6 +22,11 @@ export const PAGE_DOCS = {
 
 export type DocsPage = keyof typeof PAGE_DOCS;
 
+/** In-app URL for a repo-relative guide, including an optional #anchor. */
+export function localDocHref(target: string): string {
+  return `/docs/${target.replace(/^\/+/, "")}`;
+}
+
 export function docsHref(page: DocsPage): string {
-  return `${DOCS_REPO}${PAGE_DOCS[page]}`;
+  return localDocHref(PAGE_DOCS[page]);
 }

@@ -1,6 +1,6 @@
 /** Stable heading in docs/troubleshooting.md. The dialog and doctor share this URL. */
 export const CLOUD_SYNC_DOCS_URL =
-  "https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/troubleshooting.md#why-cloud-synced-folders-are-unsupported";
+  "/docs/docs/troubleshooting.md#why-cloud-synced-folders-are-unsupported";
 
 export const CLOUD_SYNC_DOCS_LINK_TEXT = "Why cloud-synced folders are unsupported";
 

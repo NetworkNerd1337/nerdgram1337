@@ -179,7 +179,7 @@ export function ReferencePage() {
             </p>
             <p className="reference-meta">
               Cable maps are a separate tool. Their help is on the{" "}
-              <a href="https://github.com/NetworkNerd1337/nerdgram1337/blob/main/docs/features.md#cable-maps">Cable map docs</a>.
+              <a href="/docs/docs/features.md#cable-maps">Cable map docs</a>.
             </p>
           </div>
         </div>

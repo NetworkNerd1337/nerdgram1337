@@ -720,6 +720,8 @@ export const api = {
       },
     ),
   version: () => request<VersionInfo>("/api/version"),
+  docPage: (path: string) =>
+    request<{ path: string; markdown: string }>(`/api/docs/page?path=${encodeURIComponent(path)}`),
   doctor: () => request<DataDoctorReport>("/api/doctor"),
   restoreQuarantine: (id: string) =>
     request<{ ok: boolean; restored: { id: string; path: string; file: string; reason: string } }>(

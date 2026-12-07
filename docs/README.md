@@ -1,6 +1,6 @@
 # Documentation
 
-Guides for installing NerdGram1337, using it, and working on it.
+Guides for installing NerdGram1337, using it, and working on it. These pages ship with the app. The Docs button opens this copy, and it does not load them from the internet.
 
 [Back to the README](../README.md)
 

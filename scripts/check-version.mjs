@@ -207,6 +207,11 @@ if (treeTag) {
   console.error(treeTag);
   process.exit(1);
 }
+const docsShip = bundledDocsShipError(root);
+if (docsShip) {
+  console.error(docsShip);
+  process.exit(1);
+}
 for (const file of markdownFiles(root)) {
   const listError = staleCodenameListError(readFileSync(file, "utf8"), expected, codename);
   if (listError) {
@@ -346,6 +351,94 @@ function assertMarkdownLinks(repoRoot) {
   if (skipped > 0) {
     console.log(`Markdown links skipped: ${skipped} (those directories are not in this tree).`);
   }
+}
+
+/**
+ * The guides have to ship with the app and open on this machine.
+ * A Docs control that still points at GitHub, a missing anchor, or a package
+ * or image that leaves the guides out fails this check.
+ *
+ * @param {string} repoRoot
+ * @returns {string | null}
+ */
+export function bundledDocsShipError(repoRoot) {
+  const problems = [];
+  const roots = ["client/src", "server/src"];
+  for (const dir of roots) {
+    for (const file of sourceFiles(join(repoRoot, dir))) {
+      const text = readFileSync(file, "utf8");
+      if (text.includes("blob/main/docs")) {
+        problems.push(`${relative(repoRoot, file)} still points a doc link at GitHub.`);
+      }
+    }
+  }
+  const links = readFileSync(join(repoRoot, "client/src/lib/docsLinks.ts"), "utf8");
+  if (!links.includes('return `/docs/${target.replace(/^\\/+/, "")}`;') && !links.includes("return `/docs/")) {
+    problems.push("docsHref must build a /docs/ path on this app.");
+  }
+  const pageDocs = [...links.matchAll(/:\s*"([^"]+)"/g)].map((match) => match[1] ?? "");
+  for (const target of pageDocs) {
+    const [file, anchor] = target.split("#");
+    if (!file || file.includes("..") || (!file.startsWith("docs/") && file !== "README.md")) {
+      problems.push(`PAGE_DOCS target ${target} is not a bundled guide.`);
+      continue;
+    }
+    const full = join(repoRoot, file);
+    if (!existsSync(full)) {
+      problems.push(`PAGE_DOCS file is missing: ${file}`);
+      continue;
+    }
+    if (anchor && !headingSlugs(readFileSync(full, "utf8")).has(anchor)) {
+      problems.push(`PAGE_DOCS anchor #${anchor} is missing from ${file}.`);
+    }
+  }
+  const dockerfile = readFileSync(join(repoRoot, "Dockerfile"), "utf8");
+  if (!dockerfile.includes("COPY docs docs")) {
+    problems.push("Dockerfile build stage must COPY docs docs.");
+  }
+  if (!dockerfile.includes("COPY --link --from=build /src/docs /app/docs")) {
+    problems.push("Dockerfile runtime must copy /src/docs to /app/docs.");
+  }
+  const cliPkg = JSON.parse(readFileSync(join(repoRoot, "cli/package.json"), "utf8"));
+  const cliFiles = Array.isArray(cliPkg.files) ? cliPkg.files : [];
+  if (!cliFiles.includes("bundled-docs")) {
+    problems.push("cli/package.json files must include bundled-docs.");
+  }
+  const packScript = readFileSync(join(repoRoot, "scripts/build-cli-package.mjs"), "utf8");
+  if (!packScript.includes("bundled-docs")) {
+    problems.push("scripts/build-cli-package.mjs must stage bundled-docs for the npm package.");
+  }
+  return problems.length > 0 ? problems.join("\n") : null;
+}
+
+function sourceFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules") continue;
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) sourceFiles(full, out);
+    else if (name.endsWith(".ts") || name.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
+
+function headingSlugs(markdown) {
+  const seen = new Map();
+  const slugs = new Set();
+  for (const line of markdown.split(/\r?\n/)) {
+    const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!heading) continue;
+    const base = heading[2]
+      .replace(/`([^`]+)`/g, "$1")
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s-]/gu, "")
+      .replace(/\s+/g, "-");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    slugs.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return slugs;
 }
 
 function markdownFiles(dir, out = []) {
