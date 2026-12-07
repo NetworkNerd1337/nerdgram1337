@@ -102,33 +102,27 @@ describe("cable map lock", () => {
     expect(host.textContent).not.toContain("You have this cable map open.");
   });
 
-  it("shows a lost lock and clears it when the next heartbeat succeeds", async () => {
+  it("stays quiet and keeps Save when a heartbeat fails for another reason", async () => {
     vi.useFakeTimers();
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 1000 });
     releaseLock.mockResolvedValue(undefined);
     heartbeatLock.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ heartbeatEveryMs: 1000 });
     vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root?.render(
-        <MemoryRouter>
-          <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
-        </MemoryRouter>,
-      );
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    const host = await renderEditor();
     expect(host.textContent).not.toContain("You have this cable map open.");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(host.textContent).toContain("Another window took over this cable map. Autosave has stopped.");
+    expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    expect(save).toBeTruthy();
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    const calls = heartbeatLock.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
+    expect(heartbeatLock.mock.calls.length).toBeGreaterThan(calls);
     expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
     expect(host.textContent).not.toContain("You have this cable map open.");
   });
@@ -143,8 +137,12 @@ describe("cable map lock", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(host.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
-    expect(host.textContent).toContain("You can look, and changes are not saved.");
+    const note = host.querySelector(".cable-editor-head [role='status'][aria-live='polite']");
+    expect(note).toBeTruthy();
+    expect(note?.textContent).toContain("Another window took over this cable map. Autosave has stopped.");
+    expect(note?.textContent).toContain("You can look, and changes are not saved.");
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    expect((save as HTMLButtonElement).disabled).toBe(true);
     const calls = heartbeatLock.mock.calls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);

@@ -139,14 +139,13 @@ export function CableEditor({
               if (!dead) setPresence(null);
             },
             (err: unknown) => {
-              if (err instanceof ApiError && err.status === 423) {
-                window.clearInterval(timer);
-                lockTokenRef.current = null;
-                setLockHeld(false);
-                setReadOnly(true);
-                setPresence({ path, message: err.message });
-                return;
-              }
+              if (dead) return;
+              const lost = err instanceof ApiError && (err.status === 423 || err.code === "locked");
+              if (!lost) return;
+              window.clearInterval(timer);
+              lockTokenRef.current = null;
+              setLockHeld(false);
+              setReadOnly(true);
               setPresence({ path, message: "Another window took over this cable map. Autosave has stopped." });
             },
           );
@@ -335,7 +334,9 @@ export function CableEditor({
             <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
           </label>
           {path ? <p className="cable-path">{path}</p> : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
-          {path && presenceText ? <p className="cable-note" role="status">{presenceText}{readOnly ? " You can look, and changes are not saved." : ""}</p> : null}
+          <div role="status" aria-live="polite">
+            {path && presenceText ? <p className="cable-note">{presenceText}{readOnly ? " You can look, and changes are not saved." : ""}</p> : null}
+          </div>
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </div>
         <div className="cable-toolbar">
