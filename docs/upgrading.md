@@ -63,13 +63,7 @@ Fix a blocker before you upgrade. `nerdgram doctor --repair` quarantines bad set
 
 `NERDGRAM_STRICT_INSTANCE=1` refuses to start when another live instance already holds `.meta/instance-lock.json`. Leave it unset unless you want that. Two processes with the same instance id are a warning. Another install on a shared folder is a note. In both cases background sync, the update checker, and diagram sightings pause.
 
-The 2.7 line is supported until the next minor or major release. Only the newest release is published. That release is 2.7.8. Security fixes land there. 2.7.8 is published to npm, Docker and GHCR, and the GitHub Release. 2.7.7 is the previous release. It was deprecated on 2026-12-07, and its npm version and GHCR tag stay through 2027-01-06. 2.7.6 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.5 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.1 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.0 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05.
-
-2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02.
-
-2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks that npm release with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version is unpublished from npm where npm allows it, and its GHCR version tag is removed.
-
-Only the previous release gets that grace period. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Git tags stay. The table is in the [security policy](../SECURITY.md#supported-versions).
+Which release is supported, and how long the previous tag stays, is in [Supported versions](releases.md#supported-versions). Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
 ## Pin a version
 
@@ -95,7 +89,7 @@ The in-app **Show upgrade steps** dialog reads what this container can see witho
 
 A pinned `NERDGRAM_IMAGE_TAG` stays open even when the hint is unset. Each command has **Copy**. Without the hint, the dialog says **We couldn't tell how this container was started** and shows both the `docker run` steps and the Compose steps. Those use the release tag, the container name `nerdgram1337`, the volume `nerdgram-data`, and `127.0.0.1:8787:8787`. The examples below use `:latest`. A cached `:latest` moves when you pull. To stay on one release, see [Pin a version](#pin-a-version).
 
-The previous release stays for 30 days after it is deprecated, then its tag is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. If your names differ, keep the names you already use. Diagrams in the `/data` volume are kept. Watchtower can recreate the container for you, and it needs the Docker socket. NerdGram does not mount that socket. See [Watchtower](https://containrrr.dev/watchtower/).
+How long the previous tag stays is in [Supported versions](releases.md#supported-versions). If your names differ, keep the names you already use. Diagrams in the `/data` volume are kept. Watchtower can recreate the container for you, and it needs the Docker socket. NerdGram does not mount that socket. See [Watchtower](https://containrrr.dev/watchtower/).
 
 1. Pull the new image.
 

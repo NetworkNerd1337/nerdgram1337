@@ -4,27 +4,62 @@
 
 [Back to the documentation index](README.md)
 
+## Contents
+
+- [Tokens](#tokens)
+- [Scopes](#scopes)
+- [MCP](#mcp)
+- [Schemas](#schemas)
+- [Status codes](#status-codes)
+- [Endpoints](#endpoints)
+- [Generate and refresh](#generate-and-refresh)
+- [One call builds the whole diagram](#one-call-builds-the-whole-diagram)
+
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
-`/api/v1` is for scripts, CI, and other tools. The browser UI keeps using `/api` and does not send a token. On Node.js, create a token under **Automation tokens** on the settings page (`/settings`). The new token is shown once, in a highlighted panel with **Copy**. **Done** dismisses it. In Docker, Settings cannot create the token, because the browser arrives from the bridge. Run `docker exec nerdgram1337 nerdgram token create --name <name> --scope read-write` on the host. The token is printed once, in that terminal. The server stores a SHA-256 hash in `<data>/.meta/api-tokens.json` (mode `0600`) and compares it in constant time.
+## Tokens
 
-It does not keep the token, and it does not write the token to the log. The list shows when a token was created and last used. Those times follow [Date and time format](features.md#date-and-time-format). On Node.js, revoke a token on that same page. In Docker, revoke it with `docker exec nerdgram1337 nerdgram token revoke <id>`. A revoked token stops working immediately and cannot be turned back on. **Delete** removes one revoked token from the list. **Clear revoked** removes all of them after you confirm. An active token has to be revoked before it can be deleted. Deleting a revoked token does not make it work again.
+`/api/v1` is for scripts, CI, and other tools. The browser UI keeps using `/api` and does not send a token.
+
+On Node.js, create a token under **Automation tokens** on the settings page (`/settings`). The new token is shown once, in a highlighted panel with **Copy**. **Done** dismisses it. In Docker, Settings cannot create the token, because the browser arrives from the bridge. Run `docker exec nerdgram1337 nerdgram token create --name <name> --scope read-write` on the host. The token is printed once, in that terminal.
+
+The server stores a SHA-256 hash in `<data>/.meta/api-tokens.json` (mode `0600`) and compares it in constant time. It does not keep the token, and it does not write the token to the log. The list shows when a token was created and last used. Those times follow [Date and time format](features.md#date-and-time-format).
+
+On Node.js, revoke a token on that same page. In Docker, revoke it with `docker exec nerdgram1337 nerdgram token revoke <id>`. A revoked token stops working immediately and cannot be turned back on. **Delete** removes one revoked token from the list. **Clear revoked** removes all of them after you confirm. An active token has to be revoked before it can be deleted. Deleting a revoked token does not make it work again.
+
+## Scopes
 
 A token is `read` or `read-write`. Read can list, search, fetch source, export, lint, render, preview link repairs, list translators, and convert an export. Read-write can also create, update, rename, move, duplicate, trash, generate, refresh, apply link repairs, and upsert a converted document. A read token that tries to write gets **403**. A missing, wrong, or revoked token gets **401**.
 
-`/mcp` is the MCP server on this same port. It requires the same bearer token. A missing, unknown, or revoked token is **401**. It does not fall back to `/api`. Streamable HTTP is the transport. `tools/list` returns the tools that token can call. A read token does not see write tools. Host and Origin checks are the same ones `/api/v1` uses, on every method, including GET. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, that is a loopback Host and either no Origin or a loopback Origin. A Host or Origin the API allows is allowed here too. Creating a token stays on the machine that runs NerdGram. PNG render from a tool writes a file instead of returning base64. The tool list, both transports, and each setup are in [MCP server](mcp.md#use-cases).
+## MCP
 
-The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `GET /api/v1/schema/network.json`. The generic nodes, edges, and links schema is `GET /api/v1/schema/graph.json`. Those three routes do not require a token. Every other `/api/v1` route does. The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header.
+`/mcp` is the MCP server on this same port. It requires the same bearer token. A missing, unknown, or revoked token is **401**. It does not fall back to `/api`. Streamable HTTP is the transport.
 
-On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file. Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, `PATCH`, and `DELETE` needs `Content-Type: application/json`, including `DELETE /api/v1/diagrams`. Without that header the response is **415** and `{"error":"Content-Type must be application/json"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+`tools/list` returns the tools that token can call. A read token does not see write tools. Host and Origin checks are the same ones `/api/v1` uses, on every method, including GET. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, that is a loopback Host and either no Origin or a loopback Origin. A Host or Origin the API allows is allowed here too.
+
+Creating a token stays on the machine that runs NerdGram. PNG render from a tool writes a file instead of returning base64. The tool list, both transports, and each setup are in [MCP server](mcp.md#use-cases).
+
+## Schemas
+
+The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `GET /api/v1/schema/network.json`. The generic nodes, edges, and links schema is `GET /api/v1/schema/graph.json`. Those three routes do not require a token. Every other `/api/v1` route does.
+
+The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
+
+Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, `PATCH`, and `DELETE` needs `Content-Type: application/json`, including `DELETE /api/v1/diagrams`. Without that header the response is **415** and `{"error":"Content-Type must be application/json"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
 
-**Status codes.** **401** is a missing, unknown, or revoked token, on every route except the OpenAPI document and the two schema routes. **403** is a read token calling a read-write route, a `Host` that is not allowed, or an `Origin` that is not allowed. **409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write.
+## Status codes
+
+**401** is a missing, unknown, or revoked token, on every route except the OpenAPI document and the two schema routes. **403** is a read token calling a read-write route, a `Host` that is not allowed, or an `Origin` that is not allowed.
+
+**409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write.
 
 The JSON `lock` object includes `instanceName`, `hostname`, `acquiredAt`, `heartbeatAt`, and `sameInstance`. `acquiredAt` and `heartbeatAt` are ISO timestamps. When another instance holds the diagram, `error` names that instance and does not include a clock time. `nerdgram` prints that same sentence. The editor formats `acquiredAt` with [Date and time format](features.md#date-and-time-format). A lock on this computer still says the diagram is open in another window. **429** is the render limit, with `Retry-After`. **400** is a rejected body or query. The table below is every route. The purpose is the success response.
 
 The fields are the main query parameters or JSON body.
+
+## Endpoints
 
 Cable maps are browser routes, not `/api/v1`. `GET /api/cablemaps` lists `.cablemap.json` files. `GET /api/cablemaps/file` reads one (`path`). `PUT /api/cablemaps/file` writes one (`path`, `document`, optional `expectedHash`, optional `force`). The body is compact JSON. This route accepts up to 8 MB. A larger map is **413** `too_large`. Other JSON routes stay at 5 MB. A new name that already exists is **409** `exists` with `suggestedPath`, and that call does not replace the file. `force` moves the previous file to the trash, then writes. A stale `expectedHash` is **409** `conflict`.
 
@@ -133,6 +168,8 @@ Lint reuses the same checks as the editor:
 curl -fsS "http://127.0.0.1:8787/api/v1/lint?path=Welcome.mmd" \
   -H "Authorization: Bearer ng_your_token"
 ```
+
+## Generate and refresh
 
 ## One call builds the whole diagram
 

@@ -33,13 +33,15 @@ No, unless you turn on GitHub sync. There is no account and no hosted service. T
 
 ## Does a pasted configuration leave this browser?
 
-No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded. The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Masking is best-effort: it hides the forms NerdGram recognizes. The hidden token is the one in the secret slot, after the algorithm, cipher, key length, and type digit. That token is hidden even when it is a keyword, a cipher name, a length, or a type word.
+No. Config explorer keeps the paste in this browser. It is not written to a diagram, sent to the server, or uploaded.
 
-A description stays as written when no secret word follows it. If `secret`, `password`, `key`, or `key-string` does follow it, the next word is hidden, including when the line reads like a sentence (`my secret life` hides `life`). That shape is also a real command, `secret VALUE`. Showing the next word would reveal a password that happens to be an ordinary word. When the line is ambiguous, the next word stays hidden. A name, a public key, and a key-chain id stay as written. See [Config explorer](features.md#config-explorer).
+The map, a copy of the shown lines, and **Export SVG** and **Export HTML** use the masked text. Passwords and keys are replaced with a hidden marker, and the panel says **Secret hidden**. Which commands stay visible is in [Config explorer](features.md#config-explorer).
 
 ## What is a cable map?
 
-A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file in the library. **Tools → Cable map** starts it from data or from a grid. It is not a Mermaid diagram, and it does not change `.mmd` files. The file stays in the library folder, so [Mode A and Mode B](team-use.md) both open it. An open map shows in Who's editing. A map in the trash leaves Recent. See [Cable maps](features.md#cable-maps).
+A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file. It is not a Mermaid diagram, and it does not change `.mmd` files.
+
+**Tools → Cable map** starts it from data or from a grid. The file stays in the library folder, so [Mode A and Mode B](team-use.md) both open it. An open map shows in Who's editing. A map in the trash leaves Recent. See [Cable maps](features.md#cable-maps).
 
 ## Can I use another port or host?
 
@@ -49,9 +51,7 @@ Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1`
 
 Docker is the install to use when you want the app. npm installs the `nerdgram` command. Node.js from a clone is a full install and is also how you develop. Use one of them at a time.
 
-The 2.7 line is supported until the next minor or major release. Only the newest patch is published. Upgrade with `npm i -g nerdgram1337@latest`, or pull `ghcr.io/networknerd1337/nerdgram1337:latest`. The previous release stays published for 30 days after it is deprecated, then it is removed.
-
-npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Upgrade steps are in [Install](install.md) and [Upgrading](upgrading.md).
+Upgrade with `npm i -g nerdgram1337@latest`, or pull `ghcr.io/networknerd1337/nerdgram1337:latest`. Which release is supported is in [Supported versions](releases.md#supported-versions). Upgrade steps are in [Install](install.md) and [Upgrading](upgrading.md).
 
 ## Where are my files stored?
 
@@ -79,7 +79,9 @@ One instance on the LAN, or several instances pointed at the same SMB or NFS lib
 
 ## How do I change how times are shown?
 
-**Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. Browser default follows this browser. The others keep a fixed shape. All of them use this browser's time zone. The choice stays in this browser. A lock time from another instance uses that same choice. The server sends the lock time as an ISO timestamp and does not format a clock. See [Date and time format](features.md#date-and-time-format).
+**Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone.
+
+Browser default follows this browser. The others keep a fixed shape. A lock time from another instance uses that same choice. The server sends the lock time as an ISO timestamp and does not format a clock. See [Date and time format](features.md#date-and-time-format).
 
 ## How does a node open another diagram?
 

@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Docs:** Support dates sit in one grace-period table. Packed sections in the features, security, API, configuration, GitHub sync, and install pages use headings and shorter paragraphs. The facts are the same (#516).
 
 ## 2.7.8 "Chronometer" - 2026-12-07
 

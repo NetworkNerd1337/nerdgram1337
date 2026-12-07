@@ -10,13 +10,17 @@ Run NerdGram with Docker, or with Node.js on the machine. Docker is the install 
 
 The app is for you, on your personal machine. It is a single-user tool, not a client/server product. The API is a tool port: a conduit other programs can call on demand, not an always-on multi-user server. The [security model](security.md#security-model) is why every Docker command below publishes `127.0.0.1:8787:8787`, and why a Node install leaves `HOST` unset unless you want that tool port on the local network.
 
-The Docker `pull` and `run` commands in this file use `:latest`, the same tag [`compose.yaml`](../compose.yaml) ships. A cached `:latest` stays put until you pull again. To stay on one release, see [Pin a version](upgrading.md#pin-a-version). The previous release's tag stays for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. [`npm run version:check`](releases.md#versioning-and-releases) keeps the package versions, the Dockerfile build args, and `compose.build.yaml` in sync.
+The Docker `pull` and `run` commands in this file use `:latest`, the same tag [`compose.yaml`](../compose.yaml) ships. A cached `:latest` stays put until you pull again. To stay on one release, see [Pin a version](upgrading.md#pin-a-version). How long an older tag stays is in [Supported versions](releases.md#supported-versions). [`npm run version:check`](releases.md#versioning-and-releases) keeps the package versions, the Dockerfile build args, and `compose.build.yaml` in sync.
 
 It does not require a doc image pin to match `package.json`. The names of planned releases are listed under [Versioning and releases](releases.md#versioning-and-releases).
 
 ### Docker
 
-You do not need Node.js, and you do not need to clone this repository, to run the published image. The image is Node.js 22 on Debian bookworm-slim (`node:22.23.5-bookworm-slim`), pinned by digest in the `NODE_IMAGE` argument of the [Dockerfile](../Dockerfile). SVG and PNG use a headless browser. linux/amd64 uses Puppeteer's chrome-headless-shell, the same shell a Node install downloads. linux/arm64 uses Debian's `chromium` package. Chrome for Testing does not publish a linux-arm64 headless shell, and the shell Puppeteer would download on that architecture is an x86-64 binary that cannot start. The arm64 image sets `PUPPETEER_EXECUTABLE_PATH` to `/usr/lib/chromium/chromium`.
+You do not need Node.js, and you do not need to clone this repository, to run the published image. The image is Node.js 22 on Debian bookworm-slim (`node:22.23.5-bookworm-slim`), pinned by digest in the `NODE_IMAGE` argument of the [Dockerfile](../Dockerfile).
+
+#### Headless browser on arm64
+
+SVG and PNG use a headless browser. linux/amd64 uses Puppeteer's chrome-headless-shell, the same shell a Node install downloads. linux/arm64 uses Debian's `chromium` package. Chrome for Testing does not publish a linux-arm64 headless shell, and the shell Puppeteer would download on that architecture is an x86-64 binary that cannot start. The arm64 image sets `PUPPETEER_EXECUTABLE_PATH` to `/usr/lib/chromium/chromium`.
 
 The process inside the container listens on `0.0.0.0` so Docker can publish the port. The image sets `HOST=0.0.0.0`, which wins over the saved Host setting, so the Settings page shows that box as read-only. The log notes that `0.0.0.0` is not loopback. That note is expected.
 
@@ -25,6 +29,8 @@ On the host, publish **`127.0.0.1:8787:8787`** to keep the tool port on this mac
 The image is `ghcr.io/networknerd1337/nerdgram1337`. GHCR keeps each release tag and `:latest`. Git tags stay, and a git checkout can still use one. [`compose.yaml`](../compose.yaml) uses `:latest`. [`npm run version:check`](releases.md#versioning-and-releases) keeps the package versions and the Dockerfile build args in sync. It does not require a doc image pin to match `package.json`.
 
 The package is public, so `docker pull` does not need a login. If a new package is still private, set **Public** once in the [package settings](https://github.com/users/NetworkNerd1337/packages/container/nerdgram1337/settings). The publish workflow warns when it cannot do that, and a successful image push still leaves the workflow green. See [Cutting a release](releases.md#cutting-a-release).
+
+#### Pull and run
 
 **1. Install Docker.** Install Docker Engine and the Compose plugin from [Docker's documentation](https://docs.docker.com/get-docker/). `docker version` and `docker compose version` should both print a version.
 
@@ -52,6 +58,8 @@ docker run -d \
 
 **4. Open the app.** [http://127.0.0.1:8787](http://127.0.0.1:8787) or [http://localhost:8787](http://localhost:8787). The health check is [http://127.0.0.1:8787/api/health](http://127.0.0.1:8787/api/health). `installKind` is `docker`, and `dataDir` is `/data`.
 
+#### Data volume and permissions
+
 **Unsupported.** A data folder in iCloud Drive, Dropbox, OneDrive, Google Drive, or any other cloud-synced or on-demand folder is not supported. Cloud-only placeholder files cannot be downloaded through a Docker bind mount, so reads fail. SMB and NFS shares are supported. Use a local folder, the named Docker volume `nerdgram-data`, or an SMB (Samba or Windows file share) or NFS share. The reason is in [Why cloud-synced folders are unsupported](troubleshooting.md#why-cloud-synced-folders-are-unsupported).
 
 The container runs as uid **1001**, gid **1001** (user `nerdgram`). A new named volume is writable by that user. A bind mount needs:
@@ -69,6 +77,8 @@ With `NERDGRAM_DATA_DIR=/data` the samples land at `/data/Welcome.mmd`, `/data/N
 `templates/` and `reference/` are in the image, not on the volume. With `NERDGRAM_DATA_DIR` set, a syntax-reference sync writes under `/data/.meta/reference` and survives a new container. Templates stay the ones in the image.
 
 The published host port has to equal `PORT` inside the container (the image sets `8787`). The browser sends that port in the `Host` header. To use another port, set `PORT` in the container and publish `127.0.0.1:THAT:THAT`.
+
+#### Compose
 
 **Docker Compose.** [`compose.yaml`](../compose.yaml) is the same install as the `docker run` above, plus a read-only root filesystem, a `tmpfs` on `/tmp`, and `no-new-privileges`. The sample below matches that file and uses `:latest`. Building from a checkout uses [`compose.build.yaml`](../compose.build.yaml) instead of changing this image line. That override is described under [Build from this repository instead](#docker).
 

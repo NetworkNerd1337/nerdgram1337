@@ -21,7 +21,7 @@ Startup checks the folder and records problems in `GET /api/doctor`. A bad setti
 
 A copy at `/data/.meta/instance.json` keeps the name, Host, and id across a recreate of the only container. A second live container does not rewrite that copy. The image's `HOST=0.0.0.0` still overrides the saved Host setting.
 
-Stop the container, then copy the volume out. `tar` is in the image. The entrypoint is the server, so replace it, and use the image you actually run. A checkout build is `nerdgram1337:local`. The published image is `ghcr.io/networknerd1337/nerdgram1337:latest` ([`compose.yaml`](../compose.yaml) uses that tag. A cached `:latest` moves when you pull again. To stay on one release, see [Pin a version](upgrading.md#pin-a-version). The previous release's tag stays for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term). The process runs as uid 1001, so the folder that receives the archive has to be writable by that user.
+Stop the container, then copy the volume out. `tar` is in the image. The entrypoint is the server, so replace it, and use the image you actually run. A checkout build is `nerdgram1337:local`. The published image is `ghcr.io/networknerd1337/nerdgram1337:latest`. [`compose.yaml`](../compose.yaml) uses that tag. A cached `:latest` moves when you pull again. To stay on one release, see [Pin a version](upgrading.md#pin-a-version). How long an older tag stays is in [Supported versions](releases.md#supported-versions). The process runs as uid 1001, so the folder that receives the archive has to be writable by that user.
 
 Local build:
 

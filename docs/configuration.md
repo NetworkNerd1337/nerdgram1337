@@ -17,20 +17,20 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT` | `8787` | API port. Inside Docker this must equal the published host port. |
-| `HOST` | unset, which binds `127.0.0.1` and `::1` | One address replaces that pair. When this variable is set, it wins over the Host setting saved in the UI, and the settings page says so. `HOST=127.0.0.1` is IPv4 loopback only. `HOST=::1` is IPv6 loopback only. `HOST=0.0.0.0` listens on every IPv4 interface. `HOST=::` listens on every IPv6 interface. The Docker image sets `HOST=0.0.0.0` so a published port can reach the process. |
-| `NODE_ENV` | unset | `npm start` and `npm run dev` do not set this. NerdGram still infers a mode from the entry file: a `tsx` process is development and `node dist/index.js` is production. That mode decides whether the Vite origins on port 5173 are allowed. It does not set `NODE_ENV`, so Express is not in production mode unless you set the variable. Set `NODE_ENV=production` or `NODE_ENV=development` to override the inferred mode. Docker sets `NODE_ENV=production`. |
-| `NERDGRAM_DATA_DIR` | `<repo>/diagrams` | Absolute path of the workspace. The image uses `/data`. The Diagram folder setting stores this same variable in the instance startup config. An external value, from the shell, a service file, or Docker, is the source of truth and the field is read-only. |
-| `NERDGRAM_ALLOWED_HOSTS` | empty | Comma-separated extra `Host` names, merged with the names the bind already allows. A star, `0.0.0.0`, and `::` are ignored. Use this for a DNS name, or for a Docker host address the container cannot discover. |
-| `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations, such as `http://localhost:5174`. Not a wildcard. |
-| `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. Unset, a `/.dockerenv` or `/run/.containerenv` file means docker, a `.git` at the app root means git, and a `package.json` means zip. |
-| `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. **Show upgrade steps** opens that set of commands. Compose labels are not visible inside the container, and Compose and `docker run` both use the container id as the hostname unless `hostname:` is set, so the hostname is not used to guess. `compose.yaml` sets `compose`. A `docker run` install sets `run`. Unset, both sets of commands are shown. |
-| `NERDGRAM_IMAGE_TAG` | unset | `latest` or a stable `vX.Y.Z`. The image tag is not visible inside the container, and the image does not set this. Set it to the tag you started, so a pinned tag can be called out in the upgrade steps. Any other value is ignored. |
-| `NERDGRAM_STRICT_INSTANCE` | unset | `1` refuses to start when another live instance holds `<data>/.meta/instance-lock.json`. Unset, NerdGram starts. A second install on a shared folder is noted, and background sync, the update checker, and diagram sightings pause. Two processes with the same instance id are a warning. |
-| `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | This install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, and saved Host. It is not in the diagram folder. Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` instead. Set this variable only to put that file somewhere else. Docker also keeps a copy at `<data>/.meta/instance.json` when this install saves its name or Host, so recreating the only container keeps them. A second live install does not rewrite that copy. It does not choose which folder the diagrams are in, and it does not choose the bind address by itself. |
+| `HOST` | unset, which binds `127.0.0.1` and `::1` | One address replaces that pair. When set, it wins over the saved Host. See [Bind](#bind). |
+| `NODE_ENV` | unset | `npm start` and `npm run dev` do not set this. NerdGram infers a mode from the entry file. See [Bind](#bind). |
+| `NERDGRAM_DATA_DIR` | `<repo>/diagrams` | Absolute path of the workspace. The image uses `/data`. See [Diagram folder](#diagram-folder). |
+| `NERDGRAM_ALLOWED_HOSTS` | empty | Comma-separated extra `Host` names. A star, `0.0.0.0`, and `::` are ignored. See [Bind](#bind). |
+| `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
+| `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
+| `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
+| `NERDGRAM_IMAGE_TAG` | unset | `latest` or a stable `vX.Y.Z`. Any other value is ignored. See [Docker publish](#docker-publish). |
+| `NERDGRAM_STRICT_INSTANCE` | unset | `1` refuses to start when another live instance holds the lock. See [Instance file](#instance-file). |
+| `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | Instance id, name, saved data directory, and saved Host. See [Instance file](#instance-file). |
 | `NERDGRAM_COMMIT` | git `HEAD` on a git install, otherwise unset | Hex SHA of 7 to 40 characters baked into an image. Docker does not run git to find one. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | unset | OAuth client ID. Not a secret. |
 | `NERDGRAM_GITHUB_TOKEN` | unset | Access token. When set, it is used instead of `.meta/github-token` and is not copied to disk. |
-| `NERDGRAM_GITHUB_CLIENT_SECRET` | unset | Revokes the OAuth grant on disconnect when set. Also sent when refreshing a token that did not come from the device flow. Device flow refresh does not need it. Never stored. |
+| `NERDGRAM_GITHUB_CLIENT_SECRET` | unset | Revokes the grant on disconnect when set. Never stored. See [Token refresh and expiry](github-sync.md#token-refresh-and-expiry). |
 | `NERDGRAM_GITHUB_WEB` | `https://github.com` | GitHub website. Leave unset for github.com. |
 | `NERDGRAM_GITHUB_API` | `https://api.github.com` | GitHub API. Leave unset for github.com. |
 | `NERDGRAM_GITHUB_TIMEOUT_MS` | `20000` | GitHub HTTP timeout, clamped from 100 to 120000. |
@@ -48,6 +48,36 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_CHROME_DUMPIO` | unset | `1` copies the browser's own log to the server log. |
 | `NERDGRAM_RENDER_LAUNCH_TIMEOUT_MS` | `30000` | How long Puppeteer waits for the browser to start. A whole number from 1000 to 600000. Anything else uses 30000. |
 | `NERDGRAM_RENDER_TIMEOUT_MS` | `20000` | Page timeout for one SVG or PNG. A whole number from 1000 to 600000. Anything else uses 20000. |
+
+### Bind
+
+`HOST=127.0.0.1` is IPv4 loopback only. `HOST=::1` is IPv6 loopback only. `HOST=0.0.0.0` listens on every IPv4 interface. `HOST=::` listens on every IPv6 interface. The Docker image sets `HOST=0.0.0.0` so a published port can reach the process. When `HOST` is set, it wins over the Host setting saved in the UI, and the settings page says so.
+
+`npm start` and `npm run dev` do not set `NODE_ENV`. NerdGram still infers a mode from the entry file: a `tsx` process is development and `node dist/index.js` is production. That mode decides whether the Vite origins on port 5173 are allowed. It does not set `NODE_ENV`, so Express is not in production mode unless you set the variable. Set `NODE_ENV=production` or `NODE_ENV=development` to override the inferred mode. Docker sets `NODE_ENV=production`.
+
+`NERDGRAM_ALLOWED_HOSTS` is merged with the names the bind already allows. Use it for a DNS name, or for a Docker host address the container cannot discover. A star, `0.0.0.0`, and `::` are ignored. The steps for a published port are [Publish on a LAN](install.md#publish-on-a-lan).
+
+### CORS
+
+`NERDGRAM_CORS_ORIGINS` adds origins for mutations, such as `http://localhost:5174`. It is not a wildcard. A name added only in `NERDGRAM_ALLOWED_HOSTS` does not become an origin. In Docker, browser saves from a published address need `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
+
+### Docker publish
+
+The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the published port, not the setting. `127.0.0.1:8787:8787` keeps the tool port on the host loopback. `<lan-ip>:8787:8787` publishes that address. Publishing `8787:8787` opens every host interface.
+
+`NERDGRAM_INSTALL_HINT` is `compose`, `run`, or `podman`. **Show upgrade steps** opens that set of commands. Compose labels are not visible inside the container, and Compose and `docker run` both use the container id as the hostname unless `hostname:` is set, so the hostname is not used to guess. `compose.yaml` sets `compose`. A `docker run` install sets `run`. Unset, both sets of commands are shown.
+
+`NERDGRAM_IMAGE_TAG` is `latest` or a stable `vX.Y.Z`. The image tag is not visible inside the container, and the image does not set this. Set it to the tag you started, so a pinned tag can be called out in the upgrade steps. Any other value is ignored.
+
+`NERDGRAM_INSTALL` is `docker`, `git`, or `zip`. Any other explicit value is `unknown`. Unset, a `/.dockerenv` or `/run/.containerenv` file means docker, a `.git` at the app root means git, and a `package.json` means zip.
+
+### Instance file
+
+`NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, and saved Host. It is not in the diagram folder. Set this variable only to put that file somewhere else.
+
+Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` instead. Docker also keeps a copy at `<data>/.meta/instance.json` when this install saves its name or Host, so recreating the only container keeps them. A second live install does not rewrite that copy. It does not choose which folder the diagrams are in, and it does not choose the bind address by itself.
+
+`NERDGRAM_STRICT_INSTANCE=1` refuses to start when another live instance holds `<data>/.meta/instance-lock.json`. Unset, NerdGram starts. A second install on a shared folder is noted, and background sync, the update checker, and diagram sightings pause. Two processes with the same instance id are a warning.
 
 `NERDGRAM_VERSION` is a Docker build argument, not a runtime variable. It has to match the root `package.json`, and the image label `org.opencontainers.image.version` records it. `NERDGRAM_CODENAME` is the code name for that version's milestone. The image sets it in the environment and as `org.opencontainers.image.codename`. The running app still reads the code name from the `codenames` map in `package.json`.
 
@@ -76,7 +106,9 @@ A saved or effective Host that is another loopback address, such as `127.0.0.2`,
 
 `HOST` wins when it is set. The settings page shows the override and does not pretend the saved value is the bind. NerdGram never restarts itself. The restart note appears only while the saved host differs from the address this process started with. After a restart that is already listening on the saved address, the note is gone, including when that address is not `127.0.0.1`. Saving `127.0.0.1` again, while the process is already on the default loopback pair, leaves the note hidden.
 
-**Diagram folder.** Settings has a Diagram folder box next to Host. It sets `NERDGRAM_DATA_DIR`. The value is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`) and `getDataRoot()` reads it at the next start through `NERDGRAM_DATA_DIR`. A process cannot change its own shell environment for later runs, so the file is what startup reads. When `NERDGRAM_DATA_DIR` is already set in the shell, a service file, or Docker, the box shows that value read-only and says where it came from. There is one source of truth. In Docker the box is read-only: change the volume mount.
+### Diagram folder
+
+Settings has a Diagram folder box next to Host. It sets `NERDGRAM_DATA_DIR`. The value is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`) and `getDataRoot()` reads it at the next start through `NERDGRAM_DATA_DIR`. A process cannot change its own shell environment for later runs, so the file is what startup reads. When `NERDGRAM_DATA_DIR` is already set in the shell, a service file, or Docker, the box shows that value read-only and says where it came from. There is one source of truth. In Docker the box is read-only: change the volume mount.
 
 The field is disabled while GitHub sync is on. The path has to be a writable folder, or a path whose parent exists so the folder can be created. The restart note uses the same rule as Host: it shows only while the saved folder differs from the folder this process started with.
 

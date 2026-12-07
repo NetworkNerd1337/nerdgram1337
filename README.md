@@ -4,11 +4,15 @@
 
 [![Ko-fi: Support the developer](https://img.shields.io/badge/Ko--fi-Support%20the%20developer-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/networknerd1337)
 
-NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https://mermaid.js.org/). Generate a diagram from CSV, JSON, network JSON, CDP and LLDP, a routing table, or ARP and MAC tables you already have, keep hand edits outside the generated block, and export **SVG**, **PNG**, **JPG**, or **PDF**. It is [MIT](LICENSE) licensed, © Ryan Thomas Huff. You edit a diagram, preview it live, and keep it as a real `.mmd` file on disk. Exports use the diagram theme and background. JPG and PDF are exports from the browser. The API and the CLI render SVG or PNG. There is no account, no hosted service, no AI generation, and no paywall. Optional GitHub sync can copy those diagrams to a private repository you own.
+NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https://mermaid.js.org/). It is [MIT](LICENSE) licensed, © Ryan Thomas Huff.
+
+You edit a diagram, preview it live, and keep it as a real `.mmd` file on disk. Generate a diagram from CSV, JSON, network JSON, CDP and LLDP, a routing table, or ARP and MAC tables you already have, and keep hand edits outside the generated block. Exports use the diagram theme and background. Export **SVG**, **PNG**, **JPG**, or **PDF**. JPG and PDF are exports from the browser. The API and the CLI render SVG or PNG. Optional GitHub sync can copy those diagrams to a private repository you own.
+
+There is no account, no hosted service, no AI generation, and no paywall.
 
 The **client** is a React app: the dashboard, the paste page, and the split editor. The **server** is an Express API that reads and writes the files. In development they run side by side. A production build, including the Docker image, serves the built client and the API from one process.
 
-You start with sample diagrams: `Welcome.mmd`, `NetworkMap.mmd`, `Examples/Sequence.mmd`, and a linked pair, `WAN.mmd` and `Sites/Atlanta.mmd`. Anything you create is another file in that same folder. The sidebar is Workspace, then Tools, then Folders. Tools opens Cable map, Config explorer, Diagram health, and Who's editing. Cable map keeps a `.cablemap.json` schedule and does not change `.mmd` files. Config explorer reads a pasted Cisco, Arista EOS, or Junos configuration in this browser and does not save it. Display fonts are bundled, so the app does not request them from the internet.
+You start with sample diagrams: `Welcome.mmd`, `NetworkMap.mmd`, `Examples/Sequence.mmd`, and a linked pair, `WAN.mmd` and `Sites/Atlanta.mmd`. Anything you create is another file in that same folder. The sidebar is Workspace, then Tools, then Folders. What each tool does is in [Features](docs/features.md). Display fonts are bundled, so the app does not request them from the internet.
 
 ![Dashboard listing the sample diagrams](docs/images/dashboard.png)
 
@@ -36,7 +40,7 @@ The full install is in [Install](docs/install.md).
 
 ### Docker
 
-The command uses `:latest`, the same tag as [`compose.yaml`](compose.yaml). A cached `:latest` stays put until you pull again. To stay on one release, see [Pin a version](docs/upgrading.md#pin-a-version). The previous release's tag stays for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term.
+The command uses `:latest`, the same tag as [`compose.yaml`](compose.yaml). A cached `:latest` stays put until you pull again. To stay on one release, see [Pin a version](docs/upgrading.md#pin-a-version). How long an older tag stays is in [Supported versions](docs/releases.md#supported-versions).
 
 ```bash
 docker pull ghcr.io/networknerd1337/nerdgram1337:latest
@@ -99,19 +103,19 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Preview](docs/features.md#preview).** Drag the preview to pan, and use the wheel to zoom toward the pointer. **Fit** keeps a readable zoom on a very tall or wide diagram.
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab. A lock from another instance shows the open time with [Date and time format](docs/features.md#date-and-time-format). The server sends that time as an ISO timestamp.
 - **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
-- **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Workspace lists Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, and Trash. Tools lists Cable map, Config explorer, Diagram health, and Who's editing. Drag the edge of the sidebar to widen it. **Move to…** is on every diagram and folder, next to Rename and Delete.
-- **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule. From data, a grid, and connection, trace, rack, and hierarchy views. CSV, SVG, PNG, and PDF export. An open map can be locked. It does not change `.mmd` files.
+- **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to…** sits next to Rename and Delete.
+- **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
 - **[Config explorer](docs/features.md#config-explorer).** Paste a Cisco, Arista EOS, or Junos configuration. The map stays in this browser, and passwords are hidden before they are drawn, copied, or exported.
 - **[Who's editing](docs/features.md#whos-editing).** Lists every diagram and cable map open in this library, including other instances on a shared folder.
-- **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. Mermaid files are copied in. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.
-- **[Trash and history](docs/features.md#trash-and-history).** Delete moves a diagram or a folder into the trash. The confirm follows the theme. Compare stays on screen, and side-by-side and text mark what changed. Those times follow [Date and time format](docs/features.md#date-and-time-format).
+- **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.
+- **[Trash and history](docs/features.md#trash-and-history).** Delete moves a diagram or a folder into the trash. Compare stays on screen, and those times follow [Date and time format](docs/features.md#date-and-time-format).
 - **[Titles, themes, and notes](docs/features.md#titles-themes-and-notes).** A diagram can start with [Mermaid's YAML front matter](https://mermaid.js.org/config/configuration.html). Cards show the file name, and a different title on a second line.
 - **[Style presets](docs/features.md#style-presets).** Save a diagram's theme, colors, and font as a named preset, and copy it onto another diagram or a new one.
 - **[Appearance](docs/features.md#appearance).** Light, Dark, or Match system. The choice stays in this browser. It does not change a diagram's theme.
 - **[Date and time format](docs/features.md#date-and-time-format).** Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone. A lock from another instance shows that open time.
 - **[Diagram checks](docs/features.md#diagram-checks).** The code pane checks the diagram while you type. Mute warnings for one diagram from the editor. Errors stay. A link to a subgraph id is not reported as a typo.
-- **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. The link is a relative `click` path. **Link to diagram…** searches this library and picks from the folder tree. **Links** lists what this diagram opens and what links here. Diagram health names a missing target.
-- **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. Network JSON can draw Layer 2 and Layer 3 together and tag them for the layer picker. An optional diagram column splits one import into an overview and child diagrams. The plan is shown before anything is written.
+- **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. The link is a relative `click` path, and **Links** lists both directions.
+- **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. The plan is shown before anything is written.
 - **[Translators](docs/translators.md).** `nerdgram convert` turns a saved export into network JSON. It does not log in or call out.
 - **[Design exports](docs/exports.md).** **Export** can write a pyATS testbed, a containerlab or CML or GNS3 or EVE-NG lab, or an Ansible or Nornir inventory. Passwords and images are placeholders. NerdGram does not connect.
 - **[Thumbnails, find, and shortcuts](docs/features.md#thumbnails-find-and-shortcuts).** Dashboard cards keep a thumbnail of each diagram.
@@ -149,7 +153,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Security model](docs/security.md).** NerdGram1337 is a local, single-user personal tool.
 - **[Data and backups](docs/data-and-backups.md).** By default, diagrams live in `diagrams/` inside the project.
 - **[Upgrading](docs/upgrading.md).** Stop the app before you replace it.
-- **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. The 2.7 line is supported until the next minor or major release. Only the newest release is published. The previous release stays published for 30 days after it is deprecated, then it is removed. npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term.
+- **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. Which release is supported is in [Supported versions](docs/releases.md#supported-versions).
 - **[Roadmap](docs/roadmap.md).** 2.7.8 Chronometer is the current release. Later milestones run through 3.0.0 Horizon and are not planned yet. Future ideas at the end are not committed.
 - **[Troubleshooting](docs/troubleshooting.md).** If the API port is taken, the server exits and prints the listen error.
 - **[Developing](docs/developing.md).** The project folders, the npm scripts, and what CI runs.
