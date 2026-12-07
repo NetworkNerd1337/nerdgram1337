@@ -4,6 +4,17 @@
 
 [Back to the documentation index](README.md)
 
+## Contents
+
+- [Tokens](#tokens)
+- [Scopes](#scopes)
+- [MCP](#mcp)
+- [Schemas](#schemas)
+- [Status codes](#status-codes)
+- [Endpoints](#endpoints)
+- [Generate and refresh](#generate-and-refresh)
+- [One call builds the whole diagram](#one-call-builds-the-whole-diagram)
+
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 ## Tokens

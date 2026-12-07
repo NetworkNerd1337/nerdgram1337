@@ -8,6 +8,7 @@ Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffi
 
 - [Version numbers and code names](#version-numbers-and-code-names)
 - [Supported versions](#supported-versions)
+  - [Grace period](#grace-period)
 - [Where the version is shown](#where-the-version-is-shown)
 - [Pin a version or move to another](#pin-a-version-or-move-to-another)
 - [What the update check offers](#what-the-update-check-offers)
