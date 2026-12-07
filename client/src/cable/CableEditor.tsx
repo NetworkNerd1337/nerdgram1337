@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { HistoryDialog } from "../components/HistoryDialog";
+
+const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
@@ -628,23 +629,25 @@ export function CableEditor({
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
       ) : null}
       {historyOpen && path ? (
-        <HistoryDialog
-          path={path}
-          lockToken={historyToken}
-          canRestore={!readOnly}
-          onClose={() => setHistoryOpen(false)}
-          onRestored={(file) => {
-            const parsed = normalizeDocument(JSON.parse(file.content));
-            if (parsed) {
-              setDoc(parsed);
-              setSavedJson(JSON.stringify(parsed));
-              setHash(file.hash);
-              setSaveState("saved");
-            }
-            setHistoryOpen(false);
-            onSaved();
-          }}
-        />
+        <Suspense fallback={null}>
+          <HistoryDialog
+            path={path}
+            lockToken={historyToken}
+            canRestore={!readOnly}
+            onClose={() => setHistoryOpen(false)}
+            onRestored={(file) => {
+              const parsed = normalizeDocument(JSON.parse(file.content));
+              if (parsed) {
+                setDoc(parsed);
+                setSavedJson(JSON.stringify(parsed));
+                setHash(file.hash);
+                setSaveState("saved");
+              }
+              setHistoryOpen(false);
+              onSaved();
+            }}
+          />
+        </Suspense>
       ) : null}
       {confirmTrash ? (
         <ConfirmDialog title="Move to trash" message="This cable map leaves the library. Diagrams are not changed. You can restore it from Trash." confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
