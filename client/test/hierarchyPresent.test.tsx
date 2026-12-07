@@ -6,6 +6,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
+
+const fullscreen = vi.hoisted(() => ({ current: null as Element | null }));
+
+vi.mock("../src/lib/presentationFullscreen", () => ({
+  requestElementFullscreen: (element: HTMLElement) => {
+    fullscreen.current = element;
+    return Promise.resolve(true);
+  },
+}));
+
 import { CableEditor } from "../src/cable/CableEditor";
 import { HierarchyView } from "../src/cable/CableViews";
 
@@ -104,5 +114,60 @@ describe("cable hierarchy presentation", () => {
     expect(host.querySelector("#presentation-root")).toBeNull();
     expect(host.querySelectorAll(".cable-hierarchy")).toHaveLength(1);
     expect(nanTransforms(host)).toEqual([]);
+  });
+
+  it("clears fullscreen after Exit presentation and after Escape", async () => {
+    fullscreen.current = null;
+    const previousExit = document.exitFullscreen;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => fullscreen.current });
+    document.exitFullscreen = () => {
+      fullscreen.current = null;
+      return Promise.resolve();
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    try {
+      await act(async () => {
+        root?.render(
+          <MemoryRouter>
+            <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          </MemoryRouter>,
+        );
+      });
+      const openPresent = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Present");
+      await act(async () => {
+        openPresent()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+      });
+      const entered = document.fullscreenElement;
+      expect(entered?.id).toBe("presentation-root");
+      const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+      await act(async () => {
+        exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+      });
+      expect(document.fullscreenElement).toBeNull();
+      expect(entered?.isConnected).toBe(false);
+      expect(host.querySelector("[id^='cable-panel-']")).toBeTruthy();
+
+      await act(async () => {
+        openPresent()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+      });
+      const again = document.fullscreenElement;
+      expect(again?.id).toBe("presentation-root");
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        await Promise.resolve();
+      });
+      expect(document.fullscreenElement).toBeNull();
+      expect(again?.isConnected).toBe(false);
+      expect(host.querySelector("#presentation-root")).toBeNull();
+    } finally {
+      fullscreen.current = null;
+      if (previousExit) document.exitFullscreen = previousExit;
+      else delete document.exitFullscreen;
+    }
   });
 });
