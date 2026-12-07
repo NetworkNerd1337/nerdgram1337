@@ -60,10 +60,11 @@ describe("cable map ui", () => {
       expect(document.documentElement.dataset.theme).toBe(theme);
       expect(host.textContent).toContain("Generate from data");
       expect(host.textContent).toContain("Start a cable schedule");
-      expect(host.textContent).toContain("Single IDF");
-      expect(host.textContent).toContain("MDF with two IDFs");
+      expect(host.textContent).toContain("Browse cable map templates");
+      expect(host.textContent).not.toContain("Single IDF");
       expect(host.textContent).toContain("No cable maps in this library yet.");
       expect(host.querySelector("a[href='/tools/cables/from-data']")).toBeTruthy();
+      expect(host.querySelector("a[href='/templates?category=Cable%20maps#template-cable-maps']")).toBeTruthy();
       act(() => root?.unmount());
       root = null;
       document.body.innerHTML = "";
@@ -84,6 +85,27 @@ describe("cable map ui", () => {
     expect(live?.textContent?.trim()).toBe("");
     expect(host.querySelector(".cable-warnings")).toBeNull();
     expect(host.textContent).not.toContain("No schedule warnings");
+  });
+
+  it("opens a gallery cable template as an unsaved draft", async () => {
+    const doc = templateSingleIdf();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[{ pathname: "/tools/cables/new", state: { cableDraft: doc, cableTemplateId: "cable-single-idf" } }]}>
+          <CommandPaletteRoot>
+            <CableMapPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
+    expect(name?.value).toBe("Single IDF");
+    const values = [...host.querySelectorAll("input")].map((input) => (input as HTMLInputElement).value);
+    expect(values).toContain(doc.runs[0]?.label);
+    expect(host.textContent).not.toContain("You have this cable map open.");
   });
 
   it("shows schedule warnings and keeps the grid on the theme", async () => {

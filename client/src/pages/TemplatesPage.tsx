@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
 import { HeaderActions } from "../components/HeaderActions";
@@ -13,12 +13,14 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
+import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId } from "../lib/cableGallery";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
   groupTemplateSections,
   templateEditHref,
   templatePresentHref,
+  templateSectionId,
   uniqueSorted,
 } from "../lib/templateGallery";
 import { foldSections, sectionIsOpen, writeSectionOpen } from "../lib/templateSections";
@@ -33,8 +35,9 @@ export function TemplatesPage() {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const location = useLocation();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const category = searchParams.get("category") ?? "";
   const [diagramType, setDiagramType] = useState("");
   const [tag, setTag] = useState("");
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -89,18 +92,41 @@ export function TemplatesPage() {
     };
   }, [reloadKey]);
 
-  const types = useMemo(() => uniqueSorted(templates.map((item) => item.diagramType)), [templates]);
-  const tags = useMemo(() => uniqueSorted(templates.flatMap((item) => item.tags)), [templates]);
+  const gallery = useMemo(() => [...diagramGalleryCards(templates), ...cableGalleryCards()], [templates]);
+  const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
+  const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
   const sections = useMemo(
-    () => groupTemplateSections(templates, { query, category, diagramType, tag }),
-    [templates, query, category, diagramType, tag],
+    () => groupTemplateSections(gallery, { query, category, diagramType, tag }),
+    [gallery, query, category, diagramType, tag],
   );
   const filtering = Boolean(query.trim() || category || diagramType || tag);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
   const picked = templates.find((item) => item.id === pickedId) ?? null;
   const selected = picked ?? linked;
-  const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked;
+  const cableUse = requestedUse.length > 0 && isCableTemplateId(requestedUse);
+  const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
+
+  const setCategory = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("category", value);
+    else next.delete("category");
+    setSearchParams(next, { replace: true });
+  };
+
+  useEffect(() => {
+    if (!cableUse) return;
+    const doc = cableTemplateById(requestedUse);
+    if (!doc) return;
+    navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: requestedUse } });
+  }, [cableUse, requestedUse, navigate]);
+
+  useEffect(() => {
+    if (loading) return;
+    const id = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [loading, location.hash, sections]);
   if (selected && namedFor !== selected.id) {
     setNamedFor(selected.id);
     setName(selected.title);
@@ -110,6 +136,16 @@ export function TemplatesPage() {
   const openUse = (template: TemplateSummary) => {
     setPreset({ id: "", style: null });
     setPickedId(template.id);
+  };
+
+  const openTemplate = (template: (typeof gallery)[number]) => {
+    if (template.kind !== "cable") {
+      openUse(template);
+      return;
+    }
+    const doc = cableTemplateById(template.id);
+    if (!doc) return;
+    navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
   };
 
   const closeDialog = () => {
@@ -160,8 +196,9 @@ export function TemplatesPage() {
 
       <main className="template-main">
         <p className="template-intro">
-          Pick a starter. Use template copies it into a folder you choose and opens the copy in the
-          editor. The original stays in the gallery.
+          Pick a starter. Use template on a diagram copies it into a folder you choose and opens
+          that copy. A cable map template opens as an unsaved draft in the cable editor and does
+          not create a .mmd file. The original stays in the gallery.
         </p>
         {error || unknownTemplate ? (
           <div className="error-banner">{error || "That template is not available."}</div>
@@ -244,7 +281,7 @@ export function TemplatesPage() {
         {!loading && !filtering ? (
           <nav className="template-jumps" aria-label="Template categories">
             {TEMPLATE_CATEGORIES.map((item) => (
-              <a key={item} href={`#template-${item.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+              <a key={item} href={`#${templateSectionId(item)}`}>
                 {item}
               </a>
             ))}
@@ -266,7 +303,7 @@ export function TemplatesPage() {
                 }
               })();
               const open = sectionIsOpen(section.category, filtering, sectionOpen, storedOpen);
-              const sectionId = `template-${section.category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+              const sectionId = templateSectionId(section.category);
               return (
                 <section key={section.category} className="template-section" id={sectionId} aria-labelledby={`${sectionId}-title`}>
                   <div className="template-section-head">
@@ -303,7 +340,15 @@ export function TemplatesPage() {
                         <div className="card-grid">
                           {section.templates.map((template) => (
                             <article className="card template-card" key={template.id}>
-                              <SourceThumbnail id={template.id} source={template.source} cacheKey={template.cacheKey} />
+                              {template.kind === "cable" ? (
+                                <div className="card-thumb cable-template-preview">
+                                  {template.preview.map((line) => (
+                                    <p key={line}>{line}</p>
+                                  ))}
+                                </div>
+                              ) : (
+                                <SourceThumbnail id={template.id} source={template.source} cacheKey={template.cacheKey} />
+                              )}
                               <div className="card-body">
                                 <h3>{template.title}</h3>
                                 <p className="card-description">
@@ -326,12 +371,14 @@ export function TemplatesPage() {
                                   </div>
                                 ) : null}
                                 <div className="card-actions">
-                                  <button type="button" className="btn btn-primary" onClick={() => openUse(template)}>
+                                  <button type="button" className="btn btn-primary" onClick={() => openTemplate(template)}>
                                     Use template
                                   </button>
-                                  <Link className="btn btn-ghost" to={templatePresentHref(template.id)}>
-                                    Present
-                                  </Link>
+                                  {template.kind === "cable" ? null : (
+                                    <Link className="btn btn-ghost" to={templatePresentHref(template.id)}>
+                                      Present
+                                    </Link>
+                                  )}
                                   {template.origin === "user" ? (
                                     <>
                                       <Link className="btn btn-ghost" to={templateEditHref(template.id)}>

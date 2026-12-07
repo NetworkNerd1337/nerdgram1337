@@ -917,7 +917,7 @@ A description that contains `secret`, `password`, `key`, or `key-string` hides t
 
 ### Start screen
 
-The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), two templates (a single IDF, and an MDF with two IDFs), and the maps already in the library. Search on that page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
+The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), **Browse cable map templates**, and the maps already in the library. **Browse cable map templates** opens the gallery on the Cable maps section. The address is `/templates?category=Cable%20maps#template-cable-maps`, and a reload or a paste of that address still opens that section. Choosing a cable map template opens it as an unsaved draft in the cable editor. It does not create a `.mmd` file. Search on the start page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
 
 **Generate from data** uses the same step shape as diagram From data: source, paste, then review. It does not change the diagram source list. The cabling sources are:
 
@@ -1244,15 +1244,17 @@ A node that is already in a subgraph stays there. That includes a subgraph you w
 
 ### Categories
 
-The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
+The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Cable maps, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
 
 ### Cards
 
-Each card shows a preview, the name, a short description, a category, and the diagram type. Search matches the name, description, tags, category, and diagram type. The category, type, and tag menus narrow the grid further. **Present** opens the template full screen without copying it. Shipped templates have no Edit, Rename, or Delete.
+Each card shows a preview, the name, a short description, a category, and the diagram type. Search matches the name, description, tags, category, and diagram type. The category, type, and tag menus narrow the grid further. **Present** opens a diagram template full screen without copying it. A cable map card shows a short text preview of the run count and the plant instead of a Mermaid drawing, and it does not offer Present. Presentation for a cable map is the Present control in the cable editor, after the draft is open. Shipped templates have no Edit, Rename, or Delete.
 
 ### Use template
 
-**Use template** asks for a **File name** and a folder. The folder list is the same picker used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
+**Use template** on a diagram asks for a **File name** and a folder. The folder list is the same picker used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
+
+**Use template** on a cable map does not ask for a file name. It opens `/tools/cables/new` with that template as an unsaved draft. Nothing is written until you save it in the cable editor. The command palette entry **New from template:** for a cable map does the same thing. Diagram entries still open the file-name dialog.
 
 ### Create as template
 
@@ -1261,6 +1263,8 @@ Each card shows a preview, the name, a short description, a category, and the di
 ### Shipped templates
 
 Shipped templates include a network topology and a home lab (Network), a flowchart and a sequence (Software), a firewall rule policy (Security), and a rack elevation (Data Center), plus starters for WAN, cloud, security, industrial, data center, and planning diagrams. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737).
+
+Cable maps are not files in `templates/`. The gallery adds Single IDF, MDF with two IDFs, Branch office, Campus backbone, Data center row, and Multi-floor riser. The names in those schedules are synthetic. They are not read from a `.mmd` file, and saving one writes a `.cablemap.json` file only after you save the draft.
 
 Shipped files live in `templates/` at the project root, next to `reference/`. They are not in `diagrams/`, and they are not under `.meta`. To add a shipped template, drop a `.mmd` file in `templates/` and refresh the gallery. The file name is lowercase letters, numbers, and hyphens, such as `lab-wireless.mmd`. Files in subfolders are skipped. Start the file with Mermaid front matter: `title`, `config.theme` set to a built-in Mermaid theme, and a `nerdgram` block with `description`, `tags`, and `category`. The diagram has to be valid Mermaid or the preview shows “Preview unavailable.” No manifest is required. Put `category` in one of the section names above.
 
