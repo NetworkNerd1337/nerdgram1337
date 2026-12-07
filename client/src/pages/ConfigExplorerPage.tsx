@@ -11,7 +11,7 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMarkdown,
@@ -269,7 +269,12 @@ export function ConfigExplorerPage() {
       setNotice("Show a map before exporting.");
       return;
     }
-    const markup = inlineThemeColors(svg.outerHTML);
+    const copy = svg.cloneNode(true);
+    if (copy instanceof SVGElement) {
+      copy.removeAttribute("width");
+      copy.removeAttribute("height");
+    }
+    const markup = inlineThemeColors(copy instanceof SVGElement ? copy.outerHTML : svg.outerHTML);
     if (kind === "svg") {
       download(`config-explorer.svg`, markup, "image/svg+xml");
       return;
@@ -313,6 +318,7 @@ function ConfigMap({
       // No plugins: the default set can name CDN scripts. This build never asks for them.
       const { root } = new Transformer([]).transform(markdown);
       const palette = markmapPalette();
+      giveMarkmapViewport(svgRef.current);
       const map = Markmap.create(svgRef.current, {
         autoFit: true,
         initialExpandLevel: expandLevel,
@@ -321,6 +327,9 @@ function ConfigMap({
         color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
         style: () => configMapCss(),
       }, root);
+      // d3-zoom has read the pixel size. Drop it so CSS height: 100% can follow the window.
+      svgRef.current.removeAttribute("width");
+      svgRef.current.removeAttribute("height");
       mapRef.current = map;
       scale.current = 1;
       handleRef.current = {

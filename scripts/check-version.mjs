@@ -11,8 +11,41 @@ export const VERSIONED_PACKAGES = ["package.json", "client/package.json", "serve
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * @param {{ file: string, version: string }[]} versions
+ * The line that names the GHCR tag for this tree has to be the package version.
+ * A previous release mentioned later in the same file is not this check.
+ * The image build leaves docs/ out, so a missing file is allowed only there.
+ *
+ * @param {string | null} releasesMd
+ * @param {string} expected
+ * @param {{ imageBuild?: boolean }} [options]
+ * @returns {string | null}
  */
+export function currentTreeTagError(releasesMd, expected, options = {}) {
+  if (releasesMd == null) {
+    if (options.imageBuild) return null;
+    return "docs/releases.md is missing. The GHCR tag for this tree has to match package.json.";
+  }
+  const tags = [...releasesMd.matchAll(/GHCR also keeps the tag for this tree, `v([^`]+)`/g)].map((match) => match[1]);
+  if (tags.length === 0) {
+    return "docs/releases.md must say which GHCR tag this tree keeps, as `GHCR also keeps the tag for this tree, `vX.Y.Z``.";
+  }
+  const stale = tags.filter((tag) => tag !== expected);
+  if (stale.length > 0) {
+    return `docs/releases.md current-tree GHCR tag must be v${expected}. Found v${stale.join(", v")}.`;
+  }
+  const images = [
+    ...releasesMd.matchAll(/The image for this tree is `ghcr\.io\/networknerd1337\/nerdgram1337:v([^`]+)`/g),
+  ].map((match) => match[1]);
+  if (images.length === 0) {
+    return "docs/releases.md must name the image for this tree, as `ghcr.io/networknerd1337/nerdgram1337:vX.Y.Z`.";
+  }
+  const staleImage = images.filter((tag) => tag !== expected);
+  if (staleImage.length > 0) {
+    return `docs/releases.md image for this tree must be :v${expected}. Found :v${staleImage.join(", :v")}.`;
+  }
+  return null;
+}
+
 export function driftedVersions(versions) {
   const expected = versions[0]?.version;
   return versions.filter((item) => item.version !== expected);
@@ -140,6 +173,16 @@ for (const file of ["package-lock.json", "client/package-lock.json", "server/pac
     console.error("Run npm run version:sync from the project root.");
     process.exit(1);
   }
+}
+
+const releasesPath = join(root, "docs/releases.md");
+const releasesMd = existsSync(releasesPath) ? readFileSync(releasesPath, "utf8") : null;
+const treeTag = currentTreeTagError(releasesMd, expected, {
+  imageBuild: typeof process.env.NERDGRAM_VERSION === "string" && process.env.NERDGRAM_VERSION.length > 0,
+});
+if (treeTag) {
+  console.error(treeTag);
+  process.exit(1);
 }
 
 const changelogPath = join(root, "CHANGELOG.md");

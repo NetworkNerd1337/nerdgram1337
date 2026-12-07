@@ -446,4 +446,380 @@ interface Vlan10
     const junos = maskLine('set system login user description authentication plain-text-password "zqDescJunos"').text;
     expect(junos).not.toContain("zqDescJunos");
   });
+
+  it("hides an NX-OS SNMP host community after use-vrf and source-interface", () => {
+    const vrf = maskLine("snmp-server host 192.0.2.1 use-vrf management SECRET udp-port 162").text;
+    expect(vrf).toBe("snmp-server host 192.0.2.1 use-vrf management •••• udp-port 162");
+    const source = maskLine("snmp-server host 192.0.2.1 source-interface mgmt0 SECRET").text;
+    expect(source).toBe("snmp-server host 192.0.2.1 source-interface mgmt0 ••••");
+  });
+
+  it("hides a Junos firewall-user password-hash", () => {
+    const set = maskLine("set access profile P1 client bob firewall-user password-hash SECRET").text;
+    expect(set).toContain("password-hash");
+    expect(set).not.toContain("SECRET");
+    expect(set).toContain(MARK);
+  });
+
+  it("hides NTP keys for aes-cmac, cmac, and a key that is the word sha1 or value", () => {
+    const aes = maskLine("ntp authentication-key 1 aes-cmac SECRET").text;
+    expect(aes).toContain("aes-cmac");
+    expect(aes).not.toContain("SECRET");
+    const sha = maskLine("ntp authentication-key 1 hmac-sha1 sha1 7").text;
+    expect(sha).toBe("ntp authentication-key 1 hmac-sha1 •••• 7");
+    const cmac = maskLine("set system ntp authentication-key 1 type cmac value SECRET").text;
+    expect(cmac).toContain("type cmac value");
+    expect(cmac).not.toContain("SECRET");
+    const word = maskLine("set system ntp authentication-key 1 type md5 value value").text;
+    expect(word).toBe("set system ntp authentication-key 1 type md5 value ••••");
+  });
+
+  it("hides a Junos NTP value that continues on the next line", () => {
+    const same = maskLine("authentication-key 1 type md5 value /* c */ SECRET").text;
+    expect(same).toContain("/* c */");
+    expect(same).not.toContain("SECRET");
+    const next = parseConfig("system {\n ntp {\n authentication-key 1 type md5 value\n SECRET;\n }\n}\n", "junos");
+    expect(next.ok).toBe(true);
+    if (next.ok) {
+      const lines = next.document.root.lines.join("\n");
+      expect(lines).toContain("authentication-key 1 type md5 value");
+      expect(lines).toContain(MARK);
+      expect(lines).not.toContain("SECRET");
+    }
+    const commented = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n /* c */\n SECRET;\n }\n}\n",
+      "junos",
+    );
+    expect(commented.ok).toBe(true);
+    if (commented.ok) {
+      const lines = commented.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */");
+      expect(lines).not.toContain("SECRET");
+    }
+    const before = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n /* c */ SECRET;\n }\n}\n",
+      "junos",
+    );
+    expect(before.ok).toBe(true);
+    if (before.ok) expect(before.document.root.lines.join("\n")).not.toContain("SECRET");
+  });
+
+  it("hides a Junos encrypted password that contains an escaped quote", () => {
+    const set = maskLine('set system login user u authentication encrypted-password "SE\\"Cq"').text;
+    expect(set).toBe('set system login user u authentication encrypted-password "••••"');
+    const brace = parseConfig('system { login { user u { authentication { encrypted-password "SE\\"Cq"; } } } }\n', "junos");
+    expect(brace.ok).toBe(true);
+    if (brace.ok) {
+      const lines = brace.document.root.lines.join("\n");
+      expect(lines).toContain('encrypted-password "••••"');
+      expect(lines).not.toContain("Cq");
+    }
+  });
+
+  it("hides a secret that follows a Junos comment, and keeps a finished statement on its own line", () => {
+    const community = parseConfig(
+      "snmp {\n    /* c */ community zq513comm {\n        authorization read-only;\n    }\n}\n",
+      "junos",
+    );
+    expect(community.ok).toBe(true);
+    if (community.ok) {
+      const lines = community.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */ community");
+      expect(lines).toContain(MARK);
+      expect(lines).not.toContain("zq513comm");
+      expect(lines).toContain("authorization read-only");
+    }
+    const password = parseConfig(
+      "system {\n login {\n user u {\n authentication {\n encrypted-password\n /* c */ zqEnc;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(password.ok).toBe(true);
+    if (password.ok) {
+      const lines = password.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */");
+      expect(lines).not.toContain("zqEnc");
+    }
+    const psk = parseConfig(
+      "security {\n ike {\n policy P {\n pre-shared-key ascii-text\n /* c */ zqPsk;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(psk.ok).toBe(true);
+    if (psk.ok) expect(psk.document.root.lines.join("\n")).not.toContain("zqPsk");
+    const keyed = parseConfig("protocols {\n bgp {\n group G {\n md5 1 key\n /* c */ zqMd5;\n }\n }\n }\n", "junos");
+    expect(keyed.ok).toBe(true);
+    if (keyed.ok) expect(keyed.document.root.lines.join("\n")).not.toContain("zqMd5");
+
+    for (const line of [
+      "set protocols bgp group G authentication-key value",
+      "set protocols isis interface ge-0/0/0.0 level 1 hello-authentication-key value",
+      "set protocols ldp authentication-key value",
+      "set protocols rsvp interface ge-0/0/0 authentication-key value",
+      "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.1/30 vrrp-group 1 authentication-key value",
+    ]) {
+      const text = maskLine(line).text;
+      expect(text, line).not.toMatch(/\bvalue\b/);
+      expect(text, line).toContain(MARK);
+    }
+
+    const bgp = parseConfig(
+      "protocols {\n bgp {\n group G {\n authentication-key value;\n peer-as 65001;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(bgp.ok).toBe(true);
+    if (bgp.ok) {
+      const lines = bgp.document.root.lines.join("\n");
+      expect(lines).not.toMatch(/\bvalue\b/);
+      expect(lines).toContain("peer-as 65001");
+    }
+    const ntp = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value;\n server 192.0.2.1;\n }\n }\n",
+      "junos",
+    );
+    expect(ntp.ok).toBe(true);
+    if (ntp.ok) {
+      const lines = ntp.document.root.lines.join("\n");
+      expect(lines).toContain("type md5");
+      expect(lines).not.toMatch(/\bvalue\b/);
+      expect(lines).toContain("server 192.0.2.1");
+    }
+    const continued = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n zqNtp;\n server 192.0.2.1;\n }\n }\n",
+      "junos",
+    );
+    expect(continued.ok).toBe(true);
+    if (continued.ok) {
+      const lines = continued.document.root.lines.join("\n");
+      expect(lines).toContain("authentication-key 1 type md5 value");
+      expect(lines).not.toContain("zqNtp");
+      expect(lines).toContain("server 192.0.2.1");
+    }
+  });
+
+  it("hides a Junos secret continued on the next line when the statement has no semicolon", () => {
+    const cases: Array<[string, string]> = [
+      [
+        "system {\n login {\n user u {\n authentication {\n encrypted-password\n zqEnc;\n }\n }\n }\n}\n",
+        "zqEnc",
+      ],
+      ["security {\n ike {\n policy P {\n pre-shared-key ascii-text\n zqPsk;\n }\n }\n }\n", "zqPsk"],
+      ["system {\n login {\n user u {\n authentication {\n secret\n zqSec;\n }\n }\n }\n}\n", "zqSec"],
+      ["protocols {\n bgp {\n group G {\n md5 1 key\n zqMd5;\n }\n }\n }\n", "zqMd5"],
+      ["protocols {\n bgp {\n group G {\n authentication-key\n zqAuth;\n peer-as 65001;\n }\n }\n }\n", "zqAuth"],
+    ];
+    for (const [src, secret] of cases) {
+      const parsed = parseConfig(src, "junos");
+      expect(parsed.ok, secret).toBe(true);
+      if (!parsed.ok) continue;
+      const lines = parsed.document.root.lines.join("\n");
+      expect(lines, secret).not.toContain(secret);
+      expect(lines, secret).toContain(MARK);
+    }
+    const closed = parseConfig(
+      "protocols {\n bgp {\n group G {\n authentication-key zqClosed;\n peer-as 65001;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(closed.ok).toBe(true);
+    if (closed.ok) {
+      const lines = closed.document.root.lines.join("\n");
+      expect(lines).not.toContain("zqClosed");
+      expect(lines).toContain("peer-as 65001");
+    }
+  });
+
+  it("does not carry a secret into a Junos block opened by the keyword", () => {
+    const login = parseConfig(
+      "system { login { password { format sha512; minimum-length 8; } } }\n",
+      "junos",
+    );
+    expect(login.ok).toBe(true);
+    if (login.ok) {
+      const lines = login.document.root.lines.join("\n");
+      expect(lines).toContain("format sha512");
+      expect(lines).toContain("minimum-length 8");
+      expect(lines).not.toContain(MARK);
+    }
+    const changes = parseConfig("system { login { password { minimum-changes 2; } } }\n", "junos");
+    expect(changes.ok).toBe(true);
+    if (changes.ok) expect(changes.document.root.lines.join("\n")).toContain("minimum-changes 2");
+    const clients = parseConfig("snmp { community password { clients 10.0.0.0/8; } }\n", "junos");
+    expect(clients.ok).toBe(true);
+    if (clients.ok) expect(clients.document.root.lines.join("\n")).toContain("clients 10.0.0.0/8");
+    const macsec = parseConfig(
+      "security { macsec { connectivity-association CA1 { pre-shared-key { ckn hex zqName; cak hex zqCak; } } } }\n",
+      "junos",
+    );
+    expect(macsec.ok).toBe(true);
+    if (macsec.ok) {
+      const lines = macsec.document.root.lines.join("\n");
+      expect(lines).toContain("ckn hex zqName");
+      expect(lines).toContain("cak");
+      expect(lines).not.toContain("zqCak");
+    }
+  });
+
+  it("hides a junk keyword in the secret slot when another token follows", () => {
+    const snmp = maskLine("snmp-server user u g v3 auth sha set-key zqSnmp").text;
+    expect(snmp).toContain("set-key");
+    expect(snmp).not.toContain("zqSnmp");
+    const both = maskLine("snmp-server user u g v3 auth md5 set-key zqSnmp priv aes 128 zqPriv").text;
+    expect(both).not.toContain("zqSnmp");
+    expect(both).not.toContain("zqPriv");
+    expect(both).toContain("aes 128");
+    const typed = maskLine("set protocols bgp group G authentication-key type 7 zqBgp").text;
+    expect(typed).toContain("type 7");
+    expect(typed).not.toContain("zqBgp");
+    expect(maskLine("authentication-key type 7").text).toContain(MARK);
+    const junosValue = maskLine("set system ntp authentication-key 1 md5 value zqNtp").text;
+    expect(junosValue).toContain("value");
+    expect(junosValue).not.toContain("zqNtp");
+    const kept = maskLine("ntp authentication-key 1 md5 value 7").text;
+    expect(kept).not.toMatch(/\bvalue\b/);
+    expect(kept).toMatch(/\b7\b/);
+    expect(maskLine("standby 1 authentication md5 key-chain KC").text).toContain("key-chain KC");
+    expect(maskLine("priv des key-string localizedkey").text).toContain("localizedkey");
+  });
+
+  it("hides an IOS NTP key that is the word type or value, including before a comment", () => {
+    for (const word of ["type", "value"]) {
+      const text = maskLine(`ntp authentication-key 1 md5 ${word}  # c`).text;
+      expect(text, word).toBe(`ntp authentication-key 1 md5 ${MARK}  # c`);
+      expect(text, word).not.toMatch(new RegExp(`\\b${word}\\b`));
+    }
+    expect(maskLine("ntp authentication-key 1 md5 type").text).not.toMatch(/\btype\b/);
+    expect(maskLine("ntp authentication-key 1 md5 value").text).not.toMatch(/\bvalue\b/);
+  });
+
+  it("hides an IKE key that is itself an algorithm word", () => {
+    const bare = maskLine("set security ike policy P pre-shared-key ascii-text sha1").text;
+    expect(bare).toContain("ascii-text");
+    expect(bare).not.toContain("sha1");
+    const extra = maskLine("set security ike policy P pre-shared-key ascii-text sha1 zqIke").text;
+    expect(extra).toContain("sha1");
+    expect(extra).not.toContain("zqIke");
+  });
+
+  it("treats cak as a MACsec key only in a pre-shared-key command", () => {
+    expect(maskLine("snmp-server contact cak team").text).toBe("snmp-server contact cak team");
+    expect(maskLine("connectivity-association cak security-mode static").text).toContain("security-mode static");
+    const set = maskLine("set security macsec connectivity-association CA1 pre-shared-key cak zqCak").text;
+    expect(set).toContain("cak");
+    expect(set).not.toContain("zqCak");
+    expect(maskLine("set security macsec connectivity-association CA1 pre-shared-key ckn zqName").text).toContain("ckn zqName");
+  });
+
+  it("hides a Junos message-digest key, MACsec cak, or community name continued on the next line", () => {
+    const digest = parseConfig(
+      "protocols {\n ospf {\n area 0 {\n interface ge-0/0/0 {\n message-digest-key 1 md5\n zqMd;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(digest.ok).toBe(true);
+    if (digest.ok) expect(digest.document.root.lines.join("\n")).not.toContain("zqMd");
+    const cak = parseConfig(
+      "security {\n macsec {\n connectivity-association CA1 {\n pre-shared-key {\n cak\n zqCak;\n }\n }\n }\n}\n",
+      "junos",
+    );
+    expect(cak.ok).toBe(true);
+    if (cak.ok) {
+      const lines = cak.document.root.lines.join("\n");
+      expect(lines).toContain("cak");
+      expect(lines).not.toContain("zqCak");
+    }
+    const community = parseConfig("snmp {\n community\n zqComm {\n clients 10.0.0.0/8;\n }\n}\n", "junos");
+    expect(community.ok).toBe(true);
+    if (community.ok) {
+      const lines = community.document.root.lines.join("\n");
+      expect(lines).not.toContain("zqComm");
+      expect(lines).toContain("clients 10.0.0.0/8");
+    }
+    const command = parseConfig("snmp {\n community\n authorization read-only;\n}\n", "junos");
+    expect(command.ok).toBe(true);
+    if (command.ok) expect(command.document.root.lines.join("\n")).toContain("authorization read-only");
+  });
+
+  it("hides an all-digit Junos IKE pre-shared key", () => {
+    for (const key of ["12345678", "2026", "128", "5", "0", "7", "99999999"]) {
+      const set = maskLine(`set security ike policy P pre-shared-key ascii-text ${key}`).text;
+      expect(set, key).toContain("ascii-text");
+      expect(set, key).not.toContain(key);
+      const hex = maskLine(`pre-shared-key hexadecimal ${key}`).text;
+      expect(hex, key).toContain("hexadecimal");
+      expect(hex, key).not.toContain(key);
+    }
+    const brace = parseConfig(
+      "security { ike { policy P { pre-shared-key ascii-text 12345678; } } }\n",
+      "junos",
+    );
+    expect(brace.ok).toBe(true);
+    if (brace.ok) {
+      const lines = brace.document.root.lines.join("\n");
+      expect(lines).toContain("ascii-text");
+      expect(lines).not.toContain("12345678");
+    }
+    const hexBrace = parseConfig("security { ike { policy P { pre-shared-key hexadecimal 11112222; } } }\n", "junos");
+    expect(hexBrace.ok).toBe(true);
+    if (hexBrace.ok) expect(hexBrace.document.root.lines.join("\n")).not.toContain("11112222");
+    expect(maskLine("ntp authentication-key 1 md5 12345678").text).not.toContain("12345678");
+    expect(maskLine("ntp authentication-key 1 md5 7 KEY").text).toMatch(/\b7\b/);
+    expect(maskLine("key 1").text).toBe("key 1");
+  });
+
+  it("keeps NTP and key-chain ids that are only a number", () => {
+    const visible = [
+      "ntp trusted-key 1",
+      "ntp server 192.0.2.1 key 1",
+      "ntp peer 192.0.2.2 key 2",
+      "sntp server 192.0.2.3 key 3",
+      "ntp broadcast 192.0.2.4 key 4",
+      "ntp multicast 192.0.2.5 key 5",
+      "ntp passive 192.0.2.6 key 6",
+      "set system ntp trusted-key 1",
+      "set system ntp server 192.0.2.1 key 1",
+      "set security authentication-key-chains key-chain K key 1",
+    ];
+    for (const line of visible) expect(maskLine(line).text, line).toBe(line);
+    const trusted = parseConfig("system { ntp { trusted-key 1; server 192.0.2.1 key 1; } }\n", "junos");
+    expect(trusted.ok).toBe(true);
+    if (trusted.ok) {
+      const lines = trusted.document.root.lines.join("\n");
+      expect(lines).toContain("trusted-key 1");
+      expect(lines).toContain("server 192.0.2.1 key 1");
+    }
+    const block = parseConfig("protocols { bgp { group G { authentication-key 1 { algorithm md5; } } } }\n", "junos");
+    expect(block.ok).toBe(true);
+    if (block.ok) expect(block.document.root.lines.join("\n")).toContain("authentication-key 1");
+  });
+
+  it("keeps a continued IKE type word and hides the key on the next line", () => {
+    const typed = parseConfig(
+      "security {\n ike {\n policy P {\n pre-shared-key ascii-text\n zqIke;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(typed.ok).toBe(true);
+    if (typed.ok) {
+      const lines = typed.document.root.lines.join("\n");
+      expect(lines).toContain("pre-shared-key ascii-text");
+      expect(lines).not.toContain("zqIke");
+    }
+    const cak = parseConfig(
+      "security {\n macsec {\n connectivity-association CA1 {\n pre-shared-key cak\n zqCak;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(cak.ok).toBe(true);
+    if (cak.ok) {
+      const lines = cak.document.root.lines.join("\n");
+      expect(lines).toContain("pre-shared-key cak");
+      expect(lines).not.toContain("zqCak");
+    }
+    const named = parseConfig("snmp {\n community\n zqComm;\n}\n", "junos");
+    expect(named.ok).toBe(true);
+    if (named.ok) expect(named.document.root.lines.join("\n")).not.toContain("zqComm");
+  });
+
+  it("leaves a description that is not a secret command as written", () => {
+    expect(maskLine("description x md5 SECRET").text).toBe("description x md5 SECRET");
+    const quoted = maskLine('description "a ; password SEC Q"').text;
+    expect(quoted).toContain('description "a ; password');
+    expect(quoted).toContain("Q");
+    expect(quoted).not.toContain("SEC");
+  });
 });

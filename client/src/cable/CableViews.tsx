@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
-import { inlineThemeColors, markmapPalette } from "../lib/configMapTheme";
+import { giveMarkmapViewport, inlineThemeColors, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -98,6 +98,7 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
       if (dead || !svgRef.current) return;
       const { root } = new Transformer([]).transform(markdown);
       const palette = markmapPalette();
+      giveMarkmapViewport(svgRef.current);
       mapRef.current?.destroy();
       mapRef.current = Markmap.create(svgRef.current, {
         autoFit: true,
