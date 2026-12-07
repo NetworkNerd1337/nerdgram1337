@@ -68,6 +68,8 @@ describe("cli package version", () => {
     );
     expect(currentTreeTagError(stale, root.version)).toMatch(/v2\.7\.6/);
     expect(currentTreeTagError("No tag line here.", root.version)).toMatch(/this tree/);
+    expect(currentTreeTagError(null, root.version)).toMatch(/missing/);
+    expect(currentTreeTagError(null, root.version, { imageBuild: true })).toBeNull();
   });
 
   it("version:check passes for this tree", () => {

@@ -13,12 +13,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 /**
  * The line that names the GHCR tag for this tree has to be the package version.
  * A previous release mentioned later in the same file is not this check.
+ * The image build leaves docs/ out, so a missing file is allowed only there.
  *
- * @param {string} releasesMd
+ * @param {string | null} releasesMd
  * @param {string} expected
+ * @param {{ imageBuild?: boolean }} [options]
  * @returns {string | null}
  */
-export function currentTreeTagError(releasesMd, expected) {
+export function currentTreeTagError(releasesMd, expected, options = {}) {
+  if (releasesMd == null) {
+    if (options.imageBuild) return null;
+    return "docs/releases.md is missing. The GHCR tag for this tree has to match package.json.";
+  }
   const tags = [...releasesMd.matchAll(/GHCR also keeps the tag for this tree, `v([^`]+)`/g)].map((match) => match[1]);
   if (tags.length === 0) {
     return "docs/releases.md must say which GHCR tag this tree keeps, as `GHCR also keeps the tag for this tree, `vX.Y.Z``.";
@@ -160,8 +166,10 @@ for (const file of ["package-lock.json", "client/package-lock.json", "server/pac
 }
 
 const releasesPath = join(root, "docs/releases.md");
-const releasesMd = readFileSync(releasesPath, "utf8");
-const treeTag = currentTreeTagError(releasesMd, expected);
+const releasesMd = existsSync(releasesPath) ? readFileSync(releasesPath, "utf8") : null;
+const treeTag = currentTreeTagError(releasesMd, expected, {
+  imageBuild: typeof process.env.NERDGRAM_VERSION === "string" && process.env.NERDGRAM_VERSION.length > 0,
+});
 if (treeTag) {
   console.error(treeTag);
   process.exit(1);
