@@ -3,6 +3,7 @@ import { currentFullscreen, requestElementFullscreen } from "../lib/presentation
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { HistoryDialog } from "../components/HistoryDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
@@ -59,6 +60,8 @@ export function CableEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyToken, setHistoryToken] = useState<string | null>(null);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
   const [conflict, setConflict] = useState("");
   const [nameClash, setNameClash] = useState("");
@@ -571,6 +574,7 @@ export function CableEditor({
           ) : (
             <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>Save</button>
           )}
+          <button type="button" className="btn" disabled={!path} onClick={() => { setHistoryToken(lockTokenRef.current); setHistoryOpen(true); }}>History</button>
           <button type="button" className="btn" disabled={!path || readOnly} onClick={() => setConfirmTrash(true)}>Move to trash</button>
           <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then((result) => { setNotice(result.favorited ? "Bookmark added." : "Bookmark removed."); onSaved(); }, (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
         </div>
@@ -622,6 +626,25 @@ export function CableEditor({
       )}
       {takeoverOpen ? (
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
+      ) : null}
+      {historyOpen && path ? (
+        <HistoryDialog
+          path={path}
+          lockToken={historyToken}
+          canRestore={!readOnly}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={(file) => {
+            const parsed = normalizeDocument(JSON.parse(file.content));
+            if (parsed) {
+              setDoc(parsed);
+              setSavedJson(JSON.stringify(parsed));
+              setHash(file.hash);
+              setSaveState("saved");
+            }
+            setHistoryOpen(false);
+            onSaved();
+          }}
+        />
       ) : null}
       {confirmTrash ? (
         <ConfirmDialog title="Move to trash" message="This cable map leaves the library. Diagrams are not changed. You can restore it from Trash." confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />

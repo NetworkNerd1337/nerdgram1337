@@ -1,0 +1,72 @@
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { emptyCableMap } from "../src/cableMap/model.js";
+import { makeTempDataDir } from "./helpers.js";
+
+const HOST = "127.0.0.1:8787";
+const json = { Host: HOST, "Content-Type": "application/json" };
+
+function app() {
+  return createApp({
+    mode: "production",
+    port: 8787,
+    bindHosts: ["127.0.0.1", "::1"],
+    allowedHosts: [],
+    allowedOrigins: [],
+  });
+}
+
+describe("cable map history", () => {
+  let cleanup = async () => {};
+  const api = app();
+
+  beforeEach(async () => {
+    cleanup = (await makeTempDataDir()).cleanup;
+  });
+
+  afterEach(async () => {
+    await cleanup();
+  });
+
+  it("keeps the previous save, diffs schedule rows, and restores through the lock", async () => {
+    const path = "Sites/Lab.cablemap.json";
+    const first = emptyCableMap("Lab");
+    first.runs = [];
+    const created = await request(api).put("/api/cablemaps/file").set(json).send({ path, document: first });
+    expect(created.status).toBe(200);
+    const locked = await request(api).post("/api/lock").set(json).send({ path, sessionId: "tab-history" });
+    expect(locked.status).toBe(200);
+    const second = emptyCableMap("Lab north");
+    const saved = await request(api).put("/api/cablemaps/file").set(json).send({
+      path,
+      document: second,
+      expectedHash: created.body.hash,
+      lockToken: locked.body.token,
+    });
+    expect(saved.status).toBe(200);
+
+    const history = await request(api).get("/api/history").query({ path }).set("Host", HOST);
+    expect(history.status).toBe(200);
+    expect(history.body.revisions).toHaveLength(1);
+    expect(history.body.revisions[0]).toHaveProperty("instanceName");
+    const id = history.body.revisions[0].id as string;
+
+    const preview = await request(api).get("/api/history/revision").query({ path, id }).set("Host", HOST);
+    expect(preview.status).toBe(200);
+    expect(preview.body.content).toContain("Lab");
+    expect(preview.body.content).not.toContain("Lab north");
+
+    const diff = await request(api).get("/api/history/diff").query({ path, from: id, to: "current" }).set("Host", HOST);
+    expect(diff.status).toBe(200);
+    expect(diff.body.note).toBe("Schedule rows");
+    expect(diff.body.visualSource).toBeNull();
+
+    const restored = await request(api).post("/api/history/restore").set(json).send({ path, id, lockToken: locked.body.token });
+    expect(restored.status).toBe(200);
+    const opened = await request(api).get("/api/cablemaps/file").query({ path }).set("Host", HOST);
+    expect(opened.body.document.name).toBe("Lab");
+    const again = await request(api).get("/api/history").query({ path }).set("Host", HOST);
+    expect(again.body.revisions.length).toBeGreaterThanOrEqual(2);
+  });
+});

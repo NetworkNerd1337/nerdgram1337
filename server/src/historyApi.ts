@@ -1,3 +1,6 @@
+import { isCableMapPath } from "./cableMap/model.js";
+import { readCableMap } from "./cableMap/store.js";
+import { diffCableText } from "./cableMap/diff.js";
 import { diffDiagrams, type DiagramDiff } from "./diagramDiff.js";
 import * as store from "./fsStore.js";
 import {
@@ -61,12 +64,19 @@ function requirePath(filePath: string): string {
   return filePath;
 }
 
+async function historyFile(filePath: string): Promise<{ path: string; content: string; mtimeMs: number; size: number; hash: string }> {
+  if (!isCableMapPath(filePath)) return store.readFile(filePath);
+  const loaded = await readCableMap(filePath);
+  const content = `${JSON.stringify(loaded.document)}\n`;
+  return { path: loaded.path, content, mtimeMs: Date.now(), size: Buffer.byteLength(content), hash: loaded.hash };
+}
+
 export async function createBaseline(
   filePath: string,
   body: { id?: unknown; name?: unknown; note?: unknown },
   noteProvided: boolean,
 ): Promise<PublicRevision> {
-  const file = await store.readFile(requirePath(filePath));
+  const file = await historyFile(requirePath(filePath));
   if (body.id != null && body.id !== "") {
     if (typeof body.id !== "string") throw httpFail(400, "id must be a string", "invalid");
     return nameRevision(file.path, body.id, body.name, body.note, noteProvided);
@@ -85,7 +95,7 @@ export async function patchBaseline(
   body: { id?: unknown; name?: unknown; note?: unknown },
   fields: { name: boolean; note: boolean },
 ): Promise<PublicRevision> {
-  const file = await store.readFile(requirePath(filePath));
+  const file = await historyFile(requirePath(filePath));
   if (typeof body.id !== "string" || !body.id.trim()) throw httpFail(400, "id is required", "invalid");
   return updateBaseline(file.path, body.id, { name: body.name, note: body.note }, fields);
 }
@@ -94,7 +104,7 @@ export async function deleteBaseline(
   filePath: string,
   id: unknown,
 ): Promise<{ path: string; id: string; pruned: boolean; revision: PublicRevision | null }> {
-  const file = await store.readFile(requirePath(filePath));
+  const file = await historyFile(requirePath(filePath));
   if (typeof id !== "string" || !id.trim()) throw httpFail(400, "id is required", "invalid");
   const cleared = await clearBaseline(file.path, id);
   return { path: file.path, id, pruned: cleared.pruned, revision: cleared.revision };
@@ -103,6 +113,14 @@ export async function deleteBaseline(
 export async function diffHistory(filePath: string, fromRef: unknown, toRef: unknown): Promise<HistoryComparison> {
   if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim() || typeof toRef !== "string" || !toRef.trim()) {
     throw httpFail(400, "path, from, and to are required", "invalid");
+  }
+  if (isCableMapPath(String(filePath))) {
+    const loaded = await readCableMap(String(filePath));
+    const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
+    const from = await resolveEndpoint(file, fromRef.trim());
+    const to = await resolveEndpoint(file, toRef.trim());
+    const diff = diffCableText(from.content, to.content);
+    return { path: file.path, from: from.endpoint, to: to.endpoint, ...diff };
   }
   const file = await store.readFile(filePath);
   const from = await resolveEndpoint(file, fromRef.trim());
