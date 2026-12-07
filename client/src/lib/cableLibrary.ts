@@ -28,9 +28,20 @@ export function cableMapsMatching(maps: readonly CableMapIndex[], query: string)
   return maps.filter((map) => [map.name, map.path, ...map.labels].join(" ").toLowerCase().includes(needle));
 }
 
+/** A typed `.mmd` is refused. The message is what the rename dialog shows. */
+export function cableRenameMessage(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return "Name is required";
+  const stem = trimmed.replace(/\.cablemap\.json$/i, "");
+  if (/\.mmd$/i.test(stem)) return "Cable maps are not .mmd files.";
+  if (!stem || stem === "." || stem === "..") return "Name is required";
+  return null;
+}
+
 export function cableRenameTarget(name: string): string {
+  if (cableRenameMessage(name)) return "";
   const stem = name.trim().replace(/\.cablemap\.json$/i, "");
-  return stem ? `${stem}.cablemap.json` : "";
+  return `${stem}.cablemap.json`;
 }
 
 export function isCableMapFile(path: string): boolean {

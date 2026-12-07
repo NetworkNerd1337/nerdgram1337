@@ -362,6 +362,17 @@ a.docs-link .docs-link-icon {
   white-space: nowrap;
 }
 
+.tree-item.has-count {
+  flex-wrap: wrap;
+}
+
+.tree-count {
+  flex: 1 0 100%;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 .nav-link:hover,
 .tree-item:hover {
   background: var(--bg-muted);

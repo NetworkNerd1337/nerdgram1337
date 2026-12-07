@@ -29,7 +29,7 @@ import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
-import { CABLE_TEMPLATES_HREF, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import { CABLE_TEMPLATES_HREF, cableFolder, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import {
   classifyDrag,
@@ -422,6 +422,14 @@ export function DashboardPage() {
   const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
   const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query)) : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder));
+  const cableCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const map of cableMaps) {
+      const parent = cableFolder(map.path);
+      counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    }
+    return counts;
+  }, [cableMaps]);
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -472,6 +480,10 @@ export function DashboardPage() {
         navigate(`/edit/${path}`);
         return;
       } else if (modal.type === "rename") {
+        if (!modal.isFolder && isCableMapFile(modal.path)) {
+          const rejected = cableRenameMessage(nameValue);
+          if (rejected) throw new Error(rejected);
+        }
         const nextName = modal.isFolder
           ? nameValue.trim()
           : isCableMapFile(modal.path)
@@ -1041,6 +1053,7 @@ export function DashboardPage() {
           setStatus(null);
           setActionError("Trash is not a drop target.");
         }}
+        cableCounts={cableCounts}
       />
       }
     >
@@ -1329,6 +1342,7 @@ export function DashboardPage() {
                         onMove={() => setMoveTarget({ path: item.path, isFolder: true })}
                         onDuplicate={() => void duplicateItem(item.path)}
                         onDelete={() => void handleDelete(item.path)}
+                        cableMaps={cableCounts.get(item.path) ?? 0}
                       />
                     );
                   })}
@@ -1915,6 +1929,7 @@ function FolderCard({
   onMove,
   onDuplicate,
   onDelete,
+  cableMaps = 0,
 }: {
   node: TreeNode;
   dragging: boolean;
@@ -1928,6 +1943,7 @@ function FolderCard({
   onMove: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  cableMaps?: number;
 }) {
   const suppressClick = useRef(false);
   return (
@@ -1965,7 +1981,7 @@ function FolderCard({
           <span className="folder-glyph" aria-hidden="true" />
           {node.name}
         </h3>
-        <p>{folderCountLabel(node)}</p>
+        <p>{folderCountLabel(node, cableMaps)}</p>
       </button>
       <div className="card-body">
         <ItemActions

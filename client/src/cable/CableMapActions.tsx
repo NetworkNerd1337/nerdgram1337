@@ -5,7 +5,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MoveDialog } from "../components/MoveDialog";
 import { Modal } from "../components/Modal";
 import { cableMapPresentHref } from "../lib/cablePaths";
-import { cableRenameTarget } from "../lib/cableLibrary";
+import { cableRenameMessage, cableRenameTarget } from "../lib/cableLibrary";
 import { displayName, parentPath, joinPath } from "../lib/paths";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { TreeNode } from "../types";
@@ -28,6 +28,11 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
           onClose={() => setRenamePath(null)}
           onConfirm={() => {
             const from = renamePath;
+            const rejected = cableRenameMessage(renameValue);
+            if (rejected) {
+              setError(rejected);
+              return;
+            }
             const nextName = cableRenameTarget(renameValue);
             if (!nextName) {
               setError("Name is required");

@@ -446,4 +446,28 @@ describe("cable map files stay apart from diagrams", () => {
     expect(await fs.stat(payload)).toBeTruthy();
     await request(api).post("/api/lock/release").set(json).send({ path: "Sites/Lab.cablemap.json", token: locked.body.token });
   });
+
+  it("duplicates a cable map as Name (copy).cablemap.json and refuses a typed .mmd name", async () => {
+    const created = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Echo.cablemap.json",
+      document: emptyCableMap("Echo"),
+    });
+    expect(created.status).toBe(200);
+    const copied = await request(api).post("/api/duplicate").set(json).send({ path: "Echo.cablemap.json" });
+    expect(copied.status).toBe(201);
+    expect(copied.body.path).toBe("Echo (copy).cablemap.json");
+    const again = await request(api).post("/api/duplicate").set(json).send({ path: "Echo.cablemap.json" });
+    expect(again.status).toBe(201);
+    expect(again.body.path).toBe("Echo (copy 2).cablemap.json");
+    const opened = await request(api).get("/api/cablemaps/file").query({ path: copied.body.path }).set("Host", HOST);
+    expect(opened.body.document.name).toBe("Echo");
+    const rejected = await request(api).patch("/api/rename").set(json).send({
+      from: "Echo.cablemap.json",
+      to: "Echo.mmd.cablemap.json",
+    });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error).toMatch(/not \.mmd/);
+    const still = await request(api).get("/api/cablemaps/file").query({ path: "Echo.cablemap.json" }).set("Host", HOST);
+    expect(still.status).toBe(200);
+  });
 });

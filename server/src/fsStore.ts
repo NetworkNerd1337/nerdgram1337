@@ -93,7 +93,10 @@ function isDiagramFile(name: string): boolean {
 /** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. */
 export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
   if (isCableMapPath(fromPath)) {
-    return isCableMapPath(toPath) ? null : "Cable maps use the .cablemap.json extension.";
+    if (!isCableMapPath(toPath)) return "Cable maps use the .cablemap.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.cablemap\.json$/i.test(base)) return "Cable maps are not .mmd files.";
+    return null;
   }
   return isDiagramFile(toPath) ? null : "Diagram files must use .mmd extension";
 }
@@ -734,8 +737,15 @@ export async function duplicateItem(
     }
   }
 
-  if (!stat.isFile() || !isDiagramFile(fromRel)) {
+  const cableMap = isCableMapPath(fromRel);
+  if (!stat.isFile() || (!isDiagramFile(fromRel) && !cableMap)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
+  }
+  if (cableMap) {
+    await fs.copyFile(abs, destAbs);
+    const copied = toRelativePath(destAbs);
+    noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${copied}` });
+    return { path: copied, type: "file", dataFiles: [] };
   }
   const content = await fs.readFile(abs, "utf8");
   if (options.copyData === true) {

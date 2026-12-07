@@ -39,7 +39,7 @@ export function CableEditor({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { resolved } = useAppearance();
   const [doc, setDoc] = useState<CableMapDocument | null>(filePath ? null : draft ?? emptyCableMap("Cable map"));
   const [savedJson, setSavedJson] = useState(() => (filePath ? "" : JSON.stringify(draft ?? emptyCableMap("Cable map"))));
@@ -84,6 +84,13 @@ export function CableEditor({
   const [cellDirty, setCellDirty] = useState(false);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
+
+  useEffect(() => {
+    if (presenting || searchParams.get("present") !== "1") return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("present");
+    setSearchParams(next, { replace: true });
+  }, [presenting, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!presenting) return;

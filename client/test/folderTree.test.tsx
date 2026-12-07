@@ -71,7 +71,7 @@ describe("sidebar folder tree", () => {
     return element;
   }
 
-  async function renderNodes(nodes: TreeNode[], extras: { onNewFolder?: () => void } = {}) {
+  async function renderNodes(nodes: TreeNode[], extras: { onNewFolder?: () => void; cableCounts?: ReadonlyMap<string, number> } = {}) {
     await act(async () => {
       root?.render(
         createElement(
@@ -84,6 +84,7 @@ describe("sidebar folder tree", () => {
               selected.push(path);
             },
             onNewFolder: extras.onNewFolder,
+            cableCounts: extras.cableCounts,
           }),
         ),
       );
@@ -250,5 +251,20 @@ describe("sidebar folder tree", () => {
     expect(toggle("Field Sites").getAttribute("aria-expanded")).toBe("false");
     expect(document.querySelector('[data-testid="folder-link-Field Sites/MTJ"]')).toBeNull();
     expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).toContain("Field Sites");
+  });
+
+  it("counts cable maps on a folder that has them", async () => {
+    const diagram = (itemPath: string): TreeNode => ({
+      name: itemPath.split("/").pop() ?? itemPath,
+      path: itemPath,
+      type: "file",
+      mtimeMs: 0,
+    });
+    await renderNodes([folder("Sites", [diagram("Sites/A.mmd"), diagram("Sites/B.mmd")])], {
+      cableCounts: new Map([["Sites", 1]]),
+    });
+    expect(document.querySelector('[data-testid="folder-link-Sites"] .tree-count')?.textContent).toBe(
+      "2 diagrams · 1 cable map",
+    );
   });
 });

@@ -42,6 +42,8 @@ type SidebarProps = {
   onTrashDragOver?: (event: DragPayload) => void;
   onTrashDrop?: (event: DragPayload) => void;
   healthActive?: boolean;
+  /** Direct cable maps in each folder. The tree shows a count only when a folder has one. */
+  cableCounts?: ReadonlyMap<string, number>;
 };
 
 function browserStorage(): Storage | null {
@@ -76,6 +78,7 @@ export function Sidebar({
   onTrashDragOver,
   onTrashDrop,
   healthActive = false,
+  cableCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
@@ -226,6 +229,7 @@ export function Sidebar({
         dropHighlight={dropHighlight}
         onFolderDragOver={onFolderDragOver}
         onFolderDrop={onFolderDrop}
+        cableCounts={cableCounts}
       />
 
     </aside>
