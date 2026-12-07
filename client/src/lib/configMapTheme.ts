@@ -13,6 +13,20 @@ export function giveMarkmapViewport(svg: SVGSVGElement): void {
   svg.setAttribute("height", String(height));
 }
 
+/**
+ * Fit only when the svg has a real box. A zero-size host makes Markmap write
+ * translate(NaN,NaN) scale(NaN). Replacing NaN with 0 leaves scale(0).
+ */
+export function fitMarkmapWhenReady(map: { fit: (maxScale?: number) => Promise<void> }, svg: SVGSVGElement): Promise<void> {
+  if (!markmapHostIsReady(svg)) return Promise.resolve();
+  return map.fit();
+}
+
+export function markmapHostIsReady(svg: SVGSVGElement): boolean {
+  const box = svg.getBoundingClientRect();
+  return box.width > 1 && box.height > 1;
+}
+
 export function markmapPalette(): string[] {
   const style = getComputedStyle(document.documentElement);
   const pick = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;

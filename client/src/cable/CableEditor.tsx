@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { requestElementFullscreen } from "../lib/presentationFullscreen";
+import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -67,12 +67,33 @@ export function CableEditor({
   useEffect(() => {
     if (!presenting) return;
     const root = document.getElementById("presentation-root");
-    if (root) void requestElementFullscreen(root);
+    let engaged = false;
+    if (root) {
+      void requestElementFullscreen(root).then((ok) => {
+        engaged = ok;
+      });
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPresenting(false);
     };
+    const onFullscreen = () => {
+      const active = root && root.isConnected && currentFullscreen() === root;
+      if (active) {
+        engaged = true;
+        return;
+      }
+      if (engaged) setPresenting(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("webkitfullscreenchange", onFullscreen);
+    return () => {
+      engaged = false;
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("webkitfullscreenchange", onFullscreen);
+      if (currentFullscreen()) void document.exitFullscreen?.();
+    };
   }, [presenting]);
 
   const dirty = doc != null && JSON.stringify(doc) !== savedJson;
@@ -397,9 +418,8 @@ export function CableEditor({
         <button type="button" className="btn" onClick={() => window.print()}>Print</button>
         <button type="button" className="btn" onClick={() => downloadLabelCsv(doc)}>Labels</button>
       </div>
-      <div id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
       {presenting ? (
-        <div className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
+        <div key="cable-present" className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
           <div className="cable-present-bar">
             <strong>{doc.name}</strong>
             <span>{viewTitle(view)}</span>
@@ -407,7 +427,9 @@ export function CableEditor({
           </div>
           <div className="cable-stage" data-theme={resolved}>{stage}</div>
         </div>
-      ) : null}
+      ) : (
+        <div key="cable-stage" id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
+      )}
       {confirmTrash ? (
         <ConfirmDialog title="Move to trash" message="This cable map leaves the library. Diagrams are not changed. You can restore it from Trash." confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
       ) : null}

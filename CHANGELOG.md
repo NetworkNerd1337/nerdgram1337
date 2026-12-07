@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Fixed:** Opening a cable map no longer shows a notice just because this tab holds the lock. A conflict, a lost lock, and read-only mode still show a banner, and a lost lock uses the same wording as the diagram editor. A heartbeat that is not a lock refusal stays quiet and retries. The lock note is announced when it appears. The schedule warning list stays quiet when it is empty, and a screen reader can still hear a warning when one appears. A refused heartbeat stops polling (#521).
 - **Added:** Cable map templates are a Cable maps section in the template gallery. The start page links there. Choosing one opens an unsaved cable draft and does not create a `.mmd` file. Edits to that draft stay in this tab across a reload until you save. Branch office, campus backbone, data center row, and multi-floor riser sit with the two existing starters. The MDF trunks have a length and a jacket. A cable card shows its run count and site once. The saved confirmation is shown once (#523).
+- **Fixed:** The shared page header wraps on a narrow window. Settings and Syntax Reference put the title under the logo. The dashboard toolbar, including Grid, List, and auto-refresh, wraps so a 390px page does not scroll sideways. Cable map presentation draws one hierarchy, and Markmap fits that picture only when it has a size. Leaving Present exits fullscreen, and Present closes if the browser leaves fullscreen (#529).
 
 ## 2.7.9 "Chronometer" - 2026-12-07
 

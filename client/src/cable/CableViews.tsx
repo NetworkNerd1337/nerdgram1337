@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
-import { giveMarkmapViewport, inlineThemeColors, markmapPalette } from "../lib/configMapTheme";
+import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -92,25 +92,52 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
     const svg = svgRef.current;
     if (!svg) return;
     let dead = false;
-    void (async () => {
-      const { Transformer } = await import("markmap-lib/no-plugins");
-      const { Markmap } = await import("markmap-view");
-      if (dead || !svgRef.current) return;
-      const { root } = new Transformer([]).transform(markdown);
-      const palette = markmapPalette();
-      giveMarkmapViewport(svgRef.current);
-      mapRef.current?.destroy();
-      mapRef.current = Markmap.create(svgRef.current, {
-        autoFit: true,
-        initialExpandLevel: 4,
-        duration: 160,
-        embedGlobalCSS: false,
-        color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
-        style: () => inlineThemeColors(".cable-hierarchy .markmap-node text, .cable-hierarchy .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .cable-hierarchy .markmap-link { stroke: var(--line); }"),
-      }, root);
-    })();
+    let creating = false;
+    const ensure = () => {
+      if (dead || !markmapHostIsReady(svg)) return;
+      const existing = mapRef.current;
+      if (existing) {
+        void fitMarkmapWhenReady(existing, svg);
+        return;
+      }
+      if (creating) return;
+      creating = true;
+      void (async () => {
+        try {
+          const { Transformer } = await import("markmap-lib/no-plugins");
+          const { Markmap } = await import("markmap-view");
+          const host = svgRef.current;
+          if (dead || !host || !markmapHostIsReady(host) || mapRef.current) {
+            creating = false;
+            return;
+          }
+          const { root } = new Transformer([]).transform(markdown);
+          const palette = markmapPalette();
+          giveMarkmapViewport(host);
+          const map = Markmap.create(host, {
+            autoFit: false,
+            initialExpandLevel: 4,
+            duration: 0,
+            embedGlobalCSS: false,
+            color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
+            style: () => inlineThemeColors(".cable-hierarchy .markmap-node text, .cable-hierarchy .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .cable-hierarchy .markmap-link { stroke: var(--line); }"),
+          }, root);
+          const fit = map.fit.bind(map);
+          map.fit = (maxScale?: number) => fitMarkmapWhenReady({ fit: () => fit(maxScale) }, host);
+          mapRef.current = map;
+          creating = false;
+        } catch (err) {
+          creating = false;
+          console.error(err);
+        }
+      })();
+    };
+    ensure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => ensure());
+    observer?.observe(svg);
     return () => {
       dead = true;
+      observer?.disconnect();
       mapRef.current?.destroy();
       mapRef.current = null;
     };
