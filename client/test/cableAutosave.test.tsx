@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blankRun, emptyCableMap, runId } from "../../server/src/cableMap/model.ts";
-import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, CABLE_LOCK_LOST, cableSaveShouldRetry } from "../src/cable/autosave";
+import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "../src/cable/autosave";
 import { CableGrid } from "../src/cable/CableGrid";
 
 const writeCableMap = vi.hoisted(() => vi.fn());
@@ -136,7 +136,8 @@ describe("cable map autosave", () => {
       setValue(name, "Taken");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
     });
-    expect(host.textContent).toContain(CABLE_LOCK_LOST);
+    expect(host.textContent).toContain("held");
+    expect(host.textContent).not.toContain("You can look, and changes are not saved.");
     await act(async () => {
       setValue(name, "Taken again");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);

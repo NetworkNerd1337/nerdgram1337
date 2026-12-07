@@ -314,6 +314,7 @@ describe("editor read errors", () => {
 
     expect(heartbeatLock).toHaveBeenCalled();
     expect(acquireLock).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain("Another window took over this diagram. Autosave has stopped.");
+    expect(document.body.textContent).toContain("Another window took over this diagram.");
+    expect(document.body.textContent).not.toContain("Autosave has stopped.");
   });
 });

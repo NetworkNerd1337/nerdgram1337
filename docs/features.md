@@ -847,7 +847,7 @@ One unreadable diagram does not stop the server, the dashboard, search, sync, or
 
 ## Who's editing
 
-**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, when the lock was taken, and whether the lock looks stale. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
+**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, when the lock was taken, and whether the lock looks stale. A row for this computer uses that instance's name, the same as every other row, and the current tab is not marked. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
 
 ## Config explorer
 

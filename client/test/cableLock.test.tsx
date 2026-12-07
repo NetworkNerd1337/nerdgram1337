@@ -98,7 +98,7 @@ describe("cable map lock", () => {
     const host = await renderEditor();
     expect(acquireLock).toHaveBeenCalled();
     expect(host.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
-    expect(host.textContent).toContain("You can look, and changes are not saved.");
+    expect(host.textContent).not.toContain("You can look, and changes are not saved.");
     expect(host.textContent).not.toContain("You have this cable map open.");
   });
 
@@ -114,7 +114,7 @@ describe("cable map lock", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
-    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    const save = host.querySelector("button.status-pill");
     expect(save).toBeTruthy();
     expect((save as HTMLButtonElement).disabled).toBe(false);
     const calls = heartbeatLock.mock.calls.length;
@@ -137,11 +137,12 @@ describe("cable map lock", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    const note = host.querySelector(".cable-editor-head [role='status'][aria-live='polite']");
-    expect(note).toBeTruthy();
-    expect(note?.textContent).toContain("Another window took over this cable map. Autosave has stopped.");
-    expect(note?.textContent).toContain("You can look, and changes are not saved.");
-    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    const note = host.querySelector("[data-testid='editor-lock-banner']");
+    expect(note?.getAttribute("aria-live")).toBe("polite");
+    expect(note?.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
+    expect(note?.textContent).not.toContain("You can look, and changes are not saved.");
+    expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
+    const save = host.querySelector("button.status-pill");
     expect((save as HTMLButtonElement).disabled).toBe(true);
     const calls = heartbeatLock.mock.calls.length;
     await act(async () => {
