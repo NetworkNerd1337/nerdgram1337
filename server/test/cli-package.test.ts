@@ -3,7 +3,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../src/paths.js";
-import { CLI_PACKAGE_NAME, VERSIONED_PACKAGES, cliPackageError, driftedVersions } from "../../scripts/check-version.mjs";
+import {
+  CLI_PACKAGE_NAME,
+  VERSIONED_PACKAGES,
+  cliPackageError,
+  currentTreeTagError,
+  driftedVersions,
+} from "../../scripts/check-version.mjs";
 
 describe("cli package version", () => {
   it("includes cli/package.json in version:check", () => {
@@ -50,6 +56,18 @@ describe("cli package version", () => {
     expect(cliPackageError(cli, root.version)).toBeNull();
     expect(cli.name).toBe("nerdgram1337");
     expect(cli.bin.nerdgram).toBe("./bin/nerdgram.js");
+  });
+
+  it("rejects a stale current-tree GHCR tag in the releases doc", async () => {
+    const root = JSON.parse(await fs.readFile(path.join(REPO_ROOT, "package.json"), "utf8")) as { version: string };
+    const releases = await fs.readFile(path.join(REPO_ROOT, "docs/releases.md"), "utf8");
+    expect(currentTreeTagError(releases, root.version)).toBeNull();
+    const stale = releases.replace(
+      /GHCR also keeps the tag for this tree, `v[^`]+`/,
+      "GHCR also keeps the tag for this tree, `v2.7.6`",
+    );
+    expect(currentTreeTagError(stale, root.version)).toMatch(/v2\.7\.6/);
+    expect(currentTreeTagError("No tag line here.", root.version)).toMatch(/this tree/);
   });
 
   it("version:check passes for this tree", () => {

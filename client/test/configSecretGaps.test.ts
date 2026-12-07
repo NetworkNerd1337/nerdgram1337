@@ -446,4 +446,81 @@ interface Vlan10
     const junos = maskLine('set system login user description authentication plain-text-password "zqDescJunos"').text;
     expect(junos).not.toContain("zqDescJunos");
   });
+
+  it("hides an NX-OS SNMP host community after use-vrf and source-interface", () => {
+    const vrf = maskLine("snmp-server host 192.0.2.1 use-vrf management SECRET udp-port 162").text;
+    expect(vrf).toBe("snmp-server host 192.0.2.1 use-vrf management •••• udp-port 162");
+    const source = maskLine("snmp-server host 192.0.2.1 source-interface mgmt0 SECRET").text;
+    expect(source).toBe("snmp-server host 192.0.2.1 source-interface mgmt0 ••••");
+  });
+
+  it("hides a Junos firewall-user password-hash", () => {
+    const set = maskLine("set access profile P1 client bob firewall-user password-hash SECRET").text;
+    expect(set).toContain("password-hash");
+    expect(set).not.toContain("SECRET");
+    expect(set).toContain(MARK);
+  });
+
+  it("hides NTP keys for aes-cmac, cmac, and a key that is the word sha1 or value", () => {
+    const aes = maskLine("ntp authentication-key 1 aes-cmac SECRET").text;
+    expect(aes).toContain("aes-cmac");
+    expect(aes).not.toContain("SECRET");
+    const sha = maskLine("ntp authentication-key 1 hmac-sha1 sha1 7").text;
+    expect(sha).toBe("ntp authentication-key 1 hmac-sha1 •••• 7");
+    const cmac = maskLine("set system ntp authentication-key 1 type cmac value SECRET").text;
+    expect(cmac).toContain("type cmac value");
+    expect(cmac).not.toContain("SECRET");
+    const word = maskLine("set system ntp authentication-key 1 type md5 value value").text;
+    expect(word).toBe("set system ntp authentication-key 1 type md5 value ••••");
+  });
+
+  it("hides a Junos NTP value that continues on the next line", () => {
+    const same = maskLine("authentication-key 1 type md5 value /* c */ SECRET").text;
+    expect(same).toContain("/* c */");
+    expect(same).not.toContain("SECRET");
+    const next = parseConfig("system {\n ntp {\n authentication-key 1 type md5 value\n SECRET;\n }\n}\n", "junos");
+    expect(next.ok).toBe(true);
+    if (next.ok) {
+      const lines = next.document.root.lines.join("\n");
+      expect(lines).toContain("authentication-key 1 type md5 value");
+      expect(lines).toContain(MARK);
+      expect(lines).not.toContain("SECRET");
+    }
+    const commented = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n /* c */\n SECRET;\n }\n}\n",
+      "junos",
+    );
+    expect(commented.ok).toBe(true);
+    if (commented.ok) {
+      const lines = commented.document.root.lines.join("\n");
+      expect(lines).toContain("/* c */");
+      expect(lines).not.toContain("SECRET");
+    }
+    const before = parseConfig(
+      "system {\n ntp {\n authentication-key 1 type md5 value\n /* c */ SECRET;\n }\n}\n",
+      "junos",
+    );
+    expect(before.ok).toBe(true);
+    if (before.ok) expect(before.document.root.lines.join("\n")).not.toContain("SECRET");
+  });
+
+  it("hides a Junos encrypted password that contains an escaped quote", () => {
+    const set = maskLine('set system login user u authentication encrypted-password "SE\\"Cq"').text;
+    expect(set).toBe('set system login user u authentication encrypted-password "••••"');
+    const brace = parseConfig('system { login { user u { authentication { encrypted-password "SE\\"Cq"; } } } }\n', "junos");
+    expect(brace.ok).toBe(true);
+    if (brace.ok) {
+      const lines = brace.document.root.lines.join("\n");
+      expect(lines).toContain('encrypted-password "••••"');
+      expect(lines).not.toContain("Cq");
+    }
+  });
+
+  it("leaves a description that is not a secret command as written", () => {
+    expect(maskLine("description x md5 SECRET").text).toBe("description x md5 SECRET");
+    const quoted = maskLine('description "a ; password SEC Q"').text;
+    expect(quoted).toContain('description "a ; password');
+    expect(quoted).toContain("Q");
+    expect(quoted).not.toContain("SEC");
+  });
 });

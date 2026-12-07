@@ -11,8 +11,25 @@ export const VERSIONED_PACKAGES = ["package.json", "client/package.json", "serve
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * @param {{ file: string, version: string }[]} versions
+ * The line that names the GHCR tag for this tree has to be the package version.
+ * A previous release mentioned later in the same file is not this check.
+ *
+ * @param {string} releasesMd
+ * @param {string} expected
+ * @returns {string | null}
  */
+export function currentTreeTagError(releasesMd, expected) {
+  const tags = [...releasesMd.matchAll(/GHCR also keeps the tag for this tree, `v([^`]+)`/g)].map((match) => match[1]);
+  if (tags.length === 0) {
+    return "docs/releases.md must say which GHCR tag this tree keeps, as `GHCR also keeps the tag for this tree, `vX.Y.Z``.";
+  }
+  const stale = tags.filter((tag) => tag !== expected);
+  if (stale.length > 0) {
+    return `docs/releases.md current-tree GHCR tag must be v${expected}. Found v${stale.join(", v")}.`;
+  }
+  return null;
+}
+
 export function driftedVersions(versions) {
   const expected = versions[0]?.version;
   return versions.filter((item) => item.version !== expected);
@@ -140,6 +157,14 @@ for (const file of ["package-lock.json", "client/package-lock.json", "server/pac
     console.error("Run npm run version:sync from the project root.");
     process.exit(1);
   }
+}
+
+const releasesPath = join(root, "docs/releases.md");
+const releasesMd = readFileSync(releasesPath, "utf8");
+const treeTag = currentTreeTagError(releasesMd, expected);
+if (treeTag) {
+  console.error(treeTag);
+  process.exit(1);
 }
 
 const changelogPath = join(root, "CHANGELOG.md");

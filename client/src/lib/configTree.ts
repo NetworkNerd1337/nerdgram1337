@@ -172,12 +172,40 @@ function parseIos(text: string): ConfigNode[] {
 function parseJunosBraces(text: string): ConfigNode[] {
   const roots: ConfigNode[] = [];
   const stack: ConfigNode[] = [];
+  let carrySecret = false;
   for (const raw of expandJunosLines(text)) {
     const line = raw.trim();
-    if (!line || line.startsWith("#") || line.startsWith("/*")) continue;
+    if (!line || line.startsWith("#")) continue;
     if (line === "}" || line === "};") {
       stack.pop();
+      carrySecret = false;
       continue;
+    }
+    if (carrySecret) {
+      const without = line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/;\s*$/, "").trim();
+      if (!without) {
+        const comment = node(line, [line]);
+        const parent = stack[stack.length - 1];
+        if (parent) parent.children.push(comment);
+        else roots.push(comment);
+        continue;
+      }
+      const head = /^\S+/.exec(without)?.[0] ?? "";
+      if (!/^(?:type|authentication-key|algorithm)$/i.test(head)) {
+        carrySecret = false;
+        const shown = maskLeadingSecret(line.replace(/;\s*$/, "").trim());
+        const item = node(shown, [shown]);
+        item.masked = true;
+        const parent = stack[stack.length - 1];
+        if (parent) parent.children.push(item);
+        else roots.push(item);
+        continue;
+      }
+      carrySecret = false;
+    }
+    if (line.startsWith("/*")) {
+      const rest = line.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+      if (!rest) continue;
     }
     const braceAt = unquotedIndex(line, "{");
     const opens = braceAt >= 0;
@@ -191,9 +219,30 @@ function parseJunosBraces(text: string): ConfigNode[] {
     if (parent) parent.children.push(item);
     else roots.push(item);
     if (opens) stack.push(item);
+    carrySecret = statementEndsWithOpenValue(body);
   }
   for (const root of roots) collectLines(root);
   return roots;
+}
+
+/** `authentication-key ... value` with the secret on the next line. */
+function statementEndsWithOpenValue(body: string): boolean {
+  const stripped = body.replace(/\/\*[\s\S]*?\*\//g, " ").trim();
+  return /\bauthentication-key\b/i.test(stripped) && /\bvalue$/i.test(stripped);
+}
+
+/** Hide the first token of a continued Junos secret, including one after a block comment. */
+function maskLeadingSecret(line: string): string {
+  const start = skipGap(line, 0);
+  if (start >= line.length) return line;
+  const quoted = readQuoted(line, start);
+  if (quoted && (line[start] === '"' || line[start] === "'")) {
+    const quote = line[start] === "'" ? "'" : '"';
+    return `${line.slice(0, start)}${quote}${MASK}${quote}${line.slice(quoted.end)}`;
+  }
+  const bare = /^\S+/.exec(line.slice(start));
+  if (!bare) return line;
+  return `${line.slice(0, start)}${MASK}${line.slice(start + bare[0].length)}`;
 }
 
 /** A one-line `system { host-name x; }` becomes the same open, statement, and close lines as a multi-line block. */
@@ -400,7 +449,7 @@ function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean }
   return { text: line.replace(community[1], MASK), masked: true };
 }
 
-const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password|secret|key)\b/gi;
+const SECRET_WORD = /\b(encryption-key|key-string|authentication-key|pre-shared-key|shared-key|encrypted-password|plain-text-password-value|plain-text-password|message-digest-key|password-hash|password|secret|key)\b/gi;
 const SECRET_ALGO = /^(?:ascii-text|hexadecimal|md5|sha|sha1|sha-1|sha256|sha-256|sha512|sha-512|aes-128|aes-192|aes-256|des|keyed-sha1)$/i;
 const ENCRYPTION_TYPE = /^(?:0|4|5|6|7|8|8a|9)$/i;
 const PUBLIC_KEY = /^(?:ssh-rsa|ssh-dss|ssh-ed25519|ecdsa-sha2-\S+|ssh-ecdsa)$/i;
@@ -426,9 +475,6 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   const wpa = maskWpaPsk(text);
   if (wpa.masked) mark();
   text = wpa.text;
-  text = maskIntroducedSecrets(text, mark);
-  text = maskAuthenticationText(text, mark);
-  text = maskStandbySecret(text, mark);
   text = text.replace(/\b((?:snmp-server|snmp)\s+community\s+)(\S+)/gi, (_all, prefix: string) => {
     mark();
     return `${prefix}${MASK}`;
@@ -436,6 +482,9 @@ export function maskLine(line: string): { text: string; masked: boolean } {
   const host = maskSnmpHost(text);
   if (host.masked) mark();
   text = host.text;
+  text = maskIntroducedSecrets(text, mark);
+  text = maskAuthenticationText(text, mark);
+  text = maskStandbySecret(text, mark);
   const daemon = maskDaemonArgs(text);
   if (daemon.masked) masked = true;
   text = daemon.text;
@@ -471,13 +520,12 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
   let skippedId = false;
   let skippedAlgo = false;
   for (let guard = 0; guard < 6; guard += 1) {
-    const gap = /^\s+/.exec(line.slice(index));
-    if (!gap) return { text: line, masked: false };
-    const at = index + gap[0].length;
-    const quoted = /^"([^"]*)"|^'([^']*)'/.exec(line.slice(at));
-    if (quoted) {
+    const at = skipGap(line, index);
+    if (at >= line.length || at === index) return { text: line, masked: false };
+    const quoted = readQuoted(line, at);
+    if (quoted && (line[at] === '"' || line[at] === "'")) {
       const quote = line[at] === "'" ? "'" : '"';
-      return { text: `${line.slice(0, at)}${quote}${MASK}${quote}${line.slice(at + quoted[0].length)}`, masked: true };
+      return { text: `${line.slice(0, at)}${quote}${MASK}${quote}${line.slice(quoted.end)}`, masked: true };
     }
     const bare = /^\S+/.exec(line.slice(at));
     if (!bare) return { text: line, masked: false };
@@ -525,6 +573,42 @@ const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
 
 const AUTH_ALGO = /^(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha384|sha-384|sha2|sha)$/i;
 const KEY_LENGTH = /^(?:128|192|256)(?:bit)?$/i;
+
+/** Whitespace and a same-line block comment are not tokens. */
+function skipGap(line: string, index: number): number {
+  let at = index;
+  while (at < line.length) {
+    const space = /^\s+/.exec(line.slice(at));
+    if (space) {
+      at += space[0].length;
+      continue;
+    }
+    if (line.startsWith("/*", at)) {
+      const end = line.indexOf("*/", at + 2);
+      if (end < 0) return line.length;
+      at = end + 2;
+      continue;
+    }
+    break;
+  }
+  return at;
+}
+
+/** A quoted value, including a Junos `\"` inside the quotes. The end is past the closing quote. */
+function readQuoted(line: string, at: number): { end: number } | null {
+  const quote = line[at];
+  if (quote !== '"' && quote !== "'") return null;
+  let index = at + 1;
+  while (index < line.length) {
+    if (line[index] === "\\" && index + 1 < line.length) {
+      index += 2;
+      continue;
+    }
+    if (line[index] === quote) return { end: index + 1 };
+    index += 1;
+  }
+  return { end: line.length };
+}
 
 /** A keyword sitting where the secret belongs, with the real secret in the next token. */
 function junkSecretFollows(line: string, at: number): boolean {
@@ -709,12 +793,11 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
     let secretIsNext = false;
     let secret: { from: number; to: number; quoted: boolean } | null = null;
     for (let guard = 0; guard < 8; guard += 1) {
-      const gap = /^\s+/.exec(line.slice(index));
-      if (!gap) break;
-      const at = index + gap[0].length;
-      const quoted = /^"([^"]*)"|^'([^']*)'/.exec(line.slice(at));
-      if (quoted) {
-        secret = { from: at, to: at + quoted[0].length, quoted: true };
+      const at = skipGap(line, index);
+      if (at >= line.length || at === index) break;
+      const quoted = readQuoted(line, at);
+      if (quoted && (line[at] === '"' || line[at] === "'")) {
+        secret = { from: at, to: quoted.end, quoted: true };
         break;
       }
       const bare = /^\S+/.exec(line.slice(at));
@@ -794,14 +877,10 @@ function maskIntroducedSecrets(line: string, mark: () => void): string {
           continue;
         }
       }
-      if (
-        /^authentication-key$/i.test(word) &&
-        !skippedValue &&
-        /^value$/i.test(value) &&
-        /^\s+\S/.test(line.slice(at + value.length)) &&
-        (!skippedAlgo || sawJunosType)
-      ) {
+      if (/^authentication-key$/i.test(word) && !skippedValue && /^value$/i.test(value) && (!skippedAlgo || sawJunosType)) {
+        const nextAt = skipGap(line, at + value.length);
         skippedValue = true;
+        if (nextAt >= line.length) break;
         secretIsNext = true;
         index = at + value.length;
         continue;
@@ -896,7 +975,7 @@ function maskDaemonArgs(line: string): { text: string; masked: boolean } {
   return { text, masked };
 }
 
-const NTP_ALGO = /^(?:md5|sha|sha1|sha2|sha256|sha384|sha512|sha-1|sha-256|sha-384|sha-512|hmac-sha1|hmac-sha2-256|hmac-sha2-384|hmac-sha2-512|cmac-aes-128|cmac-aes-256)$/i;
+const NTP_ALGO = /^(?:md5|sha|sha1|sha2|sha256|sha384|sha512|sha-1|sha-256|sha-384|sha-512|hmac-sha1|hmac-sha2-256|hmac-sha2-384|hmac-sha2-512|aes-cmac|cmac-aes-128|cmac-aes-256|cmac)$/i;
 const OSPF_ALGO = /^(?:aes-256-cbc|aes-192-cbc|aes-128-cbc|aes-cbc|aes-256|aes-192|aes-128|sha512|sha384|sha256|sha2|sha1|sha|md5|3des|des)$/i;
 const OSPFV3_ALGO = new RegExp(`\\b(?:${OSPF_ALGO.source.slice(1, -1)})\\b`, "gi");
 
@@ -963,7 +1042,7 @@ function maskSnmpHost(line: string): { text: string; masked: boolean } {
   }));
   for (let index = 0; index < tokens.length; index += 1) {
     const word = tokens[index]?.raw ?? "";
-    if (/^(?:vrf|udp-port)$/i.test(word)) {
+    if (/^(?:vrf|use-vrf|udp-port|source-interface)$/i.test(word)) {
       index += 1;
       continue;
     }
