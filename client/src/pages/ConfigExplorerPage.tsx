@@ -11,7 +11,7 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMarkdown,
@@ -313,6 +313,7 @@ function ConfigMap({
       // No plugins: the default set can name CDN scripts. This build never asks for them.
       const { root } = new Transformer([]).transform(markdown);
       const palette = markmapPalette();
+      giveMarkmapViewport(svgRef.current);
       const map = Markmap.create(svgRef.current, {
         autoFit: true,
         initialExpandLevel: expandLevel,

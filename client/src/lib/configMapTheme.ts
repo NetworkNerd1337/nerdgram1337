@@ -1,5 +1,18 @@
 /** Theme colours and the offline HTML export for the Config explorer map. */
 
+/**
+ * d3-zoom reads `svg.width.baseVal`. An outermost svg defaults that length to
+ * 100%, and reading it throws before the percentage can resolve. Pixel
+ * attributes give the zoom a number. CSS still sizes the element.
+ */
+export function giveMarkmapViewport(svg: SVGSVGElement): void {
+  const box = svg.getBoundingClientRect();
+  const width = box.width > 0 ? Math.round(box.width) : 640;
+  const height = box.height > 0 ? Math.round(box.height) : 448;
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+}
+
 export function markmapPalette(): string[] {
   const style = getComputedStyle(document.documentElement);
   const pick = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;

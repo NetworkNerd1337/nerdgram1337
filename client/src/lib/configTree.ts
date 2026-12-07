@@ -200,6 +200,14 @@ function parseJunosBraces(text: string): ConfigNode[] {
           stack.push(item);
           continue;
         }
+      } else if (singleCommunityName(line)) {
+        const shown = maskLeadingSecret(line.replace(/;\s*$/, "").trim());
+        const item = node(shown, [shown]);
+        item.masked = true;
+        const parent = stack[stack.length - 1];
+        if (parent) parent.children.push(item);
+        else roots.push(item);
+        continue;
       }
     }
     if (carrySecret && lineOpensBlock(line)) carrySecret = false;
@@ -233,7 +241,7 @@ function parseJunosBraces(text: string): ConfigNode[] {
     const peeled = peelLeadingComments(body);
     if (!peeled.rest) continue;
     const insideSnmp = stack.some((item) => item.label === "snmp" || item.label.startsWith("snmp "));
-    const keepOpenNtpValue = !closed && !opens && ntpValueContinues(peeled.rest);
+    const keepOpenNtpValue = !closed && !opens && (ntpValueContinues(peeled.rest) || secretStatementContinues(peeled.rest));
     const communityName = !closed && !opens && insideSnmp && /^\s*community\s*$/i.test(peeled.rest);
     const masked = insideSnmp ? maskSnmpBlockCommunity(peeled.rest) : maskLine(peeled.rest, keepOpenNtpValue);
     const text = peeled.prefix ? `${peeled.prefix} ${masked.text}` : masked.text;
@@ -267,6 +275,16 @@ function endBeforeTrailingComments(line: string): number {
 function statementClosed(line: string): boolean {
   const end = endBeforeTrailingComments(line);
   return end > 0 && line[end - 1] === ";";
+}
+
+/** `community` then a lone name, not a subcommand such as `authorization`. */
+function singleCommunityName(line: string): boolean {
+  const bare = stripBlockComments(line).replace(/;\s*$/, "").trim();
+  const peeled = peelLeadingComments(bare);
+  const token = /^\S+/.exec(peeled.rest);
+  if (!token) return false;
+  if (peeled.rest.slice(token[0].length).trim().length > 0) return false;
+  return !/^(?:authorization|clients|view|routing-instance|logical-system)$/i.test(token[0]);
 }
 
 /** The first token is `{`, after any leading block comments. */
@@ -331,6 +349,7 @@ function secretStatementContinues(body: string): boolean {
   const stripped = stripBlockComments(body).trim();
   if (!stripped || ntpValueContinues(body)) return false;
   if (/\bpre-shared-key\s+(?:ascii-text|hexadecimal|hex|ascii)$/i.test(stripped)) return true;
+  if (/\bpre-shared-key\s+cak(?:\s+(?:hex|hexadecimal|ascii-text|ascii))?$/i.test(stripped)) return true;
   if (/\bmessage-digest-key(?:\s+\d+)?(?:\s+(?:md5|sha1|sha-1|sha256|sha-256))?$/i.test(stripped)) return true;
   if (/^cak(?:\s+(?:hex|hexadecimal|ascii-text|ascii))?$/i.test(stripped)) return true;
   return /\b(?:encrypted-password|plain-text-password-value|plain-text-password|password-hash|password|secret|authentication-key|pre-shared-key|key-string|key)$/i.test(
@@ -646,7 +665,7 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
     const bare = /^\S+/.exec(line.slice(at));
     if (!bare) return { text: line, masked: false };
     const value = bare[0];
-    if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
+    if (!skippedId && !skippedAlgo && /^\d+$/.test(value) && hasRealTokenAfter(line, at + value.length)) {
       skippedId = true;
       index = at + value.length;
       continue;
@@ -656,7 +675,7 @@ function maskTokensAfter(line: string, start: number): { text: string; masked: b
       index = at + value.length;
       continue;
     }
-    if (ENCRYPTION_TYPE.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+    if (ENCRYPTION_TYPE.test(value) && hasRealTokenAfter(line, at + value.length)) {
       index = at + value.length;
       continue;
     }
@@ -689,6 +708,15 @@ const PRIV_KEYWORD = /^(?:read|write|notify|access|context)$/i;
 
 const AUTH_ALGO = /^(?:md5|sha512|sha-512|sha256|sha-256|sha1|sha-1|sha384|sha-384|sha2|sha)$/i;
 const KEY_LENGTH = /^(?:128|192|256)(?:bit)?$/i;
+
+/** A later token that is not a `#` or `!` comment. */
+function hasRealTokenAfter(line: string, at: number): boolean {
+  const nextAt = skipGap(line, at);
+  if (nextAt >= line.length) return false;
+  const token = /^\S+/.exec(line.slice(nextAt));
+  if (!token) return false;
+  return !token[0].startsWith("#") && !token[0].startsWith("!");
+}
 
 /** Whitespace and a same-line block comment are not tokens. */
 function skipGap(line: string, index: number): number {
@@ -969,6 +997,7 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
           index = at + value.length;
           continue;
         }
+        if (keepOpenNtpValue) break;
       }
       if (/^pre-shared-key$/i.test(word) && /^(?:local|remote)$/i.test(value)) {
         index = at + value.length;
@@ -1053,7 +1082,7 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
         index = at + value.length;
         continue;
       }
-      if (!skippedId && !skippedAlgo && /^\d+$/.test(value)) {
+      if (!skippedId && !skippedAlgo && /^\d+$/.test(value) && hasRealTokenAfter(line, at + value.length)) {
         skippedId = true;
         index = at + value.length;
         continue;
@@ -1070,7 +1099,7 @@ function maskIntroducedSecrets(line: string, mark: () => void, keepOpenNtpValue 
           continue;
         }
       }
-      if (ENCRYPTION_TYPE.test(value) && /^\s+\S/.test(line.slice(at + value.length))) {
+      if (ENCRYPTION_TYPE.test(value) && hasRealTokenAfter(line, at + value.length)) {
         index = at + value.length;
         continue;
       }

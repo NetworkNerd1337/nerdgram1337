@@ -736,6 +736,59 @@ interface Vlan10
     if (command.ok) expect(command.document.root.lines.join("\n")).toContain("authorization read-only");
   });
 
+  it("hides an all-digit Junos IKE pre-shared key", () => {
+    for (const key of ["12345678", "2026", "128", "5", "0", "7", "99999999"]) {
+      const set = maskLine(`set security ike policy P pre-shared-key ascii-text ${key}`).text;
+      expect(set, key).toContain("ascii-text");
+      expect(set, key).not.toContain(key);
+      const hex = maskLine(`pre-shared-key hexadecimal ${key}`).text;
+      expect(hex, key).toContain("hexadecimal");
+      expect(hex, key).not.toContain(key);
+    }
+    const brace = parseConfig(
+      "security { ike { policy P { pre-shared-key ascii-text 12345678; } } }\n",
+      "junos",
+    );
+    expect(brace.ok).toBe(true);
+    if (brace.ok) {
+      const lines = brace.document.root.lines.join("\n");
+      expect(lines).toContain("ascii-text");
+      expect(lines).not.toContain("12345678");
+    }
+    const hexBrace = parseConfig("security { ike { policy P { pre-shared-key hexadecimal 11112222; } } }\n", "junos");
+    expect(hexBrace.ok).toBe(true);
+    if (hexBrace.ok) expect(hexBrace.document.root.lines.join("\n")).not.toContain("11112222");
+    expect(maskLine("ntp authentication-key 1 md5 12345678").text).not.toContain("12345678");
+    expect(maskLine("ntp authentication-key 1 md5 7 KEY").text).toMatch(/\b7\b/);
+    expect(maskLine("key 1").text).toBe("key 1");
+  });
+
+  it("keeps a continued IKE type word and hides the key on the next line", () => {
+    const typed = parseConfig(
+      "security {\n ike {\n policy P {\n pre-shared-key ascii-text\n zqIke;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(typed.ok).toBe(true);
+    if (typed.ok) {
+      const lines = typed.document.root.lines.join("\n");
+      expect(lines).toContain("pre-shared-key ascii-text");
+      expect(lines).not.toContain("zqIke");
+    }
+    const cak = parseConfig(
+      "security {\n macsec {\n connectivity-association CA1 {\n pre-shared-key cak\n zqCak;\n }\n }\n }\n",
+      "junos",
+    );
+    expect(cak.ok).toBe(true);
+    if (cak.ok) {
+      const lines = cak.document.root.lines.join("\n");
+      expect(lines).toContain("pre-shared-key cak");
+      expect(lines).not.toContain("zqCak");
+    }
+    const named = parseConfig("snmp {\n community\n zqComm;\n}\n", "junos");
+    expect(named.ok).toBe(true);
+    if (named.ok) expect(named.document.root.lines.join("\n")).not.toContain("zqComm");
+  });
+
   it("leaves a description that is not a secret command as written", () => {
     expect(maskLine("description x md5 SECRET").text).toBe("description x md5 SECRET");
     const quoted = maskLine('description "a ; password SEC Q"').text;
