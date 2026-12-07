@@ -9,6 +9,7 @@ import {
   cliPackageError,
   currentTreeTagError,
   driftedVersions,
+  staleCodenameListError,
 } from "../../scripts/check-version.mjs";
 
 describe("cli package version", () => {
@@ -75,6 +76,14 @@ describe("cli package version", () => {
     expect(currentTreeTagError("No tag line here.", root.version)).toMatch(/this tree/);
     expect(currentTreeTagError(null, root.version)).toMatch(/missing/);
     expect(currentTreeTagError(null, root.version, { imageBuild: true })).toBeNull();
+  });
+
+  it("rejects a current code-name list that omits this version", () => {
+    const stale = "2.7.5, 2.7.6, and 2.7.7 are Chronometer. 2.7.0 and 2.7.1 are Octant.";
+    expect(staleCodenameListError(stale, "2.7.8", "Chronometer")).toMatch(/omits 2\.7\.8/);
+    expect(staleCodenameListError("2.7.5, 2.7.6, 2.7.7, and 2.7.8 are Chronometer.", "2.7.8", "Chronometer")).toBeNull();
+    expect(staleCodenameListError("2.7.0 and 2.7.1 are Octant.", "2.7.8", "Chronometer")).toBeNull();
+    expect(staleCodenameListError(null, "2.7.8", "Chronometer")).toBeNull();
   });
 
   it("version:check passes for this tree", () => {

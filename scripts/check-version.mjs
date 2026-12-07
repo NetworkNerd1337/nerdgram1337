@@ -46,6 +46,29 @@ export function currentTreeTagError(releasesMd, expected, options = {}) {
   return null;
 }
 
+/**
+ * A comma or "and" list that names this code name has to include the current
+ * version. An older code name in the same file is left alone.
+ *
+ * @param {string | null | undefined} markdown
+ * @param {string} version
+ * @param {string} codename
+ * @returns {string | null}
+ */
+export function staleCodenameListError(markdown, version, codename) {
+  if (typeof markdown !== "string" || markdown.length === 0) return null;
+  const lists =
+    /(\d+\.\d+(?:\.\d+)?(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+\.\d+(?:\.\d+)?(?:\s*,\s*(?:and\s+)?\d+\.\d+(?:\.\d+)?)*)\s+are\s+([A-Z][A-Za-z]*)/g;
+  const stale = [];
+  for (const match of markdown.matchAll(lists)) {
+    if (match[2] !== codename) continue;
+    const listed = match[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/).map((item) => item.trim()).filter(Boolean);
+    if (!listed.includes(version)) stale.push(match[0].replace(/\s+/g, " ").trim());
+  }
+  if (stale.length === 0) return null;
+  return `A ${codename} version list omits ${version}: ${stale.join("; ")}`;
+}
+
 export function driftedVersions(versions) {
   const expected = versions[0]?.version;
   return versions.filter((item) => item.version !== expected);
@@ -183,6 +206,13 @@ const treeTag = currentTreeTagError(releasesMd, expected, {
 if (treeTag) {
   console.error(treeTag);
   process.exit(1);
+}
+for (const file of markdownFiles(root)) {
+  const listError = staleCodenameListError(readFileSync(file, "utf8"), expected, codename);
+  if (listError) {
+    console.error(`${relative(root, file)}: ${listError}`);
+    process.exit(1);
+  }
 }
 
 const changelogPath = join(root, "CHANGELOG.md");
