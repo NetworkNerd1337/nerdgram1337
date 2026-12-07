@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act } from "react";
+import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +13,9 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width
 const tall = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 800" width="200" height="800"></svg>`;
 
 function Harness({ markup }: { markup: string }) {
-  const preview = usePreviewViewport(markup);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const preview = usePreviewViewport(markup, stageRef, canvasRef);
   return (
     <>
       <span data-testid="zoom">{preview.ready ? String(preview.pct) : ""}</span>
@@ -27,8 +29,8 @@ function Harness({ markup }: { markup: string }) {
       <button type="button" aria-label="Pan" onClick={() => preview.camera.pan(80, 50)}>
         Pan
       </button>
-      <div ref={preview.stageRef} data-testid="stage">
-        <div ref={preview.canvasRef} dangerouslySetInnerHTML={{ __html: markup }} />
+      <div ref={stageRef} data-testid="stage">
+        <div ref={canvasRef} dangerouslySetInnerHTML={{ __html: markup }} />
       </div>
     </>
   );

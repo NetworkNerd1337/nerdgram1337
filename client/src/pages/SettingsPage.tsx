@@ -218,7 +218,14 @@ export function SettingsPage() {
         setLocalPeer(version.isLocalPeer === true);
       })
       .catch(() => setLocalPeer(false));
-    void refresh();
+    void api.syncStatus().then(
+      (next) => {
+        setStatus(next);
+        setClientId((current) => current || next.clientId || "");
+        if (next.error) setError(next.error.message);
+      },
+      (err: unknown) => setError(messageOf(err)),
+    );
     const timer = window.setInterval(() => void refresh(), 2000);
     return () => window.clearInterval(timer);
   }, []);

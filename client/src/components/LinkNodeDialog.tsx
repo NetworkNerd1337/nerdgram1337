@@ -179,6 +179,10 @@ function LinkLibraryTree({
   const [active, setActive] = useState(0);
   const saved = useRef<Set<string> | null>(null);
   const searching = useRef(false);
+  const collapsedRef = useRef(collapsed);
+  useEffect(() => {
+    collapsedRef.current = collapsed;
+  }, [collapsed]);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocus = useRef<string | null>(null);
 
@@ -191,7 +195,7 @@ function LinkLibraryTree({
       return;
     }
     if (!searching.current) {
-      saved.current = new Set(collapsed);
+      saved.current = new Set(collapsedRef.current);
       searching.current = true;
     }
     const controller = new AbortController();

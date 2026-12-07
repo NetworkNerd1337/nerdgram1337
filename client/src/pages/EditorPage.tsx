@@ -329,16 +329,16 @@ export function EditorPage() {
   const [savedCode, setSavedCode] = useState("");
   const [lockToken, setLockToken] = useState<string | null>(null);
 
-  const preview = usePreviewViewport(svgHtml);
+  const previewStageRef = useRef<HTMLDivElement>(null);
+  const previewCanvasRef = useRef<HTMLDivElement>(null);
+  const preview = usePreviewViewport(svgHtml, previewStageRef, previewCanvasRef);
   const editorPanelsRef = useRef<HTMLDivElement>(null);
   const split = useEditorSplit(editorPanelsRef, infoOpen);
-  const previewStageRef = preview.stageRef;
 
   useEffect(() => {
     const svg = previewStageRef.current?.querySelector("svg");
     if (svg instanceof SVGSVGElement) applyLinkBadges(svg, code, filePath, diagramPaths ?? null);
   }, [svgHtml, code, filePath, diagramPaths, previewStageRef]);
-  const previewCanvasRef = preview.canvasRef;
   const previewGestures = preview.gestures;
   const renderedRef = useRef<{ source: string; svg: string } | null>(null);
   const renderGen = useRef(0);
@@ -721,7 +721,7 @@ export function EditorPage() {
     setRenderOverlay(null);
     setRenderError(RENDER_CANCELLED_MESSAGE);
     getEditorView()?.focus();
-  }, []);
+  }, [setRenderError, setRenderOverlay]);
 
   const nodeMatches = useMemo(
     () => matchNodes(flowchartNodes(code), nodeQuery ?? "", nodeMeta),
@@ -745,7 +745,7 @@ export function EditorPage() {
         1.5,
       );
     },
-    [preview.camera],
+    [preview.camera, previewStageRef],
   );
 
   useEffect(() => {
