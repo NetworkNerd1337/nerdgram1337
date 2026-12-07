@@ -17,7 +17,7 @@ export function giveMarkmapViewport(svg: SVGSVGElement): void {
  * Fit only when the svg has a real box. A zero-size host makes Markmap write
  * translate(NaN,NaN) scale(NaN). Replacing NaN with 0 leaves scale(0).
  */
-export function fitMarkmapWhenReady(map: { fit: (maxScale?: number) => Promise<unknown> }, svg: SVGSVGElement): Promise<unknown> {
+export function fitMarkmapWhenReady(map: { fit: (maxScale?: number) => Promise<void> }, svg: SVGSVGElement): Promise<void> {
   if (!markmapHostIsReady(svg)) return Promise.resolve();
   return map.fit();
 }
