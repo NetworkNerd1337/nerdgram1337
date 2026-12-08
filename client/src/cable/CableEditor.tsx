@@ -658,9 +658,21 @@ export function CableEditor({
   const pictureBlocked = view === "trace" && !traceQuery.trim();
   const pictureTitle = "Choose a cable or port to trace before exporting SVG or PNG.";
 
+  useEffect(() => {
+    if (!templateId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || renamingRef.current) return;
+      setError("");
+      setNotice((current) => (current === "Renamed the template." ? "" : current));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [templateId]);
+
   const startRename = () => {
     if (readOnly || !doc) return;
     setError("");
+    if (templateId) setNotice("");
     setRenameValue(path ? displayName(path) : doc.name);
     renamingRef.current = true;
     setRenamingFile(true);
@@ -672,11 +684,13 @@ export function CableEditor({
     setRenamingFile(false);
     const rejected = cableRenameMessage(renameValue);
     if (rejected) {
+      if (templateId) setNotice("");
       setError(rejected);
       return;
     }
     const stem = renameValue.trim().replace(/\.cablemap\.json$/i, "");
     if (/[\\/]/.test(stem)) {
+      if (templateId) setNotice("");
       setError("Type a file name, not a folder path.");
       return;
     }
@@ -694,6 +708,7 @@ export function CableEditor({
           state: { savedNotice: "Renamed the template." },
         });
       } catch (err) {
+        setNotice("");
         setError(err instanceof Error ? err.message : "Could not rename that template.");
       }
       return;
@@ -850,6 +865,7 @@ export function CableEditor({
               renamingRef.current = false;
               setRenamingFile(false);
               setError("");
+              if (templateId) setNotice("");
             }}
           />
           {saveLabel ? (
@@ -931,7 +947,13 @@ export function CableEditor({
       ) : null}
       {doc ? (
         <>
-          {path ? null : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
+          {templateId ? (
+            saveState === "saved" ? null : (
+              <p className="cable-hint">Editing a cable map template. Save writes this template.</p>
+            )
+          ) : path ? null : (
+            <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>
+          )}
           <CableTags doc={doc} readOnly={readOnly} onChange={setDoc} />
           {path && presenceText ? (
             <EditorLockBanner
