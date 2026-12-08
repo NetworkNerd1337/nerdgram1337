@@ -3,6 +3,7 @@ import path from "node:path";
 import { addFavorites } from "../favorites.js";
 import * as store from "../fsStore.js";
 import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
+import { readRevision, snapshotPrevious } from "../history.js";
 import { hashContent, httpFail } from "../storage.js";
 import { assertWriteAllowed } from "../locks.js";
 import { moveToTrash } from "../trash.js";
@@ -128,7 +129,17 @@ export async function writeCableMap(
   }
   if (exists) {
     const current = hashContent(existing);
-    if (current === hashContent(text)) return { path: toRelativePath(abs), hash: current, mtimeMs: (await fs.stat(abs)).mtimeMs };
+    const statBefore = await fs.stat(abs);
+    if (current === hashContent(text)) return { path: toRelativePath(abs), hash: current, mtimeMs: statBefore.mtimeMs };
+    const replacing = options.force || (options.expectedHash != null && options.expectedHash === current);
+    if (replacing) {
+      await snapshotPrevious(normalized, {
+        content: existing,
+        mtimeMs: statBefore.mtimeMs,
+        size: Buffer.byteLength(existing),
+        hash: current,
+      });
+    }
     if (!options.force && options.expectedHash && options.expectedHash !== current) {
       throw httpFail(409, "This cable map changed on disk.", "conflict", { currentHash: current });
     }
@@ -150,6 +161,22 @@ export async function writeCableMap(
   await fs.rename(temp, abs);
   const stat = await fs.stat(abs);
   return { path: toRelativePath(abs), hash: hashContent(text), mtimeMs: stat.mtimeMs };
+}
+
+export async function restoreCableRevision(relativePath: string, id: string, lockToken?: string | null) {
+  const revision = await readRevision(relativePath, id);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(revision.content);
+  } catch {
+    throw httpFail(400, "That revision is not a cable map.", "invalid");
+  }
+  const document = normalizeDocument(parsed);
+  if (!document) throw httpFail(400, "That revision is not a cable map.", "invalid");
+  const current = await readCableMap(relativePath);
+  const written = await writeCableMap(relativePath, document, { expectedHash: current.hash, lockToken });
+  const content = `${JSON.stringify(document)}\n`;
+  return { ...written, content, size: Buffer.byteLength(content) };
 }
 
 export async function trashCableMap(relativePath: string, lockToken?: string | null) {

@@ -11,6 +11,7 @@ import { localDocUrl, readBundledDoc, resolveBundledDoc, sampleDirectoryMarkdown
 import { ensureDataRoot, REPO_ROOT, resolveSafePath, toRelativePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
+import { isCableMapPath } from "./cableMap/model.js";
 import * as cableMaps from "./cableMap/store.js";
 import {
   createDevCors,
@@ -1388,11 +1389,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "lockToken must be a string", code: "invalid" });
         return;
       }
-      const result = await store.restoreRevision(
-        filePath,
-        id,
-        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
-      );
+      const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
+      const result = isCableMapPath(filePath)
+        ? await cableMaps.restoreCableRevision(filePath, id, token)
+        : await store.restoreRevision(filePath, id, token);
       res.json(result);
     } catch (err) {
       sendError(res, err);

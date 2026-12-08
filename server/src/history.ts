@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isCableMapPath } from "./cableMap/model.js";
 import { safeReadState } from "./dataHealth.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import {
@@ -73,6 +74,11 @@ async function pathForVersionKey(root: string, key: string): Promise<string | nu
 
 function versionDirFor(relativePath: string): string {
   return path.join(getVersionsRoot(), safeStorageKey(relativePath));
+}
+
+/** Diagram revisions stay `.mmd`. Cable map revisions stay JSON beside the same index. */
+export function revisionFileName(id: string, relativePath: string): string {
+  return isCableMapPath(relativePath) ? `${id}.cablemap.json` : `${id}.mmd`;
 }
 
 function indexPath(dir: string): string {
@@ -195,7 +201,7 @@ async function prune(dir: string, index: RevisionIndex): Promise<void> {
   while (unnamed.length > REVISION_RETENTION) {
     const dropped = unnamed.shift();
     if (!dropped) break;
-    await fs.rm(path.join(dir, `${dropped.id}.mmd`), { force: true });
+    await fs.rm(path.join(dir, revisionFileName(dropped.id, index.path)), { force: true });
   }
   index.revisions = [...named, ...unnamed];
 }
@@ -214,7 +220,7 @@ export async function snapshotPrevious(
   await fs.mkdir(dir, { recursive: true });
   const index = await loadIndex(dir, normalized);
   const id = createId();
-  await atomicWriteText(path.join(dir, `${id}.mmd`), previous.content);
+  await atomicWriteText(path.join(dir, revisionFileName(id, normalized)), previous.content);
   index.path = normalized;
   const instanceName = await savingInstanceName();
   index.revisions.push({
@@ -273,7 +279,7 @@ export async function readRevision(
     throw httpFail(404, "Revision not found", "not_found");
   }
   try {
-    const content = await fs.readFile(path.join(dir, `${id}.mmd`), "utf8");
+    const content = await fs.readFile(path.join(dir, revisionFileName(id, relativePath)), "utf8");
     return { ...meta, content };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
@@ -324,9 +330,10 @@ async function moveVersionDir(fromDir: string, nextPath: string): Promise<void> 
     const incoming = await loadIndex(fromDir, nextPath);
     const existing = await loadIndex(dest, nextPath);
     for (const revision of incoming.revisions) {
-      const source = path.join(fromDir, `${revision.id}.mmd`);
+      const fileName = revisionFileName(revision.id, nextPath);
+      const source = path.join(fromDir, fileName);
       if (await pathExists(source)) {
-        await fs.rename(source, path.join(dest, `${revision.id}.mmd`));
+        await fs.rename(source, path.join(dest, fileName));
       }
       if (!existing.revisions.some((item) => item.id === revision.id)) {
         existing.revisions.push(revision);
@@ -450,7 +457,7 @@ export async function captureBaseline(
   assertBaselineRoom(index);
   assertUniqueName(index, name);
   const id = createId();
-  await atomicWriteText(path.join(dir, `${id}.mmd`), current.content);
+  await atomicWriteText(path.join(dir, revisionFileName(id, normalized)), current.content);
   const instanceName = await savingInstanceName();
   const meta: RevisionMeta = {
     id,

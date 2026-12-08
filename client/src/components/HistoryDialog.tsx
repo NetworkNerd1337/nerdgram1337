@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import type { FileWriteResult, RevisionSummary } from "../types";
 import { useCloseOnEscape } from "./useCloseOnEscape";
+import { formatHistoryPreview } from "../lib/historyPreview";
 import { RevisionDiff } from "./RevisionDiff";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { formatDateTime } from "../lib/formatTime";
@@ -10,6 +11,8 @@ type HistoryDialogProps = {
   path: string;
   lockToken: string | null;
   canRestore: boolean;
+  /** Cable history uses cable map wording. Diagram history is the default. */
+  subject?: "diagram" | "cable map";
   onClose: () => void;
   onRestored: (file: FileWriteResult & { content: string }) => void;
 };
@@ -26,7 +29,7 @@ function instanceLabel(name: string | null | undefined): string {
   return trimmed || "Unknown instance";
 }
 
-export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored }: HistoryDialogProps) {
+export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram", onClose, onRestored }: HistoryDialogProps) {
   useCloseOnEscape(onClose);
   useDateTimeFormat();
   const [revisions, setRevisions] = useState<RevisionSummary[]>([]);
@@ -79,7 +82,7 @@ export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored
     setError(null);
     try {
       const revision = await api.historyRevision(path, id);
-      setPreview(revision.content);
+      setPreview(formatHistoryPreview(path, revision.content));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read that revision");
     }
@@ -174,7 +177,7 @@ export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored
         <div className="modal-scroll">
         <p>
           Each save keeps the previous contents. The last {retention ?? 20} unnamed revisions are kept.
-          Named baselines are kept as well, up to {baselineCap ?? 20} per diagram, and are not dropped by that
+          Named baselines are kept as well, up to {baselineCap ?? 20} per {subject}, and are not dropped by that
           limit. Restoring saves the current text as a revision first.
         </p>
         {error && <div className="error-banner">{error}</div>}
@@ -184,6 +187,7 @@ export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored
             revisions={revisions}
             initialFrom={compare.from}
             initialTo={compare.to}
+            subject={subject}
             onClose={() => setCompare(null)}
           />
         ) : (
@@ -251,7 +255,7 @@ export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored
               </form>
             )}
             {revisions.length === 0 ? (
-              <div className="empty-state">No earlier versions yet. Save baseline keeps the current diagram.</div>
+              <div className="empty-state">No earlier versions yet. Save baseline keeps the current {subject}.</div>
             ) : (
               <ul className="history-list">
                 {revisions.map((revision) => (
@@ -305,7 +309,7 @@ export function HistoryDialog({ path, lockToken, canRestore, onClose, onRestored
               </pre>
             )}
             {!canRestore && revisions.length > 0 && (
-              <p>This diagram is read-only in this window, so restore is unavailable.</p>
+              <p>This {subject} is read-only in this window, so restore is unavailable.</p>
             )}
           </>
         )}

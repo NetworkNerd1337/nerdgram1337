@@ -952,6 +952,10 @@ The PDF is a white landscape page. It includes every column that has a value, in
 
 A saved map is compact JSON, up to 8 MB. The editor says when a map is close to that limit. Other requests stay at 5 MB. Samples live in `docs/samples/cables/`.
 
+### History
+
+**History** lists earlier saves of the open cable map. Each row has the time and the instance name, the same way a diagram revision does. Preview shows the saved JSON with line breaks. **Diff** compares schedule rows. Side by side shows each version as JSON. Picture export and Present stay on diagrams. Rename and move take the history with the file. A duplicate starts with no history, the same way a copied diagram does. **Restore** writes that revision back through the lock. The copy you had open becomes the newest revision, so it is not discarded. Autosave and **Save** both store the previous bytes. History lives in `.meta/versions`, so two installs that share one data folder (Mode B) see the same history. GitHub sync skips `.meta` for cable maps the same way it skips diagram history.
+
 ### Sharing and locks
 
 **Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. A lost lock stops autosave and says another window took over. If the file changed while you were editing, autosave pauses because the file on disk is different. You can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash. A saved map does not ask you to leave when autosave has already written the edit. Leaving waits for a save that blur started, and asks only when that save did not land. A draft that has never been saved still asks.
