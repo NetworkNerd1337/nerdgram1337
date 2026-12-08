@@ -29,7 +29,7 @@ import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
-import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import {
   classifyDrag,
@@ -1227,8 +1227,12 @@ export function DashboardPage() {
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {cableQueryHits.length > 0 ? (
-              <div className="cable-library">
-                <h2>Cable maps</h2>
+              <DashboardSection
+                id="dashboard-cables-search"
+                title="Cable maps"
+                count={cableQueryHits.length}
+                storageKey={DASHBOARD_CABLES_OPEN_KEY}
+              >
                 <CableMapCards
                   maps={cableQueryHits}
                   query={query}
@@ -1248,7 +1252,7 @@ export function DashboardPage() {
                   onDelete={(item) => void handleDelete(item)}
                   onTag={toggleTag}
                 />
-              </div>
+              </DashboardSection>
             ) : null}
             {shownSearch && shownSearch.length > 0 && view === "grid" ? (
               <div className="card-grid">
@@ -1311,32 +1315,6 @@ export function DashboardPage() {
           </>
         ) : (
           <>
-            {browseSection(
-              folder !== "",
-              {
-                id: "dashboard-cables",
-                title: "Cable maps",
-                count: cableFolderHits.length,
-                storageKey: DASHBOARD_CABLES_OPEN_KEY,
-              },
-              <CableMapCards
-                maps={cableFolderHits}
-                view={view}
-                favorited={(item) => favorites.includes(item)}
-                dragPath={dragPath}
-                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
-                onDragEnd={endDrag}
-                onDragOver={rejectFileDrop}
-                onDrop={dropOnFile}
-                onFavorite={(item) => void toggleFavorite(item)}
-                onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onTag={toggleTag}
-              />,
-            )}
             {folders.length > 0 &&
               browseSection(
                 folder !== "",
@@ -1440,6 +1418,32 @@ export function DashboardPage() {
                 ))}
               </div>
             ),
+            )}
+            {browseSection(
+              folder !== "",
+              {
+                id: "dashboard-cables",
+                title: "Cable maps",
+                count: cableFolderHits.length,
+                storageKey: DASHBOARD_CABLES_OPEN_KEY,
+              },
+              <CableMapCards
+                maps={cableFolderHits}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+                onTag={toggleTag}
+              />,
             )}
           </>
         )}
@@ -2096,7 +2100,6 @@ export function CableMapCards({
       onDuplicate: () => onDuplicate(map.path),
       onDelete: () => onDelete(map.path),
       previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
-      folderLabel: cableFolderLabel(map.path),
       match: query.trim()
         ? (() => {
             const reason = cableMatchReason(map, query, namesOnly);

@@ -1,4 +1,5 @@
 import type { CableMapIndex } from "../hooks/useWorkspace";
+import { displayName } from "./paths";
 
 export const CABLE_TEMPLATES_HREF = "/templates?category=Cable%20maps#template-cable-maps";
 
@@ -11,7 +12,7 @@ export function cableFolderLabel(path: string): string {
 }
 
 export type CableMatchReason = {
-  field: "filename" | "path" | "tag" | "label";
+  field: "filename" | "path" | "name" | "tag" | "label";
   label: string;
   snippet: string;
   matchStart: number;
@@ -26,11 +27,13 @@ export function cableMatchReason(
 ): CableMatchReason | null {
   const needle = query.trim().toLowerCase();
   if (!needle) return null;
+  const fileName = displayName(map.path);
   const fields: { field: CableMatchReason["field"]; label: string; text: string }[] = [
-    { field: "filename", label: "Name", text: map.name },
+    { field: "filename", label: "File name", text: fileName },
     { field: "path", label: "Path", text: map.path },
   ];
   if (!namesOnly) {
+    if (map.name.trim() && map.name.trim() !== fileName) fields.push({ field: "name", label: "Name", text: map.name });
     for (const tag of map.tags ?? []) fields.push({ field: "tag", label: "Tag", text: tag });
     for (const label of map.labels) fields.push({ field: "label", label: "Cable ID", text: label });
   }

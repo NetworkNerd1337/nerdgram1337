@@ -34,6 +34,13 @@ describe("cable map cards", () => {
     expect(cableMapsMatching(maps, "fiber").map((map) => map.name)).toEqual(["Alpha"]);
     expect(cableMapsMatching(maps, "fiber", true)).toEqual([]);
     expect(cableMapsMatching(maps, "alpha", true).map((map) => map.name)).toEqual(["Alpha"]);
+    expect(cableMatchReason(maps[1], "alpha", true)?.label).toBe("File name");
+    const stored = { path: "lab-mdf.cablemap.json", name: "MDF and two IDFs", mtimeMs: 1, runs: 1, labels: ["closet-1"], tags: [] };
+    expect(cableMapsMatching([stored], "two IDFs", true)).toEqual([]);
+    expect(cableMapsMatching([stored], "Single IDF", true)).toEqual([]);
+    expect(cableMapsMatching([stored], "lab-mdf", true).map((map) => map.path)).toEqual(["lab-mdf.cablemap.json"]);
+    expect(cableMatchReason(stored, "lab-mdf", true)?.label).toBe("File name");
+    expect(cableMatchReason(stored, "two IDFs")?.label).toBe("Name");
     expect(cableFolderLabel("Sites/Alpha.cablemap.json")).toBe("Sites");
     expect(cableFolderLabel("Alpha.cablemap.json")).toBe("");
     expect(cableMatchReason(maps[1], "fiber")?.label).toBe("Tag");
@@ -71,7 +78,7 @@ describe("cable map cards", () => {
     const names = [...host.querySelectorAll("h3")].map((node) => node.textContent);
     expect(names).toEqual(["Alpha", "Zebra"]);
     expect(host.querySelector(".card-grid")).toBeTruthy();
-    expect(host.textContent).toContain("Sites");
+    expect(host.textContent).not.toContain("Sites");
     expect(host.textContent).toContain("No cable runs yet");
     expect(host.querySelector("a[aria-label='Open Alpha']")?.getAttribute("href")).toBe("/tools/cables/edit/Sites/Alpha.cablemap.json");
     const rename = [...host.querySelectorAll("button")].find((button) => button.textContent === "Rename");
