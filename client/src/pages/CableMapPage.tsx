@@ -12,6 +12,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
+import { cableCountsByFolder } from "../lib/cableLibrary";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
@@ -59,6 +60,7 @@ export function CableMapPage() {
     return paths;
   }, [cableMaps, diagrams]);
 
+  const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
@@ -192,6 +194,7 @@ export function CableMapPage() {
           onSearch={setQuery}
           onSelectFolder={(path) => go(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => go("/?trash=1")}
+          cableCounts={cableCounts}
         />
       }
     >

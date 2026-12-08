@@ -11,6 +11,7 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
+import { cableCountsByFolder } from "../lib/cableLibrary";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
@@ -31,6 +32,7 @@ export function EditorsPage() {
   const sidebar = useSidebarWidth();
   const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
+  const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const [recentCleared, setRecentCleared] = useState(false);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
   const [error, setError] = useState("");
@@ -109,6 +111,7 @@ export function EditorsPage() {
           onSearch={() => navigate("/")}
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => navigate("/")}
+          cableCounts={cableCounts}
         />
       }
       width={sidebar}

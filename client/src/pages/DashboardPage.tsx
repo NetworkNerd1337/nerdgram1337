@@ -29,7 +29,7 @@ import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
-import { CABLE_TEMPLATES_HREF, cableFolder, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import {
   classifyDrag,
@@ -422,14 +422,7 @@ export function DashboardPage() {
   const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
   const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query)) : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder));
-  const cableCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const map of cableMaps) {
-      const parent = cableFolder(map.path);
-      counts.set(parent, (counts.get(parent) ?? 0) + 1);
-    }
-    return counts;
-  }, [cableMaps]);
+  const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -2040,7 +2033,8 @@ export function CableMapCards({
       href: cableMapEditHref(map.path),
       meta: {
         path: map.path,
-        title: map.name,
+        // File name only. A stored name that does not match is the previous name after a rename or copy, and an untitled diagram is only the file name.
+        title: null,
         description: "",
         notes: "",
         tags: [],

@@ -9,6 +9,7 @@ import { useCommandHost } from "../components/commandPaletteContext";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
+import { cableCountsByFolder } from "../lib/cableLibrary";
 import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -37,6 +38,7 @@ export function HealthPage() {
   const sidebar = useSidebarWidth();
   const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
+  const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -191,6 +193,7 @@ export function HealthPage() {
           }}
           attentionCount={findings == null ? null : attentionDiagrams}
           currentFolder="__health__"
+          cableCounts={cableCounts}
           healthActive
           search=""
           onSearch={() => navigate("/")}

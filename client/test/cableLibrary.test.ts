@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cableRenameMessage, cableRenameTarget } from "../src/lib/cableLibrary";
+import { cableCountsByFolder, cableRenameMessage, cableRenameTarget } from "../src/lib/cableLibrary";
 
 describe("cable map rename", () => {
   it("keeps a plain name and refuses a typed .mmd", () => {
@@ -10,5 +10,15 @@ describe("cable map rename", () => {
     expect(cableRenameTarget("Echo.mmd")).toBe("");
     expect(cableRenameMessage("Echo.mmd.cablemap.json")).toBe("Cable maps are not .mmd files.");
     expect(cableRenameMessage("")).toBe("Name is required");
+  });
+
+  it("counts cable maps in each folder", () => {
+    const counts = cableCountsByFolder([
+      { path: "Sites/A.cablemap.json" },
+      { path: "Sites/B.cablemap.json" },
+      { path: "Root.cablemap.json" },
+    ]);
+    expect(counts.get("Sites")).toBe(2);
+    expect(counts.get("")).toBe(1);
   });
 });

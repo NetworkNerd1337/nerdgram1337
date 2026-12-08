@@ -107,4 +107,44 @@ describe("cable map cards", () => {
     expect(host.querySelector(".empty-state")?.textContent).toContain("No cable maps here yet");
     expect(host.querySelector("a")?.getAttribute("href")).toBe("/templates?category=Cable%20maps#template-cable-maps");
   });
+
+  it("uses the file name for a copy and does not repeat the stored name", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const noop = () => undefined;
+    const copy: CableMapIndex = {
+      path: "Sites/Echo (copy).cablemap.json",
+      name: "Echo",
+      mtimeMs: 1,
+      runs: 0,
+      labels: [],
+      preview: cablePreviewSvg(emptyCableMap("Echo")),
+    };
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={[copy]}
+            view="grid"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={noop}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelector("h3")?.textContent).toBe("Echo (copy)");
+    const lines = [...host.querySelectorAll(".card-title-line")].map((node) => node.textContent);
+    expect(lines).not.toContain("Echo");
+  });
 });

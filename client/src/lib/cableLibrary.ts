@@ -22,6 +22,16 @@ export function cableMapsInFolder<T extends { path: string }>(maps: readonly T[]
   return maps.filter((map) => cableFolder(map.path) === folder);
 }
 
+/** Direct cable maps in each folder, for the sidebar count on every page. */
+export function cableCountsByFolder(maps: readonly { path: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const map of maps) {
+    const parent = cableFolder(map.path);
+    counts.set(parent, (counts.get(parent) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function cableMapsMatching(maps: readonly CableMapIndex[], query: string): CableMapIndex[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...maps];
