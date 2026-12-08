@@ -70,6 +70,7 @@ export function CableEditor({
   filePath,
   draft,
   templateId = "",
+  bookmarked = false,
   exitHref = "/tools/cables",
   onSaved,
   onDirty,
@@ -78,6 +79,8 @@ export function CableEditor({
   draft: CableMapDocument | null;
   /** A saved cable template. Save writes the template, not a library file. */
   templateId?: string;
+  /** This file is in the library bookmarks. The More menu uses the same words as a card. */
+  bookmarked?: boolean;
   exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
@@ -741,10 +744,16 @@ export function CableEditor({
     }
   };
 
+  const [bookmarkOn, setBookmarkOn] = useState(bookmarked);
+  useEffect(() => {
+    setBookmarkOn(bookmarked);
+  }, [bookmarked]);
+
   const toggleBookmark = () => {
     if (!path) return;
     void api.toggleFavorite(path).then(
       (result) => {
+        setBookmarkOn(result.favorited);
         setNotice(result.favorited ? "Bookmark added." : "Bookmark removed.");
         onSaved();
       },
@@ -909,7 +918,7 @@ export function CableEditor({
               },
               {
                 id: "bookmark",
-                label: "Bookmark",
+                label: bookmarkOn ? "Remove bookmark" : "Bookmark",
                 disabled: !path,
                 onSelect: toggleBookmark,
               },

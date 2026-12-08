@@ -185,7 +185,10 @@ export function DashboardPage() {
   const [dataBusy, setDataBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const showTrash = searchParams.get("trash") === "1";
+  const requestedFolder = searchParams.get("folder") ?? "";
+  // A folder in the address wins. Opening Trash clears that folder, so Trash
+  // is the view only when the address asks for it and names no folder.
+  const showTrash = searchParams.get("trash") === "1" && requestedFolder.length === 0;
   const setShowTrash = (open: boolean) => {
     const params = new URLSearchParams(searchParams);
     if (open) {
@@ -212,7 +215,6 @@ export function DashboardPage() {
   const [dragPath, setDragPath] = useState<string | null>(null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const requestedFolder = searchParams.get("folder") ?? "";
   useEffect(() => {
     if (searchParams.get("attention") === "1") navigate("/health", { replace: true });
   }, [navigate, searchParams]);

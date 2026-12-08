@@ -129,7 +129,7 @@ body,
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
 }
 
 button,
@@ -1501,6 +1501,15 @@ a.docs-link .docs-link-icon {
   color: var(--ink);
 }
 
+/* A grid item's default minimum is its content. A long file name was that
+   content, so the diagram header grew the page. The cable editor already
+   sets this on its frame. */
+.editor-frame {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 .editor-top {
   display: flex;
   align-items: center;
@@ -1731,7 +1740,10 @@ a.docs-link .docs-link-icon {
 .breadcrumb-part {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   gap: 0.35rem;
 }
 
@@ -1759,6 +1771,7 @@ a.docs-link .docs-link-icon {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
   max-width: 18rem;
 }
 
@@ -1775,7 +1788,7 @@ a.docs-link .docs-link-icon {
 
   .breadcrumb a,
   .breadcrumb-current {
-    max-width: min(100%, 18rem);
+    max-width: 100%;
   }
 }
 
@@ -3889,13 +3902,14 @@ button.status-pill {
   .editor-layout {
     height: auto;
     max-height: none;
-    overflow: visible;
+    overflow-x: clip;
+    overflow-y: visible;
   }
 
   .editor-panels,
   .editor-panels.with-info {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
 
@@ -3962,6 +3976,25 @@ button.status-pill {
 
   .compare-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* The 320px bar fits on one row. Below that, drop the shortcut chip so the
+   same icons stay inside the window. 320px and wider keep the chip. */
+@media (max-width: 319px) {
+  .narrow-app-bar {
+    gap: 0.2rem;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .narrow-app-bar .commands-button .kbd {
+    display: none;
+  }
+
+  .editor-top {
+    gap: 0.4rem 0.5rem;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
   }
 }
 

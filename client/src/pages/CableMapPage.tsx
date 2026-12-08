@@ -40,6 +40,14 @@ function TrashNotice({
   );
 }
 
+function RestoredNotice({ name }: { name: string }) {
+  return (
+    <div className="status-banner" role="status">
+      Restored &quot;{name}&quot;.
+    </div>
+  );
+}
+
 function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
   if (!state || typeof state !== "object") return null;
   const record = state as { cableDraft?: unknown; cableTemplateId?: unknown };
@@ -57,6 +65,12 @@ function trashNoticeFrom(state: unknown): { id: string; name: string } | null {
   const name = "name" in notice && typeof (notice as { name?: unknown }).name === "string" ? (notice as { name: string }).name : "";
   if (!id || !name) return null;
   return { id, name };
+}
+
+function restoredNoticeFrom(state: unknown): string | null {
+  if (!state || typeof state !== "object" || !("restoredNotice" in state)) return null;
+  const name = (state as { restoredNotice?: unknown }).restoredNotice;
+  return typeof name === "string" && name ? name : null;
 }
 
 function filePaths(nodes: TreeNode[]): Set<string> {
@@ -262,11 +276,12 @@ export function CableMapPage() {
   if (mode === "edit") {
     return (
       <>
-        <CableEditor
+          <CableEditor
           key={templateEditId || fromGallery?.templateId || filePath || "draft"}
           filePath={filePath}
           draft={activeDraft}
           templateId={templateEditId}
+          bookmarked={(favorites ?? []).includes(filePath)}
           exitHref={templateEditId ? "/templates?category=Cable%20maps" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
           onSaved={() => void refreshQuiet()}
           onDirty={setDirty}
@@ -313,9 +328,12 @@ export function CableMapPage() {
               if (!notice) return;
               await api.restoreTrash(notice.id);
               await refreshQuiet();
-              navigate("/tools/cables", { replace: true, state: null });
+              navigate("/tools/cables", { replace: true, state: { restoredNotice: notice.name } });
             }}
           />
+        ) : null}
+        {mode === "start" && restoredNoticeFrom(location.state) ? (
+          <RestoredNotice name={restoredNoticeFrom(location.state)!} />
         ) : null}
         {mode === "start" ? (
           <CableStart
