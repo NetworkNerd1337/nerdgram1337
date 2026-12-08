@@ -204,5 +204,16 @@ describe("cable map history", () => {
       "Changed label pattern from `{building}-{floor}-{room}-{rack}-{panel}-{port}` to `{label}`.",
       "Changed trunk `trunk-2` media from `OM4` to `OS2`.",
     ]);
+    expect(diff.text.rows).toEqual([
+      expect.objectContaining({ kind: "change", left: "name: Lab", right: "name: West", leftLine: null, rightLine: null }),
+      expect.objectContaining({ kind: "change", leftLine: null, rightLine: null }),
+      expect.objectContaining({
+        kind: "change",
+        left: "trunk trunk-2 media: OM4",
+        right: "trunk trunk-2 media: OS2",
+        leftLine: null,
+        rightLine: null,
+      }),
+    ]);
   });
 });

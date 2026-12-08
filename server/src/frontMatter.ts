@@ -670,8 +670,14 @@ function setOrClear(doc: Document, path: string[], value: unknown): void {
     value == null ||
     (typeof value === "string" && value.trim() === "") ||
     (Array.isArray(value) && value.length === 0);
-  if (clear) doc.deleteIn(path);
-  else doc.setIn(path, value);
+  if (clear) {
+    // deleteIn throws when a parent such as nerdgram was never written.
+    if (path.length > 1) {
+      const parent = doc.getIn(path.slice(0, -1), true);
+      if (!isMap(parent) && !isSeq(parent)) return;
+    }
+    doc.deleteIn(path);
+  } else doc.setIn(path, value);
   pruneEmpty(doc, path.slice(0, -1));
 }
 

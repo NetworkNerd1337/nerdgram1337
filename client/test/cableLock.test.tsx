@@ -178,4 +178,26 @@ describe("cable map lock", () => {
     expect(heartbeatLock).not.toHaveBeenCalled();
     expect(acquireLock).toHaveBeenCalled();
   });
+
+  it("does not heartbeat a lock this window already released when the editor opens again", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    await renderEditor();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(readStoredLock("Sites/Lab.cablemap.json")?.token).toBe("tok");
+    act(() => root?.unmount());
+    root = null;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(readStoredLock("Sites/Lab.cablemap.json")).toBeNull();
+    heartbeatLock.mockClear();
+    acquireLock.mockClear();
+    await renderEditor();
+    expect(heartbeatLock).not.toHaveBeenCalled();
+    expect(acquireLock).toHaveBeenCalledWith("Sites/Lab.cablemap.json", expect.any(String));
+  });
 });
