@@ -35,14 +35,13 @@ export function CablePresent({
   const hierarchy = view === "hierarchy";
   const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
   const hierarchyRef = useRef<HierarchyHandle>(null);
-  const [treeZoom, setTreeZoom] = useState(1);
   const [moreOpen, setMoreOpen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const viewport = useStageSize(stageRef);
   const [content, setContent] = useState<{ width: number; height: number } | null>(null);
   const [titleOn, setTitleOn] = useState(true);
-  const camera = useDiagramView(picture && !hierarchy ? viewport : null, picture && !hierarchy ? content : null);
+  const camera = useDiagramView(picture ? viewport : null, picture ? (hierarchy ? viewport : content) : null);
   const cameraRef = useRef(camera);
   useEffect(() => {
     cameraRef.current = camera;
@@ -91,16 +90,6 @@ export function CablePresent({
       const cam = cameraRef.current;
       if (action.type === "exit") onExit();
       else if (!picture) return;
-      else if (hierarchy) {
-        if (action.type === "zoom") {
-          hierarchyRef.current?.zoomBy(action.factor);
-          setTreeZoom((value) => value * action.factor);
-        } else if (action.type === "reset") {
-          hierarchyRef.current?.fit();
-          setTreeZoom(1);
-        }
-        return;
-      }
       else if (action.type === "zoom") cam.zoomAtPoint(gestures.focalRef.current, action.factor);
       else if (action.type === "pan") cam.pan(action.dx, action.dy);
       else if (action.type === "rotate") cam.rotate(action.degrees);
@@ -108,24 +97,18 @@ export function CablePresent({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [gestures.focalRef, hierarchy, onExit, picture]);
+  }, [gestures.focalRef, onExit, picture]);
 
-  const pct = Math.round((hierarchy ? treeZoom : camera.view.scale) * 100);
+  const pct = Math.round(camera.view.scale * 100);
   const zoomBy = (factor: number) => {
-    if (hierarchy) {
-      hierarchyRef.current?.zoomBy(factor);
-      setTreeZoom((value) => value * factor);
-      return;
-    }
     camera.zoomAtPoint(gestures.focalRef.current, factor);
   };
   const fitPicture = () => {
-    if (hierarchy) {
-      hierarchyRef.current?.fit();
-      setTreeZoom(1);
-      return;
-    }
+    if (hierarchy) hierarchyRef.current?.fit();
     camera.cycleFit();
+  };
+  const rotateBy = (degrees: number) => {
+    camera.rotate(degrees);
   };
 
   return (
@@ -139,7 +122,14 @@ export function CablePresent({
         onPointerCancel={picture ? gestures.onPointerCancel : undefined}
       >
         {hierarchy ? (
-          <div className="cable-stage cable-present-hierarchy">
+          <div
+            className="cable-stage cable-present-hierarchy"
+            style={
+              viewport
+                ? { width: viewport.width, height: viewport.height, transform: cssTransform(camera.view, viewport) }
+                : undefined
+            }
+          >
             <HierarchyView ref={hierarchyRef} doc={doc} themeKey={presentPictureTheme(theme)} presenting />
           </div>
         ) : picture ? (
@@ -174,10 +164,10 @@ export function CablePresent({
             </button>
             {compact ? null : (
               <>
-                <button type="button" className="btn" aria-label="Rotate left" onClick={() => camera.rotate(-90)}>
+                <button type="button" className="btn" aria-label="Rotate left" onClick={() => rotateBy(-90)}>
                   ↺
                 </button>
-                <button type="button" className="btn" aria-label="Rotate right" onClick={() => camera.rotate(90)}>
+                <button type="button" className="btn" aria-label="Rotate right" onClick={() => rotateBy(90)}>
                   ↻
                 </button>
               </>
@@ -219,10 +209,10 @@ export function CablePresent({
             </button>
             {moreOpen ? (
               <div id="cable-presentation-more" className="presentation-more-menu" role="group" aria-label="More presentation controls">
-                <button type="button" className="btn" aria-label="Rotate left" onClick={() => camera.rotate(-90)}>
+                <button type="button" className="btn" aria-label="Rotate left" onClick={() => rotateBy(-90)}>
                   ↺ Rotate left
                 </button>
-                <button type="button" className="btn" aria-label="Rotate right" onClick={() => camera.rotate(90)}>
+                <button type="button" className="btn" aria-label="Rotate right" onClick={() => rotateBy(90)}>
                   ↻ Rotate right
                 </button>
                 <button

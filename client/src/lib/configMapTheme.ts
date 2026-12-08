@@ -33,19 +33,19 @@ export function markmapPalette(): string[] {
   return [pick("--accent", "#2f6f8f"), pick("--topo-router", "#1e5c86"), pick("--topo-switch", "#2a6a4a"), pick("--topo-firewall", "#8a5a12"), pick("--ink", "#1c2420")];
 }
 
-export function resolvedThemeColor(name: string, fallback: string): string {
+export function resolvedThemeColor(name: string, fallback: string, root?: Element): string {
   if (typeof document === "undefined") return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const value = getComputedStyle(root ?? document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
 }
 
 /** Replace theme variables so a saved map still has lines, text, and open circles. */
-export function inlineThemeColors(markup: string): string {
-  const ink = resolvedThemeColor("--ink", "#1c2420");
-  const line = resolvedThemeColor("--line", "#8aa090");
-  const bg = resolvedThemeColor("--bg", "#f3f6f4");
-  const font = resolvedThemeColor("--font-sans", "sans-serif");
-  const circle = resolvedThemeColor("--bg-elevated", "#ffffff");
+export function inlineThemeColors(markup: string, root?: Element): string {
+  const ink = resolvedThemeColor("--ink", "#1c2420", root);
+  const line = resolvedThemeColor("--line", "#8aa090", root);
+  const bg = resolvedThemeColor("--bg", "#f3f6f4", root);
+  const font = resolvedThemeColor("--font-sans", "sans-serif", root);
+  const circle = resolvedThemeColor("--bg-elevated", "#ffffff", root);
   return markup
     .replaceAll("var(--markmap-circle-open-bg)", circle)
     .replaceAll("var(--ink)", ink)

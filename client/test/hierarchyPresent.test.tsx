@@ -20,6 +20,7 @@ vi.mock("../src/lib/presentationFullscreen", async () => {
   };
 });
 
+import { inlineThemeColors } from "../src/lib/configMapTheme";
 import { CableEditor } from "../src/cable/CableEditor";
 import { HierarchyView } from "../src/cable/CableViews";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
@@ -49,6 +50,15 @@ async function settle() {
 }
 
 describe("cable hierarchy presentation", () => {
+  it("reads present-surface ink instead of the page theme", () => {
+    const surface = document.createElement("div");
+    surface.style.setProperty("--ink", "#1c2420");
+    document.body.appendChild(surface);
+    expect(inlineThemeColors("fill: var(--ink)", surface)).toContain("#1c2420");
+    expect(inlineThemeColors("fill: var(--ink)", surface)).not.toContain("var(--ink)");
+    surface.remove();
+  });
+
   let root: Root | null = null;
 
   afterEach(() => {
@@ -119,7 +129,14 @@ describe("cable hierarchy presentation", () => {
     });
     await settle();
     expect(nanTransforms(host)).toEqual([]);
-    expect(nanTransforms(host)).toEqual([]);
+    const before = host.querySelector<HTMLElement>(".cable-present-hierarchy")?.style.transform ?? "";
+    const turn = host.querySelector<HTMLButtonElement>("[aria-label='Rotate right']");
+    await act(async () => {
+      turn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const after = host.querySelector<HTMLElement>(".cable-present-hierarchy")?.style.transform ?? "";
+    expect(after).toContain("rotate(");
+    expect(after).not.toBe(before);
     const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     await act(async () => {
       exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));

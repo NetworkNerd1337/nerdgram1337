@@ -7492,10 +7492,12 @@ g.edgeLabel.is-traced {
 }
 .cable-present .cable-present-hierarchy {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
   display: flex;
   padding: 0;
   overflow: hidden;
+  transform-origin: 0 0;
   background: var(--bg);
 }
 .cable-present .cable-present-hierarchy .cable-hierarchy {
