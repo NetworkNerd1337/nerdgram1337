@@ -1589,8 +1589,31 @@ a.docs-link .docs-link-icon {
 
 .editor-top-title {
   gap: 1rem;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
+}
+
+.editor-top-title > a,
+.editor-top-title > .status-pill,
+.editor-top-title > .template-editing-badge {
+  flex: none;
+}
+
+.editor-top .brand {
+  flex: none;
+  min-width: max-content;
+}
+
+.editor-top .brand-text strong,
+.editor-top .brand-text span {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.editor-top-title .breadcrumb-slot {
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .editor-top-title .breadcrumb {
@@ -1633,12 +1656,28 @@ a.docs-link .docs-link-icon {
 }
 
 .editor-top-actions {
-  flex-wrap: wrap;
-  flex-shrink: 1;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
   max-width: 100%;
 }
 
+/* Below 1280px the title takes the row so the brand and the folders stay
+   readable. 1280px and wider keep the toolbar on that same row, which is the
+   first width where Local files, a folder, and the actions fit together. */
+@media (max-width: 1279px) {
+  .editor-top-title {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 1280px) {
+  .editor-top {
+    flex-wrap: nowrap;
+  }
+}
+
 /* Narrow editor: keep About and Docs inside the window instead of sliding off the left. */
+
 @media (max-width: 767px) {
   .editor-top-actions {
     flex: 1 1 100%;
@@ -1793,19 +1832,47 @@ a.docs-link .docs-link-icon {
   font-size: 0.9rem;
 }
 
-/* A phone collapses a second folder. The wide trail stays for a desktop row. */
-.breadcrumb-narrow {
-  display: none;
+.breadcrumb-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
 }
 
-@media (max-width: 480px) {
-  .breadcrumb-wide {
-    display: none;
-  }
+.breadcrumb-slot > .breadcrumb {
+  width: 100%;
+}
 
-  .breadcrumb-narrow {
-    display: flex;
-  }
+.breadcrumb-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.breadcrumb-measure .breadcrumb {
+  width: max-content;
+  max-width: none;
+  flex: none;
+}
+
+.breadcrumb-measure .breadcrumb-part,
+.breadcrumb-measure .breadcrumb-part:last-child,
+.breadcrumb-measure .breadcrumb-current {
+  flex: none;
+  width: max-content;
+  max-width: none;
+  min-width: 0;
+  overflow: visible;
+}
+
+.breadcrumb-measure .breadcrumb-part a {
+  max-width: 12rem;
 }
 
 .breadcrumb-part {
@@ -1828,14 +1895,22 @@ a.docs-link .docs-link-icon {
 
 .breadcrumb-part:last-child {
   flex: 1 1 5rem;
-  min-width: 4.5rem;
+  min-width: 2.5rem;
   overflow: hidden;
 }
 
-/* A folder link keeps enough room for a few letters and an ellipsis. */
+/* A short folder keeps its letters. A long folder stops at 12rem, and the
+   breadcrumb can pull that cap down when the row is a little short. */
 .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
-  flex: 0 1 auto;
-  min-width: 3.5rem;
+  flex: 0 0 auto;
+  min-width: max-content;
+  max-width: 12rem;
+}
+
+.breadcrumb-part:has(.breadcrumb-ellipsis) {
+  flex: none;
+  min-width: max-content;
+  overflow: visible;
 }
 
 .breadcrumb a {
@@ -1858,6 +1933,11 @@ a.docs-link .docs-link-icon {
   max-width: 12rem;
 }
 
+/* The hidden trail is the smallest wide path that still shows a readable folder. */
+.breadcrumb-measure .breadcrumb-part:not(:first-child) a {
+  max-width: 6rem;
+}
+
 .breadcrumb a:hover {
   text-decoration: underline;
 }
@@ -1877,6 +1957,7 @@ a.docs-link .docs-link-icon {
   text-overflow: ellipsis;
   min-width: 2.5rem;
   max-width: 100%;
+  padding: 0 2px;
 }
 
 /* A phone puts the path on its own line so the file name stays readable beside the pill. */
@@ -1885,7 +1966,8 @@ a.docs-link .docs-link-icon {
     flex-wrap: wrap;
   }
 
-  .editor-top-title .breadcrumb {
+  .editor-top-title .breadcrumb,
+  .editor-top-title .breadcrumb-slot {
     flex: 1 1 100%;
     max-width: 100%;
   }
