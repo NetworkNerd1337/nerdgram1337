@@ -1742,14 +1742,20 @@ a.docs-link .docs-link-icon {
   max-width: 18rem;
 }
 
-/* 390px: an 18rem file name plus the brand is wider than the window. */
+/* A phone puts the path on its own line so the file name stays readable beside the pill. */
 @media (max-width: 480px) {
-  .breadcrumb a {
-    max-width: 6rem;
+  .editor-top-title {
+    flex-wrap: wrap;
   }
 
+  .editor-top-title .breadcrumb {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .breadcrumb a,
   .breadcrumb-current {
-    max-width: 9rem;
+    max-width: min(100%, 18rem);
   }
 }
 
@@ -7399,6 +7405,17 @@ g.edgeLabel.is-traced {
   height: 100%;
   grid-row: 1 / -1;
   overflow: auto;
+}
+.cable-editor-frame > .info-tags,
+.cable-editor-frame > .cable-views,
+.cable-editor-frame > .cable-stage,
+.cable-editor-frame > .cable-hint,
+.cable-editor-frame > .cable-note,
+.cable-editor-frame > .reference-hint,
+.cable-editor-frame > .status-banner,
+.cable-editor-frame > .error-banner {
+  margin-left: 1rem;
+  margin-right: 1rem;
 }
 .cable-start h1,
 .cable-editor h1,

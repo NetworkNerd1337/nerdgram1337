@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CableEditor } from "../cable/CableEditor";
 import { CableFromData } from "../cable/CableFromData";
@@ -22,6 +23,23 @@ import { normalizeDocument, type CableMapDocument } from "../../../server/src/ca
 import { readCableDraft } from "../lib/cableDraft";
 import type { TreeNode } from "../types";
 
+function TrashNotice({
+  notice,
+  onUndo,
+}: {
+  notice: { id: string; name: string };
+  onUndo: () => Promise<void>;
+}) {
+  return (
+    <div className="status-banner" role="status">
+      Moved &quot;{notice.name}&quot; to the trash. You can restore it from Trash.{" "}
+      <button type="button" className="btn" onClick={() => void onUndo()}>
+        Undo
+      </button>
+    </div>
+  );
+}
+
 function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
   if (!state || typeof state !== "object") return null;
   const record = state as { cableDraft?: unknown; cableTemplateId?: unknown };
@@ -29,6 +47,16 @@ function draftFromState(state: unknown): { doc: CableMapDocument; templateId: st
   if (!doc) return null;
   const templateId = typeof record.cableTemplateId === "string" ? record.cableTemplateId : "";
   return { doc, templateId };
+}
+
+function trashNoticeFrom(state: unknown): { id: string; name: string } | null {
+  if (!state || typeof state !== "object" || !("trashNotice" in state)) return null;
+  const notice = (state as { trashNotice?: unknown }).trashNotice;
+  if (!notice || typeof notice !== "object") return null;
+  const id = "id" in notice && typeof (notice as { id?: unknown }).id === "string" ? (notice as { id: string }).id : "";
+  const name = "name" in notice && typeof (notice as { name?: unknown }).name === "string" ? (notice as { name: string }).name : "";
+  if (!id || !name) return null;
+  return { id, name };
 }
 
 function filePaths(nodes: TreeNode[]): Set<string> {
@@ -244,6 +272,18 @@ export function CableMapPage() {
         <header className="config-head">
           <HeaderActions className="header-actions" docs="cables" backToDashboard />
         </header>
+        {mode === "start" && trashNoticeFrom(location.state) ? (
+          <TrashNotice
+            notice={trashNoticeFrom(location.state)!}
+            onUndo={async () => {
+              const notice = trashNoticeFrom(location.state);
+              if (!notice) return;
+              await api.restoreTrash(notice.id);
+              await refreshQuiet();
+              navigate("/tools/cables", { replace: true, state: null });
+            }}
+          />
+        ) : null}
         {mode === "start" ? (
           <CableStart
             maps={cableMaps}
