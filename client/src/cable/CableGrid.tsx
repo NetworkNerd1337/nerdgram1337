@@ -334,7 +334,7 @@ function GroupRows({
             </td>
           )}
           {columns.map((column) => (
-            <td key={column.id}>
+            <td key={column.id} className={column.id === "label" ? "cable-id-cell" : undefined}>
               <CableCell
                 key={`${run.id}:${column.id}`}
                 runId={run.id}

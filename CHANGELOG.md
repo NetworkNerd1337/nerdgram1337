@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Schedule Present keeps the Cable ID column wide enough to read, and the title sits above the schedule, clear of the control bar. Every cable export uses the file name. Reloading a cable map does not heartbeat a lock this window already released.
 - **Fixed:** A transparent cable PNG leaves off the page background and downloads as `name-transparent.png`. Present can rotate a picture, and a narrow window puts the extra controls in More. The schedule in Present uses the screen height, hides the row checkboxes, and keeps the title off the column headers.
 - **Fixed:** Cable Present is read-only. The schedule hides its edit toolbar. A picture view uses the diagram presentation bar for zoom, Fit, and Title. F5 and Ctrl+Shift+Enter start Present, the same way they do for a diagram. Picture views can export JPG and a transparent PNG.
 - **Fixed:** Renaming a cable map from the breadcrumb keeps the edit lock, and the stored name is saved with the file name. The Export menu takes keyboard focus. A narrow window keeps the breadcrumb readable, and the schedule sits in from the window edge. A rename error clears when the rename is cancelled. The logo says Back to dashboard at the workspace root. A missing cable map is not locked. Move to trash confirms, then the cable start page offers Undo.

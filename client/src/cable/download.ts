@@ -18,16 +18,24 @@ export function downloadText(filename: string, text: string, type: string): void
   downloadBlob(new Blob([text], { type }), filename);
 }
 
-export function downloadScheduleCsv(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}.csv`, toCsv(documentCsvRows(doc)), "text/csv");
+export function cableExportName(stem: string, kind: "csv" | "json" | "labels" | "pdf"): string {
+  const base = safeName(stem);
+  if (kind === "csv") return `${base}.csv`;
+  if (kind === "json") return `${base}.cablemap.json`;
+  if (kind === "labels") return `${base}-labels.csv`;
+  return `${base}-schedule.pdf`;
 }
 
-export function downloadLabelCsv(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}-labels.csv`, toCsv(labelRows(doc)), "text/csv");
+export function downloadScheduleCsv(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "csv"), toCsv(documentCsvRows(doc)), "text/csv");
 }
 
-export function downloadCableJson(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}.cablemap.json`, `${JSON.stringify(doc, null, 2)}\n`, "application/json");
+export function downloadLabelCsv(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "labels"), toCsv(labelRows(doc)), "text/csv");
+}
+
+export function downloadCableJson(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "json"), `${JSON.stringify(doc, null, 2)}\n`, "application/json");
 }
 
 const PDF_MIN_COLUMN = 48;
@@ -54,7 +62,7 @@ export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
   return rows.some((row) => row.some((cell) => [...cell].some((char) => char.charCodeAt(0) > 255)));
 }
 
-export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> {
+export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -132,7 +140,7 @@ export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> 
       y += height;
     }
   });
-  pdf.save(`${safeName(doc.name)}-schedule.pdf`);
+  pdf.save(cableExportName(stem, "pdf"));
 }
 
 function latin(value: string): string {

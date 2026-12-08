@@ -5,7 +5,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyCableMap } from "../../server/src/cableMap/model.ts";
+import { blankRun, emptyCableMap } from "../../server/src/cableMap/model.ts";
+import { CableGrid } from "../src/cable/CableGrid";
 
 vi.mock("../src/api", () => ({
   ApiError: class ApiError extends Error {
@@ -72,6 +73,46 @@ describe("cable map present", () => {
       exit?.click();
     });
     expect(host.querySelector('[data-testid="search"]')?.textContent).toBe("");
+  });
+
+  it("puts the schedule title above the grid, inset from the top", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/tools/cables/edit/Echo.cablemap.json?present=1"]}>
+          <CommandPaletteRoot>
+            <CableEditor filePath="Echo.cablemap.json" draft={null} onSaved={() => undefined} />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const heading = host.querySelector(".cable-present-heading");
+    const table = host.querySelector(".cable-table");
+    expect(heading?.textContent).toBe("Echo");
+    expect(heading?.parentElement?.classList.contains("cable-stage")).toBe(true);
+    expect(heading && table ? heading.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy();
+  });
+
+  it("keeps the cable id cell wide when Present has no select column", () => {
+    const doc = emptyCableMap("Lab");
+    const run = blankRun("run-1");
+    run.label = "MDF-IDF1-01";
+    doc.runs = [run];
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(<CableGrid doc={doc} presenting readOnly onChange={() => undefined} />);
+    });
+    const cell = host.querySelector("td.cable-id-cell input");
+    expect(cell?.getAttribute("value") ?? (cell as HTMLInputElement | null)?.value).toBe("MDF-IDF1-01");
+    expect(host.querySelector("input[type='checkbox']")).toBeNull();
   });
 
   it("starts Present from F5 and Ctrl+Shift+Enter, and hides the schedule toolbar", async () => {

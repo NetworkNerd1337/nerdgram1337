@@ -7488,6 +7488,7 @@ g.edgeLabel.is-traced {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  padding-bottom: 4.5rem;
 }
 .cable-present .cable-grid-wrap {
   height: 100%;
@@ -7496,7 +7497,8 @@ g.edgeLabel.is-traced {
   flex-direction: column;
 }
 .cable-present-heading {
-  margin: 0.75rem 1rem 0.35rem;
+  margin: 1rem 1rem 0.5rem;
+  flex: none;
   text-align: center;
   font-family: var(--font-display);
   color: var(--ink);
@@ -7547,7 +7549,7 @@ g.edgeLabel.is-traced {
 .cable-table input {
   width: 7.5rem;
 }
-.cable-table td:nth-child(2) input {
+.cable-table td.cable-id-cell input {
   width: 13.5rem;
 }
 .cable-warnings,

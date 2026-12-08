@@ -122,11 +122,11 @@ export function CablePresent({
           </div>
         ) : (
           <div className="cable-stage">
+            {titleOn ? <p className="cable-present-heading">{title}</p> : null}
             <CableGrid doc={doc} presenting readOnly onChange={() => undefined} />
           </div>
         )}
         {picture && titleOn ? <div className="presentation-title">{title}</div> : null}
-        {!picture && titleOn ? <p className="cable-present-heading">{title}</p> : null}
       </div>
       <div className="presentation-bar is-visible">
         {picture ? (

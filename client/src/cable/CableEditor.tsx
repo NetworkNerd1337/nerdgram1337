@@ -17,6 +17,7 @@ import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { cableMapFileName } from "../lib/cablePaths";
 import { cableRenameMessage } from "../lib/cableLibrary";
 import {
+  clearStoredLock,
   consumeLockHandoff,
   editorSessionId,
   handoffStoredLock,
@@ -311,7 +312,10 @@ export function CableEditor({
     );
     const onHide = () => {
       void flushRef.current();
-      if (token) release(token);
+      if (!token) return;
+      // The next page would otherwise heartbeat a token this window already released.
+      clearStoredLock(path);
+      release(token);
     };
     window.addEventListener("pagehide", onHide);
     return () => {
@@ -522,7 +526,8 @@ export function CableEditor({
   const exportDiagram = async () => {
     if (!doc) return;
     try {
-      const saved = await api.exportCableDiagram(doc.name, connectionMermaid(doc, resolved));
+      const stem = path ? displayName(path) : doc.name || "cable-map";
+      const saved = await api.exportCableDiagram(stem, connectionMermaid(doc, resolved));
       setNotice(`Saved a new diagram at ${saved.path}. The cable map was not changed.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the connection view.");
@@ -682,14 +687,14 @@ export function CableEditor({
 
   const chooseExport = (id: CableExportId) => {
     if (!doc) return;
-    if (id === "csv") downloadScheduleCsv(doc);
-    else if (id === "json") downloadCableJson(doc);
+    if (id === "csv") downloadScheduleCsv(doc, exportStem);
+    else if (id === "json") downloadCableJson(doc, exportStem);
     else if (id === "mermaid") void exportDiagram();
     else if (id === "svg") void exportSvg();
     else if (id === "png" || id === "png-transparent" || id === "jpg") void exportRaster(id);
-    else if (id === "pdf") void downloadSchedulePdf(doc);
+    else if (id === "pdf") void downloadSchedulePdf(doc, exportStem);
     else if (id === "print") window.print();
-    else downloadLabelCsv(doc);
+    else downloadLabelCsv(doc, exportStem);
   };
 
   const stage = doc ? (
