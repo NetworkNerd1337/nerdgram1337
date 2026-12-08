@@ -30,6 +30,14 @@ describe("editor breadcrumb", () => {
     );
   });
 
+  it("drops the cable map extension the same way it drops .mmd", () => {
+    expect(editorBreadcrumb("Sites/Lab.cablemap.json").map((segment) => segment.label)).toEqual([
+      "Local files",
+      "Sites",
+      "Lab",
+    ]);
+  });
+
   it("updates when the file is renamed or moved", () => {
     const before = editorBreadcrumb("Sites/Atlanta.mmd").map((segment) => segment.label);
     const renamed = editorBreadcrumb("Sites/Core.mmd").map((segment) => segment.label);

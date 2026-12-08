@@ -37,11 +37,14 @@ vi.mock("../src/api", () => ({
     writeCableMap,
     exportCableDiagram: vi.fn(),
     tags: vi.fn(async () => ({ tags: [] })),
+    templates: vi.fn(async () => ({ templates: [] })),
+    rename: vi.fn(),
   },
 }));
 
 import { ApiError } from "../src/api";
 import { CableEditor } from "../src/cable/CableEditor";
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 function setValue(element: HTMLInputElement, value: string) {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
@@ -74,7 +77,9 @@ describe("cable map autosave", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter>
-          <CableEditor filePath={filePath} draft={draft} onSaved={() => undefined} onDirty={(value) => dirty.push(value)} />
+          <CommandPaletteRoot>
+            <CableEditor filePath={filePath} draft={draft} onSaved={() => undefined} onDirty={(value) => dirty.push(value)} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
@@ -84,19 +89,24 @@ describe("cable map autosave", () => {
     return { host, dirty };
   }
 
+  async function addRow(host: HTMLElement) {
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add row");
+    if (!(add instanceof HTMLButtonElement)) throw new Error("missing add row");
+    await act(async () => {
+      add.click();
+    });
+  }
+
   it("coalesces edits into one save after the diagram delay", async () => {
     vi.useFakeTimers();
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
     writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
     const { host, dirty } = await renderEditor();
-    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    if (!name) throw new Error("missing name");
-    await act(async () => {
-      setValue(name, "Lab north");
-    });
-    await act(async () => {
-      setValue(name, "Lab south");
-    });
+    expect(host.querySelector(".status-pill")).toBeNull();
+    expect(host.textContent).not.toContain("Saved to disk");
+    await addRow(host);
+    await addRow(host);
+    expect(host.textContent).toContain("Saving…");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS - 1);
     });
@@ -202,15 +212,14 @@ describe("cable map autosave", () => {
   it("does not autosave a draft until it has been saved once", async () => {
     vi.useFakeTimers();
     const { host } = await renderEditor("", emptyCableMap("Draft"));
-    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    if (!name) throw new Error("missing name");
+    await addRow(host);
     await act(async () => {
-      setValue(name, "Draft two");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS * 2);
     });
     expect(writeCableMap).not.toHaveBeenCalled();
     expect(host.textContent).toContain("Save");
     expect(host.textContent).toContain("Not saved yet");
+    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Draft");
   });
 
   it("stops autosave when the lock is lost and pauses on a disk conflict", async () => {
@@ -218,16 +227,16 @@ describe("cable map autosave", () => {
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
     writeCableMap.mockRejectedValueOnce(new ApiError(423, { error: "held", code: "locked" }));
     const { host } = await renderEditor();
-    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    if (!name) throw new Error("missing name");
+    await addRow(host);
     await act(async () => {
-      setValue(name, "Taken");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
     });
     expect(host.textContent).toContain("held");
     expect(host.textContent).not.toContain("You can look, and changes are not saved.");
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add row");
+    expect(add).toBeTruthy();
+    expect((add as HTMLButtonElement).disabled).toBe(true);
     await act(async () => {
-      setValue(name, "Taken again");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
     });
     expect(writeCableMap).toHaveBeenCalledTimes(1);
@@ -239,16 +248,14 @@ describe("cable map autosave", () => {
     root = null;
     document.body.innerHTML = "";
     const again = await renderEditor();
-    const second = again.host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    if (!second) throw new Error("missing name");
+    await addRow(again.host);
     await act(async () => {
-      setValue(second, "Other copy");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
     });
     expect(again.host.textContent).toContain(CABLE_AUTOSAVE_PAUSED);
     expect(again.host.textContent).toContain("Overwrite");
+    await addRow(again.host);
     await act(async () => {
-      setValue(second, "Other copy 2");
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
     });
     expect(writeCableMap).toHaveBeenCalledTimes(1);
@@ -263,17 +270,47 @@ describe("cable map autosave", () => {
     acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
     writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
     const { host } = await renderEditor();
-    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    if (!name) throw new Error("missing name");
-    await act(async () => {
-      setValue(name, "Leaving");
-    });
+    await addRow(host);
     expect(writeCableMap).not.toHaveBeenCalled();
     await act(async () => {
       window.dispatchEvent(new Event("pagehide"));
       await Promise.resolve();
     });
     expect(writeCableMap).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask to leave when the focused cell already matches the saved file", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
+    const doc = emptyCableMap("Lab");
+    const run = blankRun(runId(0));
+    run.label = "C-1";
+    doc.runs = [run];
+    const { api } = await import("../src/api");
+    vi.mocked(api.readCableMap).mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "abc", document: doc });
+    const { host } = await renderEditor();
+    const cell = host.querySelector<HTMLInputElement>("input[aria-label^='Cable ID']");
+    if (!cell) throw new Error("missing cell");
+    const leave = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await act(async () => {
+      cell.focus();
+      setValue(cell, "C-1");
+    });
+    expect(leave()).toBe(false);
+    await act(async () => {
+      setValue(cell, "C-9");
+    });
+    expect(leave()).toBe(true);
+    await act(async () => {
+      cell.blur();
+      await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
+    });
+    expect(leave()).toBe(false);
   });
 
   it("commits a schedule cell on blur or Enter, not on each keystroke", async () => {

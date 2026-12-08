@@ -15,6 +15,7 @@ import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
+import { editorExitHref } from "../lib/editorBreadcrumb";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -85,7 +86,7 @@ export function CableMapPage() {
   const filePath = mode === "edit" && location.pathname.startsWith("/tools/cables/edit/")
     ? decodeURIComponent(location.pathname.slice("/tools/cables/edit/".length))
     : "";
-  usePageTitle(pageTitle(mode === "data" ? "Cable map from data" : "Cable map"));
+  usePageTitle(mode === "edit" ? null : pageTitle(mode === "data" ? "Cable map from data" : "Cable map"));
   useCommandHost({
     route: "other",
     actions: {},
@@ -173,6 +174,47 @@ export function CableMapPage() {
     };
   }, [dirty, location.pathname, location.search, navigate]);
 
+  const leaveDialog = leaveHref ? (
+    <ConfirmDialog
+      title="Leave this cable map?"
+      message="This schedule has unsaved edits. Leave without saving them?"
+      confirmLabel="Leave"
+      danger
+      onConfirm={() => {
+        const href = leaveHref;
+        if (pendingDraft.current) {
+          setDraft(pendingDraft.current);
+          pendingDraft.current = null;
+        }
+        setLeaveHref(null);
+        setDirty(false);
+        if (href === "__back__") {
+          allowBack.current = true;
+          window.setTimeout(() => window.history.go(-2), 0);
+          return;
+        }
+        navigate(href);
+      }}
+      onCancel={() => setLeaveHref(null)}
+    />
+  ) : null;
+
+  if (mode === "edit") {
+    return (
+      <>
+        <CableEditor
+          key={fromGallery?.templateId || filePath || "draft"}
+          filePath={filePath}
+          draft={activeDraft}
+          exitHref={filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
+          onSaved={() => void refreshQuiet()}
+          onDirty={setDirty}
+        />
+        {leaveDialog}
+      </>
+    );
+  }
+
   return (
     <WorkspaceShell
       docs="cables"
@@ -214,40 +256,8 @@ export function CableMapPage() {
           />
         ) : null}
         {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
-        {mode === "edit" ? (
-          <CableEditor
-            key={fromGallery?.templateId || filePath || "draft"}
-            filePath={filePath}
-            draft={activeDraft}
-            onSaved={() => void refreshQuiet()}
-            onDirty={setDirty}
-          />
-        ) : null}
       </main>
-      {leaveHref ? (
-        <ConfirmDialog
-          title="Leave this cable map?"
-          message="This schedule has unsaved edits. Leave without saving them?"
-          confirmLabel="Leave"
-          danger
-          onConfirm={() => {
-            const href = leaveHref;
-            if (pendingDraft.current) {
-              setDraft(pendingDraft.current);
-              pendingDraft.current = null;
-            }
-            setLeaveHref(null);
-            setDirty(false);
-            if (href === "__back__") {
-              allowBack.current = true;
-              window.setTimeout(() => window.history.go(-2), 0);
-              return;
-            }
-            navigate(href);
-          }}
-          onCancel={() => setLeaveHref(null)}
-        />
-      ) : null}
+      {leaveDialog}
     </WorkspaceShell>
   );
 }
