@@ -47,9 +47,10 @@ export function diffCableText(fromText: string, toText: string): DiagramDiff {
   const fromDoc = documentOf(fromText);
   const toDoc = documentOf(toText);
   const fieldChanges = diffDocumentFields(fromDoc, toDoc);
+  textRows.push(...fieldChanges.rows);
   const tagChange = diffTags(fromDoc, toDoc);
   if (tagChange) textRows.push(tagChange.row);
-  const extras = [...fieldChanges, ...(tagChange?.summary ?? [])];
+  const extras = [...fieldChanges.summary, ...(tagChange?.summary ?? [])];
   const scheduleQuiet = added === 0 && removed === 0 && changed === 0;
   const summary = scheduleQuiet && extras.length > 0 ? extras : [`${added} added`, `${removed} removed`, `${changed} changed`, ...extras];
   return {
@@ -116,18 +117,34 @@ function fieldText(doc: CableMapDocument, key: (typeof DOCUMENT_FIELDS)[number][
   return doc[key];
 }
 
-/** Name, label pattern, panel size, hidden columns, and trunk fields. Schedule rows stay in the row diff. */
-function diffDocumentFields(fromDoc: CableMapDocument | null, toDoc: CableMapDocument | null): string[] {
-  if (!fromDoc || !toDoc) return [];
-  const lines: string[] = [];
+function markedRow(left: string | null, right: string | null): TextRow {
+  const kind = left == null ? "add" : right == null ? "remove" : "change";
+  return { kind, left, right, leftLine: null, rightLine: null };
+}
+
+function shown(value: string): string {
+  return value || "none";
+}
+
+/** Name, label pattern, panel size, hidden columns, and trunk fields. Schedule rows stay numbered. */
+function diffDocumentFields(
+  fromDoc: CableMapDocument | null,
+  toDoc: CableMapDocument | null,
+): { summary: string[]; rows: TextRow[] } {
+  if (!fromDoc || !toDoc) return { summary: [], rows: [] };
+  const summary: string[] = [];
+  const rows: TextRow[] = [];
   for (const field of DOCUMENT_FIELDS) {
     const fromValue = fieldText(fromDoc, field.key);
     const toValue = fieldText(toDoc, field.key);
     if (fromValue === toValue) continue;
-    lines.push(`Changed ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+    summary.push(`Changed ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+    rows.push(markedRow(`${field.label}: ${shown(fromValue)}`, `${field.label}: ${shown(toValue)}`));
   }
-  lines.push(...diffTrunks(fromDoc.trunks, toDoc.trunks));
-  return lines;
+  const trunks = diffTrunks(fromDoc.trunks, toDoc.trunks);
+  summary.push(...trunks.summary);
+  rows.push(...trunks.rows);
+  return { summary, rows };
 }
 
 const TRUNK_FIELDS: { key: "label" | "media" | "connector" | "strands" | "sourcePanel" | "destinationPanel"; label: string }[] = [
@@ -139,27 +156,33 @@ const TRUNK_FIELDS: { key: "label" | "media" | "connector" | "strands" | "source
   { key: "destinationPanel", label: "destination panel" },
 ];
 
-function diffTrunks(fromTrunks: CableMapDocument["trunks"], toTrunks: CableMapDocument["trunks"]): string[] {
+function diffTrunks(
+  fromTrunks: CableMapDocument["trunks"],
+  toTrunks: CableMapDocument["trunks"],
+): { summary: string[]; rows: TextRow[] } {
   const fromMap = new Map(fromTrunks.map((trunk) => [trunk.id, trunk]));
   const toMap = new Map(toTrunks.map((trunk) => [trunk.id, trunk]));
   const ids = new Set(fromMap.keys());
   for (const id of toMap.keys()) ids.add(id);
-  const lines: string[] = [];
+  const summary: string[] = [];
+  const rows: TextRow[] = [];
   for (const id of ids) {
     const left = fromMap.get(id);
     const right = toMap.get(id);
     if (!left || !right) {
-      lines.push(left ? `Removed trunk \`${id}\`.` : `Added trunk \`${id}\`.`);
+      summary.push(left ? `Removed trunk \`${id}\`.` : `Added trunk \`${id}\`.`);
+      rows.push(markedRow(left ? `trunk ${id}` : null, right ? `trunk ${id}` : null));
       continue;
     }
     for (const field of TRUNK_FIELDS) {
       const fromValue = String(left[field.key]);
       const toValue = String(right[field.key]);
       if (fromValue === toValue) continue;
-      lines.push(`Changed trunk \`${id}\` ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+      summary.push(`Changed trunk \`${id}\` ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+      rows.push(markedRow(`trunk ${id} ${field.label}: ${shown(fromValue)}`, `trunk ${id} ${field.label}: ${shown(toValue)}`));
     }
   }
-  return lines;
+  return { summary, rows };
 }
 
 /** Same sentence shape as a diagram front-matter tag change, plus each added or removed tag. */

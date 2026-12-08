@@ -351,6 +351,24 @@ describe("front matter parsing", () => {
     ).toBe(0);
   });
 
+  it("adds nerdgram front matter when the diagram has none", () => {
+    const source = "flowchart LR\n  Paste[Paste Mermaid] --> Render[Live Preview]\n";
+    const next = applyDiagramPatch(source, {
+      title: "Welcome",
+      description: "",
+      tags: [],
+      category: "User created",
+    });
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    const parsed = parseDiagram(next.source);
+    expect(parsed.malformed).toBe(false);
+    expect(parsed.title).toBe("Welcome");
+    expect(parsed.category).toBe("User created");
+    expect(parsed.description).toBe("");
+    expect(next.source).toContain("flowchart LR");
+  });
+
   it("keeps spaces in title, description, and notes, and trims only the ends of a font family", () => {
     const titled = applyDiagramPatch(BODY, { title: "Hello world" });
     const spaced = applyDiagramPatch(BODY, { title: "Hello " });

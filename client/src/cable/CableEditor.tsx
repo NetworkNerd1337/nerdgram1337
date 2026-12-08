@@ -17,6 +17,7 @@ import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { cableMapFileName } from "../lib/cablePaths";
 import { cableRenameMessage } from "../lib/cableLibrary";
 import {
+  cancelScheduledLockRelease,
   clearStoredLock,
   consumeLockHandoff,
   editorSessionId,
@@ -271,6 +272,7 @@ export function CableEditor({
 
   useEffect(() => {
     if (!path) return;
+    cancelScheduledLockRelease(path);
     let dead = false;
     let token = "";
     let timer = 0;
@@ -342,6 +344,7 @@ export function CableEditor({
       if (!held) return;
       scheduleLockRelease(path, () => {
         if (consumeLockHandoff(path, held)) return;
+        if (readStoredLock(path)?.token === held) clearStoredLock(path);
         if (lockTokenRef.current === held) lockTokenRef.current = null;
         release(held);
       });
