@@ -146,7 +146,7 @@ export function CableGrid({
         <table className="cable-table">
           <thead>
             <tr>
-              <th scope="col"><span className="visually-hidden">Select</span></th>
+              {presenting ? null : <th scope="col"><span className="visually-hidden">Select</span></th>}
               {columns.map((column) => (
                 <th key={column.id} scope="col" aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
                   <button
@@ -180,6 +180,7 @@ export function CableGrid({
                 onPaste={onPaste}
                 onCellDraft={onCellDraft}
                 readOnly={locked}
+                presenting={presenting}
               />
             ))}
           </tbody>
@@ -301,6 +302,7 @@ function GroupRows({
   onPaste,
   onCellDraft,
   readOnly,
+  presenting = false,
 }: {
   groupKey: string;
   columns: { id: string; label: string }[];
@@ -315,19 +317,22 @@ function GroupRows({
   onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
+  presenting?: boolean;
 }) {
   return (
     <>
       {groupKey ? (
         <tr className="cable-group">
-          <th colSpan={columns.length + 1} scope="colgroup">{groupKey}</th>
+          <th colSpan={columns.length + (presenting ? 0 : 1)} scope="colgroup">{groupKey}</th>
         </tr>
       ) : null}
       {runs.map((run) => (
         <tr key={run.id}>
-          <td>
-            <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
-          </td>
+          {presenting ? null : (
+            <td>
+              <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
+            </td>
+          )}
           {columns.map((column) => (
             <td key={column.id}>
               <CableCell

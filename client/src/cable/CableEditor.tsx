@@ -43,7 +43,7 @@ import { CableGrid } from "./CableGrid";
 import { CablePresent } from "./CablePresent";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
-import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, rackSvg, svgToPngPages } from "./download";
+import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, omitPageBackground, rackSvg, rasterFileName, svgToPngPages } from "./download";
 import { svgWithPixelSize } from "./svgSize";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
@@ -529,10 +529,16 @@ export function CableEditor({
     }
   };
 
-  const viewSvg = async (): Promise<string> => {
+  const exportStem = path ? displayName(path) : doc?.name || "cable-map";
+
+  const viewSvg = async (transparent = false): Promise<string> => {
     if (!doc) return "";
-    const paint = (svg: string) => svgWithPixelSize(inlineExportColors(sanitizeSvg(labelsAsSvgText(svg, resolved)))).svg;
-    if (view === "grid") return paint(gridSvg(doc));
+    const paint = (svg: string) => {
+      const labeled = labelsAsSvgText(svg, resolved, { backdrop: !transparent });
+      const sized = svgWithPixelSize(inlineExportColors(sanitizeSvg(labeled))).svg;
+      return transparent ? omitPageBackground(sized) : sized;
+    };
+    if (view === "grid") return paint(gridSvg(doc, { background: !transparent }));
     if (view === "connection") {
       if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return paint(connectionFastSvg(doc));
       return paint(await renderForExport(connectionMermaid(doc, resolved)));
@@ -546,13 +552,13 @@ export function CableEditor({
       if (!traceQuery.trim()) throw new Error("Choose a cable or port to trace before exporting SVG or PNG.");
       return paint(traceSvg(doc, traceQuery));
     }
-    return paint(rackSvg(doc, rackLayout(doc)));
+    return paint(rackSvg(doc, rackLayout(doc), { background: !transparent }));
   };
 
   const exportSvg = async () => {
     if (!doc) return;
     try {
-      downloadText(`${doc.name}.svg`, await viewSvg(), "image/svg+xml");
+      downloadText(`${exportStem}.svg`, await viewSvg(), "image/svg+xml");
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export SVG.");
@@ -562,13 +568,13 @@ export function CableEditor({
   const exportRaster = async (kind: "png" | "png-transparent" | "jpg") => {
     if (!doc) return;
     try {
-      const pages = await svgToPngPages(await viewSvg(), {
+      const pages = await svgToPngPages(await viewSvg(kind === "png-transparent"), {
         mime: kind === "jpg" ? "image/jpeg" : "image/png",
         transparent: kind === "png-transparent",
       });
       const ext = kind === "jpg" ? "jpg" : "png";
       pages.forEach((blob, index) => {
-        downloadBlob(blob, pages.length === 1 ? `${doc.name}.${ext}` : `${doc.name}-${index + 1}.${ext}`);
+        downloadBlob(blob, rasterFileName(exportStem, kind, index, pages.length));
       });
       if (pages.length > 1) setNotice(`Saved ${pages.length} ${ext.toUpperCase()} pages so the picture stays readable.`);
       setError("");

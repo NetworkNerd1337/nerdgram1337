@@ -7480,6 +7480,31 @@ g.edgeLabel.is-traced {
   font: inherit;
   padding: 0.35rem 0.5rem;
 }
+.cable-present .presentation-stage {
+  display: flex;
+  flex-direction: column;
+}
+.cable-present .cable-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.cable-present .cable-grid-wrap {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cable-present-heading {
+  margin: 0.75rem 1rem 0.35rem;
+  text-align: center;
+  font-family: var(--font-display);
+  color: var(--ink);
+}
+.cable-present .cable-table-scroll {
+  max-height: none;
+  flex: 1;
+}
 .cable-table-scroll {
   overflow: auto;
   max-width: 100%;

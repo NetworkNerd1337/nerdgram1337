@@ -98,6 +98,9 @@ describe("cable map present", () => {
     });
     expect(host.querySelector("#presentation-root")).toBeTruthy();
     expect(host.querySelector("[aria-label='Schedule tools']")).toBeNull();
+    expect(host.querySelector("#presentation-root input[type='checkbox']")).toBeNull();
+    expect(host.querySelector(".presentation-title")).toBeNull();
+    expect(host.querySelector(".cable-present-heading")).toBeTruthy();
     expect(host.querySelector("[aria-label='Zoom in']")).toBeNull();
     expect(host.querySelector("[aria-label='Show title'], [aria-label='Hide title']")).toBeTruthy();
     await act(async () => {
@@ -141,6 +144,8 @@ describe("cable map present", () => {
       [...host.querySelectorAll("button")].find((button) => button.textContent === "Present")?.click();
     });
     expect(host.querySelector("[aria-label='Zoom in']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Rotate left']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Rotate right']")).toBeTruthy();
     expect(host.querySelector("[aria-label='Fit page']")).toBeTruthy();
     expect(host.querySelector("[aria-label='Hide title']")).toBeTruthy();
     expect(host.querySelector("[aria-label='Schedule tools']")).toBeNull();

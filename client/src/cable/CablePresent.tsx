@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useDiagramView } from "../hooks/useDiagramView";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewGestures } from "../hooks/useViewGestures";
+import { PRESENTATION_NARROW_QUERY } from "../lib/presentationLayout";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { cssTransform, fitModeLabel, ZOOM_STEP } from "../lib/viewTransform";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -30,6 +32,8 @@ export function CablePresent({
   onExit: () => void;
 }) {
   const picture = view !== "grid";
+  const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
+  const [moreOpen, setMoreOpen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const viewport = useStageSize(stageRef);
@@ -96,7 +100,7 @@ export function CablePresent({
   const pct = Math.round(camera.view.scale * 100);
 
   return (
-    <div className="cable-present presentation" id="presentation-root" role="dialog" aria-label="Presentation">
+    <div className={`cable-present presentation${compact ? " is-compact" : ""}`} id="presentation-root" role="dialog" aria-label="Presentation">
       <div
         ref={stageRef}
         className={`presentation-stage${picture && gestures.panning ? " is-panning" : ""}`}
@@ -121,7 +125,8 @@ export function CablePresent({
             <CableGrid doc={doc} presenting readOnly onChange={() => undefined} />
           </div>
         )}
-        {titleOn ? <div className="presentation-title">{title}</div> : null}
+        {picture && titleOn ? <div className="presentation-title">{title}</div> : null}
+        {!picture && titleOn ? <p className="cable-present-heading">{title}</p> : null}
       </div>
       <div className="presentation-bar is-visible">
         {picture ? (
@@ -135,6 +140,16 @@ export function CablePresent({
             <button type="button" className="btn" aria-label="Zoom in" onClick={() => camera.zoomAtPoint(gestures.focalRef.current, ZOOM_STEP)}>
               +
             </button>
+            {compact ? null : (
+              <>
+                <button type="button" className="btn" aria-label="Rotate left" onClick={() => camera.rotate(-90)}>
+                  ↺
+                </button>
+                <button type="button" className="btn" aria-label="Rotate right" onClick={() => camera.rotate(90)}>
+                  ↻
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn"
@@ -148,15 +163,49 @@ export function CablePresent({
         ) : (
           <span>{viewTitle(view)}</span>
         )}
-        <button
-          type="button"
-          className="btn"
-          aria-pressed={titleOn}
-          aria-label={titleOn ? "Hide title" : "Show title"}
-          onClick={() => setTitleOn((current) => !current)}
-        >
-          Title
-        </button>
+        {compact && picture ? null : (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={titleOn}
+            aria-label={titleOn ? "Hide title" : "Show title"}
+            onClick={() => setTitleOn((current) => !current)}
+          >
+            Title
+          </button>
+        )}
+        {compact && picture ? (
+          <>
+            <button
+              type="button"
+              className="btn presentation-more-toggle"
+              aria-expanded={moreOpen}
+              aria-controls="cable-presentation-more"
+              onClick={() => setMoreOpen((current) => !current)}
+            >
+              More
+            </button>
+            {moreOpen ? (
+              <div id="cable-presentation-more" className="presentation-more-menu" role="group" aria-label="More presentation controls">
+                <button type="button" className="btn" aria-label="Rotate left" onClick={() => camera.rotate(-90)}>
+                  ↺ Rotate left
+                </button>
+                <button type="button" className="btn" aria-label="Rotate right" onClick={() => camera.rotate(90)}>
+                  ↻ Rotate right
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-pressed={titleOn}
+                  aria-label={titleOn ? "Hide title" : "Show title"}
+                  onClick={() => setTitleOn((current) => !current)}
+                >
+                  Title
+                </button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
         <button type="button" className="btn" aria-label="Exit presentation" onClick={onExit}>
           Exit
         </button>
