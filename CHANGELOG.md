@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** A long diagram file name stays inside the editor at 390px and at 320px, including while the lock banner is showing. Local files stays readable and the file name is the part that shortens. A window narrower than 320px fits the page, and the More menu stays inside a 280px window. A long card name ellipsizes. Undoing a cable map move to the trash says the map was restored. The cable editor More menu says Remove bookmark while that map is bookmarked. A dashboard address that names a folder opens that folder.
+- **Fixed:** A long diagram file name stays inside the editor at 390px and at 320px, including while the lock banner is showing. Local files stays readable, a long folder name can shorten, and the file name stays visible. A window narrower than 320px fits the page. The More menu stays inside the window below 300px. A long card name, including a folder card, ellipsizes, and list view does too. Undoing a cable map move to the trash says the map was restored. The cable editor More menu says Remove bookmark while that map is bookmarked, and it follows a bookmark change made in another window. A dashboard address that names a folder opens that folder.
 
 ## 2.7.10 "Chronometer" - 2026-12-08
 

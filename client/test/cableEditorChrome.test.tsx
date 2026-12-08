@@ -37,6 +37,10 @@ vi.mock("../src/api", () => ({
     heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
     releaseLock: vi.fn(async () => undefined),
     toggleFavorite: vi.fn(async () => ({ favorited: true })),
+    bookmarks: vi.fn(async () => ({
+      folders: [],
+      items: favorites.paths.map((item) => ({ path: item })),
+    })),
     restoreTrash: vi.fn(async () => ({ path: "Lab.cablemap.json" })),
     trashCableMap: vi.fn(),
     writeCableMap: vi.fn(),
@@ -382,6 +386,53 @@ describe("cable editor chrome", () => {
       await Promise.resolve();
     });
     expect(host.textContent).toContain("Bookmark removed.");
+    await openMore();
+    expect(labels()).toContain("Bookmark");
+    expect(labels()).not.toContain("Remove bookmark");
+  });
+
+  it("updates More when the bookmark changes while the editor stays open", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    readCableMap.mockResolvedValue({
+      path: "Sites/Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Lab"),
+    });
+    const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
+    const moreButton = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "More");
+    const openMore = async () => {
+      if (moreButton()?.getAttribute("aria-expanded") === "true") return;
+      await act(async () => {
+        moreButton()?.click();
+      });
+    };
+    const closeMore = async () => {
+      if (moreButton()?.getAttribute("aria-expanded") !== "true") return;
+      await act(async () => {
+        moreButton()?.click();
+      });
+    };
+    const labels = () =>
+      [...host.querySelectorAll("[aria-label='More editor actions'] [role='menuitem']")].map((item) => item.textContent);
+    await openMore();
+    expect(labels()).toContain("Bookmark");
+    expect(labels()).not.toContain("Remove bookmark");
+    await closeMore();
+    favorites.paths = ["Sites/Lab.cablemap.json"];
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await openMore();
+    expect(labels()).toContain("Remove bookmark");
+    await closeMore();
+    favorites.paths = [];
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     await openMore();
     expect(labels()).toContain("Bookmark");
     expect(labels()).not.toContain("Remove bookmark");

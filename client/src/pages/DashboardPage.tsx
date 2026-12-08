@@ -1663,9 +1663,9 @@ function TrashList({
     <div className="list-view">
       {items.map((item) => (
         <div key={item.id} className="list-row">
-          <div>
-            <strong>{item.name}</strong>
-            <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
+          <div className="list-row-main">
+            <strong className="list-meta">{item.name}</strong>
+            <div className="list-meta">
               {item.type === "folder" ? "Folder" : item.kind === "cablemap" ? "Cable map" : "Diagram"} · {item.originalPath} ·{" "}
               {formatDateTime(item.deletedAt)}
             </div>
@@ -1908,7 +1908,7 @@ export function ListRow({
           <div className="card-description">{meta.description}</div>
         ) : null}
         <TagList tags={meta?.tags ?? []} onTag={onTag} />
-        <div style={{ color: "var(--ink-soft)", fontSize: "0.8rem" }}>
+        <div className="list-meta">
           {folderLabel ? `${folderLabel} · ` : ""}
           {path} · Updated {formatRelativeTime(mtimeMs)}
           {meta?.malformed ? ` · ${SETTINGS_FIX_LINE}` : ""}
@@ -2015,7 +2015,7 @@ function FolderCard({
       >
         <h3>
           <span className="folder-glyph" aria-hidden="true" />
-          {node.name}
+          <span className="folder-card-name">{node.name}</span>
         </h3>
         <p>{folderCountLabel(node, cableMaps)}</p>
       </button>
