@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
 import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
@@ -84,7 +84,22 @@ export function RackView({ doc }: { doc: CableMapDocument }) {
   );
 }
 
-export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeKey: string }) {
+export type HierarchyHandle = {
+  /** Fit the tree in the svg, the same way the editor does. */
+  fit: () => void;
+  /** Multiply the current Markmap scale, pinned at the center. */
+  zoomBy: (factor: number) => void;
+};
+
+function markmapScale(svg: SVGSVGElement): number {
+  const transform = svg.querySelector("g")?.getAttribute("transform") ?? "";
+  const match = /scale\(\s*([0-9.]+)/.exec(transform);
+  const value = match ? Number(match[1]) : 1;
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument; themeKey: string; presenting?: boolean }>(
+  function HierarchyView({ doc, themeKey, presenting = false }, ref) {
   const svgRef = useRef<SVGSVGElement>(null);
   const mapRef = useRef<Markmap | null>(null);
   const markdown = hierarchyMarkdown(doc);
@@ -142,10 +157,24 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
       mapRef.current = null;
     };
   }, [markdown, themeKey]);
+  useImperativeHandle(ref, () => ({
+    fit: () => {
+      const map = mapRef.current;
+      const svg = svgRef.current;
+      if (!map || !svg) return;
+      void fitMarkmapWhenReady(map, svg);
+    },
+    zoomBy: (factor: number) => {
+      const map = mapRef.current;
+      const svg = svgRef.current;
+      if (!map || !svg || !Number.isFinite(factor) || factor <= 0) return;
+      void map.rescale(markmapScale(svg) * factor);
+    },
+  }));
   return (
-    <div className="cable-hierarchy">
+    <div className={`cable-hierarchy${presenting ? " is-present" : ""}`}>
       <svg ref={svgRef} role="img" aria-label="Cable hierarchy" />
     </div>
   );
-}
+});
 

@@ -32,6 +32,7 @@ vi.mock("../src/api", () => ({
 }));
 
 import { CableEditor } from "../src/cable/CableEditor";
+import { presentPictureTheme } from "../src/cable/titles";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 function SearchProbe() {
@@ -40,6 +41,11 @@ function SearchProbe() {
 }
 
 describe("cable map present", () => {
+  it("draws connection and hierarchy on the light present surface", () => {
+    expect(presentPictureTheme("dark")).toBe("light");
+    expect(presentPictureTheme("light")).toBe("light");
+  });
+
   let root: Root | null = null;
 
   afterEach(() => {

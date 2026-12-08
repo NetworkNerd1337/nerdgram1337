@@ -8,8 +8,8 @@ import { isFormField, keyEventFrom, presentationAction } from "../lib/presentati
 import { cssTransform, fitModeLabel, ZOOM_STEP } from "../lib/viewTransform";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CableGrid } from "./CableGrid";
-import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
-import { viewTitle } from "./titles";
+import { ConnectionView, HierarchyView, RackView, TraceView, type HierarchyHandle } from "./CableViews";
+import { presentPictureTheme, viewTitle } from "./titles";
 
 type CableView = "grid" | "connection" | "trace" | "racks" | "hierarchy";
 
@@ -32,14 +32,17 @@ export function CablePresent({
   onExit: () => void;
 }) {
   const picture = view !== "grid";
+  const hierarchy = view === "hierarchy";
   const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
+  const hierarchyRef = useRef<HierarchyHandle>(null);
+  const [treeZoom, setTreeZoom] = useState(1);
   const [moreOpen, setMoreOpen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const viewport = useStageSize(stageRef);
   const [content, setContent] = useState<{ width: number; height: number } | null>(null);
   const [titleOn, setTitleOn] = useState(true);
-  const camera = useDiagramView(picture ? viewport : null, picture ? content : null);
+  const camera = useDiagramView(picture && !hierarchy ? viewport : null, picture && !hierarchy ? content : null);
   const cameraRef = useRef(camera);
   useEffect(() => {
     cameraRef.current = camera;
@@ -88,6 +91,16 @@ export function CablePresent({
       const cam = cameraRef.current;
       if (action.type === "exit") onExit();
       else if (!picture) return;
+      else if (hierarchy) {
+        if (action.type === "zoom") {
+          hierarchyRef.current?.zoomBy(action.factor);
+          setTreeZoom((value) => value * action.factor);
+        } else if (action.type === "reset") {
+          hierarchyRef.current?.fit();
+          setTreeZoom(1);
+        }
+        return;
+      }
       else if (action.type === "zoom") cam.zoomAtPoint(gestures.focalRef.current, action.factor);
       else if (action.type === "pan") cam.pan(action.dx, action.dy);
       else if (action.type === "rotate") cam.rotate(action.degrees);
@@ -95,9 +108,25 @@ export function CablePresent({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [gestures.focalRef, onExit, picture]);
+  }, [gestures.focalRef, hierarchy, onExit, picture]);
 
-  const pct = Math.round(camera.view.scale * 100);
+  const pct = Math.round((hierarchy ? treeZoom : camera.view.scale) * 100);
+  const zoomBy = (factor: number) => {
+    if (hierarchy) {
+      hierarchyRef.current?.zoomBy(factor);
+      setTreeZoom((value) => value * factor);
+      return;
+    }
+    camera.zoomAtPoint(gestures.focalRef.current, factor);
+  };
+  const fitPicture = () => {
+    if (hierarchy) {
+      hierarchyRef.current?.fit();
+      setTreeZoom(1);
+      return;
+    }
+    camera.cycleFit();
+  };
 
   return (
     <div className={`cable-present presentation${compact ? " is-compact" : ""}`} id="presentation-root" role="dialog" aria-label="Presentation">
@@ -109,16 +138,19 @@ export function CablePresent({
         onPointerUp={picture ? gestures.onPointerUp : undefined}
         onPointerCancel={picture ? gestures.onPointerCancel : undefined}
       >
-        {picture ? (
+        {hierarchy ? (
+          <div className="cable-stage cable-present-hierarchy">
+            <HierarchyView ref={hierarchyRef} doc={doc} themeKey={presentPictureTheme(theme)} presenting />
+          </div>
+        ) : picture ? (
           <div
             ref={innerRef}
             className="presentation-canvas cable-stage"
             style={content ? { transform: cssTransform(camera.view, content) } : undefined}
           >
-            {view === "connection" ? <ConnectionView doc={doc} theme={theme} /> : null}
+            {view === "connection" ? <ConnectionView doc={doc} theme={presentPictureTheme(theme)} /> : null}
             {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={onTrace} /> : null}
             {view === "racks" ? <RackView doc={doc} /> : null}
-            {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={theme} /> : null}
           </div>
         ) : (
           <div className="cable-stage">
@@ -131,13 +163,13 @@ export function CablePresent({
       <div className="presentation-bar is-visible">
         {picture ? (
           <>
-            <button type="button" className="btn" aria-label="Zoom out" onClick={() => camera.zoomAtPoint(gestures.focalRef.current, 1 / ZOOM_STEP)}>
+            <button type="button" className="btn" aria-label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)}>
               −
             </button>
             <span className="presentation-zoom" aria-label={`Zoom ${pct}%`}>
               {pct}%
             </span>
-            <button type="button" className="btn" aria-label="Zoom in" onClick={() => camera.zoomAtPoint(gestures.focalRef.current, ZOOM_STEP)}>
+            <button type="button" className="btn" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>
               +
             </button>
             {compact ? null : (
@@ -155,7 +187,7 @@ export function CablePresent({
               className="btn"
               aria-label={fitModeLabel(camera.fitMode)}
               title={`${fitModeLabel(camera.fitMode)}. Click to change how the picture fits.`}
-              onClick={() => camera.cycleFit()}
+              onClick={fitPicture}
             >
               Fit
             </button>

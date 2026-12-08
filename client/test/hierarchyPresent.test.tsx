@@ -110,8 +110,15 @@ describe("cable hierarchy presentation", () => {
     });
     await settle();
     expect(host.querySelectorAll(".cable-hierarchy")).toHaveLength(1);
-    expect(host.querySelector("#presentation-root .cable-hierarchy")).toBeTruthy();
+    expect(host.querySelector("#presentation-root .cable-present-hierarchy .cable-hierarchy")).toBeTruthy();
+    expect(host.querySelector("#presentation-root .presentation-canvas .cable-hierarchy")).toBeNull();
     expect(host.querySelectorAll(".cable-stage")).toHaveLength(1);
+    const fit = host.querySelector<HTMLButtonElement>("[aria-label^='Fit']");
+    await act(async () => {
+      fit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await settle();
+    expect(nanTransforms(host)).toEqual([]);
     expect(nanTransforms(host)).toEqual([]);
     const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     await act(async () => {

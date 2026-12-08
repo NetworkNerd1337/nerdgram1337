@@ -7490,6 +7490,29 @@ g.edgeLabel.is-traced {
   overflow: auto;
   padding-bottom: 4.5rem;
 }
+.cable-present .cable-present-hierarchy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.cable-present .cable-present-hierarchy .cable-hierarchy {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.cable-present .cable-present-hierarchy .cable-hierarchy svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+}
 .cable-present .cable-grid-wrap {
   height: 100%;
   min-height: 0;
