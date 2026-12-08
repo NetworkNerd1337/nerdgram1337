@@ -1268,7 +1268,7 @@ Each card shows a preview, the name, a short description, a category, and the di
 
 **Use template** on a diagram asks for a **File name** and a folder. The folder list is the same picker used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
 
-**Use template** on a cable map does not ask for a file name. It opens `/tools/cables/new` with that template as an unsaved draft. Nothing is written until you save it in the cable editor. The command palette entry **New from template:** for a cable map does the same thing. Diagram entries still open the file-name dialog.
+**Use template** on a cable map does not ask for a file name. It opens `/tools/cables/new` with that template as an unsaved draft. Nothing is written until you save it in the cable editor. The command palette entry **New cable map from template:** does the same thing. In the cable editor, **Commands** lists History, Present, Rename file, Move to trash, Bookmark, the exports, Print, each view, Add row, and Create as template. **Create as template** saves a copy in the Cable maps category. The original file is not changed. Diagram entries still open the file-name dialog.
 
 ### Create as template
 

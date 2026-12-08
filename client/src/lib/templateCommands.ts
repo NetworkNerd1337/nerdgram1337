@@ -20,6 +20,7 @@ export type TemplateCommandSource = {
   category: string;
   diagramType: string;
   tags: readonly string[];
+  kind?: "diagram" | "cable";
 };
 
 export function templatePaletteCommands(
@@ -36,7 +37,11 @@ export function templatePaletteCommands(
   const use = templates.map(
     (template): PaletteCommand => ({
       id: `template.use.${template.id}`,
-      title: `New from template: ${template.title.trim() || template.id}`,
+      title: `${
+        template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
+          ? "New cable map from template"
+          : "New from template"
+      }: ${template.title.trim() || template.id}`,
       section: "Templates",
       keywords: [
         "new",

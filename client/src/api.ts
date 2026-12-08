@@ -653,6 +653,25 @@ export const api = {
       body: JSON.stringify(body),
     }),
   templates: () => request<{ templates: TemplateSummary[] }>("/api/templates"),
+  cableTemplates: () =>
+    request<{ templates: { id: string; title: string; description: string; tags: string[]; document: unknown }[] }>(
+      "/api/cable-templates",
+    ),
+  readCableTemplate: (id: string) =>
+    request<{ id: string; title: string; description: string; tags: string[]; document: unknown }>(
+      `/api/cable-templates/${encodeURIComponent(id)}`,
+    ),
+  createCableTemplate: (body: {
+    name?: string;
+    description?: string;
+    tags?: string[];
+    document: unknown;
+    replace?: boolean;
+  }) =>
+    request<{ id: string; title: string }>("/api/cable-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>

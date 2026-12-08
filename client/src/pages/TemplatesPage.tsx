@@ -14,6 +14,7 @@ import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
 import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId } from "../lib/cableGallery";
+import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
@@ -92,7 +93,11 @@ export function TemplatesPage() {
     };
   }, [reloadKey]);
 
-  const gallery = useMemo(() => [...diagramGalleryCards(templates), ...cableGalleryCards()], [templates]);
+  const [userCables, setUserCables] = useState<TemplateSummary[]>([]);
+  const gallery = useMemo(
+    () => [...diagramGalleryCards(templates), ...cableGalleryCards(), ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] }))],
+    [templates, userCables],
+  );
   const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
   const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
   const sections = useMemo(
@@ -115,11 +120,58 @@ export function TemplatesPage() {
   };
 
   useEffect(() => {
-    if (!cableUse) return;
-    const doc = cableTemplateById(requestedUse);
-    if (!doc) return;
-    navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
-  }, [cableUse, requestedUse, navigate]);
+    let dead = false;
+    void api.cableTemplates().then(
+      (result) => {
+        if (dead) return;
+        setUserCables(
+          result.templates.map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            tags: item.tags,
+            category: "Cable maps",
+            theme: null,
+            diagramType: "Cable map",
+            cacheKey: item.id,
+            malformed: false,
+            error: null,
+            source: "",
+            origin: "user" as const,
+          })),
+        );
+      },
+      () => {
+        if (!dead) setUserCables([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (!requestedUse) return;
+    const builtin = isCableTemplateId(requestedUse) ? cableTemplateById(requestedUse) : null;
+    if (builtin) {
+      navigate("/tools/cables/new", { replace: true, state: { cableDraft: builtin, cableTemplateId: requestedUse } });
+      return;
+    }
+    if (isCableTemplateId(requestedUse)) return;
+    let dead = false;
+    void api.readCableTemplate(requestedUse).then(
+      (loaded) => {
+        if (dead) return;
+        const doc = normalizeDocument(loaded.document);
+        if (!doc) return;
+        navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
+      },
+      () => undefined,
+    );
+    return () => {
+      dead = true;
+    };
+  }, [requestedUse, navigate]);
 
   const scrolledHash = useRef("");
   useEffect(() => {
@@ -148,8 +200,18 @@ export function TemplatesPage() {
       return;
     }
     const doc = cableTemplateById(template.id);
-    if (!doc) return;
-    navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
+    if (doc) {
+      navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
+      return;
+    }
+    void api.readCableTemplate(template.id).then(
+      (loaded) => {
+        const saved = normalizeDocument(loaded.document);
+        if (!saved) return;
+        navigate("/tools/cables/new", { state: { cableDraft: saved, cableTemplateId: template.id } });
+      },
+      () => undefined,
+    );
   };
 
   const closeDialog = () => {

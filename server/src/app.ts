@@ -13,6 +13,7 @@ import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import * as cableMaps from "./cableMap/store.js";
+import * as cableUserTemplates from "./cableMap/userTemplates.js";
 import {
   createDevCors,
   createHostGuard,
@@ -1465,6 +1466,31 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.post("/api/templates", async (req, res) => {
     try {
       const created = await templates.createUserTemplate(req.body ?? {});
+      res.status(201).json(created);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cable-templates", async (_req, res) => {
+    try {
+      res.json({ templates: await cableUserTemplates.listUserCableTemplates() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cable-templates/:id", async (req, res) => {
+    try {
+      res.json(await cableUserTemplates.readUserCableTemplate(String(req.params.id || "")));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/cable-templates", async (req, res) => {
+    try {
+      const created = await cableUserTemplates.createUserCableTemplate(req.body ?? {});
       res.status(201).json(created);
     } catch (err) {
       sendError(res, err);
