@@ -461,6 +461,19 @@ describe("cable map files stay apart from diagrams", () => {
     expect(again.body.path).toBe("Echo (copy 2).cablemap.json");
     const opened = await request(api).get("/api/cablemaps/file").query({ path: copied.body.path }).set("Host", HOST);
     expect(opened.body.document.name).toBe("Echo");
+    const listed = await request(api).get("/api/cablemaps").set("Host", HOST);
+    const copy = listed.body.maps.find((map: { path: string }) => map.path === "Echo (copy).cablemap.json");
+    expect(copy.preview).toContain(">Echo (copy)<");
+    expect(copy.preview).not.toContain(">Echo<");
+    const renamedFile = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Echo two.cablemap.json",
+      document: emptyCableMap("Echo empty"),
+    });
+    expect(renamedFile.status).toBe(200);
+    const after = await request(api).get("/api/cablemaps").set("Host", HOST);
+    const renamed = after.body.maps.find((map: { path: string }) => map.path === "Echo two.cablemap.json");
+    expect(renamed.preview).toContain(">Echo two<");
+    expect(renamed.preview).not.toContain("Echo empty");
     const rejected = await request(api).patch("/api/rename").set(json).send({
       from: "Echo.cablemap.json",
       to: "Echo.mmd.cablemap.json",

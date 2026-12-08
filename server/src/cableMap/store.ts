@@ -28,6 +28,11 @@ export async function listCableMaps(): Promise<CableMapSummary[]> {
   return found;
 }
 
+/** The card heading is the file name. The preview uses that same name. */
+function cablePreviewTitle(fileName: string): string {
+  return fileName.replace(/\.cablemap\.json$/i, "") || "Cable map";
+}
+
 async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promise<void> {
   let entries: import("node:fs").Dirent[];
   try {
@@ -51,22 +56,24 @@ async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promis
       const raw = await fs.readFile(abs, "utf8");
       const document = normalizeDocument(JSON.parse(raw) as unknown);
       const name = document?.name || entry.name;
+      const fileTitle = cablePreviewTitle(entry.name);
       out.push({
         path: rel,
         name,
         mtimeMs: stat.mtimeMs,
         runs: document?.runs.length ?? 0,
         labels: (document?.runs ?? []).map((run) => run.label).filter(Boolean).slice(0, 80),
-        preview: cablePreviewSvg(document ?? emptyCableMap(name)),
+        preview: cablePreviewSvg(document ? { ...document, name: fileTitle } : emptyCableMap(fileTitle)),
       });
     } catch {
+      const fileTitle = cablePreviewTitle(entry.name);
       out.push({
         path: rel,
         name: entry.name,
         mtimeMs: 0,
         runs: 0,
         labels: [],
-        preview: cablePreviewSvg(emptyCableMap(entry.name.replace(/\.cablemap\.json$/i, ""))),
+        preview: cablePreviewSvg(emptyCableMap(fileTitle)),
       });
     }
   }
