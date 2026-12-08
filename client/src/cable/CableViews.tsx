@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
-import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
+import { fitMarkmapInLayout, fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -113,7 +113,7 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
       if (dead || !ready) return;
       const existing = mapRef.current;
       if (existing) {
-        void fitMarkmapWhenReady(existing, svg);
+        void existing.fit();
         return;
       }
       if (creating) return;
@@ -133,7 +133,8 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
             return;
           }
           const { root } = new Transformer([]).transform(markdown);
-          const palette = markmapPalette();
+          const themeRoot = presenting ? host.closest(".presentation") ?? document.documentElement : document.documentElement;
+          const palette = markmapPalette(presenting ? themeRoot : undefined);
           if (presenting) {
             const width = host.clientWidth;
             const height = host.clientHeight;
@@ -144,7 +145,6 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
           } else {
             giveMarkmapViewport(host);
           }
-          const themeRoot = presenting ? host.closest(".presentation") ?? document.documentElement : document.documentElement;
           const map = Markmap.create(host, {
             autoFit: false,
             initialExpandLevel: 4,
@@ -158,7 +158,10 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
               ),
           }, root);
           const fit = map.fit.bind(map);
-          map.fit = (maxScale?: number) => fitMarkmapWhenReady({ fit: () => fit(maxScale) }, host);
+          map.fit = (maxScale?: number) =>
+            presenting
+              ? fitMarkmapInLayout({ fit: () => fit(maxScale) }, host)
+              : fitMarkmapWhenReady({ fit: () => fit(maxScale) }, host);
           mapRef.current = map;
           creating = false;
         } catch (err) {
@@ -182,7 +185,7 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
       const map = mapRef.current;
       const svg = svgRef.current;
       if (!map || !svg) return;
-      void fitMarkmapWhenReady(map, svg);
+      void map.fit();
     },
     zoomBy: (factor: number) => {
       const map = mapRef.current;

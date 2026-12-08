@@ -180,6 +180,19 @@ export function useDiagramView(viewport: Size | null, content: Size | null, opti
     setView(fitted);
   }, [rememberMode]);
 
+  /** Page fit at the current angle. The whole picture stays on screen and centered. */
+  const fitPage = useCallback(() => {
+    const vp = viewportRef.current;
+    const ct = contentRef.current;
+    const rotation = viewRef.current.rotation;
+    rememberMode("page");
+    if (!vp || !ct) return;
+    const fitted = fitTo(vp, ct, rotation, "page");
+    fittedBaseline.current = fitted;
+    viewRef.current = fitted;
+    setView(fitted);
+  }, [rememberMode]);
+
   const toggleActual = useCallback(
     (focal: Point) => {
       const vp = viewportRef.current;
@@ -207,5 +220,5 @@ export function useDiagramView(viewport: Size | null, content: Size | null, opti
     return isFitted(viewRef.current, vp, ct);
   }, []);
 
-  return { view, fitMode, atFit, placed, isAtFit, zoomAtPoint, pan, rotate, rotateFree, reset, cycleFit, toggleActual, centerOn };
+  return { view, fitMode, atFit, placed, isAtFit, zoomAtPoint, pan, rotate, rotateFree, reset, cycleFit, fitPage, toggleActual, centerOn };
 }

@@ -4783,6 +4783,9 @@ button.status-pill {
   --danger: #b43838;
   --ok: #2f6b4f;
   --shadow: 0 10px 30px rgba(28, 36, 32, 0.08);
+  --topo-router: #1e5c86;
+  --topo-switch: #2a6a4a;
+  --topo-firewall: #8a5a12;
   position: fixed;
   inset: 0;
   z-index: 60;

@@ -27,8 +27,36 @@ export function markmapHostIsReady(svg: SVGSVGElement): boolean {
   return box.width > 1 && box.height > 1;
 }
 
-export function markmapPalette(): string[] {
-  const style = getComputedStyle(document.documentElement);
+/**
+ * Size Markmap should fit into. `clientWidth` ignores a CSS rotate on the
+ * presentation frame. The bounding box is that rotated frame, and fitting
+ * into it parks the tree in a corner.
+ */
+export function markmapLayoutSize(svg: SVGSVGElement): { width: number; height: number } | null {
+  const width = svg.clientWidth;
+  const height = svg.clientHeight;
+  if (width > 1 && height > 1) return { width, height };
+  const box = svg.getBoundingClientRect();
+  if (box.width > 1 && box.height > 1) return { width: box.width, height: box.height };
+  return null;
+}
+
+/** Fit using the layout size, even while a parent CSS transform is applied. */
+export function fitMarkmapInLayout(map: { fit: (maxScale?: number) => Promise<void> }, svg: SVGSVGElement): Promise<void> {
+  const size = markmapLayoutSize(svg);
+  if (!size) return Promise.resolve();
+  const previous = svg.getBoundingClientRect;
+  svg.getBoundingClientRect = () => new DOMRect(0, 0, size.width, size.height);
+  try {
+    return map.fit();
+  } finally {
+    svg.getBoundingClientRect = previous;
+  }
+}
+
+export function markmapPalette(root?: Element): string[] {
+  if (typeof document === "undefined") return ["#2f6f8f", "#1e5c86", "#2a6a4a", "#8a5a12", "#1c2420"];
+  const style = getComputedStyle(root ?? document.documentElement);
   const pick = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return [pick("--accent", "#2f6f8f"), pick("--topo-router", "#1e5c86"), pick("--topo-switch", "#2a6a4a"), pick("--topo-firewall", "#8a5a12"), pick("--ink", "#1c2420")];
 }

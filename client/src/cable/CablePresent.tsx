@@ -104,7 +104,11 @@ export function CablePresent({
     camera.zoomAtPoint(gestures.focalRef.current, factor);
   };
   const fitPicture = () => {
-    if (hierarchy) hierarchyRef.current?.fit();
+    if (hierarchy) {
+      hierarchyRef.current?.fit();
+      camera.fitPage();
+      return;
+    }
     camera.cycleFit();
   };
   const rotateBy = (degrees: number) => {
