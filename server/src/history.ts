@@ -405,6 +405,10 @@ function namedCount(index: RevisionIndex): number {
   return index.revisions.filter((revision) => isNamedRevision(revision)).length;
 }
 
+function historyKind(index: RevisionIndex): "diagram" | "cable map" {
+  return isCableMapPath(index.path) ? "cable map" : "diagram";
+}
+
 function assertBaselineRoom(index: RevisionIndex): void {
   const cap = baselineCap();
   const used = namedCount(index);
@@ -412,7 +416,7 @@ function assertBaselineRoom(index: RevisionIndex): void {
     const noun = cap === 1 ? "named baseline" : "named baselines";
     throw httpFail(
       409,
-      `This diagram already has ${cap} ${noun}. That is the limit. Remove a baseline before adding another.`,
+      `This ${historyKind(index)} already has ${cap} ${noun}. That is the limit. Remove a baseline before adding another.`,
       "baseline_limit",
       { baselineCap: cap, baselineCount: used },
     );
@@ -424,7 +428,7 @@ function assertUniqueName(index: RevisionIndex, name: string, exceptId?: string)
     (revision) => isNamedRevision(revision) && revision.name === name && revision.id !== exceptId,
   );
   if (clash) {
-    throw httpFail(409, `A baseline named "${name}" already exists on this diagram.`, "baseline_exists", {
+    throw httpFail(409, `A baseline named "${name}" already exists on this ${historyKind(index)}.`, "baseline_exists", {
       id: clash.id,
     });
   }
