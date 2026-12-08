@@ -11,6 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 
 const readCableMap = vi.hoisted(() => vi.fn());
+const readCableTemplate = vi.hoisted(() => vi.fn());
+const renameCableTemplate = vi.hoisted(() => vi.fn());
+const updateCableTemplate = vi.hoisted(() => vi.fn());
 const rename = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", () => ({
@@ -25,6 +28,9 @@ vi.mock("../src/api", () => ({
   },
   api: {
     readCableMap,
+    readCableTemplate,
+    renameCableTemplate,
+    updateCableTemplate,
     rename,
     acquireLock: vi.fn(async () => ({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 })),
     heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
@@ -208,6 +214,89 @@ describe("cable editor chrome", () => {
     expect(rule).toContain("flex: 1 1 100%");
     expect(rule).not.toContain("max-width: 6rem");
     expect(css).toContain(".cable-editor-frame > .info-tags");
+  });
+
+  it("marks a saved template and sends Back to the gallery", async () => {
+    readCableTemplate.mockResolvedValue({
+      id: "lab-closet",
+      title: "Lab closet",
+      description: "",
+      tags: [],
+      document: emptyCableMap("Lab closet"),
+    });
+    const host = await renderAt("/tools/cables/template/lab-closet");
+    expect(host.textContent).toContain("Editing template");
+    expect(host.textContent).toContain("Templates");
+    expect(host.textContent).toContain("Cable maps");
+    expect(host.querySelector("[aria-label='Back to templates']")).toBeTruthy();
+    const back = [...host.querySelectorAll("a")].find((link) => link.textContent === "Back to gallery");
+    expect(back?.getAttribute("href")).toBe("/templates?category=Cable%20maps");
+    expect(host.textContent).not.toContain("Back to dashboard");
+    expect(document.title).toContain("template");
+    expect(host.textContent).toContain("Editing a cable map template. Save writes this template.");
+    expect(host.textContent).not.toContain("Not saved yet");
+    updateCableTemplate.mockResolvedValue({ id: "lab-closet", title: "Lab closet" });
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
+    await act(async () => {
+      save?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).not.toContain("Not saved yet");
+    expect(host.textContent).not.toContain("Editing a cable map template. Save writes this template.");
+  });
+
+  it("clears a template rename notice when the next name is refused", async () => {
+    readCableTemplate.mockImplementation(async (id: string) => ({
+      id,
+      title: id === "lab-west" ? "Lab west" : "Lab closet",
+      description: "",
+      tags: [],
+      document: emptyCableMap(id === "lab-west" ? "Lab west" : "Lab closet"),
+    }));
+    renameCableTemplate.mockImplementation(async (_id: string, name: string) => {
+      if (!/[a-z0-9]/i.test(name)) throw new Error("Template name needs a letter or number");
+      return { id: "lab-west", title: name };
+    });
+    const host = await renderAt("/tools/cables/template/lab-closet");
+    const openRename = () => host.querySelector<HTMLButtonElement>(".breadcrumb-current");
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      openRename()?.click();
+    });
+    const input = host.querySelector<HTMLInputElement>("input[aria-label='Template name']");
+    if (!input) throw new Error("missing rename");
+    await act(async () => {
+      set?.call(input, "Lab west");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.blur();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain("Renamed the template.");
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>(".breadcrumb-current")?.click();
+    });
+    const again = host.querySelector<HTMLInputElement>("input[aria-label='Template name']");
+    if (!again) throw new Error("missing rename");
+    await act(async () => {
+      set?.call(again, "!!!");
+      again.dispatchEvent(new Event("input", { bubbles: true }));
+      again.dispatchEvent(new Event("change", { bubbles: true }));
+      again.blur();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain("letter or number");
+    expect(host.textContent).not.toContain("Renamed the template.");
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.textContent).not.toContain("letter or number");
   });
 
   it("says a root cable map goes back to the dashboard", async () => {

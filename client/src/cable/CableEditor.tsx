@@ -29,11 +29,16 @@ import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { touchRecent, readRecent, rewriteRecent, writeRecent } from "../lib/recent";
-import { updateRun } from "../../../server/src/cableMap/grid.ts";
+import { addRun, updateRun } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { useCommandHost } from "../components/commandPaletteContext";
+import { Modal } from "../components/Modal";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
+import { cableEditorCommands, type CableViewId } from "../lib/cableCommands";
+import { registerCommands } from "../lib/commands";
 import { displayName, parentPath } from "../lib/paths";
+import { startPresentation } from "../lib/presentationFullscreen";
 import { readFailureMessage } from "../lib/readError";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "./autosave";
@@ -63,12 +68,15 @@ function documentIsUnsaved(current: CableMapDocument | null, pending: PendingCel
 export function CableEditor({
   filePath,
   draft,
+  templateId = "",
   exitHref = "/tools/cables",
   onSaved,
   onDirty,
 }: {
   filePath: string;
   draft: CableMapDocument | null;
+  /** A saved cable template. Save writes the template, not a library file. */
+  templateId?: string;
   exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
@@ -86,6 +94,12 @@ export function CableEditor({
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [renamingFile, setRenamingFile] = useState(false);
+  const [templateDialog, setTemplateDialog] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
+  const [templateTags, setTemplateTags] = useState("");
+  const [templateClash, setTemplateClash] = useState("");
+  const [templateError, setTemplateError] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const renamingRef = useRef(false);
   const savedFromNav = (() => {
@@ -155,6 +169,7 @@ export function CableEditor({
 
   useEffect(() => {
     if (!presenting) return;
+    document.body.dataset.presenting = "true";
     const root = document.getElementById("presentation-root");
     let engaged = false;
     if (root) {
@@ -178,6 +193,7 @@ export function CableEditor({
     document.addEventListener("webkitfullscreenchange", onFullscreen);
     return () => {
       engaged = false;
+      delete document.body.dataset.presenting;
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("fullscreenchange", onFullscreen);
       document.removeEventListener("webkitfullscreenchange", onFullscreen);
@@ -200,9 +216,9 @@ export function CableEditor({
   }, []);
 
   useEffect(() => {
-    if (path || !doc) return;
+    if (path || !doc || templateId) return;
     writeCableDraft(doc);
-  }, [doc, path]);
+  }, [doc, path, templateId]);
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
@@ -362,6 +378,21 @@ export function CableEditor({
       ...doc,
       name: mode === "copy" ? copyDisplayName(doc.name || "Cable map") : doc.name || "Cable map",
     };
+    if (templateId && mode === "write") {
+      try {
+        await api.updateCableTemplate(templateId, { name: document.name, tags: document.tags, document });
+        setDoc(document);
+        setSavedJson(JSON.stringify(document));
+        setSaveState("saved");
+        setNotice("Saved the template.");
+        onSaved();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save that template.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const target = mode === "copy" ? copyPath || copyName || cableMapFileName(`${doc.name} copy`) : path || cableMapFileName(doc.name);
     try {
       const saved = await api.writeCableMap(target, document, {
@@ -401,7 +432,7 @@ export function CableEditor({
     } finally {
       setBusy(false);
     }
-  }, [copyName, doc, filePath, hash, navigate, onSaved, path]);
+  }, [copyName, doc, filePath, hash, navigate, onSaved, path, templateId]);
 
   const flushAutosave = useCallback(() => {
     const run = flushTail.current.catch(() => undefined).then(() => flushOnce());
@@ -620,16 +651,28 @@ export function CableEditor({
 
   const shownPath = path || filePath;
   const visibleStem = shownPath ? displayName(shownPath) : doc?.name || "Cable map";
-  usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(visibleStem));
+  usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(templateId ? `${visibleStem} template` : visibleStem));
   const pillState =
     !readOnly && dirty && path && !conflict && !nameClash && saveState !== "paused" ? "saving" : saveState;
   const saveLabel = saveStatusLabel(pillState, readOnly);
   const pictureBlocked = view === "trace" && !traceQuery.trim();
   const pictureTitle = "Choose a cable or port to trace before exporting SVG or PNG.";
 
+  useEffect(() => {
+    if (!templateId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || renamingRef.current) return;
+      setError("");
+      setNotice((current) => (current === "Renamed the template." ? "" : current));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [templateId]);
+
   const startRename = () => {
     if (readOnly || !doc) return;
     setError("");
+    if (templateId) setNotice("");
     setRenameValue(path ? displayName(path) : doc.name);
     renamingRef.current = true;
     setRenamingFile(true);
@@ -641,12 +684,33 @@ export function CableEditor({
     setRenamingFile(false);
     const rejected = cableRenameMessage(renameValue);
     if (rejected) {
+      if (templateId) setNotice("");
       setError(rejected);
       return;
     }
     const stem = renameValue.trim().replace(/\.cablemap\.json$/i, "");
     if (/[\\/]/.test(stem)) {
+      if (templateId) setNotice("");
       setError("Type a file name, not a folder path.");
+      return;
+    }
+    if (templateId) {
+      if (stem === doc.name) return;
+      try {
+        const renamed = await api.renameCableTemplate(templateId, stem);
+        const next = { ...doc, name: renamed.title || stem };
+        docRef.current = next;
+        setDoc(next);
+        setSavedJson(JSON.stringify(next));
+        setError("");
+        navigate(`/tools/cables/template/${encodeURIComponent(renamed.id)}`, {
+          replace: true,
+          state: { savedNotice: "Renamed the template." },
+        });
+      } catch (err) {
+        setNotice("");
+        setError(err instanceof Error ? err.message : "Could not rename that template.");
+      }
       return;
     }
     if (!path) {
@@ -697,6 +761,77 @@ export function CableEditor({
     else downloadLabelCsv(doc, exportStem);
   };
 
+  const openCreateTemplate = () => {
+    if (!doc) return;
+    setTemplateName(shownPath ? displayName(shownPath) : doc.name);
+    setTemplateDescription("");
+    setTemplateTags((doc.tags ?? []).join(", "));
+    setTemplateClash("");
+    setTemplateError("");
+    setTemplateDialog(true);
+  };
+
+  const saveAsTemplate = async (replace = false) => {
+    if (!doc) return;
+    setTemplateClash("");
+    setTemplateError("");
+    try {
+      await api.createCableTemplate({
+        name: templateName.trim() || doc.name,
+        description: templateDescription,
+        tags: templateTags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        document: doc,
+        replace,
+      });
+      setTemplateDialog(false);
+      setNotice("Saved as a cable map template.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setTemplateClash(err.message);
+        return;
+      }
+      setTemplateError(err instanceof Error ? err.message : "Could not save the template.");
+    }
+  };
+
+  useCommandHost({
+    route: "cable",
+    actions: {},
+    items: [],
+    trashItems: [],
+    hasPreview: false,
+    autoUpdate: false,
+    readOnly,
+    conflictOpen: Boolean(conflict),
+  });
+
+  useEffect(() => {
+    return registerCommands(
+      cableEditorCommands({
+        saved: Boolean(path),
+        readOnly,
+        onHistory: () => {
+          setHistoryToken(lockTokenRef.current);
+          setHistoryOpen(true);
+        },
+        onPresent: () => startPresentation(() => setPresenting(true)),
+        onRename: startRename,
+        onTrash: () => setConfirmTrash(true),
+        onBookmark: toggleBookmark,
+        onExport: (id) => chooseExport(id),
+        onView: (id: CableViewId) => setView(id),
+        onAddRow: () => {
+          if (!doc || readOnly) return;
+          setView("grid");
+          setDoc(addRun(doc));
+        },
+        onCreateTemplate: openCreateTemplate,
+        view,
+        template: Boolean(templateId),
+      }),
+    );
+  });
+
   const stage = doc ? (
     <>
       {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} /> : null}
@@ -712,11 +847,15 @@ export function CableEditor({
     <div className={`cable-editor-frame cable-editor${presenting ? " is-presenting" : ""}`}>
       <header className="editor-top">
         <div className="editor-top-title">
-          <Link to={exitHref} aria-label={parentPath(shownPath) ? "Back to folder" : "Back to dashboard"}>
+          <Link to={exitHref} aria-label={templateId ? "Back to templates" : parentPath(shownPath) ? "Back to folder" : "Back to dashboard"}>
             <Brand compact />
           </Link>
+          {templateId ? <span className="template-editing-badge">Editing template</span> : null}
           <EditorBreadcrumb
             filePath={shownPath || `${visibleStem}.cablemap.json`}
+            templateName={templateId ? visibleStem : null}
+            templateCategory={templateId ? "Cable maps" : undefined}
+            renameLabel={templateId ? "Template name" : "File name"}
             renaming={renamingFile}
             renameValue={renameValue}
             onRenameValue={setRenameValue}
@@ -726,6 +865,7 @@ export function CableEditor({
               renamingRef.current = false;
               setRenamingFile(false);
               setError("");
+              if (templateId) setNotice("");
             }}
           />
           {saveLabel ? (
@@ -735,7 +875,13 @@ export function CableEditor({
           ) : null}
         </div>
         <div className="editor-top-actions">
-          <HeaderActions className="header-actions" docs="cables" backToDashboard />
+          <HeaderActions
+            className="header-actions"
+            docs="cables"
+            backToDashboard={!templateId}
+            backHref={templateId ? exitHref : undefined}
+            backLabel="Back to gallery"
+          />
           {!path && doc ? (
             <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>
               Save
@@ -743,6 +889,12 @@ export function CableEditor({
           ) : null}
           <EditorMoreMenu
             items={[
+              {
+                id: "template",
+                label: "Create as template",
+                disabled: !doc,
+                onSelect: openCreateTemplate,
+              },
               {
                 id: "history",
                 label: "History",
@@ -795,7 +947,13 @@ export function CableEditor({
       ) : null}
       {doc ? (
         <>
-          {path ? null : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
+          {templateId ? (
+            saveState === "saved" ? null : (
+              <p className="cable-hint">Editing a cable map template. Save writes this template.</p>
+            )
+          ) : path ? null : (
+            <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>
+          )}
           <CableTags doc={doc} readOnly={readOnly} onChange={setDoc} />
           {path && presenceText ? (
             <EditorLockBanner
@@ -872,6 +1030,44 @@ export function CableEditor({
             }}
           />
         </Suspense>
+      ) : null}
+      {templateDialog ? (
+        <Modal
+          title="Create as template"
+          confirmLabel="Save template"
+          onClose={() => setTemplateDialog(false)}
+          onConfirm={() => void saveAsTemplate(false)}
+        >
+          <p className="dialog-note">
+            This saves a copy of the cable map as it is now. The original file is not changed. The
+            category is Cable maps.
+          </p>
+          {templateError ? <div className="error-banner">{templateError}</div> : null}
+          {templateClash ? (
+            <div className="error-banner">
+              {templateClash}{" "}
+              <button type="button" className="btn btn-ghost" onClick={() => void saveAsTemplate(true)}>
+                Replace
+              </button>
+            </div>
+          ) : null}
+          <label htmlFor="cable-template-name">Name</label>
+          <input id="cable-template-name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
+          <label htmlFor="cable-template-description">Description</label>
+          <input
+            id="cable-template-description"
+            value={templateDescription}
+            onChange={(event) => setTemplateDescription(event.target.value)}
+          />
+          <label htmlFor="cable-template-tags">Tags</label>
+          <input
+            id="cable-template-tags"
+            value={templateTags}
+            onChange={(event) => setTemplateTags(event.target.value)}
+            placeholder="lab, closet"
+          />
+          <p className="file-name-hint">Category: Cable maps</p>
+        </Modal>
       ) : null}
       {confirmTrash ? (
         <ConfirmDialog title="Move to trash" message={`Move "${displayName(path)}" to the trash? You can restore it from Trash.`} confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />

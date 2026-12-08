@@ -14,20 +14,26 @@ function itemKey(item: BreadcrumbItem, index: number): string {
 
 type EditorBreadcrumbProps = {
   filePath: string;
-  /** When set, the trail is Templates / User created / name instead of the file path. */
+  /** When set, the trail is Templates / category / name instead of the file path. */
   templateName?: string | null;
+  /** Gallery section for a template. Diagram templates stay in User created. */
+  templateCategory?: string;
   renaming?: boolean;
   renameValue?: string;
   onRenameValue?: (value: string) => void;
   onStartRename?: () => void;
   onCommitRename?: () => void;
   onCancelRename?: () => void;
+  /** Accessible name for the rename field. */
+  renameLabel?: string;
 };
 
 /** Editor header path. The last segment is the file name, never the front matter title. */
 export function EditorBreadcrumb({
   filePath,
   templateName = null,
+  templateCategory = "User created",
+  renameLabel = "File name",
   renaming = false,
   renameValue = "",
   onRenameValue,
@@ -39,7 +45,10 @@ export function EditorBreadcrumb({
   const segments = templateName
     ? [
         { label: "Templates", href: "/templates" },
-        { label: "User created", href: "/templates" },
+        {
+          label: templateCategory,
+          href: templateCategory === "Cable maps" ? "/templates?category=Cable%20maps" : "/templates",
+        },
         { label: templateName, href: null },
       ]
     : editorBreadcrumb(filePath);
@@ -75,7 +84,7 @@ export function EditorBreadcrumb({
               >
                 <input
                   ref={inputRef}
-                  aria-label="File name"
+                  aria-label={renameLabel}
                   value={renameValue}
                   onChange={(event) => onRenameValue?.(event.target.value)}
                   onKeyDown={(event) => {

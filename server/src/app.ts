@@ -13,6 +13,7 @@ import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import * as cableMaps from "./cableMap/store.js";
+import * as cableUserTemplates from "./cableMap/userTemplates.js";
 import {
   createDevCors,
   createHostGuard,
@@ -1466,6 +1467,56 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       const created = await templates.createUserTemplate(req.body ?? {});
       res.status(201).json(created);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cable-templates", async (_req, res) => {
+    try {
+      res.json({ templates: await cableUserTemplates.listUserCableTemplates() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/cable-templates/:id", async (req, res) => {
+    try {
+      res.json(await cableUserTemplates.readUserCableTemplate(String(req.params.id || "")));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/cable-templates", async (req, res) => {
+    try {
+      const created = await cableUserTemplates.createUserCableTemplate(req.body ?? {});
+      res.status(201).json(created);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/cable-templates/:id", async (req, res) => {
+    try {
+      res.json(await cableUserTemplates.updateUserCableTemplate(String(req.params.id || ""), req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/cable-templates/:id/rename", async (req, res) => {
+    try {
+      res.json(await cableUserTemplates.renameUserCableTemplate(String(req.params.id || ""), req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/cable-templates/:id", async (req, res) => {
+    try {
+      await cableUserTemplates.deleteUserCableTemplate(String(req.params.id || ""));
+      res.status(204).end();
     } catch (err) {
       sendError(res, err);
     }

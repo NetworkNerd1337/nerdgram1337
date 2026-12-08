@@ -59,9 +59,15 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
   const [templateEpoch, setTemplateEpoch] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    void api
-      .templates()
-      .then((result) => {
+    const savedCables =
+      typeof api.cableTemplates === "function"
+        ? api.cableTemplates().catch(() => ({ templates: [] }))
+        : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.cableTemplates>>["templates"] });
+    void Promise.all([
+      api.templates().catch(() => ({ templates: [] })),
+      savedCables,
+    ])
+      .then(([result, cable]) => {
         if (cancelled) return;
         syncTemplateCommands([
           ...result.templates,
@@ -72,6 +78,16 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
             category: item.category,
             diagramType: item.diagramType,
             tags: item.tags,
+            kind: "cable" as const,
+          })),
+          ...cable.templates.map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            category: "Cable maps",
+            diagramType: "Cable map",
+            tags: item.tags,
+            kind: "cable" as const,
           })),
         ]);
         setTemplateEpoch((value) => value + 1);

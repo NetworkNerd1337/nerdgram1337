@@ -102,15 +102,40 @@ export function CableMapPage() {
     writeRecent(localStorage, recent);
   }, [loading, recent, recentCleared]);
 
+  const templateEditId = location.pathname.startsWith("/tools/cables/template/")
+    ? decodeURIComponent(location.pathname.slice("/tools/cables/template/".length)).split("/")[0]
+    : "";
+  const [templateReady, setTemplateReady] = useState("");
+  useEffect(() => {
+    if (!templateEditId) return;
+    let dead = false;
+    void api.readCableTemplate(templateEditId).then(
+      (loaded) => {
+        const doc = normalizeDocument(loaded.document);
+        if (dead) return;
+        if (doc) setDraft(doc);
+        setTemplateReady(templateEditId);
+      },
+      () => {
+        if (!dead) setTemplateReady(templateEditId);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [templateEditId]);
+
   const fromGallery = location.pathname === "/tools/cables/new" ? draftFromState(location.state) : null;
   const remembered = location.pathname === "/tools/cables/new" && !fromGallery && !draft ? readCableDraft() : null;
   const activeDraft = fromGallery?.doc ?? draft ?? remembered;
 
-  const mode = location.pathname.startsWith("/tools/cables/from-data")
-    ? "data"
-    : location.pathname.startsWith("/tools/cables/edit/") || location.pathname === "/tools/cables/new"
-      ? "edit"
-      : "start";
+  const mode = templateEditId
+    ? "edit"
+    : location.pathname.startsWith("/tools/cables/from-data")
+      ? "data"
+      : location.pathname.startsWith("/tools/cables/edit/") || location.pathname === "/tools/cables/new"
+        ? "edit"
+        : "start";
   const filePath = mode === "edit" && location.pathname.startsWith("/tools/cables/edit/")
     ? decodeURIComponent(location.pathname.slice("/tools/cables/edit/".length))
     : "";
@@ -227,14 +252,22 @@ export function CableMapPage() {
     />
   ) : null;
 
+  if (templateEditId && templateReady !== templateEditId) {
+    return <p className="cable-page">Loading template…</p>;
+  }
+  if (templateEditId && !activeDraft) {
+    return <p className="cable-page">Template not found.</p>;
+  }
+
   if (mode === "edit") {
     return (
       <>
         <CableEditor
-          key={fromGallery?.templateId || filePath || "draft"}
+          key={templateEditId || fromGallery?.templateId || filePath || "draft"}
           filePath={filePath}
           draft={activeDraft}
-          exitHref={filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
+          templateId={templateEditId}
+          exitHref={templateEditId ? "/templates?category=Cable%20maps" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
           onSaved={() => void refreshQuiet()}
           onDirty={setDirty}
         />

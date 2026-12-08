@@ -14,6 +14,7 @@ import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
 import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId } from "../lib/cableGallery";
+import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
@@ -49,9 +50,11 @@ export function TemplatesPage() {
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [reloadKey, setReloadKey] = useState(0);
   const [sectionOpen, setSectionOpen] = useState<Record<string, boolean>>({});
-  const [renameTarget, setRenameTarget] = useState<TemplateSummary | null>(null);
+  const [renameTarget, setRenameTarget] = useState<(TemplateSummary & { kind?: "diagram" | "cable" }) | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<TemplateSummary | null>(null);
+  const [renameError, setRenameError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<(TemplateSummary & { kind?: "diagram" | "cable" }) | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const savingRef = useRef(false);
   const requestedFolder = searchParams.get("folder") ?? "";
   const folder =
@@ -92,7 +95,11 @@ export function TemplatesPage() {
     };
   }, [reloadKey]);
 
-  const gallery = useMemo(() => [...diagramGalleryCards(templates), ...cableGalleryCards()], [templates]);
+  const [userCables, setUserCables] = useState<TemplateSummary[]>([]);
+  const gallery = useMemo(
+    () => [...diagramGalleryCards(templates), ...cableGalleryCards(), ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] }))],
+    [templates, userCables],
+  );
   const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
   const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
   const sections = useMemo(
@@ -115,11 +122,58 @@ export function TemplatesPage() {
   };
 
   useEffect(() => {
-    if (!cableUse) return;
-    const doc = cableTemplateById(requestedUse);
-    if (!doc) return;
-    navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
-  }, [cableUse, requestedUse, navigate]);
+    let dead = false;
+    void api.cableTemplates().then(
+      (result) => {
+        if (dead) return;
+        setUserCables(
+          result.templates.map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            tags: item.tags,
+            category: "Cable maps",
+            theme: null,
+            diagramType: "Cable map",
+            cacheKey: item.id,
+            malformed: false,
+            error: null,
+            source: "",
+            origin: "user" as const,
+          })),
+        );
+      },
+      () => {
+        if (!dead) setUserCables([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (!requestedUse) return;
+    const builtin = isCableTemplateId(requestedUse) ? cableTemplateById(requestedUse) : null;
+    if (builtin) {
+      navigate("/tools/cables/new", { replace: true, state: { cableDraft: builtin, cableTemplateId: requestedUse } });
+      return;
+    }
+    if (isCableTemplateId(requestedUse)) return;
+    let dead = false;
+    void api.readCableTemplate(requestedUse).then(
+      (loaded) => {
+        if (dead) return;
+        const doc = normalizeDocument(loaded.document);
+        if (!doc) return;
+        navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
+      },
+      () => undefined,
+    );
+    return () => {
+      dead = true;
+    };
+  }, [requestedUse, navigate]);
 
   const scrolledHash = useRef("");
   useEffect(() => {
@@ -148,8 +202,18 @@ export function TemplatesPage() {
       return;
     }
     const doc = cableTemplateById(template.id);
-    if (!doc) return;
-    navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
+    if (doc) {
+      navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
+      return;
+    }
+    void api.readCableTemplate(template.id).then(
+      (loaded) => {
+        const saved = normalizeDocument(loaded.document);
+        if (!saved) return;
+        navigate("/tools/cables/new", { state: { cableDraft: saved, cableTemplateId: template.id } });
+      },
+      () => undefined,
+    );
   };
 
   const closeDialog = () => {
@@ -397,20 +461,34 @@ export function TemplatesPage() {
                                   )}
                                   {template.origin === "user" ? (
                                     <>
-                                      <Link className="btn btn-ghost" to={templateEditHref(template.id)}>
-                                        Edit
-                                      </Link>
+                                      {template.kind === "cable" ? (
+                                        <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
+                                          Edit
+                                        </Link>
+                                      ) : (
+                                        <Link className="btn btn-ghost" to={templateEditHref(template.id)}>
+                                          Edit
+                                        </Link>
+                                      )}
                                       <button
                                         type="button"
                                         className="btn btn-ghost"
                                         onClick={() => {
+                                          setRenameError("");
                                           setRenameTarget(template);
                                           setRenameValue(template.title);
                                         }}
                                       >
                                         Rename
                                       </button>
-                                      <button type="button" className="btn btn-ghost" onClick={() => setDeleteTarget(template)}>
+                                      <button
+                                        type="button"
+                                        className="btn btn-ghost"
+                                        onClick={() => {
+                                          setDeleteError("");
+                                          setDeleteTarget(template);
+                                        }}
+                                      >
                                         Delete
                                       </button>
                                     </>
@@ -454,12 +532,20 @@ export function TemplatesPage() {
           confirmLabel="Rename"
           onClose={() => setRenameTarget(null)}
           onConfirm={() => {
-            void api.renameTemplate(renameTarget.id, renameValue).then(() => {
-              setRenameTarget(null);
-              setReloadKey((value) => value + 1);
-            });
+            const rename =
+              renameTarget.kind === "cable"
+                ? api.renameCableTemplate(renameTarget.id, renameValue)
+                : api.renameTemplate(renameTarget.id, renameValue);
+            void rename.then(
+              () => {
+                setRenameTarget(null);
+                setReloadKey((value) => value + 1);
+              },
+              (err: unknown) => setRenameError(err instanceof Error ? err.message : "Could not rename that template."),
+            );
           }}
         >
+          {renameError ? <div className="error-banner">{renameError}</div> : null}
           <label htmlFor="rename-template">Name</label>
           <input id="rename-template" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} />
         </Modal>
@@ -470,13 +556,25 @@ export function TemplatesPage() {
           confirmLabel="Delete"
           onClose={() => setDeleteTarget(null)}
           onConfirm={() => {
-            void api.deleteTemplate(deleteTarget.id).then(() => {
-              setDeleteTarget(null);
-              setReloadKey((value) => value + 1);
-            });
+            const remove =
+              deleteTarget.kind === "cable"
+                ? api.deleteCableTemplate(deleteTarget.id)
+                : api.deleteTemplate(deleteTarget.id);
+            void remove.then(
+              () => {
+                setDeleteTarget(null);
+                setReloadKey((value) => value + 1);
+              },
+              (err: unknown) => setDeleteError(err instanceof Error ? err.message : "Could not delete that template."),
+            );
           }}
         >
-          <p>Delete this template? Diagrams already created from it stay where they are.</p>
+          {deleteError ? <div className="error-banner">{deleteError}</div> : null}
+          <p>
+            {deleteTarget.kind === "cable"
+              ? "Delete this cable map template? Cable maps already created from it stay where they are."
+              : "Delete this template? Diagrams already created from it stay where they are."}
+          </p>
         </Modal>
       ) : null}
     </div>
