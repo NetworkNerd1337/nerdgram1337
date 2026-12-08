@@ -26,16 +26,15 @@ export function EditorLockBanner({
   const format = useDateTimeFormat();
   const since = remote?.acquiredAt ? formatDateTime(remote.acquiredAt, { format }) : remote?.since;
   return (
-    <div className="editor-banner" role={remote ? "alert" : "status"} data-testid="editor-lock-banner">
+    <div className="editor-banner" role={remote ? "alert" : "status"} aria-live={remote ? "assertive" : "polite"} data-testid="editor-lock-banner">
       {remote ? (
         <div data-testid="instance-lock-alert">
           <strong>{remote.diagramName}</strong> is open on <strong>{remote.instanceName}</strong>
           {remote.hostname ? ` (${remote.hostname})` : ""} since {since}. Try again when it's closed.
         </div>
-      ) : (
+      ) : note ? (
         <div>{note}</div>
-      )}
-      {remote && note ? <div>{note}</div> : null}
+      ) : null}
       {readOnly ? (
         <div className="editor-banner-actions">
           <button type="button" className="btn btn-primary" onClick={onTakeOver}>

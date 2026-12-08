@@ -363,6 +363,7 @@ export async function heartbeatLock(
 ): Promise<ReturnType<typeof publicLock>> {
   const existing = await readLock(relativePath);
   if (!existing || existing.stale || existing.token !== token) {
+    if (existing && existing.token !== "unreadable" && existing.token !== token) throw await lockedError(existing);
     throw httpFail(423, "The editor lock is no longer held by this window.", "locked");
   }
   const identity = await getInstanceIdentity();
@@ -559,13 +560,23 @@ export type EditorPresence = {
 };
 
 /** Read-only list of editor locks. Tokens and process ids stay on disk. */
+function rowInstanceName(lock: LockFile, identity: { instanceId: string; instanceName: string }): string {
+  const named = lock.instanceName?.trim() ?? "";
+  if (named && named !== "This computer") return named;
+  if (lock.instanceId && lock.instanceId === identity.instanceId) return identity.instanceName;
+  const host = lock.hostname?.trim() ?? "";
+  if (host) return host;
+  return identity.instanceName;
+}
+
 export async function listEditing(): Promise<EditorPresence[]> {
+  const identity = await getInstanceIdentity();
   const locks = await eachLock();
   return locks
     .filter((lock) => lock.token !== "unreadable" && (lock.path.endsWith(".mmd") || lock.path.toLowerCase().endsWith(".cablemap.json")))
     .map((lock) => ({
       path: lock.path,
-      instanceName: lock.instanceName || lock.hostname || "This computer",
+      instanceName: rowInstanceName(lock, identity),
       hostname: lock.hostname || "",
       instanceId: lock.instanceId || "",
       acquiredAt: lock.acquiredAt,

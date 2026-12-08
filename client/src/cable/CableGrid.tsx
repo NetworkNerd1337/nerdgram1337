@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ClipboardEvent } from "react";
+import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Modal } from "../components/Modal";
 import {
   addFiberTrunk,
@@ -25,10 +25,12 @@ export function CableGrid({
   doc,
   onChange,
   readOnly = false,
+  onCellDraft,
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
   readOnly?: boolean;
+  onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -169,6 +171,7 @@ export function CableGrid({
                 onFocus={setFocus}
                 onMove={moveFocus}
                 onPaste={onPaste}
+                onCellDraft={onCellDraft}
                 readOnly={readOnly}
               />
             ))}
@@ -289,6 +292,7 @@ function GroupRows({
   onFocus,
   onMove,
   onPaste,
+  onCellDraft,
   readOnly,
 }: {
   groupKey: string;
@@ -302,6 +306,7 @@ function GroupRows({
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
   onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
+  onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
 }) {
   return (
@@ -318,36 +323,107 @@ function GroupRows({
           </td>
           {columns.map((column) => (
             <td key={column.id}>
-              <input
-                data-cable-cell={`${run.id}:${column.id}`}
-                aria-label={`${column.label} for ${run.label || run.id}`}
-                list={`${listId}-${column.id}`}
+              <CableCell
+                key={`${run.id}:${column.id}`}
+                runId={run.id}
+                columnId={column.id}
+                label={`${column.label} for ${run.label || run.id}`}
+                listId={`${listId}-${column.id}`}
                 readOnly={readOnly}
-                value={fieldValue(run, column.id)}
-                onChange={(event) => {
-                  if (readOnly) return;
-                  onChange(updateRun(doc, run.id, column.id, event.target.value));
-                }}
+                committed={fieldValue(run, column.id)}
+                onDraft={(value) => onCellDraft?.(run.id, column.id, value, fieldValue(run, column.id))}
+                onCommit={(value) => onChange(updateRun(doc, run.id, column.id, value))}
                 onFocus={() => onFocus({ id: run.id, column: column.id })}
                 onPaste={(event) => onPaste(run.id, column.id, event)}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    onMove(run.id, column.id, 1, 0);
-                  } else if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    onMove(run.id, column.id, -1, 0);
-                  } else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) {
-                    onMove(run.id, column.id, 0, 1);
-                  } else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) {
-                    onMove(run.id, column.id, 0, -1);
-                  }
-                }}
+                onMove={(rowDelta, colDelta) => onMove(run.id, column.id, rowDelta, colDelta)}
               />
             </td>
           ))}
         </tr>
       ))}
     </>
+  );
+}
+
+/** A schedule cell keeps keystrokes local until blur or Enter. */
+function CableCell({
+  runId,
+  columnId,
+  label,
+  listId,
+  readOnly,
+  committed,
+  onDraft,
+  onCommit,
+  onFocus,
+  onPaste,
+  onMove,
+}: {
+  runId: string;
+  columnId: string;
+  label: string;
+  listId: string;
+  readOnly: boolean;
+  committed: string;
+  onDraft?: (value: string) => void;
+  onCommit: (value: string) => void;
+  onFocus: () => void;
+  onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
+  onMove: (rowDelta: number, colDelta: number) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(committed);
+  // A background save updates the committed value. Keep whatever the focused cell is showing.
+  if (!focused && text !== committed) setText(committed);
+  const commit = (value: string) => {
+    if (readOnly || value === committed) return;
+    onCommit(value);
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      onMove(1, 0);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      onMove(-1, 0);
+    } else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) {
+      commit(event.currentTarget.value);
+      onMove(0, 1);
+    } else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) {
+      commit(event.currentTarget.value);
+      onMove(0, -1);
+    }
+  };
+  return (
+    <input
+      data-cable-cell={`${runId}:${columnId}`}
+      aria-label={label}
+      list={listId}
+      readOnly={readOnly}
+      value={text}
+      onChange={(event) => {
+        if (readOnly) return;
+        const value = event.target.value;
+        setText(value);
+        onDraft?.(value);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit(text);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        onFocus();
+      }}
+      onPaste={onPaste}
+      onKeyDown={onKeyDown}
+    />
   );
 }

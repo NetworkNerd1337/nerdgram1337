@@ -847,7 +847,7 @@ One unreadable diagram does not stop the server, the dashboard, search, sync, or
 
 ## Who's editing
 
-**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, when the lock was taken, and whether the lock looks stale. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
+**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, when the lock was taken, and whether the lock looks stale. A row for this computer uses that instance's name, the same as every other row, and the current tab is not marked. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
 
 ## Config explorer
 
@@ -932,6 +932,8 @@ The schedule columns are the cable ID, source and destination building, floor, r
 
 A paste while the grid is sorted, grouped, or filtered lands in that visible order. A quote that is opened and not closed is an error, and those rows are not merged in. Rooms, racks, panels, and ports already in the map are suggested as you type. **Generate labels** fills the cable ID from the pattern. A port used twice, a port past the panel size, a missing end, or copper with a fiber connector is a warning. Save is still allowed. **Fiber trunk** adds one row per strand between two panels.
 
+A new map stays a draft until you choose **Save**. That writes the `.cablemap.json` file. After that, the editor saves on its own, about **500 ms** after a change, the same wait the diagram editor uses. Typing in a schedule cell is kept until you leave the cell or press Enter, so a save is not started on every key. A save that runs while the cell still has focus leaves that cell in place, and the next keys stay. Adding, deleting, filling, or changing columns uses that same wait, and a burst of those edits becomes one save. The control where **Save** was shows **Saving…**, **Saved to disk**, **Save failed**, **Autosave paused**, or **Read-only**. Choosing it saves immediately. Closing the tab, or leaving the page, flushes a pending save. Autosave does not run while the map is read-only, while another session holds the lock, or while the document is not valid cable-map JSON. The server still checks the file.
+
 ### Views
 
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled.
@@ -950,7 +952,7 @@ A saved map is compact JSON, up to 8 MB. The editor says when a map is close to 
 
 ### Sharing and locks
 
-**Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. If the file changed while you were editing, you can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash.
+**Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. A lost lock stops autosave and says another window took over. If the file changed while you were editing, autosave pauses because the file on disk is different. You can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash. A saved map does not ask you to leave when autosave has already written the edit. Leaving waits for a save that blur started, and asks only when that save did not land. A draft that has never been saved still asks.
 
 ![Cable map schedule for a synthetic IDF, with a duplicate-port warning.](images/cable-map.png)
 

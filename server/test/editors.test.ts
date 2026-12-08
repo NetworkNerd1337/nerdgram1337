@@ -34,6 +34,23 @@ describe("who's editing", () => {
     const mine = rows.find((row) => row.path === "Sites/Core.mmd");
     const theirs = rows.find((row) => row.path === "Sites/Edge.mmd");
     expect(mine?.stale).toBe(false);
+    expect(mine?.instanceName).toBeTruthy();
+    expect(mine?.instanceName).not.toBe("This computer");
+    expect(mine?.instanceName).not.toMatch(/you/i);
+    const unnamed: LockRecord = {
+      path: "Sites/Lab.cablemap.json",
+      token: "cable-token",
+      sessionId: "tab-cable",
+      pid: process.pid,
+      acquiredAt: "2026-12-07T00:00:00.000Z",
+      heartbeatAt: new Date().toISOString(),
+      instanceId: mine?.instanceId,
+      hostname: "",
+    };
+    await atomicWriteJson(path.join(getLocksRoot(), `${lockStorageKey(unnamed.path)}.json`), unnamed);
+    const cable = (await listEditing()).find((row) => row.path === "Sites/Lab.cablemap.json");
+    expect(cable?.instanceName).toBe(mine?.instanceName);
+    expect(cable?.instanceName).not.toBe("This computer");
     expect(theirs).toMatchObject({ instanceName: "Lab", hostname: "lab-host", stale: true });
     expect(JSON.stringify(rows)).not.toContain("other-token");
     await releaseLock("Sites/Core.mmd", held.token);

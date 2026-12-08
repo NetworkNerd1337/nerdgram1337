@@ -3,11 +3,38 @@ import { formatDateTime } from "./formatTime";
 
 const RELEASE_URL = "/api/lock/release";
 
-export const OTHER_WINDOW_NOTE =
-  "This diagram is open in another window on this computer. You can view it, but changes are not saved.";
+export type LockDocumentKind = "diagram" | "cable map";
 
-export const STILL_HELD_NOTE =
-  "The other window is still editing this diagram. Take over works once that lock stops refreshing.";
+/** One sentence. The same computer, another window, and no second clause. */
+export function openElsewhereNote(kind: LockDocumentKind): string {
+  return `This ${kind} is open in another window.`;
+}
+
+export const OTHER_WINDOW_NOTE = openElsewhereNote("diagram");
+
+/** One sentence. A named holder is that instance. A missing name stays generic. */
+export function lockStatusNote(
+  kind: LockDocumentKind,
+  err: { message?: string; lock?: LockConflict | null },
+): string {
+  const name = holderName(err.lock);
+  if (name && err.lock?.sameInstance === false) return `${name} has this ${kind} open.`;
+  const message = err.message?.trim() ?? "";
+  if (message && !message.startsWith("The editor lock is no longer held")) return message;
+  return `Another window took over this ${kind}.`;
+}
+
+function holderName(lock: LockConflict | null | undefined): string | null {
+  const name = lock?.instanceName?.trim() || "";
+  if (name && !genericHolder(name)) return name;
+  const host = lock?.hostname?.trim() || "";
+  if (host && !genericHolder(host)) return host;
+  return null;
+}
+
+function genericHolder(value: string): boolean {
+  return /^(this computer|another instance|you|this tab)$/i.test(value) || /^[0-9a-f]{8}-[0-9a-f-]{13,}$/i.test(value);
+}
 
 export type RemoteLockAlert = {
   diagramName: string;
@@ -62,11 +89,12 @@ export function remoteLockSentence(alert: RemoteLockAlert): string {
   return `${alert.diagramName} is open on ${alert.instanceName}${host} since ${alert.since}. Try again when it's closed.`;
 }
 
-export function stillHeldNote(lock: LockConflict | null | undefined): string {
-  if (!lock || lock.sameInstance !== false) return STILL_HELD_NOTE;
-  const name = lock.instanceName?.trim() || lock.hostname?.trim();
-  if (!name) return STILL_HELD_NOTE;
-  return `${name} is still editing this diagram. Take over works once that lock stops refreshing.`;
+export function stillHeldNote(lock: LockConflict | null | undefined, kind: LockDocumentKind = "diagram"): string {
+  const name = holderName(lock);
+  if (!name || lock?.sameInstance !== false) {
+    return `The other window is still editing this ${kind}. Take over works once that lock stops refreshing.`;
+  }
+  return `${name} is still editing this ${kind}. Take over works once that lock stops refreshing.`;
 }
 
 /** JSON body queued with sendBeacon. The mutation guard requires application/json. */

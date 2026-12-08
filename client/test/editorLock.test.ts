@@ -124,7 +124,7 @@ describe("editor lock banner", () => {
   });
 
   it("says another window on this computer for a lock held on this instance", () => {
-    expect(OTHER_WINDOW_NOTE).toMatch(/another window on this computer/);
+    expect(OTHER_WINDOW_NOTE).toBe("This diagram is open in another window.");
     expect(remoteLockAlert("Network Core", { sameInstance: true, instanceName: "Ryan's laptop", hostname: "RYAN-LAPTOP", acquiredAt: "2026-11-15T15:42:00.000Z", heartbeatAt: null, staleAfterMs: 90000, instanceId: "same" })).toBeNull();
     const banner = renderToStaticMarkup(
       createElement(EditorLockBanner, {
@@ -137,7 +137,7 @@ describe("editor lock banner", () => {
         onSaveCopy: () => undefined,
       }),
     );
-    expect(banner).toContain("another window on this computer");
+    expect(banner).toContain("This diagram is open in another window.");
     expect(banner).not.toContain("instance-lock-alert");
   });
 

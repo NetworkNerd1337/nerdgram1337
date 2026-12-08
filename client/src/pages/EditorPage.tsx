@@ -67,9 +67,8 @@ import { applyLintFix } from "../lib/lintActions";
 import type { ReportedDiagnostic } from "../lib/mermaidLint";
 import { setWarningsMuted, warningsMuted } from "../../../server/src/warningMute.ts";
 import {
-  OTHER_WINDOW_NOTE,
+  lockStatusNote,
   releaseEditorLock,
-  remoteLockAlert,
   remoteLockAlertWhileHeld,
   stillHeldNote,
   type RemoteLockAlert,
@@ -460,7 +459,7 @@ export function EditorPage() {
           clearStoredLock(scheduledPath);
           setAccess("readonly");
           setLockRemote(null);
-          setLockNote("Another window took over this diagram. Autosave has stopped.");
+          setLockNote(lockStatusNote("diagram", err));
           setSaveState("error");
           return;
         }
@@ -568,9 +567,8 @@ export function EditorPage() {
         } catch (err) {
           if (!(err instanceof ApiError) || err.code !== "locked") throw err;
           if (!editorEpochIsCurrent(filePath, epoch)) return;
-          const remote = remoteLockAlert(diagramHeading(parseDiagram(file.content).title, filePath), err.lock);
-          setLockRemote(remote);
-          setLockNote(remote ? null : OTHER_WINDOW_NOTE);
+          setLockRemote(null);
+          setLockNote(lockStatusNote("diagram", err));
         }
 
         if (!editorEpochIsCurrent(filePath, epoch)) return;
@@ -667,7 +665,7 @@ export function EditorPage() {
         accessRef.current = "readonly";
         setAccess("readonly");
         setLockRemote(null);
-        setLockNote("Another window took over this diagram. Autosave has stopped.");
+        setLockNote(lockStatusNote("diagram", err));
         setSaveState("error");
       });
     }, heartbeatEveryRef.current);
@@ -951,8 +949,8 @@ export function EditorPage() {
     } catch (err) {
       if (pathRef.current !== currentPath) return;
       if (err instanceof ApiError && err.code === "locked") {
-        setLockRemote(remoteLockAlert(diagramHeading(parseDiagram(code).title, currentPath), err.lock));
-        setLockNote(stillHeldNote(err.lock));
+        setLockRemote(null);
+        setLockNote(stillHeldNote(err.lock, "diagram"));
         return;
       }
       setLockRemote(null);
