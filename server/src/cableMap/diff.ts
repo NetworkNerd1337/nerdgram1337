@@ -1,10 +1,9 @@
 import type { DiagramDiff, TextRow } from "../diagramDiff.js";
-import { normalizeDocument, type CableRun } from "./model.js";
+import { fieldValue, normalizeDocument, SCHEDULE_COLUMNS, type CableRun } from "./model.js";
 
+/** Every schedule column, including blanks, so a rack-only edit is a change. */
 function lineOf(run: CableRun): string {
-  const from = [run.source.room, run.source.panel, run.source.port].filter(Boolean).join(" ");
-  const to = [run.destination.room, run.destination.panel || run.destination.outlet, run.destination.port].filter(Boolean).join(" ");
-  return [run.label || run.id, from, to, run.media, run.length].filter(Boolean).join(" | ");
+  return SCHEDULE_COLUMNS.map((column) => fieldValue(run, column.id)).join(" | ");
 }
 
 function rowsOf(text: string): Map<string, string> {

@@ -954,7 +954,7 @@ A saved map is compact JSON, up to 8 MB. The editor says when a map is close to 
 
 ### History
 
-**History** lists earlier saves of the open cable map. Each row has the time and the instance name, the same way a diagram revision does. Preview shows the saved JSON with line breaks. **Diff** compares schedule rows. Side by side shows each version as JSON. Picture export and Present stay on diagrams. Rename and move take the history with the file. A duplicate starts with no history, the same way a copied diagram does. **Restore** writes that revision back through the lock. The copy you had open becomes the newest revision, so it is not discarded. Autosave and **Save** both store the previous bytes. History lives in `.meta/versions`, so two installs that share one data folder (Mode B) see the same history. GitHub sync skips `.meta` for cable maps the same way it skips diagram history.
+**History** lists earlier saves of the open cable map. Each row has the time and the instance name, the same way a diagram revision does. Preview shows the saved JSON with line breaks. **Diff** compares every schedule column, including rack, notes, and status. Side by side shows each version as JSON. Picture export and Present stay on diagrams. Rename and move take the history with the file. A duplicate starts with no history, the same way a copied diagram does. **Restore** writes that revision back through the lock. The copy you had open becomes the newest revision, so it is not discarded. Autosave and **Save** both store the previous bytes. History lives in `.meta/versions`, so two installs that share one data folder (Mode B) see the same history. GitHub sync skips `.meta` for cable maps the same way it skips diagram history.
 
 ### Tags
 

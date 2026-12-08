@@ -1,7 +1,8 @@
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { emptyCableMap } from "../src/cableMap/model.js";
+import { diffCableText } from "../src/cableMap/diff.js";
+import { blankRun, emptyCableMap, runId } from "../src/cableMap/model.js";
 import { makeTempDataDir } from "./helpers.js";
 
 const HOST = "127.0.0.1:8787";
@@ -122,5 +123,38 @@ describe("cable map history", () => {
     expect(copyHistory.body.revisions).toEqual([]);
     const sourceHistory = await request(api).get("/api/history").query({ path: "Sites/Echo west.cablemap.json" }).set("Host", HOST);
     expect(sourceHistory.body.revisions).toHaveLength(1);
+  });
+
+  it("says a duplicate baseline name is on this cable map", async () => {
+    const path = "Sites/Lab.cablemap.json";
+    const created = await request(api).put("/api/cablemaps/file").set(json).send({
+      path,
+      document: emptyCableMap("Lab"),
+    });
+    expect(created.status).toBe(200);
+    const first = await request(api).post("/api/history/baseline").set(json).send({ path, name: "Before" });
+    expect(first.status).toBe(201);
+    const again = await request(api).post("/api/history/baseline").set(json).send({ path, name: "Before" });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe('A baseline named "Before" already exists on this cable map.');
+  });
+
+  it("counts a rack-only edit, and a notes-only edit, as a changed row", () => {
+    const before = emptyCableMap("Lab");
+    const run = blankRun(runId(0));
+    run.label = "C-1";
+    run.source = { ...run.source, rack: "A" };
+    before.runs = [run];
+    const rack = JSON.parse(JSON.stringify(before)) as typeof before;
+    rack.runs[0]!.source.rack = "B";
+    const rackDiff = diffCableText(JSON.stringify(before), JSON.stringify(rack));
+    expect(rackDiff.summary).toEqual(["0 added", "0 removed", "1 changed"]);
+    expect(rackDiff.text.rows[0]?.kind).toBe("change");
+
+    const notes = JSON.parse(JSON.stringify(before)) as typeof before;
+    notes.runs[0]!.notes = "labeled";
+    const notesDiff = diffCableText(JSON.stringify(before), JSON.stringify(notes));
+    expect(notesDiff.summary).toEqual(["0 added", "0 removed", "1 changed"]);
+    expect(notesDiff.text.rows[0]?.kind).toBe("change");
   });
 });
