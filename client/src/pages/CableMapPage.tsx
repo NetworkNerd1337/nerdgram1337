@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CableEditor } from "../cable/CableEditor";
 import { CableFromData } from "../cable/CableFromData";
@@ -15,11 +16,29 @@ import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
+import { editorExitHref } from "../lib/editorBreadcrumb";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { readCableDraft } from "../lib/cableDraft";
 import type { TreeNode } from "../types";
+
+function TrashNotice({
+  notice,
+  onUndo,
+}: {
+  notice: { id: string; name: string };
+  onUndo: () => Promise<void>;
+}) {
+  return (
+    <div className="status-banner" role="status">
+      Moved &quot;{notice.name}&quot; to the trash. You can restore it from Trash.{" "}
+      <button type="button" className="btn" onClick={() => void onUndo()}>
+        Undo
+      </button>
+    </div>
+  );
+}
 
 function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
   if (!state || typeof state !== "object") return null;
@@ -28,6 +47,16 @@ function draftFromState(state: unknown): { doc: CableMapDocument; templateId: st
   if (!doc) return null;
   const templateId = typeof record.cableTemplateId === "string" ? record.cableTemplateId : "";
   return { doc, templateId };
+}
+
+function trashNoticeFrom(state: unknown): { id: string; name: string } | null {
+  if (!state || typeof state !== "object" || !("trashNotice" in state)) return null;
+  const notice = (state as { trashNotice?: unknown }).trashNotice;
+  if (!notice || typeof notice !== "object") return null;
+  const id = "id" in notice && typeof (notice as { id?: unknown }).id === "string" ? (notice as { id: string }).id : "";
+  const name = "name" in notice && typeof (notice as { name?: unknown }).name === "string" ? (notice as { name: string }).name : "";
+  if (!id || !name) return null;
+  return { id, name };
 }
 
 function filePaths(nodes: TreeNode[]): Set<string> {
@@ -85,7 +114,7 @@ export function CableMapPage() {
   const filePath = mode === "edit" && location.pathname.startsWith("/tools/cables/edit/")
     ? decodeURIComponent(location.pathname.slice("/tools/cables/edit/".length))
     : "";
-  usePageTitle(pageTitle(mode === "data" ? "Cable map from data" : "Cable map"));
+  usePageTitle(mode === "edit" ? null : pageTitle(mode === "data" ? "Cable map from data" : "Cable map"));
   useCommandHost({
     route: "other",
     actions: {},
@@ -173,6 +202,47 @@ export function CableMapPage() {
     };
   }, [dirty, location.pathname, location.search, navigate]);
 
+  const leaveDialog = leaveHref ? (
+    <ConfirmDialog
+      title="Leave this cable map?"
+      message="This schedule has unsaved edits. Leave without saving them?"
+      confirmLabel="Leave"
+      danger
+      onConfirm={() => {
+        const href = leaveHref;
+        if (pendingDraft.current) {
+          setDraft(pendingDraft.current);
+          pendingDraft.current = null;
+        }
+        setLeaveHref(null);
+        setDirty(false);
+        if (href === "__back__") {
+          allowBack.current = true;
+          window.setTimeout(() => window.history.go(-2), 0);
+          return;
+        }
+        navigate(href);
+      }}
+      onCancel={() => setLeaveHref(null)}
+    />
+  ) : null;
+
+  if (mode === "edit") {
+    return (
+      <>
+        <CableEditor
+          key={fromGallery?.templateId || filePath || "draft"}
+          filePath={filePath}
+          draft={activeDraft}
+          exitHref={filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
+          onSaved={() => void refreshQuiet()}
+          onDirty={setDirty}
+        />
+        {leaveDialog}
+      </>
+    );
+  }
+
   return (
     <WorkspaceShell
       docs="cables"
@@ -202,6 +272,18 @@ export function CableMapPage() {
         <header className="config-head">
           <HeaderActions className="header-actions" docs="cables" backToDashboard />
         </header>
+        {mode === "start" && trashNoticeFrom(location.state) ? (
+          <TrashNotice
+            notice={trashNoticeFrom(location.state)!}
+            onUndo={async () => {
+              const notice = trashNoticeFrom(location.state);
+              if (!notice) return;
+              await api.restoreTrash(notice.id);
+              await refreshQuiet();
+              navigate("/tools/cables", { replace: true, state: null });
+            }}
+          />
+        ) : null}
         {mode === "start" ? (
           <CableStart
             maps={cableMaps}
@@ -214,40 +296,8 @@ export function CableMapPage() {
           />
         ) : null}
         {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
-        {mode === "edit" ? (
-          <CableEditor
-            key={fromGallery?.templateId || filePath || "draft"}
-            filePath={filePath}
-            draft={activeDraft}
-            onSaved={() => void refreshQuiet()}
-            onDirty={setDirty}
-          />
-        ) : null}
       </main>
-      {leaveHref ? (
-        <ConfirmDialog
-          title="Leave this cable map?"
-          message="This schedule has unsaved edits. Leave without saving them?"
-          confirmLabel="Leave"
-          danger
-          onConfirm={() => {
-            const href = leaveHref;
-            if (pendingDraft.current) {
-              setDraft(pendingDraft.current);
-              pendingDraft.current = null;
-            }
-            setLeaveHref(null);
-            setDirty(false);
-            if (href === "__back__") {
-              allowBack.current = true;
-              window.setTimeout(() => window.history.go(-2), 0);
-              return;
-            }
-            navigate(href);
-          }}
-          onCancel={() => setLeaveHref(null)}
-        />
-      ) : null}
+      {leaveDialog}
     </WorkspaceShell>
   );
 }

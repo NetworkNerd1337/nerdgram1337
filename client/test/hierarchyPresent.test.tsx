@@ -22,6 +22,7 @@ vi.mock("../src/lib/presentationFullscreen", async () => {
 
 import { CableEditor } from "../src/cable/CableEditor";
 import { HierarchyView } from "../src/cable/CableViews";
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 beforeAll(() => {
   const node = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -90,7 +91,9 @@ describe("cable hierarchy presentation", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter>
-          <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          <CommandPaletteRoot>
+            <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
@@ -135,7 +138,9 @@ describe("cable hierarchy presentation", () => {
       await act(async () => {
         root?.render(
           <MemoryRouter>
+            <CommandPaletteRoot>
             <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          </CommandPaletteRoot>
           </MemoryRouter>,
         );
       });

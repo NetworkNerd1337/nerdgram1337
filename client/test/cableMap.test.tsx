@@ -102,8 +102,10 @@ describe("cable map ui", () => {
         </MemoryRouter>,
       );
     });
-    const name = host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']");
-    expect(name?.value).toBe("Single IDF");
+    expect(host.querySelector(".sidebar")).toBeNull();
+    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Single IDF");
+    expect(host.querySelector("input[aria-label='Cable map name']")).toBeNull();
+    expect(host.querySelector("h1")).toBeNull();
     const values = [...host.querySelectorAll("input")].map((input) => (input as HTMLInputElement).value);
     expect(values).toContain(doc.runs[0]?.label);
     expect(host.textContent).not.toContain("You have this cable map open.");
@@ -125,7 +127,7 @@ describe("cable map ui", () => {
         </MemoryRouter>,
       );
     });
-    expect(host.querySelector<HTMLInputElement>("input[aria-label='Cable map name']")?.value).toBe("Edited closet");
+    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Edited closet");
     sessionStorage.removeItem("nerdgram.cable-draft");
   });
 
@@ -141,8 +143,10 @@ describe("cable map ui", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter initialEntries={[{ pathname: "/tools/cables/new", state: { savedNotice: text } }]}>
-          <LocationState />
-          <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+          <CommandPaletteRoot>
+            <LocationState />
+            <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
@@ -156,7 +160,9 @@ describe("cable map ui", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter initialEntries={["/tools/cables/new"]}>
-          <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+          <CommandPaletteRoot>
+            <CableEditor filePath="" draft={templateSingleIdf()} onSaved={() => undefined} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });

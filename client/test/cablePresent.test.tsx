@@ -25,10 +25,13 @@ vi.mock("../src/api", () => ({
     writeCableMap: vi.fn(),
     exportCableDiagram: vi.fn(),
     tags: vi.fn(async () => ({ tags: [] })),
+    templates: vi.fn(async () => ({ templates: [] })),
+    rename: vi.fn(),
   },
 }));
 
 import { CableEditor } from "../src/cable/CableEditor";
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 function SearchProbe() {
   const [params] = useSearchParams();
@@ -52,8 +55,10 @@ describe("cable map present", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter initialEntries={["/tools/cables/edit/Echo.cablemap.json?present=1"]}>
-          <CableEditor filePath="Echo.cablemap.json" draft={null} onSaved={() => undefined} />
-          <SearchProbe />
+          <CommandPaletteRoot>
+            <CableEditor filePath="Echo.cablemap.json" draft={null} onSaved={() => undefined} />
+            <SearchProbe />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });

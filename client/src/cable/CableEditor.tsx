@@ -2,20 +2,37 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Keyboard
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
+import { Brand } from "../components/Brand";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
+import { EditorMoreMenu } from "../components/EditorMoreMenu";
+import { HeaderActions } from "../components/HeaderActions";
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
+import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { cableMapFileName } from "../lib/cablePaths";
-import { editorSessionId, writeStoredLock } from "../lib/editorSession";
+import { cableRenameMessage } from "../lib/cableLibrary";
+import {
+  consumeLockHandoff,
+  editorSessionId,
+  handoffStoredLock,
+  readStoredLock,
+  scheduleLockRelease,
+  writeStoredLock,
+} from "../lib/editorSession";
 import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
-import { touchRecent, readRecent, writeRecent } from "../lib/recent";
+import { touchRecent, readRecent, rewriteRecent, writeRecent } from "../lib/recent";
 import { updateRun } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { pageTitle, presentTitle } from "../lib/pageTitle";
+import { displayName, parentPath } from "../lib/paths";
+import { readFailureMessage } from "../lib/readError";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "./autosave";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
@@ -28,15 +45,28 @@ import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv,
 import { svgWithPixelSize } from "./svgSize";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
+type PendingCell = { runId: string; column: string; value: string };
+
+function documentWithPending(current: CableMapDocument | null, pending: PendingCell | null): CableMapDocument | null {
+  if (!current || !pending) return current;
+  return updateRun(current, pending.runId, pending.column, pending.value);
+}
+
+function documentIsUnsaved(current: CableMapDocument | null, pending: PendingCell | null, saved: string): boolean {
+  const effective = documentWithPending(current, pending);
+  return effective != null && saved !== "" && JSON.stringify(effective) !== saved;
+}
 
 export function CableEditor({
   filePath,
   draft,
+  exitHref = "/tools/cables",
   onSaved,
   onDirty,
 }: {
   filePath: string;
   draft: CableMapDocument | null;
+  exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
 }) {
@@ -47,10 +77,14 @@ export function CableEditor({
   const [doc, setDoc] = useState<CableMapDocument | null>(filePath ? null : draft ?? emptyCableMap("Cable map"));
   const [savedJson, setSavedJson] = useState(() => (filePath ? "" : JSON.stringify(draft ?? emptyCableMap("Cable map"))));
   const [hash, setHash] = useState<string | null>(null);
-  const [path, setPath] = useState(filePath);
+  const [path, setPath] = useState("");
   const [view, setView] = useState<ViewId>("grid");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [error, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const [renamingFile, setRenamingFile] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const renamingRef = useRef(false);
   const savedFromNav = (() => {
     const state = location.state as { savedNotice?: string } | null;
     return typeof state?.savedNotice === "string" ? state.savedNotice : "";
@@ -85,8 +119,8 @@ export function CableEditor({
   const conflictRef = useRef(conflict);
   const savingRef = useRef(false);
   const retryRef = useRef(0);
-  const pendingCell = useRef<{ runId: string; column: string; value: string } | null>(null);
-  const [cellDirty, setCellDirty] = useState(false);
+  const pendingCell = useRef<PendingCell | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
 
@@ -129,14 +163,18 @@ export function CableEditor({
     };
   }, [presenting]);
 
-  const dirty = (doc != null && JSON.stringify(doc) !== savedJson) || cellDirty;
+  const dirty = documentIsUnsaved(doc, pendingEdit, savedJson);
   const noteCell = useCallback((runId: string, column: string, value: string, committed: string) => {
-    if (value === committed) {
-      if (pendingCell.current?.runId === runId && pendingCell.current.column === column) pendingCell.current = null;
-    } else {
-      pendingCell.current = { runId, column, value };
-    }
-    setCellDirty(pendingCell.current != null);
+    const current = pendingCell.current;
+    const next =
+      value === committed
+        ? current?.runId === runId && current.column === column
+          ? null
+          : current
+        : { runId, column, value };
+    const kept = documentIsUnsaved(docRef.current, next, savedJsonRef.current) ? next : null;
+    pendingCell.current = kept;
+    setPendingEdit(kept);
   }, []);
 
   useEffect(() => {
@@ -150,7 +188,7 @@ export function CableEditor({
     if (dirty) document.body.dataset.unsaved = "true";
     else delete document.body.dataset.unsaved;
     const onLeave = (event: BeforeUnloadEvent) => {
-      if (!dirty) return;
+      if (!documentIsUnsaved(docRef.current, pendingCell.current, savedJsonRef.current)) return;
       void flushRef.current();
       event.preventDefault();
       event.returnValue = "";
@@ -172,14 +210,18 @@ export function CableEditor({
         setSavedJson(JSON.stringify(loaded.document));
         setHash(loaded.hash);
         setPath(loaded.path);
-        setSaveState("saved");
+        setSaveState("idle");
         setError("");
+        setReadError("");
         setTraceQuery(loaded.document.runs[0]?.label ?? "");
         const store = localStorage;
         writeRecent(store, touchRecent(readRecent(store), loaded.path));
       },
       (err: unknown) => {
-        if (!dead) setError(err instanceof Error ? err.message : "Could not open that cable map.");
+        if (dead) return;
+        const fallback = err instanceof Error ? err.message : "The file could not be read";
+        setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback}.`);
+        setDoc(null);
       },
     ).finally(() => {
       if (!dead) setBusy(false);
@@ -199,15 +241,21 @@ export function CableEditor({
       if (lockTokenRef.current === held) lockTokenRef.current = null;
       releaseEditorLock(path, held);
     };
-    void api.acquireLock(path, sessionId).then(
+    const stored = readStoredLock(path);
+    const pending =
+      stored && stored.sessionId === sessionId
+        ? api.heartbeatLock(path, stored.token).catch(() => null)
+        : Promise.resolve(null);
+    void pending.then((held) => (held?.token ? held : api.acquireLock(path, sessionId))).then(
       (lock) => {
         if (dead) {
-          releaseEditorLock(path, lock.token);
+          const current = readStoredLock(path);
+          if (current?.token !== lock.token) releaseEditorLock(path, lock.token);
           return;
         }
         token = lock.token;
         lockTokenRef.current = lock.token;
-        writeStoredLock(path, { token: lock.token, sessionId });
+        writeStoredLock(path, { token: lock.token, sessionId: lock.sessionId || sessionId });
         setLockHeld(true);
         setReadOnly(false);
         setPresence(null);
@@ -249,8 +297,13 @@ export function CableEditor({
       dead = true;
       window.clearInterval(timer);
       window.removeEventListener("pagehide", onHide);
-      if (token) release(token);
-      setLockHeld(false);
+      const held = token || lockTokenRef.current;
+      if (!held) return;
+      scheduleLockRelease(path, () => {
+        if (consumeLockHandoff(path, held)) return;
+        if (lockTokenRef.current === held) lockTokenRef.current = null;
+        release(held);
+      });
     };
   }, [path]);
 
@@ -337,7 +390,7 @@ export function CableEditor({
     if (current && pending) {
       current = updateRun(current, pending.runId, pending.column, pending.value);
       pendingCell.current = null;
-      setCellDirty(false);
+      setPendingEdit(null);
       docRef.current = current;
       setDoc(current);
     }
@@ -367,7 +420,7 @@ export function CableEditor({
         setNotice("");
         retryRef.current = 0;
       } else if (pendingCell.current != null) {
-        setCellDirty(true);
+        setPendingEdit(pendingCell.current);
       }
       onSaved();
     } catch (err) {
@@ -435,9 +488,11 @@ export function CableEditor({
     if (!path) return;
     setConfirmTrash(false);
     try {
-      await api.trashCableMap(path, lockTokenRef.current);
+      const item = await api.trashCableMap(path, lockTokenRef.current);
       onSaved();
-      navigate("/tools/cables");
+      navigate("/tools/cables", {
+        state: { trashNotice: { id: item.id, name: displayName(path) } },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not move that cable map to the trash.");
     }
@@ -507,7 +562,7 @@ export function CableEditor({
       setLockHeld(true);
       setReadOnly(false);
       setPresence(null);
-      setSaveState(dirty ? "idle" : "saved");
+      setSaveState(dirty ? "saving" : "idle");
       if (!dirty) {
         const loaded = await api.readCableMap(path);
         const parsed = normalizeDocument(loaded.document);
@@ -527,10 +582,86 @@ export function CableEditor({
     }
   };
 
-  if (error && !doc) return <div className="error-banner" role="alert">{error} <Link to="/tools/cables">Back to Cable map</Link></div>;
-  if (!doc) return <p className="reference-hint">{busy ? "Opening cable map…" : "Preparing the schedule…"}</p>;
+  const shownPath = path || filePath;
+  const visibleStem = shownPath ? displayName(shownPath) : doc?.name || "Cable map";
+  usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(visibleStem));
+  const pillState =
+    !readOnly && dirty && path && !conflict && !nameClash && saveState !== "paused" ? "saving" : saveState;
+  const saveLabel = saveStatusLabel(pillState, readOnly);
+  const pictureBlocked = view === "trace" && !traceQuery.trim();
+  const pictureTitle = "Choose a cable or port to trace before exporting SVG or PNG.";
 
-  const stage = (
+  const startRename = () => {
+    if (readOnly || !doc) return;
+    setError("");
+    setRenameValue(path ? displayName(path) : doc.name);
+    renamingRef.current = true;
+    setRenamingFile(true);
+  };
+
+  const commitRename = async () => {
+    if (!renamingRef.current || !doc) return;
+    renamingRef.current = false;
+    setRenamingFile(false);
+    const rejected = cableRenameMessage(renameValue);
+    if (rejected) {
+      setError(rejected);
+      return;
+    }
+    const stem = renameValue.trim().replace(/\.cablemap\.json$/i, "");
+    if (/[\\/]/.test(stem)) {
+      setError("Type a file name, not a folder path.");
+      return;
+    }
+    if (!path) {
+      if (stem !== doc.name) setDoc({ ...doc, name: stem });
+      return;
+    }
+    if (stem === displayName(path)) return;
+    const to = parentPath(path) ? `${parentPath(path)}/${stem}.cablemap.json` : `${stem}.cablemap.json`;
+    try {
+      if (doc.name !== stem) {
+        const next = { ...doc, name: stem };
+        docRef.current = next;
+        setDoc(next);
+      }
+      await flushRef.current();
+      const token = lockTokenRef.current;
+      const sessionId = editorSessionId();
+      const result = await api.rename(path, to, false, { lockToken: token, sessionId });
+      handoffStoredLock(path, result.path, token, sessionId);
+      writeRecent(localStorage, rewriteRecent(readRecent(localStorage), path, result.path, false));
+      setError("");
+      navigate(`/tools/cables/edit/${result.path}`, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rename that cable map.");
+    }
+  };
+
+  const toggleBookmark = () => {
+    if (!path) return;
+    void api.toggleFavorite(path).then(
+      (result) => {
+        setNotice(result.favorited ? "Bookmark added." : "Bookmark removed.");
+        onSaved();
+      },
+      (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."),
+    );
+  };
+
+  const chooseExport = (id: CableExportId) => {
+    if (!doc) return;
+    if (id === "csv") downloadScheduleCsv(doc);
+    else if (id === "json") downloadCableJson(doc);
+    else if (id === "mermaid") void exportDiagram();
+    else if (id === "svg") void exportSvg();
+    else if (id === "png") void exportPng();
+    else if (id === "pdf") void downloadSchedulePdf(doc);
+    else if (id === "print") window.print();
+    else downloadLabelCsv(doc);
+  };
+
+  const stage = doc ? (
     <>
       {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} /> : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
@@ -538,17 +669,96 @@ export function CableEditor({
       {view === "racks" ? <RackView doc={doc} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
     </>
-  );
+  ) : null;
 
   return (
-    <div className={`cable-editor${presenting ? " is-presenting" : ""}`}>
-      <header className="cable-editor-head">
-        <div>
-          <h1>Cable map</h1>
-          <label className="cable-field">Name
-            <input aria-label="Cable map name" value={doc.name} onChange={(event) => setDoc({ ...doc, name: event.target.value })} />
-          </label>
-          {path ? <p className="cable-path">{path}</p> : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
+    <div className="editor-layout">
+    <div className={`cable-editor-frame cable-editor${presenting ? " is-presenting" : ""}`}>
+      <header className="editor-top">
+        <div className="editor-top-title">
+          <Link to={exitHref} aria-label={parentPath(shownPath) ? "Back to folder" : "Back to dashboard"}>
+            <Brand compact />
+          </Link>
+          <EditorBreadcrumb
+            filePath={shownPath || `${visibleStem}.cablemap.json`}
+            renaming={renamingFile}
+            renameValue={renameValue}
+            onRenameValue={setRenameValue}
+            onStartRename={startRename}
+            onCommitRename={() => void commitRename()}
+            onCancelRename={() => {
+              renamingRef.current = false;
+              setRenamingFile(false);
+              setError("");
+            }}
+          />
+          {saveLabel ? (
+            <span className="status-pill" data-state={pillState === "idle" ? "readonly" : pillState} aria-live="polite">
+              {saveLabel}
+            </span>
+          ) : null}
+        </div>
+        <div className="editor-top-actions">
+          <HeaderActions className="header-actions" docs="cables" backToDashboard />
+          {!path && doc ? (
+            <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>
+              Save
+            </button>
+          ) : null}
+          <EditorMoreMenu
+            items={[
+              {
+                id: "history",
+                label: "History",
+                disabled: !path,
+                onSelect: () => {
+                  setHistoryToken(lockTokenRef.current);
+                  setHistoryOpen(true);
+                },
+              },
+              {
+                id: "bookmark",
+                label: "Bookmark",
+                disabled: !path,
+                onSelect: toggleBookmark,
+              },
+              {
+                id: "trash",
+                label: "Move to trash",
+                disabled: !path || readOnly,
+                onSelect: () => setConfirmTrash(true),
+              },
+            ]}
+          />
+          <CableExportMenu
+            disabled={!doc}
+            pictureDisabled={pictureBlocked}
+            pictureTitle={pictureTitle}
+            onSelect={chooseExport}
+          />
+        </div>
+      </header>
+      {readError ? (
+        <div className="editor-banner" role="alert" data-testid="cant-read-file">
+          <strong>Can't read file</strong>
+          <div>{readError}</div>
+          <div className="editor-banner-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setReadError("");
+                setReloadKey((value) => value + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {doc ? (
+        <>
+          {path ? null : <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>}
           <CableTags doc={doc} readOnly={readOnly} onChange={setDoc} />
           {path && presenceText ? (
             <EditorLockBanner
@@ -561,29 +771,11 @@ export function CableEditor({
             />
           ) : null}
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
-        </div>
-        <div className="cable-toolbar">
-          {path ? (
-            <button
-              type="button"
-              className="status-pill"
-              data-state={readOnly ? "readonly" : saveState === "idle" ? "saved" : saveState}
-              aria-live="polite"
-              disabled={readOnly}
-              onClick={() => void flushAutosave()}
-            >
-              {saveStatusLabel(readOnly ? "idle" : saveState === "idle" ? "saved" : saveState, readOnly)}
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>Save</button>
-          )}
-          <button type="button" className="btn" disabled={!path} onClick={() => { setHistoryToken(lockTokenRef.current); setHistoryOpen(true); }}>History</button>
-          <button type="button" className="btn" disabled={!path || readOnly} onClick={() => setConfirmTrash(true)}>Move to trash</button>
-          <button type="button" className="btn" disabled={!path} onClick={() => void api.toggleFavorite(path).then((result) => { setNotice(result.favorited ? "Bookmark added." : "Bookmark removed."); onSaved(); }, (err: unknown) => setError(err instanceof Error ? err.message : "Could not bookmark that cable map."))}>Bookmark</button>
-        </div>
-      </header>
+        </>
+      ) : null}
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <p className="status-banner" role="status">{notice}</p> : null}
+      {doc ? (
       <div className="cable-views">
         <div role="tablist" aria-label="Cable map views">
           {(["grid", "connection", "trace", "racks", "hierarchy"] as const).map((id) => (
@@ -605,17 +797,8 @@ export function CableEditor({
         </div>
         <button type="button" className="btn" onClick={() => setPresenting(true)}>Present</button>
       </div>
-      <div className="cable-exports" aria-label="Exports">
-        <button type="button" className="btn" onClick={() => downloadScheduleCsv(doc)}>CSV</button>
-        <button type="button" className="btn" onClick={() => downloadCableJson(doc)}>JSON</button>
-        <button type="button" className="btn" onClick={() => void exportDiagram()}>Mermaid</button>
-        <button type="button" className="btn" disabled={view === "trace" && !traceQuery.trim()} title={view === "trace" && !traceQuery.trim() ? "Choose a cable or port to trace before exporting SVG or PNG." : "Export this view as SVG"} onClick={() => void exportSvg()}>SVG</button>
-        <button type="button" className="btn" disabled={view === "trace" && !traceQuery.trim()} title={view === "trace" && !traceQuery.trim() ? "Choose a cable or port to trace before exporting SVG or PNG." : "Export this view as PNG"} onClick={() => void exportPng()}>PNG</button>
-        <button type="button" className="btn" onClick={() => void downloadSchedulePdf(doc)}>PDF</button>
-        <button type="button" className="btn" onClick={() => window.print()}>Print</button>
-        <button type="button" className="btn" onClick={() => downloadLabelCsv(doc)}>Labels</button>
-      </div>
-      {presenting ? (
+      ) : readError ? null : <p className="reference-hint">Opening cable map…</p>}
+      {doc && presenting ? (
         <div key="cable-present" className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
           <div className="cable-present-bar">
             <strong>{doc.name}</strong>
@@ -624,9 +807,9 @@ export function CableEditor({
           </div>
           <div className="cable-stage" data-theme={resolved}>{stage}</div>
         </div>
-      ) : (
+      ) : doc ? (
         <div key="cable-stage" id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
-      )}
+      ) : null}
       {takeoverOpen ? (
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
       ) : null}
@@ -653,7 +836,7 @@ export function CableEditor({
         </Suspense>
       ) : null}
       {confirmTrash ? (
-        <ConfirmDialog title="Move to trash" message="This cable map leaves the library. Diagrams are not changed. You can restore it from Trash." confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
+        <ConfirmDialog title="Move to trash" message={`Move "${displayName(path)}" to the trash? You can restore it from Trash.`} confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
       ) : null}
       {nameClash ? (
         <div className="modal-backdrop" role="presentation">
@@ -696,6 +879,7 @@ export function CableEditor({
           </div>
         </div>
       ) : null}
+    </div>
     </div>
   );
 }

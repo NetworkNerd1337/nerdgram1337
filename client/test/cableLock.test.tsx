@@ -34,11 +34,14 @@ vi.mock("../src/api", () => ({
     writeCableMap: vi.fn(),
     exportCableDiagram: vi.fn(),
     tags: vi.fn(async () => ({ tags: [] })),
+    templates: vi.fn(async () => ({ templates: [] })),
+    rename: vi.fn(),
   },
 }));
 
 import { ApiError } from "../src/api";
 import { CableEditor } from "../src/cable/CableEditor";
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 describe("cable map lock", () => {
   let root: Root | null = null;
@@ -61,7 +64,9 @@ describe("cable map lock", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter>
-          <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
+          <CommandPaletteRoot>
+            <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
@@ -81,7 +86,9 @@ describe("cable map lock", () => {
     await act(async () => {
       root?.render(
         <MemoryRouter>
-          <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
+          <CommandPaletteRoot>
+            <CableEditor filePath="Sites/Lab.cablemap.json" draft={null} onSaved={() => undefined} />
+          </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
@@ -115,9 +122,8 @@ describe("cable map lock", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
-    const save = host.querySelector("button.status-pill");
-    expect(save).toBeTruthy();
-    expect((save as HTMLButtonElement).disabled).toBe(false);
+    expect(host.querySelector(".status-pill")).toBeNull();
+    expect(host.textContent).not.toContain("Read-only");
     const calls = heartbeatLock.mock.calls.length;
     expect(calls).toBeGreaterThan(0);
     await act(async () => {
@@ -143,8 +149,9 @@ describe("cable map lock", () => {
     expect(note?.textContent).toContain("Lab is open on Engineer B. Try again when it's closed.");
     expect(note?.textContent).not.toContain("You can look, and changes are not saved.");
     expect(host.textContent).not.toContain("Another window took over this cable map. Autosave has stopped.");
-    const save = host.querySelector("button.status-pill");
-    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(host.querySelector(".status-pill")?.textContent).toBe("Read-only");
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add row");
+    expect((add as HTMLButtonElement | undefined)?.disabled).toBe(true);
     const calls = heartbeatLock.mock.calls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);

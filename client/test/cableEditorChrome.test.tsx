@@ -1,0 +1,239 @@
+/**
+ * @vitest-environment happy-dom
+ */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { emptyCableMap } from "../../server/src/cableMap/model.ts";
+
+const readCableMap = vi.hoisted(() => vi.fn());
+const rename = vi.hoisted(() => vi.fn());
+
+vi.mock("../src/api", () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, body: { error?: string; code?: string } = {}) {
+      super(body.error ?? "error");
+      this.status = status;
+      this.code = body.code ?? "";
+    }
+  },
+  api: {
+    readCableMap,
+    rename,
+    acquireLock: vi.fn(async () => ({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 })),
+    heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
+    releaseLock: vi.fn(async () => undefined),
+    toggleFavorite: vi.fn(async () => ({ favorited: true })),
+    trashCableMap: vi.fn(),
+    writeCableMap: vi.fn(),
+    exportCableDiagram: vi.fn(),
+    tags: vi.fn(async () => ({ tags: [] })),
+    templates: vi.fn(async () => ({ templates: [] })),
+  },
+}));
+
+vi.mock("../src/hooks/useWorkspace", () => ({
+  useWorkspace: () => ({
+    tree: [],
+    cableMaps: [],
+    bookmarks: null,
+    favorites: [],
+    saveBookmarks: async () => undefined,
+    loading: false,
+    refreshQuiet: async () => undefined,
+  }),
+}));
+
+import { ApiError, api } from "../src/api";
+import { CommandPaletteRoot } from "../src/components/CommandPalette";
+import { CableMapPage } from "../src/pages/CableMapPage";
+
+describe("cable editor chrome", () => {
+  let root: Root | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    readCableMap.mockReset();
+    rename.mockReset();
+  });
+
+  async function renderAt(pathname: string) {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[pathname]}>
+          <CommandPaletteRoot>
+            <CableMapPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return host;
+  }
+
+  it("opens a saved map in the diagram editor frame, with More and Export", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    readCableMap.mockResolvedValue({
+      path: "Sites/Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Stored name"),
+    });
+    const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
+    expect(host.querySelector(".sidebar")).toBeNull();
+    expect(host.querySelector(".editor-top")).toBeTruthy();
+    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Lab");
+    expect(host.querySelector("h1")).toBeNull();
+    expect(host.querySelector("input[aria-label='Cable map name']")).toBeNull();
+    expect(document.title).toContain("Lab");
+    expect(host.textContent).not.toContain("Saved to disk");
+
+    const more = [...host.querySelectorAll("button")].find((button) => button.textContent === "More");
+    await act(async () => {
+      more?.click();
+    });
+    const menu = host.querySelector("[aria-label='More editor actions']")?.textContent ?? "";
+    expect(menu).toContain("History");
+    expect(menu).toContain("Bookmark");
+    expect(menu).toContain("Move to trash");
+
+    const exportButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Export");
+    await act(async () => {
+      exportButton?.click();
+    });
+    const menuItems = [...host.querySelectorAll("[aria-label='Export'] [role='menuitem']")];
+    expect(menuItems.map((item) => item.textContent)).toContain("CSV");
+    expect(menuItems.map((item) => item.textContent)).toContain("SVG");
+    expect(document.activeElement).toBe(menuItems[0]);
+    await act(async () => {
+      host.querySelector("[aria-label='Export']")?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    expect(document.activeElement).toBe(menuItems[1]);
+    expect(host.querySelector(".cable-exports")).toBeNull();
+    expect(host.querySelector("[aria-label='Back to folder']")).toBeTruthy();
+  });
+
+  it("refuses a .mmd rename and renames a cable map in place", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    vi.mocked(api.writeCableMap).mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "saved", mtimeMs: 2 });
+    readCableMap.mockResolvedValue({
+      path: "Sites/Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Lab"),
+    });
+    rename.mockResolvedValue({ path: "Sites/North.cablemap.json" });
+    const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
+    const current = host.querySelector<HTMLButtonElement>(".breadcrumb-current");
+    await act(async () => {
+      current?.click();
+    });
+    const input = host.querySelector<HTMLInputElement>("input[aria-label='File name']");
+    if (!input) throw new Error("missing rename");
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      set?.call(input, "Lab.mmd");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.blur();
+    });
+    expect(host.textContent).toContain("Cable maps are not .mmd files.");
+    expect(rename).not.toHaveBeenCalled();
+
+    const againButton = host.querySelector<HTMLButtonElement>(".breadcrumb-current");
+    await act(async () => {
+      againButton?.click();
+    });
+    await act(async () => {
+      host.querySelector("input[aria-label='File name']")?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(host.textContent).not.toContain("Cable maps are not .mmd files.");
+
+    const retry = host.querySelector<HTMLButtonElement>(".breadcrumb-current");
+    await act(async () => {
+      retry?.click();
+    });
+    const again = host.querySelector<HTMLInputElement>("input[aria-label='File name']");
+    if (!again) throw new Error("missing rename");
+    await act(async () => {
+      set?.call(again, "North");
+      again.dispatchEvent(new Event("input", { bubbles: true }));
+      again.dispatchEvent(new Event("change", { bubbles: true }));
+      again.blur();
+    });
+    expect(rename).toHaveBeenCalledWith("Sites/Lab.cablemap.json", "Sites/North.cablemap.json", false, expect.any(Object));
+    const written = vi.mocked(api.writeCableMap).mock.calls.at(-1)?.[1] as { name?: string } | undefined;
+    expect(written?.name).toBe("North");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
+    expect(navigator.sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it("shows Can't read file with the file name and Retry", async () => {
+    readCableMap.mockRejectedValue(new ApiError(404, { error: "missing", code: "not_found" }));
+    const host = await renderAt("/tools/cables/edit/Sites/Gone.cablemap.json");
+    const panel = host.querySelector("[data-testid='cant-read-file']");
+    expect(panel?.textContent).toContain("Can't read file");
+    expect(panel?.textContent).toContain("Sites/Gone.cablemap.json");
+    expect(panel?.textContent).toContain("Retry");
+    expect(host.textContent).not.toContain("Back to Cable map");
+    expect(api.acquireLock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the start page in the sidebar shell", async () => {
+    const host = await renderAt("/tools/cables");
+    expect(host.querySelector(".sidebar")).toBeTruthy();
+  });
+
+  it("gives a narrow breadcrumb a full line and pads the schedule", () => {
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    const rule = css.slice(css.indexOf("@media (max-width: 480px)"), css.indexOf(".breadcrumb strong"));
+    expect(rule).toContain("flex-wrap: wrap");
+    expect(rule).toContain("flex: 1 1 100%");
+    expect(rule).not.toContain("max-width: 6rem");
+    expect(css).toContain(".cable-editor-frame > .info-tags");
+  });
+
+  it("says a root cable map goes back to the dashboard", async () => {
+    readCableMap.mockResolvedValue({
+      path: "Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Lab"),
+    });
+    const host = await renderAt("/tools/cables/edit/Lab.cablemap.json");
+    expect(host.querySelector("[aria-label='Back to dashboard']")).toBeTruthy();
+  });
+
+  it("offers undo after a cable map is moved to the trash", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[{ pathname: "/tools/cables", state: { trashNotice: { id: "t1", name: "Lab" } } }]}>
+          <CommandPaletteRoot>
+            <CableMapPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    expect(host.textContent).toContain('Moved "Lab" to the trash.');
+    expect(host.textContent).toContain("Undo");
+  });
+});

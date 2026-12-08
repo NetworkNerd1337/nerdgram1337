@@ -1,5 +1,5 @@
 import type { TreeNode } from "../types";
-import { parentPath } from "./paths";
+import { displayName, parentPath } from "./paths";
 
 export type BreadcrumbSegment = {
   label: string;
@@ -16,11 +16,11 @@ export function folderHref(folder: string): string {
   return `/?${params.toString()}`;
 }
 
-/** Folder path from the workspace root down to the diagram file name, without `.mmd`. */
+/** Folder path from the workspace root down to the file name, without `.mmd` or `.cablemap.json`. */
 export function editorBreadcrumb(filePath: string): BreadcrumbSegment[] {
   const parts = filePath.split("/").filter(Boolean);
   const file = parts.pop() ?? "";
-  const name = file.replace(/\.mmd$/i, "") || "Untitled";
+  const name = displayName(file) || "Untitled";
   const segments: BreadcrumbSegment[] = [{ label: "Local files", href: "/" }];
   let folder = "";
   for (const part of parts) {
