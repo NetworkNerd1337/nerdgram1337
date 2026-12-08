@@ -138,9 +138,66 @@ export async function createUserCableTemplate(input: unknown): Promise<CableUser
     throw httpFail(409, "A cable map template with that name already exists", "exists", { id, title });
   }
   const stored = { title, description, tags, document: { ...document, name: title } };
+  await writeStored(id, stored);
+  return readFileTemplate(id);
+}
+
+async function writeStored(
+  id: string,
+  stored: { title: string; description: string; tags: string[]; document: CableMapDocument },
+): Promise<void> {
+  const absolute = filePath(id);
   await fs.mkdir(path.dirname(absolute), { recursive: true });
   const temporary = `${absolute}.${process.pid}.tmp`;
   await fs.writeFile(temporary, `${JSON.stringify(stored, null, 2)}\n`, "utf8");
   await fs.rename(temporary, absolute);
-  return readFileTemplate(id);
+}
+
+export async function updateUserCableTemplate(id: string, input: unknown): Promise<CableUserTemplate> {
+  const current = await readFileTemplate(id);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw httpFail(400, "JSON object required", "invalid");
+  }
+  const body = input as Record<string, unknown>;
+  const document = body.document == null ? current.document : normalizeDocument(body.document);
+  if (!document) throw httpFail(400, "A cable map document is required.", "invalid");
+  const title = typeof body.name === "string" && body.name.trim() ? body.name.trim() : current.title;
+  const description = typeof body.description === "string" ? body.description : current.description;
+  const tags = body.tags == null ? current.tags : readTags(body.tags);
+  await writeStored(current.id, { title, description, tags, document: { ...document, name: title } });
+  return readFileTemplate(current.id);
+}
+
+export async function renameUserCableTemplate(id: string, input: unknown): Promise<CableUserTemplate> {
+  const current = await readFileTemplate(id);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw httpFail(400, "JSON object required", "invalid");
+  }
+  const body = input as Record<string, unknown>;
+  const requested = typeof body.name === "string" ? body.name : "";
+  if (!requested.trim()) throw httpFail(400, "name is required", "invalid");
+  const nextId = slugFromName(requested);
+  if (nextId !== current.id) {
+    let exists = false;
+    try {
+      exists = (await fs.stat(filePath(nextId))).isFile();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
+    if (exists) throw httpFail(409, "A cable map template with that name already exists", "exists", { id: nextId, title: requested.trim() });
+  }
+  const title = requested.trim();
+  await writeStored(nextId, {
+    title,
+    description: current.description,
+    tags: current.tags,
+    document: { ...current.document, name: title },
+  });
+  if (nextId !== current.id) await fs.rm(filePath(current.id), { force: true });
+  return readFileTemplate(nextId);
+}
+
+export async function deleteUserCableTemplate(id: string): Promise<void> {
+  await readFileTemplate(id);
+  await fs.rm(filePath(id), { force: true });
 }

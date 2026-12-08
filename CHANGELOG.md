@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Fixed:** Hierarchy Present fits and centers the tree, including after a quarter turn. Fit keeps that rotated tree on screen. Connection and Hierarchy Present stay readable when the app is dark, including hierarchy leaf dots and branch rings, and Hierarchy Present rotates with the other picture views.
+- **Fixed:** A saved cable template can be edited, renamed, and deleted. Edit opens the cable editor and Save writes the template. An invalid template name stays in the dialog. Cable Present ignores Ctrl+K. Palette names match the diagram editor, and the schedule does not offer JPG or a transparent PNG.
 - **Fixed:** Schedule Present keeps the Cable ID column wide enough to read, and the title sits above the schedule, clear of the control bar. Every cable export uses the file name. Reloading a cable map does not heartbeat a lock this window already released.
 - **Added:** The cable editor command palette lists History, Present, Rename file, Move to trash, Bookmark, exports, Print, each view, Add row, and Create as template. Cable templates are named New cable map from template. Create as template saves a copy in the Cable maps category.
 - **Fixed:** A transparent cable PNG leaves off the page background and downloads as `name-transparent.png`. Present can rotate a picture, and a narrow window puts the extra controls in More. The schedule in Present uses the screen height, hides the row checkboxes, and keeps the title off the column headers.

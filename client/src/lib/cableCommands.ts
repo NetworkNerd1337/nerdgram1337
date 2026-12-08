@@ -11,22 +11,24 @@ const VIEWS: { id: CableViewId; title: string }[] = [
   { id: "hierarchy", title: "Hierarchy" },
 ];
 
-const EXPORTS: { id: CableExportId; title: string }[] = [
-  { id: "csv", title: "Export CSV" },
-  { id: "json", title: "Export JSON" },
-  { id: "mermaid", title: "Export Mermaid" },
-  { id: "svg", title: "Export SVG" },
-  { id: "png", title: "Export PNG" },
-  { id: "png-transparent", title: "Export PNG (transparent)" },
-  { id: "jpg", title: "Export JPG" },
-  { id: "pdf", title: "Export PDF" },
-  { id: "labels", title: "Export labels" },
+const EXPORTS: { id: CableExportId; title: string; pictureOnly?: boolean }[] = [
+  { id: "csv", title: "Export as CSV" },
+  { id: "json", title: "Export as JSON" },
+  { id: "mermaid", title: "Export as MERMAID" },
+  { id: "svg", title: "Export as SVG" },
+  { id: "png", title: "Export as PNG" },
+  { id: "png-transparent", title: "Export as PNG (transparent)", pictureOnly: true },
+  { id: "jpg", title: "Export as JPG", pictureOnly: true },
+  { id: "pdf", title: "Export as PDF" },
+  { id: "labels", title: "Export as labels" },
   { id: "print", title: "Print" },
 ];
 
 export type CableCommandHandlers = {
   saved: boolean;
   readOnly: boolean;
+  /** Schedule view has no JPG or transparent PNG. */
+  view?: CableViewId;
   onHistory: () => void;
   onPresent: () => void;
   onRename: () => void;
@@ -48,7 +50,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.history",
       title: "History",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["revisions", "restore"],
       order: 200,
       when: (ctx) => ready(ctx) && handlers.saved,
@@ -56,8 +58,8 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     },
     {
       id: "cable.present",
-      title: "Present",
-      section: "Cable map",
+      title: "Present diagram",
+      section: "Preview",
       keywords: ["slideshow", "fullscreen", "f5"],
       shortcut: "F5",
       order: 201,
@@ -67,7 +69,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.rename",
       title: "Rename file",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["filename", "breadcrumb"],
       order: 202,
       when: (ctx) => ready(ctx) && !ctx.readOnly,
@@ -76,7 +78,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.trash",
       title: "Move to trash",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["delete"],
       order: 203,
       when: (ctx) => ready(ctx) && handlers.saved && !ctx.readOnly,
@@ -85,7 +87,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.bookmark",
       title: "Bookmark",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["favorite"],
       order: 204,
       when: (ctx) => ready(ctx) && handlers.saved,
@@ -98,7 +100,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
         section: "Export",
         keywords: ["download", "export", item.id],
         order: 210 + index,
-        when: ready,
+        when: (ctx) => ready(ctx) && !(handlers.view === "grid" && item.pictureOnly),
         run: () => handlers.onExport(item.id),
       }),
     ),
@@ -106,7 +108,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
       (item, index): PaletteCommand => ({
         id: `cable.view.${item.id}`,
         title: item.title,
-        section: "View",
+        section: "Preview",
         keywords: ["switch view", item.id],
         order: 230 + index,
         when: ready,
@@ -116,7 +118,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.addRow",
       title: "Add row",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["schedule", "run"],
       order: 240,
       when: (ctx) => ready(ctx) && !ctx.readOnly,
@@ -125,7 +127,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     {
       id: "cable.createTemplate",
       title: "Create as template",
-      section: "Cable map",
+      section: "Editor",
       keywords: ["template", "gallery"],
       order: 241,
       when: ready,

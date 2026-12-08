@@ -21,12 +21,12 @@ describe("cable editor commands", () => {
     expect(titles).toEqual(
       expect.arrayContaining([
         "History",
-        "Present",
+        "Present diagram",
         "Rename file",
         "Move to trash",
         "Bookmark",
-        "Export CSV",
-        "Export PNG (transparent)",
+        "Export as CSV",
+        "Export as PNG (transparent)",
         "Print",
         "Cable schedule",
         "Connection view",
@@ -49,12 +49,33 @@ describe("cable editor commands", () => {
       onView: () => undefined,
       onAddRow: () => undefined,
       onCreateTemplate: () => undefined,
+      view: "grid",
     });
     const remove = registerCommands(commands);
     const cable: CommandContext = { ...EMPTY_COMMAND_HOST, route: "cable", query: "", navigate: () => undefined };
     const other: CommandContext = { ...cable, route: "dashboard" };
-    expect(collectCommands(cable).some((command) => command.title === "Present")).toBe(true);
-    expect(collectCommands(other).some((command) => command.title === "Present")).toBe(false);
+    expect(collectCommands(cable).some((command) => command.title === "Present diagram")).toBe(true);
+    expect(collectCommands(other).some((command) => command.title === "Present diagram")).toBe(false);
+    const schedule = collectCommands(cable).map((command) => command.title);
+    expect(schedule).not.toContain("Export as JPG");
+    expect(schedule).not.toContain("Export as PNG (transparent)");
+    const picture = cableEditorCommands({
+      saved: true,
+      readOnly: false,
+      view: "connection",
+      onHistory: () => undefined,
+      onPresent: () => undefined,
+      onRename: () => undefined,
+      onTrash: () => undefined,
+      onBookmark: () => undefined,
+      onExport: () => undefined,
+      onView: () => undefined,
+      onAddRow: () => undefined,
+      onCreateTemplate: () => undefined,
+    });
+    const dropPicture = registerCommands(picture);
+    expect(collectCommands(cable).some((command) => command.title === "Export as JPG")).toBe(true);
+    dropPicture();
     remove();
   });
 });

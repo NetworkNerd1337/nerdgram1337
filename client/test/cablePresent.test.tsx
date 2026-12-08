@@ -73,12 +73,14 @@ describe("cable map present", () => {
       await Promise.resolve();
     });
     expect(host.querySelector('[data-testid="search"]')?.textContent).toBe("present=1");
+    expect(document.body.dataset.presenting).toBe("true");
     const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     expect(exit).toBeTruthy();
     await act(async () => {
       exit?.click();
     });
     expect(host.querySelector('[data-testid="search"]')?.textContent).toBe("");
+    expect(document.body.dataset.presenting).toBeUndefined();
   });
 
   it("puts the schedule title above the grid, inset from the top", async () => {

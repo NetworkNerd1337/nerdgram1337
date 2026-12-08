@@ -68,12 +68,15 @@ function documentIsUnsaved(current: CableMapDocument | null, pending: PendingCel
 export function CableEditor({
   filePath,
   draft,
+  templateId = "",
   exitHref = "/tools/cables",
   onSaved,
   onDirty,
 }: {
   filePath: string;
   draft: CableMapDocument | null;
+  /** A saved cable template. Save writes the template, not a library file. */
+  templateId?: string;
   exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
@@ -96,6 +99,7 @@ export function CableEditor({
   const [templateDescription, setTemplateDescription] = useState("");
   const [templateTags, setTemplateTags] = useState("");
   const [templateClash, setTemplateClash] = useState("");
+  const [templateError, setTemplateError] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const renamingRef = useRef(false);
   const savedFromNav = (() => {
@@ -165,6 +169,7 @@ export function CableEditor({
 
   useEffect(() => {
     if (!presenting) return;
+    document.body.dataset.presenting = "true";
     const root = document.getElementById("presentation-root");
     let engaged = false;
     if (root) {
@@ -188,6 +193,7 @@ export function CableEditor({
     document.addEventListener("webkitfullscreenchange", onFullscreen);
     return () => {
       engaged = false;
+      delete document.body.dataset.presenting;
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("fullscreenchange", onFullscreen);
       document.removeEventListener("webkitfullscreenchange", onFullscreen);
@@ -210,9 +216,9 @@ export function CableEditor({
   }, []);
 
   useEffect(() => {
-    if (path || !doc) return;
+    if (path || !doc || templateId) return;
     writeCableDraft(doc);
-  }, [doc, path]);
+  }, [doc, path, templateId]);
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
@@ -372,6 +378,21 @@ export function CableEditor({
       ...doc,
       name: mode === "copy" ? copyDisplayName(doc.name || "Cable map") : doc.name || "Cable map",
     };
+    if (templateId && mode === "write") {
+      try {
+        await api.updateCableTemplate(templateId, { name: document.name, tags: document.tags, document });
+        setDoc(document);
+        setSavedJson(JSON.stringify(document));
+        setSaveState("saved");
+        setNotice("Saved the template.");
+        onSaved();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save that template.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const target = mode === "copy" ? copyPath || copyName || cableMapFileName(`${doc.name} copy`) : path || cableMapFileName(doc.name);
     try {
       const saved = await api.writeCableMap(target, document, {
@@ -411,7 +432,7 @@ export function CableEditor({
     } finally {
       setBusy(false);
     }
-  }, [copyName, doc, filePath, hash, navigate, onSaved, path]);
+  }, [copyName, doc, filePath, hash, navigate, onSaved, path, templateId]);
 
   const flushAutosave = useCallback(() => {
     const run = flushTail.current.catch(() => undefined).then(() => flushOnce());
@@ -713,12 +734,14 @@ export function CableEditor({
     setTemplateDescription("");
     setTemplateTags((doc.tags ?? []).join(", "));
     setTemplateClash("");
+    setTemplateError("");
     setTemplateDialog(true);
   };
 
   const saveAsTemplate = async (replace = false) => {
     if (!doc) return;
     setTemplateClash("");
+    setTemplateError("");
     try {
       await api.createCableTemplate({
         name: templateName.trim() || doc.name,
@@ -734,7 +757,7 @@ export function CableEditor({
         setTemplateClash(err.message);
         return;
       }
-      setError(err instanceof Error ? err.message : "Could not save the template.");
+      setTemplateError(err instanceof Error ? err.message : "Could not save the template.");
     }
   };
 
@@ -770,6 +793,7 @@ export function CableEditor({
           setDoc(addRun(doc));
         },
         onCreateTemplate: openCreateTemplate,
+        view,
       }),
     );
   });
@@ -967,6 +991,7 @@ export function CableEditor({
             This saves a copy of the cable map as it is now. The original file is not changed. The
             category is Cable maps.
           </p>
+          {templateError ? <div className="error-banner">{templateError}</div> : null}
           {templateClash ? (
             <div className="error-banner">
               {templateClash}{" "}

@@ -55,5 +55,24 @@ describe("user cable map templates", () => {
     const opened = await request(api).get("/api/cable-templates/lab-closet").set({ Host: HOST });
     expect(opened.status).toBe(200);
     expect(opened.body.document.kind).toBe("nerdgram.cablemap");
+
+    const renamed = await request(api).post("/api/cable-templates/lab-closet/rename").set(json).send({ name: "Lab west" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.id).toBe("lab-west");
+
+    const invalid = await request(api).post("/api/cable-templates/lab-west/rename").set(json).send({ name: "!!!" });
+    expect(invalid.status).toBe(400);
+
+    const updated = await request(api).put("/api/cable-templates/lab-west").set(json).send({
+      name: "Lab west",
+      document: emptyCableMap("Lab west"),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.document.name).toBe("Lab west");
+
+    const removed = await request(api).delete("/api/cable-templates/lab-west").set(json);
+    expect(removed.status).toBe(204);
+    const gone = await request(api).get("/api/cable-templates/lab-west").set({ Host: HOST });
+    expect(gone.status).toBe(404);
   });
 });

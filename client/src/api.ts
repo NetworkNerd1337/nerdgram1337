@@ -672,6 +672,21 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  updateCableTemplate: (
+    id: string,
+    body: { name?: string; description?: string; tags?: string[]; document: unknown },
+  ) =>
+    request<{ id: string; title: string }>(`/api/cable-templates/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  renameCableTemplate: (id: string, name: string) =>
+    request<{ id: string; title: string }>(`/api/cable-templates/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteCableTemplate: (id: string) =>
+    request<void>(`/api/cable-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>
