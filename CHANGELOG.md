@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Fixed:** Create as template works for a diagram that has no nerdgram front matter. Opening a cable map from the dashboard does not heartbeat a lock this window already released. The sidebar fits a 320px page. A name or trunk change is marked in the cable Compare Text view.
+- **Fixed:** Create as template works for a diagram that has no nerdgram front matter. Opening a cable map from the dashboard does not heartbeat a lock this window already released. A 320px page does not scroll sideways. A name or trunk change is marked in the cable Compare Text view.
 - **Fixed:** Cable history Compare does not number the tag row as a schedule row. A tags-only compare does not lead with a zero schedule count, and a cleared tag list says no tags, including in a diagram's front matter. Name, label pattern, and trunk changes are listed in Changes. Side by side highlights the copy of a repeated line that changed. Dashboard search lists Diagrams before Cable maps, each under its own heading.
 - **Fixed:** The cable template editor says it is a template, and Back returns to the Cable maps gallery. Rename applies immediately, a refused name clears that note, and Escape clears the error. The unsaved-draft line is not shown after Save. Palette export names use Mermaid and Labels, matching the Export menu.
 - **Fixed:** Hierarchy Present fits and centers the tree, including after a quarter turn. Fit keeps that rotated tree on screen. Connection and Hierarchy Present stay readable when the app is dark, including hierarchy leaf dots and branch rings, and Hierarchy Present rotates with the other picture views.

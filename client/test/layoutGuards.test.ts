@@ -11,6 +11,14 @@ describe("narrow header and hierarchy layout", () => {
   const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
   const narrow = css.slice(css.indexOf("@media (max-width: 720px)"));
 
+  it("keeps a 320px page from growing to the narrow bar's content width", () => {
+    const narrowShell = css.slice(css.indexOf("@media (max-width: 960px)"));
+    expect(narrowShell).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(narrowShell).toContain(".narrow-app-bar");
+    expect(narrowShell).toContain("min-width: 0");
+    expect(narrowShell).toContain("max-width: 100%");
+  });
+
   it("lets the shared header and the dashboard toolbar wrap inside a 390px window", () => {
     expect(narrow).toContain(".page-header");
     expect(narrow).toContain(".reference-top");

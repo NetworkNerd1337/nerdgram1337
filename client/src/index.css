@@ -3823,21 +3823,31 @@ button.status-pill {
 
 @media (max-width: 960px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
   }
 
   .narrow-app-bar {
     display: flex;
-    order: -1;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
+    order: -1;
+    min-width: 0;
+    max-width: 100%;
     position: sticky;
     top: 0;
     z-index: 6;
-    padding: 0.45rem 0.75rem;
+    padding: 0.45rem 0.5rem;
     background: var(--bg-elevated);
     border-bottom: 1px solid var(--line);
+  }
+
+  .narrow-app-bar .commands-button {
+    padding: 0.4rem 0.6rem;
+    gap: 0.35rem;
   }
 
   .health-page ~ .narrow-app-bar,
