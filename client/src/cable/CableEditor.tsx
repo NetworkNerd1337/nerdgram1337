@@ -26,6 +26,7 @@ import {
 } from "../lib/editorSession";
 import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
+import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { touchRecent, readRecent, rewriteRecent, writeRecent } from "../lib/recent";
 import { updateRun } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -39,6 +40,7 @@ import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarc
 import { sanitizeSvg } from "./sanitizeSvg";
 import { renderForExport } from "../lib/mermaidRender";
 import { CableGrid } from "./CableGrid";
+import { CablePresent } from "./CablePresent";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
 import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, rackSvg, svgToPngPages } from "./download";
@@ -130,6 +132,25 @@ export function CableEditor({
     next.delete("present");
     setSearchParams(next, { replace: true });
   }, [presenting, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!doc || historyOpen || confirmTrash || conflict || nameClash || takeoverOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      const action = presentationAction(keyEventFrom(event), {
+        presenting,
+        available: true,
+        formField: isFormField(event.target),
+        codeEditor: false,
+        atFit: true,
+      });
+      if (action.type !== "start" && action.type !== "suppress") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (action.type === "start") setPresenting(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmTrash, conflict, doc, historyOpen, nameClash, presenting, takeoverOpen]);
 
   useEffect(() => {
     if (!presenting) return;
@@ -538,17 +559,21 @@ export function CableEditor({
     }
   };
 
-  const exportPng = async () => {
+  const exportRaster = async (kind: "png" | "png-transparent" | "jpg") => {
     if (!doc) return;
     try {
-      const pages = await svgToPngPages(await viewSvg());
-      pages.forEach((blob, index) => {
-        downloadBlob(blob, pages.length === 1 ? `${doc.name}.png` : `${doc.name}-${index + 1}.png`);
+      const pages = await svgToPngPages(await viewSvg(), {
+        mime: kind === "jpg" ? "image/jpeg" : "image/png",
+        transparent: kind === "png-transparent",
       });
-      if (pages.length > 1) setNotice(`Saved ${pages.length} PNG pages so the picture stays readable.`);
+      const ext = kind === "jpg" ? "jpg" : "png";
+      pages.forEach((blob, index) => {
+        downloadBlob(blob, pages.length === 1 ? `${doc.name}.${ext}` : `${doc.name}-${index + 1}.${ext}`);
+      });
+      if (pages.length > 1) setNotice(`Saved ${pages.length} ${ext.toUpperCase()} pages so the picture stays readable.`);
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not export PNG.");
+      setError(err instanceof Error ? err.message : "Could not export that picture.");
     }
   };
 
@@ -655,7 +680,7 @@ export function CableEditor({
     else if (id === "json") downloadCableJson(doc);
     else if (id === "mermaid") void exportDiagram();
     else if (id === "svg") void exportSvg();
-    else if (id === "png") void exportPng();
+    else if (id === "png" || id === "png-transparent" || id === "jpg") void exportRaster(id);
     else if (id === "pdf") void downloadSchedulePdf(doc);
     else if (id === "print") window.print();
     else downloadLabelCsv(doc);
@@ -734,6 +759,7 @@ export function CableEditor({
             disabled={!doc}
             pictureDisabled={pictureBlocked}
             pictureTitle={pictureTitle}
+            schedule={view === "grid"}
             onSelect={chooseExport}
           />
         </div>
@@ -795,18 +821,19 @@ export function CableEditor({
             </button>
           ))}
         </div>
-        <button type="button" className="btn" onClick={() => setPresenting(true)}>Present</button>
+        <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>Present</button>
       </div>
       ) : readError ? null : <p className="reference-hint">Opening cable map…</p>}
       {doc && presenting ? (
-        <div key="cable-present" className="cable-present" id="presentation-root" role="dialog" aria-label="Presentation">
-          <div className="cable-present-bar">
-            <strong>{doc.name}</strong>
-            <span>{viewTitle(view)}</span>
-            <button type="button" className="btn" onClick={() => setPresenting(false)}>Exit presentation</button>
-          </div>
-          <div className="cable-stage" data-theme={resolved}>{stage}</div>
-        </div>
+        <CablePresent
+          doc={doc}
+          view={view}
+          title={visibleStem}
+          theme={resolved}
+          traceQuery={traceQuery}
+          onTrace={setTraceQuery}
+          onExit={() => setPresenting(false)}
+        />
       ) : doc ? (
         <div key="cable-stage" id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
       ) : null}

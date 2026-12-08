@@ -113,7 +113,7 @@ describe("cable hierarchy presentation", () => {
     expect(host.querySelector("#presentation-root .cable-hierarchy")).toBeTruthy();
     expect(host.querySelectorAll(".cable-stage")).toHaveLength(1);
     expect(nanTransforms(host)).toEqual([]);
-    const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+    const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     await act(async () => {
       exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -151,7 +151,7 @@ describe("cable hierarchy presentation", () => {
       });
       const entered = document.fullscreenElement;
       expect(entered?.id).toBe("presentation-root");
-      const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+      const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
       await act(async () => {
         exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await Promise.resolve();

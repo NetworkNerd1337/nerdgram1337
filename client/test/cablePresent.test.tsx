@@ -66,11 +66,83 @@ describe("cable map present", () => {
       await Promise.resolve();
     });
     expect(host.querySelector('[data-testid="search"]')?.textContent).toBe("present=1");
-    const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+    const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     expect(exit).toBeTruthy();
     await act(async () => {
       exit?.click();
     });
     expect(host.querySelector('[data-testid="search"]')?.textContent).toBe("");
+  });
+
+  it("starts Present from F5 and Ctrl+Shift+Enter, and hides the schedule toolbar", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const filter = host.querySelector<HTMLInputElement>("input[aria-label='Filter cable runs']");
+    await act(async () => {
+      filter?.dispatchEvent(new KeyboardEvent("keydown", { key: "F5", bubbles: true }));
+    });
+    expect(host.querySelector("#presentation-root")).toBeNull();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5", bubbles: true }));
+    });
+    expect(host.querySelector("#presentation-root")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Schedule tools']")).toBeNull();
+    expect(host.querySelector("[aria-label='Zoom in']")).toBeNull();
+    expect(host.querySelector("[aria-label='Show title'], [aria-label='Hide title']")).toBeTruthy();
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']")?.click();
+    });
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, shiftKey: true, bubbles: true }));
+    });
+    expect(host.querySelector("#presentation-root")).toBeTruthy();
+  });
+
+  it("uses zoom, Fit, and Title for a picture, and offers JPG there", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <CableEditor filePath="" draft={emptyCableMap("Lab")} onSaved={() => undefined} />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const exportButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Export");
+    await act(async () => {
+      exportButton?.click();
+    });
+    const jpg = [...host.querySelectorAll("[aria-label='Export'] button")].find((button) => button.textContent === "JPG");
+    expect(jpg).toBeTruthy();
+    expect((jpg as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => {
+      [...host.querySelectorAll("button")].find((button) => button.textContent === "Hierarchy")?.click();
+    });
+    const pictureJpg = [...host.querySelectorAll("[aria-label='Export'] button")].find((button) => button.textContent === "JPG");
+    const transparent = [...host.querySelectorAll("[aria-label='Export'] button")].find((button) => button.textContent === "PNG (transparent)");
+    expect((pictureJpg as HTMLButtonElement).disabled).toBe(false);
+    expect((transparent as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => {
+      [...host.querySelectorAll("button")].find((button) => button.textContent === "Present")?.click();
+    });
+    expect(host.querySelector("[aria-label='Zoom in']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Fit page']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Hide title']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Schedule tools']")).toBeNull();
   });
 });

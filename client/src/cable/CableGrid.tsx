@@ -25,11 +25,14 @@ export function CableGrid({
   doc,
   onChange,
   readOnly = false,
+  presenting = false,
   onCellDraft,
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
   readOnly?: boolean;
+  /** Present hides the edit toolbar and does not write sort changes back. */
+  presenting?: boolean;
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
 }) {
   const listId = useId();
@@ -77,10 +80,13 @@ export function CableGrid({
     onChange(pasteVisible(doc, columns.map((item) => item.id), visible, id, Math.max(0, columnIndex), text));
   };
 
+  const locked = readOnly || presenting;
+
   return (
     <div className="cable-grid-wrap">
+      {presenting ? null : (
       <div className="cable-toolbar" role="toolbar" aria-label="Schedule tools">
-        <button type="button" className="btn btn-primary" disabled={readOnly} onClick={() => onChange(addRun(doc))}>Add row</button>
+        <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addRun(doc))}>Add row</button>
         <button
           type="button"
           className="btn"
@@ -133,6 +139,7 @@ export function CableGrid({
           <input aria-label="Panel size" readOnly={readOnly} inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
         </label>
       </div>
+      )}
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {doc.runs.length === 0 ? <p className="empty-state">No cable runs yet. Add a row, paste a spreadsheet, or generate from data.</p> : null}
       <div className="cable-table-scroll">
@@ -147,7 +154,7 @@ export function CableGrid({
                     onClick={() => {
                       const direction = sort?.column === column.id && sort.direction === "asc" ? "desc" : "asc";
                       setSort({ column: column.id, direction });
-                      onChange(sortRuns(doc, column.id, direction));
+                      if (!locked) onChange(sortRuns(doc, column.id, direction));
                     }}
                   >
                     {column.label}
@@ -172,7 +179,7 @@ export function CableGrid({
                 onMove={moveFocus}
                 onPaste={onPaste}
                 onCellDraft={onCellDraft}
-                readOnly={readOnly}
+                readOnly={locked}
               />
             ))}
           </tbody>

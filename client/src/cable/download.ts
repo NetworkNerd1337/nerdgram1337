@@ -171,19 +171,30 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
   return parts.join("");
 }
 
-export async function svgToPngPages(svg: string): Promise<Blob[]> {
+export type RasterOptions = {
+  /** JPEG has no transparency. A transparent PNG leaves the theme fill off. */
+  mime?: "image/png" | "image/jpeg";
+  transparent?: boolean;
+  background?: string;
+};
+
+export async function svgToPngPages(svg: string, raster?: RasterOptions): Promise<Blob[]> {
   const pages = svgPages(svg);
   const width = svgRasterSize(pages[0] ?? svg).width;
   const blobs: Blob[] = [];
   for (const page of pages) {
     const size = svgRasterSize(page);
     const height = Math.max(2, Math.round(size.height * (width / Math.max(1, size.width))));
-    blobs.push(await svgToPng(page, { width, height }));
+    blobs.push(await svgToPng(page, { width, height }, raster));
   }
   return blobs;
 }
 
-export async function svgToPng(svg: string, frame?: { width: number; height: number }): Promise<Blob> {
+export async function svgToPng(
+  svg: string,
+  frame?: { width: number; height: number },
+  raster?: RasterOptions,
+): Promise<Blob> {
   const sized = svgWithPixelSize(sanitizeSvg(svg));
   if (frame) {
     sized.svg = sized.svg.replace(/<svg\b([^>]*)>/i, (_match, attrs: string) => {
@@ -212,8 +223,14 @@ export async function svgToPng(svg: string, frame?: { width: number; height: num
     canvas.height = sized.height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not draw that view.");
+    const mime = raster?.mime ?? "image/png";
+    const paintBackground = mime === "image/jpeg" || raster?.transparent === false;
+    if (paintBackground) {
+      context.fillStyle = raster?.background || cssColor("--bg", mime === "image/jpeg" ? "#ffffff" : "#f3f6f4");
+      context.fillRect(0, 0, sized.width, sized.height);
+    }
     context.drawImage(image, 0, 0, sized.width, sized.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.92));
     if (!blob) throw new Error("Could not draw that view.");
     return blob;
   } finally {
