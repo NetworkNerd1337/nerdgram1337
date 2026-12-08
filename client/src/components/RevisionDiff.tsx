@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { exportDiagram, type ExportFormat } from "../lib/exportDiagram";
 import { renderMermaid } from "../lib/mermaidRender";
+import { formatHistoryPreview } from "../lib/historyPreview";
 import { prepareSideSvg } from "../lib/sideDiff";
 import type { HistoryDiff, RevisionSummary } from "../types";
 import { PresentationView } from "./PresentationView";
@@ -13,6 +14,7 @@ type RevisionDiffProps = {
   revisions: RevisionSummary[];
   initialFrom: string;
   initialTo: string;
+  subject?: "diagram" | "cable map";
   onClose: () => void;
 };
 
@@ -29,9 +31,9 @@ function formatStamp(iso: string): string {
   return formatDateTime(date);
 }
 
-function fileStem(path: string): string {
-  const name = path.split("/").pop() || "diagram";
-  return name.replace(/\.mmd$/i, "") || "diagram";
+function fileStem(path: string, subject: string): string {
+  const name = path.split("/").pop() || subject;
+  return name.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "") || subject;
 }
 
 function ColumnHeading({
@@ -53,7 +55,7 @@ function ColumnHeading({
   );
 }
 
-export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose }: RevisionDiffProps) {
+export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject = "diagram", onClose }: RevisionDiffProps) {
   useDateTimeFormat();
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
@@ -123,7 +125,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
         ),
       );
     }
-    if (view === "side") {
+    if (view === "side" && diff.visualSource) {
       jobs.push(
         renderMermaid(diff.fromSource).then(
           (result) => {
@@ -169,7 +171,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
       return;
     }
     try {
-      const exported = await exportDiagram(svg, `${fileStem(path)}-diff`, format);
+      const exported = await exportDiagram(svg, `${fileStem(path, subject)}-diff`, format);
       setExportNote(exported.note);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export the diff");
@@ -182,7 +184,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${fileStem(path)}-diff.md`;
+    link.download = `${fileStem(path, subject)}-diff.md`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -213,9 +215,11 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
           </select>
         </label>
         <div className="diff-views" role="group" aria-label="Diff view">
-          <button type="button" className={view === "merged" ? "btn btn-primary" : "btn btn-ghost"} disabled={!diff?.visualSource} onClick={() => setView("merged")}>
-            Merged
-          </button>
+          {diff?.visualSource ? (
+            <button type="button" className={view === "merged" ? "btn btn-primary" : "btn btn-ghost"} onClick={() => setView("merged")}>
+              Merged
+            </button>
+          ) : null}
           <button type="button" className={view === "side" ? "btn btn-primary" : "btn btn-ghost"} onClick={() => setView("side")}>
             Side by side
           </button>
@@ -224,7 +228,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
           </button>
         </div>
       </div>
-      <p className="diff-readonly">This comparison is read-only. It does not change the diagram.</p>
+      <p className="diff-readonly">This comparison is read-only. It does not change the {subject}.</p>
       {error && <div className="error-banner">{error}</div>}
       {exportNote && (
         <div className="editor-banner" role="status">
@@ -251,7 +255,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
                 {mergedSvg ? <div dangerouslySetInnerHTML={{ __html: mergedSvg }} /> : <p>Drawing the diff…</p>}
               </div>
             )}
-            {view === "side" && (
+            {view === "side" && diff.visualSource ? (
               <div className="diff-side">
                 <figure>
                   <figcaption>
@@ -278,7 +282,35 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
                   <div className="diff-canvas diff-fit" dangerouslySetInnerHTML={{ __html: rightSvg }} />
                 </figure>
               </div>
-            )}
+            ) : null}
+            {view === "side" && !diff.visualSource ? (
+              <div className="diff-side">
+                <figure>
+                  <figcaption>
+                    From, older · {diff.from.label}
+                    {diff.from.createdAt ? (
+                      <>
+                        {" · "}
+                        <time dateTime={diff.from.createdAt}>{formatStamp(diff.from.createdAt)}</time>
+                      </>
+                    ) : null}
+                  </figcaption>
+                  <pre className="history-preview">{formatHistoryPreview(path, diff.fromSource)}</pre>
+                </figure>
+                <figure>
+                  <figcaption>
+                    To, newer · {diff.to.label}
+                    {diff.to.createdAt ? (
+                      <>
+                        {" · "}
+                        <time dateTime={diff.to.createdAt}>{formatStamp(diff.to.createdAt)}</time>
+                      </>
+                    ) : null}
+                  </figcaption>
+                  <pre className="history-preview">{formatHistoryPreview(path, diff.toSource)}</pre>
+                </figure>
+              </div>
+            ) : null}
             {view === "text" && (
               <div className="diff-text" aria-label="Text diff">
                 <table>
@@ -307,23 +339,27 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, onClose 
       <div className="diff-footer">
         {diff ? (
           <div className="diff-export">
-            <button type="button" className="btn btn-ghost" disabled={!diff.visualSource} onClick={() => void exportImage("svg")}>
-              Export SVG
-            </button>
-            <button type="button" className="btn btn-ghost" disabled={!diff.visualSource} onClick={() => void exportImage("png")}>
-              Export PNG
-            </button>
-            <button type="button" className="btn btn-ghost" disabled={!diff.visualSource} onClick={() => void exportImage("jpg")}>
-              Export JPG
-            </button>
-            <button type="button" className="btn btn-ghost" disabled={!diff.visualSource} onClick={() => void exportImage("pdf")}>
-              Export PDF
-            </button>
+            {diff.visualSource ? (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportImage("svg")}>
+                  Export SVG
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportImage("png")}>
+                  Export PNG
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportImage("jpg")}>
+                  Export JPG
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportImage("pdf")}>
+                  Export PDF
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setPresenting(true)}>
+                  Present
+                </button>
+              </>
+            ) : null}
             <button type="button" className="btn btn-ghost" onClick={exportMarkdown}>
               Export Markdown
-            </button>
-            <button type="button" className="btn btn-ghost" disabled={!diff.visualSource} onClick={() => setPresenting(true)}>
-              Present
             </button>
           </div>
         ) : null}

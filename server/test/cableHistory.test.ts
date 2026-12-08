@@ -69,4 +69,58 @@ describe("cable map history", () => {
     const again = await request(api).get("/api/history").query({ path }).set("Host", HOST);
     expect(again.body.revisions.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("follows history across rename and move, and a duplicate starts empty", async () => {
+    const created = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Lab/Echo.cablemap.json",
+      document: emptyCableMap("Echo"),
+    });
+    expect(created.status).toBe(200);
+    const locked = await request(api).post("/api/lock").set(json).send({
+      path: "Lab/Echo.cablemap.json",
+      sessionId: "tab-move",
+    });
+    const saved = await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Lab/Echo.cablemap.json",
+      document: emptyCableMap("Echo two"),
+      expectedHash: created.body.hash,
+      lockToken: locked.body.token,
+    });
+    expect(saved.status).toBe(200);
+    await request(api).post("/api/lock/release").set(json).send({
+      path: "Lab/Echo.cablemap.json",
+      token: locked.body.token,
+    });
+
+    const renamed = await request(api).patch("/api/rename").set(json).send({
+      from: "Lab/Echo.cablemap.json",
+      to: "Lab/Echo west.cablemap.json",
+    });
+    expect(renamed.status).toBe(200);
+    const afterRename = await request(api).get("/api/history").query({ path: "Lab/Echo west.cablemap.json" }).set("Host", HOST);
+    expect(afterRename.body.revisions).toHaveLength(1);
+    const old = await request(api).get("/api/history").query({ path: "Lab/Echo.cablemap.json" }).set("Host", HOST);
+    expect(old.body.revisions).toEqual([]);
+
+    const moved = await request(api).post("/api/move").set(json).send({
+      from: "Lab/Echo west.cablemap.json",
+      toFolder: "Sites",
+    });
+    expect(moved.status).toBe(200);
+    const afterMove = await request(api).get("/api/history").query({ path: "Sites/Echo west.cablemap.json" }).set("Host", HOST);
+    expect(afterMove.body.revisions).toHaveLength(1);
+    const revision = await request(api)
+      .get("/api/history/revision")
+      .query({ path: "Sites/Echo west.cablemap.json", id: afterMove.body.revisions[0].id })
+      .set("Host", HOST);
+    expect(revision.body.content).toContain("Echo");
+
+    const copy = await request(api).post("/api/duplicate").set(json).send({ path: "Sites/Echo west.cablemap.json" });
+    expect(copy.status).toBe(201);
+    expect(copy.body.path).toBe("Sites/Echo west (copy).cablemap.json");
+    const copyHistory = await request(api).get("/api/history").query({ path: copy.body.path }).set("Host", HOST);
+    expect(copyHistory.body.revisions).toEqual([]);
+    const sourceHistory = await request(api).get("/api/history").query({ path: "Sites/Echo west.cablemap.json" }).set("Host", HOST);
+    expect(sourceHistory.body.revisions).toHaveLength(1);
+  });
 });

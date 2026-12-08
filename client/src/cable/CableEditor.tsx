@@ -634,6 +634,7 @@ export function CableEditor({
             path={path}
             lockToken={historyToken}
             canRestore={!readOnly}
+            subject="cable map"
             onClose={() => setHistoryOpen(false)}
             onRestored={(file) => {
               const parsed = normalizeDocument(JSON.parse(file.content));

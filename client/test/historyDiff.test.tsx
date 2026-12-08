@@ -8,6 +8,7 @@ import path from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../src/api";
 import { HistoryDialog } from "../src/components/HistoryDialog";
 
 const history = vi.hoisted(() => vi.fn());
@@ -215,6 +216,90 @@ describe("history diff dialog", () => {
     const labels = [...container.querySelectorAll(".history-instance")];
     expect(labels.map((node) => node.textContent)).toEqual(["Engineer A", "Unknown instance"]);
     expect(labels[0]?.getAttribute("title")).toBe("Engineer A");
+  });
+
+  it("compares a cable map as text and pretty-prints the JSON", async () => {
+    history.mockResolvedValue({
+      path: "Echo.cablemap.json",
+      retention: 20,
+      baselineCap: 20,
+      baselineCount: 0,
+      revisions: [{ ...revision, name: null, note: null }],
+    });
+    vi.mocked(api.historyRevision).mockResolvedValue({
+      id: "rev-1",
+      content: '{"name":"Echo"}',
+    } as Awaited<ReturnType<typeof api.historyRevision>>);
+    historyDiff.mockResolvedValue({
+      path: "Echo.cablemap.json",
+      semantic: false,
+      diagramType: "cable map",
+      note: "Schedule rows",
+      from: { ref: "rev-1", id: "rev-1", name: null, label: "Earlier", createdAt: revision.createdAt },
+      to: { ref: "current", id: null, name: null, label: "Current", createdAt: "2026-11-21T15:00:00.000Z" },
+      text: { unified: "0 added, 0 removed, 1 changed", rows: [] },
+      frontMatter: [],
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      clicks: { added: [], removed: [], changed: [] },
+      subgraphs: { added: [], removed: [], changed: [] },
+      summary: ["0 added", "0 removed", "1 changed"],
+      counts: {
+        nodesAdded: 0,
+        nodesRemoved: 0,
+        nodesChanged: 1,
+        edgesAdded: 0,
+        edgesRemoved: 0,
+        edgesChanged: 0,
+        clicksAdded: 0,
+        clicksRemoved: 0,
+        clicksChanged: 0,
+        frontMatter: 0,
+      },
+      markdown: "0 added\n0 removed\n1 changed\n",
+      visualSource: null,
+      fromSource: '{"name":"Echo"}',
+      toSource: '{"name":"Echo two"}',
+    });
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog
+          path="Echo.cablemap.json"
+          lockToken={null}
+          canRestore
+          subject="cable map"
+          onClose={() => undefined}
+          onRestored={() => undefined}
+        />,
+      );
+    });
+    expect(container.textContent).toContain("per cable map");
+    expect(container.textContent).not.toContain("per diagram");
+
+    const view = [...container.querySelectorAll("button")].find((button) => button.textContent === "View");
+    await act(async () => {
+      view?.click();
+    });
+    expect(container.querySelector(".history-preview")?.textContent).toContain('{\n  "name": "Echo"\n}');
+
+    const compare = [...container.querySelectorAll("button")].find((button) => button.textContent === "Compare");
+    await act(async () => {
+      compare?.click();
+    });
+    expect(container.textContent).toContain("does not change the cable map");
+    expect(container.textContent).not.toContain("Export SVG");
+    expect(container.textContent).not.toContain("Present");
+    const side = [...container.querySelectorAll("button")].find((button) => button.textContent === "Side by side");
+    await act(async () => {
+      side?.click();
+    });
+    const panels = [...container.querySelectorAll(".diff-side pre")].map((node) => node.textContent);
+    expect(panels[0]).toContain('{\n  "name": "Echo"\n}');
+    expect(panels[1]).toContain('{\n  "name": "Echo two"\n}');
   });
 });
 
