@@ -47,6 +47,28 @@ describe("editor breadcrumb", () => {
     expect(moved).toEqual(["Local files", "Field Sites", "Core"]);
   });
 
+  it("collapses a second folder to an ellipsis and keeps the parent and the file", () => {
+    const nested = editorBreadcrumb("LongFolder/Sub10XXXXX/Deep.mmd");
+    expect(collapseBreadcrumb(nested).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
+      "Local files",
+      "…",
+      "Sub10XXXXX",
+      "Deep",
+    ]);
+    const ellipsis = collapseBreadcrumb(nested).find((item) => "kind" in item);
+    expect(ellipsis && "title" in ellipsis ? ellipsis.title : "").toBe(
+      "Local files / LongFolder / Sub10XXXXX / Deep",
+    );
+    expect(collapseBreadcrumb(editorBreadcrumb("Sites/Mid20Folder/Short.mmd")).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
+      "Local files",
+      "…",
+      "Mid20Folder",
+      "Short",
+    ]);
+    expect(collapseBreadcrumb(editorBreadcrumb("Welcome.mmd"))).toEqual(editorBreadcrumb("Welcome.mmd"));
+    expect(collapseBreadcrumb(editorBreadcrumb("Sites/Atlanta.mmd"))).toEqual(editorBreadcrumb("Sites/Atlanta.mmd"));
+  });
+
   it("collapses the middle of a long path and puts the full path on the ellipsis", () => {
     const segments = editorBreadcrumb("A/B/C/D/Topology.mmd");
     expect(collapseBreadcrumb(segments).map((item) => ("kind" in item ? "…" : item.label))).toEqual([

@@ -1816,6 +1816,12 @@ a.docs-link .docs-link-icon {
   overflow: hidden;
 }
 
+/* A folder link keeps enough room for a few letters and an ellipsis. */
+.breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+  flex: 0 1 auto;
+  min-width: 3.5rem;
+}
+
 .breadcrumb a {
   color: var(--accent);
   min-width: 0;
