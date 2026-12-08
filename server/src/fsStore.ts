@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isCableMapPath } from "./cableMap/model.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -87,6 +88,17 @@ const DIAGRAM_EXT = ".mmd";
 
 function isDiagramFile(name: string): boolean {
   return name.toLowerCase().endsWith(DIAGRAM_EXT);
+}
+
+/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. */
+export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
+  if (isCableMapPath(fromPath)) {
+    if (!isCableMapPath(toPath)) return "Cable maps use the .cablemap.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.cablemap\.json$/i.test(base)) return "Cable maps are not .mmd files.";
+    return null;
+  }
+  return isDiagramFile(toPath) ? null : "Diagram files must use .mmd extension";
 }
 
 async function readDirSafe(dir: string): Promise<string[]> {
@@ -532,8 +544,9 @@ export async function renameItem(
     throw err;
   }
 
-  if (fromStat.isFile() && !isDiagramFile(toPath)) {
-    throw httpFail(400, "Diagram files must use .mmd extension", "invalid");
+  if (fromStat.isFile()) {
+    const extensionError = libraryFileExtensionError(fromPath, toPath);
+    if (extensionError) throw httpFail(400, extensionError, "invalid");
   }
 
   const fromRel = toRelativePath(fromAbs);
@@ -657,8 +670,9 @@ async function duplicateDestination(fromRel: string, isDirectory: boolean, reque
     if (isInsideFolder(fromRel, destRel)) {
       throw httpFail(400, "A folder cannot be copied into itself or one of its subfolders.", "descendant");
     }
-  } else if (!isDiagramFile(destRel)) {
-    throw httpFail(400, "Diagram files must use .mmd extension", "invalid");
+  } else {
+    const extensionError = libraryFileExtensionError(fromRel, destRel);
+    if (extensionError) throw httpFail(400, extensionError, "invalid");
   }
   if (await pathExists(destAbs)) {
     const suggestedPath = await resolveAvailablePath(destRel, relativePathTaken, { word: "copy" });
@@ -723,8 +737,15 @@ export async function duplicateItem(
     }
   }
 
-  if (!stat.isFile() || !isDiagramFile(fromRel)) {
+  const cableMap = isCableMapPath(fromRel);
+  if (!stat.isFile() || (!isDiagramFile(fromRel) && !cableMap)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
+  }
+  if (cableMap) {
+    await fs.copyFile(abs, destAbs);
+    const copied = toRelativePath(destAbs);
+    noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${copied}` });
+    return { path: copied, type: "file", dataFiles: [] };
   }
   const content = await fs.readFile(abs, "utf8");
   if (options.copyData === true) {

@@ -10,6 +10,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
+import { cableCountsByFolder } from "../lib/cableLibrary";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
@@ -33,6 +34,7 @@ export function ConfigExplorerPage() {
   const sidebar = useSidebarWidth();
   const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
+  const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const { resolved } = useAppearance();
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
   const [paste, setPaste] = useState("");
@@ -137,6 +139,7 @@ export function ConfigExplorerPage() {
           }}
           attentionCount={null}
           currentFolder="__config__"
+          cableCounts={cableCounts}
           search=""
           onSearch={() => navigate("/")}
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

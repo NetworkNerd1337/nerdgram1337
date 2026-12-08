@@ -448,7 +448,7 @@ A move that would land in the item's current folder, or put a folder inside itse
 
 ### Duplicate
 
-**Duplicate** copies a diagram or a whole folder. The first copy is `Name (copy).mmd` (or `Name (copy)` for a folder), then `Name (copy 2)`. It never overwrites an existing item.
+**Duplicate** copies a diagram, a cable map, or a whole folder. A diagram copy is `Name (copy).mmd`. A cable map copy is `Name (copy).cablemap.json`. A folder copy is `Name (copy)`. The next copy adds ` 2`. It never overwrites an existing item.
 
 - The copy is not favorited, it does not share the source's editor lock, and it starts with no revision history.
 - Other files in the folder are copied with it, including notes, images, and nested folders.
@@ -917,7 +917,9 @@ A description that contains `secret`, `password`, `key`, or `key-string` hides t
 
 ### Start screen
 
-The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), **Browse cable map templates**, and the maps already in the library. **Browse cable map templates** opens the gallery on the Cable maps section. The address is `/templates?category=Cable%20maps#template-cable-maps`, and a reload or a paste of that address still opens that section. Choosing a cable map template opens it as an unsaved draft in the cable editor. It does not create a `.mmd` file. Search on the start page matches the name, the path, and cable IDs. The dashboard lists maps in the open folder, and a sidebar search lists matching maps under **Cable maps**. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
+The start screen offers **Generate from data**, **Start a cable schedule** (an empty grid), **Browse cable map templates**, and the maps already in the library. **Browse cable map templates** opens the gallery on the Cable maps section. The address is `/templates?category=Cable%20maps#template-cable-maps`, and a reload or a paste of that address still opens that section. Choosing a cable map template opens it as an unsaved draft in the cable editor. It does not create a `.mmd` file. Those maps use the same cards as the dashboard: a short preview, the name, the folder, and when the file was updated. **Grid** and **List** switch the layout. Search on that page matches the name, the path, and cable IDs. The dashboard keeps cable maps in their own section for the open folder, with the same cards and the same grid and list toggle as diagrams. They are not mixed into the diagram grid. An empty folder says none are here yet and links to the Cable maps templates in the gallery. Rename, move, duplicate, bookmark, Present, and move to Trash use the same actions as a diagram card. Share stays on diagrams, because that download is a Mermaid page. A large map's preview is a short summary, not one line per run. Recent and Bookmarks open a map in the cable editor when the path ends in `.cablemap.json`.
+
+A folder card, and that folder in the sidebar on every page, counts cable maps with the diagrams (`2 diagrams · 1 cable map`). A cable card uses the file name, and the preview picture uses that same name. A stored document name that does not match the file is not a second line, the same way an untitled diagram is only the file name. Closing Present removes `?present=1`, so a reload stays in the editor. A rename that types `.mmd` is refused.
 
 **Generate from data** uses the same step shape as diagram From data: source, paste, then review. It does not change the diagram source list. The cabling sources are:
 

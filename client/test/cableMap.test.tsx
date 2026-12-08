@@ -63,7 +63,7 @@ describe("cable map ui", () => {
       expect(host.textContent).toContain("Start a cable schedule");
       expect(host.textContent).toContain("Browse cable map templates");
       expect(host.textContent).not.toContain("Single IDF");
-      expect(host.textContent).toContain("No cable maps in this library yet.");
+      expect(host.textContent).toContain("No cable maps here yet.");
       expect(host.querySelector("a[href='/tools/cables/from-data']")).toBeTruthy();
       expect(host.querySelector("a[href='/templates?category=Cable%20maps#template-cable-maps']")).toBeTruthy();
       act(() => root?.unmount());

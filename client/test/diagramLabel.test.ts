@@ -39,5 +39,9 @@ describe("folder card counts", () => {
     expect(folderCountLabel(mixed)).toBe("1 diagram · 1 folder");
 
     expect(folderCountLabel(folder("Empty"))).toBe("0 diagrams");
+    expect(folderCountLabel(folder("Sites", [file("Sites/A.mmd"), file("Sites/B.mmd")]), 1)).toBe(
+      "2 diagrams · 1 cable map",
+    );
+    expect(folderCountLabel(folder("Sites", [file("Sites/A.mmd")]), 2)).toBe("1 diagram · 2 cable maps");
   });
 });

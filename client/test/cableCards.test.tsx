@@ -1,0 +1,150 @@
+/**
+ * @vitest-environment happy-dom
+ */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cablePreviewSvg } from "../../server/src/cableMap/views.ts";
+import { emptyCableMap } from "../../server/src/cableMap/model.ts";
+import { cableMapsInFolder, cableMapsMatching, sortCableMaps } from "../src/lib/cableLibrary";
+import { CableMapCards } from "../src/pages/DashboardPage";
+import type { CableMapIndex } from "../src/hooks/useWorkspace";
+
+const maps: CableMapIndex[] = [
+  { path: "Sites/Zebra.cablemap.json", name: "Zebra", mtimeMs: 10, runs: 0, labels: [], preview: cablePreviewSvg(emptyCableMap("Zebra")) },
+  { path: "Sites/Alpha.cablemap.json", name: "Alpha", mtimeMs: 20, runs: 2, labels: ["A-1"], preview: cablePreviewSvg(emptyCableMap("Alpha")) },
+  { path: "Other/Beta.cablemap.json", name: "Beta", mtimeMs: 30, runs: 1, labels: ["B-1"], preview: cablePreviewSvg(emptyCableMap("Beta")) },
+];
+
+describe("cable map cards", () => {
+  let root: Root | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+  });
+
+  it("sorts by name, filters by folder and search, and renders cards and actions", async () => {
+    expect(sortCableMaps(maps).map((map) => map.name)).toEqual(["Alpha", "Beta", "Zebra"]);
+    expect(cableMapsInFolder(maps, "Sites").map((map) => map.name).sort()).toEqual(["Alpha", "Zebra"]);
+    expect(cableMapsMatching(maps, "a-1").map((map) => map.name)).toEqual(["Alpha"]);
+
+    const onRename = vi.fn();
+    const onDelete = vi.fn();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const noop = () => undefined;
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={sortCableMaps(cableMapsInFolder(maps, "Sites"))}
+            view="grid"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={onRename}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={onDelete}
+          />
+        </MemoryRouter>,
+      );
+    });
+    const names = [...host.querySelectorAll("h3")].map((node) => node.textContent);
+    expect(names).toEqual(["Alpha", "Zebra"]);
+    expect(host.querySelector(".card-grid")).toBeTruthy();
+    expect(host.textContent).toContain("Sites");
+    expect(host.textContent).toContain("No cable runs yet");
+    expect(host.querySelector("a[aria-label='Open Alpha']")?.getAttribute("href")).toBe("/tools/cables/edit/Sites/Alpha.cablemap.json");
+    const rename = [...host.querySelectorAll("button")].find((button) => button.textContent === "Rename");
+    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "Delete");
+    await act(async () => {
+      rename?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      remove?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onRename).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
+    expect(onDelete).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
+    expect(host.textContent).not.toContain("Share");
+  });
+
+  it("uses the list layout and the empty state link", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const noop = () => undefined;
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={[]}
+            view="list"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={noop}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelector(".empty-state")?.textContent).toContain("No cable maps here yet");
+    expect(host.querySelector("a")?.getAttribute("href")).toBe("/templates?category=Cable%20maps#template-cable-maps");
+  });
+
+  it("uses the file name for a copy and does not repeat the stored name", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const noop = () => undefined;
+    const copy: CableMapIndex = {
+      path: "Sites/Echo (copy).cablemap.json",
+      name: "Echo",
+      mtimeMs: 1,
+      runs: 0,
+      labels: [],
+      preview: cablePreviewSvg(emptyCableMap("Echo")),
+    };
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={[copy]}
+            view="grid"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={noop}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelector("h3")?.textContent).toBe("Echo (copy)");
+    const lines = [...host.querySelectorAll(".card-title-line")].map((node) => node.textContent);
+    expect(lines).not.toContain("Echo");
+  });
+});

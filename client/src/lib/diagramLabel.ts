@@ -12,13 +12,13 @@ export function diagramCardLabel(
   return { name, subtitle };
 }
 
-/** Direct children only. A zero folder count is omitted. */
-export function folderCountLabel(node: Pick<TreeNode, "children">): string {
+/** Direct children only. A zero folder count is omitted. Cable maps in that folder are counted when there is at least one. */
+export function folderCountLabel(node: Pick<TreeNode, "children">, cableMaps = 0): string {
   const children = node.children ?? [];
   const diagrams = children.filter((child) => child.type === "file").length;
   const folders = children.filter((child) => child.type === "folder").length;
-  const diagramLabel = `${diagrams} diagram${diagrams === 1 ? "" : "s"}`;
-  if (folders === 0) return diagramLabel;
-  const folderLabel = `${folders} folder${folders === 1 ? "" : "s"}`;
-  return `${diagramLabel} · ${folderLabel}`;
+  const parts = [`${diagrams} diagram${diagrams === 1 ? "" : "s"}`];
+  if (cableMaps > 0) parts.push(`${cableMaps} cable map${cableMaps === 1 ? "" : "s"}`);
+  if (folders > 0) parts.push(`${folders} folder${folders === 1 ? "" : "s"}`);
+  return parts.join(" · ");
 }
