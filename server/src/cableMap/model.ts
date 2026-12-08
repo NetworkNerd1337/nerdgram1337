@@ -64,6 +64,8 @@ export type CableMapDocument = {
   hiddenColumns: string[];
   runs: CableRun[];
   trunks: FiberTrunk[];
+  /** Omitted when the file has no tags, so older maps stay unchanged. */
+  tags?: string[];
 };
 
 export type CableWarning = {
@@ -227,6 +229,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     ? record.hiddenColumns.filter((item): item is string => typeof item === "string").slice(0, 40)
     : [];
   const panelSize = Number(record.panelSize);
+  const tags = readTags(record.tags);
   return {
     kind: CABLEMAP_KIND,
     version: 1,
@@ -236,7 +239,26 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     hiddenColumns: hidden,
     runs,
     trunks,
+    ...(tags ? { tags } : {}),
   };
+}
+
+function tagText(item: unknown): string | null {
+  if (typeof item === "string") return item;
+  if (typeof item === "number" || typeof item === "boolean") return String(item);
+  return null;
+}
+
+/** Absent or non-array tags stay absent. An empty array stays absent too. Numbers and booleans are kept as text, the same way diagram tags are. */
+function readTags(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const tags: string[] = [];
+  for (const item of value) {
+    const tag = tagText(item)?.trim();
+    if (!tag || tags.includes(tag)) continue;
+    tags.push(tag);
+  }
+  return tags.length > 0 ? tags : undefined;
 }
 
 export function columnById(id: string): { id: string; label: string } | undefined {

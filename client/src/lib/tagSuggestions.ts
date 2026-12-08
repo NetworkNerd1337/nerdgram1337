@@ -1,12 +1,27 @@
 export type TagCount = {
   tag: string;
   count: number;
+  diagrams?: number;
+  cableMaps?: number;
 };
+
+/** A tag used on both kinds of files names them separately. A diagram-only count stays "N diagrams". */
+export function tagUseLabel(row: Pick<TagCount, "count" | "diagrams" | "cableMaps">): string {
+  const cableMaps = row.cableMaps ?? 0;
+  const diagrams = row.diagrams ?? Math.max(0, row.count - cableMaps);
+  const diagramLabel = `${diagrams} ${diagrams === 1 ? "diagram" : "diagrams"}`;
+  const cableLabel = `${cableMaps} ${cableMaps === 1 ? "cable map" : "cable maps"}`;
+  if (diagrams > 0 && cableMaps > 0) return `${diagramLabel} · ${cableLabel}`;
+  if (cableMaps > 0) return cableLabel;
+  return diagramLabel;
+}
 
 export type TagSuggestion = {
   kind: "tag";
   tag: string;
   count: number;
+  diagrams?: number;
+  cableMaps?: number;
   /** Why this row is in the list. Case-only matches are ranked before other prefixes. */
   rank: "case" | "prefix" | "substring" | "popular";
 } | {

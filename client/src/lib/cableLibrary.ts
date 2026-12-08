@@ -35,7 +35,7 @@ export function cableCountsByFolder(maps: readonly { path: string }[]): Map<stri
 export function cableMapsMatching(maps: readonly CableMapIndex[], query: string): CableMapIndex[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...maps];
-  return maps.filter((map) => [map.name, map.path, ...map.labels].join(" ").toLowerCase().includes(needle));
+  return maps.filter((map) => [map.name, map.path, ...map.labels, ...(map.tags ?? [])].join(" ").toLowerCase().includes(needle));
 }
 
 /** A typed `.mmd` is refused. The message is what the rename dialog shows. */

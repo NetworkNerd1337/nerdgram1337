@@ -947,7 +947,7 @@ export const api = {
       }[];
     }>("/api/reference/sync", { method: "POST" }),
   listCableMaps: () =>
-    request<{ maps: { path: string; name: string; mtimeMs: number; runs: number; labels: string[]; preview?: string }[] }>(
+    request<{ maps: { path: string; name: string; mtimeMs: number; runs: number; labels: string[]; preview?: string; tags?: string[] }[] }>(
       "/api/cablemaps",
     ),
   readCableMap: (path: string) =>

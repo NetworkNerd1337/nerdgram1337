@@ -48,9 +48,9 @@ describe("GET /api/tags", () => {
     const listed = await request(api).get("/api/tags").set("Host", HOST);
     expect(listed.status).toBe(200);
     const tags = listed.body.tags as { tag: string; count: number }[];
-    expect(tags.find((item) => item.tag === "firewall")).toEqual({ tag: "firewall", count: 2 });
-    expect(tags.find((item) => item.tag === "Firewall")).toEqual({ tag: "Firewall", count: 1 });
-    expect(tags.find((item) => item.tag === "edge")).toEqual({ tag: "edge", count: 1 });
+    expect(tags.find((item) => item.tag === "firewall")).toEqual({ tag: "firewall", count: 2, diagrams: 2, cableMaps: 0 });
+    expect(tags.find((item) => item.tag === "Firewall")).toEqual({ tag: "Firewall", count: 1, diagrams: 1, cableMaps: 0 });
+    expect(tags.find((item) => item.tag === "edge")).toEqual({ tag: "edge", count: 1, diagrams: 1, cableMaps: 0 });
     expect(tags.some((item) => item.tag === "retired")).toBe(false);
 
     const again = await request(api).get("/api/tags").set("Host", HOST);

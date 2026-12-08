@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { suggestTags, tagMatchParts, type TagCount } from "../lib/tagSuggestions";
+import { suggestTags, tagMatchParts, tagUseLabel, type TagCount } from "../lib/tagSuggestions";
 
 type TagComboboxProps = {
   catalog: readonly TagCount[];
@@ -163,9 +163,7 @@ export function TagCombobox({
                       part.match ? <mark key={partIndex}>{part.text}</mark> : <span key={partIndex}>{part.text}</span>,
                     )}
                   </span>
-                  <span className="tag-suggestion-count">
-                    {row.count} {row.count === 1 ? "diagram" : "diagrams"}
-                  </span>
+                  <span className="tag-suggestion-count">{tagUseLabel(row)}</span>
                 </button>
               </li>
             );
