@@ -18,16 +18,24 @@ export function downloadText(filename: string, text: string, type: string): void
   downloadBlob(new Blob([text], { type }), filename);
 }
 
-export function downloadScheduleCsv(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}.csv`, toCsv(documentCsvRows(doc)), "text/csv");
+export function cableExportName(stem: string, kind: "csv" | "json" | "labels" | "pdf"): string {
+  const base = safeName(stem);
+  if (kind === "csv") return `${base}.csv`;
+  if (kind === "json") return `${base}.cablemap.json`;
+  if (kind === "labels") return `${base}-labels.csv`;
+  return `${base}-schedule.pdf`;
 }
 
-export function downloadLabelCsv(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}-labels.csv`, toCsv(labelRows(doc)), "text/csv");
+export function downloadScheduleCsv(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "csv"), toCsv(documentCsvRows(doc)), "text/csv");
 }
 
-export function downloadCableJson(doc: CableMapDocument): void {
-  downloadText(`${safeName(doc.name)}.cablemap.json`, `${JSON.stringify(doc, null, 2)}\n`, "application/json");
+export function downloadLabelCsv(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "labels"), toCsv(labelRows(doc)), "text/csv");
+}
+
+export function downloadCableJson(doc: CableMapDocument, stem = doc.name): void {
+  downloadText(cableExportName(stem, "json"), `${JSON.stringify(doc, null, 2)}\n`, "application/json");
 }
 
 const PDF_MIN_COLUMN = 48;
@@ -54,7 +62,7 @@ export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
   return rows.some((row) => row.some((cell) => [...cell].some((char) => char.charCodeAt(0) > 255)));
 }
 
-export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> {
+export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -132,7 +140,7 @@ export async function downloadSchedulePdf(doc: CableMapDocument): Promise<void> 
       y += height;
     }
   });
-  pdf.save(`${safeName(doc.name)}-schedule.pdf`);
+  pdf.save(cableExportName(stem, "pdf"));
 }
 
 function latin(value: string): string {
@@ -141,14 +149,19 @@ function latin(value: string): string {
   return next;
 }
 
-export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: string; panel: string; ports: { port: string; status: string; label: string }[] }[]): string {
+export function rackSvg(
+  doc: CableMapDocument,
+  panels: { room: string; rack: string; panel: string; ports: { port: string; status: string; label: string }[] }[],
+  options?: { background?: boolean },
+): string {
   const ink = cssColor("--ink", "#1c2420");
   const line = cssColor("--line", "#d5ddd7");
   const bg = cssColor("--bg", "#f3f6f4");
   const accent = cssColor("--accent", "#2f6f8f");
   const width = 960;
   const height = Math.max(240, panels.reduce((sum, panel) => sum + 72 + Math.ceil(panel.ports.length / 12) * 36, 40));
-  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`, `<rect width="100%" height="100%" fill="${bg}"/>`];
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`];
+  if (options?.background !== false) parts.push(`<rect width="100%" height="100%" fill="${bg}"/>`);
   let y = 28;
   parts.push(`<text x="24" y="${y}" fill="${ink}" font-family="sans-serif" font-size="18">${escapeXml(doc.name)}</text>`);
   y += 28;
@@ -171,19 +184,30 @@ export function rackSvg(doc: CableMapDocument, panels: { room: string; rack: str
   return parts.join("");
 }
 
-export async function svgToPngPages(svg: string): Promise<Blob[]> {
+export type RasterOptions = {
+  /** JPEG has no transparency. A transparent PNG leaves the theme fill off. */
+  mime?: "image/png" | "image/jpeg";
+  transparent?: boolean;
+  background?: string;
+};
+
+export async function svgToPngPages(svg: string, raster?: RasterOptions): Promise<Blob[]> {
   const pages = svgPages(svg);
   const width = svgRasterSize(pages[0] ?? svg).width;
   const blobs: Blob[] = [];
   for (const page of pages) {
     const size = svgRasterSize(page);
     const height = Math.max(2, Math.round(size.height * (width / Math.max(1, size.width))));
-    blobs.push(await svgToPng(page, { width, height }));
+    blobs.push(await svgToPng(page, { width, height }, raster));
   }
   return blobs;
 }
 
-export async function svgToPng(svg: string, frame?: { width: number; height: number }): Promise<Blob> {
+export async function svgToPng(
+  svg: string,
+  frame?: { width: number; height: number },
+  raster?: RasterOptions,
+): Promise<Blob> {
   const sized = svgWithPixelSize(sanitizeSvg(svg));
   if (frame) {
     sized.svg = sized.svg.replace(/<svg\b([^>]*)>/i, (_match, attrs: string) => {
@@ -212,8 +236,14 @@ export async function svgToPng(svg: string, frame?: { width: number; height: num
     canvas.height = sized.height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not draw that view.");
+    const mime = raster?.mime ?? "image/png";
+    const paintBackground = mime === "image/jpeg" || raster?.transparent === false;
+    if (paintBackground) {
+      context.fillStyle = raster?.background || cssColor("--bg", mime === "image/jpeg" ? "#ffffff" : "#f3f6f4");
+      context.fillRect(0, 0, sized.width, sized.height);
+    }
     context.drawImage(image, 0, 0, sized.width, sized.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.92));
     if (!blob) throw new Error("Could not draw that view.");
     return blob;
   } finally {
@@ -368,7 +398,11 @@ function wrapLabel(text: string, width: number): string[] {
 }
 
 /** Turn HTML labels into SVG text and give a frameless picture a viewBox. */
-export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"): string {
+export function labelsAsSvgText(
+  svg: string,
+  theme: "light" | "dark" = "light",
+  options?: { backdrop?: boolean },
+): string {
   if (typeof DOMParser === "undefined") return svg;
   const ink = theme === "dark" ? "#e8eef5" : "#1c2420";
   const bg = theme === "dark" ? "#0f141a" : "#f3f6f4";
@@ -437,17 +471,44 @@ export function labelsAsSvgText(svg: string, theme: "light" | "dark" = "light"):
   const frameH = contentBottom - originY + 24;
   root.setAttribute("viewBox", `${originX} ${originY} ${frameW} ${frameH}`);
   if (Number(root.getAttribute("height")) > 2) root.setAttribute("height", String(frameH));
-  const backdrop = doc.createElementNS(ns, "rect");
-  backdrop.setAttribute("x", String(originX));
-  backdrop.setAttribute("y", String(originY));
-  backdrop.setAttribute("width", String(frameW));
-  backdrop.setAttribute("height", String(frameH));
-  backdrop.setAttribute("fill", bg);
-  root.insertBefore(backdrop, root.firstChild);
+  if (options?.backdrop !== false) {
+    const backdrop = doc.createElementNS(ns, "rect");
+    backdrop.setAttribute("x", String(originX));
+    backdrop.setAttribute("y", String(originY));
+    backdrop.setAttribute("width", String(frameW));
+    backdrop.setAttribute("height", String(frameH));
+    backdrop.setAttribute("fill", bg);
+    root.insertBefore(backdrop, root.firstChild);
+  }
   return new XMLSerializer().serializeToString(root);
 }
 
-export function gridSvg(doc: CableMapDocument): string {
+/** Remove a full-canvas fill. A transparent PNG keeps the marks and the gaps. */
+export function omitPageBackground(svg: string): string {
+  const view = /viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([-\d.]+)[\s,]+([-\d.]+)"/.exec(svg);
+  const frameW = view ? Math.abs(Number(view[1])) : 0;
+  const frameH = view ? Math.abs(Number(view[2])) : 0;
+  return svg.replace(/<rect\b([^>]*)>(?:<\/rect>)?/g, (full, attrs: string) => {
+    const width = /(?:^|\s)width="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    const height = /(?:^|\s)height="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    const klass = /(?:^|\s)class="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    const fill = (/(?:^|\s)fill="([^"]*)"/.exec(attrs)?.[1] ?? "").toLowerCase();
+    if (fill === "none" || fill === "transparent") return full;
+    const page =
+      klass.split(/\s+/).includes("background") ||
+      (width === "100%" && height === "100%") ||
+      (frameW > 2 && frameH > 2 && Math.abs(Number(width) - frameW) < 2 && Math.abs(Number(height) - frameH) < 2);
+    return page ? "" : full;
+  });
+}
+
+export function rasterFileName(stem: string, kind: "png" | "png-transparent" | "jpg", index = 0, pages = 1): string {
+  const base = kind === "png-transparent" ? `${stem}-transparent` : stem;
+  const ext = kind === "jpg" ? "jpg" : "png";
+  return pages === 1 ? `${base}.${ext}` : `${base}-${index + 1}.${ext}`;
+}
+
+export function gridSvg(doc: CableMapDocument, options?: { background?: boolean }): string {
   const columns = visibleColumns(doc);
   const ink = cssColor("--ink", "#1c2420");
   const line = cssColor("--line", "#d5ddd7");
@@ -459,9 +520,11 @@ export function gridSvg(doc: CableMapDocument): string {
   const height = 36 + (doc.runs.length + 1) * rowH;
   const parts = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<rect width="${width}" height="${height}" fill="${bg}"/>`,
     `<text x="16" y="22" fill="${ink}" font-family="sans-serif" font-size="14">${escapeXml(doc.name || "Cable map")}</text>`,
   ];
+  if (options?.background !== false) {
+    parts.splice(1, 0, `<rect width="${width}" height="${height}" fill="${bg}"/>`);
+  }
   const top = 36;
   columns.forEach((column, index) => {
     const x = 8 + index * colW;

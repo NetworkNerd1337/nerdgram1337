@@ -25,11 +25,14 @@ export function CableGrid({
   doc,
   onChange,
   readOnly = false,
+  presenting = false,
   onCellDraft,
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
   readOnly?: boolean;
+  /** Present hides the edit toolbar and does not write sort changes back. */
+  presenting?: boolean;
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
 }) {
   const listId = useId();
@@ -77,10 +80,13 @@ export function CableGrid({
     onChange(pasteVisible(doc, columns.map((item) => item.id), visible, id, Math.max(0, columnIndex), text));
   };
 
+  const locked = readOnly || presenting;
+
   return (
     <div className="cable-grid-wrap">
+      {presenting ? null : (
       <div className="cable-toolbar" role="toolbar" aria-label="Schedule tools">
-        <button type="button" className="btn btn-primary" disabled={readOnly} onClick={() => onChange(addRun(doc))}>Add row</button>
+        <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addRun(doc))}>Add row</button>
         <button
           type="button"
           className="btn"
@@ -133,13 +139,14 @@ export function CableGrid({
           <input aria-label="Panel size" readOnly={readOnly} inputMode="numeric" value={String(doc.panelSize)} onChange={(event) => onChange({ ...doc, panelSize: Number(event.target.value) || doc.panelSize })} />
         </label>
       </div>
+      )}
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {doc.runs.length === 0 ? <p className="empty-state">No cable runs yet. Add a row, paste a spreadsheet, or generate from data.</p> : null}
       <div className="cable-table-scroll">
         <table className="cable-table">
           <thead>
             <tr>
-              <th scope="col"><span className="visually-hidden">Select</span></th>
+              {presenting ? null : <th scope="col"><span className="visually-hidden">Select</span></th>}
               {columns.map((column) => (
                 <th key={column.id} scope="col" aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
                   <button
@@ -147,7 +154,7 @@ export function CableGrid({
                     onClick={() => {
                       const direction = sort?.column === column.id && sort.direction === "asc" ? "desc" : "asc";
                       setSort({ column: column.id, direction });
-                      onChange(sortRuns(doc, column.id, direction));
+                      if (!locked) onChange(sortRuns(doc, column.id, direction));
                     }}
                   >
                     {column.label}
@@ -172,7 +179,8 @@ export function CableGrid({
                 onMove={moveFocus}
                 onPaste={onPaste}
                 onCellDraft={onCellDraft}
-                readOnly={readOnly}
+                readOnly={locked}
+                presenting={presenting}
               />
             ))}
           </tbody>
@@ -294,6 +302,7 @@ function GroupRows({
   onPaste,
   onCellDraft,
   readOnly,
+  presenting = false,
 }: {
   groupKey: string;
   columns: { id: string; label: string }[];
@@ -308,21 +317,24 @@ function GroupRows({
   onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
+  presenting?: boolean;
 }) {
   return (
     <>
       {groupKey ? (
         <tr className="cable-group">
-          <th colSpan={columns.length + 1} scope="colgroup">{groupKey}</th>
+          <th colSpan={columns.length + (presenting ? 0 : 1)} scope="colgroup">{groupKey}</th>
         </tr>
       ) : null}
       {runs.map((run) => (
         <tr key={run.id}>
-          <td>
-            <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
-          </td>
+          {presenting ? null : (
+            <td>
+              <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
+            </td>
+          )}
           {columns.map((column) => (
-            <td key={column.id}>
+            <td key={column.id} className={column.id === "label" ? "cable-id-cell" : undefined}>
               <CableCell
                 key={`${run.id}:${column.id}`}
                 runId={run.id}

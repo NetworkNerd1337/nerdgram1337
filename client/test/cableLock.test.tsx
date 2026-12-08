@@ -41,6 +41,7 @@ vi.mock("../src/api", () => ({
 
 import { ApiError } from "../src/api";
 import { CableEditor } from "../src/cable/CableEditor";
+import { readStoredLock } from "../src/lib/editorSession";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
 
 describe("cable map lock", () => {
@@ -157,5 +158,24 @@ describe("cable map lock", () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
     expect(heartbeatLock.mock.calls.length).toBe(calls);
+  });
+
+  it("drops the stored lock on reload so the next open does not heartbeat a released token", async () => {
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    heartbeatLock.mockRejectedValue(new ApiError(423, { error: "The editor lock is no longer held by this window." }));
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    await renderEditor();
+    expect(readStoredLock("Sites/Lab.cablemap.json")?.token).toBe("tok");
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(readStoredLock("Sites/Lab.cablemap.json")).toBeNull();
+    act(() => root?.unmount());
+    root = null;
+    heartbeatLock.mockClear();
+    acquireLock.mockClear();
+    await renderEditor();
+    expect(heartbeatLock).not.toHaveBeenCalled();
+    expect(acquireLock).toHaveBeenCalled();
   });
 });

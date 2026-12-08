@@ -1,13 +1,25 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
-export type CableExportId = "csv" | "json" | "mermaid" | "svg" | "png" | "pdf" | "print" | "labels";
+export type CableExportId =
+  | "csv"
+  | "json"
+  | "mermaid"
+  | "svg"
+  | "png"
+  | "png-transparent"
+  | "jpg"
+  | "pdf"
+  | "print"
+  | "labels";
 
-const ITEMS: { id: CableExportId; label: string }[] = [
+const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?: boolean }[] = [
   { id: "csv", label: "CSV" },
   { id: "json", label: "JSON" },
   { id: "mermaid", label: "Mermaid" },
-  { id: "svg", label: "SVG" },
-  { id: "png", label: "PNG" },
+  { id: "svg", label: "SVG", picture: true },
+  { id: "png", label: "PNG", picture: true },
+  { id: "png-transparent", label: "PNG (transparent)", picture: true, pictureOnly: true },
+  { id: "jpg", label: "JPG", picture: true, pictureOnly: true },
   { id: "pdf", label: "PDF" },
   { id: "print", label: "Print" },
   { id: "labels", label: "Labels" },
@@ -18,11 +30,14 @@ export function CableExportMenu({
   disabled,
   pictureDisabled,
   pictureTitle,
+  schedule,
   onSelect,
 }: {
   disabled?: boolean;
   pictureDisabled?: boolean;
   pictureTitle?: string;
+  /** The schedule has no JPG or transparent PNG. Those belong to the picture views. */
+  schedule?: boolean;
   onSelect: (id: CableExportId) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -99,15 +114,20 @@ export function CableExportMenu({
           onKeyDown={onMenuKey}
         >
           {ITEMS.map((item) => {
-            const picture = item.id === "svg" || item.id === "png";
+            const blocked = (item.picture && pictureDisabled) || (item.pictureOnly && schedule);
+            const title = item.pictureOnly && schedule
+              ? "JPG and a transparent PNG export a picture view."
+              : blocked
+                ? pictureTitle
+                : undefined;
             return (
               <button
                 key={item.id}
                 type="button"
                 role="menuitem"
                 className="editor-more-item"
-                disabled={picture && pictureDisabled}
-                title={picture && pictureDisabled ? pictureTitle : undefined}
+                disabled={blocked}
+                title={title}
                 onClick={() => {
                   close(false);
                   onSelect(item.id);

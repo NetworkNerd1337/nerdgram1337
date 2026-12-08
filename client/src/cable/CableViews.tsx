@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Markmap } from "markmap-view";
-import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
+import { fitMarkmapInLayout, fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyMarkdown, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -84,7 +84,22 @@ export function RackView({ doc }: { doc: CableMapDocument }) {
   );
 }
 
-export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeKey: string }) {
+export type HierarchyHandle = {
+  /** Fit the tree in the svg, the same way the editor does. */
+  fit: () => void;
+  /** Multiply the current Markmap scale, pinned at the center. */
+  zoomBy: (factor: number) => void;
+};
+
+function markmapScale(svg: SVGSVGElement): number {
+  const transform = svg.querySelector("g")?.getAttribute("transform") ?? "";
+  const match = /scale\(\s*([0-9.]+)/.exec(transform);
+  const value = match ? Number(match[1]) : 1;
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument; themeKey: string; presenting?: boolean }>(
+  function HierarchyView({ doc, themeKey, presenting = false }, ref) {
   const svgRef = useRef<SVGSVGElement>(null);
   const mapRef = useRef<Markmap | null>(null);
   const markdown = hierarchyMarkdown(doc);
@@ -94,10 +109,11 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
     let dead = false;
     let creating = false;
     const ensure = () => {
-      if (dead || !markmapHostIsReady(svg)) return;
+      const ready = presenting ? svg.clientWidth > 1 && svg.clientHeight > 1 : markmapHostIsReady(svg);
+      if (dead || !ready) return;
       const existing = mapRef.current;
       if (existing) {
-        void fitMarkmapWhenReady(existing, svg);
+        void existing.fit();
         return;
       }
       if (creating) return;
@@ -107,23 +123,45 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
           const { Transformer } = await import("markmap-lib/no-plugins");
           const { Markmap } = await import("markmap-view");
           const host = svgRef.current;
-          if (dead || !host || !markmapHostIsReady(host) || mapRef.current) {
+          if (dead || !host || mapRef.current) {
+            creating = false;
+            return;
+          }
+          const hostReady = presenting ? host.clientWidth > 1 && host.clientHeight > 1 : markmapHostIsReady(host);
+          if (!hostReady) {
             creating = false;
             return;
           }
           const { root } = new Transformer([]).transform(markdown);
-          const palette = markmapPalette();
-          giveMarkmapViewport(host);
+          const themeRoot = presenting ? host.closest(".presentation") ?? document.documentElement : document.documentElement;
+          const palette = markmapPalette(presenting ? themeRoot : undefined);
+          if (presenting) {
+            const width = host.clientWidth;
+            const height = host.clientHeight;
+            if (width > 1 && height > 1) {
+              host.setAttribute("width", String(Math.round(width)));
+              host.setAttribute("height", String(Math.round(height)));
+            }
+          } else {
+            giveMarkmapViewport(host);
+          }
           const map = Markmap.create(host, {
             autoFit: false,
             initialExpandLevel: 4,
             duration: 0,
             embedGlobalCSS: false,
             color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
-            style: () => inlineThemeColors(".cable-hierarchy .markmap-node text, .cable-hierarchy .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .cable-hierarchy .markmap-link { stroke: var(--line); }"),
+            style: () =>
+              inlineThemeColors(
+                ".cable-hierarchy .markmap-node text, .cable-hierarchy .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .cable-hierarchy .markmap-link { stroke: var(--line); }",
+                themeRoot,
+              ),
           }, root);
           const fit = map.fit.bind(map);
-          map.fit = (maxScale?: number) => fitMarkmapWhenReady({ fit: () => fit(maxScale) }, host);
+          map.fit = (maxScale?: number) =>
+            presenting
+              ? fitMarkmapInLayout({ fit: () => fit(maxScale) }, host)
+              : fitMarkmapWhenReady({ fit: () => fit(maxScale) }, host);
           mapRef.current = map;
           creating = false;
         } catch (err) {
@@ -141,11 +179,25 @@ export function HierarchyView({ doc, themeKey }: { doc: CableMapDocument; themeK
       mapRef.current?.destroy();
       mapRef.current = null;
     };
-  }, [markdown, themeKey]);
+  }, [markdown, presenting, themeKey]);
+  useImperativeHandle(ref, () => ({
+    fit: () => {
+      const map = mapRef.current;
+      const svg = svgRef.current;
+      if (!map || !svg) return;
+      void map.fit();
+    },
+    zoomBy: (factor: number) => {
+      const map = mapRef.current;
+      const svg = svgRef.current;
+      if (!map || !svg || !Number.isFinite(factor) || factor <= 0) return;
+      void map.rescale(markmapScale(svg) * factor);
+    },
+  }));
   return (
-    <div className="cable-hierarchy">
+    <div className={`cable-hierarchy${presenting ? " is-present" : ""}`}>
       <svg ref={svgRef} role="img" aria-label="Cable hierarchy" />
     </div>
   );
-}
+});
 

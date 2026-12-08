@@ -20,6 +20,9 @@ vi.mock("../src/lib/presentationFullscreen", async () => {
   };
 });
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fitMarkmapInLayout, inlineThemeColors, markmapPalette } from "../src/lib/configMapTheme";
 import { CableEditor } from "../src/cable/CableEditor";
 import { HierarchyView } from "../src/cable/CableViews";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
@@ -49,6 +52,63 @@ async function settle() {
 }
 
 describe("cable hierarchy presentation", () => {
+  it("reads present-surface ink instead of the page theme", () => {
+    const surface = document.createElement("div");
+    surface.style.setProperty("--ink", "#1c2420");
+    document.body.appendChild(surface);
+    expect(inlineThemeColors("fill: var(--ink)", surface)).toContain("#1c2420");
+    expect(inlineThemeColors("fill: var(--ink)", surface)).not.toContain("var(--ink)");
+    surface.remove();
+  });
+
+  it("reads light present colors for hierarchy dots and rings", () => {
+    document.documentElement.style.setProperty("--ink", "#e8eef5");
+    document.documentElement.style.setProperty("--topo-router", "#7eafd6");
+    document.documentElement.style.setProperty("--topo-switch", "#7dcaa0");
+    document.documentElement.style.setProperty("--topo-firewall", "#e0c36a");
+    const surface = document.createElement("div");
+    surface.className = "presentation";
+    surface.style.setProperty("--ink", "#1c2420");
+    surface.style.setProperty("--accent", "#2f6f8f");
+    surface.style.setProperty("--topo-router", "#1e5c86");
+    surface.style.setProperty("--topo-switch", "#2a6a4a");
+    surface.style.setProperty("--topo-firewall", "#8a5a12");
+    document.body.appendChild(surface);
+    const palette = markmapPalette(surface);
+    expect(palette).toContain("#1c2420");
+    expect(palette).toContain("#1e5c86");
+    expect(palette).toContain("#2a6a4a");
+    expect(palette).toContain("#8a5a12");
+    expect(palette).not.toContain("#e8eef5");
+    expect(palette).not.toContain("#7eafd6");
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    const present = css.slice(css.indexOf(".presentation {"), css.indexOf(".presentation:focus"));
+    expect(present).toContain("--topo-router: #1e5c86");
+    expect(present).toContain("--topo-switch: #2a6a4a");
+    expect(present).toContain("--topo-firewall: #8a5a12");
+    surface.remove();
+  });
+
+  it("fits a rotated frame from its layout size", async () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    Object.defineProperty(svg, "clientWidth", { value: 1440 });
+    Object.defineProperty(svg, "clientHeight", { value: 900 });
+    const transformed = new DOMRect(0, 0, 502, 804);
+    svg.getBoundingClientRect = () => transformed;
+    const seen: number[] = [];
+    await fitMarkmapInLayout(
+      {
+        fit: () => {
+          seen.push(svg.getBoundingClientRect().width, svg.getBoundingClientRect().height);
+          return Promise.resolve();
+        },
+      },
+      svg,
+    );
+    expect(seen).toEqual([1440, 900]);
+    expect(svg.getBoundingClientRect()).toBe(transformed);
+  });
+
   let root: Root | null = null;
 
   afterEach(() => {
@@ -110,10 +170,36 @@ describe("cable hierarchy presentation", () => {
     });
     await settle();
     expect(host.querySelectorAll(".cable-hierarchy")).toHaveLength(1);
-    expect(host.querySelector("#presentation-root .cable-hierarchy")).toBeTruthy();
+    expect(host.querySelector("#presentation-root .cable-present-hierarchy .cable-hierarchy")).toBeTruthy();
+    expect(host.querySelector("#presentation-root .presentation-canvas .cable-hierarchy")).toBeNull();
     expect(host.querySelectorAll(".cable-stage")).toHaveLength(1);
+    const fit = host.querySelector<HTMLButtonElement>("[aria-label^='Fit']");
+    await act(async () => {
+      fit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await settle();
     expect(nanTransforms(host)).toEqual([]);
-    const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+    const before = host.querySelector<HTMLElement>(".cable-present-hierarchy")?.style.transform ?? "";
+    const turn = host.querySelector<HTMLButtonElement>("[aria-label='Rotate right']");
+    await act(async () => {
+      turn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const after = host.querySelector<HTMLElement>(".cable-present-hierarchy")?.style.transform ?? "";
+    expect(after).toContain("rotate(");
+    expect(after).not.toBe(before);
+    const pageScale = Number(/scale\(([^)]+)\)/.exec(after)?.[1] ?? "0");
+    await act(async () => {
+      fit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const refit = host.querySelector<HTMLElement>(".cable-present-hierarchy")?.style.transform ?? "";
+    const fittedScale = Number(/scale\(([^)]+)\)/.exec(refit)?.[1] ?? "0");
+    expect(refit).toContain("rotate(90deg)");
+    expect(refit.startsWith("translate(0px, 0px)")).toBe(true);
+    expect(fittedScale).toBeCloseTo(pageScale, 2);
+    expect(fittedScale).toBeLessThan(1);
+    expect(host.querySelector("[aria-label='Fit page']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Fit width']")).toBeNull();
+    const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
     await act(async () => {
       exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -151,7 +237,7 @@ describe("cable hierarchy presentation", () => {
       });
       const entered = document.fullscreenElement;
       expect(entered?.id).toBe("presentation-root");
-      const exit = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exit presentation");
+      const exit = host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']");
       await act(async () => {
         exit?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await Promise.resolve();
