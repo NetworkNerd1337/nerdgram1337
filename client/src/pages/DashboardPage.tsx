@@ -567,7 +567,7 @@ export function DashboardPage() {
   const handleDelete = async (path: string) => {
     const ok = await confirmChoice({
       title: "Move to trash",
-      message: `Move "${displayName(path)}" to the trash? You can restore it from Trash.`,
+      message: `Move "${displayName(path)}" to the trash? You can restore it later.`,
       confirmLabel: "Move to trash",
       danger: true,
     });
