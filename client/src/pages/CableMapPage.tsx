@@ -276,7 +276,7 @@ export function CableMapPage() {
   if (mode === "edit") {
     return (
       <>
-          <CableEditor
+        <CableEditor
           key={templateEditId || fromGallery?.templateId || filePath || "draft"}
           filePath={filePath}
           draft={activeDraft}

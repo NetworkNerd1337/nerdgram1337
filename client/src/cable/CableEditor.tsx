@@ -111,6 +111,8 @@ export function CableEditor({
     return typeof state?.savedNotice === "string" ? state.savedNotice : "";
   })();
   const [notice, setNotice] = useState(savedFromNav);
+  const [bookmarkOverride, setBookmarkOverride] = useState<boolean | null>(null);
+  const bookmarkOn = bookmarkOverride ?? bookmarked;
   useEffect(() => {
     if (!savedFromNav) return;
     navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
@@ -744,16 +746,11 @@ export function CableEditor({
     }
   };
 
-  const [bookmarkOn, setBookmarkOn] = useState(bookmarked);
-  useEffect(() => {
-    setBookmarkOn(bookmarked);
-  }, [bookmarked]);
-
   const toggleBookmark = () => {
     if (!path) return;
     void api.toggleFavorite(path).then(
       (result) => {
-        setBookmarkOn(result.favorited);
+        setBookmarkOverride(result.favorited);
         setNotice(result.favorited ? "Bookmark added." : "Bookmark removed.");
         onSaved();
       },
