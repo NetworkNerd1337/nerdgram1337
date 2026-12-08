@@ -4344,6 +4344,24 @@ button.status-pill {
   color: var(--ink-soft);
 }
 
+.diff-json {
+  margin: 0;
+}
+
+.diff-json-line {
+  display: block;
+}
+
+.diff-json-line.is-add {
+  background: #1f7a4d;
+  color: #f8fafc;
+}
+
+.diff-json-line.is-remove {
+  background: #8f2430;
+  color: #f8fafc;
+}
+
 .confirm-backdrop {
   z-index: 80;
 }

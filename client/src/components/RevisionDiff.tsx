@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { exportDiagram, type ExportFormat } from "../lib/exportDiagram";
 import { renderMermaid } from "../lib/mermaidRender";
-import { formatHistoryPreview } from "../lib/historyPreview";
+import { diffPreviewLines, formatHistoryPreview, type PreviewLine } from "../lib/historyPreview";
 import { prepareSideSvg } from "../lib/sideDiff";
 import type { HistoryDiff, RevisionSummary } from "../types";
 import { PresentationView } from "./PresentationView";
@@ -284,32 +284,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
               </div>
             ) : null}
             {view === "side" && !diff.visualSource ? (
-              <div className="diff-side">
-                <figure>
-                  <figcaption>
-                    From, older · {diff.from.label}
-                    {diff.from.createdAt ? (
-                      <>
-                        {" · "}
-                        <time dateTime={diff.from.createdAt}>{formatStamp(diff.from.createdAt)}</time>
-                      </>
-                    ) : null}
-                  </figcaption>
-                  <pre className="history-preview">{formatHistoryPreview(path, diff.fromSource)}</pre>
-                </figure>
-                <figure>
-                  <figcaption>
-                    To, newer · {diff.to.label}
-                    {diff.to.createdAt ? (
-                      <>
-                        {" · "}
-                        <time dateTime={diff.to.createdAt}>{formatStamp(diff.to.createdAt)}</time>
-                      </>
-                    ) : null}
-                  </figcaption>
-                  <pre className="history-preview">{formatHistoryPreview(path, diff.toSource)}</pre>
-                </figure>
-              </div>
+              <JsonSides path={path} fromSource={diff.fromSource} toSource={diff.toSource} from={diff.from} to={diff.to} />
             ) : null}
             {view === "text" && (
               <div className="diff-text" aria-label="Text diff">
@@ -378,6 +353,63 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
         />
       ) : null}
     </section>
+  );
+}
+
+function JsonSides({
+  path,
+  fromSource,
+  toSource,
+  from,
+  to,
+}: {
+  path: string;
+  fromSource: string;
+  toSource: string;
+  from: { label: string; createdAt?: string | null };
+  to: { label: string; createdAt?: string | null };
+}) {
+  const sides = diffPreviewLines(formatHistoryPreview(path, fromSource), formatHistoryPreview(path, toSource));
+  return (
+    <div className="diff-side">
+      <figure>
+        <figcaption>
+          From, older · {from.label}
+          {from.createdAt ? (
+            <>
+              {" · "}
+              <time dateTime={from.createdAt}>{formatStamp(from.createdAt)}</time>
+            </>
+          ) : null}
+        </figcaption>
+        <PreviewLines lines={sides.left} />
+      </figure>
+      <figure>
+        <figcaption>
+          To, newer · {to.label}
+          {to.createdAt ? (
+            <>
+              {" · "}
+              <time dateTime={to.createdAt}>{formatStamp(to.createdAt)}</time>
+            </>
+          ) : null}
+        </figcaption>
+        <PreviewLines lines={sides.right} />
+      </figure>
+    </div>
+  );
+}
+
+function PreviewLines({ lines }: { lines: PreviewLine[] }) {
+  return (
+    <pre className="history-preview diff-json">
+      {lines.map((line, index) => (
+        <span key={index} className={`diff-json-line is-${line.kind}`}>
+          {line.text.length > 0 ? line.text : " "}
+          {"\n"}
+        </span>
+      ))}
+    </pre>
   );
 }
 
