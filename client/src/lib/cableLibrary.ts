@@ -7,8 +7,40 @@ export function cableFolder(path: string): string {
 }
 
 export function cableFolderLabel(path: string): string {
-  const folder = cableFolder(path);
-  return folder || "Library root";
+  return cableFolder(path);
+}
+
+export type CableMatchReason = {
+  field: "filename" | "path" | "tag" | "label";
+  label: string;
+  snippet: string;
+  matchStart: number;
+  matchLength: number;
+};
+
+/** Why a cable map matched. Names only stays on the file name and path. */
+export function cableMatchReason(
+  map: Pick<CableMapIndex, "name" | "path" | "labels" | "tags">,
+  query: string,
+  namesOnly = false,
+): CableMatchReason | null {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return null;
+  const fields: { field: CableMatchReason["field"]; label: string; text: string }[] = [
+    { field: "filename", label: "Name", text: map.name },
+    { field: "path", label: "Path", text: map.path },
+  ];
+  if (!namesOnly) {
+    for (const tag of map.tags ?? []) fields.push({ field: "tag", label: "Tag", text: tag });
+    for (const label of map.labels) fields.push({ field: "label", label: "Cable ID", text: label });
+  }
+  for (const field of fields) {
+    const start = field.text.toLowerCase().indexOf(needle);
+    if (start >= 0) {
+      return { field: field.field, label: field.label, snippet: field.text, matchStart: start, matchLength: needle.length };
+    }
+  }
+  return null;
 }
 
 /** Same name order the dashboard uses for diagram files. */
@@ -32,10 +64,10 @@ export function cableCountsByFolder(maps: readonly { path: string }[]): Map<stri
   return counts;
 }
 
-export function cableMapsMatching(maps: readonly CableMapIndex[], query: string): CableMapIndex[] {
+export function cableMapsMatching(maps: readonly CableMapIndex[], query: string, namesOnly = false): CableMapIndex[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...maps];
-  return maps.filter((map) => [map.name, map.path, ...map.labels, ...(map.tags ?? [])].join(" ").toLowerCase().includes(needle));
+  return maps.filter((map) => cableMatchReason(map, needle, namesOnly) !== null);
 }
 
 /** A typed `.mmd` is refused. The message is what the rename dialog shows. */

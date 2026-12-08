@@ -1250,6 +1250,8 @@ a.docs-link .docs-link-icon {
 
 .tag-filter {
   margin: 0.2rem 0 0.8rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tag-chip,
@@ -1260,6 +1262,11 @@ a.docs-link .docs-link-icon {
   border-radius: 999px;
   padding: 0.12rem 0.55rem;
   font-size: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
 }
 
 .tag-filter button.active {

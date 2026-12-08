@@ -3,6 +3,7 @@ import { readFlag, writeFlag } from "../lib/bookmarks";
 
 export const DASHBOARD_FOLDERS_OPEN_KEY = "nerdgram.dashboard.foldersOpen";
 export const DASHBOARD_DIAGRAMS_OPEN_KEY = "nerdgram.dashboard.diagramsOpen";
+export const DASHBOARD_CABLES_OPEN_KEY = "nerdgram.dashboard.cablesOpen";
 
 function browserStorage(): Storage | null {
   try {

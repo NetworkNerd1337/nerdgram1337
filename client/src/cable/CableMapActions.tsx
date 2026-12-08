@@ -71,7 +71,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
       {deletePath ? (
         <ConfirmDialog
           title="Move to trash"
-          message={`Move "${displayName(deletePath)}" to the trash? You can restore it later.`}
+          message={`Move "${displayName(deletePath)}" to the trash? You can restore it from Trash.`}
           confirmLabel="Move to trash"
           danger
           onCancel={() => setDeletePath(null)}

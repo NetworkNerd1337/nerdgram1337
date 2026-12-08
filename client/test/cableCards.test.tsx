@@ -8,7 +8,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cablePreviewSvg } from "../../server/src/cableMap/views.ts";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
-import { cableMapsInFolder, cableMapsMatching, sortCableMaps } from "../src/lib/cableLibrary";
+import { cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableMatchReason, sortCableMaps } from "../src/lib/cableLibrary";
 import { CableMapCards } from "../src/pages/DashboardPage";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
 
@@ -32,6 +32,12 @@ describe("cable map cards", () => {
     expect(cableMapsInFolder(maps, "Sites").map((map) => map.name).sort()).toEqual(["Alpha", "Zebra"]);
     expect(cableMapsMatching(maps, "a-1").map((map) => map.name)).toEqual(["Alpha"]);
     expect(cableMapsMatching(maps, "fiber").map((map) => map.name)).toEqual(["Alpha"]);
+    expect(cableMapsMatching(maps, "fiber", true)).toEqual([]);
+    expect(cableMapsMatching(maps, "alpha", true).map((map) => map.name)).toEqual(["Alpha"]);
+    expect(cableFolderLabel("Sites/Alpha.cablemap.json")).toBe("Sites");
+    expect(cableFolderLabel("Alpha.cablemap.json")).toBe("");
+    expect(cableMatchReason(maps[1], "fiber")?.label).toBe("Tag");
+    expect(cableMatchReason(maps[1], "a-1")?.label).toBe("Cable ID");
 
     const onRename = vi.fn();
     const onDelete = vi.fn();
@@ -150,5 +156,49 @@ describe("cable map cards", () => {
     expect(host.querySelector("h3")?.textContent).toBe("Echo (copy)");
     const lines = [...host.querySelectorAll(".card-title-line")].map((node) => node.textContent);
     expect(lines).not.toContain("Echo");
+  });
+
+  it("omits a folder line at the workspace root and shows why a search matched", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const noop = () => undefined;
+    const rootMap: CableMapIndex = {
+      path: "Alpha.cablemap.json",
+      name: "Alpha",
+      mtimeMs: 1,
+      runs: 1,
+      labels: ["A-1"],
+      tags: ["fiber"],
+      preview: cablePreviewSvg(emptyCableMap("Alpha")),
+    };
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={[rootMap]}
+            view="grid"
+            query="fiber"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={noop}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+            onTag={noop}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.textContent).not.toContain("Library root");
+    expect(host.textContent).not.toContain("Workspace root");
+    expect(host.querySelector(".search-snippet")?.textContent).toContain("Tag");
+    expect(host.querySelector(".search-snippet")?.textContent).toContain("fiber");
   });
 });

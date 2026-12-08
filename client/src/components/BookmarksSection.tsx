@@ -388,7 +388,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
           }}
         >
           {state.items.length === 0 && state.folders.length === 0 ? (
-            <p className="sidebar-hint">Bookmarked diagrams appear here.</p>
+            <p className="sidebar-hint">Bookmarked items appear here.</p>
           ) : null}
           {renderItems(null)}
           {renderFolders(null)}
