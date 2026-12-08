@@ -324,7 +324,7 @@ function GroupRows({
           {columns.map((column) => (
             <td key={column.id}>
               <CableCell
-                key={`${run.id}:${column.id}:${fieldValue(run, column.id)}`}
+                key={`${run.id}:${column.id}`}
                 runId={run.id}
                 columnId={column.id}
                 label={`${column.label} for ${run.label || run.id}`}
@@ -371,7 +371,10 @@ function CableCell({
   onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
   onMove: (rowDelta: number, colDelta: number) => void;
 }) {
+  const [focused, setFocused] = useState(false);
   const [text, setText] = useState(committed);
+  // A background save updates the committed value. Keep whatever the focused cell is showing.
+  if (!focused && text !== committed) setText(committed);
   const commit = (value: string) => {
     if (readOnly || value === committed) return;
     onCommit(value);
@@ -411,8 +414,14 @@ function CableCell({
         setText(value);
         onDraft?.(value);
       }}
-      onBlur={() => commit(text)}
-      onFocus={onFocus}
+      onBlur={() => {
+        setFocused(false);
+        commit(text);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        onFocus();
+      }}
       onPaste={onPaste}
       onKeyDown={onKeyDown}
     />

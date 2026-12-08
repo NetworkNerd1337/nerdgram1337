@@ -11,7 +11,7 @@ import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
-import { setCableLeaveGuard } from "../lib/cableLeave";
+import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { pageTitle } from "../lib/pageTitle";
@@ -95,38 +95,72 @@ export function CableMapPage() {
     conflictOpen: false,
   });
 
-  const go = (href: string) => {
-    if (dirty) {
-      setLeaveHref(href);
-      return;
-    }
-    navigate(href);
+  const allowBack = useRef(false);
+  const depart = (href: string) => {
+    void (async () => {
+      if (dirty) {
+        const clean = await flushCableLeave();
+        if (!clean) {
+          setLeaveHref(href);
+          return;
+        }
+      }
+      const nextDraft = pendingDraft.current;
+      pendingDraft.current = null;
+      if (nextDraft) setDraft(nextDraft);
+      setDirty(false);
+      if (href === "__back__") {
+        allowBack.current = true;
+        window.setTimeout(() => window.history.go(-2), 0);
+        return;
+      }
+      navigate(href);
+    })();
   };
+
+  const go = (href: string) => depart(href);
 
   const openDraft = (doc: CableMapDocument) => {
     if (dirty) {
       pendingDraft.current = doc;
-      setLeaveHref("/tools/cables/new");
+      depart("/tools/cables/new");
       return;
     }
     setDraft(doc);
     navigate("/tools/cables/new");
   };
 
-  const allowBack = useRef(false);
-
   useEffect(() => {
     if (!dirty) {
       setCableLeaveGuard(null);
       return;
     }
-    setCableLeaveGuard((href) => setLeaveHref(href));
-    const onClick = (event: MouseEvent) => guardDirtyClick(event, setLeaveHref);
+    const leave = (href: string) => {
+      void (async () => {
+        const clean = await flushCableLeave();
+        if (!clean) {
+          setLeaveHref(href);
+          return;
+        }
+        const nextDraft = pendingDraft.current;
+        pendingDraft.current = null;
+        if (nextDraft) setDraft(nextDraft);
+        setDirty(false);
+        if (href === "__back__") {
+          allowBack.current = true;
+          window.setTimeout(() => window.history.go(-2), 0);
+          return;
+        }
+        navigate(href);
+      })();
+    };
+    setCableLeaveGuard(leave);
+    const onClick = (event: MouseEvent) => guardDirtyClick(event, leave);
     window.addEventListener("click", onClick, true);
     window.history.pushState({ cableGuard: true }, "");
     const onPop = () => {
       window.history.pushState({ cableGuard: true }, "");
-      setLeaveHref("__back__");
+      leave("__back__");
     };
     window.addEventListener("popstate", onPop);
     return () => {
@@ -135,7 +169,7 @@ export function CableMapPage() {
       window.removeEventListener("popstate", onPop);
       if (!allowBack.current && window.history.state?.cableGuard) window.history.back();
     };
-  }, [dirty, location.pathname, location.search]);
+  }, [dirty, location.pathname, location.search, navigate]);
 
   return (
     <WorkspaceShell

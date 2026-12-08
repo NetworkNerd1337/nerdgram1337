@@ -8,6 +8,7 @@ import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { cableMapFileName } from "../lib/cablePaths";
 import { editorSessionId, writeStoredLock } from "../lib/editorSession";
+import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
 import { touchRecent, readRecent, writeRecent } from "../lib/recent";
 import { updateRun } from "../../../server/src/cableMap/grid.ts";
@@ -77,11 +78,11 @@ export function CableEditor({
   const lockHeldRef = useRef(lockHeld);
   const conflictRef = useRef(conflict);
   const savingRef = useRef(false);
-  const queuedRef = useRef(false);
   const retryRef = useRef(0);
   const pendingCell = useRef<{ runId: string; column: string; value: string } | null>(null);
   const [cellDirty, setCellDirty] = useState(false);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  const flushTail = useRef(Promise.resolve());
 
   useEffect(() => {
     if (!presenting) return;
@@ -311,7 +312,12 @@ export function CableEditor({
     }
   }, [copyName, doc, filePath, hash, navigate, onSaved, path]);
 
-  const flushAutosave = useCallback(async () => {
+  const flushAutosave = useCallback(() => {
+    const run = flushTail.current.catch(() => undefined).then(() => flushOnce());
+    flushTail.current = run.then(() => undefined, () => undefined);
+    return run;
+
+    async function flushOnce(): Promise<void> {
     const currentPath = pathRef.current;
     let current = docRef.current;
     const pending = pendingCell.current;
@@ -329,10 +335,6 @@ export function CableEditor({
     }
     const body = JSON.stringify(current);
     if (body === savedJsonRef.current) return;
-    if (savingRef.current) {
-      queuedRef.current = true;
-      return;
-    }
     savingRef.current = true;
     setSaveState("saving");
     try {
@@ -345,12 +347,14 @@ export function CableEditor({
       const latest = JSON.stringify(docRef.current);
       setHash(saved.hash);
       hashRef.current = saved.hash;
-      if (latest === body) {
+      if (latest === body && pendingCell.current == null) {
         setSavedJson(body);
         savedJsonRef.current = body;
         setSaveState("saved");
         setNotice("");
         retryRef.current = 0;
+      } else if (pendingCell.current != null) {
+        setCellDirty(true);
       }
       onSaved();
     } catch (err) {
@@ -382,10 +386,7 @@ export function CableEditor({
       }
     } finally {
       savingRef.current = false;
-      if (queuedRef.current) {
-        queuedRef.current = false;
-        void flushRef.current();
-      }
+    }
     }
   }, [onSaved]);
 
@@ -399,6 +400,15 @@ export function CableEditor({
     conflictRef.current = conflict;
     flushRef.current = flushAutosave;
   }, [conflict, doc, flushAutosave, hash, lockHeld, path, readOnly, savedJson]);
+
+  useEffect(() => {
+    setCableLeaveFlush(async () => {
+      await flushRef.current();
+      const current = docRef.current;
+      return pendingCell.current == null && current != null && JSON.stringify(current) === savedJsonRef.current;
+    });
+    return () => setCableLeaveFlush(null);
+  }, []);
 
   useEffect(() => {
     if (!dirty || !path || !hash || conflict || nameClash || busy || readOnly || !lockHeld) return;

@@ -138,6 +138,66 @@ describe("cable map autosave", () => {
     expect(host.textContent).not.toContain("Leave this cable map?");
   });
 
+  it("keeps later keystrokes when autosave runs while the cell is focused", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
+    const doc = emptyCableMap("Lab");
+    const run = blankRun(runId(0));
+    run.label = "IDF1";
+    doc.runs = [run];
+    const { api } = await import("../src/api");
+    vi.mocked(api.readCableMap).mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "abc", document: doc });
+    const { host } = await renderEditor();
+    const cell = host.querySelector<HTMLInputElement>("input[aria-label^='Cable ID']");
+    if (!cell) throw new Error("missing cell");
+    await act(async () => {
+      cell.focus();
+      setValue(cell, "IDF1X");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
+    });
+    expect(writeCableMap).toHaveBeenCalled();
+    expect(document.activeElement).toBe(cell);
+    expect(cell.value).toBe("IDF1X");
+    await act(async () => {
+      setValue(cell, "IDF1XYZ");
+    });
+    expect(host.querySelector<HTMLInputElement>("input[aria-label^='Cable ID']")?.value).toBe("IDF1XYZ");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS);
+    });
+    expect(JSON.stringify(writeCableMap.mock.calls.at(-1)?.[1])).toContain("IDF1XYZ");
+  });
+
+  it("clears the unsaved flag after blur once the flush has saved", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    writeCableMap.mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "next", mtimeMs: 1 });
+    const doc = emptyCableMap("Lab");
+    const run = blankRun(runId(0));
+    run.label = "IDF1";
+    doc.runs = [run];
+    const { api } = await import("../src/api");
+    vi.mocked(api.readCableMap).mockResolvedValue({ path: "Sites/Lab.cablemap.json", hash: "abc", document: doc });
+    const { flushCableLeave } = await import("../src/lib/cableLeave");
+    const { host, dirty } = await renderEditor();
+    const cell = host.querySelector<HTMLInputElement>("input[aria-label^='Cable ID']");
+    if (!cell) throw new Error("missing cell");
+    await act(async () => {
+      setValue(cell, "IDF1X");
+      cell.blur();
+    });
+    let clean = false;
+    await act(async () => {
+      clean = await flushCableLeave();
+    });
+    expect(clean).toBe(true);
+    expect(dirty.at(-1)).toBe(false);
+    expect(JSON.stringify(writeCableMap.mock.calls.at(-1)?.[1])).toContain("IDF1X");
+  });
+
   it("does not autosave a draft until it has been saved once", async () => {
     vi.useFakeTimers();
     const { host } = await renderEditor("", emptyCableMap("Draft"));
@@ -231,6 +291,7 @@ describe("cable map autosave", () => {
     const cell = host.querySelector<HTMLInputElement>("input[aria-label='Cable ID for C-1']");
     if (!cell) throw new Error("missing cell");
     await act(async () => {
+      cell.focus();
       setValue(cell, "C-2");
     });
     expect(onChange).not.toHaveBeenCalled();
