@@ -157,4 +157,32 @@ describe("cable map history", () => {
     expect(notesDiff.summary).toEqual(["0 added", "0 removed", "1 changed"]);
     expect(notesDiff.text.rows[0]?.kind).toBe("change");
   });
+
+  it("reports tags that were added, removed, or cleared", () => {
+    const base = emptyCableMap("Lab");
+    const withTwo = { ...base, tags: ["shared", "site"] };
+    const withThree = { ...base, tags: ["shared", "site", "v-two"] };
+    const withOne = { ...base, tags: ["shared"] };
+    const withSite = { ...base, tags: ["site"] };
+
+    const added = diffCableText(JSON.stringify(withTwo), JSON.stringify(withThree));
+    expect(added.summary).toContain("Changed tags from `shared, site` to `shared, site, v-two`.");
+    expect(added.summary).toContain("Added tag `v-two`.");
+    expect(added.text.rows.at(-1)).toMatchObject({
+      kind: "change",
+      left: "tags: shared, site",
+      right: "tags: shared, site, v-two",
+    });
+    expect(added.counts.frontMatter).toBe(1);
+
+    const removed = diffCableText(JSON.stringify(withTwo), JSON.stringify(withOne));
+    expect(removed.summary).toContain("Changed tags from `shared, site` to `shared`.");
+    expect(removed.summary).toContain("Removed tag `site`.");
+    expect(removed.text.rows.at(-1)?.kind).toBe("change");
+
+    const cleared = diffCableText(JSON.stringify(withSite), JSON.stringify(base));
+    expect(cleared.summary).toContain("Changed tags from `site` to ``.");
+    expect(cleared.summary).toContain("Removed tag `site`.");
+    expect(cleared.text.rows.at(-1)).toMatchObject({ kind: "remove", left: "tags: site", right: null });
+  });
 });

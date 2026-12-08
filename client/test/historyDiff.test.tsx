@@ -301,6 +301,106 @@ describe("history diff dialog", () => {
     expect(panels[0]).toContain('{\n  "name": "Echo"\n}');
     expect(panels[1]).toContain('{\n  "name": "Echo two"\n}');
   });
+
+  it("highlights a tags-only cable compare in the summary and both views", async () => {
+    history.mockResolvedValue({
+      path: "Echo.cablemap.json",
+      retention: 20,
+      baselineCap: 20,
+      baselineCount: 0,
+      revisions: [{ ...revision, name: null, note: null }],
+    });
+    vi.mocked(api.historyRevision).mockResolvedValue({
+      id: "rev-1",
+      content: '{"tags":["shared","site"]}',
+    } as Awaited<ReturnType<typeof api.historyRevision>>);
+    historyDiff.mockResolvedValue({
+      path: "Echo.cablemap.json",
+      semantic: false,
+      diagramType: "cable map",
+      note: "Schedule rows",
+      from: { ref: "rev-1", id: "rev-1", name: null, label: "Earlier", createdAt: revision.createdAt },
+      to: { ref: "current", id: null, name: null, label: "Current", createdAt: "2026-11-21T15:00:00.000Z" },
+      text: {
+        unified: "Changed tags",
+        rows: [
+          {
+            kind: "change",
+            left: "tags: shared, site",
+            right: "tags: shared, site, v-two",
+            leftLine: 1,
+            rightLine: 1,
+          },
+        ],
+      },
+      frontMatter: [{ field: "tags", from: "shared, site", to: "shared, site, v-two" }],
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      clicks: { added: [], removed: [], changed: [] },
+      subgraphs: { added: [], removed: [], changed: [] },
+      summary: [
+        "0 added",
+        "0 removed",
+        "0 changed",
+        "Changed tags from `shared, site` to `shared, site, v-two`.",
+        "Added tag `v-two`.",
+      ],
+      counts: {
+        nodesAdded: 0,
+        nodesRemoved: 0,
+        nodesChanged: 0,
+        edgesAdded: 0,
+        edgesRemoved: 0,
+        edgesChanged: 0,
+        clicksAdded: 0,
+        clicksRemoved: 0,
+        clicksChanged: 0,
+        frontMatter: 1,
+      },
+      markdown: "",
+      visualSource: null,
+      fromSource: '{"tags":["shared","site"]}',
+      toSource: '{"tags":["shared","site","v-two"]}',
+    });
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog
+          path="Echo.cablemap.json"
+          lockToken={null}
+          canRestore
+          subject="cable map"
+          onClose={() => undefined}
+          onRestored={() => undefined}
+        />,
+      );
+    });
+    const compare = [...container.querySelectorAll("button")].find((button) => button.textContent === "Compare");
+    await act(async () => {
+      compare?.click();
+    });
+    expect(container.textContent).toContain("Changed tags from `shared, site` to `shared, site, v-two`.");
+    expect(container.textContent).toContain("Added tag `v-two`.");
+
+    const text = [...container.querySelectorAll("button")].find((button) => button.textContent === "Text");
+    await act(async () => {
+      text?.click();
+    });
+    const changed = container.querySelector(".diff-row.is-change");
+    expect(changed?.textContent).toContain("tags: shared, site, v-two");
+
+    const side = [...container.querySelectorAll("button")].find((button) => button.textContent === "Side by side");
+    await act(async () => {
+      side?.click();
+    });
+    const addedLine = [...container.querySelectorAll(".diff-json-line.is-add")].map((node) => node.textContent);
+    expect(addedLine.some((line) => line?.includes("v-two"))).toBe(true);
+    const removedLine = [...container.querySelectorAll(".diff-json-line.is-remove")].map((node) => node.textContent);
+    expect(removedLine.some((line) => line?.includes("v-two"))).toBe(false);
+  });
 });
 
 describe("diff node label color", () => {
