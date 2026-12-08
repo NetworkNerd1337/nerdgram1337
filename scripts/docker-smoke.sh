@@ -147,7 +147,7 @@ node -e 'const b=JSON.parse(process.argv[1]); if (!Array.isArray(b.templates) ||
 WELCOME="$(http "http://127.0.0.1:${PORT}/api/file?path=Welcome.mmd" -H "Host: 127.0.0.1:${PORT}")"
 node -e 'const b=JSON.parse(process.argv[1]); if (typeof b.content !== "string" || b.content.length < 1) process.exit(1)' "$WELCOME"
 GUIDE="$(http "http://127.0.0.1:${PORT}/api/docs/page?path=docs/features.md" -H "Host: 127.0.0.1:${PORT}")"
-node -e 'const b=JSON.parse(process.argv[1]); if (!String(b.markdown || "").includes("Config explorer")) process.exit(1)' "$GUIDE"
+printf '%s' "$GUIDE" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const b=JSON.parse(s); if (!String(b.markdown || "").includes("Config explorer")) process.exit(1)})'
 test "$(code_of "http://127.0.0.1:${PORT}/api/docs/asset?path=docs/images/dashboard.png" -H "Host: 127.0.0.1:${PORT}")" = "200"
 test "$(code_of "http://127.0.0.1:${PORT}/api/docs/page?path=../package.json" -H "Host: 127.0.0.1:${PORT}")" = "400"
 
