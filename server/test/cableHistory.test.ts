@@ -181,8 +181,28 @@ describe("cable map history", () => {
     expect(removed.text.rows.at(-1)?.kind).toBe("change");
 
     const cleared = diffCableText(JSON.stringify(withSite), JSON.stringify(base));
-    expect(cleared.summary).toContain("Changed tags from `site` to ``.");
+    expect(cleared.summary).toContain("Changed tags from `site` to no tags.");
+    expect(cleared.summary).not.toContain("0 added");
     expect(cleared.summary).toContain("Removed tag `site`.");
-    expect(cleared.text.rows.at(-1)).toMatchObject({ kind: "remove", left: "tags: site", right: null });
+    expect(cleared.text.rows.at(-1)).toMatchObject({ kind: "remove", left: "tags: site", right: null, leftLine: null, rightLine: null });
+
+    expect(added.summary[0]).toBe("Changed tags from `shared, site` to `shared, site, v-two`.");
+    expect(added.text.rows.at(-1)?.leftLine).toBeNull();
+    expect(added.text.rows.at(-1)?.rightLine).toBeNull();
+  });
+
+  it("reports a name change and a trunk media change without a zero schedule count", () => {
+    const before = emptyCableMap("Lab");
+    before.trunks = [{ id: "trunk-2", label: "T2", media: "OM4", connector: "LC", strands: 12, sourcePanel: "A", destinationPanel: "B" }];
+    const after = JSON.parse(JSON.stringify(before)) as typeof before;
+    after.name = "West";
+    after.labelPattern = "{label}";
+    after.trunks[0]!.media = "OS2";
+    const diff = diffCableText(JSON.stringify(before), JSON.stringify(after));
+    expect(diff.summary).toEqual([
+      "Changed name from `Lab` to `West`.",
+      "Changed label pattern from `{building}-{floor}-{room}-{rack}-{panel}-{port}` to `{label}`.",
+      "Changed trunk `trunk-2` media from `OM4` to `OS2`.",
+    ]);
   });
 });

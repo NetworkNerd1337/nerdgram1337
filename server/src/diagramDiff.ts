@@ -389,6 +389,12 @@ function diffFrontMatter(fromDoc: DiagramDocument, toDoc: DiagramDocument): Fiel
   return changes;
 }
 
+/** An empty tag list is "no tags", not a pair of backticks. Other fields keep their quotes. */
+function frontMatterPhrase(field: string, value: string): string {
+  if (field === "tags" && !value) return "no tags";
+  return `\`${value}\``;
+}
+
 function displayValue(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string") return value;
@@ -1119,7 +1125,7 @@ function buildSummary(input: {
     lines.push(`Renamed subgraph ${subgraph.id} from \`${subgraph.from}\` to \`${subgraph.to}\`.`);
   }
   for (const change of input.frontMatter) {
-    lines.push(`Changed front matter ${change.field} from \`${change.from}\` to \`${change.to}\`.`);
+    lines.push(`Changed front matter ${change.field} from ${frontMatterPhrase(change.field, change.from)} to ${frontMatterPhrase(change.field, change.to)}.`);
   }
   if (lines.filter((line) => line !== SEMANTIC_NOTE).length === 0) {
     if (input.textChanged) lines.push("The diagram text changed. See the text diff.");
@@ -1179,7 +1185,9 @@ function renderMarkdown(diff: DiagramDiff, fromLabel: string, toLabel: string): 
   lines.push("## Front matter", "");
   if (diff.frontMatter.length === 0) lines.push("No front matter changes.", "");
   else {
-    for (const change of diff.frontMatter) lines.push(`- ${change.field}: \`${change.from}\` → \`${change.to}\``);
+    for (const change of diff.frontMatter) {
+      lines.push(`- ${change.field}: ${frontMatterPhrase(change.field, change.from)} → ${frontMatterPhrase(change.field, change.to)}`);
+    }
     lines.push("");
   }
   lines.push("## Text diff", "", "```diff");

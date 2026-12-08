@@ -167,6 +167,29 @@ describe("diagram diff", () => {
     expect(await mermaidSyntaxDiagnostic(visual)).toBeNull();
   });
 
+  it("says no tags when the last front matter tag is removed", () => {
+    const from = `---
+title: Lab
+nerdgram:
+  tags:
+    - site
+---
+flowchart LR
+  A --> B
+`;
+    const to = `---
+title: Lab
+---
+flowchart LR
+  A --> B
+`;
+    const diff = diffDiagrams(from, to, { from: "Earlier", to: "Current" });
+    expect(diff.summary).toContain("Changed front matter tags from `site` to no tags.");
+    expect(diff.summary.join("\n")).not.toContain("``");
+    expect(diff.markdown).toContain("Changed front matter tags from `site` to no tags.");
+    expect(diff.markdown).toContain("tags: `site` → no tags");
+  });
+
   it("reports no semantic changes when the flowchart is unchanged", () => {
     const source = "flowchart LR\n  A[One] --> B[Two]\n";
     const diff = diffDiagrams(source, source);
