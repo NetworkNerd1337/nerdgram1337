@@ -1594,8 +1594,9 @@ a.docs-link .docs-link-icon {
 }
 
 .editor-top-title .breadcrumb {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .editor-top-actions,
@@ -1792,6 +1793,21 @@ a.docs-link .docs-link-icon {
   font-size: 0.9rem;
 }
 
+/* A phone collapses a second folder. The wide trail stays for a desktop row. */
+.breadcrumb-narrow {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .breadcrumb-wide {
+    display: none;
+  }
+
+  .breadcrumb-narrow {
+    display: flex;
+  }
+}
+
 .breadcrumb-part {
   display: inline-flex;
   align-items: center;
@@ -1835,6 +1851,11 @@ a.docs-link .docs-link-icon {
   max-width: none;
   overflow: visible;
   text-overflow: clip;
+}
+
+/* A long folder ellipsizes. A short folder beside it keeps its letters. */
+.breadcrumb-part:not(:first-child) a {
+  max-width: 12rem;
 }
 
 .breadcrumb a:hover {

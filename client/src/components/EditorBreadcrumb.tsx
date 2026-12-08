@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   collapseBreadcrumb,
@@ -41,7 +41,6 @@ export function EditorBreadcrumb({
   onCommitRename,
   onCancelRename,
 }: EditorBreadcrumbProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const segments = templateName
     ? [
         { label: "Templates", href: "/templates" },
@@ -52,13 +51,18 @@ export function EditorBreadcrumb({
         { label: templateName, href: null },
       ]
     : editorBreadcrumb(filePath);
-  const items = collapseBreadcrumb(segments);
+  const wide = collapseBreadcrumb(segments);
+  const phone = collapseBreadcrumb(segments, 4, true);
   const full = fullBreadcrumbTitle(segments);
   useEffect(() => {
-    if (renaming) inputRef.current?.focus();
+    if (!renaming) return;
+    const visible = [...document.querySelectorAll<HTMLInputElement>(".breadcrumb-rename input")].find(
+      (input) => input.getClientRects().length > 0,
+    );
+    visible?.focus();
   }, [renaming]);
-  return (
-    <nav className="breadcrumb" aria-label="Folder path" title={full}>
+  const trail = (items: BreadcrumbItem[], className: string) => (
+    <nav className={className} aria-label="Folder path" title={full}>
       {items.map((item, index) => {
         const last = index === items.length - 1;
         return (
@@ -83,7 +87,6 @@ export function EditorBreadcrumb({
                 }}
               >
                 <input
-                  ref={inputRef}
                   aria-label={renameLabel}
                   value={renameValue}
                   onChange={(event) => onRenameValue?.(event.target.value)}
@@ -105,5 +108,13 @@ export function EditorBreadcrumb({
         );
       })}
     </nav>
+  );
+  const same = wide.length === phone.length && wide.every((item, index) => itemKey(item, index) === itemKey(phone[index] as BreadcrumbItem, index));
+  if (same) return trail(wide, "breadcrumb");
+  return (
+    <>
+      {trail(wide, "breadcrumb breadcrumb-wide")}
+      {trail(phone, "breadcrumb breadcrumb-narrow")}
+    </>
   );
 }

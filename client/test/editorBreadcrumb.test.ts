@@ -47,19 +47,31 @@ describe("editor breadcrumb", () => {
     expect(moved).toEqual(["Local files", "Field Sites", "Core"]);
   });
 
-  it("collapses a second folder to an ellipsis and keeps the parent and the file", () => {
+  it("keeps both folders on a wide trail and collapses the earlier one on a phone", () => {
     const nested = editorBreadcrumb("LongFolder/Sub10XXXXX/Deep.mmd");
     expect(collapseBreadcrumb(nested).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
+      "Local files",
+      "LongFolder",
+      "Sub10XXXXX",
+      "Deep",
+    ]);
+    expect(collapseBreadcrumb(nested, 4, true).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
       "Local files",
       "…",
       "Sub10XXXXX",
       "Deep",
     ]);
-    const ellipsis = collapseBreadcrumb(nested).find((item) => "kind" in item);
+    const ellipsis = collapseBreadcrumb(nested, 4, true).find((item) => "kind" in item);
     expect(ellipsis && "title" in ellipsis ? ellipsis.title : "").toBe(
       "Local files / LongFolder / Sub10XXXXX / Deep",
     );
-    expect(collapseBreadcrumb(editorBreadcrumb("Sites/Mid20Folder/Short.mmd")).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
+    expect(collapseBreadcrumb(editorBreadcrumb("Sites/Closet/file.mmd")).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
+      "Local files",
+      "Sites",
+      "Closet",
+      "file",
+    ]);
+    expect(collapseBreadcrumb(editorBreadcrumb("Sites/Mid20Folder/Short.mmd"), 4, true).map((item) => ("kind" in item ? "…" : item.label))).toEqual([
       "Local files",
       "…",
       "Mid20Folder",
