@@ -36,6 +36,7 @@ vi.mock("../src/api", () => ({
     trashCableMap: vi.fn(),
     writeCableMap,
     exportCableDiagram: vi.fn(),
+    tags: vi.fn(async () => ({ tags: [] })),
   },
 }));
 
