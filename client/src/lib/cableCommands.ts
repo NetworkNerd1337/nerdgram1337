@@ -14,13 +14,13 @@ const VIEWS: { id: CableViewId; title: string }[] = [
 const EXPORTS: { id: CableExportId; title: string; pictureOnly?: boolean }[] = [
   { id: "csv", title: "Export as CSV" },
   { id: "json", title: "Export as JSON" },
-  { id: "mermaid", title: "Export as MERMAID" },
+  { id: "mermaid", title: "Export as Mermaid" },
   { id: "svg", title: "Export as SVG" },
   { id: "png", title: "Export as PNG" },
   { id: "png-transparent", title: "Export as PNG (transparent)", pictureOnly: true },
   { id: "jpg", title: "Export as JPG", pictureOnly: true },
   { id: "pdf", title: "Export as PDF" },
-  { id: "labels", title: "Export as labels" },
+  { id: "labels", title: "Export as Labels" },
   { id: "print", title: "Print" },
 ];
 
@@ -29,6 +29,8 @@ export type CableCommandHandlers = {
   readOnly: boolean;
   /** Schedule view has no JPG or transparent PNG. */
   view?: CableViewId;
+  /** A saved template uses Rename template instead of Rename file. */
+  template?: boolean;
   onHistory: () => void;
   onPresent: () => void;
   onRename: () => void;
@@ -68,7 +70,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     },
     {
       id: "cable.rename",
-      title: "Rename file",
+      title: handlers.template ? "Rename template" : "Rename file",
       section: "Editor",
       keywords: ["filename", "breadcrumb"],
       order: 202,

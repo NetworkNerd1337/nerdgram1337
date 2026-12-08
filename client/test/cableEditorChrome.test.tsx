@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 
 const readCableMap = vi.hoisted(() => vi.fn());
+const readCableTemplate = vi.hoisted(() => vi.fn());
 const rename = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", () => ({
@@ -25,6 +26,7 @@ vi.mock("../src/api", () => ({
   },
   api: {
     readCableMap,
+    readCableTemplate,
     rename,
     acquireLock: vi.fn(async () => ({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 })),
     heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
@@ -208,6 +210,25 @@ describe("cable editor chrome", () => {
     expect(rule).toContain("flex: 1 1 100%");
     expect(rule).not.toContain("max-width: 6rem");
     expect(css).toContain(".cable-editor-frame > .info-tags");
+  });
+
+  it("marks a saved template and sends Back to the gallery", async () => {
+    readCableTemplate.mockResolvedValue({
+      id: "lab-closet",
+      title: "Lab closet",
+      description: "",
+      tags: [],
+      document: emptyCableMap("Lab closet"),
+    });
+    const host = await renderAt("/tools/cables/template/lab-closet");
+    expect(host.textContent).toContain("Editing template");
+    expect(host.textContent).toContain("Templates");
+    expect(host.textContent).toContain("Cable maps");
+    expect(host.querySelector("[aria-label='Back to templates']")).toBeTruthy();
+    const back = [...host.querySelectorAll("a")].find((link) => link.textContent === "Back to gallery");
+    expect(back?.getAttribute("href")).toBe("/templates?category=Cable%20maps");
+    expect(host.textContent).not.toContain("Back to dashboard");
+    expect(document.title).toContain("template");
   });
 
   it("says a root cable map goes back to the dashboard", async () => {

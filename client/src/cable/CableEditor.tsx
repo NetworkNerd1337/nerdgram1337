@@ -651,7 +651,7 @@ export function CableEditor({
 
   const shownPath = path || filePath;
   const visibleStem = shownPath ? displayName(shownPath) : doc?.name || "Cable map";
-  usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(visibleStem));
+  usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(templateId ? `${visibleStem} template` : visibleStem));
   const pillState =
     !readOnly && dirty && path && !conflict && !nameClash && saveState !== "paused" ? "saving" : saveState;
   const saveLabel = saveStatusLabel(pillState, readOnly);
@@ -678,6 +678,24 @@ export function CableEditor({
     const stem = renameValue.trim().replace(/\.cablemap\.json$/i, "");
     if (/[\\/]/.test(stem)) {
       setError("Type a file name, not a folder path.");
+      return;
+    }
+    if (templateId) {
+      if (stem === doc.name) return;
+      try {
+        const renamed = await api.renameCableTemplate(templateId, stem);
+        const next = { ...doc, name: renamed.title || stem };
+        docRef.current = next;
+        setDoc(next);
+        setSavedJson(JSON.stringify(next));
+        setError("");
+        navigate(`/tools/cables/template/${encodeURIComponent(renamed.id)}`, {
+          replace: true,
+          state: { savedNotice: "Renamed the template." },
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not rename that template.");
+      }
       return;
     }
     if (!path) {
@@ -794,6 +812,7 @@ export function CableEditor({
         },
         onCreateTemplate: openCreateTemplate,
         view,
+        template: Boolean(templateId),
       }),
     );
   });
@@ -813,11 +832,15 @@ export function CableEditor({
     <div className={`cable-editor-frame cable-editor${presenting ? " is-presenting" : ""}`}>
       <header className="editor-top">
         <div className="editor-top-title">
-          <Link to={exitHref} aria-label={parentPath(shownPath) ? "Back to folder" : "Back to dashboard"}>
+          <Link to={exitHref} aria-label={templateId ? "Back to templates" : parentPath(shownPath) ? "Back to folder" : "Back to dashboard"}>
             <Brand compact />
           </Link>
+          {templateId ? <span className="template-editing-badge">Editing template</span> : null}
           <EditorBreadcrumb
             filePath={shownPath || `${visibleStem}.cablemap.json`}
+            templateName={templateId ? visibleStem : null}
+            templateCategory={templateId ? "Cable maps" : undefined}
+            renameLabel={templateId ? "Template name" : "File name"}
             renaming={renamingFile}
             renameValue={renameValue}
             onRenameValue={setRenameValue}
@@ -836,7 +859,13 @@ export function CableEditor({
           ) : null}
         </div>
         <div className="editor-top-actions">
-          <HeaderActions className="header-actions" docs="cables" backToDashboard />
+          <HeaderActions
+            className="header-actions"
+            docs="cables"
+            backToDashboard={!templateId}
+            backHref={templateId ? exitHref : undefined}
+            backLabel="Back to gallery"
+          />
           {!path && doc ? (
             <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>
               Save

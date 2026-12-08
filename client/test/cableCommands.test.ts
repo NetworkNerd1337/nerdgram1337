@@ -26,6 +26,8 @@ describe("cable editor commands", () => {
         "Move to trash",
         "Bookmark",
         "Export as CSV",
+        "Export as Mermaid",
+        "Export as Labels",
         "Export as PNG (transparent)",
         "Print",
         "Cable schedule",
@@ -34,6 +36,8 @@ describe("cable editor commands", () => {
         "Create as template",
       ]),
     );
+    expect(titles).not.toContain("Export as MERMAID");
+    expect(titles).not.toContain("Export as labels");
   });
 
   it("shows those commands only while a cable map is open", () => {
@@ -54,6 +58,23 @@ describe("cable editor commands", () => {
     const remove = registerCommands(commands);
     const cable: CommandContext = { ...EMPTY_COMMAND_HOST, route: "cable", query: "", navigate: () => undefined };
     const other: CommandContext = { ...cable, route: "dashboard" };
+    const templateTitles = cableEditorCommands({
+      saved: false,
+      readOnly: false,
+      template: true,
+      onHistory: () => undefined,
+      onPresent: () => undefined,
+      onRename: () => undefined,
+      onTrash: () => undefined,
+      onBookmark: () => undefined,
+      onExport: () => undefined,
+      onView: () => undefined,
+      onAddRow: () => undefined,
+      onCreateTemplate: () => undefined,
+    }).map((command) => command.title);
+    expect(templateTitles).toContain("Rename template");
+    expect(templateTitles).not.toContain("Rename file");
+
     expect(collectCommands(cable).some((command) => command.title === "Present diagram")).toBe(true);
     expect(collectCommands(other).some((command) => command.title === "Present diagram")).toBe(false);
     const schedule = collectCommands(cable).map((command) => command.title);

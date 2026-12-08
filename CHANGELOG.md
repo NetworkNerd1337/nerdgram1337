@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** The cable template editor says it is a template, and Back returns to the Cable maps gallery. Rename applies immediately. Palette export names use Mermaid and Labels, matching the Export menu.
 - **Fixed:** Hierarchy Present fits and centers the tree, including after a quarter turn. Fit keeps that rotated tree on screen. Connection and Hierarchy Present stay readable when the app is dark, including hierarchy leaf dots and branch rings, and Hierarchy Present rotates with the other picture views.
 - **Fixed:** A saved cable template can be edited, renamed, and deleted. Edit opens the cable editor and Save writes the template. An invalid template name stays in the dialog. Cable Present ignores Ctrl+K. Palette names match the diagram editor, and the schedule does not offer JPG or a transparent PNG.
 - **Fixed:** Schedule Present keeps the Cable ID column wide enough to read, and the title sits above the schedule, clear of the control bar. Every cable export uses the file name. Reloading a cable map does not heartbeat a lock this window already released.
