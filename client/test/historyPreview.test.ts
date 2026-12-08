@@ -26,4 +26,15 @@ describe("cable history preview lines", () => {
     expect(diff.left.find((line) => line.text.includes("site"))?.kind).toBe("remove");
     expect(diff.right.every((line) => line.kind === "same" || !line.text.includes("site"))).toBe(true);
   });
+
+  it("highlights a copied run, not the unchanged trunk that repeats its lines", () => {
+    const block = (id: string) => `    {\n      "id": "${id}",\n      "media": "OM4",\n      "connector": "LC"\n    }`;
+    const left = `{\n  "runs": [\n${block("run-2")}\n  ],\n  "trunks": [\n${block("trunk-2")}\n  ]\n}`;
+    const right = `{\n  "runs": [\n${block("run-2")},\n${block("run-9")}\n  ],\n  "trunks": [\n${block("trunk-2")}\n  ]\n}`;
+    const diff = diffPreviewLines(left, right);
+    const media = diff.right.map((line, index) => ({ index, ...line })).filter((line) => line.text.includes('"media"'));
+    expect(media.map((line) => line.kind)).toEqual(["same", "add", "same"]);
+    const trunk = diff.right.findIndex((line) => line.text.includes("trunk-2"));
+    expect(diff.right.slice(trunk, trunk + 4).every((line) => line.kind === "same")).toBe(true);
+  });
 });

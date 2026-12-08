@@ -1226,6 +1226,72 @@ export function DashboardPage() {
             {shownSearch && shownSearch.length === 0 && cableQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
+            {shownSearch && shownSearch.length > 0 ? (
+              <DashboardSection
+                id="dashboard-diagrams-search"
+                title="Diagrams"
+                count={shownSearch.length}
+                storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY}
+              >
+                {view === "grid" ? (
+                  <div className="card-grid">
+                    {shownSearch.map((hit) => (
+                      <DiagramCard
+                        key={hit.path}
+                        path={hit.path}
+                        href={editorHref(hit.path, hit.line, query)}
+                        match={hit}
+                        meta={metaByPath.get(hit.path)}
+                        onTag={toggleTag}
+                        mtimeMs={filesByPath.get(hit.path)?.mtimeMs ?? 0}
+                        problems={healthByPath.get(hit.path)}
+                        favorited={favorites.includes(hit.path)}
+                        dragging={dragPath === hit.path}
+                        onDragStart={(event) => startDrag(event, { path: hit.path, type: "file" })}
+                        onDragEnd={endDrag}
+                        onDragOver={rejectFileDrop}
+                        onDrop={dropOnFile}
+                        onFavorite={() => void toggleFavorite(hit.path)}
+                        onPresent={() => presentFile(hit.path)}
+                        onRename={() => openRename(hit.path, false)}
+                        onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
+                        onDuplicate={() => void duplicateItem(hit.path)}
+                        onDelete={() => void handleDelete(hit.path)}
+                        onShare={() => shareFile(hit.path)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="list-view">
+                    {shownSearch.map((hit) => (
+                      <ListRow
+                        key={hit.path}
+                        path={hit.path}
+                        href={editorHref(hit.path, hit.line, query)}
+                        match={hit}
+                        meta={metaByPath.get(hit.path)}
+                        onTag={toggleTag}
+                        mtimeMs={filesByPath.get(hit.path)?.mtimeMs ?? 0}
+                        problems={healthByPath.get(hit.path)}
+                        favorited={favorites.includes(hit.path)}
+                        dragging={dragPath === hit.path}
+                        onDragStart={(event) => startDrag(event, { path: hit.path, type: "file" })}
+                        onDragEnd={endDrag}
+                        onDragOver={rejectFileDrop}
+                        onDrop={dropOnFile}
+                        onFavorite={() => void toggleFavorite(hit.path)}
+                        onPresent={() => presentFile(hit.path)}
+                        onRename={() => openRename(hit.path, false)}
+                        onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
+                        onDuplicate={() => void duplicateItem(hit.path)}
+                        onDelete={() => void handleDelete(hit.path)}
+                        onShare={() => shareFile(hit.path)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </DashboardSection>
+            ) : null}
             {cableQueryHits.length > 0 ? (
               <DashboardSection
                 id="dashboard-cables-search"
@@ -1253,64 +1319,6 @@ export function DashboardPage() {
                   onTag={toggleTag}
                 />
               </DashboardSection>
-            ) : null}
-            {shownSearch && shownSearch.length > 0 && view === "grid" ? (
-              <div className="card-grid">
-                {shownSearch.map((hit) => (
-                  <DiagramCard
-                    key={hit.path}
-                    path={hit.path}
-                    href={editorHref(hit.path, hit.line, query)}
-                    match={hit}
-                    meta={metaByPath.get(hit.path)}
-                    onTag={toggleTag}
-                    mtimeMs={filesByPath.get(hit.path)?.mtimeMs ?? 0}
-                    problems={healthByPath.get(hit.path)}
-                    favorited={favorites.includes(hit.path)}
-                    dragging={dragPath === hit.path}
-                    onDragStart={(event) => startDrag(event, { path: hit.path, type: "file" })}
-                    onDragEnd={endDrag}
-                    onDragOver={rejectFileDrop}
-                    onDrop={dropOnFile}
-                    onFavorite={() => void toggleFavorite(hit.path)}
-                    onPresent={() => presentFile(hit.path)}
-                    onRename={() => openRename(hit.path, false)}
-                    onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
-                    onDuplicate={() => void duplicateItem(hit.path)}
-                    onDelete={() => void handleDelete(hit.path)}
-                    onShare={() => shareFile(hit.path)}
-                  />
-                ))}
-              </div>
-            ) : null}
-            {shownSearch && shownSearch.length > 0 && view === "list" ? (
-              <div className="list-view">
-                {shownSearch.map((hit) => (
-                  <ListRow
-                    key={hit.path}
-                    path={hit.path}
-                    href={editorHref(hit.path, hit.line, query)}
-                    match={hit}
-                    meta={metaByPath.get(hit.path)}
-                    onTag={toggleTag}
-                    mtimeMs={filesByPath.get(hit.path)?.mtimeMs ?? 0}
-                    problems={healthByPath.get(hit.path)}
-                    favorited={favorites.includes(hit.path)}
-                    dragging={dragPath === hit.path}
-                    onDragStart={(event) => startDrag(event, { path: hit.path, type: "file" })}
-                    onDragEnd={endDrag}
-                    onDragOver={rejectFileDrop}
-                    onDrop={dropOnFile}
-                    onFavorite={() => void toggleFavorite(hit.path)}
-                    onPresent={() => presentFile(hit.path)}
-                    onRename={() => openRename(hit.path, false)}
-                    onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
-                    onDuplicate={() => void duplicateItem(hit.path)}
-                    onDelete={() => void handleDelete(hit.path)}
-                    onShare={() => shareFile(hit.path)}
-                  />
-                ))}
-              </div>
             ) : null}
           </>
         ) : (

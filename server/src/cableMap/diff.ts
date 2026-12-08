@@ -44,12 +44,14 @@ export function diffCableText(fromText: string, toText: string): DiagramDiff {
       rightLine: right == null ? null : index + 1,
     });
   });
-  const summary = [`${added} added`, `${removed} removed`, `${changed} changed`];
-  const tagChange = diffTags(fromText, toText);
-  if (tagChange) {
-    summary.push(...tagChange.summary);
-    textRows.push(tagChange.row);
-  }
+  const fromDoc = documentOf(fromText);
+  const toDoc = documentOf(toText);
+  const fieldChanges = diffDocumentFields(fromDoc, toDoc);
+  const tagChange = diffTags(fromDoc, toDoc);
+  if (tagChange) textRows.push(tagChange.row);
+  const extras = [...fieldChanges, ...(tagChange?.summary ?? [])];
+  const scheduleQuiet = added === 0 && removed === 0 && changed === 0;
+  const summary = scheduleQuiet && extras.length > 0 ? extras : [`${added} added`, `${removed} removed`, `${changed} changed`, ...extras];
   return {
     semantic: false,
     diagramType: "cable map",
@@ -92,17 +94,85 @@ function tagList(doc: CableMapDocument | null): string[] {
   return doc?.tags ?? [];
 }
 
+/** A value in a sentence. An empty tag list is "no tags", not a pair of backticks. */
+function tagPhrase(tags: string[]): string {
+  return tags.length === 0 ? "no tags" : `\`${tags.join(", ")}\``;
+}
+
+function quoted(value: string): string {
+  return value ? `\`${value}\`` : "none";
+}
+
+const DOCUMENT_FIELDS: { key: "name" | "labelPattern" | "panelSize" | "hiddenColumns"; label: string }[] = [
+  { key: "name", label: "name" },
+  { key: "labelPattern", label: "label pattern" },
+  { key: "panelSize", label: "panel size" },
+  { key: "hiddenColumns", label: "hidden columns" },
+];
+
+function fieldText(doc: CableMapDocument, key: (typeof DOCUMENT_FIELDS)[number]["key"]): string {
+  if (key === "hiddenColumns") return doc.hiddenColumns.join(", ");
+  if (key === "panelSize") return String(doc.panelSize);
+  return doc[key];
+}
+
+/** Name, label pattern, panel size, hidden columns, and trunk fields. Schedule rows stay in the row diff. */
+function diffDocumentFields(fromDoc: CableMapDocument | null, toDoc: CableMapDocument | null): string[] {
+  if (!fromDoc || !toDoc) return [];
+  const lines: string[] = [];
+  for (const field of DOCUMENT_FIELDS) {
+    const fromValue = fieldText(fromDoc, field.key);
+    const toValue = fieldText(toDoc, field.key);
+    if (fromValue === toValue) continue;
+    lines.push(`Changed ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+  }
+  lines.push(...diffTrunks(fromDoc.trunks, toDoc.trunks));
+  return lines;
+}
+
+const TRUNK_FIELDS: { key: "label" | "media" | "connector" | "strands" | "sourcePanel" | "destinationPanel"; label: string }[] = [
+  { key: "label", label: "label" },
+  { key: "media", label: "media" },
+  { key: "connector", label: "connector" },
+  { key: "strands", label: "strands" },
+  { key: "sourcePanel", label: "source panel" },
+  { key: "destinationPanel", label: "destination panel" },
+];
+
+function diffTrunks(fromTrunks: CableMapDocument["trunks"], toTrunks: CableMapDocument["trunks"]): string[] {
+  const fromMap = new Map(fromTrunks.map((trunk) => [trunk.id, trunk]));
+  const toMap = new Map(toTrunks.map((trunk) => [trunk.id, trunk]));
+  const ids = new Set(fromMap.keys());
+  for (const id of toMap.keys()) ids.add(id);
+  const lines: string[] = [];
+  for (const id of ids) {
+    const left = fromMap.get(id);
+    const right = toMap.get(id);
+    if (!left || !right) {
+      lines.push(left ? `Removed trunk \`${id}\`.` : `Added trunk \`${id}\`.`);
+      continue;
+    }
+    for (const field of TRUNK_FIELDS) {
+      const fromValue = String(left[field.key]);
+      const toValue = String(right[field.key]);
+      if (fromValue === toValue) continue;
+      lines.push(`Changed trunk \`${id}\` ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
+    }
+  }
+  return lines;
+}
+
 /** Same sentence shape as a diagram front-matter tag change, plus each added or removed tag. */
 function diffTags(
-  fromText: string,
-  toText: string,
+  fromDoc: CableMapDocument | null,
+  toDoc: CableMapDocument | null,
 ): { summary: string[]; row: TextRow; field: FieldChange } | null {
-  const fromTags = tagList(documentOf(fromText));
-  const toTags = tagList(documentOf(toText));
+  const fromTags = tagList(fromDoc);
+  const toTags = tagList(toDoc);
   const fromDisplay = fromTags.join(", ");
   const toDisplay = toTags.join(", ");
   if (fromDisplay === toDisplay) return null;
-  const summary = [`Changed tags from \`${fromDisplay}\` to \`${toDisplay}\`.`];
+  const summary = [`Changed tags from ${tagPhrase(fromTags)} to ${tagPhrase(toTags)}.`];
   for (const tag of toTags) {
     if (!fromTags.includes(tag)) summary.push(`Added tag \`${tag}\`.`);
   }
@@ -117,8 +187,8 @@ function diffTags(
       kind,
       left: fromTags.length > 0 ? `tags: ${fromDisplay}` : null,
       right: toTags.length > 0 ? `tags: ${toDisplay}` : null,
-      leftLine: fromTags.length > 0 ? 1 : null,
-      rightLine: toTags.length > 0 ? 1 : null,
+      leftLine: null,
+      rightLine: null,
     },
   };
 }

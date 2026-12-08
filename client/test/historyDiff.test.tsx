@@ -328,8 +328,8 @@ describe("history diff dialog", () => {
             kind: "change",
             left: "tags: shared, site",
             right: "tags: shared, site, v-two",
-            leftLine: 1,
-            rightLine: 1,
+            leftLine: null,
+            rightLine: null,
           },
         ],
       },
@@ -339,9 +339,6 @@ describe("history diff dialog", () => {
       clicks: { added: [], removed: [], changed: [] },
       subgraphs: { added: [], removed: [], changed: [] },
       summary: [
-        "0 added",
-        "0 removed",
-        "0 changed",
         "Changed tags from `shared, site` to `shared, site, v-two`.",
         "Added tag `v-two`.",
       ],
@@ -391,6 +388,9 @@ describe("history diff dialog", () => {
     });
     const changed = container.querySelector(".diff-row.is-change");
     expect(changed?.textContent).toContain("tags: shared, site, v-two");
+    const cells = [...(changed?.querySelectorAll("td") ?? [])].map((cell) => cell.textContent);
+    expect(cells[0]).toBe("");
+    expect(cells[2]).toBe("");
 
     const side = [...container.querySelectorAll("button")].find((button) => button.textContent === "Side by side");
     await act(async () => {
