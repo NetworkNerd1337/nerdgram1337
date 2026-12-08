@@ -19,7 +19,7 @@ import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
-import { DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../components/DashboardSection";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { downloadShareHtml } from "../lib/shareDiagram";
@@ -29,7 +29,7 @@ import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
-import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import {
   classifyDrag,
@@ -184,7 +184,16 @@ export function DashboardPage() {
   } | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [showTrash, setShowTrash] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const showTrash = searchParams.get("trash") === "1";
+  const setShowTrash = (open: boolean) => {
+    const params = new URLSearchParams(searchParams);
+    if (open) {
+      params.set("trash", "1");
+      params.delete("folder");
+    } else params.delete("trash");
+    setSearchParams(params);
+  };
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof api.diagramLintSummary>> | null>(null);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [trash, setTrash] = useState<TrashItem[]>([]);
@@ -203,7 +212,6 @@ export function DashboardPage() {
   const [dragPath, setDragPath] = useState<string | null>(null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
   const requestedFolder = searchParams.get("folder") ?? "";
   useEffect(() => {
     if (searchParams.get("attention") === "1") navigate("/health", { replace: true });
@@ -228,6 +236,7 @@ export function DashboardPage() {
     const params = new URLSearchParams(searchParams);
     if (next) params.set("folder", next);
     else params.delete("folder");
+    params.delete("trash");
     setSearchParams(params);
   };
   const dragItemRef = useRef<DragItem | null>(null);
@@ -428,7 +437,9 @@ export function DashboardPage() {
     const tags = map.tags ?? [];
     return tagFilter.some((tag) => tags.includes(tag));
   };
-  const cableQueryHits = query ? sortCableMaps(cableMapsMatching(cableMaps, query).filter(cableAllowsTag)) : [];
+  const cableQueryHits = query
+    ? sortCableMaps(cableMapsMatching(cableMaps, query, namesOnly).filter(cableAllowsTag))
+    : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
 
@@ -1206,20 +1217,26 @@ export function DashboardPage() {
           <>
             <div className="section-title">
               {shownSearch
-                ? `${shownSearch.length} match${shownSearch.length === 1 ? "" : "es"}`
+                ? `${shownSearch.length + cableQueryHits.length} match${shownSearch.length + cableQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
               {freshSearch?.truncated ? " Showing the first matches." : ""}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
             {searching && !shownSearch ? <p>Searching…</p> : null}
-            {shownSearch && shownSearch.length === 0 ? (
-              <div className="empty-state">No diagrams match that search.</div>
+            {shownSearch && shownSearch.length === 0 && cableQueryHits.length === 0 ? (
+              <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {cableQueryHits.length > 0 ? (
-              <div className="cable-library">
-                <h2>Cable maps</h2>
+              <DashboardSection
+                id="dashboard-cables-search"
+                title="Cable maps"
+                count={cableQueryHits.length}
+                storageKey={DASHBOARD_CABLES_OPEN_KEY}
+              >
                 <CableMapCards
                   maps={cableQueryHits}
+                  query={query}
+                  namesOnly={namesOnly}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -1235,7 +1252,7 @@ export function DashboardPage() {
                   onDelete={(item) => void handleDelete(item)}
                   onTag={toggleTag}
                 />
-              </div>
+              </DashboardSection>
             ) : null}
             {shownSearch && shownSearch.length > 0 && view === "grid" ? (
               <div className="card-grid">
@@ -1298,26 +1315,6 @@ export function DashboardPage() {
           </>
         ) : (
           <>
-            <div className="cable-library">
-              <h2>Cable maps <span className="template-count">{cableFolderHits.length}</span></h2>
-              <CableMapCards
-                maps={cableFolderHits}
-                view={view}
-                favorited={(item) => favorites.includes(item)}
-                dragPath={dragPath}
-                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
-                onDragEnd={endDrag}
-                onDragOver={rejectFileDrop}
-                onDrop={dropOnFile}
-                onFavorite={(item) => void toggleFavorite(item)}
-                onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onTag={toggleTag}
-              />
-            </div>
             {folders.length > 0 &&
               browseSection(
                 folder !== "",
@@ -1421,6 +1418,32 @@ export function DashboardPage() {
                 ))}
               </div>
             ),
+            )}
+            {browseSection(
+              folder !== "",
+              {
+                id: "dashboard-cables",
+                title: "Cable maps",
+                count: cableFolderHits.length,
+                storageKey: DASHBOARD_CABLES_OPEN_KEY,
+              },
+              <CableMapCards
+                maps={cableFolderHits}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+                onTag={toggleTag}
+              />,
             )}
           </>
         )}
@@ -1649,7 +1672,7 @@ function TrashList({
   );
 }
 
-function SearchMatch({ hit }: { hit: DiagramSearchHit }) {
+function SearchMatch({ hit }: { hit: Pick<DiagramSearchHit, "field" | "label" | "snippet" | "matchStart" | "matchLength"> }) {
   const fileMatch = hit.field === "filename" || hit.field === "path";
   return (
     <p className="search-snippet">
@@ -2015,9 +2038,13 @@ export function CableMapCards({
   onDuplicate,
   onDelete,
   onTag,
+  query = "",
+  namesOnly = false,
 }: {
   maps: CableMapIndex[];
   view: "grid" | "list";
+  query?: string;
+  namesOnly?: boolean;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -2073,7 +2100,25 @@ export function CableMapCards({
       onDuplicate: () => onDuplicate(map.path),
       onDelete: () => onDelete(map.path),
       previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
-      folderLabel: cableFolderLabel(map.path),
+      match: query.trim()
+        ? (() => {
+            const reason = cableMatchReason(map, query, namesOnly);
+            if (!reason) return undefined;
+            return {
+              path: map.path,
+              name: map.name,
+              title: null,
+              rank: 0,
+              field: reason.field,
+              element: null,
+              label: reason.label,
+              line: null,
+              snippet: reason.snippet,
+              matchStart: reason.matchStart,
+              matchLength: reason.matchLength,
+            };
+          })()
+        : undefined,
     };
     return view === "list" ? <ListRow key={map.path} {...shared} /> : <DiagramCard key={map.path} {...shared} />;
   });

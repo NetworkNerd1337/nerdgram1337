@@ -109,8 +109,8 @@ export function Sidebar({
           id="diagram-search"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="Search diagrams"
-          aria-label="Search diagrams"
+          placeholder="Search"
+          aria-label="Search"
         />
       </div>
       <label className="search-option">
@@ -156,7 +156,7 @@ export function Sidebar({
           {recentOpen ? (
             <div id="recent-list" className="sidebar-block-body">
               {recent.length === 0 ? (
-                <p className="sidebar-hint">Diagrams you open show up here.</p>
+                <p className="sidebar-hint">Recent items appear here.</p>
               ) : (
                 <ul className="sidebar-rows">
                   {recent.map((item) => (

@@ -65,7 +65,8 @@ describe("command palette registry", () => {
     expect(titles).toContain("Paste Mermaid");
     expect(titles).toContain("New folder");
     expect(titles).toContain("Import diagrams");
-    expect(titles).toContain("Search diagrams");
+    expect(titles).toContain("Search");
+    expect(titles).not.toContain("Search diagrams");
     expect(titles).toContain("Replace across diagrams…");
     expect(titles).toContain("Open trash");
     const presenting = collectCommands(context({ route: "other", readOnly: true })).map((command) => command.title);

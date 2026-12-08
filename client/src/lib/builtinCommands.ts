@@ -113,9 +113,9 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "nav.search",
-    title: "Search diagrams",
+    title: "Search",
     section: "Navigate",
-    keywords: ["filter", "find", "title", "tags"],
+    keywords: ["filter", "find", "title", "tags", "diagrams", "cable", "maps"],
     order: 50,
     when: (ctx) => ctx.route === "dashboard" && !!ctx.actions.focusSearch,
     run: (ctx) => ctx.actions.focusSearch?.(),

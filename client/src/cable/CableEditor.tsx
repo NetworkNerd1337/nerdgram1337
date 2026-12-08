@@ -1070,7 +1070,7 @@ export function CableEditor({
         </Modal>
       ) : null}
       {confirmTrash ? (
-        <ConfirmDialog title="Move to trash" message={`Move "${displayName(path)}" to the trash? You can restore it from Trash.`} confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
+        <ConfirmDialog title="Move to trash" message={`Move "${displayName(path)}" to the trash? You can restore it later.`} confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
       ) : null}
       {nameClash ? (
         <div className="modal-backdrop" role="presentation">
