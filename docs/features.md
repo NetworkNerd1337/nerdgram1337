@@ -958,7 +958,7 @@ A saved map is compact JSON, up to 8 MB. The editor says when a map is close to 
 
 ### Tags
 
-A cable map can store tags in its JSON as an optional `tags` list. A file that has no `tags` field loads and saves the same way it did before. The editor adds and removes tags with the same tag box diagrams use, and the list is the workspace tag list, so a tag on a cable map and a tag on a diagram are the same tag. The dashboard tag filter, tag search, and cable cards use that list. Title, description, owner, status, warning mutes, and presentation settings stay out of the cable map file. Those belong to Mermaid front matter.
+A cable map can store tags in its JSON as an optional `tags` list. A file that has no `tags` field loads and saves the same way it did before. The editor adds and removes tags with the same tag box diagrams use, and the list is the workspace tag list, so a tag on a cable map and a tag on a diagram are the same tag. The suggestion count says how many diagrams and how many cable maps use that spelling. A number or true or false in the list is kept as text. There is no separate cap on how many tags a cable map can store, or how long one tag can be. The dashboard tag filter, tag search, and cable cards use that list. Title, description, owner, status, warning mutes, and presentation settings stay out of the cable map file. Those belong to Mermaid front matter.
 
 ### Sharing and locks
 

@@ -37,4 +37,38 @@ describe("cable map tags", () => {
     const listed = await listWorkspaceTags();
     expect(listed.tags.map((item) => item.tag)).toEqual(expect.arrayContaining(["fiber", "IDF"]));
   });
+
+  it("keeps every tag, a long tag, and a numeric tag as text", () => {
+    const many = Array.from({ length: 41 }, (_, index) => `t${index}`);
+    const long = "x".repeat(90);
+    const kept = normalizeDocument({ ...emptyCableMap("Row"), tags: [2024, true, " fiber ", long, ...many, 2024] });
+    expect(kept?.tags?.[0]).toBe("2024");
+    expect(kept?.tags).toContain("true");
+    expect(kept?.tags).toContain(long);
+    expect(kept?.tags).toHaveLength(45);
+    expect(kept?.tags?.filter((tag) => tag === "2024")).toHaveLength(1);
+  });
+
+  it("counts a tag on diagrams and cable maps separately", async () => {
+    const dir = process.env.NERDGRAM_DATA_DIR as string;
+    await fs.writeFile(
+      path.join(dir, "Edge.mmd"),
+      "---\nnerdgram:\n  tags:\n    - fiber\n---\nflowchart LR\n  A-->B\n",
+    );
+    await fs.writeFile(
+      path.join(dir, "Core.mmd"),
+      "---\nnerdgram:\n  tags:\n    - fiber\n---\nflowchart LR\n  A-->B\n",
+    );
+    await fs.writeFile(
+      path.join(dir, "Closet.cablemap.json"),
+      `${JSON.stringify({ ...emptyCableMap("Closet"), tags: ["fiber"] })}\n`,
+    );
+    const listed = await listWorkspaceTags();
+    expect(listed.tags.find((item) => item.tag === "fiber")).toEqual({
+      tag: "fiber",
+      count: 3,
+      diagrams: 2,
+      cableMaps: 1,
+    });
+  });
 });

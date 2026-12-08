@@ -243,16 +243,20 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
   };
 }
 
-/** Absent or non-array tags stay absent. An empty array stays absent too. */
+function tagText(item: unknown): string | null {
+  if (typeof item === "string") return item;
+  if (typeof item === "number" || typeof item === "boolean") return String(item);
+  return null;
+}
+
+/** Absent or non-array tags stay absent. An empty array stays absent too. Numbers and booleans are kept as text, the same way diagram tags are. */
 function readTags(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const tags: string[] = [];
   for (const item of value) {
-    if (typeof item !== "string") continue;
-    const tag = item.trim().slice(0, 80);
+    const tag = tagText(item)?.trim();
     if (!tag || tags.includes(tag)) continue;
     tags.push(tag);
-    if (tags.length >= 40) break;
   }
   return tags.length > 0 ? tags : undefined;
 }

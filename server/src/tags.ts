@@ -14,6 +14,8 @@ import type { UnreadableDiagram } from "./readError.js";
 export type WorkspaceTag = {
   tag: string;
   count: number;
+  diagrams: number;
+  cableMaps: number;
 };
 
 let cache: { key: string; tags: WorkspaceTag[] } | null = null;
@@ -43,12 +45,14 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
   ].join("\n");
   if (cache?.key === key) return { tags: cache.tags, unreadable: [] };
   const unreadable: UnreadableDiagram[] = [];
-  const counts = new Map<string, number>();
-  const addTag = (tag: string, seen: Set<string>) => {
+  const counts = new Map<string, { diagrams: number; cableMaps: number }>();
+  const addTag = (tag: string, seen: Set<string>, kind: "diagrams" | "cableMaps") => {
     const text = tag.trim();
     if (!text || seen.has(text)) return;
     seen.add(text);
-    counts.set(text, (counts.get(text) ?? 0) + 1);
+    const current = counts.get(text) ?? { diagrams: 0, cableMaps: 0 };
+    current[kind] += 1;
+    counts.set(text, current);
   };
   for (const file of files) {
     let content: string;
@@ -61,14 +65,14 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
       continue;
     }
     const seen = new Set<string>();
-    for (const tag of parseDiagram(content).tags) addTag(tag, seen);
+    for (const tag of parseDiagram(content).tags) addTag(tag, seen, "diagrams");
   }
   for (const map of maps) {
     const seen = new Set<string>();
-    for (const tag of map.tags) addTag(tag, seen);
+    for (const tag of map.tags) addTag(tag, seen, "cableMaps");
   }
   const tags = [...counts.entries()]
-    .map(([tag, count]) => ({ tag, count }))
+    .map(([tag, parts]) => ({ tag, count: parts.diagrams + parts.cableMaps, ...parts }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, undefined, { sensitivity: "base" }));
   if (unreadable.length === 0 && cache?.key === key) return { tags: cache.tags, unreadable };
   if (unreadable.length === 0) cache = { key, tags };
