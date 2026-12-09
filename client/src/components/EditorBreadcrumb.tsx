@@ -100,10 +100,13 @@ export function EditorBreadcrumb({
   }, [split, filePath, templateName, templateCategory]);
   useLayoutEffect(() => {
     if (!renaming) return;
-    const input = [...slotRef.current?.querySelectorAll<HTMLInputElement>(".breadcrumb-rename input") ?? []].find(
-      (candidate) => [...candidate.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0),
+    const inputs = [...slotRef.current?.querySelectorAll<HTMLInputElement>(".breadcrumb-rename input") ?? []].filter(
+      (candidate) => !candidate.closest(".breadcrumb-measure"),
     );
-    input?.focus();
+    const visible = inputs.find((candidate) =>
+      [...candidate.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0),
+    );
+    (visible ?? inputs[0])?.focus();
   }, [renaming]);
   const trail = (items: BreadcrumbItem[], className: string, interactive: boolean) => (
     <nav className={className} aria-label="Folder path" title={full}>
@@ -142,11 +145,7 @@ export function EditorBreadcrumb({
                       onCancelRename?.();
                     }
                   }}
-                  onBlur={(event) => {
-                    const box = event.currentTarget.getBoundingClientRect();
-                    if (box.width === 0 || box.height === 0) return;
-                    onCommitRename?.();
-                  }}
+                  onBlur={() => onCommitRename?.()}
                 />
               </form>
             ) : (

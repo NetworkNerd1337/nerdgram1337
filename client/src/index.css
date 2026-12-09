@@ -1972,6 +1972,10 @@ a.docs-link .docs-link-icon {
 
 /* A phone puts the path on its own line. A long folder may shorten so the file name stays whole. */
 @media (max-width: 480px) {
+  .editor-top-title {
+    flex-wrap: wrap;
+  }
+
   .editor-top-title .breadcrumb,
   .editor-top-title .breadcrumb-slot {
     flex: 1 1 100%;
