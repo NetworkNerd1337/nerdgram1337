@@ -118,7 +118,7 @@ If you could not run a command, say so. Do not claim it passed.
 
 ### User data and security
 
-- MUST NOT modify users' `.mmd` files or a real data folder. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
+- MUST NOT modify, move, or delete users' `.mmd` files, `.cablemap.json` files, or companion data files in a real data folder. Companions sit beside a generated diagram and use `.network.json`, `.csv`, `.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` (`DATA_FILE_EXTENSIONS` in `server/src/dataFiles.ts`). A `.cablemap.json` file is its own document, not one of those companions. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
 - MUST NOT edit `diagrams/` or `templates/` unless the task asks.
 - Every path from a request goes through `resolveSafePath` in `server/src/paths.ts`.
 - MUST NOT weaken the loopback bind, the Host allow-list, or the origin checks. Vite stays on `localhost`.
@@ -154,7 +154,7 @@ Follow the code that is already there. Search for a similar feature and copy its
 - Throw `httpFail` from `server/src/storage.ts`. Handlers call `sendError` from `server/src/httpError.ts`. Bodies are `{ error, code }`.
 - Browser routes live in `server/src/app.ts`. Automation routes are one `V1_ROUTES` entry in `server/src/openapi.ts` plus a handler in `server/src/v1.ts`. A v1 change also updates the marked tables in `docs/api.md` and `docs/cli.md`.
 - Write files with `atomicWriteText` or `atomicWriteJson`. Lock heartbeats use `writeTextInPlace`.
-- UI uses the existing CSS and components. It must work in light, in dark, and while Appearance is switched (light, dark, or match system). A diagram theme from front matter is separate and must keep working. Confirm with the styled dialog in `client/src/lib/confirmChoice.tsx`. Do not call `alert`, `confirm`, or `prompt`.
+- UI uses the existing CSS and components. It must work in light, in dark, and while Appearance is switched (light, dark, or match system). A diagram theme from front matter is separate and must keep working. Dialogs, including confirmations, prompts, and other pop-ups, use the app's styled dialogs. `confirmChoice` in `client/src/lib/confirmChoice.tsx` is the confirmation example. Native `alert`, `confirm`, and `prompt` must not be used.
 - Docs style is [Adding documentation](docs/README.md#adding-documentation). Do not paste that page here. Changelog bullets start with `**Added:**`, `**Changed:**`, `**Fixed:**`, `**Docs:**`, or `**Upgrade:**`.
 - `npm run version:check` fails when a relative Markdown link does not resolve. Keep links outside code fences real.
 
