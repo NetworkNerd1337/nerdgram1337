@@ -1589,12 +1589,20 @@ a.docs-link .docs-link-icon {
 
 .editor-top-title {
   gap: 1rem;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   flex-wrap: wrap;
-  /* The title keeps its words, so a long path wraps the actions instead of
-     squeezing the file name. max-width stops that from widening the page. */
-  min-width: max-content;
+  min-width: 0;
   max-width: 100%;
+}
+
+/* On a desktop row the title stays one line. Its minimum is the brand and the
+   folder links, not a long file name, so the name shrinks and the actions stay. */
+@media (min-width: 768px) {
+  .editor-top-title {
+    flex-wrap: nowrap;
+    min-width: min-content;
+    max-width: none;
+  }
 }
 
 .editor-top-title > a,
@@ -1616,7 +1624,7 @@ a.docs-link .docs-link-icon {
 
 .editor-top-title .breadcrumb-slot {
   flex: 1 1 auto;
-  min-width: min-content;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -1837,7 +1845,7 @@ a.docs-link .docs-link-icon {
 }
 
 .breadcrumb-slot > .breadcrumb {
-  width: auto;
+  width: 100%;
   max-width: 100%;
 }
 
@@ -1901,13 +1909,22 @@ a.docs-link .docs-link-icon {
   overflow: visible;
 }
 
-/* The file name stays at its own width. A very long name counts as at most
-   12rem, so it still fits beside the actions when Read-only is showing. */
+/* A root file name can shrink so a very long name stays beside the actions.
+   It still grows up to 19rem when the row has room. */
 .breadcrumb-part:last-child {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  width: 0;
   min-width: 0;
-  max-width: 12rem;
+  max-width: 19rem;
   overflow: hidden;
+}
+
+/* A name under a folder keeps its letters. The actions wrap instead. */
+.breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  max-width: 19rem;
 }
 
 /* A short folder keeps its letters. A long folder ellipsizes at 12rem and
@@ -1967,8 +1984,10 @@ a.docs-link .docs-link-icon {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 12rem;
-  padding: 0 2px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
 }
 
 /* A phone puts the path on its own line. A long folder may shorten so the file name stays whole. */
@@ -1984,6 +2003,10 @@ a.docs-link .docs-link-icon {
     max-width: 100%;
   }
 
+  .editor-top-title .breadcrumb-slot {
+    container-type: inline-size;
+  }
+
   .breadcrumb-slot.is-split .breadcrumb-wide {
     display: none;
   }
@@ -1995,6 +2018,14 @@ a.docs-link .docs-link-icon {
   .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
     flex: 1 1 auto;
     min-width: 2.5rem;
+  }
+
+  .breadcrumb-part:last-child,
+  .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    max-width: calc(100cqw - 4.2rem);
   }
 
   .breadcrumb-current {
