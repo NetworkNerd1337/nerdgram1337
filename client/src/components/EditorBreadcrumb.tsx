@@ -78,13 +78,17 @@ export function EditorBreadcrumb({
   useLayoutEffect(() => {
     const slot = slotRef.current;
     if (!slot) return;
-    if (!split) {
-      slot.classList.remove("is-tight");
-      return;
-    }
     const apply = () => {
       const phoneWidth = window.matchMedia(PHONE_BREADCRUMB).matches;
-      slot.classList.toggle("is-tight", phoneWidth || !wideTrailFits(slot));
+      if (split) slot.classList.toggle("is-tight", phoneWidth || !wideTrailFits(slot));
+      else slot.classList.remove("is-tight");
+      const file = [...slot.querySelectorAll<HTMLElement>(".breadcrumb-current")].find(
+        (el) => !el.closest(".breadcrumb-measure") && [...el.getClientRects()].some((rect) => rect.height > 0),
+      );
+      if (file) {
+        const cap = 19 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+        slot.classList.toggle("is-long-name", file.scrollWidth > cap + 1);
+      }
     };
     apply();
     const header = slot.closest(".editor-top") ?? slot;

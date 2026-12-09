@@ -1909,14 +1909,23 @@ a.docs-link .docs-link-icon {
   overflow: visible;
 }
 
-/* A root file name can shrink so a very long name stays beside the actions.
-   It still grows up to 19rem when the row has room. */
+/* A root file name keeps its letters, up to 19rem. The actions wrap instead of
+   squeezing a name that still fits. */
 .breadcrumb-part:last-child {
-  flex: 1 1 auto;
-  width: 0;
-  min-width: 0;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: max-content;
   max-width: 19rem;
   overflow: hidden;
+}
+
+/* A name longer than 19rem may shrink below that cap so the actions stay on
+   this row at a wide desktop width. It still grows back up to 19rem. */
+.breadcrumb-slot.is-long-name > .breadcrumb .breadcrumb-part:last-child {
+  flex: 1 1 12rem;
+  width: 12rem;
+  min-width: 0;
+  max-width: 19rem;
 }
 
 /* A name under a folder keeps its letters. The actions wrap instead. */
@@ -1980,14 +1989,15 @@ a.docs-link .docs-link-icon {
   color: var(--ink);
   font-weight: 650;
   display: block;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  padding: 0;
+  padding: 0 2px 0 0;
 }
 
 /* A phone puts the path on its own line. A long folder may shorten so the file name stays whole. */
