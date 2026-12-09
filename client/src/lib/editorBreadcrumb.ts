@@ -37,10 +37,14 @@ export function fullBreadcrumbTitle(segments: BreadcrumbSegment[]): string {
 
 /**
  * Keep the root, then an ellipsis, then the tail, once the path is longer
- * than `max` segments. The ellipsis tooltip is the full path.
+ * than `max` segments. The ellipsis tooltip is the full path. A root file
+ * and a file in one folder stay expanded. `narrow` also collapses a second
+ * folder, which otherwise shrinks to one letter on a phone. Desktop keeps
+ * that folder link.
  */
-export function collapseBreadcrumb(segments: BreadcrumbSegment[], max = 4): BreadcrumbItem[] {
-  if (segments.length <= max) return segments;
+export function collapseBreadcrumb(segments: BreadcrumbSegment[], max = 4, narrow = false): BreadcrumbItem[] {
+  const limit = narrow ? Math.min(max, 3) : max;
+  if (segments.length <= limit) return segments;
   const full = fullBreadcrumbTitle(segments);
   const head = segments[0];
   if (!head) return segments;

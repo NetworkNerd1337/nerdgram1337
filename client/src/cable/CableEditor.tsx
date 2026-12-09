@@ -14,6 +14,7 @@ import { TagCombobox } from "../components/TagCombobox";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { CableExportMenu, type CableExportId } from "./CableExportMenu";
+import { bookmarkPaths, normalizeBookmarks } from "../lib/bookmarks";
 import { cableMapFileName } from "../lib/cablePaths";
 import { cableRenameMessage } from "../lib/cableLibrary";
 import {
@@ -70,6 +71,7 @@ export function CableEditor({
   filePath,
   draft,
   templateId = "",
+  bookmarked = false,
   exitHref = "/tools/cables",
   onSaved,
   onDirty,
@@ -78,6 +80,8 @@ export function CableEditor({
   draft: CableMapDocument | null;
   /** A saved cable template. Save writes the template, not a library file. */
   templateId?: string;
+  /** This file is in the library bookmarks. The More menu uses the same words as a card. */
+  bookmarked?: boolean;
   exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
@@ -108,6 +112,9 @@ export function CableEditor({
     return typeof state?.savedNotice === "string" ? state.savedNotice : "";
   })();
   const [notice, setNotice] = useState(savedFromNav);
+  const [bookmarkLive, setBookmarkLive] = useState<{ path: string; on: boolean } | null>(null);
+  const bookmarkOn = bookmarkLive?.path === path ? bookmarkLive.on : bookmarked;
+  const bookmarkTicket = useRef(0);
   useEffect(() => {
     if (!savedFromNav) return;
     navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
@@ -741,10 +748,38 @@ export function CableEditor({
     }
   };
 
+  useEffect(() => {
+    if (!path || typeof api.bookmarks !== "function") return;
+    let dead = false;
+    const pull = () => {
+      const mine = ++bookmarkTicket.current;
+      void api
+        .bookmarks()
+        .then((raw) => {
+          if (dead || mine !== bookmarkTicket.current) return;
+          setBookmarkLive({ path, on: bookmarkPaths(normalizeBookmarks(raw)).includes(path) });
+        })
+        .catch(() => undefined);
+    };
+    pull();
+    const timer = window.setInterval(pull, 4000);
+    window.addEventListener("focus", pull);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      dead = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", pull);
+      document.removeEventListener("visibilitychange", pull);
+    };
+  }, [path]);
+
   const toggleBookmark = () => {
     if (!path) return;
+    const mine = ++bookmarkTicket.current;
     void api.toggleFavorite(path).then(
       (result) => {
+        if (mine !== bookmarkTicket.current) return;
+        setBookmarkLive({ path, on: result.favorited });
         setNotice(result.favorited ? "Bookmark added." : "Bookmark removed.");
         onSaved();
       },
@@ -909,7 +944,7 @@ export function CableEditor({
               },
               {
                 id: "bookmark",
-                label: "Bookmark",
+                label: bookmarkOn ? "Remove bookmark" : "Bookmark",
                 disabled: !path,
                 onSelect: toggleBookmark,
               },

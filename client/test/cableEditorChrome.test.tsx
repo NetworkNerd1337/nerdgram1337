@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 
 const readCableMap = vi.hoisted(() => vi.fn());
+const favorites = vi.hoisted(() => ({ paths: [] as string[] }));
 const readCableTemplate = vi.hoisted(() => vi.fn());
 const renameCableTemplate = vi.hoisted(() => vi.fn());
 const updateCableTemplate = vi.hoisted(() => vi.fn());
@@ -36,6 +37,11 @@ vi.mock("../src/api", () => ({
     heartbeatLock: vi.fn(async () => ({ heartbeatEveryMs: 60_000 })),
     releaseLock: vi.fn(async () => undefined),
     toggleFavorite: vi.fn(async () => ({ favorited: true })),
+    bookmarks: vi.fn(async () => ({
+      folders: [],
+      items: favorites.paths.map((item) => ({ path: item })),
+    })),
+    restoreTrash: vi.fn(async () => ({ path: "Lab.cablemap.json" })),
     trashCableMap: vi.fn(),
     writeCableMap: vi.fn(),
     exportCableDiagram: vi.fn(),
@@ -49,7 +55,7 @@ vi.mock("../src/hooks/useWorkspace", () => ({
     tree: [],
     cableMaps: [],
     bookmarks: null,
-    favorites: [],
+    favorites: favorites.paths,
     saveBookmarks: async () => undefined,
     loading: false,
     refreshQuiet: async () => undefined,
@@ -69,6 +75,7 @@ describe("cable editor chrome", () => {
     document.body.innerHTML = "";
     readCableMap.mockReset();
     rename.mockReset();
+    favorites.paths = [];
   });
 
   async function renderAt(pathname: string) {
@@ -324,5 +331,110 @@ describe("cable editor chrome", () => {
     });
     expect(host.textContent).toContain('Moved "Lab" to the trash.');
     expect(host.textContent).toContain("Undo");
+  });
+
+  it("says the map was restored after Undo", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={[{ pathname: "/tools/cables", state: { trashNotice: { id: "t1", name: "Lab" } } }]}>
+          <CommandPaletteRoot>
+            <CableMapPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const undo = [...host.querySelectorAll("button")].find((button) => button.textContent === "Undo");
+    await act(async () => {
+      undo?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(api.restoreTrash).toHaveBeenCalledWith("t1");
+    expect(host.textContent).toContain('Restored "Lab".');
+    expect(host.textContent).not.toContain('Moved "Lab" to the trash.');
+  });
+
+  it("shows Remove bookmark in More, then Bookmark after it is removed", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    readCableMap.mockResolvedValue({
+      path: "Sites/Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Lab"),
+    });
+    favorites.paths = ["Sites/Lab.cablemap.json"];
+    vi.mocked(api.toggleFavorite).mockResolvedValueOnce({ favorited: false, favorites: [] });
+    const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
+    const openMore = async () => {
+      const more = [...host.querySelectorAll("button")].find((button) => button.textContent === "More");
+      await act(async () => {
+        more?.click();
+      });
+    };
+    const labels = () =>
+      [...host.querySelectorAll("[aria-label='More editor actions'] [role='menuitem']")].map((item) => item.textContent);
+    await openMore();
+    expect(labels()).toContain("Remove bookmark");
+    const remove = [...host.querySelectorAll("[role='menuitem']")].find((item) => item.textContent === "Remove bookmark");
+    await act(async () => {
+      remove?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain("Bookmark removed.");
+    await openMore();
+    expect(labels()).toContain("Bookmark");
+    expect(labels()).not.toContain("Remove bookmark");
+  });
+
+  it("updates More when the bookmark changes while the editor stays open", async () => {
+    vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    readCableMap.mockResolvedValue({
+      path: "Sites/Lab.cablemap.json",
+      hash: "abc",
+      document: emptyCableMap("Lab"),
+    });
+    const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
+    const moreButton = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "More");
+    const openMore = async () => {
+      if (moreButton()?.getAttribute("aria-expanded") === "true") return;
+      await act(async () => {
+        moreButton()?.click();
+      });
+    };
+    const closeMore = async () => {
+      if (moreButton()?.getAttribute("aria-expanded") !== "true") return;
+      await act(async () => {
+        moreButton()?.click();
+      });
+    };
+    const labels = () =>
+      [...host.querySelectorAll("[aria-label='More editor actions'] [role='menuitem']")].map((item) => item.textContent);
+    await openMore();
+    expect(labels()).toContain("Bookmark");
+    expect(labels()).not.toContain("Remove bookmark");
+    await closeMore();
+    favorites.paths = ["Sites/Lab.cablemap.json"];
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await openMore();
+    expect(labels()).toContain("Remove bookmark");
+    await closeMore();
+    favorites.paths = [];
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await openMore();
+    expect(labels()).toContain("Bookmark");
+    expect(labels()).not.toContain("Remove bookmark");
   });
 });

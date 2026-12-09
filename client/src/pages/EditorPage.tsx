@@ -1415,7 +1415,7 @@ export function EditorPage() {
 
   return (
     <div className="editor-layout">
-      <div>
+      <div className="editor-frame">
       <header className="editor-top">
         <div className="editor-top-title">
           <Link

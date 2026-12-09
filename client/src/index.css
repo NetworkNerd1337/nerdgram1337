@@ -129,7 +129,7 @@ body,
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
 }
 
 button,
@@ -1140,6 +1140,21 @@ a.docs-link .docs-link-icon {
   margin: 0;
 }
 
+.card-name-line h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-name-line h3 a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .card.is-health-error,
 .list-row.is-health-error {
   border: 2px solid #6b3030;
@@ -1302,6 +1317,8 @@ a.docs-link .docs-link-icon {
 
 .folder-card .folder-open {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 0;
   background: transparent;
   text-align: left;
@@ -1314,7 +1331,16 @@ a.docs-link .docs-link-icon {
   display: flex;
   align-items: center;
   gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.98rem;
+}
+
+.folder-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .folder-card .folder-open p {
@@ -1327,6 +1353,8 @@ a.docs-link .docs-link-icon {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .list-row {
@@ -1335,6 +1363,8 @@ a.docs-link .docs-link-icon {
   justify-content: space-between;
   gap: 0.75rem;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1342,8 +1372,33 @@ a.docs-link .docs-link-icon {
 }
 
 .list-row-main {
-  min-width: 12rem;
-  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 12rem;
+  overflow: hidden;
+}
+
+.list-name-line {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.list-name-line a {
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
 }
 
 .section-title {
@@ -1501,6 +1556,15 @@ a.docs-link .docs-link-icon {
   color: var(--ink);
 }
 
+/* A grid item's default minimum is its content. A long file name was that
+   content, so the diagram header grew the page. The cable editor already
+   sets this on its frame. */
+.editor-frame {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 .editor-top {
   display: flex;
   align-items: center;
@@ -1525,13 +1589,49 @@ a.docs-link .docs-link-icon {
 
 .editor-top-title {
   gap: 1rem;
+  flex: 1 1 0%;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* On a desktop row the title stays one line. Its minimum is the brand and the
+   folder links, not a long file name, so the name shrinks and the actions stay. */
+@media (min-width: 768px) {
+  .editor-top-title {
+    flex-wrap: nowrap;
+    min-width: min-content;
+    max-width: none;
+  }
+}
+
+.editor-top-title > a,
+.editor-top-title > .status-pill,
+.editor-top-title > .template-editing-badge {
+  flex: none;
+}
+
+.editor-top .brand {
+  flex: none;
+  min-width: max-content;
+}
+
+.editor-top .brand-text strong,
+.editor-top .brand-text span {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.editor-top-title .breadcrumb-slot {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .editor-top-title .breadcrumb {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .editor-top-actions,
@@ -1568,15 +1668,22 @@ a.docs-link .docs-link-icon {
 }
 
 .editor-top-actions {
-  flex-wrap: wrap;
-  flex-shrink: 1;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  min-width: max-content;
   max-width: 100%;
 }
 
 /* Narrow editor: keep About and Docs inside the window instead of sliding off the left. */
 @media (max-width: 767px) {
+  .editor-top-title {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
   .editor-top-actions {
     flex: 1 1 100%;
+    min-width: 0;
     margin-left: 0;
     justify-content: flex-end;
   }
@@ -1728,18 +1835,143 @@ a.docs-link .docs-link-icon {
   font-size: 0.9rem;
 }
 
+.breadcrumb-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.breadcrumb-slot > .breadcrumb {
+  width: 100%;
+  max-width: 100%;
+}
+
+.breadcrumb-slot.is-split .breadcrumb-narrow {
+  display: none;
+}
+
+.breadcrumb-slot.is-split.is-tight .breadcrumb-wide {
+  display: none;
+}
+
+.breadcrumb-slot.is-split.is-tight .breadcrumb-narrow {
+  display: flex;
+}
+
+.breadcrumb-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.breadcrumb-measure .breadcrumb {
+  width: max-content;
+  max-width: none;
+  flex: none;
+}
+
+.breadcrumb-measure .breadcrumb-part,
+.breadcrumb-measure .breadcrumb-part:last-child,
+.breadcrumb-measure .breadcrumb-current {
+  flex: none;
+  width: max-content;
+  max-width: none;
+  min-width: 0;
+  overflow: visible;
+}
+
+.breadcrumb-measure .breadcrumb-part a {
+  max-width: 12rem;
+}
+
 .breadcrumb-part {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   gap: 0.35rem;
+}
+
+/* The root name stays whole. Later folders may shorten. The file name keeps a share of the row. */
+.breadcrumb-part:first-child {
+  flex: none;
+  min-width: max-content;
+  max-width: none;
+  overflow: visible;
+}
+
+/* A root file name keeps its letters, up to 19rem. The actions wrap instead of
+   squeezing a name that still fits. */
+.breadcrumb-part:last-child {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: max-content;
+  max-width: 19rem;
+  overflow: hidden;
+}
+
+/* A name longer than 19rem may shrink below that cap so the actions stay on
+   this row at a wide desktop width. It still grows back up to 19rem. */
+.breadcrumb-slot.is-long-name > .breadcrumb .breadcrumb-part:last-child {
+  flex: 1 1 12rem;
+  width: 12rem;
+  min-width: 0;
+  max-width: 19rem;
+}
+
+/* A name under a folder keeps its letters. The actions wrap instead. */
+.breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  max-width: 19rem;
+}
+
+/* A short folder keeps its letters. A long folder ellipsizes at 12rem and
+   does not shrink further, so the actions wrap instead of eating the name. */
+.breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+  flex: 0 0 auto;
+  min-width: max-content;
+  max-width: 12rem;
+  overflow: hidden;
+}
+
+.breadcrumb-part:has(.breadcrumb-ellipsis) {
+  flex: none;
+  min-width: max-content;
+  overflow: visible;
 }
 
 .breadcrumb a {
   color: var(--accent);
+  min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.breadcrumb-part:first-child a {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* A long folder ellipsizes. A short folder beside it keeps its letters. */
+.breadcrumb-part:not(:first-child) a {
+  max-width: 12rem;
+}
+
+.breadcrumb-measure .breadcrumb-part:not(:first-child) a {
   max-width: 12rem;
 }
 
@@ -1756,26 +1988,78 @@ a.docs-link .docs-link-icon {
 .breadcrumb-current {
   color: var(--ink);
   font-weight: 650;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 18rem;
+  box-sizing: border-box;
+  padding: 0 2px 0 0;
 }
 
-/* A phone puts the path on its own line so the file name stays readable beside the pill. */
+/* A phone puts the path on its own line. A long folder may shorten so the file name stays whole. */
 @media (max-width: 480px) {
   .editor-top-title {
     flex-wrap: wrap;
   }
 
-  .editor-top-title .breadcrumb {
+  .editor-top-title .breadcrumb,
+  .editor-top-title .breadcrumb-slot {
     flex: 1 1 100%;
+    min-width: 0;
     max-width: 100%;
   }
 
-  .breadcrumb a,
+  .editor-top-title .breadcrumb-slot {
+    container-type: inline-size;
+  }
+
+  .breadcrumb-slot.is-split .breadcrumb-wide {
+    display: none;
+  }
+
+  .breadcrumb-slot.is-split .breadcrumb-narrow {
+    display: flex;
+  }
+
+  .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+    flex: 0 100 auto;
+    min-width: 3.75rem;
+  }
+
+  .breadcrumb-part:last-child {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: calc(100cqw - 4.2rem);
+  }
+
   .breadcrumb-current {
-    max-width: min(100%, 18rem);
+    max-width: 100%;
+  }
+}
+
+/* Up through the widths where a nested name still does not fit beside the
+   brand and the Read-only pill. The folder gives up space first. The file's
+   minimum is a short definite width, so the header can shrink to the window,
+   the pill stays fully visible, and the file draws an ellipsis. It still
+   grows back to the full name when the row has room. */
+@media (max-width: 919px) {
+  .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+    flex: 0 100 3.75rem;
+    width: 3.75rem;
+    min-width: 3.75rem;
+    max-width: 12rem;
+  }
+
+  .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+    flex: 1 1 6.5rem;
+    width: 6.5rem;
+    min-width: 6.5rem;
+    max-width: max-content;
   }
 }
 
@@ -3889,13 +4173,14 @@ button.status-pill {
   .editor-layout {
     height: auto;
     max-height: none;
-    overflow: visible;
+    overflow-x: clip;
+    overflow-y: visible;
   }
 
   .editor-panels,
   .editor-panels.with-info {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
 
@@ -3962,6 +4247,47 @@ button.status-pill {
 
   .compare-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* The 320px bar fits on one row. Below that, drop the shortcut chip so the
+   same icons stay inside the window. 320px and wider keep the chip. */
+@media (max-width: 319px) {
+  .narrow-app-bar {
+    gap: 0.2rem;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .narrow-app-bar .commands-button .kbd {
+    display: none;
+  }
+
+  .editor-top {
+    gap: 0.4rem 0.5rem;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+}
+
+/* Below 300px the More menu is wider than the space to the left of its button.
+   Pin it to the header so the left border stays on screen. 300px and wider
+   keep the menu anchored to the button. */
+@media (max-width: 299px) {
+  .editor-top {
+    position: relative;
+  }
+
+  .editor-more {
+    position: static;
+  }
+
+  .editor-more-menu {
+    top: 100%;
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    min-width: 0;
+    max-width: none;
   }
 }
 

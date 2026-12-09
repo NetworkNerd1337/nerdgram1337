@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   collapseBreadcrumb,
@@ -6,6 +6,23 @@ import {
   fullBreadcrumbTitle,
   type BreadcrumbItem,
 } from "../lib/editorBreadcrumb";
+
+const PHONE_BREADCRUMB = "(max-width: 480px)";
+
+/** Room for the wide trail on the title's own row, beside the brand and the pill. */
+function wideTrailFits(slot: HTMLElement): boolean {
+  const probe = slot.querySelector<HTMLElement>(".breadcrumb-measure .breadcrumb");
+  const header = slot.closest<HTMLElement>(".editor-top");
+  const title = slot.closest<HTMLElement>(".editor-top-title");
+  if (!probe || !header || !title) return true;
+  const extras = [...title.children].filter((child) => child !== slot);
+  const gap = Number.parseFloat(getComputedStyle(title).columnGap || getComputedStyle(title).gap) || 0;
+  const used = extras.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
+  const style = getComputedStyle(header);
+  const pad = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+  const available = header.clientWidth - pad - used - gap * extras.length;
+  return probe.scrollWidth <= available + 1;
+}
 
 function itemKey(item: BreadcrumbItem, index: number): string {
   if ("kind" in item) return `ellipsis-${index}`;
@@ -41,7 +58,6 @@ export function EditorBreadcrumb({
   onCommitRename,
   onCancelRename,
 }: EditorBreadcrumbProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const segments = templateName
     ? [
         { label: "Templates", href: "/templates" },
@@ -52,13 +68,52 @@ export function EditorBreadcrumb({
         { label: templateName, href: null },
       ]
     : editorBreadcrumb(filePath);
-  const items = collapseBreadcrumb(segments);
+  const wide = collapseBreadcrumb(segments);
+  const phone = collapseBreadcrumb(segments, 4, true);
   const full = fullBreadcrumbTitle(segments);
-  useEffect(() => {
-    if (renaming) inputRef.current?.focus();
+  const slotRef = useRef<HTMLDivElement>(null);
+  const split =
+    wide.length !== phone.length ||
+    wide.some((item, index) => itemKey(item, index) !== itemKey(phone[index] as BreadcrumbItem, index));
+  useLayoutEffect(() => {
+    const slot = slotRef.current;
+    if (!slot) return;
+    const apply = () => {
+      const phoneWidth = window.matchMedia(PHONE_BREADCRUMB).matches;
+      if (split) slot.classList.toggle("is-tight", phoneWidth || !wideTrailFits(slot));
+      else slot.classList.remove("is-tight");
+      const file = [...slot.querySelectorAll<HTMLElement>(".breadcrumb-current")].find(
+        (el) => !el.closest(".breadcrumb-measure") && [...el.getClientRects()].some((rect) => rect.height > 0),
+      );
+      if (file) {
+        const cap = 19 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+        slot.classList.toggle("is-long-name", file.scrollWidth > cap + 1);
+      }
+    };
+    apply();
+    const header = slot.closest(".editor-top") ?? slot;
+    const observer = new ResizeObserver(apply);
+    observer.observe(header);
+    const media = window.matchMedia(PHONE_BREADCRUMB);
+    media.addEventListener("change", apply);
+    void document.fonts?.ready.then(() => apply());
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", apply);
+    };
+  }, [split, filePath, templateName, templateCategory]);
+  useLayoutEffect(() => {
+    if (!renaming) return;
+    const inputs = [...slotRef.current?.querySelectorAll<HTMLInputElement>(".breadcrumb-rename input") ?? []].filter(
+      (candidate) => !candidate.closest(".breadcrumb-measure"),
+    );
+    const visible = inputs.find((candidate) =>
+      [...candidate.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0),
+    );
+    (visible ?? inputs[0])?.focus();
   }, [renaming]);
-  return (
-    <nav className="breadcrumb" aria-label="Folder path" title={full}>
+  const trail = (items: BreadcrumbItem[], className: string, interactive: boolean) => (
+    <nav className={className} aria-label="Folder path" title={full}>
       {items.map((item, index) => {
         const last = index === items.length - 1;
         return (
@@ -74,6 +129,8 @@ export function EditorBreadcrumb({
               </span>
             ) : item.href ? (
               <Link to={item.href}>{item.label}</Link>
+            ) : !interactive ? (
+              <span className="breadcrumb-current">{item.label}</span>
             ) : renaming && last ? (
               <form
                 className="breadcrumb-rename"
@@ -83,7 +140,6 @@ export function EditorBreadcrumb({
                 }}
               >
                 <input
-                  ref={inputRef}
                   aria-label={renameLabel}
                   value={renameValue}
                   onChange={(event) => onRenameValue?.(event.target.value)}
@@ -105,5 +161,12 @@ export function EditorBreadcrumb({
         );
       })}
     </nav>
+  );
+  return (
+    <div className={split ? "breadcrumb-slot is-split" : "breadcrumb-slot"} ref={slotRef}>
+      {split ? <div className="breadcrumb-measure" aria-hidden="true">{trail(wide, "breadcrumb", false)}</div> : null}
+      {split ? trail(phone, "breadcrumb breadcrumb-narrow", true) : null}
+      {trail(wide, split ? "breadcrumb breadcrumb-wide" : "breadcrumb", true)}
+    </div>
   );
 }

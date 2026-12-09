@@ -14,6 +14,7 @@ const workspace = vi.hoisted(() => ({
   tree: [] as never[],
   cableMaps: [] as { path: string; name: string; mtimeMs: number; runs: number; labels: string[] }[],
   bookmarks: null,
+  favorites: [] as string[],
   saveBookmarks: async () => undefined,
   loading: false,
   refreshQuiet: async () => undefined,

@@ -11,6 +11,15 @@ describe("narrow header and hierarchy layout", () => {
   const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
   const narrow = css.slice(css.indexOf("@media (max-width: 720px)"));
 
+  it("lets a viewport under 320px shrink and keeps a long editor name inside the frame", () => {
+    expect(css).not.toMatch(/body\s*\{[^}]*min-width:\s*320px/);
+    expect(css).toContain(".editor-frame");
+    expect(css).toContain("overflow-x: clip");
+    const below = css.slice(css.indexOf("@media (max-width: 319px)"));
+    expect(below).toContain(".narrow-app-bar .commands-button .kbd");
+    expect(below).toContain("display: none");
+  });
+
   it("keeps a 320px page from growing to the narrow bar's content width", () => {
     const narrowShell = css.slice(css.indexOf("@media (max-width: 960px)"));
     expect(narrowShell).toContain("grid-template-columns: minmax(0, 1fr)");
