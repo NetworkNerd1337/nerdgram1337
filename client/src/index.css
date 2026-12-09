@@ -1589,8 +1589,12 @@ a.docs-link .docs-link-icon {
 
 .editor-top-title {
   gap: 1rem;
-  flex: 1 1 0%;
-  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  /* The title keeps its words, so a long path wraps the actions instead of
+     squeezing the file name. max-width stops that from widening the page. */
+  min-width: max-content;
+  max-width: 100%;
 }
 
 .editor-top-title > a,
@@ -1611,8 +1615,8 @@ a.docs-link .docs-link-icon {
 }
 
 .editor-top-title .breadcrumb-slot {
-  flex: 1 1 0%;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: min-content;
   max-width: 100%;
 }
 
@@ -1656,31 +1660,22 @@ a.docs-link .docs-link-icon {
 }
 
 .editor-top-actions {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-wrap: nowrap;
+  min-width: max-content;
   max-width: 100%;
 }
 
-/* Below 1280px the title takes the row so the brand and the folders stay
-   readable. 1280px and wider keep the toolbar on that same row, which is the
-   first width where Local files, a folder, and the actions fit together. */
-@media (max-width: 1279px) {
+/* Narrow editor: keep About and Docs inside the window instead of sliding off the left. */
+@media (max-width: 767px) {
   .editor-top-title {
     flex: 1 1 100%;
+    min-width: 0;
   }
-}
 
-@media (min-width: 1280px) {
-  .editor-top {
-    flex-wrap: nowrap;
-  }
-}
-
-/* Narrow editor: keep About and Docs inside the window instead of sliding off the left. */
-
-@media (max-width: 767px) {
   .editor-top-actions {
     flex: 1 1 100%;
+    min-width: 0;
     margin-left: 0;
     justify-content: flex-end;
   }
@@ -1842,7 +1837,20 @@ a.docs-link .docs-link-icon {
 }
 
 .breadcrumb-slot > .breadcrumb {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
+}
+
+.breadcrumb-slot.is-split .breadcrumb-narrow {
+  display: none;
+}
+
+.breadcrumb-slot.is-split.is-tight .breadcrumb-wide {
+  display: none;
+}
+
+.breadcrumb-slot.is-split.is-tight .breadcrumb-narrow {
+  display: flex;
 }
 
 .breadcrumb-measure {
@@ -1893,18 +1901,21 @@ a.docs-link .docs-link-icon {
   overflow: visible;
 }
 
+/* The file name stays at its own width. A long name ellipsizes inside the row. */
 .breadcrumb-part:last-child {
-  flex: 1 1 5rem;
-  min-width: 2.5rem;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
 }
 
-/* A short folder keeps its letters. A long folder stops at 12rem, and the
-   breadcrumb can pull that cap down when the row is a little short. */
+/* A short folder keeps its letters. A long folder ellipsizes at 12rem and
+   does not shrink further, so the actions wrap instead of eating the name. */
 .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
   flex: 0 0 auto;
   min-width: max-content;
   max-width: 12rem;
+  overflow: hidden;
 }
 
 .breadcrumb-part:has(.breadcrumb-ellipsis) {
@@ -1933,9 +1944,8 @@ a.docs-link .docs-link-icon {
   max-width: 12rem;
 }
 
-/* The hidden trail is the smallest wide path that still shows a readable folder. */
 .breadcrumb-measure .breadcrumb-part:not(:first-child) a {
-  max-width: 6rem;
+  max-width: 12rem;
 }
 
 .breadcrumb a:hover {
@@ -1951,25 +1961,35 @@ a.docs-link .docs-link-icon {
 .breadcrumb-current {
   color: var(--ink);
   font-weight: 650;
-  flex: 1 1 auto;
+  display: block;
+  flex: 0 0 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 2.5rem;
-  max-width: 100%;
+  max-width: min(18rem, 100%);
   padding: 0 2px;
 }
 
-/* A phone puts the path on its own line so the file name stays readable beside the pill. */
+/* A phone puts the path on its own line. A long folder may shorten so the file name stays whole. */
 @media (max-width: 480px) {
-  .editor-top-title {
-    flex-wrap: wrap;
-  }
-
   .editor-top-title .breadcrumb,
   .editor-top-title .breadcrumb-slot {
     flex: 1 1 100%;
+    min-width: 0;
     max-width: 100%;
+  }
+
+  .breadcrumb-slot.is-split .breadcrumb-wide {
+    display: none;
+  }
+
+  .breadcrumb-slot.is-split .breadcrumb-narrow {
+    display: flex;
+  }
+
+  .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+    flex: 1 1 auto;
+    min-width: 2.5rem;
   }
 
   .breadcrumb-current {
