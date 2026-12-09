@@ -34,7 +34,6 @@ export type CableCommandHandlers = {
   onHistory: () => void;
   onPresent: () => void;
   onRename: () => void;
-  onTrash: () => void;
   onBookmark: () => void;
   onExport: (id: CableExportId) => void;
   onView: (id: CableViewId) => void;
@@ -76,15 +75,6 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
       order: 202,
       when: (ctx) => ready(ctx) && !ctx.readOnly,
       run: () => handlers.onRename(),
-    },
-    {
-      id: "cable.trash",
-      title: "Move to trash",
-      section: "Editor",
-      keywords: ["delete"],
-      order: 203,
-      when: (ctx) => ready(ctx) && handlers.saved && !ctx.readOnly,
-      run: () => handlers.onTrash(),
     },
     {
       id: "cable.bookmark",

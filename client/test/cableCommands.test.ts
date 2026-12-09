@@ -4,14 +4,13 @@ import { collectCommands, EMPTY_COMMAND_HOST, type CommandContext } from "../src
 import { registerCommands } from "../src/lib/commands";
 
 describe("cable editor commands", () => {
-  it("lists history, present, rename, trash, exports, views, add row, and create as template", () => {
+  it("lists history, present, rename, exports, views, add row, and create as template", () => {
     const titles = cableEditorCommands({
       saved: true,
       readOnly: false,
       onHistory: () => undefined,
       onPresent: () => undefined,
       onRename: () => undefined,
-      onTrash: () => undefined,
       onBookmark: () => undefined,
       onExport: () => undefined,
       onView: () => undefined,
@@ -23,7 +22,6 @@ describe("cable editor commands", () => {
         "History",
         "Present diagram",
         "Rename file",
-        "Move to trash",
         "Bookmark",
         "Export as CSV",
         "Export as Mermaid",
@@ -47,7 +45,6 @@ describe("cable editor commands", () => {
       onHistory: () => undefined,
       onPresent: () => undefined,
       onRename: () => undefined,
-      onTrash: () => undefined,
       onBookmark: () => undefined,
       onExport: () => undefined,
       onView: () => undefined,
@@ -65,7 +62,6 @@ describe("cable editor commands", () => {
       onHistory: () => undefined,
       onPresent: () => undefined,
       onRename: () => undefined,
-      onTrash: () => undefined,
       onBookmark: () => undefined,
       onExport: () => undefined,
       onView: () => undefined,
@@ -87,7 +83,6 @@ describe("cable editor commands", () => {
       onHistory: () => undefined,
       onPresent: () => undefined,
       onRename: () => undefined,
-      onTrash: () => undefined,
       onBookmark: () => undefined,
       onExport: () => undefined,
       onView: () => undefined,
