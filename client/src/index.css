@@ -2026,20 +2026,57 @@ a.docs-link .docs-link-icon {
   }
 
   .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
-    flex: 1 1 auto;
+    flex: 0 100 auto;
     min-width: 2.5rem;
   }
 
-  .breadcrumb-part:last-child,
-  .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
-    flex: 0 0 auto;
+  .breadcrumb-part:last-child {
+    flex: 0 1 auto;
     width: auto;
     min-width: 0;
     max-width: calc(100cqw - 4.2rem);
   }
 
+  /* A short nested file keeps its letters. A long folder shrinks instead. */
+  .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    max-width: 19rem;
+  }
+
   .breadcrumb-current {
     max-width: 100%;
+  }
+}
+
+/* Just above the phone width the trail still shares a row with the brand.
+   A long folder gives up space so a short file stays whole. A file that is
+   longer than its folder shrinks inside the trail and draws the ellipsis. */
+@media (max-width: 767px) {
+  .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+    flex: 0 100 auto;
+    min-width: 2.5rem;
+  }
+
+  .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    max-width: 19rem;
+  }
+
+  .breadcrumb-slot.is-long-file .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
+    flex: 0 0 auto;
+    min-width: max-content;
+    max-width: 12rem;
+  }
+
+  .breadcrumb-slot.is-long-file .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
   }
 }
 

@@ -88,6 +88,10 @@ export function EditorBreadcrumb({
       if (file) {
         const cap = 19 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
         slot.classList.toggle("is-long-name", file.scrollWidth > cap + 1);
+        const folder = [...file.closest(".breadcrumb")?.querySelectorAll("a") ?? []].find(
+          (link) => !link.closest(".breadcrumb-part:first-child"),
+        );
+        slot.classList.toggle("is-long-file", folder !== undefined && file.scrollWidth > folder.scrollWidth + 1);
       }
     };
     apply();
