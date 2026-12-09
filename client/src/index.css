@@ -2042,21 +2042,24 @@ a.docs-link .docs-link-icon {
   }
 }
 
-/* Through 800px the trail can be shorter than a nested name. The folder gives
-   up space first. The file then shrinks inside the trail, keeps enough letters
-   to identify it, and draws the ellipsis. */
-@media (max-width: 800px) {
+/* Up through the widths where a nested name still does not fit beside the
+   brand and the Read-only pill. The folder gives up space first. The file's
+   minimum is a short definite width, so the header can shrink to the window,
+   the pill stays fully visible, and the file draws an ellipsis. It still
+   grows back to the full name when the row has room. */
+@media (max-width: 919px) {
   .breadcrumb-part:not(:first-child):not(:last-child):has(a) {
-    flex: 0 100 auto;
+    flex: 0 100 3.75rem;
+    width: 3.75rem;
     min-width: 3.75rem;
     max-width: 12rem;
   }
 
   .breadcrumb:has(.breadcrumb-part:not(:first-child):not(:last-child)) .breadcrumb-part:last-child {
-    flex: 0 1 auto;
-    width: auto;
+    flex: 1 1 6.5rem;
+    width: 6.5rem;
     min-width: 6.5rem;
-    max-width: 19rem;
+    max-width: max-content;
   }
 }
 
