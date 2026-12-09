@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** `AGENTS.md` at the repo root is restored for coding agents, with commands, rules, and a definition of done (#556).
 
 ## 2.7.11 "Chronometer" - 2026-12-09
 
