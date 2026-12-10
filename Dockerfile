@@ -63,7 +63,7 @@ COPY reference reference
 COPY diagrams diagrams
 COPY Dockerfile compose.yaml compose.build.yaml README.md CHANGELOG.md LICENSE SECURITY.md ./
 COPY docs docs
-ARG NERDGRAM_VERSION=2.7.12
+ARG NERDGRAM_VERSION=2.7.13
 ARG NERDGRAM_CODENAME=Chronometer
 ENV NERDGRAM_VERSION=${NERDGRAM_VERSION} \
     NERDGRAM_CODENAME=${NERDGRAM_CODENAME}
@@ -141,7 +141,7 @@ RUN chmod -R a-w /app/templates /app/reference /app/diagrams /app/docs /app/serv
  && printf '%s\n' '#!/bin/sh' 'exec node /app/server/dist/cli.js "$@"' > /usr/local/bin/nerdgram \
  && chmod 755 /usr/local/bin/nerdgram
 
-ARG NERDGRAM_VERSION=2.7.12
+ARG NERDGRAM_VERSION=2.7.13
 ARG NERDGRAM_CODENAME=Chronometer
 ARG NERDGRAM_COMMIT=
 ENV NODE_ENV=production \
