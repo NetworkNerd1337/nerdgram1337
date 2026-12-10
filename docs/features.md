@@ -946,7 +946,7 @@ The view tabs are a tab list: arrow keys move between them, and the view is a ta
 
 ### Export
 
-Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), SVG, PNG, a PDF cut sheet, Print, and a label CSV.
+Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), **from any folder you pick**, SVG, PNG, a PDF cut sheet, Print, and a label CSV.
 
 SVG and PNG follow the view you are on. The grid exports a table. Trace exports the cable or port in the trace field, and those buttons stay off until that field has text. Saved SVG uses the colours you see, written as colour values, so the file still has colour outside the app. Rack SVG uses the same status colours as the rack view. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A picture that would become too narrow is saved as more than one PNG, and the page says how many. A map with more than 48 runs draws the connection view as a list.
 

@@ -10,12 +10,14 @@ import { HeaderActions } from "../components/HeaderActions";
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { TagCombobox } from "../components/TagCombobox";
+import { FolderPicker } from "../components/FolderPicker";
+import type { TreeNode } from "../types";
 import { useAppearance } from "../hooks/useAppearance";
 import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { bookmarkPaths, normalizeBookmarks } from "../lib/bookmarks";
-import { cableMapFileName } from "../lib/cablePaths";
 import { cableRenameMessage } from "../lib/cableLibrary";
+import { cableMapEditHref, cableMapFileName } from "../lib/cablePaths";
 import {
   cancelScheduledLockRelease,
   clearStoredLock,
@@ -74,6 +76,7 @@ export function CableEditor({
   exitHref = "/tools/cables",
   onSaved,
   onDirty,
+  tree = [],
 }: {
   filePath: string;
   draft: CableMapDocument | null;
@@ -84,6 +87,8 @@ export function CableEditor({
   exitHref?: string;
   onSaved: () => void;
   onDirty?: (dirty: boolean) => void;
+  /** Workspace tree, used by the Mermaid export dialog to pick a destination folder. */
+  tree?: TreeNode[];
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -132,6 +137,15 @@ export function CableEditor({
   const presenceText = presence?.path === path ? presence.message : "";
   const [readOnly, setReadOnly] = useState(false);
   const [lockHeld, setLockHeld] = useState(false);
+  const [exportDialog, setExportDialog] = useState(false);
+  const [exportFolder, setExportFolder] = useState("");
+  const [exportName, setExportName] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportedDiagram, setExportedDiagram] = useState<{
+    folder: string;
+    name: string;
+    path: string;
+  } | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "paused">("idle");
   const lockTokenRef = useRef<string | null>(null);
   const docRef = useRef(doc);
@@ -549,14 +563,47 @@ export function CableEditor({
     return () => window.clearTimeout(timer);
   }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
 
-  const exportDiagram = async () => {
+  const openExportDialog = () => {
     if (!doc) return;
+    const stem = path ? displayName(path) : doc.name || "cable-map";
+    setExportFolder(path ? parentPath(path) : "");
+    setExportName(`${stem}.mmd`);
+    setExportDialog(true);
+  };
+
+  function exportNameProblem(value: string): string | null {
+    const trimmed = value.trim();
+    if (!trimmed) return "Name is required";
+    const stem = trimmed.replace(/\.mmd$/i, "");
+    if (!stem || stem === "." || stem === "..") return "Name is required";
+    if (/[\\/]/.test(stem)) return "A name cannot contain / or \\.";
+    return null;
+  }
+
+  const exportTaken = tree.some(
+    (node) =>
+      node.type === "file" &&
+      (node.path.includes("/") ? node.path.slice(0, node.path.lastIndexOf("/")) : "") === exportFolder &&
+      node.name === exportName,
+  );
+  const exportProblem = exportNameProblem(exportName) || (exportTaken ? "That name is already in that folder." : null);
+
+  const confirmExport = async () => {
+    if (!doc) return;
+    const problem = exportNameProblem(exportName);
+    if (problem || exportTaken) {
+      return;
+    }
+    setExportBusy(true);
     try {
-      const stem = path ? displayName(path) : doc.name || "cable-map";
-      const saved = await api.exportCableDiagram(stem, connectionMermaid(doc, resolved));
-      setNotice(`Saved a new diagram at ${saved.path}. The cable map was not changed.`);
+      const stem = exportName.replace(/\.mmd$/i, "").trim() || "Cable map";
+      const saved = await api.exportCableDiagram(stem, connectionMermaid(doc, resolved), exportFolder);
+      setExportedDiagram({ folder: exportFolder, name: exportName, path: saved.path });
+      setExportDialog(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the connection view.");
+    } finally {
+      setExportBusy(false);
     }
   };
 
@@ -776,7 +823,7 @@ export function CableEditor({
     if (!doc) return;
     if (id === "csv") downloadScheduleCsv(doc, exportStem);
     else if (id === "json") downloadCableJson(doc, exportStem);
-    else if (id === "mermaid") void exportDiagram();
+    else if (id === "mermaid") openExportDialog();
     else if (id === "svg") void exportSvg();
     else if (id === "png" || id === "png-transparent" || id === "jpg") void exportRaster(id);
     else if (id === "pdf") void downloadSchedulePdf(doc, exportStem);
@@ -1138,6 +1185,55 @@ export function CableEditor({
             </div>
           </div>
         </div>
+      ) : null}
+      {exportedDiagram ? (
+        <div className="editor-banner" role="status">
+          Saved "{exportedDiagram.name}" to {exportedDiagram.folder ? `the ${exportedDiagram.folder} folder` : "the workspace root"}.
+          The cable map was not changed.
+          <div className="editor-banner-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setExportedDiagram(null)}>
+              Dismiss
+            </button>
+            <a href={cableMapEditHref(exportedDiagram.path)} className="btn btn-primary">
+              Open diagram
+            </a>
+          </div>
+        </div>
+      ) : null}
+      {exportDialog ? (
+        <Modal
+          title="Export as Mermaid"
+          confirmLabel="Export"
+          onClose={() => setExportDialog(false)}
+          onConfirm={confirmExport}
+        >
+          <p>
+            The connection view is saved as a new Mermaid diagram. The cable map is not changed.
+          </p>
+          <label className="cable-field">
+            Folder
+            <FolderPicker
+              tree={tree}
+              value={exportFolder}
+              onChange={setExportFolder}
+              disabledReason={exportBusy ? () => "Exporting…" : undefined}
+            />
+          </label>
+          <label className="cable-field">
+            File name
+            <input
+              value={exportName}
+              onChange={(event) => setExportName(event.target.value)}
+            />
+            {exportProblem ? (
+              <p className="field-note">{exportProblem}</p>
+            ) : (
+              <p className="field-note">
+                Nothing is overwritten: a taken name gets "2", "3", … after it.
+              </p>
+            )}
+          </label>
+        </Modal>
       ) : null}
     </div>
     </div>

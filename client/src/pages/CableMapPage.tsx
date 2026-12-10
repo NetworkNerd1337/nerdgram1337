@@ -258,6 +258,7 @@ export function CableMapPage() {
           exitHref={templateEditId ? "/templates?category=User%20created" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
           onSaved={() => void refreshQuiet()}
           onDirty={setDirty}
+          tree={tree}
         />
         {leaveDialog}
       </>

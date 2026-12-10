@@ -1009,9 +1009,9 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ path, lockToken: lockToken ?? undefined }),
     }),
-  exportCableDiagram: (name: string, mermaid: string) =>
+  exportCableDiagram: (name: string, mermaid: string, folder: string = "") =>
     request<{ path: string }>("/api/cablemaps/diagram", {
       method: "POST",
-      body: JSON.stringify({ name, mermaid }),
+      body: JSON.stringify({ name, mermaid, folder }),
     }),
 };
