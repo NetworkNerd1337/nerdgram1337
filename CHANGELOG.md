@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.12 "Chronometer" - 2026-12-10
+
 - **Added:** `AGENTS.md` at the repo root is restored for coding agents, with commands, rules, and a definition of done (#556).
 - **Removed:** **Move to trash** is removed from the cable editor command palette (the **More** menu) and from the editor **More** menu; delete a cable map from its dashboard card instead (#550).
 - **Changed:** User-created cable map templates now appear under **User created** in the template gallery; **Cable maps** lists only the built-in starters (#552).

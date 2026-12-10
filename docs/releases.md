@@ -17,7 +17,7 @@ Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffi
 
 Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. `X` is the major line, `Y` is the maintenance line, and `Z` is the patch. The root `package.json` `version` is the version of the tree you have. A GitHub Release and its git tag use the same numbers with a leading `v`.
 
-This tree is v2.7.11, code name Chronometer. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR keeps `v2.7.11` and `:latest`. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v2.7.11`. Support and the grace period are in [Supported versions](#supported-versions).
+This tree is v2.7.12, code name Chronometer. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR keeps `v2.7.12` and `:latest`. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v2.7.12`. Support and the grace period are in [Supported versions](#supported-versions).
 
 ## Version numbers and code names
 
@@ -39,9 +39,9 @@ A code name belongs to a milestone. The key in the map is the major and the mino
 | 2.6.0 through 2.6.4 | Astrolabe | 2.6.0 |
 | 2.6.5 through 2.6.9 | Quadrant | 2.6.5 |
 | 2.7.0 and 2.7.1 | Octant | 2.7.0 |
-| 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, and 2.7.11 | Chronometer | 2.7.5 |
+|| 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, and 2.7.12 | Chronometer | 2.7.5 |
 
-1.4.8 is the last Atlas release. There was no separate 1.8.0 tag. 1.8.5 ships milestone 1.8.0 and milestone 1.8.5. This tree is v2.7.11, code name Chronometer. 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, and 2.7.11 are Chronometer. A later patch keeps the name of the latest key at or before it. A 2.7.5 or later 2.7 patch is Chronometer. 1.9 and 2.0.y are not named.
+1.4.8 is the last Atlas release. There was no separate 1.8.0 tag. 1.8.5 ships milestone 1.8.0 and milestone 1.8.5. This tree is v2.7.12, code name Chronometer. 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, and 2.7.12 are Chronometer. A later patch keeps the name of the latest key at or before it. A 2.7.5 or later 2.7 patch is Chronometer. 1.9 and 2.0.y are not named.
 
 Which number moves:
 
@@ -51,11 +51,11 @@ Which number moves:
 
 The running app shows the version and the code name together.
 
-The `codenames` map in the root `package.json` is the source of truth. The key is the major and the minor where the name starts, or a later patch when the name changes inside that minor. The starting keys are `"1.0"`, `"1.5"`, `"1.6"`, `"1.7"`, `"1.8"`, `"2.1"`, `"2.1.5"`, `"2.5"`, `"2.5.5"`, `"2.6"`, `"2.6.5"`, `"2.7"`, and `"2.7.5"`. A release whose minor has no entry fails `npm run version:check`. 1.9 and 2.0 have no entry. A later 2.y has no entry until it is added. Later patch keys that keep the same name are `"2.5.6"`, `"2.5.7"`, `"2.6.6"`, `"2.6.7"`, `"2.6.8"`, `"2.6.9"`, `"2.7.6"`, `"2.7.7"`, `"2.7.8"`, `"2.7.9"`, `"2.7.10"`, and `"2.7.11"`. The GitHub Release title for a tag is `vX.Y.Z Code name`.
+The `codenames` map in the root `package.json` is the source of truth. The key is the major and the minor where the name starts, or a later patch when the name changes inside that minor. The starting keys are `"1.0"`, `"1.5"`, `"1.6"`, `"1.7"`, `"1.8"`, `"2.1"`, `"2.1.5"`, `"2.5"`, `"2.5.5"`, `"2.6"`, `"2.6.5"`, `"2.7"`, and `"2.7.5"`. A release whose minor has no entry fails `npm run version:check`. 1.9 and 2.0 have no entry. A later 2.y has no entry until it is added. Later patch keys that keep the same name are `"2.5.6"`, `"2.5.7"`, `"2.6.6"`, `"2.6.7"`, `"2.6.8"`, `"2.6.9"`, `"2.7.6"`, `"2.7.7"`, `"2.7.8"`, `"2.7.9"`, `"2.7.10"`, `"2.7.11"`, and `"2.7.12"`. The GitHub Release title for a tag is `vX.Y.Z Code name`.
 
 ## Supported versions
 
-Support covers the life of a major.minor line. Every 2.7.x release is supported until the next minor or major release, for example 2.8.0 or 3.0.0. After that release, 2.7.x gets no support and no fixes. Within a line, only the newest release is published. That release is 2.7.11. Security fixes land there. 2.7.11 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. Versions below 2.7 are not supported.
+Support covers the life of a major.minor line. Every 2.7.x release is supported until the next minor or major release, for example 2.8.0 or 3.0.0. After that release, 2.7.x gets no support and no fixes. Within a line, only the newest release is published. That release is 2.7.12. Security fixes land there. 2.7.12 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. Versions below 2.7 are not supported.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version is unpublished from npm where npm allows it, and its GHCR version tag is removed. Only the previous release gets that grace period.
 
@@ -65,8 +65,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 2.7.10 | 2026-12-09 | 2027-01-08 | Previous release. |
-| 2.7.9 | 2026-12-08 | 2027-01-07 | |
+|| 2.7.11 | 2026-12-10 | 2027-01-09 | Previous release. |
+|| 2.7.10 | 2026-12-09 | 2027-01-08 | |
+|| 2.7.9 | 2026-12-08 | 2027-01-07 | |
 | 2.7.8 | 2026-12-07 | 2027-01-06 | |
 | 2.7.7 | 2026-12-07 | 2027-01-06 | |
 | 2.7.6 | 2026-12-06 | 2027-01-05 | |
@@ -83,7 +84,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 ## Where the version is shown
 
-- **About** is in the top-right header, next to **Support**. Its tooltip is the version with its code name, written `v2.7.11 Chronometer`. The sidebar does not have an About row. On a narrow dashboard, About and Support stay in a bar above the sidebar.
+- **About** is in the top-right header, next to **Support**. Its tooltip is the version with its code name, written `v2.7.12 Chronometer`. The sidebar does not have an About row. On a narrow dashboard, About and Support stay in a bar above the sidebar.
 - **About NerdGram1337** in the command palette opens the same panel: that same version line, **latest** or **upgrade available** when a check confirms it, the Mermaid engine version when the build recorded one, commit when there is one, and the install kind (git clone, Docker, ZIP, or unknown). Engine reads **Mermaid** and that version, and links to the matching mermaid-js release. The row is left out when the build did not record a version. It also links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi in a new tab and is hidden during presentation.
 - `GET /api/version` returns `name`, `version`, `codename`, `commit`, `installKind`, and `isLocalPeer`. `isLocalPeer` is true when the TCP connection is from the machine that runs NerdGram. A Host header or a forwarding header does not change it.
 - `GET /api/health` returns those fields plus `"ok": true` and `dataDir`.
@@ -93,11 +94,11 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 ## Pin a version or move to another
 
-Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v2.7.11`, and `:latest`. How long that previous tag stays is in [Supported versions](#supported-versions).
+Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v2.7.12`, and `:latest`. How long that previous tag stays is in [Supported versions](#supported-versions).
 
 Git and ZIP examples in this section still write the tag as `vX.Y.Z`. Those Git tags stay. Substitute the release you want for a git or ZIP checkout. `:latest` is not a version. It is the newest full release the image workflow has pushed. A cached `:latest` moves only after a pull.
 
-**Docker, stay on one release.** Pin `:vX.Y.Z` instead of `:latest`. [Pin a version](upgrading.md#pin-a-version) has the example and the two cases: a shared folder where every instance should run the same version, and choosing when an upgrade happens. Recreate the container on the same `nerdgram-data` volume when you change tags. The steps are [Update a Docker install](upgrading.md#update-a-docker-install). The workflow also pushes `sha-<commit>` for that build. GHCR keeps `v2.7.11` and `:latest`. An older GHCR tag, including an older `sha-` tag, has been removed.
+**Docker, stay on one release.** Pin `:vX.Y.Z` instead of `:latest`. [Pin a version](upgrading.md#pin-a-version) has the example and the two cases: a shared folder where every instance should run the same version, and choosing when an upgrade happens. Recreate the container on the same `nerdgram-data` volume when you change tags. The steps are [Update a Docker install](upgrading.md#update-a-docker-install). The workflow also pushes `sha-<commit>` for that build. GHCR keeps `v2.7.12` and `:latest`. An older GHCR tag, including an older `sha-` tag, has been removed.
 
 **Docker, take each full release.** `compose.yaml` as shipped uses `ghcr.io/networknerd1337/nerdgram1337:latest`. When a new full release is published, `docker compose pull` moves that tag, and you recreate the container on the same volume. `:latest` follows full releases. It is not a prerelease. Do not pin an image tag older than the previous release. Only that release stays for 30 days.
 
@@ -135,7 +136,7 @@ Those notes are on `main` as soon as the pull request merges. Anyone who runs Ne
 
 The version bump, the code name, the git tag, the npm publish, and the GHCR image happen only at a milestone release. That path is [Cutting a release](#cutting-a-release). The repository variable `NPM_PUBLISH_ENABLED` gates the npm job. It is set to `true`. Unset it to skip npm. The tag still creates the GitHub Release and the GHCR image.
 
-When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. 2.1.25, 2.1.26, 2.1.27, 2.1.28, 2.5.0, 2.5.1, 2.5.5, 2.5.6, 2.5.7, 2.6.0, 2.6.1, 2.6.2, 2.6.3, 2.6.4, 2.6.5, 2.6.6, 2.6.7, 2.6.8, 2.6.9, 2.7.0, 2.7.1, 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, and 2.7.11 publish to npm. 2.7.10 is the previous release.
+When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. 2.1.25, 2.1.26, 2.1.27, 2.1.28, 2.5.0, 2.5.1, 2.5.5, 2.5.6, 2.5.7, 2.6.0, 2.6.1, 2.6.2, 2.6.3, 2.6.4, 2.6.5, 2.6.6, 2.6.7, 2.6.8, 2.6.9, 2.7.0, 2.7.1, 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.11, and 2.7.12 publish to npm. 2.7.11 is the previous release.
 
 Install or upgrade to the latest release. Git tags stay, so a checkout of an old tag still works.
 
