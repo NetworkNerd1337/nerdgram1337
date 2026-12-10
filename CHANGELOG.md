@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Removed:** **Starter templates** and **Browse cable map templates** are removed from the cable maps start page (`/tools/cables`); cable map templates open from **Template gallery** instead (#560).
 - **Added:** Creating a cable map template in the cable editor now shows a confirmation banner — **Saved as a cable map template.** with an **Open gallery** link to `/templates` and a **Dismiss** button (#564).
+- **Changed:** **Use template** on a cable map template now opens the same `Use <title>` dialog chooser popup as a diagram (a **File name** field and a **Folder** picker), then opens the cable map as an unsaved draft in the cable editor (#565).
 
 ## 2.7.12 "Chronometer" - 2026-12-10
 

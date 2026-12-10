@@ -246,25 +246,60 @@ describe("cable templates in the gallery", () => {
     expect(document.getElementById("where")?.textContent?.startsWith("/templates|")).toBe(true);
   });
 
-  it("opens a cable template in the cable editor and keeps diagram use on the file dialog", async () => {
+  it("opens the Use template dialog for a cable map, then opens the draft on confirm", async () => {
     await render();
-    const cable = card("Single IDF");
+    let cable = card("Single IDF");
     await act(async () => {
       cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
+    // The styled dialog opens; the cable editor is not opened yet.
+    expect(document.getElementById("template-name")).not.toBeNull();
+    expect(document.body.textContent).toContain("Use Single IDF");
+    expect(document.body.textContent).toContain("Create diagram");
+    expect(document.body.textContent).not.toContain("/tools/cables/new");
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
+
+    // Cancel closes the dialog and stays in the gallery.
+    await act(async () => {
+      document
+        .querySelectorAll("button")
+        .forEach((button) => { if (button.textContent === "Cancel") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    });
+    expect(document.getElementById("template-name")).toBeNull();
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
+
+    // Confirm opens the cable map as an unsaved draft in the cable editor.
+    cable = card("Single IDF");
+    await act(async () => {
+      cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const input = document.getElementById("template-name") as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, "My single IDF");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await act(async () => {
+      document
+        .querySelectorAll("button")
+        .forEach((button) => { if (button.textContent === "Create diagram") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     const where = document.getElementById("where")?.textContent ?? "";
     expect(where.startsWith("/tools/cables/new")).toBe(true);
-    expect(where).toContain("Single IDF");
     expect(where).toContain("cable-single-idf");
-    expect(document.body.textContent).not.toContain("Create diagram");
+  });
 
+  it("keeps diagram use on the file dialog", async () => {
     await render();
     const diagram = card("Network topology");
     await act(async () => {
       diagram.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
+    expect(document.getElementById("template-name")).not.toBeNull();
     expect(document.body.textContent).toContain("Create diagram");
+    expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
   });
 
   it("exports every cable template as SVG, PDF, and labels", async () => {
