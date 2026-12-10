@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
 import { toCsv } from "../src/cableMap/csv.js";
 import { normalizeDocument } from "../src/cableMap/model.js";
 import { documentCsvRows, labelRows, parseScheduleCsv } from "../src/cableMap/parse.js";
 import { CABLE_TEMPLATE_CATEGORY, CABLE_TEMPLATES } from "../src/cableMap/templates.js";
+import { listUserCableTemplates } from "../src/cableMap/userTemplates.js";
 import { validateMap } from "../src/cableMap/grid.js";
 import {
   connectionFastSvg,
@@ -15,6 +19,7 @@ import {
 } from "../src/cableMap/views.js";
 import { TEMPLATE_CATEGORIES as serverCategories } from "../src/templates.js";
 import { TEMPLATE_CATEGORIES as clientCategories } from "../../client/src/lib/templateGallery.ts";
+import { USER_TEMPLATE_CATEGORY } from "../src/templates.js";
 
 describe("cable map templates", () => {
   it("keeps Cable maps in the same gallery slot on the client and the server", () => {
@@ -66,6 +71,32 @@ describe("cable map templates", () => {
       expect(traceSvg(doc, doc.runs[0]!.label)).toContain("<svg");
       expect(rackLayout(doc).some((panel) => panel.ports.some((port) => port.runId))).toBe(true);
       expect(JSON.stringify(doc)).not.toMatch(/colpipe|colonial/i);
+    }
+  });
+
+  it("reports user cable templates as category User created", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "nerdgram-cable-test-"));
+    try {
+      process.env.NERDGRAM_DATA_DIR = root;
+      const cablesDir = path.join(root, ".templates", "cables");
+      fs.mkdirSync(cablesDir, { recursive: true });
+      const doc = CABLE_TEMPLATES[0].build();
+      fs.writeFileSync(
+        path.join(cablesDir, "my-closet.json"),
+        JSON.stringify({
+          title: "My closet",
+          description: "A closet patch panel",
+          tags: ["closet"],
+          document: doc,
+        }),
+      );
+      const templates = await listUserCableTemplates();
+      expect(templates.length).toBe(1);
+      expect(templates[0].category).toBe(USER_TEMPLATE_CATEGORY);
+      expect(templates[0].category).toBe("User created");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+      delete process.env.NERDGRAM_DATA_DIR;
     }
   });
 });

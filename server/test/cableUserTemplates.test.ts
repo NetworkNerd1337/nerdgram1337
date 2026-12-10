@@ -37,7 +37,7 @@ describe("user cable map templates", () => {
       document: emptyCableMap("Old name"),
     });
     expect(created.status).toBe(201);
-    expect(created.body.category).toBe("Cable maps");
+    expect(created.body.category).toBe("User created");
     expect(created.body.document.name).toBe("Lab closet");
     expect(created.body.id).toBe("lab-closet");
 

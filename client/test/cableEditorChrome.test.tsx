@@ -233,10 +233,10 @@ describe("cable editor chrome", () => {
     const host = await renderAt("/tools/cables/template/lab-closet");
     expect(host.textContent).toContain("Editing template");
     expect(host.textContent).toContain("Templates");
-    expect(host.textContent).toContain("Cable maps");
+    expect(host.textContent).toContain("User created");
     expect(host.querySelector("[aria-label='Back to templates']")).toBeTruthy();
     const back = [...host.querySelectorAll("a")].find((link) => link.textContent === "Back to gallery");
-    expect(back?.getAttribute("href")).toBe("/templates?category=Cable%20maps");
+    expect(back?.getAttribute("href")).toBe("/templates?category=User%20created");
     expect(host.textContent).not.toContain("Back to dashboard");
     expect(document.title).toContain("template");
     expect(host.textContent).toContain("Editing a cable map template. Save writes this template.");

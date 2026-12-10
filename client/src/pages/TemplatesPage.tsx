@@ -132,7 +132,7 @@ export function TemplatesPage() {
             title: item.title,
             description: item.description,
             tags: item.tags,
-            category: "Cable maps",
+            category: item.category,
             theme: null,
             diagramType: "Cable map",
             cacheKey: item.id,
