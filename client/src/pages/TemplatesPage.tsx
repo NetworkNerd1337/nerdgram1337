@@ -13,7 +13,7 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
-import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId } from "../lib/cableGallery";
+import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId, type GalleryTemplate } from "../lib/cableGallery";
 import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import {
   TEMPLATE_CATEGORIES,
@@ -109,8 +109,8 @@ export function TemplatesPage() {
   const filtering = Boolean(query.trim() || category || diagramType || tag);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
-  const picked = templates.find((item) => item.id === pickedId) ?? null;
-  const selected = picked ?? linked;
+  const picked = gallery.find((item) => item.id === pickedId) ?? null;
+  const selected = (picked ?? linked) as GalleryTemplate | null;
   const cableUse = requestedUse.length > 0 && isCableTemplateId(requestedUse);
   const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
 
@@ -197,23 +197,7 @@ export function TemplatesPage() {
   };
 
   const openTemplate = (template: (typeof gallery)[number]) => {
-    if (template.kind !== "cable") {
-      openUse(template);
-      return;
-    }
-    const doc = cableTemplateById(template.id);
-    if (doc) {
-      navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: template.id } });
-      return;
-    }
-    void api.readCableTemplate(template.id).then(
-      (loaded) => {
-        const saved = normalizeDocument(loaded.document);
-        if (!saved) return;
-        navigate("/tools/cables/new", { state: { cableDraft: saved, cableTemplateId: template.id } });
-      },
-      () => undefined,
-    );
+    openUse(template);
   };
 
   const closeDialog = () => {
@@ -236,6 +220,21 @@ export function TemplatesPage() {
     setSaving(true);
     setDialogError(null);
     try {
+      if (selected.kind === "cable") {
+        let doc = cableTemplateById(selected.id);
+        if (!doc) {
+          const loaded = await api.readCableTemplate(selected.id);
+          doc = normalizeDocument(loaded.document);
+        }
+        if (doc) {
+          navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: selected.id } });
+        } else {
+          setDialogError("Could not open that cable map.");
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
       const result = await api.createFromTemplate(selected.id, { name, folder });
       if (preset.style) {
         const file = await api.readFile(result.path);
