@@ -875,7 +875,7 @@ export function CableEditor({
           <EditorBreadcrumb
             filePath={shownPath || `${visibleStem}.cablemap.json`}
             templateName={templateId ? visibleStem : null}
-            templateCategory={templateId ? "Cable maps" : undefined}
+            templateCategory={templateId ? "User created" : undefined}
             renameLabel={templateId ? "Template name" : "File name"}
             renaming={renamingFile}
             renameValue={renameValue}
@@ -1055,7 +1055,7 @@ export function CableEditor({
         >
           <p className="dialog-note">
             This saves a copy of the cable map as it is now. The original file is not changed. The
-            category is Cable maps.
+            The category is User created.
           </p>
           {templateError ? <div className="error-banner">{templateError}</div> : null}
           {templateClash ? (
@@ -1081,7 +1081,7 @@ export function CableEditor({
             onChange={(event) => setTemplateTags(event.target.value)}
             placeholder="lab, closet"
           />
-          <p className="file-name-hint">Category: Cable maps</p>
+          <p className="file-name-hint">Category: User created</p>
         </Modal>
       ) : null}
       {nameClash ? (

@@ -255,7 +255,7 @@ export function CableMapPage() {
           draft={activeDraft}
           templateId={templateEditId}
           bookmarked={(favorites ?? []).includes(filePath)}
-          exitHref={templateEditId ? "/templates?category=Cable%20maps" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
+          exitHref={templateEditId ? "/templates?category=User%20created" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
           onSaved={() => void refreshQuiet()}
           onDirty={setDirty}
         />

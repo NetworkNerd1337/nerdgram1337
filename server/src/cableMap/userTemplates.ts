@@ -1,8 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { httpFail, resolveUnder, trimChar } from "../storage.js";
-import { getUserTemplatesRoot } from "../templates.js";
-import { CABLE_TEMPLATE_CATEGORY } from "./templates.js";
+import { getUserTemplatesRoot, USER_TEMPLATE_CATEGORY } from "../templates.js";
 import { normalizeDocument, type CableMapDocument } from "./model.js";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -12,7 +11,7 @@ export type CableUserTemplate = {
   title: string;
   description: string;
   tags: string[];
-  category: typeof CABLE_TEMPLATE_CATEGORY;
+  category: string;
   summary: string[];
   document: CableMapDocument;
 };
@@ -84,7 +83,7 @@ async function readFileTemplate(id: string): Promise<CableUserTemplate> {
     title,
     description,
     tags: readTags(record.tags),
-    category: CABLE_TEMPLATE_CATEGORY,
+    category: USER_TEMPLATE_CATEGORY,
     summary: summaryOf(document),
     document,
   };

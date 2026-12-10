@@ -654,7 +654,7 @@ export const api = {
     }),
   templates: () => request<{ templates: TemplateSummary[] }>("/api/templates"),
   cableTemplates: () =>
-    request<{ templates: { id: string; title: string; description: string; tags: string[]; document: unknown }[] }>(
+    request<{ templates: { id: string; title: string; description: string; tags: string[]; category: string; document: unknown }[] }>(
       "/api/cable-templates",
     ),
   readCableTemplate: (id: string) =>

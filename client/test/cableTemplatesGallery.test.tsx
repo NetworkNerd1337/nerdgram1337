@@ -15,6 +15,7 @@ import { UpdateContext, type UpdateContextValue } from "../src/components/update
 import { applyAppearance } from "../src/lib/appearance";
 import { cableTemplatesHref } from "../src/lib/templateGallery";
 import { TemplatesPage } from "../src/pages/TemplatesPage";
+import { api } from "../src/api";
 import { downloadSchedulePdf, gridSvg, labelsAsSvgText, pdfColumnGroups, rackSvg } from "../src/cable/download";
 import { toCsv } from "../../server/src/cableMap/csv.ts";
 import { documentCsvRows, labelRows } from "../../server/src/cableMap/parse.ts";
@@ -30,6 +31,7 @@ vi.mock("../src/api", async () => {
       bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
       setBookmarks: vi.fn(async (value: unknown) => value),
       listCableMaps: vi.fn(async () => ({ maps: [] })),
+      cableTemplates: vi.fn(async () => ({ templates: [] })),
       templates: vi.fn(async () => ({
         templates: [
           {
@@ -281,5 +283,56 @@ describe("cable templates in the gallery", () => {
         await downloadSchedulePdf(doc);
       }
     expect(cableTemplatesHref()).toBe("/templates?category=Cable%20maps#template-cable-maps");
+  });
+
+  it("shows user cable templates under User created, not Cable maps, in light and dark", async () => {
+    vi.mocked(api.cableTemplates).mockResolvedValue({
+      templates: [
+        {
+          id: "user-cable-closet",
+          title: "My closet",
+          description: "A closet patch panel",
+          tags: ["closet"],
+          category: "User created",
+          document: {},
+        },
+      ],
+    });
+    for (const theme of ["light", "dark"] as const) {
+      applyAppearance(theme);
+      await render();
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      const userCard = card("My closet");
+      expect(userCard.textContent).toContain("A closet patch panel");
+      expect(userCard.closest("#template-user-created")).toBeTruthy();
+      expect(document.getElementById("template-cable-maps")).toBeTruthy();
+      const cableCards = [
+        ...document.querySelectorAll("#template-cable-maps .template-card"),
+      ].map((c) => c.querySelector("h3")?.textContent);
+      expect(cableCards).not.toContain("My closet");
+      act(() => root?.unmount());
+      root = null;
+      document.body.innerHTML = "";
+    }
+    vi.mocked(api.cableTemplates).mockReset();
+  });
+
+  it("filters user cable templates by the User created category", async () => {
+    vi.mocked(api.cableTemplates).mockResolvedValue({
+      templates: [
+        {
+          id: "user-cable-closet",
+          title: "My closet",
+          description: "A closet patch panel",
+          tags: ["closet"],
+          category: "User created",
+          document: {},
+        },
+      ],
+    });
+    await render("/templates?category=User%20created");
+    expect(card("My closet")).toBeTruthy();
+    expect(document.getElementById("template-user-created")).toBeTruthy();
+    vi.mocked(api.cableTemplates).mockReset();
   });
 });
