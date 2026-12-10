@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.13 "Chronometer" - 2026-12-10
+
 - **Added:** New cable maps write `.cablemap.json` to disk right away — a name and folder dialog opens first, then the file is created and the editor opens on it (#549).
 - **Removed:** The cable editor **Save** button, the "Not saved yet" hint, and the `sessionStorage` draft path (`cableDraft.ts`); autosave starts from the first edit (#549).
 - **Changed:** **Use template** on a cable map opens `/tools/cables/new` and writes the file immediately after you confirm the name and folder, instead of opening an unsaved draft (#549).
