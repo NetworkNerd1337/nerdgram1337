@@ -19,10 +19,11 @@ import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage } from "../components/DashboardSection";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { downloadShareHtml } from "../lib/shareDiagram";
+import { readFlag, writeFlag } from "../lib/bookmarks";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
@@ -116,6 +117,8 @@ function browseSection(
   plain: boolean,
   section: { id: string; title: string; count: number; storageKey: string },
   body: ReactNode,
+  open?: boolean,
+  onToggle?: (next: boolean) => void,
 ) {
   if (plain) {
     return (
@@ -126,7 +129,14 @@ function browseSection(
     );
   }
   return (
-    <DashboardSection id={section.id} title={section.title} count={section.count} storageKey={section.storageKey}>
+    <DashboardSection
+      id={section.id}
+      title={section.title}
+      count={section.count}
+      storageKey={section.storageKey}
+      open={open}
+      onToggle={onToggle}
+    >
       {body}
     </DashboardSection>
   );
@@ -155,6 +165,36 @@ export function DashboardPage() {
     hits: DiagramSearchHit[];
     truncated: boolean;
   } | null>(null);
+  const [foldersOpen, setFoldersOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_FOLDERS_OPEN_KEY, true)
+  );
+  const [diagramsOpen, setDiagramsOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_DIAGRAMS_OPEN_KEY, true)
+  );
+  const [cablesOpen, setCablesOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_CABLES_OPEN_KEY, true)
+  );
+  const onFoldersToggle = (next: boolean) => {
+    setFoldersOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_FOLDERS_OPEN_KEY, next);
+  };
+  const onDiagramsToggle = (next: boolean) => {
+    setDiagramsOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_DIAGRAMS_OPEN_KEY, next);
+  };
+  const onCablesToggle = (next: boolean) => {
+    setCablesOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_CABLES_OPEN_KEY, next);
+  };
+  const foldAll = (open: boolean) => {
+    setFoldersOpen(open);
+    setDiagramsOpen(open);
+    setCablesOpen(open);
+    const storage = browserStorage();
+    writeFlag(storage, DASHBOARD_FOLDERS_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_CABLES_OPEN_KEY, open);
+  };
   const [view, setView] = useState<"grid" | "list">("grid");
   const [modal, setModal] = useState<
     | null
@@ -1325,6 +1365,24 @@ export function DashboardPage() {
           </>
         ) : (
           <>
+          <div className="tree-fold-control" role="group" aria-label="Dashboard sections">
+            <button
+              type="button"
+              className="tree-fold-button"
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0}
+              onClick={() => foldAll(true)}
+            >
+              Expand all
+            </button>
+            <button
+              type="button"
+              className="tree-fold-button"
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0}
+              onClick={() => foldAll(false)}
+            >
+              Collapse all
+            </button>
+          </div>
             {folders.length > 0 &&
               browseSection(
                 folder !== "",
@@ -1357,6 +1415,8 @@ export function DashboardPage() {
                     );
                   })}
                 </div>,
+                foldersOpen,
+                onFoldersToggle
               )}
 
             {browseSection(
@@ -1428,7 +1488,9 @@ export function DashboardPage() {
                 ))}
               </div>
             ),
-            )}
+            diagramsOpen,
+            onDiagramsToggle
+          )}
             {browseSection(
               folder !== "",
               {
@@ -1454,6 +1516,8 @@ export function DashboardPage() {
                 onDelete={(item) => void handleDelete(item)}
                 onTag={toggleTag}
               />,
+              cablesOpen,
+              onCablesToggle
             )}
           </>
         )}
