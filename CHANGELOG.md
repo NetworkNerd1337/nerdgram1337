@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Removed:** **Starter templates** and **Browse cable map templates** are removed from the cable maps start page (`/tools/cables`); cable map templates open from **Template gallery** instead (#560).
 
 ## 2.7.12 "Chronometer" - 2026-12-10
 
