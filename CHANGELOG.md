@@ -10,6 +10,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Added:** Creating a cable map template in the cable editor now shows a confirmation banner — **Saved as a cable map template.** with an **Open gallery** link to `/templates` and a **Dismiss** button (#564).
 - **Changed:** **Use template** on a cable map template now opens the same `Use <title>` dialog chooser popup as a diagram (a **File name** field and a **Folder** picker), then opens the cable map as an unsaved draft in the cable editor (#565).
 - **Added:** Exporting the Mermaid connection view from a cable map opens a **Folder** picker plus a file name, so the new `.mmd` lands in the folder you choose (a taken name gets "2", "3", … after it); the cable map itself is never changed (#553).
+- **Changed:** **Recent** and **Bookmarks** in the sidebar are now compact rows that open roomy dialogs when clicked; all existing behavior is preserved (#554).
 
 ## 2.7.12 "Chronometer" - 2026-12-10
 

@@ -349,7 +349,7 @@ The sidebar navigation is, from top to bottom:
 1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, Trash
 2. **Tools:** Cable map, Config explorer, Diagram health, Who's editing
 
-A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks keep their section titles. The navigation keeps its own accessible name.
+A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks are compact rows in that list; clicking one opens a roomy dialog with the full list. The navigation keeps its own accessible name.
 
 ### Folders header and tree
 
@@ -386,13 +386,15 @@ Drag the divider between the sidebar and the page to widen or narrow the sidebar
 
 Recent is the last 10 diagrams or cable maps opened in this browser. It is stored in the browser, not on the server. A cable map opens in Cable map. A diagram opens in the editor.
 
+In the sidebar, Recent is a compact row showing how many items are in the list. Clicking it opens a dialog with all entries, each with its type icon, name, path, and the time it was opened, plus a filter box. Clicking an entry opens it.
+
 - A rename or move keeps the row.
 - A deleted or trashed diagram drops off.
-- **Clear** empties the list.
+- **Clear all** in the dialog empties the list.
 
 ### Bookmarks
 
-Bookmarks are the old favorites, with folders that can sit inside other folders. The section collapses, and the list scrolls inside a fixed height. A row is one line, the file name, with the full name on the tooltip. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).
+Bookmarks are the old favorites, with folders that can sit inside other folders. In the sidebar, Bookmarks is a compact row showing how many items are bookmarked. Clicking it opens a roomy dialog showing the same bookmark list as **Settings → Bookmarks**, with folders, one-line rows, tooltips, and drag-and-drop reordering. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).
 
 The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder expands and collapses, and a folder inside another is indented the same way as the diagram tree.
 
