@@ -601,7 +601,7 @@ export function CableEditor({
       setExportedDiagram({ folder: exportFolder, name: exportName, path: saved.path });
       setExportDialog(false);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Could not save the connection view.");
+      setError(err instanceof Error ? err.message : "Could not save the connection view.");
     } finally {
       setExportBusy(false);
     }
