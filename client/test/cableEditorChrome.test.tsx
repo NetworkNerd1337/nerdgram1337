@@ -41,7 +41,6 @@ vi.mock("../src/api", () => ({
       folders: [],
       items: favorites.paths.map((item) => ({ path: item })),
     })),
-    restoreTrash: vi.fn(async () => ({ path: "Lab.cablemap.json" })),
     trashCableMap: vi.fn(),
     writeCableMap: vi.fn(),
     exportCableDiagram: vi.fn(),
@@ -120,7 +119,7 @@ describe("cable editor chrome", () => {
     const menu = host.querySelector("[aria-label='More editor actions']")?.textContent ?? "";
     expect(menu).toContain("History");
     expect(menu).toContain("Bookmark");
-    expect(menu).toContain("Move to trash");
+    expect(menu).not.toContain("Move to trash");
 
     const exportButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Export");
     await act(async () => {
@@ -314,48 +313,6 @@ describe("cable editor chrome", () => {
     });
     const host = await renderAt("/tools/cables/edit/Lab.cablemap.json");
     expect(host.querySelector("[aria-label='Back to dashboard']")).toBeTruthy();
-  });
-
-  it("offers undo after a cable map is moved to the trash", async () => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root?.render(
-        <MemoryRouter initialEntries={[{ pathname: "/tools/cables", state: { trashNotice: { id: "t1", name: "Lab" } } }]}>
-          <CommandPaletteRoot>
-            <CableMapPage />
-          </CommandPaletteRoot>
-        </MemoryRouter>,
-      );
-    });
-    expect(host.textContent).toContain('Moved "Lab" to the trash.');
-    expect(host.textContent).toContain("Undo");
-  });
-
-  it("says the map was restored after Undo", async () => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root?.render(
-        <MemoryRouter initialEntries={[{ pathname: "/tools/cables", state: { trashNotice: { id: "t1", name: "Lab" } } }]}>
-          <CommandPaletteRoot>
-            <CableMapPage />
-          </CommandPaletteRoot>
-        </MemoryRouter>,
-      );
-    });
-    const undo = [...host.querySelectorAll("button")].find((button) => button.textContent === "Undo");
-    await act(async () => {
-      undo?.click();
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(api.restoreTrash).toHaveBeenCalledWith("t1");
-    expect(host.textContent).toContain('Restored "Lab".');
-    expect(host.textContent).not.toContain('Moved "Lab" to the trash.');
   });
 
   it("shows Remove bookmark in More, then Bookmark after it is removed", async () => {

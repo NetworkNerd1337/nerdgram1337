@@ -3,7 +3,6 @@ import { currentFullscreen, requestElementFullscreen } from "../lib/presentation
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
 import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { HeaderActions } from "../components/HeaderActions";
@@ -120,7 +119,6 @@ export function CableEditor({
     navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
-  const [confirmTrash, setConfirmTrash] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyToken, setHistoryToken] = useState<string | null>(null);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
@@ -157,7 +155,7 @@ export function CableEditor({
   }, [presenting, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (!doc || historyOpen || confirmTrash || conflict || nameClash || takeoverOpen) return;
+    if (!doc || historyOpen || conflict || nameClash || takeoverOpen) return;
     const onKey = (event: KeyboardEvent) => {
       const action = presentationAction(keyEventFrom(event), {
         presenting,
@@ -173,7 +171,7 @@ export function CableEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmTrash, conflict, doc, historyOpen, nameClash, presenting, takeoverOpen]);
+  }, [conflict, doc, historyOpen, nameClash, presenting, takeoverOpen]);
 
   useEffect(() => {
     if (!presenting) return;
@@ -550,20 +548,6 @@ export function CableEditor({
     return () => window.clearTimeout(timer);
   }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
 
-  const trash = async () => {
-    if (!path) return;
-    setConfirmTrash(false);
-    try {
-      const item = await api.trashCableMap(path, lockTokenRef.current);
-      onSaved();
-      navigate("/tools/cables", {
-        state: { trashNotice: { id: item.id, name: displayName(path) } },
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not move that cable map to the trash.");
-    }
-  };
-
   const exportDiagram = async () => {
     if (!doc) return;
     try {
@@ -854,7 +838,6 @@ export function CableEditor({
         },
         onPresent: () => startPresentation(() => setPresenting(true)),
         onRename: startRename,
-        onTrash: () => setConfirmTrash(true),
         onBookmark: toggleBookmark,
         onExport: (id) => chooseExport(id),
         onView: (id: CableViewId) => setView(id),
@@ -947,12 +930,6 @@ export function CableEditor({
                 label: bookmarkOn ? "Remove bookmark" : "Bookmark",
                 disabled: !path,
                 onSelect: toggleBookmark,
-              },
-              {
-                id: "trash",
-                label: "Move to trash",
-                disabled: !path || readOnly,
-                onSelect: () => setConfirmTrash(true),
               },
             ]}
           />
@@ -1106,9 +1083,6 @@ export function CableEditor({
           />
           <p className="file-name-hint">Category: Cable maps</p>
         </Modal>
-      ) : null}
-      {confirmTrash ? (
-        <ConfirmDialog title="Move to trash" message={`Move "${displayName(path)}" to the trash? You can restore it later.`} confirmLabel="Move to trash" danger onConfirm={() => void trash()} onCancel={() => setConfirmTrash(false)} />
       ) : null}
       {nameClash ? (
         <div className="modal-backdrop" role="presentation">
