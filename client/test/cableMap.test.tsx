@@ -55,18 +55,16 @@ describe("cable map ui", () => {
     return host;
   }
 
-  it("offers from data, a schedule, templates, and an empty library in light and dark", async () => {
+  it("offers from data, a schedule, and an empty library in light and dark", async () => {
     for (const theme of ["light", "dark"] as const) {
       applyAppearance(theme);
       const host = await renderPage("/tools/cables");
       expect(document.documentElement.dataset.theme).toBe(theme);
       expect(host.textContent).toContain("Generate from data");
       expect(host.textContent).toContain("Start a cable schedule");
-      expect(host.textContent).toContain("Browse cable map templates");
       expect(host.textContent).not.toContain("Single IDF");
       expect(host.textContent).toContain("No cable maps here yet.");
       expect(host.querySelector("a[href='/tools/cables/from-data']")).toBeTruthy();
-      expect(host.querySelector("a[href='/templates?category=Cable%20maps#template-cable-maps']")).toBeTruthy();
       act(() => root?.unmount());
       root = null;
       document.body.innerHTML = "";

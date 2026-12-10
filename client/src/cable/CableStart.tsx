@@ -5,7 +5,6 @@ import { CableMapCards } from "../pages/DashboardPage";
 import { useCableMapActions } from "./CableMapActions";
 import { cableMapsMatching, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex } from "../hooks/useWorkspace";
-import { cableTemplatesHref } from "../lib/templateGallery";
 import type { TreeNode } from "../types";
 
 export function CableStart({
@@ -35,10 +34,6 @@ export function CableStart({
       <div className="cable-choices">
         <Link className="btn btn-primary" to="/tools/cables/from-data">Generate from data</Link>
         <button type="button" className="btn" onClick={() => onDraft(emptyCableMap("Cable map"))}>Start a cable schedule</button>
-      </div>
-      <h2>Starter templates</h2>
-      <div className="cable-choices">
-        <Link className="btn" to={cableTemplatesHref()}>Browse cable map templates</Link>
       </div>
       <h2>Open a cable map</h2>
       <label className="cable-field">
