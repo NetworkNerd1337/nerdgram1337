@@ -11,6 +11,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** **Use template** on a cable map template now opens the same `Use <title>` dialog chooser popup as a diagram (a **File name** field and a **Folder** picker), then opens the cable map as an unsaved draft in the cable editor (#565).
 - **Added:** Exporting the Mermaid connection view from a cable map opens a **Folder** picker plus a file name, so the new `.mmd` lands in the folder you choose (a taken name gets "2", "3", … after it); the cable map itself is never changed (#553).
 - **Changed:** **Recent** and **Bookmarks** in the sidebar are now compact rows that open roomy dialogs when clicked; all existing behavior is preserved (#554).
+- **Fixed:** The config explorer structure map no longer renders off-screen or disappears after a node click or Collapse all. The map panel fills the space left in the window and the detail aside scrolls inside the same height, and the map is re-fitted to its bounded box on load, on window or sidebar resize, and on expand/collapse/level change (#555).
 
 ## 2.7.12 "Chronometer" - 2026-12-10
 

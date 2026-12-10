@@ -12,7 +12,7 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMarkdown,
@@ -293,7 +293,7 @@ export function ConfigExplorerPage() {
 
 type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void };
 
-function ConfigMap({
+export function ConfigMap({
   markdown,
   expandLevel,
   themeKey,
@@ -314,6 +314,7 @@ function ConfigMap({
     const svg = svgRef.current;
     if (!svg) return;
     let dead = false;
+    let observer: ResizeObserver | null = null;
     void (async () => {
       const { Transformer } = await import("markmap-lib/no-plugins");
       const { Markmap } = await import("markmap-view");
@@ -335,6 +336,18 @@ function ConfigMap({
       svgRef.current.removeAttribute("height");
       mapRef.current = map;
       scale.current = 1;
+      const fit = (maxScale?: number) => void map.fit(maxScale);
+      // Fit to the bounded stage box now, and re-fit whenever the box changes
+      // (window or sidebar resize), so the tree never lands off-canvas.
+      void fitMarkmapWhenReady({ fit }, svgRef.current);
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(() => {
+          if (dead || !svgRef.current || !mapRef.current) return;
+          const currentFit = (maxScale?: number) => void mapRef.current!.fit(maxScale);
+          void fitMarkmapWhenReady({ fit: currentFit }, svgRef.current);
+        });
+        observer.observe(svgRef.current);
+      }
       handleRef.current = {
         fit: () => void map.fit(),
         zoom: (factor) => {
@@ -345,6 +358,7 @@ function ConfigMap({
     })();
     return () => {
       dead = true;
+      observer?.disconnect();
       mapRef.current?.destroy();
       mapRef.current = null;
       handleRef.current = null;
