@@ -36,6 +36,7 @@ describe("code names", () => {
       "2.7.9": "Chronometer",
       "2.7.10": "Chronometer",
       "2.7.11": "Chronometer",
+      "2.7.12": "Chronometer",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");

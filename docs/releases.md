@@ -84,7 +84,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 ## Where the version is shown
 
-- **About** is in the top-right header, next to **Support**. Its tooltip is the version with its code name, written `v2.7.11 Chronometer`. The sidebar does not have an About row. On a narrow dashboard, About and Support stay in a bar above the sidebar.
+- **About** is in the top-right header, next to **Support**. Its tooltip is the version with its code name, written `v2.7.12 Chronometer`. The sidebar does not have an About row. On a narrow dashboard, About and Support stay in a bar above the sidebar.
 - **About NerdGram1337** in the command palette opens the same panel: that same version line, **latest** or **upgrade available** when a check confirms it, the Mermaid engine version when the build recorded one, commit when there is one, and the install kind (git clone, Docker, ZIP, or unknown). Engine reads **Mermaid** and that version, and links to the matching mermaid-js release. The row is left out when the build did not record a version. It also links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi in a new tab and is hidden during presentation.
 - `GET /api/version` returns `name`, `version`, `codename`, `commit`, `installKind`, and `isLocalPeer`. `isLocalPeer` is true when the TCP connection is from the machine that runs NerdGram. A Host header or a forwarding header does not change it.
 - `GET /api/health` returns those fields plus `"ok": true` and `dataDir`.
