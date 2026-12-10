@@ -187,15 +187,22 @@ export async function trashCableMap(relativePath: string, lockToken?: string | n
   return moveToTrash(normalized, { lockToken });
 }
 
-export async function exportConnectionDiagram(name: string, mermaid: string): Promise<{ path: string }> {
+export async function exportConnectionDiagram(
+  name: string,
+  folder: string,
+  mermaid: string,
+): Promise<{ path: string }> {
   const body = mermaid.trim();
   if (!body || body.length > MAX_BYTES) throw httpFail(400, "The connection view is empty.", "invalid");
   if (body.includes("```") || /<script/i.test(body)) throw httpFail(400, "The connection view is not valid Mermaid.", "invalid");
+  // The folder is a user pick: refuse escapes and invalid segment names up front.
+  resolveSafePath(folder);
+  const cleanFolder = (folder || "").replace(/\\/g, "/").replace(/\/+$/, "");
   const stem = cableMapFileName(name).replace(/\.cablemap\.json$/i, "") || "Cable map";
-  let candidate = `${stem}.mmd`;
+  let candidate = cleanFolder ? `${cleanFolder}/${stem}.mmd` : `${stem}.mmd`;
   let suffix = 2;
   while (await exists(candidate)) {
-    candidate = `${stem} ${suffix}.mmd`;
+    candidate = `${cleanFolder ? `${cleanFolder}/` : ""}${stem} ${suffix}.mmd`;
     suffix += 1;
     if (suffix > 200) throw httpFail(409, "Could not find a free diagram name.", "collision");
   }

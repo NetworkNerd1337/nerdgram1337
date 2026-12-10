@@ -401,6 +401,65 @@ describe("cable map files stay apart from diagrams", () => {
     expect(replaced.body.document.name).toBe("Replaced");
   });
 
+  it("exports a connection diagram into a chosen folder next to the cable map", async () => {
+    const doc = emptyCableMap("Lab");
+    await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      document: doc,
+    });
+    const mermaid = connectionMermaid(doc, "light");
+    const exported = await request(api).post("/api/cablemaps/diagram").set(json).send({
+      name: "Lab",
+      mermaid,
+      folder: "Sites",
+    });
+    expect(exported.status).toBe(201);
+    expect(exported.body.path).toBe("Sites/Lab.mmd");
+    const onDisk = await request(api).get("/api/file").query({ path: "Sites/Lab.mmd" }).set("Host", HOST);
+    expect(onDisk.status).toBe(200);
+    expect(onDisk.body.content).toBe(mermaid);
+    const still = await request(api)
+      .get("/api/cablemaps/file")
+      .query({ path: "Sites/Lab.cablemap.json" })
+      .set("Host", HOST);
+    expect(still.body.document.name).toBe("Lab");
+  });
+
+  it("never overwrites a diagram: the same folder and name gets a number suffix", async () => {
+    const doc = emptyCableMap("Lab");
+    await request(api).put("/api/cablemaps/file").set(json).send({
+      path: "Sites/Lab.cablemap.json",
+      document: doc,
+    });
+    const mermaid = connectionMermaid(doc, "light");
+    const first = await request(api).post("/api/cablemaps/diagram").set(json).send({
+      name: "Lab",
+      mermaid,
+      folder: "Sites",
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.path).toBe("Sites/Lab.mmd");
+    const second = await request(api).post("/api/cablemaps/diagram").set(json).send({
+      name: "Lab",
+      mermaid,
+      folder: "Sites",
+    });
+    expect(second.status).toBe(201);
+    expect(second.body.path).toBe("Sites/Lab 2.mmd");
+    const untouched = await request(api).get("/api/file").query({ path: "Sites/Lab.mmd" }).set("Host", HOST);
+    expect(untouched.body.content).toBe(mermaid);
+  });
+
+  it("refuses a folder that escapes the data directory", async () => {
+    const exported = await request(api).post("/api/cablemaps/diagram").set(json).send({
+      name: "Lab",
+      mermaid: "flowchart LR\n  a-->b\n",
+      folder: "../secret",
+    });
+    expect(exported.status).toBe(400);
+    expect(exported.body.error).toMatch(/escapes/);
+  });
+
   it("locks a cable map and lists it with the open diagrams", async () => {
     const created = await request(api).put("/api/cablemaps/file").set(json).send({
       path: "Sites/Lab.cablemap.json",

@@ -1295,7 +1295,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       const name = String(req.body?.name || "Cable map");
       const mermaid = String(req.body?.mermaid || "");
-      const saved = await cableMaps.exportConnectionDiagram(name, mermaid);
+      const folder = String(req.body?.folder || "");
+      const saved = await cableMaps.exportConnectionDiagram(name, folder, mermaid);
       res.status(201).json(saved);
     } catch (err) {
       sendError(res, err);
