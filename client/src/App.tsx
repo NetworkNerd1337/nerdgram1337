@@ -16,6 +16,7 @@ import { HealthPage } from "./pages/HealthPage";
 import { EditorsPage } from "./pages/EditorsPage";
 import { TemplatePresentPage } from "./pages/TemplatePresentPage";
 import { TemplatesPage } from "./pages/TemplatesPage";
+import { CableNewPage } from "./pages/CableNewPage";
 
 const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 const ConfigExplorerPage = lazy(() => import("./pages/ConfigExplorerPage").then((mod) => ({ default: mod.ConfigExplorerPage })));
@@ -42,6 +43,14 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/editing" element={<EditorsPage />} />
+          <Route
+            path="/tools/cables/new"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Cable map…</p>}>
+                <CableNewPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/tools/cables"
             element={

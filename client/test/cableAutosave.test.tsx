@@ -209,17 +209,19 @@ describe("cable map autosave", () => {
     expect(JSON.stringify(writeCableMap.mock.calls.at(-1)?.[1])).toContain("IDF1X");
   });
 
-  it("does not autosave a draft until it has been saved once", async () => {
+  it("autosaves from the first edit, with no Save button or Not saved yet hint", async () => {
     vi.useFakeTimers();
-    const { host } = await renderEditor("", emptyCableMap("Draft"));
+    acquireLock.mockResolvedValue({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 });
+    const { host } = await renderEditor("Draft.cablemap.json", emptyCableMap("Draft"));
     await addRow(host);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CABLE_AUTOSAVE_MS * 2);
     });
-    expect(writeCableMap).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("Save");
-    expect(host.textContent).toContain("Not saved yet");
-    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Draft");
+    expect(writeCableMap).toHaveBeenCalled();
+    const saveButtons = [...host.querySelectorAll("button")].filter((b) => b.textContent === "Save");
+    expect(saveButtons).toHaveLength(0);
+    expect(host.textContent).not.toContain("Not saved yet");
+    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Lab");
   });
 
   it("stops autosave when the lock is lost and pauses on a disk conflict", async () => {

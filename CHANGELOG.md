@@ -6,9 +6,13 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** New cable maps write `.cablemap.json` to disk right away — a name and folder dialog opens first, then the file is created and the editor opens on it (#549).
+- **Removed:** The cable editor **Save** button, the "Not saved yet" hint, and the `sessionStorage` draft path (`cableDraft.ts`); autosave starts from the first edit (#549).
+- **Changed:** **Use template** on a cable map opens `/tools/cables/new` and writes the file immediately after you confirm the name and folder, instead of opening an unsaved draft (#549).
+- **Added:** History, Bookmark, Move to trash, and all exports are available immediately on a new cable map (#549).
 - **Removed:** **Starter templates** and **Browse cable map templates** are removed from the cable maps start page (`/tools/cables`); cable map templates open from **Template gallery** instead (#560).
 - **Added:** Creating a cable map template in the cable editor now shows a confirmation banner — **Saved as a cable map template.** with an **Open gallery** link to `/templates` and a **Dismiss** button (#564).
-- **Changed:** **Use template** on a cable map template now opens the same `Use <title>` dialog chooser popup as a diagram (a **File name** field and a **Folder** picker), then opens the cable map as an unsaved draft in the cable editor (#565).
+- **Changed:** **Use template** on a cable map template now opens the same `Use <title>` dialog chooser popup as a diagram (a **File name** field and a **Folder** picker), then opens the cable map in `/tools/cables/new`, writing the `.cablemap.json` file right away (#565).
 - **Added:** Exporting the Mermaid connection view from a cable map opens a **Folder** picker plus a file name, so the new `.mmd` lands in the folder you choose (a taken name gets "2", "3", … after it); the cable map itself is never changed (#553).
 - **Changed:** **Recent** and **Bookmarks** in the sidebar are now compact rows that open roomy dialogs when clicked; all existing behavior is preserved (#554).
 - **Fixed:** The config explorer structure map no longer renders off-screen or disappears after a node click or Collapse all. The map panel fills the space left in the window and the detail aside scrolls inside the same height, and the map is re-fitted to its bounded box on load, on window or sidebar resize, and on expand/collapse/level change (#555).

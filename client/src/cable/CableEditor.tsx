@@ -13,7 +13,6 @@ import { TagCombobox } from "../components/TagCombobox";
 import { FolderPicker } from "../components/FolderPicker";
 import type { TreeNode } from "../types";
 import { useAppearance } from "../hooks/useAppearance";
-import { clearCableDraft, writeCableDraft } from "../lib/cableDraft";
 import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { bookmarkPaths, normalizeBookmarks } from "../lib/bookmarks";
 import { cableRenameMessage } from "../lib/cableLibrary";
@@ -236,10 +235,6 @@ export function CableEditor({
     setPendingEdit(kept);
   }, []);
 
-  useEffect(() => {
-    if (path || !doc || templateId) return;
-    writeCableDraft(doc);
-  }, [doc, path, templateId]);
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
@@ -431,7 +426,6 @@ export function CableEditor({
       setNotice(savedNotice);
       setConflict("");
       setNameClash("");
-      clearCableDraft();
       onSaved();
       if (!filePath || filePath !== saved.path) {
         navigate(`/tools/cables/edit/${saved.path}`, { replace: true, state: { savedNotice } });
@@ -556,7 +550,7 @@ export function CableEditor({
   }, []);
 
   useEffect(() => {
-    if (!dirty || !path || !hash || conflict || nameClash || busy || readOnly || !lockHeld) return;
+    if (!dirty || !hash || conflict || nameClash || busy || readOnly || !lockHeld) return;
     const timer = window.setTimeout(() => {
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
@@ -951,11 +945,6 @@ export function CableEditor({
             backHref={templateId ? exitHref : undefined}
             backLabel="Back to gallery"
           />
-          {!path && doc ? (
-            <button type="button" className="btn btn-primary" disabled={busy || readOnly} onClick={() => void save("write")}>
-              Save
-            </button>
-          ) : null}
           <EditorMoreMenu
             items={[
               {
@@ -967,7 +956,7 @@ export function CableEditor({
               {
                 id: "history",
                 label: "History",
-                disabled: !path,
+                disabled: !doc,
                 onSelect: () => {
                   setHistoryToken(lockTokenRef.current);
                   setHistoryOpen(true);
@@ -976,7 +965,7 @@ export function CableEditor({
               {
                 id: "bookmark",
                 label: bookmarkOn ? "Remove bookmark" : "Bookmark",
-                disabled: !path,
+                disabled: !doc,
                 onSelect: toggleBookmark,
               },
             ]}
@@ -1014,9 +1003,7 @@ export function CableEditor({
             saveState === "saved" ? null : (
               <p className="cable-hint">Editing a cable map template. Save writes this template.</p>
             )
-          ) : path ? null : (
-            <p className="cable-hint">Not saved yet. The schedule is the source of truth.</p>
-          )}
+          ) : null}
           <CableTags doc={doc} readOnly={readOnly} onChange={setDoc} />
           {path && presenceText ? (
             <EditorLockBanner

@@ -156,7 +156,7 @@ export function TemplatesPage() {
     if (!requestedUse) return;
     const builtin = isCableTemplateId(requestedUse) ? cableTemplateById(requestedUse) : null;
     if (builtin) {
-      navigate("/tools/cables/new", { replace: true, state: { cableDraft: builtin, cableTemplateId: requestedUse } });
+      navigate("/tools/cables/new", { replace: true, state: { cableMap: builtin, cableTemplateId: requestedUse } });
       return;
     }
     if (isCableTemplateId(requestedUse)) return;
@@ -166,7 +166,7 @@ export function TemplatesPage() {
         if (dead) return;
         const doc = normalizeDocument(loaded.document);
         if (!doc) return;
-        navigate("/tools/cables/new", { replace: true, state: { cableDraft: doc, cableTemplateId: requestedUse } });
+        navigate("/tools/cables/new", { replace: true, state: { cableMap: doc, cableTemplateId: requestedUse } });
       },
       () => undefined,
     );
@@ -227,7 +227,7 @@ export function TemplatesPage() {
           doc = normalizeDocument(loaded.document);
         }
         if (doc) {
-          navigate("/tools/cables/new", { state: { cableDraft: doc, cableTemplateId: selected.id } });
+          navigate("/tools/cables/new", { state: { cableMap: doc, cableTemplateId: selected.id } });
         } else {
           setDialogError("Could not open that cable map.");
           savingRef.current = false;

@@ -20,7 +20,6 @@ import { editorExitHref } from "../lib/editorBreadcrumb";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
-import { readCableDraft } from "../lib/cableDraft";
 import type { TreeNode } from "../types";
 
 function RestoredNotice({ name }: { name: string }) {
@@ -29,15 +28,6 @@ function RestoredNotice({ name }: { name: string }) {
       Restored &quot;{name}&quot;.
     </div>
   );
-}
-
-function draftFromState(state: unknown): { doc: CableMapDocument; templateId: string } | null {
-  if (!state || typeof state !== "object") return null;
-  const record = state as { cableDraft?: unknown; cableTemplateId?: unknown };
-  const doc = normalizeDocument(record.cableDraft);
-  if (!doc) return null;
-  const templateId = typeof record.cableTemplateId === "string" ? record.cableTemplateId : "";
-  return { doc, templateId };
 }
 
 function restoredNoticeFrom(state: unknown): string | null {
@@ -68,7 +58,6 @@ export function CableMapPage() {
   const [recentCleared, setRecentCleared] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
-  const pendingDraft = useRef<CableMapDocument | null>(null);
   const diagrams = useMemo(() => filePaths(tree), [tree]);
   const knownPaths = useMemo(() => {
     const paths = new Set(diagrams);
@@ -112,15 +101,11 @@ export function CableMapPage() {
     };
   }, [templateEditId]);
 
-  const fromGallery = location.pathname === "/tools/cables/new" ? draftFromState(location.state) : null;
-  const remembered = location.pathname === "/tools/cables/new" && !fromGallery && !draft ? readCableDraft() : null;
-  const activeDraft = fromGallery?.doc ?? draft ?? remembered;
-
   const mode = templateEditId
     ? "edit"
     : location.pathname.startsWith("/tools/cables/from-data")
       ? "data"
-      : location.pathname.startsWith("/tools/cables/edit/") || location.pathname === "/tools/cables/new"
+      : location.pathname.startsWith("/tools/cables/edit/")
         ? "edit"
         : "start";
   const filePath = mode === "edit" && location.pathname.startsWith("/tools/cables/edit/")
@@ -148,9 +133,6 @@ export function CableMapPage() {
           return;
         }
       }
-      const nextDraft = pendingDraft.current;
-      pendingDraft.current = null;
-      if (nextDraft) setDraft(nextDraft);
       setDirty(false);
       if (href === "__back__") {
         allowBack.current = true;
@@ -163,14 +145,8 @@ export function CableMapPage() {
 
   const go = (href: string) => depart(href);
 
-  const openDraft = (doc: CableMapDocument) => {
-    if (dirty) {
-      pendingDraft.current = doc;
-      depart("/tools/cables/new");
-      return;
-    }
-    setDraft(doc);
-    navigate("/tools/cables/new");
+  const openCreate = (doc: CableMapDocument) => {
+    navigate("/tools/cables/new", { state: { cableMap: doc } });
   };
 
   useEffect(() => {
@@ -185,9 +161,6 @@ export function CableMapPage() {
           setLeaveHref(href);
           return;
         }
-        const nextDraft = pendingDraft.current;
-        pendingDraft.current = null;
-        if (nextDraft) setDraft(nextDraft);
         setDirty(false);
         if (href === "__back__") {
           allowBack.current = true;
@@ -222,10 +195,6 @@ export function CableMapPage() {
       danger
       onConfirm={() => {
         const href = leaveHref;
-        if (pendingDraft.current) {
-          setDraft(pendingDraft.current);
-          pendingDraft.current = null;
-        }
         setLeaveHref(null);
         setDirty(false);
         if (href === "__back__") {
@@ -242,7 +211,7 @@ export function CableMapPage() {
   if (templateEditId && templateReady !== templateEditId) {
     return <p className="cable-page">Loading template…</p>;
   }
-  if (templateEditId && !activeDraft) {
+  if (templateEditId && !draft) {
     return <p className="cable-page">Template not found.</p>;
   }
 
@@ -250,9 +219,9 @@ export function CableMapPage() {
     return (
       <>
         <CableEditor
-          key={templateEditId || fromGallery?.templateId || filePath || "draft"}
+          key={templateEditId || filePath || "draft"}
           filePath={filePath}
-          draft={activeDraft}
+          draft={draft}
           templateId={templateEditId}
           bookmarked={(favorites ?? []).includes(filePath)}
           exitHref={templateEditId ? "/templates?category=User%20created" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
@@ -302,13 +271,13 @@ export function CableMapPage() {
             maps={cableMaps}
             query={query}
             onQuery={setQuery}
-            onDraft={openDraft}
+            onDraft={openCreate}
             tree={tree}
             favorites={favorites}
             onChanged={() => void refreshQuiet()}
           />
         ) : null}
-        {mode === "data" ? <CableFromData onDraft={openDraft} /> : null}
+        {mode === "data" ? <CableFromData onDraft={openCreate} /> : null}
       </main>
       {leaveDialog}
     </WorkspaceShell>
