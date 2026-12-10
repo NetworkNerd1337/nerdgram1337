@@ -336,14 +336,14 @@ export function ConfigMap({
       svgRef.current.removeAttribute("height");
       mapRef.current = map;
       scale.current = 1;
-      const fit = (maxScale?: number) => void map.fit(maxScale);
+      const fit = (maxScale?: number) => Promise.resolve(void map.fit(maxScale));
       // Fit to the bounded stage box now, and re-fit whenever the box changes
       // (window or sidebar resize), so the tree never lands off-canvas.
       void fitMarkmapWhenReady({ fit }, svgRef.current);
       if (typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(() => {
           if (dead || !svgRef.current || !mapRef.current) return;
-          const currentFit = (maxScale?: number) => void mapRef.current!.fit(maxScale);
+          const currentFit = (maxScale?: number) => Promise.resolve(void mapRef.current!.fit(maxScale));
           void fitMarkmapWhenReady({ fit: currentFit }, svgRef.current);
         });
         observer.observe(svgRef.current);
