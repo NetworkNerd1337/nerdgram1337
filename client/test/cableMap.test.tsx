@@ -28,6 +28,7 @@ import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { CableEditor } from "../src/cable/CableEditor";
 import { CableGrid } from "../src/cable/CableGrid";
 import { CableMapPage } from "../src/pages/CableMapPage";
+import { CableNewPage } from "../src/pages/CableNewPage";
 import { applyAppearance } from "../src/lib/appearance";
 
 describe("cable map ui", () => {
@@ -87,47 +88,48 @@ describe("cable map ui", () => {
     expect(host.textContent).not.toContain("No schedule warnings");
   });
 
-  it("opens a gallery cable template as an unsaved draft", async () => {
+  it("opens a new cable map page with name and folder dialog in light and dark", async () => {
+    for (const theme of ["light", "dark"] as const) {
+      applyAppearance(theme);
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      root = createRoot(host);
+      await act(async () => {
+        root?.render(
+          <MemoryRouter initialEntries={["/tools/cables/new"]}>
+            <CommandPaletteRoot>
+              <CableNewPage />
+            </CommandPaletteRoot>
+          </MemoryRouter>,
+        );
+      });
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(host.textContent).toContain("New cable map");
+      expect(host.querySelector("input[id='cable-map-name']")).toBeTruthy();
+      act(() => root?.unmount());
+      root = null;
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("opens a gallery cable template into the new cable map dialog", async () => {
     const doc = templateSingleIdf();
     const host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
       root?.render(
-        <MemoryRouter initialEntries={[{ pathname: "/tools/cables/new", state: { cableDraft: doc, cableTemplateId: "cable-single-idf" } }]}>
+        <MemoryRouter initialEntries={[{ pathname: "/tools/cables/new", state: { cableMap: doc, cableTemplateId: "cable-single-idf" } }]}>
           <CommandPaletteRoot>
-            <CableMapPage />
+            <CableNewPage />
           </CommandPaletteRoot>
         </MemoryRouter>,
       );
     });
-    expect(host.querySelector(".sidebar")).toBeNull();
-    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Single IDF");
-    expect(host.querySelector("input[aria-label='Cable map name']")).toBeNull();
-    expect(host.querySelector("h1")).toBeNull();
-    const values = [...host.querySelectorAll("input")].map((input) => (input as HTMLInputElement).value);
-    expect(values).toContain(doc.runs[0]?.label);
-    expect(host.textContent).not.toContain("You have this cable map open.");
-  });
-
-  it("keeps gallery draft edits after a reload and shows a saved confirmation", async () => {
-    const edited = templateSingleIdf();
-    edited.name = "Edited closet";
-    sessionStorage.setItem("nerdgram.cable-draft", JSON.stringify(edited));
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root?.render(
-        <MemoryRouter initialEntries={["/tools/cables/new"]}>
-          <CommandPaletteRoot>
-            <CableMapPage />
-          </CommandPaletteRoot>
-        </MemoryRouter>,
-      );
-    });
-    expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Edited closet");
-    sessionStorage.removeItem("nerdgram.cable-draft");
+    expect(host.querySelector("input[id='cable-map-name']")?.getAttribute("value")).toBe(doc.name);
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
   });
 
   it("shows a saved confirmation once, then drops it so a reload stays quiet", async () => {

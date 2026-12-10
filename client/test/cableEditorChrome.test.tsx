@@ -64,6 +64,7 @@ vi.mock("../src/hooks/useWorkspace", () => ({
 import { ApiError, api } from "../src/api";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { CableMapPage } from "../src/pages/CableMapPage";
+import { CABLE_AUTOSAVE_MS } from "../src/cable/autosave";
 
 describe("cable editor chrome", () => {
   let root: Root | null = null;
@@ -94,6 +95,14 @@ describe("cable editor chrome", () => {
       await Promise.resolve();
     });
     return host;
+  }
+
+  async function addRow(host: HTMLElement) {
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add row");
+    if (!(add instanceof HTMLButtonElement)) throw new Error("missing add row");
+    await act(async () => {
+      add.click();
+    });
   }
 
   it("opens a saved map in the diagram editor frame, with More and Export", async () => {
@@ -222,7 +231,7 @@ describe("cable editor chrome", () => {
     expect(css).toContain(".cable-editor-frame > .info-tags");
   });
 
-  it("marks a saved template and sends Back to the gallery", async () => {
+  it("shows no Save button and no Not saved yet hint for a template", async () => {
     readCableTemplate.mockResolvedValue({
       id: "lab-closet",
       title: "Lab closet",
@@ -231,26 +240,15 @@ describe("cable editor chrome", () => {
       document: emptyCableMap("Lab closet"),
     });
     const host = await renderAt("/tools/cables/template/lab-closet");
-    expect(host.textContent).toContain("Editing template");
-    expect(host.textContent).toContain("Templates");
-    expect(host.textContent).toContain("User created");
+    expect(host.textContent).toContain("Editing a cable map template. Save writes this template.");
     expect(host.querySelector("[aria-label='Back to templates']")).toBeTruthy();
     const back = [...host.querySelectorAll("a")].find((link) => link.textContent === "Back to gallery");
     expect(back?.getAttribute("href")).toBe("/templates?category=User%20created");
     expect(host.textContent).not.toContain("Back to dashboard");
     expect(document.title).toContain("template");
-    expect(host.textContent).toContain("Editing a cable map template. Save writes this template.");
     expect(host.textContent).not.toContain("Not saved yet");
-    updateCableTemplate.mockResolvedValue({ id: "lab-closet", title: "Lab closet" });
-    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save");
-    await act(async () => {
-      save?.click();
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(host.textContent).not.toContain("Not saved yet");
-    expect(host.textContent).not.toContain("Editing a cable map template. Save writes this template.");
+    const saveButtons = [...host.querySelectorAll("button")].filter((b) => b.textContent === "Save");
+    expect(saveButtons).toHaveLength(0);
   });
 
   it("clears a template rename notice when the next name is refused", async () => {
