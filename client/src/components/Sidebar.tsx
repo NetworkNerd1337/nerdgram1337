@@ -4,12 +4,10 @@ import type { DragPayload } from "../lib/drag";
 import type { TreeNode } from "../types";
 import { Brand } from "./Brand";
 import { ReleaseNotice } from "./ReleaseNotice";
-import { BookmarksSection } from "./BookmarksSection";
+import { BookmarksDialog } from "./BookmarksDialog";
 import { FolderTree } from "./FolderTree";
-import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
-import { displayName } from "../lib/paths";
-import { RECENT_OPEN_KEY } from "../lib/recent";
-import { readFlag, writeFlag, type BookmarkState } from "../lib/bookmarks";
+import { RecentDialog } from "./RecentDialog";
+import { type BookmarkState } from "../lib/bookmarks";
 import type { RecentEntry } from "../lib/recent";
 
 function diagramHealthLinkLabel(count: number | null): string {
@@ -46,14 +44,6 @@ type SidebarProps = {
   cableCounts?: ReadonlyMap<string, number>;
 };
 
-function browserStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function Sidebar({
   tree,
   bookmarks,
@@ -84,18 +74,14 @@ export function Sidebar({
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
-  const [recentOpen, setRecentOpen] = useState(() => readFlag(browserStorage(), RECENT_OPEN_KEY, true));
+  const [recentDialogOpen, setRecentDialogOpen] = useState(false);
+  const [bookmarksDialogOpen, setBookmarksDialogOpen] = useState(false);
   const rootDrop =
     dropHighlight?.path === ""
       ? dropHighlight.valid
         ? " drop-valid"
         : " drop-invalid"
       : "";
-  const toggleRecent = () => {
-    const next = !recentOpen;
-    setRecentOpen(next);
-    writeFlag(browserStorage(), RECENT_OPEN_KEY, next);
-  };
   return (
     <aside className="sidebar">
       <Link to="/" onClick={() => onSelectFolder("")}>
@@ -135,47 +121,24 @@ export function Sidebar({
         >
           Dashboard
         </button>
-        <section className="sidebar-block" aria-label="Recent">
-          <div className="sidebar-block-head">
-            <button
-              type="button"
-              className="tree-chevron"
-              aria-expanded={recentOpen}
-              aria-controls="recent-list"
-              onClick={toggleRecent}
-            >
-              <span className="visually-hidden">{recentOpen ? "Collapse recent" : "Expand recent"}</span>
-            </button>
-            <span className="sidebar-block-title">Recent</span>
-            {recent.length > 0 ? (
-              <button type="button" className="tree-collapse-all" onClick={onClearRecent}>
-                Clear
-              </button>
-            ) : null}
-          </div>
-          {recentOpen ? (
-            <div id="recent-list" className="sidebar-block-body">
-              {recent.length === 0 ? (
-                <p className="sidebar-hint">Recent items appear here.</p>
-              ) : (
-                <ul className="sidebar-rows">
-                  {recent.map((item) => (
-                    <li key={item.path}>
-                      <Link
-                        className="sidebar-row-label"
-                        to={isCableMapPath(item.path) ? cableMapEditHref(item.path) : `/edit/${item.path}`}
-                        title={displayName(item.path) === item.path ? item.path : `${displayName(item.path)} (${item.path})`}
-                      >
-                        {displayName(item.path)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : null}
-        </section>
-        <BookmarksSection state={bookmarks} knownPaths={knownPaths} onChange={onBookmarks} />
+        <button
+          type="button"
+          className="nav-link"
+          aria-haspopup="dialog"
+          aria-expanded={recentDialogOpen}
+          onClick={() => setRecentDialogOpen(true)}
+        >
+          Recent{recent.length > 0 ? ` (${recent.length})` : ""}
+        </button>
+        <button
+          type="button"
+          className="nav-link"
+          aria-haspopup="dialog"
+          aria-expanded={bookmarksDialogOpen}
+          onClick={() => setBookmarksDialogOpen(true)}
+        >
+          Bookmarks{bookmarks.items.length > 0 ? ` (${bookmarks.items.length})` : ""}
+        </button>
         <Link className="nav-link" to="/templates">
           Template gallery
         </Link>
@@ -231,6 +194,22 @@ export function Sidebar({
         onFolderDrop={onFolderDrop}
         cableCounts={cableCounts}
       />
+
+      {recentDialogOpen && (
+        <RecentDialog
+          recent={recent}
+          onClear={onClearRecent}
+          onClose={() => setRecentDialogOpen(false)}
+        />
+      )}
+      {bookmarksDialogOpen && (
+        <BookmarksDialog
+          bookmarks={bookmarks}
+          knownPaths={knownPaths}
+          onChange={onBookmarks}
+          onClose={() => setBookmarksDialogOpen(false)}
+        />
+      )}
 
     </aside>
   );

@@ -84,10 +84,17 @@ describe("sidebar syntax reference", () => {
     expect(document.querySelector("#workspace-heading")?.classList.contains("sidebar-section-title")).toBe(true);
     expect(document.querySelector("#tools-heading")?.classList.contains("sidebar-section-title")).toBe(true);
     expect(document.querySelector("#workspace-heading")?.textContent).toBe("Workspace");
-    const recent = [...document.querySelectorAll(".sidebar-block-title")].find((item) => item.textContent === "Recent");
-    const bookmarks = [...document.querySelectorAll(".sidebar-block-title")].find((item) => item.textContent === "Bookmarks");
-    expect(recent?.classList.contains("sidebar-section-title")).toBe(false);
-    expect(bookmarks?.classList.contains("sidebar-section-title")).toBe(false);
+    const recent = [...document.querySelectorAll("button.nav-link")].find((item) => item.textContent === "Recent");
+    const bookmarks = [...document.querySelectorAll("button.nav-link")].find((item) => item.textContent === "Bookmarks");
+    expect(recent).toBeTruthy();
+    expect(bookmarks).toBeTruthy();
+    expect(recent?.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(bookmarks?.getAttribute("aria-haspopup")).toBe("dialog");
+    // Recent and Bookmarks are compact dialog entries now, not section titles.
+    expect([...document.querySelectorAll(".sidebar-block-title")].map((item) => item.textContent)).toEqual([
+      "Workspace",
+      "Tools",
+    ]);
     const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
     const folders = /\.folders-word\s*\{([^}]+)\}/.exec(css)?.[1] ?? "";
     const section = /\.sidebar-section-title\s*\{([^}]+)\}/.exec(css)?.[1] ?? "";
