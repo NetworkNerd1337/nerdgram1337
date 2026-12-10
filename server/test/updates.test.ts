@@ -535,7 +535,7 @@ describe("update check API", () => {
 
   it("refuses a dirty tree, the wrong remote, and a non-fast-forward, and fast-forwards when clean", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.13", NOTES)));
+    mockFetch(() => jsonResponse(200, releaseBody("v2.7.14", NOTES)));
     await manualCheck();
 
     const dirty = scripted((call) => happy(call, { status: " M README.md" }));
@@ -568,8 +568,8 @@ describe("update check API", () => {
     expect(job.result?.previousCommit).toBe("a".repeat(40));
     const rendered = calls.map((call) => `${call.command} ${call.args.join(" ")}`);
     expect(rendered[0]).toBe("git remote get-url origin");
-    expect(rendered).toContain("git fetch origin refs/tags/v2.7.13:refs/tags/v2.7.13");
-    expect(rendered).toContain("git merge --ff-only v2.7.13");
+    expect(rendered).toContain("git fetch origin refs/tags/v2.7.14:refs/tags/v2.7.14");
+    expect(rendered).toContain("git merge --ff-only v2.7.14");
     expect(rendered).toContain("npm ci");
     expect(rendered).toContain("npm ci --prefix client");
     expect(rendered).toContain("npm ci --prefix server");
@@ -580,7 +580,7 @@ describe("update check API", () => {
 
   it("rolls back with reset --keep when the build fails", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.13")));
+    mockFetch(() => jsonResponse(200, releaseBody("v2.7.14")));
     await manualCheck();
     const calls = scripted((call) => happy(call, { failNpm: "run build" }));
     await request(app()).post("/api/updates/apply").set("Host", HOST).set("Content-Type", "application/json").send({});
@@ -591,13 +591,13 @@ describe("update check API", () => {
   });
 
   it("never runs git for a docker or zip install", async () => {
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.13", NOTES)));
+    mockFetch(() => jsonResponse(200, releaseBody("v2.7.14", NOTES)));
     useEnv("NERDGRAM_INSTALL", "docker");
     const dockerCalls = scripted((call) => happy(call));
     const status = await manualCheck();
     expect(status.installKind).toBe("docker");
     expect(status.canApply).toBe(false);
-    expect(status.docker?.steps[0]?.command).toContain("ghcr.io/networknerd1337/nerdgram1337:v2.7.13");
+    expect(status.docker?.steps[0]?.command).toContain("ghcr.io/networknerd1337/nerdgram1337:v2.7.14");
     expect(JSON.stringify(status.docker)).not.toContain("NOTES_PWN_");
     expect(status.matchesLatest).toBe(false);
     await request(app()).post("/api/updates/apply").set("Host", HOST).set("Content-Type", "application/json").send({});
@@ -661,7 +661,7 @@ describe("update check API", () => {
 
   it("serializes apply", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.13")));
+    mockFetch(() => jsonResponse(200, releaseBody("v2.7.14")));
     await manualCheck();
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -886,7 +886,7 @@ describe("update check API", () => {
     const checked = await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     expect(checked.phase).toBe("current");
-    expect(checked.latest?.tag).toBe("v2.7.12");
+    expect(checked.latest?.tag).toBe("v2.7.13");
   });
 });
 
