@@ -111,6 +111,7 @@ export function CableEditor({
     return typeof state?.savedNotice === "string" ? state.savedNotice : "";
   })();
   const [notice, setNotice] = useState(savedFromNav);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [bookmarkLive, setBookmarkLive] = useState<{ path: string; on: boolean } | null>(null);
   const bookmarkOn = bookmarkLive?.path === path ? bookmarkLive.on : bookmarked;
   const bookmarkTicket = useRef(0);
@@ -806,7 +807,7 @@ export function CableEditor({
         replace,
       });
       setTemplateDialog(false);
-      setNotice("Saved as a cable map template.");
+      setTemplateNotice("Saved as a cable map template.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setTemplateClash(err.message);
@@ -985,6 +986,19 @@ export function CableEditor({
       ) : null}
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <p className="status-banner" role="status">{notice}</p> : null}
+      {templateNotice ? (
+        <div className="editor-banner" role="status">
+          <div>{templateNotice}</div>
+          <div className="editor-banner-actions">
+            <Link className="btn btn-primary" to="/templates">
+              Open gallery
+            </Link>
+            <button type="button" className="btn btn-ghost" onClick={() => setTemplateNotice(null)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
       {doc ? (
       <div className="cable-views">
         <div role="tablist" aria-label="Cable map views">
