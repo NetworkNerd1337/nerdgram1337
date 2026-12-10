@@ -5,7 +5,7 @@ export const DASHBOARD_FOLDERS_OPEN_KEY = "nerdgram.dashboard.foldersOpen";
 export const DASHBOARD_DIAGRAMS_OPEN_KEY = "nerdgram.dashboard.diagramsOpen";
 export const DASHBOARD_CABLES_OPEN_KEY = "nerdgram.dashboard.cablesOpen";
 
-function browserStorage(): Storage | null {
+export function browserStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
@@ -20,32 +20,38 @@ export function DashboardSection({
   count,
   storageKey,
   children,
+  open: openProp,
+  onToggle,
 }: {
   id: string;
   title: string;
   count: number;
   storageKey: string;
   children: ReactNode;
+  /** When provided, the section is controlled by this value. */
+  open?: boolean;
+  /** Fired when the section toggle is clicked. */
+  onToggle?: (next: boolean) => void;
 }) {
   const [open, setOpen] = useState(() => readFlag(browserStorage(), storageKey, true));
+  const isOpen = openProp ?? open;
   const toggle = () => {
-    setOpen((current) => {
-      const next = !current;
-      writeFlag(browserStorage(), storageKey, next);
-      return next;
-    });
+    const next = !isOpen;
+    setOpen(next);
+    writeFlag(browserStorage(), storageKey, next);
+    onToggle?.(next);
   };
   return (
     <section className="dashboard-section">
       <h2 className="section-title">
-        <button type="button" className="section-toggle" aria-expanded={open} aria-controls={id} onClick={toggle}>
+        <button type="button" className="section-toggle" aria-expanded={isOpen} aria-controls={id} onClick={toggle}>
           <span className="tree-chevron" aria-hidden="true" />
           <span>
             {title} ({count})
           </span>
         </button>
       </h2>
-      {open ? <div id={id}>{children}</div> : null}
+      {isOpen ? <div id={id}>{children}</div> : null}
     </section>
   );
 }

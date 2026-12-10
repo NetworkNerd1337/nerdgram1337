@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../src/components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection } from "../src/components/DashboardSection";
 import { ImportButton } from "../src/components/ImportButton";
 import { SUPPORTED_IMPORT_LINE } from "../src/lib/importRecognize";
 
@@ -56,6 +56,88 @@ describe("dashboard sections", () => {
     render(1);
     expect(document.querySelector("button.section-toggle")?.getAttribute("aria-expanded")).toBe("false");
     expect(document.querySelector("button.section-toggle")?.textContent).toContain("Folders (1)");
+  });
+
+  it("is controlled by the open prop: open true shows children", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <DashboardSection id="dashboard-diagrams" title="Diagrams" count={2} storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY} open={true}>
+          <p>Diagram</p>
+        </DashboardSection>,
+      );
+    });
+    expect(document.getElementById("dashboard-diagrams")?.textContent).toContain("Diagram");
+    expect(document.querySelector("button.section-toggle")?.getAttribute("aria-expanded")).toBe("true");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("is controlled by the open prop: open false hides children", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <DashboardSection id="dashboard-cables" title="Cable maps" count={1} storageKey={DASHBOARD_CABLES_OPEN_KEY} open={false}>
+          <p>Cable</p>
+        </DashboardSection>,
+      );
+    });
+    expect(document.getElementById("dashboard-cables")).toBeNull();
+    expect(document.querySelector("button.section-toggle")?.getAttribute("aria-expanded")).toBe("false");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("toggling a controlled section calls onToggle with the next value", () => {
+    const onToggle = vi.fn();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <DashboardSection id="dashboard-folders" title="Folders" count={3} storageKey={DASHBOARD_FOLDERS_OPEN_KEY} open={true} onToggle={onToggle}>
+          <p>Lab</p>
+        </DashboardSection>,
+      );
+    });
+    expect(onToggle).not.toHaveBeenCalled();
+    const button = document.querySelector("button.section-toggle");
+    act(() => {
+      button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onToggle).toHaveBeenCalledWith(false);
+    // Controlled: the parent must update openProp for the DOM to change.
+    expect(document.getElementById("dashboard-folders")?.textContent).toContain("Lab");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("open prop drives visibility: false hides, true shows", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <DashboardSection id="dashboard-diagrams" title="Diagrams" count={2} storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY} open={false}>
+          <p>Diagram</p>
+        </DashboardSection>,
+      );
+    });
+    expect(document.getElementById("dashboard-diagrams")).toBeNull();
+    act(() => {
+      root?.render(
+        <DashboardSection id="dashboard-diagrams" title="Diagrams" count={2} storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY} open={true}>
+          <p>Diagram</p>
+        </DashboardSection>,
+      );
+    });
+    expect(document.getElementById("dashboard-diagrams")?.textContent).toContain("Diagram");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
   });
 });
 
