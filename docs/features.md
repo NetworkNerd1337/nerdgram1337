@@ -392,6 +392,8 @@ In the sidebar, Recent is a compact row showing how many items are in the list. 
 - A deleted or trashed diagram drops off.
 - **Clear all** in the dialog empties the list.
 
+The dialog shows entries in a responsive grid — two or more columns on wide windows, a single column on narrow ones. Each item shows a real preview thumbnail (Mermaid render for diagrams, cable map preview for `.cablemap.json` items) with pending, empty, and failed states plus retry, matching the dashboard card, alongside the name, path, open time, and a type badge.
+
 ### Bookmarks
 
 Bookmarks are the old favorites, with folders that can sit inside other folders. In the sidebar, Bookmarks is a compact row showing how many items are bookmarked. Clicking it opens a roomy dialog showing the same bookmark list as **Settings → Bookmarks**, with folders, one-line rows, tooltips, and drag-and-drop reordering. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).

@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** **Recent** dialog now shows entries in a responsive grid with real thumbnails — Mermaid render for diagrams and cable map preview for `.cablemap.json` items — with pending/empty/failed states and retry, plus per-item type badges (#574).
 
 ## 2.7.13 "Chronometer" - 2026-12-10
 
