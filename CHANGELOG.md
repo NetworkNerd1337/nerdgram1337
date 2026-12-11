@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-- **Changed:** The server now runs Express 5.3. The client page fallback uses the Express 5 catch-all route. API routes and static files are unchanged.
+- **Changed:** The server now runs Express 5.3. The client page fallback uses the Express 5 catch-all route and is limited to 600 requests a minute per address. API routes and static files are unchanged.
 - **Fixed:** Recent dialog thumbnails match the dashboard cards, including each cable map's own preview. Each recent item can be removed on its own. Clear all, or removing the last item, closes the dialog (#584, #585, #586).
 - **Fixed:** Creating or renaming a bookmark folder in the Bookmarks dialog no longer reloads the page. Bookmark commands are themed buttons, and the dialog stays above the dashboard (#587).
 

@@ -48,4 +48,24 @@ describe("SPA fallback", () => {
     expect(deep.status).toBe(200);
     expect(deep.text).toBe(page);
   });
+
+  it("rate-limits the page fallback without changing the first responses", async () => {
+    expect(fs.existsSync(indexFile)).toBe(true);
+    const page = fs.readFileSync(indexFile, "utf8");
+    const limited = createApp({
+      mode: "production",
+      port: 8787,
+      bindHosts: ["127.0.0.1", "::1"],
+      allowedHosts: [],
+      pageRate: { limit: 2, windowMs: 60_000 },
+    });
+    const first = await request(limited).get("/health").set("Host", HOST);
+    const second = await request(limited).get("/edit/Sites/Lab.mmd").set("Host", HOST);
+    const third = await request(limited).get("/health").set("Host", HOST);
+    expect(first.status).toBe(200);
+    expect(first.text).toBe(page);
+    expect(second.status).toBe(200);
+    expect(second.text).toBe(page);
+    expect(third.status).toBe(429);
+  });
 });
