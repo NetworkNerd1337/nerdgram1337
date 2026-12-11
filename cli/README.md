@@ -6,7 +6,7 @@ List, search, and edit diagrams on a NerdGram server that is already running. `l
 
 ## Install
 
-Node.js 20 or newer, and npm 10 or newer.
+Node.js 22 or newer, and npm 10 or newer.
 
 ```bash
 npm install -g nerdgram1337

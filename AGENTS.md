@@ -25,7 +25,7 @@ Folders, scripts, CI, and the approved stack are in [docs/developing.md](docs/de
 ```
 package.json            root scripts: dev, build, start, lint, test, version:check, version:sync
 CHANGELOG.md            release notes. Pending work goes under ## Unreleased
-Dockerfile              multi-stage image, pinned node:22 bookworm-slim, user nerdgram (uid 1001)
+Dockerfile              multi-stage image, pinned node:24 bookworm-slim, user nerdgram (uid 1001)
 compose.yaml            published image at :latest. Do not pin this line
 compose.build.yaml      local build, image nerdgram1337:local
 client/src/pages/       routes, including EditorPage, DashboardPage, ConfigExplorerPage
@@ -55,7 +55,7 @@ scripts/                version check, supply chain, changelog notes, smoke scri
 
 ## Setup and checks
 
-Use Node 20 or later and npm 10 or later. Run commands from the repo root unless a line says otherwise.
+Use Node 22 or later and npm 10 or later. Run commands from the repo root unless a line says otherwise.
 
 Install with `npm ci`, not `npm run install:all`. `install:all` runs `npm install`, and a newer npm can rewrite `server/package-lock.json`.
 

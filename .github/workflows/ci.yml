@@ -9,8 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  verify-node:
+    name: verify (node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -18,7 +22,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -62,6 +66,20 @@ jobs:
       - name: Pack the CLI and smoke-test --help
         run: bash scripts/pack-cli-smoke.sh
 
+  # The ruleset requires a check named exactly verify. The matrix legs are
+  # verify (node 22) and verify (node 24), so this job is that name.
+  verify:
+    name: verify
+    needs: verify-node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every Node version
+        run: |
+          result="${{ needs.verify-node.result }}"
+          echo "verify-node result: $result"
+          test "$result" = "success"
+
   docker:
     runs-on: ubuntu-latest
     # amd64 build and smoke, plus an arm64 buildx image and a render inside
@@ -74,7 +92,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Check version
         id: ver

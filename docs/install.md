@@ -16,7 +16,7 @@ It does not require a doc image pin to match `package.json`. The names of planne
 
 ### Docker
 
-You do not need Node.js, and you do not need to clone this repository, to run the published image. The image is Node.js 22 on Debian bookworm-slim (`node:22.23.5-bookworm-slim`), pinned by digest in the `NODE_IMAGE` argument of the [Dockerfile](../Dockerfile).
+You do not need Node.js, and you do not need to clone this repository, to run the published image. The image is Node.js 24 on Debian bookworm-slim (`node:24.24.0-bookworm-slim`), pinned by digest in the `NODE_IMAGE` argument of the [Dockerfile](../Dockerfile).
 
 #### Headless browser on arm64
 
@@ -225,14 +225,14 @@ Optional variables go on `docker run -e`, or in a `.env` file next to `compose.y
 
 ### Node.js
 
-**1. Check Node.js, npm, and Git.** On the host, use **Node.js 20 or newer** and **npm 10 or newer**. The CI verify job installs Node 20. The image and the Docker CI job use Node 22. The root `package.json` has no `engines` field, so npm will not refuse an older Node for you. Check:
+**1. Check Node.js, npm, and Git.** On the host, use **Node.js 22 or newer** and **npm 10 or newer**. The CI verify job installs Node 22 and Node 24. The image and the Docker CI job use Node 24. The CLI package requires Node 22 (`engines` in `cli/package.json`). The root `package.json` has no `engines` field, so npm will not refuse an older Node for the app itself. Check:
 
 ```bash
 node -v
 npm -v
 ```
 
-A usable result looks like `v20.x.x` or `v22.x.x`, and npm `10.x.x` or newer. `v18` and anything below 20 is too old. npm 9 and below is too old. Install Node.js 20 or newer from [https://nodejs.org/](https://nodejs.org/). The Windows and macOS installers include npm. On Linux, a distribution package can be an older Node, so check `node -v` after installing. Close the terminal and open a new one so the new install is on your `PATH`.
+A usable result looks like `v22.x.x` or `v24.x.x`, and npm `10.x.x` or newer. `v20` and anything below 22 is too old. npm 9 and below is too old. Install Node.js 22 or newer from [https://nodejs.org/](https://nodejs.org/). The Windows and macOS installers include npm. On Linux, a distribution package can be an older Node, so check `node -v` after installing. Close the terminal and open a new one so the new install is on your `PATH`.
 
 **Git** is required for `git clone` and for **Update now** on a git install. It is not required for the ZIP or for Docker. Check with `git --version`. Install it from [https://git-scm.com/downloads](https://git-scm.com/downloads) if you want to clone.
 

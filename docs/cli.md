@@ -17,7 +17,7 @@
 
 ## Install
 
-Node.js 20 or newer, and npm 10 or newer.
+Node.js 22 or newer, and npm 10 or newer.
 
 ```bash
 npm install -g nerdgram1337
@@ -27,7 +27,7 @@ npm install -g nerdgram1337
 npx nerdgram1337 --help
 ```
 
-`npm install -g` puts `nerdgram` on your `PATH`. `npx` runs the command without a global install. The package is public. If the shell cannot find it, open a new terminal. npm warns when its global bin directory is not on `PATH`. `npx` downloads the package and runs the command without a global install. Point `NERDGRAM_URL` at the running app. The default is `http://127.0.0.1:8787`, which is right when the app is on the same computer. Node.js 20 or newer and npm 10 or newer are the same versions [the app uses](install.md#nodejs).
+`npm install -g` puts `nerdgram` on your `PATH`. `npx` runs the command without a global install. The package is public. If the shell cannot find it, open a new terminal. npm warns when its global bin directory is not on `PATH`. `npx` downloads the package and runs the command without a global install. Point `NERDGRAM_URL` at the running app. The default is `http://127.0.0.1:8787`, which is right when the app is on the same computer. Node.js 22 or newer and npm 10 or newer are the same versions [the app uses](install.md#nodejs).
 
 **Do not run `npx nerdgram1337` inside a checkout of this repository.** The root `package.json` is also named `nerdgram1337` and has no `bin`. From that directory, npm stops with `could not determine executable to run`. Use `npm install -g` or `npx` from any other directory.
 
