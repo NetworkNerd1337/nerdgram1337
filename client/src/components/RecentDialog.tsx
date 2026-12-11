@@ -1,10 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
 import { displayName } from "../lib/paths";
 import { formatDateTime } from "../lib/formatTime";
 import type { RecentEntry } from "../lib/recent";
+import { MermaidThumbnail } from "./MermaidThumbnail";
 import { Modal } from "./Modal";
+import { sanitizeSvg } from "../cable/sanitizeSvg";
 
 type RecentDialogProps = {
   recent: RecentEntry[];
@@ -36,6 +39,12 @@ function typeIcon(isCableMap: boolean) {
   );
 }
 
+/** Cable-map picture for an entry whose preview is not stored with the list. */
+const CABLE_MAP_PREVIEW =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>';
+
+type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
+
 /** Room dialog for the Recent workspace entry. Replaces the collapsed inline list. */
 export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
   const navigate = useNavigate();
@@ -49,6 +58,33 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
         item.path.toLowerCase().includes(term) || displayName(item.path).toLowerCase().includes(term),
     );
   }, [recent, filter]);
+
+  /**
+   * Probe each entry once for its real modified time so thumbnails key the
+   * cache the same way dashboard cards do. A miss still returns mtimeMs.
+   */
+  const [thumbs, setThumbs] = useState<Map<string, ThumbMeta>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    const next = new Map(thumbs);
+    void Promise.all(
+      filtered.map((item) =>
+        api
+          .thumbnail(item.path)
+          .then((hit) => {
+            if (!cancelled) next.set(item.path, { mtimeMs: hit.mtimeMs, cacheKey: hit.cacheKey ?? null });
+          })
+          .catch(() => {
+            if (!cancelled) next.set(item.path, { mtimeMs: 0, cacheKey: null });
+          }),
+      ),
+    ).then(() => {
+      if (!cancelled) setThumbs(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [filtered]);
 
   const openItem = useCallback(
     (item: RecentEntry) => {
@@ -84,13 +120,14 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
         {filtered.length === 0 ? (
           <p className="sidebar-hint">No recent items match.</p>
         ) : (
-          <ul className="sidebar-rows">
+          <ul className="recent-grid" role="grid" aria-label="Recent items">
             {filtered.map((item) => {
               const name = displayName(item.path);
               const tip = name === item.path ? item.path : `${name} (${item.path})`;
               const isCable = isCableMapPath(item.path);
+              const meta = thumbs.get(item.path);
               return (
-                <li key={item.path} className="recent-row">
+                <li key={item.path} className="recent-row" role="gridcell">
                   <button
                     type="button"
                     className="recent-row-button"
@@ -98,12 +135,32 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
                     title={tip}
                     onClick={() => openItem(item)}
                   >
-                    <span className="recent-type">{typeIcon(isCable)}</span>
-                    <div className="recent-text">
-                      <div className="recent-name">{name}</div>
-                      <div className="recent-path">{item.path}</div>
+                    <div className="recent-thumb">
+                      {isCable ? (
+                        <div
+                          className="card-thumb cable-card-preview"
+                          dangerouslySetInnerHTML={{ __html: sanitizeSvg(CABLE_MAP_PREVIEW) }}
+                        />
+                      ) : (
+                        <MermaidThumbnail
+                          path={item.path}
+                          mtimeMs={meta?.mtimeMs ?? 0}
+                          cacheKey={meta?.cacheKey ?? undefined}
+                        />
+                      )}
+                      <span className="recent-type-badge" aria-hidden="true">
+                        {typeIcon(isCable)}
+                      </span>
                     </div>
-                    <div className="recent-time">{formatDateTime(item.at)}</div>
+                    <div className="recent-body">
+                      <div className="recent-name" title={name}>
+                        {name}
+                      </div>
+                      <div className="recent-path" title={item.path}>
+                        {item.path}
+                      </div>
+                      <div className="recent-time">{formatDateTime(item.at)}</div>
+                    </div>
                   </button>
                 </li>
               );
