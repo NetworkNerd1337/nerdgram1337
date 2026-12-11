@@ -262,6 +262,7 @@ describe("cable templates in the gallery", () => {
     expect(document.body.textContent).toContain("Use Single IDF");
     expect(document.body.textContent).toContain("Create Cable Map");
     expect(document.body.textContent).not.toContain("Create diagram");
+    expect(document.querySelector('[aria-label="Style preset"]')).toBeNull();
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
 
     // Cancel closes the dialog and stays in the gallery.
@@ -308,7 +309,47 @@ describe("cable templates in the gallery", () => {
     });
     expect(document.getElementById("template-name")).not.toBeNull();
     expect(document.body.textContent).toContain("Create diagram");
+    expect(document.querySelector('[aria-label="Style preset"]')).not.toBeNull();
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
+  });
+
+  it("jumps to a collapsed category without changing the others", async () => {
+    localStorage.setItem("nerdgram.templateSection.Network", "0");
+    localStorage.setItem("nerdgram.templateSection.Security", "0");
+    const scrolls: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll() {
+      scrolls.push(this.id);
+    };
+    try {
+      await render();
+      const links = [...document.querySelectorAll<HTMLAnchorElement>(".template-category-links a")];
+      const network = links.find((link) => link.textContent === "Network");
+      expect(network).toBeTruthy();
+      expect(document.querySelector("#template-network button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
+      expect(document.querySelector("#template-security button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
+      await act(async () => {
+        network?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      });
+      expect(document.querySelector("#template-network")?.classList.contains("is-active")).toBe(true);
+      expect(network?.getAttribute("aria-current")).toBe("true");
+      expect(document.querySelector("#template-network button.tree-chevron")?.getAttribute("aria-expanded")).toBe("true");
+      expect(document.querySelector("#template-security button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
+      expect(localStorage.getItem("nerdgram.templateSection.Network")).toBe("1");
+      expect(localStorage.getItem("nerdgram.templateSection.Security")).toBe("0");
+      const before = scrolls.filter((id) => id === "template-network").length;
+      await act(async () => {
+        network?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      });
+      expect(scrolls.filter((id) => id === "template-network").length).toBeGreaterThan(before);
+      expect(network?.getAttribute("aria-current")).toBe("true");
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      localStorage.removeItem("nerdgram.templateSection.Network");
+      localStorage.removeItem("nerdgram.templateSection.Security");
+    }
   });
 
   it("exports every cable template as SVG, PDF, and labels", async () => {

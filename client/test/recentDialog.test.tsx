@@ -116,20 +116,30 @@ describe("RecentDialog", () => {
     expect(document.body.textContent).toContain("WAN");
   });
 
-  it("clears all entries via the clear button", () => {
+  it("puts Clear all then Close, and Enter in the filter does not clear history", () => {
     const entries: RecentEntry[] = [{ path: "diagram1.mmd", at: Date.now() }];
+    const onClose = vi.fn();
     const onClear = vi.fn();
-    ({ root } = renderRecentDialog(entries, vi.fn(), onClear));
-    const clearButton = [...document.querySelectorAll("button")].find((item) => item.textContent === "Clear all");
-    expect(clearButton).toBeTruthy();
-    act(() => clearButton?.click());
+    ({ root } = renderRecentDialog(entries, onClose, onClear));
+    const actions = [...document.querySelectorAll(".modal-actions button")];
+    expect(actions.map((button) => button.textContent)).toEqual(["Clear all", "Close"]);
+    expect(actions[0]?.getAttribute("type")).toBe("button");
+    expect(actions[1]?.getAttribute("type")).toBe("submit");
+    expect(document.body.textContent).not.toContain("Cancel");
+    const form = document.querySelector("form.modal");
+    act(() => {
+      if (form instanceof HTMLFormElement) form.requestSubmit();
+    });
+    expect(onClear).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    act(() => actions[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it("closes via the Cancel button", () => {
+  it("closes via the Close button", () => {
     const onClose = vi.fn();
     ({ root } = renderRecentDialog([], onClose, vi.fn()));
-    const closeButton = [...document.querySelectorAll("button")].find((item) => item.textContent === "Cancel");
+    const closeButton = [...document.querySelectorAll(".modal-actions button")].find((item) => item.textContent === "Close");
     expect(closeButton).toBeTruthy();
     act(() => closeButton?.click());
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -173,16 +173,7 @@ export function ReferencePage() {
           <Link to="/">
             <Brand compact />
           </Link>
-          <div>
-            <h1>Syntax Reference Library</h1>
-            <p className="reference-meta">
-              Last synced: {formatSyncedAt(lastSyncedAt)}
-            </p>
-            <p className="reference-meta">
-              Cable maps are a separate tool. Their help is on the{" "}
-              <DocsLink href="/docs/docs/features.md#cable-maps">Cable map docs</DocsLink>.
-            </p>
-          </div>
+          <h1>Syntax Reference Library</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="reference">
           <button
@@ -195,6 +186,11 @@ export function ReferencePage() {
           </button>
         </HeaderActions>
       </header>
+      <p className="page-intro">Last synced: {formatSyncedAt(lastSyncedAt)}</p>
+      <p className="page-intro">
+        Cable maps are a separate tool. Their help is on the{" "}
+        <DocsLink href="/docs/docs/features.md#cable-maps">Cable map docs</DocsLink>.
+      </p>
 
       {(error || status) && (
         <div

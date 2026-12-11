@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldSections, sectionIsOpen } from "../src/lib/templateSections";
+import { foldSections, sectionForJump, sectionIsOpen } from "../src/lib/templateSections";
 
 describe("template gallery sections", () => {
   it("expands and collapses only the sections that are showing", () => {
@@ -7,6 +7,14 @@ describe("template gallery sections", () => {
     const shown = ["Network", "Software"];
     expect(foldSections(shown, true, current)).toEqual({ Network: true, Software: true, Security: true });
     expect(foldSections(shown, false, current)).toEqual({ Network: false, Software: false, Security: true });
+  });
+
+  it("opens only the jumped section when it is collapsed", () => {
+    const current = { Network: false, Security: false };
+    expect(sectionForJump("Network", false, current, false)).toEqual({ Network: true, Security: false });
+    const open = { Network: true, Security: false };
+    expect(sectionForJump("Network", false, open, false)).toBe(open);
+    expect(current).toEqual({ Network: false, Security: false });
   });
 
   it("keeps a filter's sections open until Expand all or Collapse all sets them", () => {

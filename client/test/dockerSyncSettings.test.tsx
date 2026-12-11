@@ -239,6 +239,23 @@ describe("Docker GitHub sync settings", () => {
     expect(buttons()).not.toContain("Connect to GitHub");
   });
 
+  it("uses worded fold buttons and keeps the description under the header", async () => {
+    await render(<SettingsPage />);
+    const header = document.querySelector(".reference-top-left");
+    expect(header?.querySelector("h1")?.textContent).toBe("Settings");
+    expect(header?.textContent).toContain("NerdGram1337");
+    expect(header?.textContent).not.toContain("Appearance, date and time");
+    expect(document.querySelector(".page-intro")?.textContent).toContain("Appearance, date and time format");
+    const fold = [...document.querySelectorAll(".settings-nav .tree-fold-button")].map((button) => button.textContent);
+    expect(fold).toEqual(["Expand all", "Collapse all"]);
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>(".settings-nav .tree-fold-button")?.click();
+    });
+    const cards = [...document.querySelectorAll(".settings-card")];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((card) => !card.classList.contains("is-collapsed"))).toBe(true);
+  });
+
   it("uses short jump labels with the full card title as the accessible name", async () => {
     await render(<SettingsPage />);
     const links = [...document.querySelectorAll<HTMLAnchorElement>(".settings-nav-links a")];
@@ -259,8 +276,8 @@ describe("Docker GitHub sync settings", () => {
     expect(links[0]?.getAttribute("aria-label")).toBe("Data folder");
     expect(links[0]?.getAttribute("title")).toBe("Data folder");
     expect(links.at(-1)?.getAttribute("aria-label")).toBe("GitHub sync");
-    expect(document.querySelector("button[aria-label='Expand all']")).not.toBeNull();
-    expect(document.querySelector("button[aria-label='Collapse all']")).not.toBeNull();
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Expand all")).toBe(true);
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Collapse all")).toBe(true);
     const css = readFileSync(resolve("src/index.css"), "utf8");
     expect(css).toMatch(/\.settings-nav \{[^}]*flex-wrap:\s*nowrap/);
     expect(css).toMatch(/\.settings-nav-links \{[^}]*flex-wrap:\s*nowrap/);
