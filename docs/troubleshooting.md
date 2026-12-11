@@ -43,7 +43,7 @@ Open the URL in that line. The API still has to be on port 8787, because the dev
 
 ## Wrong Node.js version
 
-Run `node -v` in the same terminal you use for `npm run dev`. It needs to be 20 or newer, and `npm -v` needs to be 10 or newer. If the commands are not found, or the numbers are too low, install Node.js 20+ from [https://nodejs.org/](https://nodejs.org/), then open a **new** terminal and check again. An old terminal can keep using the previous install. Docker uses the Node 22 image and does not use the host Node, except for the optional `node -p` in the build argument.
+Run `node -v` in the same terminal you use for `npm run dev`. It needs to be 22 or newer, and `npm -v` needs to be 10 or newer. If the commands are not found, or the numbers are too low, install Node.js 22 or newer from [https://nodejs.org/](https://nodejs.org/), then open a **new** terminal and check again. An old terminal can keep using the previous install. Docker uses the Node 24 image and does not use the host Node, except for the optional `node -p` in the build argument.
 
 ## `npm` cannot find `package.json`
 

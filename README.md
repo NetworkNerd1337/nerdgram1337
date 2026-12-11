@@ -63,7 +63,7 @@ Compose, a local image build, and the rest of the Docker install are in [Install
 
 ### Install the CLI from npm
 
-The package name on npm is `nerdgram1337`. The command it installs is `nerdgram`. Node.js 20 or newer and npm 10 or newer are the same versions [the app uses](docs/install.md#nodejs).
+The package name on npm is `nerdgram1337`. The command it installs is `nerdgram`. Node.js 22 or newer and npm 10 or newer are the same versions [the app uses](docs/install.md#nodejs).
 
 ```bash
 npm install -g nerdgram1337

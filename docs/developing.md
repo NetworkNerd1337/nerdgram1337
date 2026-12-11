@@ -9,7 +9,7 @@ NerdGram1337/                  (or NerdGram1337-main/ from the ZIP)
 ├── package.json               install:all, dev, build, start, lint, test, version:check, version:sync
 ├── compose.yaml               published image, loopback publish, read-only root, nerdgram-data
 ├── compose.build.yaml         local build, tagged nerdgram1337:local
-├── Dockerfile                 Node 22 bookworm-slim image, uid 1001, HOST=0.0.0.0 inside
+├── Dockerfile                 Node 24 bookworm-slim image, uid 1001, HOST=0.0.0.0 inside
 ├── client/                    React + Vite UI
 ├── server/                    Express API
 ├── cli/                       npm package nerdgram1337, command name nerdgram
@@ -51,7 +51,7 @@ The current tree also reports known warnings: `react(set-state-in-effect)` in th
 
 CI (`.github/workflows/ci.yml`) has two jobs.
 
-**verify** checks out the repo without keeping git credentials and uses Node 20. It runs:
+**verify** checks out the repo without keeping git credentials and uses Node 22 and Node 24. It runs:
 
 - `node scripts/check-version.mjs`, which checks versions and Markdown links
 - `node scripts/check-supply-chain.mjs`, which requires every Action to be pinned to a 40-character SHA, rejects a `preinstall`, `install`, or `postinstall` script, and requires every direct dependency to be on `scripts/allowed-dependencies.json`
@@ -60,7 +60,7 @@ CI (`.github/workflows/ci.yml`) has two jobs.
 - lint, build, and test
 - `bash scripts/pack-cli-smoke.sh`, which dry-runs `npm pack` in `cli/` to validate the file list, then packs for real, installs that tarball in a clean directory, and runs `nerdgram --help`, a local `lint`, and `npx` from the tarball
 
-**docker** uses Node 22, runs the version check, builds the image with `push` left false, and runs `bash scripts/docker-smoke.sh`.
+**docker** uses Node 24, runs the version check, builds the image with `push` left false, and runs `bash scripts/docker-smoke.sh`.
 
 That script starts the image on `127.0.0.1:8787` with a read-only root and `tmpfs` on `/tmp`, checks health, templates, the syntax reference, a JSON write, uid 1001, mode `0600` on a token file, the absence of a git binary, and that a diagram is still there after `docker stop` and `docker start`. A root-owned bind mount stays up, reports a degraded data folder, refuses a save, and `nerdgram doctor` exits 2. A bind mount owned by `1001:1001` must accept a write. The script removes only the containers, volume, and temp directories it created.
 
@@ -72,7 +72,7 @@ NerdGram stays on the stack it already uses. Adding a language, a runtime, a fra
 
 **Languages.** TypeScript for the server, the client, and the tests. JavaScript modules (`.mjs`) for the CLI build and the repo scripts. HTML and plain CSS in the client, with no CSS framework. Bash for the smoke scripts. Python only in `scripts/make-social-preview.py`, which is maintainer tooling and is not shipped. Mermaid is the diagram language. JSON, YAML, and Markdown are for data, front matter, and docs.
 
-**Runtime and packaging.** Node.js 20 or later and npm 10 or later, the same range as the CLI `engines` field. CI uses Node 20 and Node 22. The root, client, and server each keep a `package-lock.json`. The Docker image is built on the pinned `node:22-bookworm-slim` digest and published to GHCR. The npm package `nerdgram1337` is published from CI with OIDC trusted publishing. GitHub Actions run CI and release, and every Action is pinned to a commit SHA.
+**Runtime and packaging.** Node.js 22 or later and npm 10 or later, the same range as the CLI `engines` field. CI tests Node 22 and Node 24. The root, client, and server each keep a `package-lock.json`. The Docker image is built on the pinned `node:24-bookworm-slim` digest and published to GHCR. The npm package `nerdgram1337` is published from CI with OIDC trusted publishing. GitHub Actions run CI and release, and every Action is pinned to a commit SHA.
 
 **Server.** `express` and `cors` for HTTP. `mermaid` for parsing and rendering. `puppeteer` for headless rendering and export. `isomorphic-git` for GitHub sync, with no git binary. `@modelcontextprotocol/sdk` for the MCP server. `zod` for validation. `yaml` for front matter. `cheerio` and `turndown` for the syntax reference sync.
 
