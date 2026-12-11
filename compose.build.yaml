@@ -14,6 +14,6 @@ services:
     build:
       context: .
       args:
-        NERDGRAM_VERSION: "2.7.14"
+        NERDGRAM_VERSION: "2.7.15"
         NERDGRAM_CODENAME: "Chronometer"
         NERDGRAM_COMMIT: ${NERDGRAM_COMMIT:-}
