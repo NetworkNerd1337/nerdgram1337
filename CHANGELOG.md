@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Changed:** Server dependencies were updated: Mermaid 12.4.1 to match the client, isomorphic-git, Redocly CLI, and vitest.
 - **Changed:** Node.js 22 or newer is now required. Node 20 is end of life. CI tests Node 22 and Node 24. The Docker image runs Node 24. GitHub Actions moved off the deprecated Node 20 runtime (#374, #578).
 - **Added:** **Recent** dialog now shows entries in a responsive grid with real thumbnails — Mermaid render for diagrams and cable map preview for `.cablemap.json` items — with pending/empty/failed states and retry, plus per-item type badges (#574).
 
