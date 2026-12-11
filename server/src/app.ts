@@ -1796,7 +1796,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const clientDist = path.join(REPO_ROOT, "client", "dist");
   if (fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
-    app.get("*", (req, res, next) => {
+    // `{*splat}` is the Express 5 form of the old bare `*`. It matches `/` and every deeper path.
+    app.get("/{*splat}", (req, res, next) => {
       if (req.path.startsWith("/api/")) {
         next();
         return;
