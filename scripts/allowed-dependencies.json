@@ -56,6 +56,7 @@
         "cheerio",
         "cors",
         "express",
+        "express-rate-limit",
         "isomorphic-git",
         "mermaid",
         "puppeteer",

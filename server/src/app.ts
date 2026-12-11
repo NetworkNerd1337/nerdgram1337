@@ -1,4 +1,5 @@
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import fs from "node:fs";
 import path from "node:path";
 import { apiErrorHandler, httpError, sendError } from "./httpError.js";
@@ -92,6 +93,8 @@ export type CreateAppOptions = {
   allowedOriginHosts?: readonly string[];
   /** Override the /api/v1 render limiter. Defaults to 30 requests a minute per token. */
   renderRate?: RateLimit;
+  /** Page fallback requests per address. Defaults to 600 a minute. */
+  pageRate?: RateLimit;
 };
 
 function jsonObject(req: express.Request, res: express.Response): boolean {
@@ -165,6 +168,19 @@ function walkDiagramFiles(nodes: DiagramFile[]): DiagramFile[] {
     else if (node.type === "file") files.push(node);
   }
   return files;
+}
+
+const DEFAULT_PAGE_RATE: RateLimit = { limit: 600, windowMs: 60_000 };
+
+/** Same limiter the MCP SDK uses. CodeQL only treats this middleware as rate limiting. */
+function pageFallbackLimit(rate: RateLimit) {
+  return rateLimit({
+    windowMs: rate.windowMs,
+    limit: rate.limit,
+    standardHeaders: false,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, forwardedHeader: false },
+  });
 }
 
 function hasOwn(value: unknown, key: string): boolean {
@@ -1796,7 +1812,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const clientDist = path.join(REPO_ROOT, "client", "dist");
   if (fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
-    app.get("*", (req, res, next) => {
+    // `{*splat}` is the Express 5 form of the old bare `*`. It matches `/` and every deeper path.
+    app.get("/{*splat}", pageFallbackLimit(options.pageRate ?? DEFAULT_PAGE_RATE), (req, res, next) => {
       if (req.path.startsWith("/api/")) {
         next();
         return;
