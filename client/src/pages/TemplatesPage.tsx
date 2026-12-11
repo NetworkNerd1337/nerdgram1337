@@ -13,6 +13,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
+import { cableRenameMessage, cableRenameTarget } from "../lib/cableLibrary";
+import { joinPath } from "../lib/paths";
 import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId, type GalleryTemplate } from "../lib/cableGallery";
 import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import {
@@ -221,15 +223,34 @@ export function TemplatesPage() {
     setDialogError(null);
     try {
       if (selected.kind === "cable") {
+        const nameIssue = cableRenameMessage(name);
+        if (nameIssue) {
+          setDialogError(nameIssue);
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
         let doc = cableTemplateById(selected.id);
         if (!doc) {
           const loaded = await api.readCableTemplate(selected.id);
           doc = normalizeDocument(loaded.document);
         }
-        if (doc) {
-          navigate("/tools/cables/new", { state: { cableMap: doc, cableTemplateId: selected.id } });
-        } else {
+        if (!doc) {
           setDialogError("Could not open that cable map.");
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        try {
+          const target = joinPath(folder, cableRenameTarget(name));
+          await api.writeCableMap(target, { ...doc, name });
+          navigate(`/tools/cables/edit/${target}`, { replace: true });
+        } catch (err) {
+          if (err instanceof Error && (err as { status?: number }).status === 409) {
+            setDialogError("A cable map with that name already exists in this folder. Choose another name.");
+          } else {
+            setDialogError(err instanceof Error ? err.message : "Could not save that cable map.");
+          }
           savingRef.current = false;
           setSaving(false);
         }
@@ -510,16 +531,29 @@ export function TemplatesPage() {
         <Modal
           className="modal-wide"
           title={`Use ${selected.title}`}
-          confirmLabel={saving ? "Creating…" : "Create diagram"}
+          confirmLabel={
+      saving
+        ? "Creating…"
+        : selected.kind === "cable"
+          ? "Create Cable Map"
+          : "Create diagram"
+    }
           onClose={closeDialog}
           onConfirm={() => void create()}
         >
           <p className="template-dialog-note">
-            If that name is already in the folder, a number is added and the existing diagram is
-            kept.
+            {selected.kind === "cable"
+              ? "If a cable map with that name already exists in the folder, choose another name."
+              : "If that name is already in the folder, a number is added and the existing diagram is kept."}
           </p>
           {dialogError ? <div className="error-banner">{dialogError}</div> : null}
-          <FileNameField id="template-name" value={name} autoFocus onChange={setName} />
+          <FileNameField
+            id="template-name"
+            value={name}
+            autoFocus
+            onChange={setName}
+            suffix={selected.kind === "cable" ? "" : ".mmd"}
+          />
           <div className="template-folder-label">Folder</div>
           <FolderPicker tree={tree} value={folder} onChange={setFolderChoice} />
           <StylePresetChoice mode="template" onChange={setPreset} />
