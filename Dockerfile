@@ -17,7 +17,7 @@ ARG TARGETARCH
 WORKDIR /src
 # chrome-headless-shell only (see server/.puppeteerrc.cjs). Full Chrome is not
 # downloaded. The cache has to live somewhere the runtime stage can copy.
-# Puppeteer 25 extracts that archive with the system unzip. bookworm-slim does
+# Puppeteer extracts that archive with the system unzip. bookworm-slim does
 # not ship it, and Puppeteer's install script exits 0 when extraction fails,
 # which leaves an empty cache and a 503 from the renderer. amd64 checks that
 # the shell binary is present before this stage is copied.
