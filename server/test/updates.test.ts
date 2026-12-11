@@ -67,13 +67,13 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
 }
 
 function mockFetch(handler: (url: string, init: RequestInit | undefined, headers: Headers) => Response | Promise<Response>) {
-  const calls: { url: string; authorization: string *** null; etag: string | null }[] = [];
+  const calls: { url: string; authorization: string | null; etag: string | null }[] = [];
   setUpdateFetch(async (input, init) => {
     const headers = new Headers(init?.headers);
     const url = String(input);
     calls.push({
       url,
-      authorization: ***"authorization"),
+      authorization: headers.get("authorization"),
       etag: headers.get("if-none-match"),
     });
     return handler(url, init, headers);
