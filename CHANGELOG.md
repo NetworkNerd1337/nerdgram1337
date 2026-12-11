@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.15 "Chronometer" - 2026-12-11
+
 - **Fixed:** Recent shows Clear all, then Close. Close is the default action, so Enter in the filter does not clear history. Bookmarks still has a single Close (#599).
 - **Fixed:** Template gallery categories use the same text links as Settings. A link opens that section, highlights it, and leaves the other sections as they were. Cable map templates no longer offer a style preset (#600).
 - **Fixed:** Settings uses worded Expand all and Collapse all buttons. The page description sits under the header, so the NerdGram1337 name stays intact. The syntax reference and docs headers do the same (#601).
