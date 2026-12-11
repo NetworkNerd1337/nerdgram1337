@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  verify-node:
+    name: verify (node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -64,6 +65,20 @@ jobs:
 
       - name: Pack the CLI and smoke-test --help
         run: bash scripts/pack-cli-smoke.sh
+
+  # The ruleset requires a check named exactly verify. The matrix legs are
+  # verify (node 22) and verify (node 24), so this job is that name.
+  verify:
+    name: verify
+    needs: verify-node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every Node version
+        run: |
+          result="${{ needs.verify-node.result }}"
+          echo "verify-node result: $result"
+          test "$result" = "success"
 
   docker:
     runs-on: ubuntu-latest
