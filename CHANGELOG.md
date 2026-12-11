@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** The Bookmarks dialog lists folders, diagrams, and New folder under its own heading, without a second Bookmarks collapse. Manage stays clear of Actions and Close (#609).
 
 ## 2.7.16 "Chronometer" - 2026-12-11
 

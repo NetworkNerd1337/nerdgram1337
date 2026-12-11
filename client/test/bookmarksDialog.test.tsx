@@ -52,7 +52,9 @@ describe("BookmarksDialog", () => {
     const bookmarks: BookmarkState = { folders: [], items: [] };
     ({ root } = renderBookmarksDialog(bookmarks));
     expect(document.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(document.querySelector(".sidebar-block-title")?.textContent).toBe("Bookmarks");
+    expect(document.querySelector(".modal h3")?.textContent).toBe("Bookmarks");
+    expect(document.querySelector(".bookmark-dialog .sidebar-block-title")).toBeNull();
+    expect(document.querySelector(".bookmark-dialog .tree-chevron")).toBeNull();
     expect(document.querySelector("button.bookmark-command")?.textContent).toBe("Manage");
     const footer = [...document.querySelectorAll(".modal-actions button")].map((item) => item.textContent);
     expect(footer).toEqual(["Close"]);
@@ -148,6 +150,23 @@ describe("BookmarksDialog", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows folders and New folder without the sidebar collapse", () => {
+    localStorage.setItem("nerdgram.sidebar.bookmarksOpen", "0");
+    ({ root } = renderBookmarksDialog({
+      folders: [{ id: "lab", name: "Bob", parentId: null }],
+      items: [{ path: "Sites/Core.mmd", folderId: null }],
+    }));
+    expect(document.body.textContent).toContain("Bob");
+    expect(document.body.textContent).toContain("Core");
+    expect(document.querySelector("#bookmark-dialog-list")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Collapse bookmarks");
+    expect(document.body.textContent).not.toContain("Expand bookmarks");
+    expect(document.querySelector("[aria-label='Collapse Bob']")).toBeTruthy();
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "New folder")).toBe(true);
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Manage")).toBe(true);
+    localStorage.removeItem("nerdgram.sidebar.bookmarksOpen");
   });
 
   it("sizes New folder to its label and stacks Actions above the dialog", () => {

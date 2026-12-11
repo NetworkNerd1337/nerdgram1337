@@ -374,31 +374,36 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
 
   const rootHovered = Boolean(draggingPath) && dropSpot?.folderId === null;
   const folderRoot = folderDrag.dragging && folderDrag.inside(null);
+  const listOpen = dialog || open;
 
   return (
     <section className={dialog ? "sidebar-block bookmark-dialog" : "sidebar-block"} aria-label="Bookmarks">
-      <div className="sidebar-block-head">
-        <button
-          type="button"
-          className="tree-chevron"
-          aria-expanded={open}
-          aria-controls="bookmark-list"
-          onClick={toggleOpen}
-        >
-          <span className="visually-hidden">{open ? "Collapse bookmarks" : "Expand bookmarks"}</span>
-        </button>
-        <span className="sidebar-block-title">Bookmarks</span>
-        <button
-          type="button"
-          className={commandClass(dialog, "tree-collapse-all", "btn btn-ghost bookmark-command")}
-          onClick={() => navigate("/settings#bookmarks")}
-        >
-          Manage
-        </button>
-      </div>
-      {open ? (
+      {dialog ? (
+        <div className="bookmark-dialog-toolbar">
+          <button type="button" className="btn btn-ghost bookmark-command" onClick={() => navigate("/settings#bookmarks")}>
+            Manage
+          </button>
+        </div>
+      ) : (
+        <div className="sidebar-block-head">
+          <button
+            type="button"
+            className="tree-chevron"
+            aria-expanded={open}
+            aria-controls="bookmark-list"
+            onClick={toggleOpen}
+          >
+            <span className="visually-hidden">{open ? "Collapse bookmarks" : "Expand bookmarks"}</span>
+          </button>
+          <span className="sidebar-block-title">Bookmarks</span>
+          <button type="button" className="tree-collapse-all" onClick={() => navigate("/settings#bookmarks")}>
+            Manage
+          </button>
+        </div>
+      )}
+      {listOpen ? (
         <div
-          id="bookmark-list"
+          id={dialog ? "bookmark-dialog-list" : "bookmark-list"}
           className={`sidebar-block-body${draggingPath || folderDrag.dragging ? " is-dragging" : ""}${rootHovered ? " is-drop-over" : ""}${folderRoot ? " is-folder-drop" : ""}`}
           onDragOver={(event) => {
             if (folderDrag.hover(event, null, "inside")) return;
