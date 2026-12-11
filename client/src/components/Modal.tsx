@@ -10,6 +10,8 @@ type ModalProps = {
   confirmLabel?: string;
   /** When false, the footer is only the confirm button. Bookmarks uses this for a single Close. */
   showCancel?: boolean;
+  /** A button to the left of Cancel and the confirm button. It is not the form submit. */
+  secondaryAction?: { label: string; onClick: () => void };
   className?: string;
   onClose: () => void;
   onConfirm: () => void;
@@ -20,6 +22,7 @@ export function Modal({
   children,
   confirmLabel = "Save",
   showCancel = true,
+  secondaryAction,
   className,
   onClose,
   onConfirm,
@@ -75,6 +78,11 @@ export function Modal({
         <h3 id={titleId}>{title}</h3>
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
+          {secondaryAction ? (
+            <button type="button" className="btn btn-ghost" onClick={secondaryAction.onClick}>
+              {secondaryAction.label}
+            </button>
+          ) : null}
           {showCancel ? (
             <button type="button" className="btn btn-ghost" onClick={onClose}>
               Cancel

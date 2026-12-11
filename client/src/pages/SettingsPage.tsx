@@ -49,38 +49,17 @@ function syncCli(docker: boolean, args: string): string {
   return docker ? `docker exec nerdgram1337 ${command}` : command;
 }
 
-function FoldIcon({ direction }: { direction: "down" | "up" }) {
-  const d = direction === "down" ? "M3 6.5 8 11.5 13 6.5" : "M3 9.5 8 4.5 13 9.5";
-  return (
-    <svg className="settings-nav-fold-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d={d} />
-    </svg>
-  );
-}
-
 function SettingsAnchorBar() {
   const cards = useSettingsCards();
   const ids = SETTINGS_LINKS.map(([id]) => id);
   return (
     <nav className="settings-nav" aria-label="Settings sections">
-      <div className="tree-fold-control settings-nav-fold" role="group" aria-label="Settings cards">
-        <button
-          type="button"
-          className="tree-fold-button"
-          aria-label="Expand all"
-          title="Expand all"
-          onClick={() => cards?.setAll(ids, true)}
-        >
-          <FoldIcon direction="down" />
+      <div className="tree-fold-control" role="group" aria-label="Settings cards">
+        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, true)}>
+          Expand all
         </button>
-        <button
-          type="button"
-          className="tree-fold-button"
-          aria-label="Collapse all"
-          title="Collapse all"
-          onClick={() => cards?.setAll(ids, false)}
-        >
-          <FoldIcon direction="up" />
+        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, false)}>
+          Collapse all
         </button>
       </div>
       <div className="settings-nav-links">
@@ -267,15 +246,13 @@ export function SettingsPage() {
           <Link to="/">
             <Brand compact />
           </Link>
-          <div>
-            <h1>Settings</h1>
-            <p className="reference-meta">
-              Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, app updates, and GitHub sync.
-            </p>
-          </div>
+          <h1>Settings</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
+      <p className="page-intro">
+        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, app updates, and GitHub sync.
+      </p>
       <SettingsAnchorBar />
 
       <main className="sync-page">

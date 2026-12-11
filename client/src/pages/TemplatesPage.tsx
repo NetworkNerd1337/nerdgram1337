@@ -26,7 +26,8 @@ import {
   templateSectionId,
   uniqueSorted,
 } from "../lib/templateGallery";
-import { foldSections, sectionIsOpen, writeSectionOpen } from "../lib/templateSections";
+import { chooseSpySection } from "../lib/settingsCardModel";
+import { foldSections, readSectionOpen, sectionForJump, sectionIsOpen, writeSectionOpen } from "../lib/templateSections";
 import type { TemplateSummary } from "../types";
 import { contentWithStyle } from "../lib/stylePresets";
 
@@ -178,15 +179,67 @@ export function TemplatesPage() {
   }, [requestedUse, navigate]);
 
   const scrolledHash = useRef("");
+  const pinnedSection = useRef<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
+  const revealSection = (category: string) => {
+    setSectionOpen((current) => {
+      const next = sectionForJump(category, filtering, current, readSectionOpen(category));
+      if (next !== current) writeSectionOpen(category, true);
+      return next;
+    });
+  };
+  const jumpTo = (category: string) => {
+    const id = templateSectionId(category);
+    revealSection(category);
+    pinnedSection.current = id;
+    setActiveSection(id);
+    scrolledHash.current = id;
+    window.history.replaceState(null, "", `#${id}`);
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+    });
+  };
   useEffect(() => {
     if (loading) return;
     const id = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (!id || scrolledHash.current === id) return;
+    const category = TEMPLATE_CATEGORIES.find((item) => templateSectionId(item) === id);
+    if (category) revealSection(category);
     const target = document.getElementById(id);
     if (!target) return;
+    pinnedSection.current = id;
+    setActiveSection(id);
     target.scrollIntoView({ block: "start" });
     scrolledHash.current = id;
   }, [loading, location.hash]);
+  useEffect(() => {
+    if (loading) return;
+    const onScroll = () => {
+      if (pinnedSection.current) {
+        setActiveSection(pinnedSection.current);
+        return;
+      }
+      const cards = TEMPLATE_CATEGORIES.flatMap((category) => {
+        const node = document.getElementById(templateSectionId(category));
+        if (!(node instanceof HTMLElement)) return [];
+        return [{ id: templateSectionId(category), top: node.getBoundingClientRect().top }];
+      });
+      const scrolling = document.scrollingElement ?? document.documentElement;
+      const top = window.scrollY || scrolling.scrollTop;
+      const max = Math.max(0, scrolling.scrollHeight - window.innerHeight);
+      const next = chooseSpySection(cards, 24, { top, max });
+      if (next) setActiveSection(next);
+    };
+    const release = () => {
+      pinnedSection.current = null;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", release, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", release);
+    };
+  }, [loading]);
   if (selected && namedFor !== selected.id) {
     setNamedFor(selected.id);
     setName(selected.title);
@@ -222,6 +275,7 @@ export function TemplatesPage() {
     setSaving(true);
     setDialogError(null);
     try {
+      const presetStyle = selected.kind === "cable" ? null : preset.style;
       if (selected.kind === "cable") {
         const nameIssue = cableRenameMessage(name);
         if (nameIssue) {
@@ -257,9 +311,9 @@ export function TemplatesPage() {
         return;
       }
       const result = await api.createFromTemplate(selected.id, { name, folder });
-      if (preset.style) {
+      if (presetStyle) {
         const file = await api.readFile(result.path);
-        const next = contentWithStyle(file.content, preset.style);
+        const next = contentWithStyle(file.content, presetStyle);
         if (next !== file.content) await api.writeFile(result.path, next, { force: true });
       }
       navigate(`/edit/${result.path}`);
@@ -367,12 +421,23 @@ export function TemplatesPage() {
           </div>
         </div>
         {!loading && !filtering ? (
-          <nav className="template-jumps" aria-label="Template categories">
-            {TEMPLATE_CATEGORIES.map((item) => (
-              <a key={item} href={`#${templateSectionId(item)}`}>
-                {item}
-              </a>
-            ))}
+          <nav className="settings-nav-links template-category-links" aria-label="Template categories">
+            {TEMPLATE_CATEGORIES.map((item) => {
+              const id = templateSectionId(item);
+              return (
+                <a
+                  key={item}
+                  href={`#${id}`}
+                  aria-current={activeSection === id ? "true" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    jumpTo(item);
+                  }}
+                >
+                  {item}
+                </a>
+              );
+            })}
           </nav>
         ) : null}
         {loading ? <p>Loading templates…</p> : null}
@@ -381,19 +446,16 @@ export function TemplatesPage() {
         ) : null}
         {!loading
           ? sections.map((section) => {
-              const storedOpen = (() => {
-                try {
-                  const raw = localStorage.getItem(`nerdgram.templateSection.${section.category}`);
-                  if (raw == null) return true;
-                  return raw === "1";
-                } catch {
-                  return true;
-                }
-              })();
+              const storedOpen = readSectionOpen(section.category);
               const open = sectionIsOpen(section.category, filtering, sectionOpen, storedOpen);
               const sectionId = templateSectionId(section.category);
               return (
-                <section key={section.category} className="template-section" id={sectionId} aria-labelledby={`${sectionId}-title`}>
+                <section
+                  key={section.category}
+                  className={`template-section${activeSection === sectionId ? " is-active" : ""}`}
+                  id={sectionId}
+                  aria-labelledby={`${sectionId}-title`}
+                >
                   <div className="template-section-head">
                     <button
                       type="button"
@@ -556,7 +618,7 @@ export function TemplatesPage() {
           />
           <div className="template-folder-label">Folder</div>
           <FolderPicker tree={tree} value={folder} onChange={setFolderChoice} />
-          <StylePresetChoice mode="template" onChange={setPreset} />
+          {selected.kind === "cable" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
         </Modal>
       ) : null}
       {renameTarget ? (

@@ -20,6 +20,27 @@ export function foldSections(
   return next;
 }
 
+export function readSectionOpen(category: string): boolean {
+  try {
+    const raw = localStorage.getItem(`nerdgram.templateSection.${category}`);
+    if (raw == null) return true;
+    return raw === "1";
+  } catch {
+    return true;
+  }
+}
+
+/** Open one category for a jump link. Every other override stays as it was. */
+export function sectionForJump(
+  category: string,
+  filtering: boolean,
+  overrides: Record<string, boolean>,
+  storedOpen: boolean,
+): Record<string, boolean> {
+  if (sectionIsOpen(category, filtering, overrides, storedOpen)) return overrides;
+  return { ...overrides, [category]: true };
+}
+
 export function writeSectionOpen(category: string, open: boolean) {
   try {
     localStorage.setItem(`nerdgram.templateSection.${category}`, open ? "1" : "0");

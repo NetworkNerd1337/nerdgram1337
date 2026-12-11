@@ -89,13 +89,11 @@ function DocsGuideBody({ file, hash }: { file: string; hash: string }) {
           <Link to="/" aria-label="NerdGram1337">
             <Brand compact />
           </Link>
-          <div>
-            <h1>Docs</h1>
-            <p className="reference-meta">{label}</p>
-          </div>
+          <h1>Docs</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="dashboard" />
       </header>
+      <p className="page-intro">{label}</p>
       <main className="reference-article docs-guide">
         {error ? <p className="docs-guide-error">{error}</p> : null}
         {markdown ? (

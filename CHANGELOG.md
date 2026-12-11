@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Recent shows Clear all, then Close. Close is the default action, so Enter in the filter does not clear history. Bookmarks still has a single Close (#599).
+- **Fixed:** Template gallery categories use the same text links as Settings. A link opens that section, highlights it, and leaves the other sections as they were. Cable map templates no longer offer a style preset (#600).
+- **Fixed:** Settings uses worded Expand all and Collapse all buttons. The page description sits under the header, so the NerdGram1337 name stays intact. The syntax reference and docs headers do the same (#601).
+- **Fixed:** Dialogs stay on screen when the window is shorter than full screen. A tall dialog scrolls inside itself.
 - **Changed:** The server now typechecks with TypeScript 7.0.2. The client was already on 7.0.2. Compiler options and strictness are unchanged.
 - **Changed:** Server `@redocly/cli` is 2.88.0. Dependabot ignores major updates of `@types/node` in the client and server, so server types stay on Node 22, the minimum supported runtime. Minor and patch updates still open.
 - **Changed:** The server now uses Puppeteer 26 for diagram SVG and PNG rendering. Chrome for Testing is 158. Launch, the headless shell, and the browser cache path are unchanged.

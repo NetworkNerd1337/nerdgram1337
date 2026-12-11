@@ -102,8 +102,10 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
       title="Recent"
       onClose={onClose}
       className="recent-dialog"
-      confirmLabel="Clear all"
-      onConfirm={onClear}
+      confirmLabel="Close"
+      showCancel={false}
+      onConfirm={onClose}
+      secondaryAction={{ label: "Clear all", onClick: onClear }}
     >
       <div className="recent-dialog-filter">
         <label htmlFor="recent-filter" className="visually-hidden">
