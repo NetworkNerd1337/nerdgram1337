@@ -150,6 +150,31 @@ describe("BookmarksDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("sizes New folder to its label and stacks Actions above the dialog", () => {
+    const style = document.createElement("style");
+    style.textContent = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    document.head.appendChild(style);
+    ({ root } = renderBookmarksDialog({ folders: [{ id: "lab", name: "Bob", parentId: null }], items: [] }));
+    const button = [...document.querySelectorAll("button")].find((item) => item.textContent === "New folder");
+    expect(button?.className).toContain("btn");
+    expect(button?.className).not.toContain("sidebar-action");
+    const buttonStyle = button ? getComputedStyle(button) : null;
+    expect(buttonStyle?.alignSelf).toBe("flex-start");
+    expect(buttonStyle?.width === "auto" || buttonStyle?.width === "fit-content").toBe(true);
+    act(() => document.querySelector<HTMLButtonElement>("[aria-label='Actions for Bob']")?.click());
+    const menu = document.querySelector<HTMLElement>(".bookmark-actions-menu");
+    const backdrop = document.querySelector(".modal-backdrop");
+    expect(menu?.classList.contains("is-above-modal")).toBe(true);
+    expect(Number(getComputedStyle(menu as Element).zIndex)).toBeGreaterThan(Number(getComputedStyle(backdrop as Element).zIndex));
+    for (const theme of ["light", "dark"]) {
+      document.documentElement.dataset.theme = theme;
+      expect(Number(getComputedStyle(menu as Element).zIndex)).toBeGreaterThan(Number(getComputedStyle(backdrop as Element).zIndex));
+      expect(getComputedStyle(button as Element).alignSelf).toBe("flex-start");
+    }
+    expect(Number.parseFloat(menu?.style.maxHeight ?? "")).toBeLessThanOrEqual(window.innerHeight);
+    expect(Number.parseFloat(menu?.style.maxWidth ?? "")).toBeLessThanOrEqual(window.innerWidth);
+  });
+
   it("keeps themed buttons in light and dark", () => {
     ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
     for (const theme of ["light", "dark"]) {
