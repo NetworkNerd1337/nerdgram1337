@@ -6958,6 +6958,24 @@ body[data-presenting="true"] .support-link {
   border-left-color: color-mix(in srgb, var(--line) 45%, transparent);
 }
 
+.bookmark-dialog-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 0.75rem;
+}
+
+.bookmark-dialog .sidebar-block-body {
+  max-height: none;
+  overflow: visible;
+}
+
+.modal.bookmarks-dialog .modal-actions {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg-elevated);
+}
+
 .bookmark-dialog .bookmark-command {
   padding: 0.35rem 0.75rem;
   font-size: 0.85rem;
