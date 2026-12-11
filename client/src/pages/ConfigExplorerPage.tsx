@@ -24,7 +24,7 @@ import {
   type ConfigNode,
 } from "../lib/configTree";
 import { pageTitle } from "../lib/pageTitle";
-import { pruneRecent, readRecent, writeRecent, type RecentEntry } from "../lib/recent";
+import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 
 const LEVELS = [1, 2, 3, 4, 5, 6];
 
@@ -137,6 +137,14 @@ export function ConfigExplorerPage() {
             writeRecent(localStorage, []);
             setRecent([]);
           }}
+          onRemoveRecent={(path) => {
+            setRecent((current) => {
+              const next = removeRecent(current, path);
+              writeRecent(localStorage, next);
+              return next;
+            });
+          }}
+          cableMaps={cableMaps}
           attentionCount={null}
           currentFolder="__config__"
           cableCounts={cableCounts}

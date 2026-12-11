@@ -73,7 +73,7 @@ import {
   presentHref,
 } from "../lib/paths";
 import { pageTitle } from "../lib/pageTitle";
-import { pruneRecent, readRecent, rewriteRecent, writeRecent, type RecentEntry } from "../lib/recent";
+import { pruneRecent, readRecent, removeRecent, rewriteRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { DiagramMeta, DiagramSearchHit, TrashItem, TreeNode } from "../types";
 
@@ -1068,6 +1068,14 @@ export function DashboardPage() {
           writeRecent(browserStore(), []);
           setRecent([]);
         }}
+        onRemoveRecent={(path) => {
+          setRecent((current) => {
+            const next = removeRecent(current, path);
+            writeRecent(browserStore(), next);
+            return next;
+          });
+        }}
+        cableMaps={cableMaps}
         attentionCount={problemCount}
         currentFolder={showTrash ? "__other__" : folder}
         search={search}

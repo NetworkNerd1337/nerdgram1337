@@ -18,7 +18,7 @@ import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { editorExitHref } from "../lib/editorBreadcrumb";
 import { pageTitle } from "../lib/pageTitle";
-import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
+import { pruneRecent, readRecent, removeRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { TreeNode } from "../types";
 
@@ -56,6 +56,7 @@ export function CableMapPage() {
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<CableMapDocument | null>(null);
   const [recentCleared, setRecentCleared] = useState(false);
+  const [recentRevision, setRecentRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const diagrams = useMemo(() => filePaths(tree), [tree]);
@@ -69,9 +70,10 @@ export function CableMapPage() {
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
-    if (loading) return stored;
+    // recentRevision only changes after one item is removed. It is never negative.
+    if (loading || recentRevision < 0) return stored;
     return pruneRecent(stored, diagrams, new Set(cableMaps.map((map) => map.path)));
-  }, [cableMaps, diagrams, loading, recentCleared]);
+  }, [cableMaps, diagrams, loading, recentCleared, recentRevision]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -249,6 +251,11 @@ export function CableMapPage() {
             writeRecent(localStorage, []);
             setRecentCleared(true);
           }}
+          onRemoveRecent={(path) => {
+            writeRecent(localStorage, removeRecent(readRecent(localStorage), path));
+            setRecentRevision((value) => value + 1);
+          }}
+          cableMaps={cableMaps}
           attentionCount={null}
           currentFolder="__cables__"
           search={query}

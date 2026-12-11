@@ -11,7 +11,10 @@ import { sanitizeSvg } from "../cable/sanitizeSvg";
 
 type RecentDialogProps = {
   recent: RecentEntry[];
+  /** Cable map path to the same preview SVG the dashboard card draws. */
+  cablePreviews?: ReadonlyMap<string, string>;
   onClear: () => void;
+  onRemove: (path: string) => void;
   onClose: () => void;
 };
 
@@ -39,14 +42,14 @@ function typeIcon(isCableMap: boolean) {
   );
 }
 
-/** Cable-map picture for an entry whose preview is not stored with the list. */
+/** Same fallback the dashboard card uses when a cable map has no preview. */
 const CABLE_MAP_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>';
 
 type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
 
 /** Room dialog for the Recent workspace entry. Replaces the collapsed inline list. */
-export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
+export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose }: RecentDialogProps) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -121,11 +124,12 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
           <p className="sidebar-hint">No recent items match.</p>
         ) : (
           <ul className="recent-grid" role="grid" aria-label="Recent items">
-            {filtered.map((item) => {
+            {filtered.map((item, index) => {
               const name = displayName(item.path);
               const tip = name === item.path ? item.path : `${name} (${item.path})`;
               const isCable = isCableMapPath(item.path);
               const meta = thumbs.get(item.path);
+              const cablePreview = isCable ? cablePreviews?.get(item.path) || CABLE_MAP_PREVIEW : "";
               return (
                 <li key={item.path} className="recent-row" role="gridcell">
                   <button
@@ -139,7 +143,7 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
                       {isCable ? (
                         <div
                           className="card-thumb cable-card-preview"
-                          dangerouslySetInnerHTML={{ __html: sanitizeSvg(CABLE_MAP_PREVIEW) }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeSvg(cablePreview) }}
                         />
                       ) : (
                         <MermaidThumbnail
@@ -161,6 +165,24 @@ export function RecentDialog({ recent, onClear, onClose }: RecentDialogProps) {
                       </div>
                       <div className="recent-time">{formatDateTime(item.at)}</div>
                     </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="recent-remove"
+                    aria-label={`Remove ${name} from Recent`}
+                    title={`Remove ${name} from Recent`}
+                    onClick={() => {
+                      const staying = filtered.length > 1;
+                      onRemove(item.path);
+                      if (!staying) return;
+                      const nextIndex = Math.min(index, filtered.length - 2);
+                      requestAnimationFrame(() => {
+                        const buttons = document.querySelectorAll<HTMLButtonElement>(".recent-row-button");
+                        (buttons[nextIndex] ?? document.getElementById("recent-filter"))?.focus();
+                      });
+                    }}
+                  >
+                    <span aria-hidden="true">×</span>
                   </button>
                 </li>
               );

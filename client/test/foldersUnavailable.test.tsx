@@ -83,6 +83,7 @@ describe("empty and failed folder lists", () => {
           knownPaths={new Set()}
           recent={[]}
           onClearRecent={() => undefined}
+          onRemoveRecent={() => undefined}
           attentionCount={null}
           currentFolder=""
           search=""

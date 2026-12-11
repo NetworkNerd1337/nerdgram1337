@@ -104,7 +104,7 @@ describe("cable export dialog", () => {
     await act(async () => {
       entry!.click();
     });
-    return host.querySelector(".modal");
+    return document.querySelector(".modal");
   }
 
   it("opens the Mermaid export dialog from the command palette, defaults to the map's folder, and exports without overwriting", async () => {
@@ -125,7 +125,7 @@ describe("cable export dialog", () => {
     expect(nameInput?.value).toBe("RackA.mmd");
     const sites = [...dialog!.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.dataset?.path === "Sites");
     expect(sites?.classList.contains("selected")).toBe(true);
-    expect(host.textContent).not.toContain("That name is already in that folder.");
+    expect(document.body.textContent).not.toContain("That name is already in that folder.");
 
     await act(async () => {
       dialog.querySelector("button.btn-primary")?.click();
@@ -135,7 +135,7 @@ describe("cable export dialog", () => {
     expect(exportCableDiagram).toHaveBeenCalledWith("RackA", expect.any(String), "Sites");
     expect(exportCableDiagram.mock.calls.at(-1)?.[2]).toBe("Sites");
 
-    expect(host.querySelector(".modal")).toBeNull();
+    expect(document.querySelector(".modal")).toBeNull();
     expect(host.textContent).toContain('Saved "RackA.mmd" to the Sites folder.');
     expect(host.textContent).toContain("The cable map was not changed.");
     const link = host.querySelector<HTMLAnchorElement>(".editor-banner-actions a.btn-primary");
@@ -155,7 +155,7 @@ describe("cable export dialog", () => {
     let dialog = await openMermaidDialog(host);
 
     // Default folder is Sites — RackA.mmd is not there, so no clash.
-    expect(host.textContent).not.toContain("That name is already in that folder.");
+    expect(document.body.textContent).not.toContain("That name is already in that folder.");
 
     // Root holds RackA.mmd, so switching to the workspace root clashes.
     await act(async () => {
@@ -165,10 +165,10 @@ describe("cable export dialog", () => {
       expect(rootChoice).toBeTruthy();
       rootChoice?.click();
     });
-    expect(host.textContent).toContain("That name is already in that folder.");
+    expect(document.body.textContent).toContain("That name is already in that folder.");
 
     // Switch back to Sites — RackA.mmd is not there, so the clash clears.
-    dialog = host.querySelector(".modal")!;
+    dialog = document.querySelector(".modal")!;
     await act(async () => {
       const sitesChoice = [...dialog.querySelectorAll<HTMLElement>('[role="radio"]')].find(
         (radio) => radio.dataset?.path === "Sites",
@@ -176,7 +176,7 @@ describe("cable export dialog", () => {
       expect(sitesChoice).toBeTruthy();
       sitesChoice?.click();
     });
-    expect(host.textContent).not.toContain("That name is already in that folder.");
+    expect(document.body.textContent).not.toContain("That name is already in that folder.");
 
     await act(async () => {
       dialog.querySelector("button.btn-primary")?.click();
@@ -199,9 +199,9 @@ describe("cable export dialog", () => {
     const host = await renderAt("/tools/cables/edit/Sites/RackA.cablemap.json");
     let dialog = await openMermaidDialog(host);
     await act(async () => {
-      host.querySelector(".modal button.btn-ghost")?.click();
+      document.querySelector(".modal button.btn-ghost")?.click();
     });
-    expect(host.querySelector(".modal")).toBeNull();
+    expect(document.querySelector(".modal")).toBeNull();
     expect(exportCableDiagram).not.toHaveBeenCalled();
 
     dialog = await openMermaidDialog(host);
