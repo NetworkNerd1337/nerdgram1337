@@ -65,8 +65,8 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-|| 2.7.14 | 2026-12-11 | 2027-01-10 | Previous release. ||
-|| 2.7.13 | 2026-12-11 | 2027-01-10 | ||
+|| 2.7.14 | 2026-12-11 | 2027-01-10 | Previous release. |
+|| 2.7.13 | 2026-12-11 | 2027-01-10 | |
 || 2.7.11 | 2026-12-10 | 2027-01-09 | |
 || 2.7.10 | 2026-12-09 | 2027-01-08 | |
 || 2.7.9 | 2026-12-08 | 2027-01-07 | |
