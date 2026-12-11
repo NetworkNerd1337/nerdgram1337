@@ -41,6 +41,7 @@ describe("code names", () => {
       "2.7.14": "Chronometer",
       "2.7.15": "Chronometer",
       "2.7.16": "Chronometer",
+      "2.7.17": "Chronometer",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -89,6 +90,7 @@ describe("code names", () => {
     expect(codenameForVersion("2.7.14", map)).toBe("Chronometer");
     expect(codenameForVersion("2.7.15", map)).toBe("Chronometer");
     expect(codenameForVersion("2.7.16", map)).toBe("Chronometer");
+    expect(codenameForVersion("2.7.17", map)).toBe("Chronometer");
     expect(codenameForVersion("3.0.0", map)).toBeNull();
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");
