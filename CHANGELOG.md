@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.16 "Chronometer" - 2026-12-11
+
 - **Fixed:** In the Bookmarks dialog, New folder is a normal button, and the Actions menu opens above the dialog so its items can be used (#606).
 
 ## 2.7.15 "Chronometer" - 2026-12-11
