@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Changed:** Server `@redocly/cli` is 2.88.0. Dependabot ignores major updates of `@types/node` in the client and server, so server types stay on Node 22, the minimum supported runtime. Minor and patch updates still open.
 - **Changed:** The server now uses Puppeteer 26 for diagram SVG and PNG rendering. Chrome for Testing is 158. Launch, the headless shell, and the browser cache path are unchanged.
 - **Changed:** The server now runs Express 5.3. The client page fallback uses the Express 5 catch-all route and is limited to 600 requests a minute per address. `express-rate-limit` is declared directly because that fallback imports it; it was already installed transitively. API routes and static files are unchanged.
 - **Fixed:** Recent dialog thumbnails match the dashboard cards, including each cable map's own preview. Each recent item can be removed on its own. Clear all, or removing the last item, closes the dialog (#584, #585, #586).
