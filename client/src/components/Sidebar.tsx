@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { DragPayload } from "../lib/drag";
 import type { TreeNode } from "../types";
@@ -22,6 +22,9 @@ type SidebarProps = {
   knownPaths: ReadonlySet<string>;
   recent: RecentEntry[];
   onClearRecent: () => void;
+  onRemoveRecent: (path: string) => void;
+  /** Cable maps in the library, so Recent can draw the same preview as the dashboard. */
+  cableMaps?: readonly { path: string; preview?: string }[];
   /** Null until a check has run. A count is shown only when it is greater than zero. */
   attentionCount: number | null;
   currentFolder: string;
@@ -51,6 +54,8 @@ export function Sidebar({
   knownPaths,
   recent,
   onClearRecent,
+  onRemoveRecent,
+  cableMaps,
   attentionCount,
   currentFolder,
   search,
@@ -76,6 +81,20 @@ export function Sidebar({
   const cableActive = pathname.startsWith("/tools/cables");
   const [recentDialogOpen, setRecentDialogOpen] = useState(false);
   const [bookmarksDialogOpen, setBookmarksDialogOpen] = useState(false);
+  const recentWas = useRef(recent.length);
+  const cablePreviews = useMemo(() => {
+    const previews = new Map<string, string>();
+    for (const map of cableMaps ?? []) {
+      if (map.preview) previews.set(map.path, map.preview);
+    }
+    return previews;
+  }, [cableMaps]);
+  useEffect(() => {
+    if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
+      setRecentDialogOpen(false);
+    }
+    recentWas.current = recent.length;
+  }, [recent.length, recentDialogOpen]);
   const rootDrop =
     dropHighlight?.path === ""
       ? dropHighlight.valid
@@ -198,7 +217,9 @@ export function Sidebar({
       {recentDialogOpen && (
         <RecentDialog
           recent={recent}
+          cablePreviews={cablePreviews}
           onClear={onClearRecent}
+          onRemove={onRemoveRecent}
           onClose={() => setRecentDialogOpen(false)}
         />
       )}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -7,6 +8,8 @@ type ModalProps = {
   title: string;
   children: ReactNode;
   confirmLabel?: string;
+  /** When false, the footer is only the confirm button. Bookmarks uses this for a single Close. */
+  showCancel?: boolean;
   className?: string;
   onClose: () => void;
   onConfirm: () => void;
@@ -16,16 +19,18 @@ export function Modal({
   title,
   children,
   confirmLabel = "Save",
+  showCancel = true,
   className,
   onClose,
   onConfirm,
 }: ModalProps) {
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const previous = useRef<HTMLElement | null>(null);
+  const [returnFocus] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   useCloseOnEscape(onClose);
   useEffect(() => {
-    previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = formRef.current;
     root?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -48,15 +53,15 @@ export function Modal({
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
-      previous.current?.focus();
+      returnFocus?.focus();
     };
-  }, []);
+  }, [returnFocus]);
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     onConfirm();
   };
 
-  return (
+  const dialog = (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
         ref={formRef}
@@ -70,9 +75,11 @@ export function Modal({
         <h3 id={titleId}>{title}</h3>
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
+          {showCancel ? (
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              Cancel
+            </button>
+          ) : null}
           <button type="submit" className="btn btn-primary">
             {confirmLabel}
           </button>
@@ -80,4 +87,7 @@ export function Modal({
       </form>
     </div>
   );
+
+  if (typeof document === "undefined") return dialog;
+  return createPortal(dialog, document.body);
 }

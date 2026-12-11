@@ -6,7 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** Recent dialog thumbnails match the dashboard cards, including each cable map's own preview. Each recent item can be removed on its own. Clear all, or removing the last item, closes the dialog (#584, #585, #586).
+- **Fixed:** Creating or renaming a bookmark folder in the Bookmarks dialog no longer reloads the page. Bookmark commands are themed buttons, and the dialog stays above the dashboard (#587).
 
 ## 2.7.14 "Chronometer" - 2026-12-11
 

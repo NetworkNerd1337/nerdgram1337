@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pruneRecent, rewriteRecent, touchRecent, type RecentEntry } from "../src/lib/recent";
+import { pruneRecent, removeRecent, rewriteRecent, touchRecent, type RecentEntry } from "../src/lib/recent";
 
 describe("recent diagrams", () => {
   it("keeps the ten newest, follows a rename, and drops missing files", () => {
@@ -32,5 +32,15 @@ describe("recent diagrams", () => {
       "IDF.cablemap.json",
       "Core.mmd",
     ]);
+  });
+
+  it("removes one path and keeps the rest in order", () => {
+    const entries = [
+      { path: "WAN.mmd", at: 3 },
+      { path: "Sites/Atlanta.mmd", at: 2 },
+      { path: "IDF.cablemap.json", at: 1 },
+    ];
+    expect(removeRecent(entries, "Sites/Atlanta.mmd").map((item) => item.path)).toEqual(["WAN.mmd", "IDF.cablemap.json"]);
+    expect(removeRecent(entries, "missing.mmd")).toEqual(entries);
   });
 });

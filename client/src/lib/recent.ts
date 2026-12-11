@@ -36,6 +36,11 @@ export function writeRecent(storage: Pick<Storage, "setItem"> | null, entries: r
   }
 }
 
+/** Drop one path. The other rows stay in order. */
+export function removeRecent(entries: readonly RecentEntry[], path: string): RecentEntry[] {
+  return entries.filter((item) => item.path !== path);
+}
+
 /** Newest first, one row per path, capped at 10. */
 export function touchRecent(entries: readonly RecentEntry[], path: string, at = Date.now()): RecentEntry[] {
   const trimmed = path.trim();

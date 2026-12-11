@@ -16,7 +16,7 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
 import { editorHref } from "../lib/diagramSearch";
 import { displayName } from "../lib/paths";
-import { readRecent, writeRecent, pruneRecent, type RecentEntry } from "../lib/recent";
+import { readRecent, writeRecent, pruneRecent, removeRecent, type RecentEntry } from "../lib/recent";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import type { UnreadableDiagram } from "../../../server/src/readError.ts";
 import { infoIssues } from "../lib/dataFolderNotice";
@@ -191,6 +191,14 @@ export function HealthPage() {
             writeRecent(browserStore(), []);
             setRecent([]);
           }}
+          onRemoveRecent={(path) => {
+            setRecent((current) => {
+              const next = removeRecent(current, path);
+              writeRecent(browserStore(), next);
+              return next;
+            });
+          }}
+          cableMaps={cableMaps}
           attentionCount={findings == null ? null : attentionDiagrams}
           currentFolder="__health__"
           cableCounts={cableCounts}

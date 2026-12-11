@@ -125,9 +125,9 @@ describe("cable editor template confirmation banner", () => {
       expect(document.querySelector(".editor-banner")).toBeNull();
 
       await openTemplateDialog(host);
-      expect(host.querySelector("#cable-template-name")).not.toBeNull();
+      expect(document.querySelector("#cable-template-name")).not.toBeNull();
 
-      const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save template");
+      const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "Save template");
       await act(async () => {
         save?.click();
       });
@@ -170,7 +170,7 @@ describe("cable editor template confirmation banner", () => {
     const host = await renderEdit();
     await openTemplateDialog(host);
 
-    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save template");
+    const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "Save template");
     await act(async () => {
       save?.click();
     });
@@ -207,10 +207,10 @@ describe("cable editor template confirmation banner", () => {
     await openTemplateDialog(host);
 
     // The dialog and its User created category hint are unchanged.
-    expect(host.querySelector("#cable-template-name")).not.toBeNull();
-    expect(host.textContent).toContain("Category: User created");
+    expect(document.querySelector("#cable-template-name")).not.toBeNull();
+    expect(document.body.textContent).toContain("Category: User created");
 
-    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === "Save template");
+    const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "Save template");
     await act(async () => {
       save?.click();
     });
@@ -219,7 +219,7 @@ describe("cable editor template confirmation banner", () => {
     });
 
     // Dialog closed, confirmation banner shown, create call unchanged.
-    expect(host.querySelector("#cable-template-name")).toBeNull();
+    expect(document.querySelector("#cable-template-name")).toBeNull();
     expect(createCableTemplate).toHaveBeenCalledTimes(1);
     const sent = vi.mocked(createCableTemplate).mock.calls[0][0];
     expect(sent.document).toBeDefined();

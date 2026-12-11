@@ -39,6 +39,7 @@ describe("sidebar syntax reference", () => {
             knownPaths={new Set()}
             recent={[]}
             onClearRecent={() => undefined}
+            onRemoveRecent={() => undefined}
             attentionCount={null}
             currentFolder=""
             search=""
@@ -124,6 +125,7 @@ describe("sidebar syntax reference", () => {
               knownPaths={new Set()}
               recent={[]}
               onClearRecent={() => undefined}
+            onRemoveRecent={() => undefined}
               attentionCount={attentionCount}
               currentFolder=""
               search=""

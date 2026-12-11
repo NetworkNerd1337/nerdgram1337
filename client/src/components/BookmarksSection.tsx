@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BOOKMARK_FOLDERS_KEY,
@@ -29,6 +30,8 @@ type BookmarksSectionProps = {
   state: BookmarkState;
   knownPaths: ReadonlySet<string>;
   onChange: (next: BookmarkState) => void;
+  /** Themed buttons for the Bookmarks dialog. Settings and the compact list keep their own controls. */
+  dialog?: boolean;
 };
 
 type DropSpot = {
@@ -50,7 +53,11 @@ function newFolderId(): string {
   return `f${Math.random().toString(16).slice(2, 10)}`;
 }
 
-export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSectionProps) {
+function commandClass(dialog: boolean, compact: string, themed: string): string {
+  return dialog ? themed : compact;
+}
+
+export function BookmarksSection({ state, knownPaths, onChange, dialog = false }: BookmarksSectionProps) {
   const store = storage();
   const navigate = useNavigate();
   const [open, setOpen] = useState(() => readFlag(store, BOOKMARKS_OPEN_KEY, true));
@@ -66,6 +73,8 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
   const dragGuard = useRef<Event | null>(null);
   const { track: trackScroll, stop: stopScroll } = useBookmarkAutoScroll();
   const folderDrag = useBookmarkFolderDrag(state, onChange);
+  const newFolderRef = useRef<HTMLButtonElement>(null);
+  const draftAnchor = useRef<HTMLElement | null>(null);
 
   const cancelDragFrame = useCallback(() => {
     if (dragFrame.current != null) {
@@ -156,10 +165,17 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
     });
   };
 
-  const startDraft = (parentId: string | null) => {
+  const startDraft = (parentId: string | null, anchor?: HTMLElement | null) => {
+    draftAnchor.current = anchor ?? newFolderRef.current;
     setDraft("");
     setDraftParent(parentId);
     if (parentId && collapsed.has(parentId)) toggleFolder(parentId);
+  };
+
+  const closeDraft = () => {
+    setDraft(null);
+    const back = draftAnchor.current ?? newFolderRef.current;
+    requestAnimationFrame(() => back?.focus());
   };
 
   const renderItems = (folderId: string | null) => {
@@ -181,6 +197,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
             onUp={() => onChange(reorderBookmark(state, item.path, -1))}
             onDown={() => onChange(reorderBookmark(state, item.path, 1))}
             onMove={(nextFolder) => onChange(moveBookmark(state, item.path, nextFolder))}
+            dialog={dialog}
           />
         ))}
         <li
@@ -239,7 +256,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
               >
                 {folderDrag.before(folder.id) ? <span className="bookmark-insert" aria-hidden="true" /> : null}
                 <span className="bookmark-drag-handle" aria-label={`Drag folder ${folder.name}`} title="Drag to move">
-                  ::
+                  <DragGrip />
                 </span>
                 <button
                   type="button"
@@ -249,31 +266,30 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
                   onClick={() => toggleFolder(folder.id)}
                 />
                 {renaming === folder.id ? (
-                  <form
-                    className="sidebar-rename"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      onChange(renameBookmarkFolder(state, folder.id, renameValue));
-                      setRenaming(null);
-                    }}
-                  >
+                  <div className="sidebar-rename">
                     <input
                       aria-label={`Rename folder ${folder.name}`}
                       value={renameValue}
                       onChange={(event) => setRenameValue(event.target.value)}
                       autoFocus
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        onChange(renameBookmarkFolder(state, folder.id, renameValue));
+                        setRenaming(null);
+                      }}
                     />
-                  </form>
+                  </div>
                 ) : (
                   <span className="sidebar-row-label" title={folder.name}>
                     {folder.name}
                   </span>
                 )}
-                <RowActions label={`Actions for ${folder.name}`}>
-                  <button type="button" className="sidebar-mini" aria-label={`Move ${folder.name} up`} onClick={() => onChange(reorderBookmarkFolder(state, folder.id, -1))}>
+                <RowActions label={`Actions for ${folder.name}`} dialog={dialog}>
+                  <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")} aria-label={`Move ${folder.name} up`} onClick={() => onChange(reorderBookmarkFolder(state, folder.id, -1))}>
                     Up
                   </button>
-                  <button type="button" className="sidebar-mini" aria-label={`Move ${folder.name} down`} onClick={() => onChange(reorderBookmarkFolder(state, folder.id, 1))}>
+                  <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")} aria-label={`Move ${folder.name} down`} onClick={() => onChange(reorderBookmarkFolder(state, folder.id, 1))}>
                     Down
                   </button>
                   <label className="visually-hidden" htmlFor={`move-folder-${folder.id}`}>
@@ -281,7 +297,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
                   </label>
                   <select
                     id={`move-folder-${folder.id}`}
-                    className="sidebar-mini"
+                    className={commandClass(dialog, "sidebar-mini", "bookmark-menu-select")}
                     aria-label={`Move folder ${folder.name}`}
                     value=""
                     onChange={(event) => {
@@ -302,15 +318,15 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
                   </select>
                   <button
                     type="button"
-                    className="sidebar-mini"
+                    className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")}
                     aria-label={`New subfolder in ${folder.name}`}
-                    onClick={() => startDraft(folder.id)}
+                    onClick={(event) => startDraft(folder.id, event.currentTarget)}
                   >
                     New subfolder
                   </button>
                   <button
                     type="button"
-                    className="sidebar-mini"
+                    className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")}
                     aria-label={`Rename ${folder.name}`}
                     onClick={() => {
                       setRenaming(folder.id);
@@ -321,7 +337,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
                   </button>
                   <button
                     type="button"
-                    className="sidebar-mini"
+                    className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item is-danger")}
                     aria-label={`Delete folder ${folder.name}`}
                     onClick={() => onChange(deleteBookmarkFolder(state, folder.id))}
                   >
@@ -336,13 +352,14 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
                   {renderFolders(folder.id)}
                   {draft != null && draftParent === folder.id ? (
                     <FolderDraft
+                      dialog={dialog}
                       value={draft}
                       onChange={setDraft}
-                      onCancel={() => setDraft(null)}
+                      onCancel={closeDraft}
                       onSubmit={() => {
                         const next = createBookmarkFolder(state, draft, newFolderId(), folder.id);
                         if (next !== state) onChange(next);
-                        setDraft(null);
+                        closeDraft();
                       }}
                     />
                   ) : null}
@@ -359,7 +376,7 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
   const folderRoot = folderDrag.dragging && folderDrag.inside(null);
 
   return (
-    <section className="sidebar-block" aria-label="Bookmarks">
+    <section className={dialog ? "sidebar-block bookmark-dialog" : "sidebar-block"} aria-label="Bookmarks">
       <div className="sidebar-block-head">
         <button
           type="button"
@@ -371,7 +388,11 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
           <span className="visually-hidden">{open ? "Collapse bookmarks" : "Expand bookmarks"}</span>
         </button>
         <span className="sidebar-block-title">Bookmarks</span>
-        <button type="button" className="tree-collapse-all" onClick={() => navigate("/settings#bookmarks")}>
+        <button
+          type="button"
+          className={commandClass(dialog, "tree-collapse-all", "btn btn-ghost bookmark-command")}
+          onClick={() => navigate("/settings#bookmarks")}
+        >
           Manage
         </button>
       </div>
@@ -395,17 +416,23 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
           {renderFolders(null)}
           {draft != null && draftParent == null ? (
             <FolderDraft
+              dialog={dialog}
               value={draft}
               onChange={setDraft}
-              onCancel={() => setDraft(null)}
+              onCancel={closeDraft}
               onSubmit={() => {
                 const next = createBookmarkFolder(state, draft, newFolderId(), null);
                 if (next !== state) onChange(next);
-                setDraft(null);
+                closeDraft();
               }}
             />
           ) : (
-            <button type="button" className="sidebar-action" onClick={() => startDraft(null)}>
+            <button
+              ref={newFolderRef}
+              type="button"
+              className={commandClass(dialog, "sidebar-action", "btn btn-ghost bookmark-command")}
+              onClick={(event) => startDraft(null, event.currentTarget)}
+            >
               New folder
             </button>
           )}
@@ -416,38 +443,52 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
 }
 
 function FolderDraft({
+  dialog,
   value,
   onChange,
   onCancel,
   onSubmit,
 }: {
+  dialog: boolean;
   value: string;
   onChange: (value: string) => void;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
   return (
-    <form
-      className="sidebar-rename"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-    >
+    <div className="sidebar-rename bookmark-draft">
       <input
         aria-label="New bookmark folder name"
         value={value}
         placeholder="Folder name"
         autoFocus
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          onSubmit();
+        }}
       />
-      <button type="submit" className="sidebar-mini">
+      <button type="button" className={commandClass(dialog, "sidebar-mini", "btn btn-primary bookmark-command")} onClick={onSubmit}>
         Add
       </button>
-      <button type="button" className="sidebar-mini" onClick={onCancel}>
+      <button type="button" className={commandClass(dialog, "sidebar-mini", "btn btn-ghost bookmark-command")} onClick={onCancel}>
         Cancel
       </button>
-    </form>
+    </div>
+  );
+}
+
+function DragGrip() {
+  return (
+    <svg className="bookmark-grip" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+      <circle cx="5" cy="3.5" r="1.15" fill="currentColor" />
+      <circle cx="11" cy="3.5" r="1.15" fill="currentColor" />
+      <circle cx="5" cy="8" r="1.15" fill="currentColor" />
+      <circle cx="11" cy="8" r="1.15" fill="currentColor" />
+      <circle cx="5" cy="12.5" r="1.15" fill="currentColor" />
+      <circle cx="11" cy="12.5" r="1.15" fill="currentColor" />
+    </svg>
   );
 }
 
@@ -464,6 +505,7 @@ function BookmarkRow({
   onUp,
   onDown,
   onMove,
+  dialog,
 }: {
   path: string;
   missing: boolean;
@@ -477,6 +519,7 @@ function BookmarkRow({
   onUp: () => void;
   onDown: () => void;
   onMove: (folderId: string | null) => void;
+  dialog: boolean;
 }) {
   const name = displayName(path);
   const tip = name === path ? name : `${name} (${path})`;
@@ -501,11 +544,11 @@ function BookmarkRow({
           {name}
         </Link>
       )}
-      <RowActions label={`Actions for ${name}`}>
-        <button type="button" className="sidebar-mini" aria-label={`Move ${name} up`} onClick={onUp}>
+      <RowActions label={`Actions for ${name}`} dialog={dialog}>
+        <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")} aria-label={`Move ${name} up`} onClick={onUp}>
           Up
         </button>
-        <button type="button" className="sidebar-mini" aria-label={`Move ${name} down`} onClick={onDown}>
+        <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")} aria-label={`Move ${name} down`} onClick={onDown}>
           Down
         </button>
         <label className="visually-hidden" htmlFor={`move-${path}`}>
@@ -513,7 +556,7 @@ function BookmarkRow({
         </label>
         <select
           id={`move-${path}`}
-          className="sidebar-mini"
+          className={commandClass(dialog, "sidebar-mini", "bookmark-menu-select")}
           aria-label={`Folder for ${name}`}
           value=""
           onChange={(event) => {
@@ -531,7 +574,7 @@ function BookmarkRow({
             </option>
           ))}
         </select>
-        <button type="button" className="sidebar-mini" aria-label={`Remove bookmark ${name}`} onClick={onRemove}>
+        <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item is-danger")} aria-label={`Remove bookmark ${name}`} onClick={onRemove}>
           Remove
         </button>
       </RowActions>
@@ -543,19 +586,23 @@ function placeActionsMenu(button: HTMLButtonElement, panel: HTMLElement) {
   const rect = button.getBoundingClientRect();
   const width = panel.offsetWidth;
   const height = panel.offsetHeight;
-  let left = rect.left - width - 4;
-  let top = rect.top;
-  if (left < 8) {
-    left = Math.max(8, rect.left - width - 4);
-    top = rect.bottom + 4;
-  }
-  if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+  const footer = button.closest(".modal")?.querySelector(".modal-actions")?.getBoundingClientRect();
+  const bottomLimit = Math.min(window.innerHeight - 8, footer ? footer.top - 8 : window.innerHeight - 8);
+  let left = rect.right - width;
+  if (left < 8) left = 8;
   if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
+  let top = rect.bottom + 4;
+  if (top + height > bottomLimit) top = Math.max(8, rect.top - height - 4);
   panel.style.top = `${top}px`;
   panel.style.left = `${left}px`;
 }
 
-function RowActions({ label, children }: { label: string; children: ReactNode }) {
+function menuItems(panel: HTMLElement | null): HTMLElement[] {
+  if (!panel) return [];
+  return [...panel.querySelectorAll<HTMLElement>("button, select")].filter((item) => !item.hasAttribute("disabled"));
+}
+
+function RowActions({ label, dialog, children }: { label: string; dialog: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -569,18 +616,45 @@ function RowActions({ label, children }: { label: string; children: ReactNode })
 
   useLayoutEffect(() => {
     if (!open || !buttonRef.current || !panelRef.current) return;
-    placeActionsMenu(buttonRef.current, panelRef.current);
+    const place = () => {
+      if (buttonRef.current && panelRef.current) placeActionsMenu(buttonRef.current, panelRef.current);
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.querySelector<HTMLElement>("button, select")?.focus();
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (event.target instanceof HTMLSelectElement) return;
+      const items = menuItems(panelRef.current);
+      if (items.length === 0) return;
       event.preventDefault();
-      close(true);
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      const next = event.key === "ArrowDown" ? index + 1 : index - 1;
+      items[(next + items.length) % items.length]?.focus();
     };
     const onPointer = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onPointer);
@@ -590,25 +664,27 @@ function RowActions({ label, children }: { label: string; children: ReactNode })
     };
   }, [open]);
 
+  const panel = open ? (
+    <div ref={panelRef} id={panelId} className="sidebar-menu-panel bookmark-actions-menu" role="menu" aria-label={label}>
+      {children}
+    </div>
+  ) : null;
+
   return (
     <div className="sidebar-menu" ref={ref}>
       <button
         ref={buttonRef}
         type="button"
-        className="sidebar-mini"
+        className={commandClass(dialog, "sidebar-mini", "btn btn-ghost bookmark-command")}
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-controls={panelId}
         aria-label={label}
         onClick={() => setOpen((value) => !value)}
       >
         Actions
       </button>
-      {open ? (
-        <div ref={panelRef} id={panelId} className="sidebar-menu-panel" role="group" aria-label={label}>
-          {children}
-        </div>
-      ) : null}
+      {panel && typeof document !== "undefined" ? createPortal(panel, document.body) : panel}
     </div>
   );
 }

@@ -396,7 +396,7 @@ describe("bookmark rows", () => {
       first?.click();
     });
     expect(first?.getAttribute("aria-expanded")).toBe("true");
-    expect(document.querySelector("[aria-label='Actions for A']")?.parentElement?.querySelector(".sidebar-menu-panel")).toBeTruthy();
+    expect(document.querySelector(".sidebar-menu-panel")).toBeTruthy();
     expect(rowA.offsetTop).toBe(topA);
     expect(rowB.offsetTop).toBe(topB);
     act(() => {

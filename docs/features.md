@@ -390,13 +390,14 @@ In the sidebar, Recent is a compact row showing how many items are in the list. 
 
 - A rename or move keeps the row.
 - A deleted or trashed diagram drops off.
-- **Clear all** in the dialog empties the list.
+- Each card has a remove control. Removing one item leaves the dialog open and updates the sidebar count. Removing the last item closes the dialog.
+- **Clear all** empties the list and closes the dialog. A filter that matches nothing leaves the dialog open.
 
-The dialog shows entries in a responsive grid — two or more columns on wide windows, a single column on narrow ones. Each item shows a real preview thumbnail (Mermaid render for diagrams, cable map preview for `.cablemap.json` items) with pending, empty, and failed states plus retry, matching the dashboard card, alongside the name, path, open time, and a type badge.
+The dialog shows entries in a responsive grid — two or more columns on wide windows, a single column on narrow ones. Each item shows the same preview as its dashboard card (Mermaid render for diagrams, the cable map's own preview for `.cablemap.json` items, with the "Cable map" picture only when that map has no preview) with pending, empty, and failed states plus retry, alongside the name, path, open time, and a type badge.
 
 ### Bookmarks
 
-Bookmarks are the old favorites, with folders that can sit inside other folders. In the sidebar, Bookmarks is a compact row showing how many items are bookmarked. Clicking it opens a roomy dialog showing the same bookmark list as **Settings → Bookmarks**, with folders, one-line rows, tooltips, and drag-and-drop reordering. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).
+Bookmarks are the old favorites, with folders that can sit inside other folders. In the sidebar, Bookmarks is a compact row showing how many items are bookmarked. Clicking it opens a roomy dialog showing the same bookmark list as **Settings → Bookmarks**, with folders, one-line rows, tooltips, and drag-and-drop reordering. **Manage**, **New folder**, **Add**, **Cancel**, and **Actions** are buttons. The dialog footer is a single **Close** button. On a shared library, everyone sees the same bookmarks. See [Team use](team-use.md#what-the-team-shares).
 
 The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder expands and collapses, and a folder inside another is indented the same way as the diagram tree.
 
@@ -410,7 +411,7 @@ The sidebar and **Settings → Bookmarks** show the folders as a tree. A folder 
 
 #### Actions menu
 
-**Actions** on a bookmark or a bookmark folder opens over the list, so the other rows stay put. With one menu open, one click on another row's **Actions** switches to that menu. Escape closes it and returns to the button. The menu has Up, Down, Move, Rename, Delete, and Remove, so the name keeps the width.
+**Actions** on a bookmark or a bookmark folder opens over the list, so the other rows stay put. With one menu open, one click on another row's **Actions** switches to that menu. Escape closes the menu and returns to the button. A second Escape closes the Bookmarks dialog. The menu has Up, Down, Move, Rename, Delete, and Remove, so the name keeps the width.
 
 | Item | What it does |
 | --- | --- |

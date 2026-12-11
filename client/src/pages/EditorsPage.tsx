@@ -14,7 +14,7 @@ import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
-import { pruneRecent, readRecent, writeRecent } from "../lib/recent";
+import { pruneRecent, readRecent, removeRecent, writeRecent } from "../lib/recent";
 
 type EditorRow = {
   path: string;
@@ -34,6 +34,7 @@ export function EditorsPage() {
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const [recentCleared, setRecentCleared] = useState(false);
+  const [recentRevision, setRecentRevision] = useState(0);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
   const [error, setError] = useState("");
   useCommandHost({
@@ -50,7 +51,8 @@ export function EditorsPage() {
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(window.localStorage);
-    if (loading) return stored;
+    // recentRevision only changes after one item is removed. It is never negative.
+    if (loading || recentRevision < 0) return stored;
     const paths = new Set<string>();
     const walk = (nodes: typeof tree) => {
       for (const node of nodes) {
@@ -61,7 +63,7 @@ export function EditorsPage() {
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
     return pruneRecent(stored, paths);
-  }, [cableMaps, loading, recentCleared, tree]);
+  }, [cableMaps, loading, recentCleared, recentRevision, tree]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -105,6 +107,11 @@ export function EditorsPage() {
             writeRecent(window.localStorage, []);
             setRecentCleared(true);
           }}
+          onRemoveRecent={(path) => {
+            writeRecent(window.localStorage, removeRecent(readRecent(window.localStorage), path));
+            setRecentRevision((value) => value + 1);
+          }}
+          cableMaps={cableMaps}
           attentionCount={null}
           currentFolder="__editing__"
           search=""

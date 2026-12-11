@@ -13,8 +13,15 @@ type BookmarksDialogProps = {
  *  dialog, the sidebar count, and Settings -> Bookmarks always show the same list. */
 export function BookmarksDialog({ bookmarks, knownPaths, onChange, onClose }: BookmarksDialogProps) {
   return (
-    <Modal title="Bookmarks" onClose={onClose} className="wide" confirmLabel="Close" onConfirm={onClose}>
-      <BookmarksSection state={bookmarks} knownPaths={knownPaths} onChange={onChange} />
+    <Modal
+      title="Bookmarks"
+      onClose={onClose}
+      className="wide bookmarks-dialog"
+      confirmLabel="Close"
+      showCancel={false}
+      onConfirm={onClose}
+    >
+      <BookmarksSection state={bookmarks} knownPaths={knownPaths} onChange={onChange} dialog />
     </Modal>
   );
 }

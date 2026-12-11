@@ -105,7 +105,7 @@ describe("cable map ui", () => {
       });
       expect(document.documentElement.dataset.theme).toBe(theme);
       expect(host.textContent).toContain("New cable map");
-      expect(host.querySelector("input[id='cable-map-name']")).toBeTruthy();
+      expect(document.querySelector("input[id='cable-map-name']")).toBeTruthy();
       act(() => root?.unmount());
       root = null;
       document.body.innerHTML = "";
@@ -126,7 +126,7 @@ describe("cable map ui", () => {
         </MemoryRouter>,
       );
     });
-    expect(host.querySelector("input[id='cable-map-name']")?.getAttribute("value")).toBe(doc.name);
+    expect(document.querySelector("input[id='cable-map-name']")?.getAttribute("value")).toBe(doc.name);
     act(() => root?.unmount());
     root = null;
     document.body.innerHTML = "";
