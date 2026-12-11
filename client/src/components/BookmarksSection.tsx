@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   BOOKMARK_FOLDERS_KEY,
   BOOKMARKS_OPEN_KEY,
@@ -52,6 +52,7 @@ function newFolderId(): string {
 
 export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSectionProps) {
   const store = storage();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(() => readFlag(store, BOOKMARKS_OPEN_KEY, true));
   const [collapsed, setCollapsed] = useState(() => readIdSet(store, BOOKMARK_FOLDERS_KEY));
   const [draft, setDraft] = useState<string | null>(null);
@@ -370,9 +371,9 @@ export function BookmarksSection({ state, knownPaths, onChange }: BookmarksSecti
           <span className="visually-hidden">{open ? "Collapse bookmarks" : "Expand bookmarks"}</span>
         </button>
         <span className="sidebar-block-title">Bookmarks</span>
-        <Link className="tree-collapse-all" to="/settings#bookmarks">
+        <button type="button" className="tree-collapse-all" onClick={() => navigate("/settings#bookmarks")}>
           Manage
-        </Link>
+        </button>
       </div>
       {open ? (
         <div
