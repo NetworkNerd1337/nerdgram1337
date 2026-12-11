@@ -5,11 +5,13 @@ type FileNameFieldProps = {
   value: string;
   taken?: readonly string[];
   autoFocus?: boolean;
+  /** File extension shown beside the input. Pass "" for cable maps (.cablemap.json). */
+  suffix?: string;
   onChange: (value: string) => void;
 };
 
 /** Required file name, with the `.mmd` suffix beside it and a collision hint. */
-export function FileNameField({ id, value, taken = [], autoFocus = false, onChange }: FileNameFieldProps) {
+export function FileNameField({ id, value, taken = [], autoFocus = false, suffix = ".mmd", onChange }: FileNameFieldProps) {
   const issue = fileNameIssue(value, taken);
   return (
     <div className="file-name-field">
@@ -25,7 +27,7 @@ export function FileNameField({ id, value, taken = [], autoFocus = false, onChan
           onChange={(event) => onChange(event.target.value)}
         />
         <span className="file-name-suffix" aria-hidden="true">
-          .mmd
+          {suffix}
         </span>
       </div>
       {issue.empty ? (
@@ -35,7 +37,7 @@ export function FileNameField({ id, value, taken = [], autoFocus = false, onChan
       ) : null}
       {issue.taken ? (
         <p className="file-name-hint" role="status">
-          {issue.taken}.mmd is already in this folder.{" "}
+          {issue.taken}{suffix} is already in this folder.{" "}
           <button type="button" className="btn btn-ghost" onClick={() => onChange(issue.suggestion)}>
             Use {issue.suggestion}
           </button>
