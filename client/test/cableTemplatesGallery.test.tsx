@@ -31,6 +31,11 @@ vi.mock("../src/api", async () => {
       bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
       setBookmarks: vi.fn(async (value: unknown) => value),
       listCableMaps: vi.fn(async () => ({ maps: [] })),
+      writeCableMap: vi.fn(async (_path: string, _document: unknown) => ({
+        path: _path,
+        hash: "h1",
+        mtimeMs: 0,
+      })),
       cableTemplates: vi.fn(async () => ({ templates: [] })),
       templates: vi.fn(async () => ({
         templates: [
@@ -246,17 +251,17 @@ describe("cable templates in the gallery", () => {
     expect(document.getElementById("where")?.textContent?.startsWith("/templates|")).toBe(true);
   });
 
-  it("opens the Use template dialog for a cable map, then opens the draft on confirm", async () => {
+  it("saves a cable map from the Use template dialog and opens the editor", async () => {
     await render();
     let cable = card("Single IDF");
     await act(async () => {
       cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    // The styled dialog opens; the cable editor is not opened yet.
+    // The cable-map save dialog opens; the cable editor is not opened yet.
     expect(document.getElementById("template-name")).not.toBeNull();
     expect(document.body.textContent).toContain("Use Single IDF");
-    expect(document.body.textContent).toContain("Create diagram");
-    expect(document.body.textContent).not.toContain("/tools/cables/new");
+    expect(document.body.textContent).toContain("Create Cable Map");
+    expect(document.body.textContent).not.toContain("Create diagram");
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
 
     // Cancel closes the dialog and stays in the gallery.
@@ -268,7 +273,7 @@ describe("cable templates in the gallery", () => {
     expect(document.getElementById("template-name")).toBeNull();
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
 
-    // Confirm opens the cable map as an unsaved draft in the cable editor.
+    // Confirm saves the cable map file in the chosen folder and opens the editor.
     cable = card("Single IDF");
     await act(async () => {
       cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -281,14 +286,18 @@ describe("cable templates in the gallery", () => {
     await act(async () => {
       document
         .querySelectorAll("button")
-        .forEach((button) => { if (button.textContent === "Create diagram") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+        .forEach((button) => { if (button.textContent === "Create Cable Map") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     });
     await act(async () => {
       await Promise.resolve();
     });
+    expect(api.writeCableMap).toHaveBeenCalledTimes(1);
+    const calls = (api.writeCableMap as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[0][0]).toBe("My single IDF.cablemap.json");
+    expect(calls[0][1]).toMatchObject({ name: "My single IDF" });
     const where = document.getElementById("where")?.textContent ?? "";
-    expect(where.startsWith("/tools/cables/new")).toBe(true);
-    expect(where).toContain("cable-single-idf");
+    expect(where.startsWith("/tools/cables/edit/")).toBe(true);
+    expect(where).toContain("My single IDF.cablemap.json");
   });
 
   it("keeps diagram use on the file dialog", async () => {

@@ -6739,6 +6739,103 @@ body[data-presenting="true"] .support-link {
   margin-left: 1rem;
 }
 
+/* Recent dialog: items fill the dialog width in a responsive grid —
+   2+ columns when wide, a single column when narrow. */
+.recent-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.recent-row {
+  margin: 0;
+}
+
+.recent-row-button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.5rem 0.6rem;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+  width: 100%;
+}
+
+.recent-row-button:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.recent-thumb {
+  position: relative;
+  height: 140px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-muted);
+  display: grid;
+  place-items: center;
+}
+
+.recent-type-badge {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+
+.recent-type-badge svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 1;
+}
+
+.recent-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.recent-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-path {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-time {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  margin-top: auto;
+}
+
 .sidebar-block-body.is-dragging .bookmark-folder,
 .sidebar-block-body.is-dragging .bookmark-drop-zone,
 .bookmark-manage.is-dragging .bookmark-folder {
