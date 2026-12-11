@@ -584,15 +584,21 @@ function BookmarkRow({
 
 function placeActionsMenu(button: HTMLButtonElement, panel: HTMLElement) {
   const rect = button.getBoundingClientRect();
-  const width = panel.offsetWidth;
-  const height = panel.offsetHeight;
   const footer = button.closest(".modal")?.querySelector(".modal-actions")?.getBoundingClientRect();
   const bottomLimit = Math.min(window.innerHeight - 8, footer ? footer.top - 8 : window.innerHeight - 8);
+  const maxHeight = Math.max(80, bottomLimit - 8);
+  const maxWidth = Math.max(120, window.innerWidth - 16);
+  panel.style.maxHeight = `${maxHeight}px`;
+  panel.style.maxWidth = `${maxWidth}px`;
+  panel.style.overflow = "auto";
+  const width = panel.offsetWidth;
+  const height = panel.offsetHeight;
   let left = rect.right - width;
   if (left < 8) left = 8;
   if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
   let top = rect.bottom + 4;
   if (top + height > bottomLimit) top = Math.max(8, rect.top - height - 4);
+  if (top + height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - height - 8);
   panel.style.top = `${top}px`;
   panel.style.left = `${left}px`;
 }
@@ -665,7 +671,13 @@ function RowActions({ label, dialog, children }: { label: string; dialog: boolea
   }, [open]);
 
   const panel = open ? (
-    <div ref={panelRef} id={panelId} className="sidebar-menu-panel bookmark-actions-menu" role="menu" aria-label={label}>
+    <div
+      ref={panelRef}
+      id={panelId}
+      className={`sidebar-menu-panel bookmark-actions-menu${dialog ? " is-above-modal" : ""}`}
+      role="menu"
+      aria-label={label}
+    >
       {children}
     </div>
   ) : null;

@@ -127,6 +127,7 @@ describe("bookmark rows", () => {
       actions?.click();
     });
     expect(actions?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector(".bookmark-actions-menu")?.classList.contains("is-above-modal")).toBe(false);
     for (const name of ["Move Palo Alto SD-WAN up", "Move Palo Alto SD-WAN down", "Folder for Palo Alto SD-WAN", "Remove bookmark Palo Alto SD-WAN"]) {
       expect(document.querySelector(`[aria-label='${name}']`)).toBeTruthy();
     }

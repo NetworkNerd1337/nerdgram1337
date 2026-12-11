@@ -49,6 +49,11 @@
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* Sidebar menus sit under dialogs. A menu opened from a dialog sits above that dialog and under confirm. */
+  --z-menu: 30;
+  --z-modal: 40;
+  --z-modal-menu: 55;
+  --z-confirm: 80;
   color: var(--ink);
   background:
     radial-gradient(1200px 500px at 10% -10%, rgba(215, 235, 244, 0.9), transparent 55%),
@@ -3617,7 +3622,7 @@ button.status-pill {
   justify-content: center;
   align-items: safe center;
   justify-content: safe center;
-  z-index: 40;
+  z-index: var(--z-modal);
   box-sizing: border-box;
   padding: 1rem;
   overflow: auto;
@@ -4781,7 +4786,7 @@ button.status-pill {
 }
 
 .confirm-backdrop {
-  z-index: 80;
+  z-index: var(--z-confirm);
 }
 
 .presentation-legend {
@@ -6958,6 +6963,11 @@ body[data-presenting="true"] .support-link {
   font-size: 0.85rem;
 }
 
+.bookmark-dialog .sidebar-block-body > .bookmark-command {
+  align-self: flex-start;
+  width: auto;
+}
+
 .bookmark-draft {
   display: flex;
   flex-wrap: wrap;
@@ -7016,10 +7026,6 @@ body[data-presenting="true"] .support-link {
   padding: 0.35rem 0.5rem;
 }
 
-.bookmark-actions-menu {
-  z-index: 70;
-}
-
 .sidebar-row-label {
   min-width: 0;
   overflow: hidden;
@@ -7070,7 +7076,7 @@ button.breadcrumb-current {
 
 .sidebar-menu-panel {
   position: fixed;
-  z-index: 30;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -7082,6 +7088,10 @@ button.breadcrumb-current {
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow);
+}
+
+.sidebar-menu-panel.is-above-modal {
+  z-index: var(--z-modal-menu);
 }
 
 .sidebar-mini,
