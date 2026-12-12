@@ -108,6 +108,10 @@ const TRANSLATORS: Record<string, { name: string; body: string }> = {
     name: "Batfish",
     body: "Batfish draws the devices and the layer-1 or BGP edges in this snapshot. For a fuller topology, add LLDP or CDP links to the snapshot before you export it.",
   },
+  itop: {
+    name: "iTop / TeemIP",
+    body: "iTop / TeemIP draws the devices and connections in this export. A device or link the export does not include is not on the diagram.",
+  },
 };
 
 export function builtinSourceNotice(format: string): SourceNotice {

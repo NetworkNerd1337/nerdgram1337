@@ -22,6 +22,7 @@ A translator turns a saved export into canonical network JSON.
 - [PRTG](#prtg)
 - [Terraform](#terraform)
 - [Batfish](#batfish)
+- [iTop / TeemIP](#itop-teemip)
 - [Picker](#picker)
 - [Add a translator](#add-a-translator)
 
@@ -289,6 +290,49 @@ Accepted shapes for a question are a records array (pandas `to_json(orient="reco
 To build `layer1_topology.json` upstream, export CDP or LLDP neighbors, write one edge per neighbor with `hostname` and `interfaceName` on `node1` and `node2`, and save that object under the name and folder above. Then init the snapshot and export `interfaceProperties`, `layer3Edges`, and `switchedVlanProperties`.
 
 Samples: [config-only.json](samples/translators/batfish/config-only.json) and [layer1.json](samples/translators/batfish/layer1.json).
+
+## iTop / TeemIP
+
+Id `itop`. Display name iTop / TeemIP. The input is a saved iTop REST `core/get` response. TeemIP is iTop plus IPAM extensions, so the same file covers both. NerdGram does not call `rest.php`, does not log in, and does not store a token. Save the response, not the request. Do not paste a request that contains your login or token. The examples below use `YOUR_TOKEN` only to show where a token would sit in a request you run yourself.
+
+Run these operations and save each response. `output_fields` of `*+` returns every attribute of every subclass. Link-set fields (`*_list`) are ignored. A large CMDB should narrow the key with OQL, for example `"key": "SELECT ConnectableCI WHERE status = 'production'"`, or filter by `location_id` or `org_id`. Do not set `limit`. Pagination is not followed. The iTop REST service is documented at [REST/JSON](https://www.itophub.io/wiki/page?id=latest:advancedtopics:rest_json). Class and field names come from the [iTop config management datamodel](https://github.com/Combodo/iTop/blob/develop/datamodels/2.x/itop-config-mgmt/datamodel.itop-config-mgmt.xml). TeemIP's `managementip_id` is an external key to `IPAddress` in [teemip-config-mgmt-adaptor](https://github.com/TeemIp/teemip-core-ip-mgmt/blob/master/teemip-config-mgmt-adaptor/datamodel.teemip-config-mgmt-adaptor.xml).
+
+```json
+{ "operation": "core/get", "class": "ConnectableCI", "key": "SELECT ConnectableCI",
+  "output_fields": "*+", "auth_token": "YOUR_TOKEN" }
+
+{ "operation": "core/get", "class": "PhysicalInterface", "key": "SELECT PhysicalInterface",
+  "output_fields": "name, connectableci_id, connectableci_name, speed, ipaddress, ipmask, comment" }
+
+{ "operation": "core/get", "class": "lnkConnectableCIToNetworkDevice", "key": "SELECT lnkConnectableCIToNetworkDevice",
+  "output_fields": "connectableci_id, connectableci_name, networkdevice_id, networkdevice_name, network_port, device_port, connection_type" }
+
+{ "operation": "core/get", "class": "VLAN", "key": "SELECT VLAN",
+  "output_fields": "vlan_tag, description" }
+```
+
+The recommended file is a wrapper. `devices` is required. `interfaces`, `connections`, and `vlans` are optional. Each value is one raw response, `{ "objects", "code", "message" }`. A devices-only file is valid. A single bare response is also accepted and is classified by the `class` of its first object. A response whose `code` is not 0 is refused. `objects: null` is an empty section.
+
+Every object in `devices` becomes a device, whatever its class. `role` is that class. Links exist only between a network device and another connectable CI, because that is what `lnkConnectableCIToNetworkDevice` stores. A pair written from both ends is one link. `network_port` is the port on the network device, and `device_port` is the port on the other CI. A port name that is not in the interface list becomes a placeholder interface. IPAM objects such as subnets and address ranges are not drawn. `speed` is left empty because iTop does not document the unit. `brand_name` and `iosversion_name` are not copied to `platform`.
+
+| Canonical field | iTop source |
+| --- | --- |
+| `device.name` | `fields.name` |
+| `device.role` | the object's `class` |
+| `device.site` | `fields.location_name` |
+| `device.model` | `fields.model_name` |
+| `device.managementIp` | `fields.managementip` when it is an address. Otherwise `managementip_id_friendlyname`, or `managementip_id` when that saved value is address text. A numeric key alone is left empty. A class with none of these fields gets no address and no warning |
+| `interface.device` | `connectableci_id`, else `connectableci_name` |
+| `interface.name` | `fields.name` |
+| `interface.description` | first line of `fields.comment` |
+| `interface.ipv4` / `ipv6` | `ipaddress` and `ipmask`. A missing or non-contiguous mask is a host route |
+| `interface.speed` | not mapped |
+| `links[]` | one link per `lnkConnectableCIToNetworkDevice` row. `connection_type` is not drawn |
+| `vlans[]` | `vlan_tag` is `id` (1 to 4094). The first line of `description` is `name` |
+
+A diagram stops at 2,000 nodes. The convert body stops at 4 MiB. When the export has more than 2,000 devices the translator still returns the document and warns you to narrow the OQL key, for example `SELECT ConnectableCI WHERE status = 'production'`, and save it again.
+
+Samples: [campus.json](samples/translators/itop/campus.json) and [devices-only.json](samples/translators/itop/devices-only.json).
 
 ## Picker
 

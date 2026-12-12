@@ -155,7 +155,7 @@ export function GenerateWizard({
         onFinished={(step) => dispatch({ type: "go", step })}
       />
 
-      {state.fatal ? <div className="error-banner">{state.fatal}</div> : null}
+      {state.fatal ? <DismissibleBanner message={state.fatal} /> : null}
       <IssueList title={issueListTitle(state.translatorId ? "network" : state.format, state.detectedFormat)} issues={state.errors} />
       {state.step !== "input" ? <IssueList title="Warnings" issues={state.warnings} /> : null}
 
@@ -741,17 +741,36 @@ function dataPlaceholder(format: WizardState["format"]): string {
   return "Local Device,Local Port,Remote Device,Remote Port\nCore,Gi0/0,Atlanta,Gi0/1";
 }
 
-function IssueList({ title, issues }: { title: string; issues: { row?: number; path?: string; message: string }[] }) {
-  if (issues.length === 0) return null;
+function DismissibleBanner({ message }: { message: string }) {
+  const [hidden, setHidden] = useState<string | null>(null);
+  if (hidden === message) return null;
   return (
-    <div className="error-banner" role="alert">
-      <strong>{title}</strong>
-      <ul>
-        {issues.map((issue) => {
-          const text = listedIssueText(issue);
-          return <li key={`${issue.path ?? ""}-${issue.row ?? ""}-${text}`}>{text}</li>;
-        })}
-      </ul>
+    <div className="error-banner banner-row" role="alert">
+      <p>{message}</p>
+      <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setHidden(message)}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+function IssueList({ title, issues }: { title: string; issues: { row?: number; path?: string; message: string }[] }) {
+  const [open, setOpen] = useState(true);
+  if (!open || issues.length === 0) return null;
+  return (
+    <div className="error-banner banner-row" role="alert">
+      <div>
+        <strong>{title}</strong>
+        <ul>
+          {issues.map((issue) => {
+            const text = listedIssueText(issue);
+            return <li key={`${issue.path ?? ""}-${issue.row ?? ""}-${text}`}>{text}</li>;
+          })}
+        </ul>
+      </div>
+      <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setOpen(false)}>
+        ×
+      </button>
     </div>
   );
 }
