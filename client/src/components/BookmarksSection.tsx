@@ -280,6 +280,13 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
                       }}
                     />
                   </div>
+                ) : dialog ? (
+                  <span className="sidebar-row-label bookmark-folder-name" title={folder.name}>
+                    <span className="bookmark-folder-chip">
+                      <FolderMark />
+                      <span>{folder.name}</span>
+                    </span>
+                  </span>
                 ) : (
                   <span className="sidebar-row-label" title={folder.name}>
                     {folder.name}
@@ -497,6 +504,39 @@ function DragGrip() {
   );
 }
 
+function FolderMark() {
+  return (
+    <svg className="bookmark-kind" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M1.6 4.2A1.4 1.4 0 0 1 3 2.8h2.9l1.15 1.35H13a1.4 1.4 0 0 1 1.4 1.4v6.15A1.4 1.4 0 0 1 13 13.1H3a1.4 1.4 0 0 1-1.4-1.4V4.2Z"
+      />
+    </svg>
+  );
+}
+
+function ItemMark({ cable }: { cable: boolean }) {
+  if (cable) {
+    return (
+      <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          d="M2.5 8h11M5.2 5.4 2.5 8l2.7 2.6M10.8 5.4 13.5 8l-2.7 2.6"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <rect x="3.2" y="2.2" width="9.6" height="11.6" rx="1.3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M5.6 6.1h4.8M5.6 8.5h4.8M5.6 10.9h3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function BookmarkRow({
   path,
   missing,
@@ -541,11 +581,13 @@ function BookmarkRow({
       {insert ? <span className="bookmark-insert" aria-hidden="true" /> : null}
       {missing ? (
         <span className="sidebar-row-label is-missing" title={`${tip} (missing)`}>
+          {dialog ? <ItemMark cable={isCableMapPath(path)} /> : null}
           {name}
           <span className="sidebar-missing"> Missing</span>
         </span>
       ) : (
         <Link className="sidebar-row-label" to={isCableMapPath(path) ? cableMapEditHref(path) : `/edit/${path}`} title={tip}>
+          {dialog ? <ItemMark cable={isCableMapPath(path)} /> : null}
           {name}
         </Link>
       )}

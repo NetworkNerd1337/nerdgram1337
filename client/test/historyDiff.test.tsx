@@ -135,6 +135,16 @@ describe("history diff dialog", () => {
     });
 
     expect(container.querySelector("[aria-label='Diff legend']")).toBeTruthy();
+    expect(container.querySelector(".diff-summary h4")?.textContent).toBe("Change Summary");
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const copy = container.querySelector<HTMLButtonElement>("[aria-label='Copy change summary']");
+    expect(copy?.textContent).toContain("Copy");
+    await act(async () => {
+      copy?.click();
+    });
+    expect(writeText).toHaveBeenCalledWith("- Removed node old-fw.");
+    expect(container.querySelector("[aria-label='Copied']")?.textContent).toContain("Copied");
     expect(container.textContent).toContain("Removed node old-fw.");
     expect(container.textContent).toContain("This comparison is read-only");
     expect(container.textContent).toContain("Added");
@@ -291,6 +301,8 @@ describe("history diff dialog", () => {
       compare?.click();
     });
     expect(container.textContent).toContain("does not change the cable map");
+    expect(container.textContent).toContain("Change Summary");
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent === "Merged")).toBe(true);
     expect(container.textContent).not.toContain("Export SVG");
     expect(container.textContent).not.toContain("Present");
     const side = [...container.querySelectorAll("button")].find((button) => button.textContent === "Side by side");
@@ -400,6 +412,98 @@ describe("history diff dialog", () => {
     expect(addedLine.some((line) => line?.includes("v-two"))).toBe(true);
     const removedLine = [...container.querySelectorAll(".diff-json-line.is-remove")].map((node) => node.textContent);
     expect(removedLine.some((line) => line?.includes("v-two"))).toBe(false);
+  });
+
+  it("shows a merged cable schedule with the legend colours", async () => {
+    const cable = (name: string, runs: { id: string; label: string; media?: string }[]) =>
+      JSON.stringify({
+        kind: "nerdgram.cablemap",
+        version: 1,
+        name,
+        runs: runs.map((run) => ({ id: run.id, label: run.label, media: run.media ?? "Cat6" })),
+        trunks: [],
+      });
+    history.mockResolvedValue({
+      path: "Lab/Edge.cablemap.json",
+      retention: 20,
+      baselineCap: 20,
+      baselineCount: 0,
+      revisions: [{ ...revision, name: null, note: null }],
+    });
+    historyDiff.mockResolvedValue({
+      path: "Lab/Edge.cablemap.json",
+      semantic: false,
+      diagramType: "cable map",
+      note: "Schedule rows",
+      from: { ref: "rev-1", id: "rev-1", name: null, label: "Earlier", createdAt: revision.createdAt },
+      to: { ref: "current", id: null, name: null, label: "Current", createdAt: "2026-11-21T15:00:00.000Z" },
+      text: { unified: "", rows: [] },
+      frontMatter: [],
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      clicks: { added: [], removed: [], changed: [] },
+      subgraphs: { added: [], removed: [], changed: [] },
+      summary: ["1 added", "1 removed", "1 changed"],
+      counts: {
+        nodesAdded: 1,
+        nodesRemoved: 1,
+        nodesChanged: 1,
+        edgesAdded: 0,
+        edgesRemoved: 0,
+        edgesChanged: 0,
+        clicksAdded: 0,
+        clicksRemoved: 0,
+        clicksChanged: 0,
+        frontMatter: 0,
+      },
+      markdown: "",
+      visualSource: null,
+      fromSource: cable("Edge", [
+        { id: "r1", label: "A-1" },
+        { id: "r2", label: "A-2", media: "Cat6" },
+        { id: "r3", label: "Gone" },
+      ]),
+      toSource: cable("Edge", [
+        { id: "r1", label: "A-1" },
+        { id: "r2", label: "A-2", media: "Cat6A" },
+        { id: "r4", label: "New" },
+      ]),
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog
+          path="Lab/Edge.cablemap.json"
+          lockToken={null}
+          canRestore
+          subject="cable map"
+          onClose={() => undefined}
+          onRestored={() => undefined}
+        />,
+      );
+    });
+    const compare = [...container.querySelectorAll("button")].find((button) => button.textContent === "Compare");
+    await act(async () => {
+      compare?.click();
+    });
+    const views = [...container.querySelectorAll(".diff-views button")].map((button) => button.textContent);
+    expect(views).toEqual(["Merged", "Side by side", "Text"]);
+    expect(container.querySelector(".diff-views .btn-primary")?.textContent).toBe("Merged");
+    expect(container.querySelector("[aria-label='Merged cable map']")).toBeTruthy();
+    expect(container.querySelector(".cable-merged-row.is-same")?.textContent).toContain("Unchanged");
+    expect(container.querySelector(".cable-merged-row.is-same")?.textContent).toContain("A-1");
+    expect(container.querySelector(".cable-merged-row.is-change .is-cell-changed")?.textContent).toContain("Cat6A");
+    expect(container.querySelector(".cable-merged-row.is-remove")?.textContent).toContain("Gone");
+    expect(container.querySelector(".cable-merged-row.is-add")?.textContent).toContain("New");
+    expect(container.textContent).toContain("This comparison is read-only");
+    const back = [...container.querySelectorAll("button")].find((button) => button.textContent === "Back to history");
+    await act(async () => {
+      back?.click();
+    });
+    expect(container.querySelector(".cable-merged")).toBeNull();
+    expect(container.textContent).toContain("Restore");
   });
 });
 

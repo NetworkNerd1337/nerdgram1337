@@ -3760,6 +3760,55 @@ button.status-pill {
   margin-bottom: 1rem;
 }
 
+.error-banner.banner-row,
+.status-banner.banner-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.banner-row p {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.banner-dismiss {
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin-top: -0.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.banner-dismiss:hover {
+  background: var(--bg-muted);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.banner-dismiss:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.error-banner .banner-dismiss {
+  color: var(--danger);
+  border-color: var(--banner-error-line);
+}
+
+.status-banner .banner-dismiss {
+  color: var(--banner-ok-ink);
+  border-color: var(--banner-ok-line);
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -4574,12 +4623,135 @@ button.status-pill {
 }
 
 .diff-summary h4 {
-  margin: 0 0 0.35rem;
+  margin: 0;
+}
+
+.diff-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.diff-copy {
+  flex: none;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.diff-copy svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.diff-copy:hover,
+.diff-copy:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.diff-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.diff-copy.is-copied,
+.diff-copy.is-copied:hover,
+.diff-copy.is-copied:focus-visible {
+  background: var(--banner-ok-bg);
+  color: var(--banner-ok-ink);
+  border-color: var(--banner-ok-line);
 }
 
 .diff-summary ul {
   margin: 0;
   padding-left: 1.1rem;
+}
+
+.cable-merged-view {
+  margin-bottom: 0.8rem;
+}
+
+.cable-merged-fields {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cable-merged-fields li,
+.cable-merged-row.is-add {
+  background: var(--banner-ok-bg);
+  color: var(--banner-ok-ink);
+}
+
+.cable-merged-fields li.is-remove,
+.cable-merged-row.is-remove {
+  background: var(--banner-error-bg);
+  color: var(--danger);
+}
+
+.cable-merged-fields li.is-change,
+.cable-merged-row.is-change {
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+
+.cable-merged-fields li.is-same,
+.cable-merged-row.is-same {
+  background: var(--bg-elevated);
+  color: var(--ink-soft);
+}
+
+.cable-merged-fields li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  align-items: baseline;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.cable-merged-kind {
+  font-weight: 650;
+}
+
+.cable-merged-scroll {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+
+.cable-merged {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.cable-merged th,
+.cable-merged td {
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.cable-merged thead th {
+  background: var(--bg-muted);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.cable-merged-row.is-change .is-cell-changed {
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--banner-warn-line);
 }
 
 .diff-canvas {
@@ -6984,6 +7156,65 @@ body[data-presenting="true"] .support-link {
 .bookmark-dialog .sidebar-block-body > .bookmark-command {
   align-self: flex-start;
   width: auto;
+}
+
+.bookmark-dialog .bookmark-folder-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bookmark-dialog .bookmark-folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.12rem 0.55rem 0.12rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.bookmark-dialog .bookmark-folder-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.bookmark-dialog .bookmark-kind {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--accent);
+}
+
+.bookmark-dialog .bookmark-kind.is-item {
+  color: var(--ink-soft);
+}
+
+.bookmark-dialog a.sidebar-row-label,
+.bookmark-dialog .sidebar-row-label.is-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bookmark-dialog .sidebar-row:hover .bookmark-folder-chip,
+.bookmark-dialog .bookmark-folder.is-drop-over .bookmark-folder-chip,
+.bookmark-dialog .sidebar-row:focus-within .bookmark-folder-chip {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.bookmark-dialog .sidebar-row:focus-within .bookmark-folder-chip {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .bookmark-draft {

@@ -156,8 +156,15 @@ describe("BookmarksDialog", () => {
     localStorage.setItem("nerdgram.sidebar.bookmarksOpen", "0");
     ({ root } = renderBookmarksDialog({
       folders: [{ id: "lab", name: "Bob", parentId: null }],
-      items: [{ path: "Sites/Core.mmd", folderId: null }],
+      items: [
+        { path: "Sites/Core.mmd", folderId: null },
+        { path: "Sites/Edge.cablemap.json", folderId: "lab" },
+      ],
     }));
+    expect(document.querySelector(".bookmark-folder-chip")?.textContent).toContain("Bob");
+    expect(document.querySelector(".bookmark-folder-chip .bookmark-kind")).toBeTruthy();
+    expect(document.querySelector("[data-bookmark-path='Sites/Core.mmd'] .bookmark-kind.is-item")).toBeTruthy();
+    expect(document.querySelector("[data-bookmark-path='Sites/Edge.cablemap.json'] .bookmark-kind.is-item")).toBeTruthy();
     expect(document.body.textContent).toContain("Bob");
     expect(document.body.textContent).toContain("Core");
     expect(document.querySelector("#bookmark-dialog-list")).toBeTruthy();
