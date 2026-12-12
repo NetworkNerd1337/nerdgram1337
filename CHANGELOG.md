@@ -10,6 +10,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** Dashboard Folders, Diagrams, and Cable maps fold with a count at every folder depth. Expand all and Collapse all use that same setting (#619).
 - **Changed:** Cable map header buttons sit on the right. Config explorer, Diagram health, and Trash include Back to dashboard. Page headings share one size (#620).
 - **Changed:** Dashboard tag chips list only the tags in the folder being viewed. A selected tag that the next folder does not use is cleared (#621).
+- **Added:** A translator reads a saved iTop or TeemIP `core/get` export (#588).
 
 ## 2.7.18 "Chronometer" - 2026-12-12
 

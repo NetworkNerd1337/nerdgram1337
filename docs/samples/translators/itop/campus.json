@@ -1,0 +1,206 @@
+{
+  "devices": {
+    "code": 0,
+    "message": "Found: 4",
+    "objects": {
+      "NetworkDevice::1": {
+        "code": 0,
+        "message": "",
+        "class": "NetworkDevice",
+        "key": 1,
+        "fields": {
+          "id": 1,
+          "name": "core-rtr",
+          "location_name": "hq",
+          "model_name": "ISR4451",
+          "managementip": "192.0.2.1",
+          "serialnumber": "FXS001",
+          "org_name": "Lab",
+          "status": "production",
+          "brand_name": "Example",
+          "iosversion_name": "17.9"
+        }
+      },
+      "NetworkDevice::2": {
+        "code": 0,
+        "message": "",
+        "class": "NetworkDevice",
+        "key": 2,
+        "fields": {
+          "id": 2,
+          "name": "dist-sw",
+          "location_name": "hq",
+          "model_name": "C9300",
+          "managementip_id": 9,
+          "managementip_id_friendlyname": "192.0.2.2"
+        }
+      },
+      "Server::3": {
+        "code": 0,
+        "message": "",
+        "class": "Server",
+        "key": 3,
+        "fields": {
+          "id": 3,
+          "name": "app-1",
+          "location_name": "hq",
+          "model_name": "PowerEdge",
+          "managementip": "192.0.2.10"
+        }
+      },
+      "StorageSystem::4": {
+        "code": 0,
+        "message": "",
+        "class": "StorageSystem",
+        "key": 4,
+        "fields": {
+          "id": 4,
+          "name": "store-1",
+          "location_name": "branch",
+          "model_name": "ME5024"
+        }
+      }
+    }
+  },
+  "interfaces": {
+    "code": 0,
+    "message": "Found: 5",
+    "objects": {
+      "PhysicalInterface::11": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 11,
+        "fields": {
+          "name": "Gi0/0",
+          "connectableci_id": 1,
+          "connectableci_name": "core-rtr",
+          "speed": 1000000000,
+          "ipaddress": "198.51.100.1",
+          "ipmask": "255.255.255.252",
+          "comment": "to dist\nnot shown"
+        }
+      },
+      "PhysicalInterface::12": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 12,
+        "fields": {
+          "name": "Gi0/1",
+          "connectableci_id": 1,
+          "connectableci_name": "core-rtr",
+          "ipaddress": "2001:db8:1::1",
+          "comment": "to app"
+        }
+      },
+      "PhysicalInterface::21": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 21,
+        "fields": {
+          "name": "Gi1/0/1",
+          "connectableci_id": 2,
+          "connectableci_name": "dist-sw",
+          "ipaddress": "198.51.100.2",
+          "ipmask": "255.255.255.252"
+        }
+      },
+      "PhysicalInterface::31": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 31,
+        "fields": {
+          "name": "eth0",
+          "connectableci_id": 3,
+          "connectableci_name": "app-1",
+          "ipaddress": "198.51.100.10",
+          "ipmask": "255.0.255.0"
+        }
+      },
+      "PhysicalInterface::41": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 41,
+        "fields": {
+          "name": "mgmt0",
+          "connectableci_name": "store-1",
+          "ipaddress": "not-an-ip"
+        }
+      }
+    }
+  },
+  "connections": {
+    "code": 0,
+    "message": "Found: 3",
+    "objects": {
+      "lnkConnectableCIToNetworkDevice::101": {
+        "code": 0,
+        "message": "",
+        "class": "lnkConnectableCIToNetworkDevice",
+        "key": 101,
+        "fields": {
+          "connectableci_id": 2,
+          "connectableci_name": "dist-sw",
+          "networkdevice_id": 1,
+          "networkdevice_name": "core-rtr",
+          "network_port": "Gi0/0",
+          "device_port": "Gi1/0/1",
+          "connection_type": "uplink"
+        }
+      },
+      "lnkConnectableCIToNetworkDevice::102": {
+        "code": 0,
+        "message": "",
+        "class": "lnkConnectableCIToNetworkDevice",
+        "key": 102,
+        "fields": {
+          "connectableci_id": 1,
+          "connectableci_name": "core-rtr",
+          "networkdevice_id": 2,
+          "networkdevice_name": "dist-sw",
+          "network_port": "Gi1/0/1",
+          "device_port": "Gi0/0",
+          "connection_type": "downlink"
+        }
+      },
+      "lnkConnectableCIToNetworkDevice::103": {
+        "code": 0,
+        "message": "",
+        "class": "lnkConnectableCIToNetworkDevice",
+        "key": 103,
+        "fields": {
+          "connectableci_id": 4,
+          "connectableci_name": "store-1",
+          "networkdevice_id": 2,
+          "networkdevice_name": "dist-sw",
+          "network_port": "Gi1/0/48",
+          "device_port": "HBA1"
+        }
+      }
+    }
+  },
+  "vlans": {
+    "code": 0,
+    "message": "Found: 2",
+    "objects": {
+      "VLAN::10": {
+        "code": 0,
+        "message": "",
+        "class": "VLAN",
+        "key": 10,
+        "fields": { "vlan_tag": 10, "description": "users\nfloor 1" }
+      },
+      "VLAN::20": {
+        "code": 0,
+        "message": "",
+        "class": "VLAN",
+        "key": 20,
+        "fields": { "vlan_tag": "20", "description": "servers" }
+      }
+    }
+  }
+}
