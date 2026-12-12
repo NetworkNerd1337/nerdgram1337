@@ -6,11 +6,15 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.19 "Chronometer" - 2026-12-12
+
 - **Changed:** Preview Theme, Look, and Layout selectors fit their longest choice (#618).
 - **Changed:** Dashboard Folders, Diagrams, and Cable maps fold with a count at every folder depth. Expand all and Collapse all use that same setting (#619).
 - **Changed:** Cable map header buttons sit on the right. Config explorer, Diagram health, and Trash include Back to dashboard. Page headings share one size (#620).
 - **Changed:** Dashboard tag chips list only the tags in the folder being viewed. A selected tag that the next folder does not use is cleared (#621).
-- **Added:** A translator reads a saved iTop or TeemIP `core/get` export (#588).
+- **Added:** A translator reads a saved iTop or TeemIP `core/get` export (#588). Requested by @Hipska.
 - **Changed:** Page headings, dialogs, empty states, and editor toolbars use one set of sizes and theme colors. Diagram health counts and the last-checked time follow the same wording as the rest of the app (#624).
 - **Fixed:** Dialog titles and their close button share one header row, with space before the first field (#626).
 - **Fixed:** The Commands palette keeps the round close button visible, with the same padding as the other dialogs (#628).
