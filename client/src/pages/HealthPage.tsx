@@ -22,7 +22,7 @@ import type { UnreadableDiagram } from "../../../server/src/readError.ts";
 import { infoIssues } from "../lib/dataFolderNotice";
 import type { DataHealthIssue } from "../types";
 import { DataFolderNotes } from "../components/DataHealthNotice";
-import { formatDateTime } from "../lib/formatTime";
+import { formatDateTime, relativeAgo } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
 type SeverityFilter = "all" | "errors" | "warnings" | "unreadable" | "muted";
@@ -45,6 +45,7 @@ export function HealthPage() {
   const [muted, setMuted] = useState<string[]>([]);
   const [checked, setChecked] = useState<number | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [checkedNow, setCheckedNow] = useState<number | null>(null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [severity, setSeverity] = useState<SeverityFilter>("all");
@@ -89,7 +90,9 @@ export function HealthPage() {
         setUnreadable(result.unreadable ?? []);
         setMuted(result.muted ?? []);
         setChecked(result.checked);
-        setCheckedAt(result.cachedAt ?? new Date().toISOString());
+        const stamp = result.cachedAt ?? new Date().toISOString();
+        setCheckedAt(stamp);
+        setCheckedNow(Date.now());
         setError(null);
         setChecking(false);
       },
@@ -216,20 +219,29 @@ export function HealthPage() {
             <h1>Diagram health</h1>
             <p className="reference-meta">Every diagram in the library, checked when you open this page.</p>
           </div>
-          <HeaderActions className="header-actions" docs="health" backToDashboard>
-            <Link className="btn btn-ghost" to="/settings#diagram-checks">
-              Rule settings
-            </Link>
-          </HeaderActions>
+          <HeaderActions className="header-actions" docs="health" backToDashboard />
         </header>
         <DataFolderNotes notes={folderNotes} />
+        <div className="health-toolbar">
+          <Link className="btn btn-ghost" to="/settings#diagram-checks">
+            Rule settings
+          </Link>
+        </div>
         <section className="health-strip" aria-label="Check summary">
           <span>{checked == null ? "—" : checked} checked</span>
-          <span>{findings == null ? "—" : errorCount} errors</span>
-          <span>{findings == null ? "—" : warningCount} warnings</span>
+          <span>{findings == null ? "—" : `${errorCount} ${errorCount === 1 ? "error" : "errors"}`}</span>
+          <span>{findings == null ? "—" : `${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`}</span>
           <span>{findings == null ? "—" : unreadable.length} unreadable</span>
           <span>{findings == null ? "—" : muted.length} muted</span>
-          <span>{checking ? "Checking…" : checkedAt ? `Last checked ${formatDateTime(checkedAt)}` : "Not checked yet"}</span>
+          <span
+            title={checkedAt ? formatDateTime(checkedAt) : undefined}
+          >
+            {checking
+              ? "Checking…"
+              : checkedAt && checkedNow != null
+                ? relativeAgo(checkedNow, new Date(checkedAt).getTime(), "Checked")
+                : "Not checked yet"}
+          </span>
           <button type="button" className="btn btn-primary" onClick={() => setPass((value) => value + 1)} disabled={checking}>
             Check again
           </button>

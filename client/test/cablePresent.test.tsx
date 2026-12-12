@@ -150,7 +150,9 @@ describe("cable map present", () => {
     expect(host.querySelector("#presentation-root input[type='checkbox']")).toBeNull();
     expect(host.querySelector(".presentation-title")).toBeNull();
     expect(host.querySelector(".cable-present-heading")).toBeTruthy();
-    expect(host.querySelector("[aria-label='Zoom in']")).toBeNull();
+    expect(host.querySelector("[aria-label='Zoom in']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Fit width']")).toBeTruthy();
+    expect(host.querySelector("[aria-label='Enter full screen']")).toBeTruthy();
     expect(host.querySelector("[aria-label='Show title'], [aria-label='Hide title']")).toBeTruthy();
     await act(async () => {
       host.querySelector<HTMLButtonElement>("[aria-label='Exit presentation']")?.click();

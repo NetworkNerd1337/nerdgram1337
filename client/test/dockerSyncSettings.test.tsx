@@ -243,7 +243,7 @@ describe("Docker GitHub sync settings", () => {
     await render(<SettingsPage />);
     const header = document.querySelector(".reference-top-left");
     expect(header?.querySelector("h1")?.textContent).toBe("Settings");
-    expect(header?.textContent).toContain("NerdGram1337");
+    expect(header?.querySelector("svg, img")).toBeNull();
     expect(header?.textContent).not.toContain("Appearance, date and time");
     expect(document.querySelector(".page-intro")?.textContent).toContain("Appearance, date and time format");
     const fold = [...document.querySelectorAll(".settings-nav .tree-fold-button")].map((button) => button.textContent);

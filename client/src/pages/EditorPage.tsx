@@ -249,6 +249,7 @@ export function EditorPage() {
   const [diagramPaths, setDiagramPaths] = useState<string[] | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [templateLocked, setTemplateLocked] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saveState, setSaveState] = useState<
     "idle" | "saving" | "saved" | "error" | "paused"
@@ -501,6 +502,7 @@ export function EditorPage() {
     setRepairOpen(false);
     setLoadError(null);
     setReadError(null);
+    setTemplateLocked(false);
     setSaveState("idle");
     renderGen.current += 1;
     renderedRef.current = null;
@@ -526,7 +528,7 @@ export function EditorPage() {
           setAccess(editable ? "edit" : "readonly");
           setLoaded(true);
           setSaveState("saved");
-          if (!editable) setReadError("Built-in templates are read-only. Create as template makes a copy you can edit.");
+          if (!editable) setTemplateLocked(true);
         } catch (err) {
           if (!editorEpochIsCurrent(filePath, epoch)) return;
           setLoadError(err instanceof Error ? err.message : "Could not open the template");
@@ -1513,6 +1515,20 @@ export function EditorPage() {
         </div>
       </header>
 
+      {templateLocked && templateId ? (
+        <div className="status-banner" role="status" data-testid="template-readonly" style={{ margin: "0.75rem 1rem" }}>
+          <strong>This built-in template is read-only.</strong>
+          <div>Use this template to copy it into a folder, or duplicate it when you want a copy you can edit.</div>
+          <div className="editor-banner-actions">
+            <Link className="btn btn-primary" to={`/templates?use=${encodeURIComponent(templateId)}`}>
+              Use this template
+            </Link>
+            <button type="button" className="btn" onClick={openCreateTemplate}>
+              Duplicate to edit
+            </button>
+          </div>
+        </div>
+      ) : null}
       {readError && (
         <div className="editor-banner" role="alert" data-testid="cant-read-file">
           <strong>Can't read file</strong>

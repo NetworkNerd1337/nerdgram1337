@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { Brand } from "../components/Brand";
 import { HeaderActions } from "../components/HeaderActions";
 import { FolderPicker } from "../components/FolderPicker";
 import { Modal } from "../components/Modal";
@@ -328,9 +327,6 @@ export function TemplatesPage() {
     <div className="reference-layout">
       <header className="reference-top">
         <div className="reference-top-left">
-          <Link to="/" aria-label="NerdGram1337 dashboard">
-            <Brand />
-          </Link>
           <h1>Template gallery</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="templates" backToDashboard />
@@ -471,7 +467,7 @@ export function TemplatesPage() {
                       <span className="visually-hidden">{open ? "Collapse" : "Expand"} {section.category}</span>
                     </button>
                     <h2 id={`${sectionId}-title`}>
-                      {section.category} <span className="template-count">{section.templates.length}</span>
+                      {section.category} ({section.templates.length})
                     </h2>
                   </div>
                   {open ? (

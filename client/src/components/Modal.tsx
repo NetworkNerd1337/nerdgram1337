@@ -35,7 +35,7 @@ export function Modal({
   useCloseOnEscape(onClose);
   useEffect(() => {
     const root = formRef.current;
-    root?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    root?.querySelector<HTMLElement>("input, select, textarea, button:not(.banner-dismiss)")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || !root) return;
       const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => !item.hasAttribute("disabled"));
@@ -75,7 +75,12 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <h3 id={titleId}>{title}</h3>
+        <div className="modal-head">
+          <h3 id={titleId}>{title}</h3>
+          <button type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
           {secondaryAction ? (

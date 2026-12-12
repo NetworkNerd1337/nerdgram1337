@@ -149,8 +149,8 @@ describe("diagram card health", () => {
     expect(css).toMatch(/--card-warn-ink:\s*#1c1404/);
     expect(css).toMatch(/\.thumb-badge\.is-warning\s*\{[^}]*background:\s*var\(--card-warn-bg\)/);
     expect(css).toMatch(/\.thumb-badge\.is-warning\s*\{[^}]*color:\s*var\(--card-warn-ink\)/);
-    expect(css).toMatch(/\.card\.is-health-error[\s\S]*?#6b3030/);
-    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*background:\s*#6b3030/);
+    expect(css).toMatch(/\.card\.is-health-error,\s*\.list-row\.is-health-error\s*\{[^}]*border:\s*2px solid var\(--danger\)/);
+    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*background:\s*var\(--banner-error-bg\)/);
     expect(css).toMatch(
       /\.sidebar-block-body\.is-dragging \.bookmark-folder,\n\.sidebar-block-body\.is-dragging \.bookmark-drop-zone,\n\.bookmark-manage\.is-dragging \.bookmark-folder \{[^}]*outline: 1px dashed var\(--line\);[^}]*outline-offset: -1px;/,
     );

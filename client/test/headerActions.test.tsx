@@ -189,8 +189,9 @@ describe("header actions", () => {
       "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
     ]);
-    expect(health.at(-2)).toBe("Back to dashboard");
-    expect(health.at(-1)).toBe("Rule settings");
+    expect(health.at(-1)).toBe("Back to dashboard");
+    expect(health).not.toContain("Rule settings");
+    expect(document.querySelector(".health-toolbar")?.textContent).toContain("Rule settings");
     expect(document.querySelector(".health-page ~ .narrow-app-bar")).toBeTruthy();
 
     await render(<TemplatesPage />);

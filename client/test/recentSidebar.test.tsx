@@ -77,7 +77,8 @@ describe("Recent dialog in the sidebar", () => {
     button.focus();
     act(() => button.click());
     expect(document.querySelector("[role='dialog']")).toBeTruthy();
-    expect(document.body.textContent).toContain("No recent items match.");
+    expect(document.body.textContent).toContain("No recent items yet.");
+    expect(document.body.textContent).not.toContain("No recent items match.");
   });
 
   it("removes one item, keeps the dialog open, and updates the count", () => {

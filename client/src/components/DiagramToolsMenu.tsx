@@ -56,9 +56,20 @@ export function DiagramToolsMenu({
     const onPointer = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
     window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onEscape, true);
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    return () => window.removeEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onEscape, true);
+    };
   }, [open]);
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
