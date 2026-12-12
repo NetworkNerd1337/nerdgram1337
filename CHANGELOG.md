@@ -6,7 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** Preview Theme, Look, and Layout selectors fit their longest choice (#618).
+- **Changed:** Dashboard Folders, Diagrams, and Cable maps fold with a count at every folder depth. Expand all and Collapse all use that same setting (#619).
+- **Changed:** Cable map header buttons sit on the right. Config explorer, Diagram health, and Trash include Back to dashboard. Page headings share one size (#620).
+- **Changed:** Dashboard tag chips list only the tags in the folder being viewed. A selected tag that the next folder does not use is cleared (#621).
 
 ## 2.7.18 "Chronometer" - 2026-12-12
 

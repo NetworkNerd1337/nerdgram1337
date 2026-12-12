@@ -2102,13 +2102,18 @@ function AppearanceSelect({
   onChange: (value: string | null) => void;
 }) {
   const known = new Set(options.map(([option]) => option));
+  const labels = [emptyLabel, ...options.map(([, text]) => text)];
+  if (value && !known.has(value)) labels.push(value);
+  const longest = labels.reduce((max, text) => Math.max(max, text.length), 1);
   return (
     <label>
       {label}{" "}
       <select
+        className="preview-appearance-select"
         aria-label={label}
         value={value}
         disabled={disabled}
+        style={{ width: `calc(${longest}ch + 1.75rem)` }}
         onChange={(event) => onChange(event.target.value || null)}
       >
         <option value="">{emptyLabel}</option>

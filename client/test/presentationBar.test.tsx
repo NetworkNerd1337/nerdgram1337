@@ -116,14 +116,19 @@ describe("presentation controls at a phone width", () => {
       css.indexOf(".preview-toolbar.is-single-row select {"),
       css.indexOf(".preview-toolbar.is-single-row .btn,"),
     );
-    expect(selects).toContain("max-width: 5rem");
-    expect(selects).toContain("flex: 0 1 4.6rem");
+    expect(selects).toContain("field-sizing: content");
+    expect(selects).toContain("flex: 0 1 auto");
+    expect(selects).toContain("width: max-content");
+    expect(selects).not.toContain("4.6rem");
+    expect(selects).not.toContain("max-width: 5rem");
     const present = css.slice(
       css.indexOf(".preview-toolbar.is-single-row .preview-present-label {"),
       css.indexOf(".preview-toolbar select {"),
     );
     expect(present).toContain("position: absolute");
     const page = readFileSync(path.resolve("src/pages/EditorPage.tsx"), "utf8");
+    expect(page).toContain("preview-appearance-select");
+    expect(page).toContain("ch + 1.75rem");
     expect(page).toContain('aria-label="Present"');
     expect(page).toContain('title="Present"');
     expect(page).toContain('className="preview-present-label">Present');

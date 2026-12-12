@@ -189,8 +189,8 @@ describe("header actions", () => {
       "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
     ]);
+    expect(health.at(-2)).toBe("Back to dashboard");
     expect(health.at(-1)).toBe("Rule settings");
-    expect(health).not.toContain("Back to dashboard");
     expect(document.querySelector(".health-page ~ .narrow-app-bar")).toBeTruthy();
 
     await render(<TemplatesPage />);
@@ -213,6 +213,14 @@ describe("header actions", () => {
     expect(rule).toContain("flex-wrap: nowrap");
     expect(rule).toContain("flex-shrink: 0");
     const narrow = css.slice(css.indexOf("@media (max-width: 720px)"));
+    const headings = css.slice(css.indexOf(".page-header h1,"), css.indexOf(".page-header h1 {"));
+    expect(headings).toContain(".reference-top h1");
+    expect(headings).toContain(".config-head h1");
+    expect(headings).toContain(".health-head h1");
+    expect(headings).toContain("font-size: clamp(1.6rem, 2vw, 2.1rem)");
+    expect(headings).toContain("font-weight: 650");
+    expect(headings).toContain("line-height: 1.15");
+    expect(css).not.toContain("font-size: 1.35rem");
     expect(narrow).toContain(".reference-top-actions");
     expect(narrow).toContain("flex-wrap: wrap");
     const healthNarrow = css.slice(css.indexOf("@media (max-width: 960px)"));

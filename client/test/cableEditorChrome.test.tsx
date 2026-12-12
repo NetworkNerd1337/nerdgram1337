@@ -220,6 +220,10 @@ describe("cable editor chrome", () => {
   it("keeps the start page in the sidebar shell", async () => {
     const host = await renderAt("/tools/cables");
     expect(host.querySelector(".sidebar")).toBeTruthy();
+    expect(host.querySelector(".page-header h1")?.textContent).toBe("Cable map");
+    const actions = host.querySelector(".page-header-actions");
+    expect(actions?.textContent).toContain("Back to dashboard");
+    expect(host.querySelector(".page-header h1")?.compareDocumentPosition(actions as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("gives a narrow breadcrumb a full line and pads the schedule", () => {
@@ -229,6 +233,7 @@ describe("cable editor chrome", () => {
     expect(rule).toContain("flex: 1 1 100%");
     expect(rule).not.toContain("max-width: 6rem");
     expect(css).toContain(".cable-editor-frame > .info-tags");
+    expect(css).toContain(".cable-editor > .editor-top > .editor-top-actions {\n  margin-left: auto;\n  justify-content: flex-end;\n}");
   });
 
   it("shows no Save button and no Not saved yet hint for a template", async () => {

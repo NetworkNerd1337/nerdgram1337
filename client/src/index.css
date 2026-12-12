@@ -742,16 +742,24 @@ a.docs-link .docs-link-icon {
   margin-bottom: 1.25rem;
 }
 
-.page-header h1 {
+.page-header h1,
+.reference-top h1,
+.config-head h1,
+.health-head h1,
+.cable-start h1 {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2vw, 2.1rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.page-header h1 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 2vw, 2.1rem);
-  font-weight: 650;
-  letter-spacing: -0.03em;
 }
 
 .toolbar {
@@ -1315,6 +1323,20 @@ a.docs-link .docs-link-icon {
   overflow-wrap: anywhere;
   white-space: normal;
   text-align: left;
+}
+
+.tag-filter-count {
+  color: var(--ink-soft);
+}
+
+.tag-filter button.active .tag-filter-count {
+  color: inherit;
+}
+
+.tag-filter-empty {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
 }
 
 .tag-filter button.active {
@@ -2652,10 +2674,11 @@ body.is-col-resizing * {
 }
 
 .preview-toolbar.is-single-row select {
+  width: max-content;
   min-width: 0;
-  width: 4.6rem;
-  max-width: 5rem;
-  flex: 0 1 4.6rem;
+  max-width: 100%;
+  flex: 0 1 auto;
+  field-sizing: content;
   text-overflow: ellipsis;
 }
 
@@ -3861,9 +3884,6 @@ button.status-pill {
 
 .reference-top h1 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  letter-spacing: -0.02em;
 }
 
 .reference-meta {
@@ -8255,6 +8275,15 @@ g.edgeLabel.is-traced {
   height: 100%;
   grid-row: 1 / -1;
   overflow: auto;
+}
+
+.cable-editor > .editor-top {
+  justify-content: space-between;
+}
+
+.cable-editor > .editor-top > .editor-top-actions {
+  margin-left: auto;
+  justify-content: flex-end;
 }
 .cable-editor-frame > .info-tags,
 .cable-editor-frame > .cable-views,

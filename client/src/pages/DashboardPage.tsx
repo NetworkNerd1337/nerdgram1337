@@ -63,7 +63,7 @@ import { includeWhenLayered, pruneLayeredTree } from "../lib/layeredDiagrams";
 import { SETTINGS_FIX_LINE, diagramHealthClass, diagramSurfaceHealth } from "../lib/diagramCardHealth";
 import { contentWithStyle } from "../lib/stylePresets";
 import { nearestExistingFolder } from "../lib/editorBreadcrumb";
-import type { TagCount } from "../lib/tagSuggestions";
+import { folderTagCounts, tagsKeptInFolder } from "../lib/folderTags";
 import { fileNameIssue, sanitizeFileStem } from "../lib/fileName";
 import {
   basename,
@@ -116,20 +116,11 @@ function browserStore(): Storage | null {
 }
 
 function browseSection(
-  plain: boolean,
   section: { id: string; title: string; count: number; storageKey: string },
   body: ReactNode,
   open?: boolean,
   onToggle?: (next: boolean) => void,
 ) {
-  if (plain) {
-    return (
-      <>
-        <div className="section-title">{section.title}</div>
-        {body}
-      </>
-    );
-  }
   return (
     <DashboardSection
       id={section.id}
@@ -268,7 +259,6 @@ export function DashboardPage() {
   const [diagramMeta, setDiagramMeta] = useState<DiagramMeta[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [layeredOnly, setLayeredOnly] = useState(false);
-  const [tagCatalog, setTagCatalog] = useState<TagCount[]>([]);
   const [moveTarget, setMoveTarget] = useState<{ path: string; isFolder: boolean } | null>(null);
   const [importDrafts, setImportDrafts] = useState<ImportDraft[] | null>(null);
   const [importFolder, setImportFolder] = useState("");
@@ -390,32 +380,6 @@ export function DashboardPage() {
     return items;
   }, [tree, metaByPath]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void api.tags().then(
-      (result) => {
-        if (!cancelled) setTagCatalog(result.tags);
-      },
-      () => {
-        if (!cancelled) setTagCatalog([]);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [revision]);
-
-  const allTags = useMemo(() => {
-    const tags = new Set<string>();
-    for (const item of diagramMeta) {
-      for (const tag of item.tags) tags.add(tag);
-    }
-    for (const map of cableMaps) {
-      for (const tag of map.tags ?? []) tags.add(tag);
-    }
-    return [...tags].sort((a, b) => a.localeCompare(b));
-  }, [cableMaps, diagramMeta]);
-
   const tagAllowed = (itemPath: string) => {
     if (tagFilter.length === 0) return true;
     const tags = metaByPath.get(itemPath)?.tags ?? [];
@@ -436,6 +400,23 @@ export function DashboardPage() {
   const folderNodes = useMemo(() => findFolder(visibleTree, folder), [visibleTree, folder]);
   const folders = folderNodes.filter((n) => n.type === "folder");
   const files = folderNodes.filter((n) => n.type === "file");
+  const folderTags = useMemo(
+    () =>
+      folderTagCounts([
+        ...files.map((file) => ({ tags: metaByPath.get(file.path)?.tags ?? [] })),
+        ...cableMapsInFolder(cableMaps, folder).map((map) => ({ tags: map.tags ?? [] })),
+      ]),
+    [cableMaps, files, folder, metaByPath],
+  );
+  const folderTagKey = folderTags.map((item) => item.tag).join("\0");
+  useEffect(() => {
+    const available = folderTagKey.length > 0 ? folderTagKey.split("\0") : [];
+    setTagFilter((current) => {
+      const next = tagsKeptInFolder(current, available);
+      if (next.length === current.length && next.every((tag, index) => tag === current[index])) return current;
+      return next;
+    });
+  }, [folderTagKey]);
 
   const filesByPath = useMemo(() => {
     const map = new Map<string, TreeNode>();
@@ -1157,7 +1138,7 @@ export function DashboardPage() {
       <main className={`main${paneClass}`} onDragOver={markPane} onDrop={dropOnPane}>
         <header className="page-header">
           <h1>{heading}</h1>
-          <HeaderActions className="page-header-actions" docs="dashboard" />
+          <HeaderActions className="page-header-actions" docs="dashboard" backToDashboard={showTrash} />
         </header>
 
         <div aria-live="polite">
@@ -1266,10 +1247,10 @@ export function DashboardPage() {
         </div>
 
         {loading ? <p>Loading workspace…</p> : null}
-        {!showTrash && (allTags.length > 0 || tagCatalog.length > 0) && (
+        {!showTrash && folderTags.length > 0 ? (
           <div className="tag-filter" role="group" aria-label="Filter by tag">
             <TagCombobox
-              catalog={tagCatalog}
+              catalog={folderTags}
               exclude={tagFilter}
               allowCreate={false}
               label="Filter by tag"
@@ -1283,19 +1264,23 @@ export function DashboardPage() {
             >
               All tags
             </button>
-            {allTags.map((tag) => (
+            {folderTags.map((item) => (
               <button
-                key={tag}
+                key={item.tag}
                 type="button"
-                className={tagFilter.includes(tag) ? "active" : ""}
-                aria-pressed={tagFilter.includes(tag)}
-                onClick={() => toggleTag(tag)}
+                className={tagFilter.includes(item.tag) ? "active" : ""}
+                aria-pressed={tagFilter.includes(item.tag)}
+                aria-label={`${item.tag}, ${item.count} in this folder`}
+                onClick={() => toggleTag(item.tag)}
               >
-                {tag}
+                {item.tag}
+                <span className="tag-filter-count"> ({item.count})</span>
               </button>
             ))}
           </div>
-        )}
+        ) : !showTrash && !loading ? (
+          <p className="tag-filter-empty">No tags in this folder</p>
+        ) : null}
         {dragPath ? (
           <p className="drop-hint">Drop on a folder to move. A highlighted folder can take the item.</p>
         ) : null}
@@ -1439,7 +1424,6 @@ export function DashboardPage() {
           </div>
             {folders.length > 0 &&
               browseSection(
-                folder !== "",
                 {
                   id: "dashboard-folders",
                   title: "Folders",
@@ -1474,7 +1458,6 @@ export function DashboardPage() {
               )}
 
             {browseSection(
-              folder !== "",
               {
                 id: "dashboard-diagrams",
                 title: "Diagrams",
@@ -1546,7 +1529,6 @@ export function DashboardPage() {
             onDiagramsToggle
           )}
             {browseSection(
-              folder !== "",
               {
                 id: "dashboard-cables",
                 title: "Cable maps",

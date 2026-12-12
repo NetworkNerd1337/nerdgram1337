@@ -29,7 +29,6 @@ export function CableStart({
   const shown = sortCableMaps(cableMapsMatching(maps, query));
   return (
     <div className="cable-start">
-      <h1>Cable map</h1>
       <p className="reference-meta">A cable map is its own file. It is not a Mermaid diagram, and it does not change your .mmd files.</p>
       <div className="cable-choices">
         <Link className="btn btn-primary" to="/tools/cables/from-data">Generate from data</Link>
