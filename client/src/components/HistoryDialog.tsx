@@ -178,7 +178,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         <p>
           Each save keeps the previous contents. The last {retention ?? 20} unnamed revisions are kept.
           Named baselines are kept as well, up to {baselineCap ?? 20} per {subject}, and are not dropped by that
-          limit. Restoring saves the current text as a revision first.
+          limit. Restoring saves the current {subject === "cable map" ? "map" : "text"} as a revision first.
         </p>
         {error && <div className="error-banner">{error}</div>}
         {compare ? (
@@ -255,7 +255,9 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
               </form>
             )}
             {revisions.length === 0 ? (
-              <div className="empty-state">No earlier versions yet. Save baseline keeps the current {subject}.</div>
+              <div className="empty-state">
+                No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : "diagram"}.
+              </div>
             ) : (
               <ul className="history-list">
                 {revisions.map((revision) => (

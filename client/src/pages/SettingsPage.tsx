@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { ApiError, api } from "../api";
-import { Brand } from "../components/Brand";
 import { HeaderActions } from "../components/HeaderActions";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -243,9 +242,6 @@ export function SettingsPage() {
     <div className="reference-layout settings-screen">
       <header className="reference-top">
         <div className="reference-top-left">
-          <Link to="/">
-            <Brand compact />
-          </Link>
           <h1>Settings</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />

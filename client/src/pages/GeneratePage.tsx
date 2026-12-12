@@ -1,8 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import { IMPORT_DATA_KEY } from "../lib/importRecognize";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
-import { Brand } from "../components/Brand";
 import { HeaderActions } from "../components/HeaderActions";
 import { FolderPicker } from "../components/FolderPicker";
 import { GenerateWizard } from "../components/GenerateWizard";
@@ -134,13 +133,10 @@ export function GeneratePage() {
   return (
     <div className="paste-page">
       <div className="paste-shell generate-shell">
-        <header className="paste-top">
-          <Link to="/">
-            <Brand />
-          </Link>
+        <header className="page-header">
+          <h1>Generate a diagram from data</h1>
           <HeaderActions className="paste-top-actions header-actions" docs="generate" backToDashboard />
         </header>
-        <h1>Generate a diagram from data</h1>
         <p className="entry-lead">
           Paste a links table, a list of nodes and edges, Cisco CDP, LLDP neighbor output, a Cisco routing table, ARP and MAC tables, or network JSON.
           Network JSON draws a Layer 3 or Layer 2 view. The diagram stays tied to that data file so it can be

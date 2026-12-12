@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatDateTime, formatTime } from "../src/lib/formatTime";
+import { formatCount, formatDateTime, formatTime, relativeAgo } from "../src/lib/formatTime";
 import { remoteLockAlert, remoteLockSentence } from "../src/lib/editorLock";
 
 const OPENED = "2026-11-15T20:42:00.000Z";
@@ -13,6 +13,13 @@ describe("formatTime", () => {
     expect(utc).toContain("20:42");
     expect(eastern).toContain("15:42");
     expect(utc).not.toBe(eastern);
+  });
+
+  it("phrases a check time relative to now and keeps singular minutes", () => {
+    const now = Date.parse("2026-12-12T18:00:00.000Z");
+    expect(relativeAgo(now, now - 5 * 60_000, "Checked")).toBe("Checked 5 minutes ago");
+    expect(relativeAgo(now, now - 60_000, "Checked")).toBe("Checked 1 minute ago");
+    expect(relativeAgo(now, now - 3_000, "Checked")).toBe("Checked just now");
   });
 
   it("formats a count with the default locale", () => {

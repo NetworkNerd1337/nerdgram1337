@@ -4,6 +4,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewGestures } from "../hooks/useViewGestures";
 import { PRESENTATION_NARROW_QUERY } from "../lib/presentationLayout";
+import { currentFullscreen, requestPresentationFullscreen } from "../lib/presentationFullscreen";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { cssTransform, fitModeLabel, ZOOM_STEP } from "../lib/viewTransform";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -36,6 +37,10 @@ export function CablePresent({
   const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
   const hierarchyRef = useRef<HierarchyHandle>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [gridScale, setGridScale] = useState(1);
+  const [nativeFs, setNativeFs] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const viewport = useStageSize(stageRef);
@@ -114,9 +119,35 @@ export function CablePresent({
   const rotateBy = (degrees: number) => {
     camera.rotate(degrees);
   };
+  const fitGrid = () => {
+    const stage = stageRef.current;
+    const grid = gridRef.current;
+    if (!stage || !grid) {
+      setGridScale(1);
+      return;
+    }
+    const unscaled = grid.scrollWidth / Math.max(gridScale, 0.01);
+    const available = Math.max(stage.clientWidth - 32, 1);
+    const next = Math.min(1, available / Math.max(unscaled, 1));
+    setGridScale(Number.isFinite(next) && next > 0 ? next : 1);
+  };
+  const enterFullscreen = () => {
+    void requestPresentationFullscreen({ force: true }).then((ok) => setNativeFs(ok));
+  };
+  useEffect(() => {
+    const sync = () => setNativeFs(currentFullscreen() === rootRef.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
 
   return (
-    <div className={`cable-present presentation${compact ? " is-compact" : ""}`} id="presentation-root" role="dialog" aria-label="Presentation">
+    <div
+      ref={rootRef}
+      className={`cable-present presentation${compact ? " is-compact" : ""}`}
+      id="presentation-root"
+      role="dialog"
+      aria-label="Presentation"
+    >
       <div
         ref={stageRef}
         className={`presentation-stage${picture && gestures.panning ? " is-panning" : ""}`}
@@ -147,9 +178,11 @@ export function CablePresent({
             {view === "racks" ? <RackView doc={doc} /> : null}
           </div>
         ) : (
-          <div className="cable-stage">
+          <div className="cable-stage cable-present-grid">
             {titleOn ? <p className="cable-present-heading">{title}</p> : null}
-            <CableGrid doc={doc} presenting readOnly onChange={() => undefined} />
+            <div ref={gridRef} className="cable-present-grid-scale" style={{ transform: `scale(${gridScale})` }}>
+              <CableGrid doc={doc} presenting readOnly onChange={() => undefined} />
+            </div>
           </div>
         )}
         {picture && titleOn ? <div className="presentation-title">{title}</div> : null}
@@ -187,7 +220,26 @@ export function CablePresent({
             </button>
           </>
         ) : (
-          <span>{viewTitle(view)}</span>
+          <>
+            <button type="button" className="btn" aria-label="Zoom out" onClick={() => setGridScale((value) => Math.max(0.4, value / ZOOM_STEP))}>
+              −
+            </button>
+            <span className="presentation-zoom" aria-label={`Zoom ${Math.round(gridScale * 100)}%`}>
+              {Math.round(gridScale * 100)}%
+            </span>
+            <button type="button" className="btn" aria-label="Zoom in" onClick={() => setGridScale((value) => Math.min(2, value * ZOOM_STEP))}>
+              +
+            </button>
+            <button type="button" className="btn" aria-label="Fit width" onClick={fitGrid}>
+              Fit
+            </button>
+            <span>{viewTitle(view)}</span>
+          </>
+        )}
+        {nativeFs ? null : (
+          <button type="button" className="btn" aria-label="Enter full screen" onClick={enterFullscreen}>
+            Full screen
+          </button>
         )}
         {compact && picture ? null : (
           <button

@@ -661,6 +661,14 @@ function DataNotice({ notice }: { notice: SourceNotice }) {
   if (readDismissed(notice.id) || dismissedId === notice.id) return null;
   return (
     <aside className="data-notice" role="note">
+      <button
+        type="button"
+        className="banner-dismiss"
+        aria-label="Dismiss message"
+        onClick={() => setDismissedId(notice.id)}
+      >
+        ×
+      </button>
       <div className="data-notice-title">
         <svg className="data-notice-icon" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />

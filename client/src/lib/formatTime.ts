@@ -111,6 +111,22 @@ export function formatTime(value: string | number | Date, options: Intl.DateTime
   return new Intl.DateTimeFormat(undefined, options).format(date);
 }
 
+/**
+ * A short relative phrase, such as "Checked 5 minutes ago".
+ * The absolute clock time stays on the element's title.
+ */
+export function relativeAgo(now: number, at: number, verb: string): string {
+  const sec = Math.max(0, Math.round((now - at) / 1000));
+  if (sec < 45) return `${verb} just now`;
+  if (sec < 90) return `${verb} 1 minute ago`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${verb} ${min} minutes ago`;
+  const hours = Math.round(min / 60);
+  if (hours < 24) return `${verb} ${hours === 1 ? "1 hour" : `${hours} hours`} ago`;
+  const days = Math.round(hours / 24);
+  return `${verb} ${days === 1 ? "1 day" : `${days} days`} ago`;
+}
+
 /** A count in the browser's locale, such as 1001 or 1,001. */
 export function formatCount(value: number): string {
   const count = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;

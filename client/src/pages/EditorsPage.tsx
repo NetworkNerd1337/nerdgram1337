@@ -127,13 +127,13 @@ export function EditorsPage() {
       <main className="main editors-page">
         <header className="page-header">
           <h1>Who's editing</h1>
-          <HeaderActions docs="editing" />
+          <HeaderActions docs="editing" backToDashboard />
         </header>
         <p className="sidebar-hint">
           Open diagrams and cable maps in this library. The list is read from the editor locks and does not take or break a lock.
         </p>
         {error ? <p className="error-banner">{error}</p> : null}
-        {rows && rows.length === 0 ? <p>Nothing is open.</p> : null}
+        {rows && rows.length === 0 ? <div className="empty-state">Nothing is open.</div> : null}
         {rows && rows.length > 0 ? (
           <table className="editors-table">
             <thead>

@@ -135,7 +135,7 @@ describe("history diff dialog", () => {
     });
 
     expect(container.querySelector("[aria-label='Diff legend']")).toBeTruthy();
-    expect(container.querySelector(".diff-summary h4")?.textContent).toBe("Change Summary");
+    expect(container.querySelector(".diff-summary h4")?.textContent).toBe("Change summary");
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     const copy = container.querySelector<HTMLButtonElement>("[aria-label='Copy change summary']");
@@ -301,7 +301,7 @@ describe("history diff dialog", () => {
       compare?.click();
     });
     expect(container.textContent).toContain("does not change the cable map");
-    expect(container.textContent).toContain("Change Summary");
+    expect(container.textContent).toContain("Change summary");
     expect([...container.querySelectorAll("button")].some((button) => button.textContent === "Merged")).toBe(true);
     expect(container.textContent).not.toContain("Export SVG");
     expect(container.textContent).not.toContain("Present");

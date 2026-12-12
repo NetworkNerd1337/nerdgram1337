@@ -256,9 +256,12 @@ function CommandPaletteDialog({
         onKeyDown={onKeyDown}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <h2 id={titleId} className="sr-only">
-          Command palette
-        </h2>
+        <div className="palette-head">
+          <h2 id={titleId}>Commands</h2>
+          <button type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
         <input
           ref={inputRef}
           role="combobox"

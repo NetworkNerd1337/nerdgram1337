@@ -43,7 +43,7 @@ export function ProblemsPanel({
       {showToggle ? (
         <p className="problems-muted">
           {warningsMuted && errors > 0 ? <span>Warnings muted</span> : null}
-          <button type="button" onClick={onToggleWarnings} disabled={readOnly}>
+          <button type="button" className="btn btn-ghost" onClick={onToggleWarnings} disabled={readOnly}>
             {warningsMuted ? "Unmute" : "Mute warnings"}
           </button>
         </p>

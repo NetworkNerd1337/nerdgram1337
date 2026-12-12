@@ -33,6 +33,13 @@ function formatStamp(iso: string): string {
   return formatDateTime(date);
 }
 
+/** Unnamed revisions publish their label as `Revision <ISO>`. Show the history-list clock instead. */
+function captionLabel(label: string, createdAt: string | null): string {
+  if (!createdAt) return label;
+  if (label === createdAt || label === `Revision ${createdAt}`) return `Revision ${formatStamp(createdAt)}`;
+  return label;
+}
+
 function fileStem(path: string, subject: string): string {
   const name = path.split("/").pop() || subject;
   return name.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "") || subject;
@@ -51,7 +58,7 @@ function ColumnHeading({
     <th colSpan={2} scope="col">
       <span className="diff-col-role">{role}</span>
       <span className="diff-col-age">{age}</span>
-      <span className="diff-col-name">{endpoint.label}</span>
+      <span className="diff-col-name">{captionLabel(endpoint.label, endpoint.createdAt)}</span>
       {endpoint.createdAt ? <time dateTime={endpoint.createdAt}>{formatStamp(endpoint.createdAt)}</time> : null}
     </th>
   );
@@ -265,7 +272,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
             <DiffLegend />
             <div className="diff-summary" aria-label="Change summary">
               <div className="diff-summary-head">
-                <h4>Change Summary</h4>
+                <h4>Change summary</h4>
                 <button
                   type="button"
                   className={`btn btn-ghost diff-copy${copied ? " is-copied" : ""}`}
@@ -295,7 +302,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
               <div className="diff-side">
                 <figure>
                   <figcaption>
-                    From, older · {diff.from.label}
+                    From, older · {captionLabel(diff.from.label, diff.from.createdAt ?? null)}
                     {diff.from.createdAt ? (
                       <>
                         {" · "}
@@ -307,7 +314,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
                 </figure>
                 <figure>
                   <figcaption>
-                    To, newer · {diff.to.label}
+                    To, newer · {captionLabel(diff.to.label, diff.to.createdAt ?? null)}
                     {diff.to.createdAt ? (
                       <>
                         {" · "}
@@ -410,7 +417,7 @@ function JsonSides({
     <div className="diff-side">
       <figure>
         <figcaption>
-          From, older · {from.label}
+          From, older · {captionLabel(from.label, from.createdAt ?? null)}
           {from.createdAt ? (
             <>
               {" · "}
@@ -422,7 +429,7 @@ function JsonSides({
       </figure>
       <figure>
         <figcaption>
-          To, newer · {to.label}
+          To, newer · {captionLabel(to.label, to.createdAt ?? null)}
           {to.createdAt ? (
             <>
               {" · "}

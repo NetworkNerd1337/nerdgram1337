@@ -523,7 +523,8 @@ describe("translator picker", () => {
       expect(notice?.textContent).toContain("Nautobot");
       expect(document.documentElement.dataset.theme).toBe(theme === "system" ? "dark" : theme);
     }
-    (document.querySelector(".data-notice button") as HTMLButtonElement).click();
+    expect(document.querySelector(".data-notice button[aria-label='Dismiss message']")).toBeTruthy();
+    ([...document.querySelectorAll(".data-notice button")].find((button) => button.textContent === "Don't show again") as HTMLButtonElement).click();
     page.render();
     expect(document.querySelector(".data-notice")).toBeNull();
     expect(localStorage.getItem("nerdgram.generate.notice.nautobot")).toBe("1");

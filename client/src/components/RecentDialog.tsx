@@ -123,7 +123,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
       </div>
       <div className="recent-dialog-scroll">
         {filtered.length === 0 ? (
-          <p className="sidebar-hint">No recent items match.</p>
+          <div className="empty-state">{filter.trim() ? "No recent items match." : "No recent items yet."}</div>
         ) : (
           <ul className="recent-grid" role="grid" aria-label="Recent items">
             {filtered.map((item, index) => {

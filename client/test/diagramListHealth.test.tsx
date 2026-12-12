@@ -241,10 +241,10 @@ describe("diagram list health", () => {
 
   it("keeps the list error pill on the same red as the card, in both themes", () => {
     const css = fs.readFileSync(path.join(import.meta.dirname, "../src/index.css"), "utf8");
-    expect(css).toMatch(/\.card\.is-health-error,\s*\.list-row\.is-health-error\s*\{[^}]*#6b3030/);
+    expect(css).toMatch(/\.card\.is-health-error,\s*\.list-row\.is-health-error\s*\{[^}]*border:\s*2px solid var\(--danger\)/);
     expect(css).toMatch(/\.list-row \.diagram-card-health\s*\{[^}]*position:\s*static/);
-    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*background:\s*#6b3030/);
-    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*color:\s*#ffd7d7/);
+    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*background:\s*var\(--banner-error-bg\)/);
+    expect(css).toMatch(/\.thumb-badge\s*\{[^}]*color:\s*var\(--banner-error-ink\)/);
     expect(css).toMatch(/\.thumb-badge\.is-warning\s*\{[^}]*color:\s*var\(--card-warn-ink\)/);
   });
 });

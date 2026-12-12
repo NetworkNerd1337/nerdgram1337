@@ -162,6 +162,16 @@ describe("Diagram tools menu", () => {
     expect(host?.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it("closes on Escape from the window and returns focus to the trigger", () => {
+    renderTools();
+    const button = openMenu();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   it("moves with the arrow keys and closes on Escape", () => {
     renderTools();
     const button = openMenu();

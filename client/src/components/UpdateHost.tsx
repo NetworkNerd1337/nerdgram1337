@@ -494,19 +494,17 @@ export function UpdateHost({ children }: { children: ReactNode }) {
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    panelRef.current?.focus();
+    closeRef.current?.focus();
   }, []);
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
-        ref={panelRef}
         className="modal update-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-dialog-title"
-        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
@@ -515,7 +513,12 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
           onClose();
         }}
       >
-        <h3 id="update-dialog-title">{title}</h3>
+        <div className="modal-head">
+          <h3 id="update-dialog-title">{title}</h3>
+          <button ref={closeRef} type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
