@@ -160,7 +160,9 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 You can create, rename, and delete folders and diagrams. Delete moves them to trash. The paste flow is `/new`, and it uses the same folder picker as move and import.
 
-**Folders** and **Diagrams** on the dashboard each fold with a chevron. The heading stays, with a count such as **Folders (3)**. The choice is saved in this browser, and both start open. A tag filter or **Layered only** updates that count. Opening a folder leaves those lists open. **Import** does not print that sentence on the page. The sentence is the button's description, and it is shown only while **Import** is hovered or focused. It goes away when the pointer leaves, focus moves, the page scrolls, or you click the button.
+**Folders**, **Diagrams**, and **Cable maps** fold with a chevron at every folder depth. The heading stays, with a count such as **Diagrams (3)**. One setting for each section is saved in this browser and is shared by every folder, so collapsing Diagrams at the root collapses it inside a folder too. **Expand all** and **Collapse all** use that same setting. A folder with nothing in it is left out, the same as at the root. Diagrams and Cable maps stay, with a count of 0, when that level has none. They start open. A tag filter or **Layered only** updates that count. **Import** does not print that sentence on the page. The sentence is the button's description, and it is shown only while **Import** is hovered or focused. It goes away when the pointer leaves, focus moves, the page scrolls, or you click the button.
+
+The tag chips next to **Filter by tag** are the tags on diagrams and cable maps in the folder you are viewing. A chip can show how many of those items use it. A tag that the next folder also uses stays selected. A tag it does not use is cleared, so the folder does not open already filtered to nothing. **All tags** clears the filter. A folder whose items have no tags says **No tags in this folder**.
 
 A flowchart with layered views turned on shows a **Layered** tag in the tree and in the list, and that tag plus an accent border on its grid card.
 
@@ -204,7 +206,7 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 
 ### Pan, zoom, and Fit
 
-The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Neo dark uses Mermaid's `#333` page color. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Exports are unchanged, and a transparent PNG stays transparent.
+The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Neo dark uses Mermaid's `#333` page color. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Theme, Look, and Layout are as wide as their longest choice, and the spare space stays between Preview and Theme. Exports are unchanged, and a transparent PNG stays transparent.
 
 The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans.
 

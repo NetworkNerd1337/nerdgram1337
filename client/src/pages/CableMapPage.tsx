@@ -267,8 +267,9 @@ export function CableMapPage() {
       }
     >
       <main className="cable-page">
-        <header className="config-head">
-          <HeaderActions className="header-actions" docs="cables" backToDashboard />
+        <header className="page-header">
+          <h1>Cable map</h1>
+          <HeaderActions className="page-header-actions" docs="cables" backToDashboard />
         </header>
         {mode === "start" && restoredNoticeFrom(location.state) ? (
           <RestoredNotice name={restoredNoticeFrom(location.state)!} />

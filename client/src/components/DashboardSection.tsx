@@ -13,7 +13,10 @@ export function browserStorage(): Storage | null {
   }
 }
 
-/** Folders or Diagrams on the dashboard root. The heading stays, with a count. */
+/**
+ * Folders, Diagrams, or Cable maps at any dashboard depth.
+ * The open or closed choice is one setting for that section, shared by every folder.
+ */
 export function DashboardSection({
   id,
   title,

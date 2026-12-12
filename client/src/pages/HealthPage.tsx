@@ -216,7 +216,7 @@ export function HealthPage() {
             <h1>Diagram health</h1>
             <p className="reference-meta">Every diagram in the library, checked when you open this page.</p>
           </div>
-          <HeaderActions className="header-actions" docs="health">
+          <HeaderActions className="header-actions" docs="health" backToDashboard>
             <Link className="btn btn-ghost" to="/settings#diagram-checks">
               Rule settings
             </Link>

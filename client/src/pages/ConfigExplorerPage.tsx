@@ -161,7 +161,7 @@ export function ConfigExplorerPage() {
             <h1>Config explorer</h1>
             <p className="reference-meta">A pasted configuration stays in this browser. It is not saved and it is not added to a diagram.</p>
           </div>
-          <HeaderActions className="header-actions" docs="config" />
+          <HeaderActions className="header-actions" docs="config" backToDashboard />
         </header>
         <div className="config-load">
           <label className="config-paste-label">
