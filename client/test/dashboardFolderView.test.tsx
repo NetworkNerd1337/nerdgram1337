@@ -50,7 +50,7 @@ const updateStatus: UpdateStatus = {
   automatic: false,
   includePrerelease: false,
   installKind: "git",
-  currentVersion: "2.7.18",
+  currentVersion: "2.7.19",
   codename: "Chronometer",
   commit: null,
   phase: "disabled",
