@@ -34,7 +34,7 @@ function formatStamp(iso: string): string {
 }
 
 /** Unnamed revisions publish their label as `Revision <ISO>`. Show the history-list clock instead. */
-function captionLabel(label: string, createdAt: string | null): string {
+function captionLabel(label: string, createdAt: string | null | undefined): string {
   if (!createdAt) return label;
   if (label === createdAt || label === `Revision ${createdAt}`) return `Revision ${formatStamp(createdAt)}`;
   return label;
@@ -302,7 +302,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
               <div className="diff-side">
                 <figure>
                   <figcaption>
-                    From, older · {captionLabel(diff.from.label, diff.from.createdAt ?? null)}
+                    From, older · {captionLabel(diff.from.label, diff.from.createdAt)}
                     {diff.from.createdAt ? (
                       <>
                         {" · "}
@@ -314,7 +314,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
                 </figure>
                 <figure>
                   <figcaption>
-                    To, newer · {captionLabel(diff.to.label, diff.to.createdAt ?? null)}
+                    To, newer · {captionLabel(diff.to.label, diff.to.createdAt)}
                     {diff.to.createdAt ? (
                       <>
                         {" · "}
@@ -417,7 +417,7 @@ function JsonSides({
     <div className="diff-side">
       <figure>
         <figcaption>
-          From, older · {captionLabel(from.label, from.createdAt ?? null)}
+          From, older · {captionLabel(from.label, from.createdAt)}
           {from.createdAt ? (
             <>
               {" · "}
@@ -429,7 +429,7 @@ function JsonSides({
       </figure>
       <figure>
         <figcaption>
-          To, newer · {captionLabel(to.label, to.createdAt ?? null)}
+          To, newer · {captionLabel(to.label, to.createdAt)}
           {to.createdAt ? (
             <>
               {" · "}
