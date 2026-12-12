@@ -437,10 +437,6 @@ export function TopologyPage() {
   return (
     <div className={`topology-page${presenting ? " is-presenting" : ""}`}>
       <header className="topology-toolbar" hidden={presenting}>
-        <button type="button" className="btn btn-ghost" onClick={backToDiagram}>
-          Back to diagram
-        </button>
-        <HeaderActions docs="topology" />
         <div className="topology-toggles" role="group" aria-label="Topology view">
           <button type="button" className={`btn${view === "3d" ? " btn-primary" : " btn-ghost"}`} aria-pressed={view === "3d"} onClick={() => { setRenderError(""); setView("3d"); }}>
             3-D view
@@ -467,6 +463,11 @@ export function TopologyPage() {
             Reset view
           </button>
         </div>
+        <HeaderActions docs="topology">
+          <button type="button" className="btn btn-ghost" onClick={backToDiagram}>
+            Back to diagram
+          </button>
+        </HeaderActions>
       </header>
       {presenting ? (
         <>

@@ -13,6 +13,12 @@ type SidebarWidth = ReturnType<typeof useSidebarWidth>;
  * Sidebar, the 8px resize column, then the page.
  * `.app-shell` is a three-column grid. A page that omits the divider
  * drops its main region into the 8px track.
+ *
+ * Library pages use this shell: the dashboard, the Tools pages, Settings,
+ * the Template gallery, and Syntax reference.
+ * Focused full-screen flows stay outside it and have no sidebar: the Mermaid
+ * editor, the cable map editor, Present, template Present, Paste Mermaid
+ * (`/new`), Generate, New cable map, and the topology view.
  */
 export function WorkspaceShell({
   sidebar,

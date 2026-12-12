@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
+import { WorkspaceShell } from "../components/WorkspaceShell";
+import { WorkspaceSidebar } from "../components/WorkspaceSidebar";
+import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
@@ -232,6 +235,7 @@ export function SettingsPage() {
     }
   };
 
+  const sidebar = useSidebarWidth();
   const docs = status?.docsUrl || status?.error?.docsUrl || DOCS;
   const idleSeconds = Math.round((status?.idleMs ?? 20_000) / 1000);
   const needsConfirm = error?.includes("already has commits") || confirmNonEmpty;
@@ -239,6 +243,7 @@ export function SettingsPage() {
 
   return (
     <SettingsCardsProvider ids={SETTINGS_LINKS.map(([id]) => id)} initialHash={hash}>
+    <WorkspaceShell docs="settings" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout settings-screen">
       <header className="reference-top">
         <div className="reference-top-left">
@@ -620,6 +625,7 @@ export function SettingsPage() {
         </Modal>
       ) : null}
     </div>
+    </WorkspaceShell>
     </SettingsCardsProvider>
   );
 }

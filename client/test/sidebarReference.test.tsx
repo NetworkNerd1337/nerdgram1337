@@ -80,6 +80,7 @@ describe("sidebar syntax reference", () => {
     const reference = space?.querySelector('a[href="/reference"]');
     expect(reference?.getAttribute("target")).toBe("_blank");
     expect(reference?.textContent).toBe("Syntax reference");
+    expect(space?.querySelector('button.nav-link.active')?.textContent).toBe("Dashboard");
     expect(document.querySelector(".attention-badge")).toBeNull();
     expect(document.querySelector('a[href="/health"]')?.getAttribute("aria-label")).toBe("Diagram health");
     expect(document.querySelector("#workspace-heading")?.classList.contains("sidebar-section-title")).toBe(true);
@@ -106,6 +107,46 @@ describe("sidebar syntax reference", () => {
     expect(css).not.toMatch(/\.sidebar-block-title\s*\{[^}]*text-transform/);
     expect(css).not.toMatch(/\.sidebar-block-title\s*\{[^}]*font-weight:\s*650/);
     expect(builtinCommands.find((command) => command.id === "nav.reference")?.title).toBe("Syntax reference");
+  });
+
+  it("highlights Settings, the gallery, and Syntax reference on those pages", () => {
+    const renderAt = (href: string) => {
+      act(() => {
+        if (!root) {
+          const host = document.createElement("div");
+          document.body.appendChild(host);
+          root = createRoot(host);
+        }
+        root.render(
+          <MemoryRouter key={href} initialEntries={[href]}>
+            <Sidebar
+              tree={[]}
+              bookmarks={EMPTY_BOOKMARKS}
+              onBookmarks={() => undefined}
+              knownPaths={new Set()}
+              recent={[]}
+              onClearRecent={() => undefined}
+              onRemoveRecent={() => undefined}
+              attentionCount={null}
+              currentFolder=""
+              search=""
+              onSearch={() => undefined}
+              onSelectFolder={() => undefined}
+            />
+          </MemoryRouter>,
+        );
+      });
+    };
+    renderAt("/settings");
+    expect(document.querySelector('a[href="/settings"]')?.classList.contains("active")).toBe(true);
+    expect(document.querySelector("button.nav-link.active")).toBeNull();
+    renderAt("/templates");
+    expect(document.querySelector('a[href="/templates"]')?.classList.contains("active")).toBe(true);
+    renderAt("/reference");
+    expect(document.querySelector('a[href="/reference"]')?.classList.contains("active")).toBe(true);
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    expect(css).toMatch(/\.palette ul button \{/);
+    expect(css).not.toMatch(/^\.palette button \{/m);
   });
 
   it("shows a health count only when there is at least one issue", () => {

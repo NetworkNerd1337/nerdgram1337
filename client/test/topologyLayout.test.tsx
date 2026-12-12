@@ -345,6 +345,32 @@ describe("topology layout", () => {
     expect(localStorage.getItem(TOPOLOGY_SIDE_KEY)).toBe("280");
   });
 
+  it("puts view controls on the left and the global buttons on the right", async () => {
+    topology.mockResolvedValue({
+      path: "Campus.mmd",
+      file: "Campus.topology.json",
+      view: "3d",
+      warning: "",
+      fresh: true,
+      model: capture(2),
+    });
+    const view = page();
+    clean.push(() => view.root.unmount());
+    await flush();
+    const toolbar = view.host.querySelector(".topology-toolbar") as HTMLElement;
+    expect(toolbar.firstElementChild?.className).toContain("topology-toggles");
+    expect(toolbar.lastElementChild?.className).toContain("header-actions");
+    const names = [...toolbar.querySelectorAll(".header-actions button, .header-actions a")].map((item) =>
+      (item.getAttribute("aria-label") || item.textContent || "").trim(),
+    );
+    expect(names[0]).toBe("Docs");
+    expect(names[1]).toContain("Support");
+    expect(names.at(-2)?.startsWith("Commands")).toBe(true);
+    expect(names.at(-1)).toBe("Back to diagram");
+    expect(toolbar.querySelector(".topology-toggles")?.textContent).toContain("3-D view");
+    expect(toolbar.querySelector(".topology-toggles button")?.textContent).toBe("3-D view");
+  });
+
   it("keeps the same split in presentation, with the panel at the top of the page", async () => {
     topology.mockResolvedValue({
       path: "Campus.mmd",

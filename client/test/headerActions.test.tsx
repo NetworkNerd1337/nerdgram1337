@@ -174,6 +174,7 @@ describe("header actions", () => {
     ]);
     expect(settings?.querySelector("a[aria-label='Docs']")?.getAttribute("href")).toContain("docs/configuration.md#settings");
     expect(settings?.className).toContain("reference-top-actions");
+    expect(document.querySelector(".app-shell .sidebar")).toBeTruthy();
 
     await render(<ReferencePage />);
     const reference = names(document.querySelector(".reference-top-actions"));
@@ -205,6 +206,7 @@ describe("header actions", () => {
     ]);
     expect(document.querySelector(".reference-top-actions")?.textContent).not.toContain("Paste Mermaid");
     expect(gallery).not.toContain("Dashboard");
+    expect(document.querySelector(".app-shell")).toBeTruthy();
     expect(builtinCommands.some((command) => command.title === "Paste Mermaid")).toBe(true);
   });
 
