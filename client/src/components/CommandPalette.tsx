@@ -10,6 +10,7 @@ import {
   type PaletteCommand,
 } from "../lib/commands";
 import { api } from "../api";
+import { DialogHeader } from "./DialogHeader";
 import { searchDiagrams } from "../lib/diagramSearch";
 import { cableGalleryCards } from "../lib/cableGallery";
 import { syncTemplateCommands } from "../lib/templateCommands";
@@ -256,12 +257,7 @@ function CommandPaletteDialog({
         onKeyDown={onKeyDown}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="palette-head">
-          <h2 id={titleId}>Commands</h2>
-          <button type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+        <DialogHeader title="Commands" titleId={titleId} heading="h2" onClose={onClose} />
         <input
           ref={inputRef}
           role="combobox"
