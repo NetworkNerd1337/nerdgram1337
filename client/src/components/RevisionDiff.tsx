@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { exportDiagram, type ExportFormat } from "../lib/exportDiagram";
 import { renderMermaid } from "../lib/mermaidRender";
+import { changeSummaryText } from "../lib/changeSummary";
 import { diffPreviewLines, formatHistoryPreview, type PreviewLine } from "../lib/historyPreview";
 import { prepareSideSvg } from "../lib/sideDiff";
 import type { HistoryDiff, RevisionSummary } from "../types";
+import { CableMergedDiff } from "./CableMergedDiff";
 import { PresentationView } from "./PresentationView";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { formatDateTime } from "../lib/formatTime";
@@ -69,12 +71,15 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
   const [renderError, setRenderError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef(0);
   const query = `${path}\0${from}\0${to}`;
   const [loadedQuery, setLoadedQuery] = useState("");
   if (query !== loadedQuery) {
     setLoadedQuery(query);
     setBusy(true);
     setError(null);
+    setCopied(false);
   }
 
   useEffect(() => {
@@ -84,7 +89,8 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
       .then((next) => {
         if (cancelled) return;
         setDiff(next);
-        setView(next.visualSource ? "merged" : "text");
+        const cable = subject === "cable map" || next.diagramType === "cable map";
+        setView(next.visualSource || cable ? "merged" : "text");
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -97,7 +103,23 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
     return () => {
       cancelled = true;
     };
-  }, [path, from, to]);
+  }, [path, from, to, subject]);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  const cableMap = subject === "cable map" || diff?.diagramType === "cable map";
+
+  const copySummary = async () => {
+    if (!diff) return;
+    try {
+      await navigator.clipboard.writeText(changeSummaryText(diff.summary));
+      setCopied(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const drawKey = `${diff?.visualSource ?? ""}\0${view}`;
   const [drawnKey, setDrawnKey] = useState("");
@@ -215,7 +237,7 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
           </select>
         </label>
         <div className="diff-views" role="group" aria-label="Diff view">
-          {diff?.visualSource ? (
+          {diff?.visualSource || cableMap ? (
             <button type="button" className={view === "merged" ? "btn btn-primary" : "btn btn-ghost"} onClick={() => setView("merged")}>
               Merged
             </button>
@@ -242,19 +264,33 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
             {diff.note && <p className="diff-note">{diff.note}</p>}
             <DiffLegend />
             <div className="diff-summary" aria-label="Change summary">
-              <h4>Changes</h4>
+              <div className="diff-summary-head">
+                <h4>Change Summary</h4>
+                <button
+                  type="button"
+                  className={`btn btn-ghost diff-copy${copied ? " is-copied" : ""}`}
+                  aria-label={copied ? "Copied" : "Copy change summary"}
+                  onClick={() => void copySummary()}
+                >
+                  <CopyMark />
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
               <ul>
                 {diff.summary.map((line, index) => (
                   <li key={`${index}-${line}`}>{line}</li>
                 ))}
               </ul>
             </div>
-            {view === "merged" && (
+            {view === "merged" && diff.visualSource ? (
               <div className="diff-canvas" aria-label="Merged diagram">
                 {renderError ? <div className="preview-error">{renderError}</div> : null}
                 {mergedSvg ? <div dangerouslySetInnerHTML={{ __html: mergedSvg }} /> : <p>Drawing the diff…</p>}
               </div>
-            )}
+            ) : null}
+            {view === "merged" && !diff.visualSource && cableMap ? (
+              <CableMergedDiff fromSource={diff.fromSource} toSource={diff.toSource} />
+            ) : null}
             {view === "side" && diff.visualSource ? (
               <div className="diff-side">
                 <figure>
@@ -410,6 +446,15 @@ function PreviewLines({ lines }: { lines: PreviewLine[] }) {
         </span>
       ))}
     </pre>
+  );
+}
+
+function CopyMark() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M4.5 10.5H3.2A1.2 1.2 0 0 1 2 9.3V3.2A1.2 1.2 0 0 1 3.2 2h6.1a1.2 1.2 0 0 1 1.2 1.2V4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
   );
 }
 

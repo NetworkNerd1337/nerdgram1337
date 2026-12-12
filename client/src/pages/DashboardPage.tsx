@@ -19,6 +19,8 @@ import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
+import { DashboardBanner } from "../components/DashboardBanner";
+import { noticeAfterTick } from "../lib/dashboardBanner";
 import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage } from "../components/DashboardSection";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -205,6 +207,8 @@ export function DashboardPage() {
   const [nameValue, setNameValue] = useState("");
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [actionError, setActionError] = useState<string | null>(null);
+  const [graceful, setGraceful] = useState(false);
+  const [hiddenWorkspaceError, setHiddenWorkspaceError] = useState<string | null>(null);
   const [linkPrompt, setLinkPrompt] = useState<{
     title: string;
     intro: string;
@@ -224,6 +228,22 @@ export function DashboardPage() {
   } | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const bannerRef = useRef({ actionError: null as string | null, graceful: false, status: null as string | null });
+  bannerRef.current = { actionError, graceful, status };
+  const clearActionError = () => {
+    setGraceful(false);
+    setActionError(() => null);
+  };
+  const showWarning = (text: string) => {
+    setStatus(null);
+    setGraceful(true);
+    setActionError(text);
+  };
+  const showFailure = (text: string) => {
+    setStatus(null);
+    setGraceful(false);
+    setActionError(text);
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedFolder = searchParams.get("folder") ?? "";
   // A folder in the address wins. Opening Trash clears that folder, so Trash
@@ -309,7 +329,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadTrash().catch((err: unknown) => {
-      setActionError(err instanceof Error ? err.message : "Could not load trash");
+      showFailure(err instanceof Error ? err.message : "Could not load trash");
     });
     // Trash is loaded once when the dashboard opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -515,7 +535,7 @@ export function DashboardPage() {
 
   const handleConfirm = async () => {
     if (!modal) return;
-    setActionError(null);
+    clearActionError();
     try {
       if (modal.type === "folder") {
         const name = nameValue.trim();
@@ -576,7 +596,7 @@ export function DashboardPage() {
       }
       setModal(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Action failed");
+      showFailure(err instanceof Error ? err.message : "Action failed");
     }
   };
 
@@ -614,7 +634,7 @@ export function DashboardPage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
+    clearActionError();
     try {
       await finishDelete(path, false);
     } catch (err) {
@@ -630,12 +650,12 @@ export function DashboardPage() {
         });
         return;
       }
-      setActionError(explainOrganizeError(err));
+      showFailure(explainOrganizeError(err));
     }
   };
 
   const restoreItem = async (id: string, options?: { path?: string; overwrite?: boolean }) => {
-    setActionError(null);
+    clearActionError();
     try {
       await api.restoreTrash(id, options);
       setCollision(null);
@@ -650,7 +670,7 @@ export function DashboardPage() {
         });
         return;
       }
-      setActionError(err instanceof Error ? err.message : "Restore failed");
+      showFailure(err instanceof Error ? err.message : "Restore failed");
     }
   };
 
@@ -662,12 +682,12 @@ export function DashboardPage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
+    clearActionError();
     try {
       await api.purgeTrash(id);
       await loadTrash();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not delete that item");
+      showFailure(err instanceof Error ? err.message : "Could not delete that item");
     }
   };
 
@@ -679,12 +699,12 @@ export function DashboardPage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
+    clearActionError();
     try {
       await api.emptyTrash();
       await loadTrash();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not empty the trash");
+      showFailure(err instanceof Error ? err.message : "Could not empty the trash");
     }
   };
 
@@ -697,7 +717,7 @@ export function DashboardPage() {
     noteMoved(from, to, isFolder);
     setFolder((current) => relocatedFolder(current, from, to, isFolder));
     setMoveTarget(null);
-    setActionError(null);
+    clearActionError();
     const base = `Moved ${basename(from)} to ${to || "the workspace root"}.`;
     setStatus(detail ? `${base} ${detail}` : base);
     await refresh();
@@ -706,8 +726,7 @@ export function DashboardPage() {
   const commitMove = async (from: string, toFolder: string, isFolder: boolean) => {
     const reason = moveBlockReason(from, isFolder, toFolder);
     if (reason) {
-      setStatus(null);
-      setActionError(reason);
+      showWarning(reason);
       return;
     }
     try {
@@ -729,15 +748,15 @@ export function DashboardPage() {
         return;
       }
       if (err instanceof ApiError && err.code === "collision") {
-        setActionError("That folder already has an item with this name. Use Move to… to keep both.");
+        showWarning("That folder already has an item with this name. Use Move to… to keep both.");
         return;
       }
-      setActionError(explainOrganizeError(err));
+      showFailure(explainOrganizeError(err));
     }
   };
 
   const duplicateItem = async (itemPath: string, copyData?: boolean) => {
-    setActionError(null);
+    clearActionError();
     try {
       const result = await api.duplicate(itemPath, copyData);
       setStatus(duplicateStatus(result.path, result.dataFiles ?? [], copyData === false));
@@ -758,23 +777,22 @@ export function DashboardPage() {
         });
         return;
       }
-      setActionError(explainOrganizeError(err));
+      showFailure(explainOrganizeError(err));
     }
   };
 
   const shareFile = (itemPath: string) => {
     const meta = metaByPath.get(itemPath);
     const fallback = itemPath.split("/").pop()?.replace(/\.mmd$/i, "") || "diagram";
-    setActionError(null);
+    clearActionError();
     void downloadShareHtml(itemPath, meta?.title?.trim() || fallback).catch((err: unknown) => {
-      setActionError(err instanceof Error ? err.message : "Could not share that diagram.");
+      showFailure(err instanceof Error ? err.message : "Could not share that diagram.");
     });
   };
 
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
-      setStatus(null);
-      setActionError(
+      showWarning(
         sawDirectory
           ? "Import individual files. Folders are not imported."
           : "Nothing in that drop can be imported.",
@@ -800,13 +818,13 @@ export function DashboardPage() {
       setImportFolder(toFolder);
       setImportDrafts(drafts);
       setShowTrash(false);
-      setActionError(null);
+      clearActionError();
       setStatus(
         sawDirectory ? "Folders in that drop were skipped. Review the files before importing." : null,
       );
     } catch (err) {
       setStatus(null);
-      setActionError(err instanceof Error ? err.message : "Could not read those files.");
+      showFailure(err instanceof Error ? err.message : "Could not read those files.");
     }
   };
 
@@ -827,8 +845,7 @@ export function DashboardPage() {
     // A refused drop sets dropEffect to none, so the browser never fires drop.
     // The reason is reported when the drag ends.
     if (!landed && reason) {
-      setStatus(null);
-      setActionError(reason);
+      showWarning(reason);
     }
   };
 
@@ -882,7 +899,7 @@ export function DashboardPage() {
     const decision = dropMoveState(item, toFolder, takenRef.current);
     if (!decision.ok) {
       setStatus(null);
-      setActionError(decision.reason);
+      showWarning(decision.reason);
       return;
     }
     void commitMove(item.path, toFolder, item.type === "folder");
@@ -925,7 +942,7 @@ export function DashboardPage() {
     event.stopPropagation();
     if (showTrash) {
       setStatus(null);
-      setActionError("Trash is not a drop target.");
+      showWarning("Trash is not a drop target.");
       setOver(null);
       return;
     }
@@ -947,7 +964,7 @@ export function DashboardPage() {
     event.stopPropagation();
     setOver(null);
     setStatus(null);
-    setActionError("Drop onto a folder. Diagrams are not drop targets.");
+    showWarning("Drop onto a folder. Diagrams are not drop targets.");
   };
 
   useCommandHost({
@@ -1021,6 +1038,18 @@ export function DashboardPage() {
     const focus = document.activeElement;
     await refreshQuiet();
     if (showTrash) setTrash((await api.trash()).items);
+    const current = bannerRef.current;
+    const notice = current.actionError
+      ? { text: current.actionError, tone: current.graceful ? ("warning" as const) : ("error" as const), graceful: current.graceful }
+      : current.status
+        ? { text: current.status, tone: "info" as const, graceful: true }
+        : null;
+    const kept = noticeAfterTick(notice, { refreshOn: true, ran: true });
+    if (current.graceful) {
+      setActionError(kept && kept.tone === "warning" ? kept.text : null);
+      setGraceful(Boolean(kept && kept.tone === "warning"));
+    }
+    if (current.status) setStatus(kept && kept.tone === "info" ? kept.text : null);
     if (main instanceof HTMLElement) {
       main.scrollTop = scrollTop;
       main.scrollLeft = scrollLeft;
@@ -1052,6 +1081,12 @@ export function DashboardPage() {
     blocked: refreshBlocked,
     refresh: quietRefresh,
   });
+  const workspaceError = error && error !== hiddenWorkspaceError ? error : null;
+  const topNotice = actionError
+    ? { text: actionError, tone: graceful ? ("warning" as const) : ("error" as const) }
+    : workspaceError
+      ? { text: workspaceError, tone: "error" as const }
+      : null;
 
   return (
     <WorkspaceShell
@@ -1113,7 +1148,7 @@ export function DashboardPage() {
           event.stopPropagation();
           setOver(null);
           setStatus(null);
-          setActionError("Trash is not a drop target.");
+          showWarning("Trash is not a drop target.");
         }}
         cableCounts={cableCounts}
       />
@@ -1126,8 +1161,19 @@ export function DashboardPage() {
         </header>
 
         <div aria-live="polite">
-          {(error || actionError) && <div className="error-banner">{actionError || error}</div>}
-          {status && !actionError ? <div className="status-banner">{status}</div> : null}
+          {topNotice ? (
+            <DashboardBanner
+              tone={topNotice.tone}
+              text={topNotice.text}
+              onDismiss={() => {
+                if (actionError) clearActionError();
+                else setHiddenWorkspaceError(topNotice.text);
+              }}
+            />
+          ) : null}
+          {status && !topNotice ? (
+            <DashboardBanner tone="info" text={status} onDismiss={() => setStatus(null)} />
+          ) : null}
         </div>
         <p id="drag-help" className="sr-only">
           Drag a diagram or folder onto a folder to move it. Move to… does the same thing from the
@@ -1633,21 +1679,21 @@ export function DashboardPage() {
           onPrimary={() => {
             const prompt = dataPrompt;
             setDataBusy(true);
-            setActionError(null);
+            clearActionError();
             void prompt
               .primary()
               .then(() => setDataPrompt(null))
-              .catch((err: unknown) => setActionError(explainOrganizeError(err)))
+              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
               .finally(() => setDataBusy(false));
           }}
           onSecondary={() => {
             const prompt = dataPrompt;
             setDataBusy(true);
-            setActionError(null);
+            clearActionError();
             void prompt
               .secondary()
               .then(() => setDataPrompt(null))
-              .catch((err: unknown) => setActionError(explainOrganizeError(err)))
+              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
               .finally(() => setDataBusy(false));
           }}
         />
@@ -1666,11 +1712,11 @@ export function DashboardPage() {
           onConfirm={() => {
             const prompt = linkPrompt;
             setLinkBusy(true);
-            setActionError(null);
+            clearActionError();
             void prompt
               .run()
               .then(() => setLinkPrompt(null))
-              .catch((err: unknown) => setActionError(explainOrganizeError(err)))
+              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
               .finally(() => setLinkBusy(false));
           }}
         />
@@ -1696,7 +1742,7 @@ export function DashboardPage() {
           onClose={() => setImportDrafts(null)}
           onDone={(message, close) => {
             setStatus(message);
-            setActionError(null);
+            clearActionError();
             void refresh();
             if (close) setImportDrafts(null);
           }}
