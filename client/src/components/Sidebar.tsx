@@ -79,6 +79,10 @@ export function Sidebar({
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
+  const settingsActive = pathname === "/settings";
+  const templatesActive = pathname === "/templates";
+  const referenceActive = pathname === "/reference";
+  const dashboardActive = pathname === "/" && currentFolder === "" && !trashActive && !healthActive;
   const [recentDialogOpen, setRecentDialogOpen] = useState(false);
   const [bookmarksDialogOpen, setBookmarksDialogOpen] = useState(false);
   const recentWas = useRef(recent.length);
@@ -133,7 +137,7 @@ export function Sidebar({
           </div>
         <button
           type="button"
-          className={`nav-link${currentFolder === "" && !trashActive && !healthActive ? " active" : ""}${rootDrop}`}
+          className={`nav-link${dashboardActive ? " active" : ""}${rootDrop}`}
           onClick={() => onSelectFolder("")}
           onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
           onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
@@ -158,13 +162,13 @@ export function Sidebar({
         >
           Bookmarks{bookmarks.items.length > 0 ? ` (${bookmarks.items.length})` : ""}
         </button>
-        <Link className="nav-link" to="/templates">
+        <Link className={`nav-link${templatesActive ? " active" : ""}`} to="/templates">
           Template gallery
         </Link>
-        <Link className="nav-link" to="/reference" target="_blank" rel="noopener">
+        <Link className={`nav-link${referenceActive ? " active" : ""}`} to="/reference" target="_blank" rel="noopener">
           Syntax reference
         </Link>
-        <Link className="nav-link" to="/settings">
+        <Link className={`nav-link${settingsActive ? " active" : ""}`} to="/settings">
           Settings
         </Link>
         <button

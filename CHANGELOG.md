@@ -13,6 +13,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Added:** A translator reads a saved iTop or TeemIP `core/get` export (#588).
 - **Changed:** Page headings, dialogs, empty states, and editor toolbars use one set of sizes and theme colors. Diagram health counts and the last-checked time follow the same wording as the rest of the app (#624).
 - **Fixed:** Dialog titles and their close button share one header row, with space before the first field (#626).
+- **Fixed:** The Commands palette keeps the round close button visible, with the same padding as the other dialogs (#628).
+- **Changed:** Settings, the Template gallery, and Syntax reference keep the library sidebar. Editors, Present, Paste, Generate, New cable map, and the topology view stay full screen (#629).
+- **Changed:** The topology view puts About, Docs, Support, Commands, and Back to diagram on the right (#630).
+- **Changed:** Config explorer keeps the map in the viewport. The Configuration pane scrolls on its own, and the divider remembers its width (#631).
 
 ## 2.7.18 "Chronometer" - 2026-12-12
 

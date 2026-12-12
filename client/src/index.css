@@ -3766,7 +3766,8 @@ button.status-pill {
 }
 
 .palette > .dialog-head {
-  padding: var(--dialog-gap) var(--dialog-gap) 0;
+  /* Match the modal's 1.1rem inset so the title clears the rounded corner. */
+  padding: 1.1rem 1.1rem 0;
 }
 
 .modal label {
@@ -3911,6 +3912,11 @@ button.status-pill {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.app-shell > .reference-layout {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .reference-top {
@@ -4284,7 +4290,8 @@ button.status-pill {
   }
 
   .health-page ~ .narrow-app-bar,
-  .editors-page ~ .narrow-app-bar {
+  .editors-page ~ .narrow-app-bar,
+  .reference-layout ~ .narrow-app-bar {
     display: none;
   }
 
@@ -5313,7 +5320,7 @@ button.status-pill {
   overflow: auto;
 }
 
-.palette button {
+.palette ul button {
   width: 100%;
   display: flex;
   align-items: center;
@@ -5327,8 +5334,8 @@ button.status-pill {
   padding: 0.55rem 0.7rem;
 }
 
-.palette button.active,
-.palette button:hover {
+.palette ul button.active,
+.palette ul button:hover {
   background: var(--accent-soft);
 }
 
@@ -7957,9 +7964,14 @@ g.edgeLabel.is-traced {
   align-items: center;
 }
 .topology-toolbar {
+  justify-content: space-between;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--line);
   background: var(--bg-elevated);
+}
+.topology-toolbar > .header-actions {
+  margin-left: auto;
+  flex-wrap: nowrap;
 }
 .topology-body {
   flex: 1 1 auto;
@@ -8238,7 +8250,10 @@ g.edgeLabel.is-traced {
 }
 
 .config-page {
+  height: 100dvh;
+  max-height: 100dvh;
   min-height: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -8267,7 +8282,9 @@ g.edgeLabel.is-traced {
 .config-paste {
   width: 100%;
   min-height: 7rem;
-  resize: vertical;
+  max-height: 7rem;
+  resize: none;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg-elevated);
@@ -8301,14 +8318,20 @@ g.edgeLabel.is-traced {
   color: var(--ink-soft);
 }
 .config-stage {
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 auto;
+  min-height: 360px;
+  min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18rem;
-  gap: 0.75rem;
+  grid-template-columns: var(--config-map-width, minmax(240px, 1fr)) 8px minmax(220px, 1fr);
+  gap: 0;
   overflow: hidden;
 }
+.config-stage > .editor-split {
+  display: block;
+  height: auto;
+}
 .config-map {
+  height: 100%;
   min-height: 0;
   min-width: 0;
   border: 1px solid var(--line);
@@ -8326,12 +8349,14 @@ g.edgeLabel.is-traced {
 .config-detail {
   height: 100%;
   min-height: 0;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg-elevated);
   color: var(--ink);
   padding: 0.75rem;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .config-detail h2 {
   margin: 0 0 0.4rem;
@@ -8363,8 +8388,25 @@ g.edgeLabel.is-traced {
   color: var(--ink);
 }
 @media (max-width: 800px) {
-  .config-stage {
+  .config-page {
+    height: auto;
+    max-height: none;
+  }
+  .config-stage,
+  .config-stage.is-stacked {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(360px, 50dvh) minmax(220px, 1fr);
+    min-height: 0;
+    overflow: visible;
+  }
+  .config-stage > .editor-split {
+    display: none;
+  }
+  .config-map,
+  .config-detail {
+    height: auto;
+    max-height: 50dvh;
+    overflow: auto;
   }
 }
 

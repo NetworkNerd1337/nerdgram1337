@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Markmap } from "markmap-view";
+import { EditorDivider } from "../components/EditorDivider";
 import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { useAppearance } from "../hooks/useAppearance";
+import { useConfigSplit } from "../hooks/useConfigSplit";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -23,6 +25,7 @@ import {
   type ConfigFormat,
   type ConfigNode,
 } from "../lib/configTree";
+import { CONFIG_SPLIT_STEP } from "../lib/configSplit";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 
@@ -252,21 +255,15 @@ export function ConfigExplorerPage() {
             </div>
             {view === "references" && report ? <RefSummary report={report} /> : null}
             {shown ? (
-            <div className="config-stage">
-              <ConfigMap
-                markdown={markdown}
-                expandLevel={query.trim() ? 6 : level}
-                themeKey={resolved}
-                onSelect={setSelected}
-                handleRef={mapRef}
-              />
-              <aside className="config-detail" aria-label="Configuration lines">
-                <h2>{selectedNode ? selectedNode.label.split("\n")[0] : "Lines"}</h2>
-                {selectedNode?.masked ? <p className="config-secret">Secret hidden</p> : null}
-                {selectedNode ? <pre>{selectedNode.lines.join("\n")}</pre> : <p>Click a node to see its lines.</p>}
-                {notice ? <p role="status">{notice}</p> : null}
-              </aside>
-            </div>
+            <ConfigStage
+              markdown={markdown}
+              expandLevel={query.trim() ? 6 : level}
+              themeKey={resolved}
+              onSelect={setSelected}
+              handleRef={mapRef}
+              selectedNode={selectedNode}
+              notice={notice}
+            />
             ) : <p role="status">No matching branch.</p>}
           </>
         ) : null}
@@ -300,6 +297,63 @@ export function ConfigExplorerPage() {
 }
 
 type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void };
+
+function ConfigStage({
+  markdown,
+  expandLevel,
+  themeKey,
+  onSelect,
+  handleRef,
+  selectedNode,
+  notice,
+}: {
+  markdown: string;
+  expandLevel: number;
+  themeKey: string;
+  onSelect: (id: string) => void;
+  handleRef: { current: ConfigMapHandle | null };
+  selectedNode: ConfigNode | null;
+  notice: string;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const split = useConfigSplit(stageRef, true);
+  return (
+    <div
+      ref={stageRef}
+      className={`config-stage${split.stacked ? " is-stacked" : ""}`}
+      style={{ "--config-map-width": `${Math.round(split.width)}px` } as CSSProperties}
+    >
+      <ConfigMap
+        markdown={markdown}
+        expandLevel={expandLevel}
+        themeKey={themeKey}
+        onSelect={onSelect}
+        handleRef={handleRef}
+      />
+      <EditorDivider
+        className="config-split"
+        label="Resize map and configuration"
+        value={split.width}
+        min={split.bounds.min}
+        max={split.bounds.max}
+        step={CONFIG_SPLIT_STEP}
+        valueText={`${Math.round(split.width)} pixels`}
+        onChange={split.onChange}
+        onReset={split.onReset}
+        onHome={split.onReset}
+        onPointerDown={split.onPointerDown}
+        onPointerMove={split.onPointerMove}
+        onPointerUp={split.onPointerUp}
+      />
+      <aside className="config-detail" aria-label="Configuration lines">
+        <h2>{selectedNode ? selectedNode.label.split("\n")[0] : "Lines"}</h2>
+        {selectedNode?.masked ? <p className="config-secret">Secret hidden</p> : null}
+        {selectedNode ? <pre>{selectedNode.lines.join("\n")}</pre> : <p>Click a node to see its lines.</p>}
+        {notice ? <p role="status">{notice}</p> : null}
+      </aside>
+    </div>
+  );
+}
 
 export function ConfigMap({
   markdown,

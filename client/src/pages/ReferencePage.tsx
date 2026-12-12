@@ -5,6 +5,9 @@ import { api } from "../api";
 import { Brand } from "../components/Brand";
 import { DocsLink } from "../components/DocsLink";
 import { HeaderActions } from "../components/HeaderActions";
+import { WorkspaceShell } from "../components/WorkspaceShell";
+import { WorkspaceSidebar } from "../components/WorkspaceSidebar";
+import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
@@ -28,6 +31,7 @@ function formatSyncedAt(iso: string | null): string {
 }
 
 export function ReferencePage() {
+  const sidebar = useSidebarWidth();
   useDateTimeFormat();
   usePageTitle(pageTitle("Syntax reference"));
   const [pages, setPages] = useState<PageMeta[]>([]);
@@ -167,6 +171,7 @@ export function ReferencePage() {
   };
 
   return (
+    <WorkspaceShell docs="reference" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout">
       <header className="reference-top">
         <div className="reference-top-left">
@@ -286,5 +291,6 @@ export function ReferencePage() {
         </section>
       </div>
     </div>
+    </WorkspaceShell>
   );
 }

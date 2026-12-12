@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
+import { WorkspaceShell } from "../components/WorkspaceShell";
+import { WorkspaceSidebar } from "../components/WorkspaceSidebar";
+import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { FolderPicker } from "../components/FolderPicker";
 import { Modal } from "../components/Modal";
 import { SourceThumbnail } from "../components/MermaidThumbnail";
@@ -32,6 +35,7 @@ import { contentWithStyle } from "../lib/stylePresets";
 
 export function TemplatesPage() {
   const navigate = useNavigate();
+  const sidebar = useSidebarWidth();
   usePageTitle(pageTitle("Template gallery"));
   const [searchParams, setSearchParams] = useSearchParams();
   const { tree, loading: treeLoading } = useWorkspace();
@@ -324,6 +328,7 @@ export function TemplatesPage() {
   };
 
   return (
+    <WorkspaceShell docs="templates" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout">
       <header className="reference-top">
         <div className="reference-top-left">
@@ -669,5 +674,6 @@ export function TemplatesPage() {
         </Modal>
       ) : null}
     </div>
+    </WorkspaceShell>
   );
 }
