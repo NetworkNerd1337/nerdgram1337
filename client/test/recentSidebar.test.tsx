@@ -4,6 +4,8 @@
 if (typeof (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT === "undefined") {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 }
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -79,6 +81,21 @@ describe("Recent dialog in the sidebar", () => {
     expect(document.querySelector("[role='dialog']")).toBeTruthy();
     expect(document.body.textContent).toContain("No recent items yet.");
     expect(document.body.textContent).not.toContain("No recent items match.");
+    const head = document.querySelector(".dialog-head");
+    const filter = document.querySelector("#recent-filter");
+    expect(head?.querySelector("h3")?.textContent).toBe("Recent");
+    expect(head?.querySelector("[aria-label='Close']")).toBeTruthy();
+    expect(head?.contains(filter)).toBe(false);
+    expect(filter?.getAttribute("aria-label")).toBe("Filter recent items");
+  });
+
+  it("keeps the close button centered in the header with a gap before the field", () => {
+    const css = readFileSync(path.join(import.meta.dirname, "../src/index.css"), "utf8");
+    expect(css).toMatch(/--dialog-gap:\s*0\.75rem/);
+    expect(css).toMatch(/\.dialog-head\s*\{[^}]*align-items:\s*center/);
+    expect(css).toMatch(/\.dialog-head\s*\{[^}]*margin-bottom:\s*var\(--dialog-gap\)/);
+    const dark = css.match(/html\[data-theme="dark"\]\s*\{([^}]*)\}/);
+    expect(dark?.[1]).not.toContain("--dialog-gap");
   });
 
   it("removes one item, keeps the dialog open, and updates the count", () => {

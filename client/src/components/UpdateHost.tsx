@@ -11,6 +11,7 @@ import {
   LICENSE_URL,
   REPO_URL,
 } from "../lib/support";
+import { DialogHeader } from "./DialogHeader";
 import { requestUpdateReload } from "../lib/updateReload";
 import { bundledEngineEntries, CAPOBIANCO_LINKEDIN, MIND_NMAP_URL, type EngineEntry } from "../lib/engineVersions";
 import { formatVersionLabel, knownCodeName } from "../lib/versionLabel";
@@ -513,12 +514,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
           onClose();
         }}
       >
-        <div className="modal-head">
-          <h3 id="update-dialog-title">{title}</h3>
-          <button ref={closeRef} type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+        <DialogHeader title={title} titleId="update-dialog-title" onClose={onClose} closeRef={closeRef} />
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { DialogHeader } from "./DialogHeader";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -75,12 +76,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <div className="modal-head">
-          <h3 id={titleId}>{title}</h3>
-          <button type="button" className="banner-dismiss" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+        <DialogHeader title={title} titleId={titleId} onClose={onClose} />
         <div className="modal-scroll">{children}</div>
         <div className="modal-actions">
           {secondaryAction ? (

@@ -12,6 +12,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** Dashboard tag chips list only the tags in the folder being viewed. A selected tag that the next folder does not use is cleared (#621).
 - **Added:** A translator reads a saved iTop or TeemIP `core/get` export (#588).
 - **Changed:** Page headings, dialogs, empty states, and editor toolbars use one set of sizes and theme colors. Diagram health counts and the last-checked time follow the same wording as the rest of the app (#624).
+- **Fixed:** Dialog titles and their close button share one header row, with space before the first field (#626).
 
 ## 2.7.18 "Chronometer" - 2026-12-12
 

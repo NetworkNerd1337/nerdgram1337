@@ -44,6 +44,8 @@
   --topo-card-ink: var(--ink);
   --topo-card-line: var(--ink-soft);
   --radius: 14px;
+  /* Space under a dialog title before the first field. Both themes share it. */
+  --dialog-gap: 0.75rem;
   /* Table and code edges. 3:1 against the page, muted, and quote surfaces. */
   --docs-rule: #6d7c73;
   --font-display: "Fraunces", Georgia, serif;
@@ -3698,33 +3700,9 @@ button.status-pill {
   outline: none;
 }
 
-.modal-head,
-.palette-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.modal-head h3,
-.palette-head h2 {
-  margin: 0;
-  min-width: 0;
-}
-
-.palette-head {
-  align-items: center;
-  margin-bottom: 0.45rem;
-}
-
-.palette-head h2 {
-  font-size: 1rem;
-  font-family: var(--font-display);
-}
-
 .modal > h2,
 .modal > h3,
-.modal-head,
+.dialog-head,
 .modal-actions {
   flex: none;
 }
@@ -3735,7 +3713,7 @@ button.status-pill {
 
 .modal:not(:has(> .modal-scroll)) > h2,
 .modal:not(:has(> .modal-scroll)) > h3:first-child,
-.modal:not(:has(> .modal-scroll)) > .modal-head {
+.modal:not(:has(> .modal-scroll)) > .dialog-head {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -3761,12 +3739,34 @@ button.status-pill {
 }
 
 .modal h3 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--dialog-gap);
   font-family: var(--font-display);
 }
 
-.modal-head h3 {
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dialog-gap);
+  margin-bottom: var(--dialog-gap);
+}
+
+.dialog-head h2,
+.dialog-head h3 {
   margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.dialog-head .banner-dismiss {
+  margin-top: 0;
+}
+
+.palette > .dialog-head {
+  padding: var(--dialog-gap) var(--dialog-gap) 0;
 }
 
 .modal label {
