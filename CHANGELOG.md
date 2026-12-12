@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 2.7.18 "Chronometer" - 2026-12-12
+
 - **Changed:** Version history names the summary Change Summary and copies those lines. Cable map history adds a Merged comparison next to Side by side and Text (#613).
 - **Changed:** In the Bookmarks dialog, a folder name is a chip with a folder icon, and diagram and cable map rows show a type icon (#614).
 - **Changed:** A dashboard warning clears on the next auto-refresh tick, a new message replaces the previous one, and every top message has a close button (#615).
