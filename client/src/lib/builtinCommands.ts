@@ -121,6 +121,16 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.actions.focusSearch?.(),
   },
   {
+    id: "nav.undo",
+    title: "Undo",
+    section: "Navigate",
+    keywords: ["revert", "trash", "move", "rename", "toast"],
+    shortcut: "Mod-z",
+    order: 58,
+    when: (ctx) => ctx.route === "dashboard" && !!ctx.actions.undo,
+    run: (ctx) => ctx.actions.undo?.(),
+  },
+  {
     id: "nav.trash",
     title: "Open trash",
     section: "Navigate",

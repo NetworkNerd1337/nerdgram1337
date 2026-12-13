@@ -29,6 +29,7 @@ import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
 import { BulkMoveDialog, BulkTagDialog } from "../components/BulkDialogs";
 import { ItemCheckbox, SelectAllButton, SelectionBar } from "../components/SelectionBar";
+import { ToastStack, type ToastItem } from "../components/ToastStack";
 import {
   bulkSummary,
   keepVisible,
@@ -43,6 +44,21 @@ import {
   type BulkItemOutcome,
   type SelectableItem,
 } from "../lib/dashboardSelection";
+import {
+  bulkMoveToast,
+  bulkTagToast,
+  bulkTrashToast,
+  bulkUndoSteps,
+  isTextField,
+  moveToast,
+  newestTrashId,
+  pushToastList,
+  renameToast,
+  runUndo,
+  trashToast,
+  undoSummary,
+  type UndoStep,
+} from "../lib/dashboardUndo";
 import { downloadCableShareHtml } from "../lib/shareCable";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
@@ -92,6 +108,7 @@ import {
   flattenFiles,
   formatRelativeTime,
   joinPath,
+  parentPath,
   presentHref,
 } from "../lib/paths";
 import { pageTitle } from "../lib/pageTitle";
@@ -342,6 +359,8 @@ export function DashboardPage() {
   const selectAnchor = useRef<{ section: string; path: string } | null>(null);
   const dragGroupRef = useRef<DragItem[] | null>(null);
   const lastBulk = useRef<BulkItemOutcome[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastsRef = useRef<ToastItem[]>([]);
   useDashboardDragScroll(dragPath !== null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -730,6 +749,67 @@ export function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newFlag]);
 
+  const replaceToasts = (recipe: (current: ToastItem[]) => ToastItem[]) => {
+    setToasts((current) => {
+      const next = recipe(current);
+      toastsRef.current = next;
+      return next;
+    });
+  };
+  const dismissToast = useCallback((id: string) => {
+    replaceToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
+  const performUndo = async (id: string, steps: UndoStep[]) => {
+    replaceToasts((current) => current.filter((item) => item.id !== id));
+    const results = await runUndo(steps, {
+      restoreTrash: (trashId) => api.restoreTrash(trashId),
+      move: (path, folder, updateLinks) => api.move(path, folder, updateLinks),
+      rename: (from, to, updateLinks) => api.rename(from, to, updateLinks),
+      readFile: (path) => api.readFile(path),
+      writeFile: (path, content, options) => api.writeFile(path, content, options),
+      readCableMap: async (path) => {
+        const file = await api.readCableMap(path);
+        return { hash: file.hash, document: file.document };
+      },
+      writeCableMap: (path, document, options) =>
+        api.writeCableMap(path, { ...document } as Parameters<typeof api.writeCableMap>[1], options),
+    });
+    const summary = undoSummary(results);
+    if (summary) setStatus(summary);
+    await refresh();
+    await loadTrash();
+  };
+  const offerUndo = (message: string, steps: readonly UndoStep[]) => {
+    if (steps.length === 0) return;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const copy = [...steps];
+    replaceToasts((current) =>
+      pushToastList(current, {
+        id,
+        message,
+        onUndo: () => {
+          void performUndo(id, copy);
+        },
+      }),
+    );
+  };
+  const undoLatest = () => {
+    const latest = toastsRef.current[0];
+    latest?.onUndo?.();
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.altKey || event.shiftKey || event.defaultPrevented) return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      if (isTextField(event.target)) return;
+      if (!toastsRef.current[0]) return;
+      event.preventDefault();
+      undoLatest();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const openRename = (path: string, isFolder: boolean) => {
     setNameValue(displayName(path));
     setModal({ type: "rename", path, isFolder });
@@ -776,6 +856,9 @@ export function DashboardPage() {
           noteMoved(from, result.path, modal.isFolder);
           await refresh();
           setStatus(organizeStatus("Renamed.", result));
+          offerUndo(renameToast(displayName(result.path)), [
+            { op: "rename", path: result.path, to: from, name: displayName(from) },
+          ]);
         } catch (err) {
           if (err instanceof ApiError && err.code === "links") {
             setModal(null);
@@ -789,6 +872,9 @@ export function DashboardPage() {
                 noteMoved(from, result.path, modal.isFolder);
                 await refresh();
                 setStatus(organizeStatus("Renamed.", result));
+                offerUndo(renameToast(displayName(result.path)), [
+                  { op: "rename", path: result.path, to: from, name: displayName(from) },
+                ]);
               },
             });
             return;
@@ -825,7 +911,12 @@ export function DashboardPage() {
     }
     if (folder === path || folder.startsWith(`${path}/`)) setFolder("");
     await refresh();
-    await loadTrash();
+    const listed = await api.trash();
+    setTrash(listed.items);
+    const id = newestTrashId(listed.items, path);
+    if (id) {
+      offerUndo(trashToast(displayName(path)), [{ op: "restore", trashId: id, name: displayName(path) }]);
+    }
   };
 
   const handleDelete = async (path: string) => {
@@ -950,6 +1041,9 @@ export function DashboardPage() {
     clearActionError();
     const base = `Moved ${basename(from)} to ${to || "the workspace root"}.`;
     setStatus(detail ? `${base} ${detail}` : base);
+    offerUndo(moveToast(displayName(from), parentPath(to)), [
+      { op: "move", path: to, folder: parentPath(from), name: displayName(from) },
+    ]);
     await refresh();
   };
 
@@ -1100,6 +1194,8 @@ export function DashboardPage() {
     });
     setBulkMoveOpen(false);
     await finishBulk("Moved", outcomes);
+    const steps = bulkUndoSteps("move", outcomes);
+    offerUndo(bulkMoveToast(steps.length, toFolder), steps);
   };
 
   const runBulkTag = async (mode: "add" | "remove", tag: string) => {
@@ -1113,19 +1209,21 @@ export function DashboardPage() {
         const document = { ...file.document };
         if (next.length === 0) delete document.tags;
         else document.tags = next;
-        await api.writeCableMap(item.path, document, { expectedHash: file.hash });
-        return { ok: true, previousTags: previous, nextTags: next };
+        const written = await api.writeCableMap(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
       }
       const file = await api.readFile(item.path);
       const previous = parseDiagram(file.content).tags ?? [];
       const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
       const patched = applyDiagramPatch(file.content, { tags: next });
       if (!patched.ok) return { ok: false, reason: patched.error, previousTags: previous };
-      await api.writeFile(item.path, patched.source, { expectedHash: file.hash });
-      return { ok: true, previousTags: previous, nextTags: next };
+      const written = await api.writeFile(item.path, patched.source, { expectedHash: file.hash });
+      return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
     });
     setBulkTagOpen(false);
     await finishBulk("Tagged", outcomes);
+    const steps = bulkUndoSteps("tag", outcomes);
+    offerUndo(bulkTagToast(steps.length), steps);
   };
 
   const runBulkTrash = async () => {
@@ -1153,8 +1251,11 @@ export function DashboardPage() {
         return { ok: false, reason: explainOrganizeError(err) };
       }
     });
-    await loadTrash();
+    const listed = await api.trash();
+    setTrash(listed.items);
     await finishBulk("Trashed", outcomes);
+    const steps = bulkUndoSteps("trash", outcomes, listed.items);
+    offerUndo(bulkTrashToast(steps.length), steps);
   };
 
   const startDrag = (event: DragEvent, item: DragItem) => {
@@ -1345,6 +1446,7 @@ export function DashboardPage() {
       restoreTrash: (id) => {
         void restoreItem(id);
       },
+      undo: toasts.length > 0 ? undoLatest : undefined,
     },
     items: commandItems,
     trashItems: trash.map((item) => ({ id: item.id, name: item.name, type: item.type })),
@@ -1502,7 +1604,7 @@ export function DashboardPage() {
       />
       }
     >
-      <main className={`main${paneClass}${!showTrash && selected.length > 0 ? " has-selection" : ""}`} onDragOver={markPane} onDrop={dropOnPane}>
+      <main className={`main${paneClass}${!showTrash && selected.length > 0 ? " has-selection" : ""}${toasts.length > 0 ? " has-toasts" : ""}`} onDragOver={markPane} onDrop={dropOnPane}>
         <header className="page-header">
           <h1>{heading}</h1>
           <HeaderActions className="page-header-actions" docs="dashboard" backToDashboard={showTrash} />
@@ -2026,6 +2128,7 @@ export function DashboardPage() {
             onClear={clearSelection}
           />
         ) : null}
+        <ToastStack toasts={toasts} onDismiss={dismissToast} raised={!showTrash && selected.length > 0} />
       </main>
 
       {bulkMoveOpen ? (

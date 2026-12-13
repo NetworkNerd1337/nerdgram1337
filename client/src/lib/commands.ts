@@ -52,6 +52,8 @@ export type CommandActions = {
   duplicateItem?: (path: string) => void;
   trashItem?: (path: string) => void;
   restoreTrash?: (id: string) => void;
+  /** Undo the newest dashboard toast. Present only while one is visible. */
+  undo?: () => void;
   editDiagramInfo?: () => void;
   /** Open Diagram info and focus the style preset picker. */
   applyStylePreset?: () => void;
