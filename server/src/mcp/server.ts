@@ -465,7 +465,7 @@ const TOOLS: ToolDef[] = [
     title: "Save a baseline",
     annotations: writeHints,
     description:
-      "Name the current diagram as a baseline, or name an existing revision when id is set. Names are kept when the 20-revision limit drops older saves. This does not rename or delete a baseline.",
+      "Name the current diagram as a baseline, or name an existing revision when id is set. Names are kept when the 20-revision limit drops older saves. This does not change the .mmd file, and it still works while another editor holds the lock. This does not rename or delete a baseline.",
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       name: z.string().optional().describe("Baseline name. Required when id is omitted."),

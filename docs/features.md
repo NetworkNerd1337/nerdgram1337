@@ -274,6 +274,8 @@ A lock from another instance names that instance and when the diagram was opened
 
 From the dashboard, you cannot rename, move, or trash a diagram, or a folder that contains it, while an editor still holds its lock. Close that editor first. The editor that holds the lock can rename the open file from its header.
 
+A lock blocks saving the `.mmd` file, and rename, move, trash, and restore, on `/api`, `/api/v1`, `nerdgram`, and MCP. It does not block baselines. Saving a baseline, naming a revision, renaming a baseline, and removing a baseline name still work while another client holds the lock. Those calls do not change the `.mmd` file.
+
 ### Save conflict
 
 Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first.
@@ -532,7 +534,7 @@ Every save that changes a diagram keeps the previous contents as a revision. **H
 
 ### Baselines
 
-A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit.
+A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit. Saving, naming, renaming, and removing a baseline still work while another editor holds the lock, in the History dialog, on `/api` and `/api/v1`, with `nerdgram baseline`, and with `nerdgram_baseline`. The live `.mmd` file is not modified.
 
 Each diagram keeps up to **20** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 200; anything else stays at 20). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 20-revision limit, and an older one can then be dropped.
 

@@ -21,7 +21,7 @@ An MCP client can list, read, lint, render, create, and update diagrams through 
 
 `/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on the same port as the app, normally `8787`. It calls the same diagram services as [`/api/v1`](api.md). It does not keep a second copy of the files, and it does not call the browser routes under `/api`.
 
-Writes go through the same save path as the API. A change keeps a revision, respects an editor lock, and repairs click links on rename and move. The MCP server does not write a `.mmd` file on its own.
+Writes go through the same save path as the API. A change keeps a revision, respects an editor lock, and repairs click links on rename and move. A lock blocks save, rename, move, and trash. `nerdgram_baseline` still saves, names, and removes a baseline while another client holds the lock, and it does not change the `.mmd` file. The MCP server does not write a `.mmd` file on its own.
 
 NetClaw is one client. Any MCP client that speaks streamable HTTP, or stdio, can use the same tools.
 
