@@ -1,0 +1,60 @@
+---
+title: Dual-datacenter hub-and-spoke
+config:
+  theme: forest
+nerdgram:
+  description: Two datacenter hubs joined by a labeled DCI, with dual-homed spokes and an internet edge at each site.
+  tags:
+    - network
+    - datacenter
+    - dci
+    - wan
+  category: Network
+---
+flowchart LR
+    subgraph east [DC-East]
+        eIsp["ISP 203.0.113.1"]
+        eEdge["Edge pair"]
+        eFw["FW pair"]
+        eCore1["Core-1"]
+        eCore2["Core-2"]
+        ePod["Pods 10.1.0.0/24"]
+    end
+    subgraph west [DC-West]
+        wIsp["ISP 198.51.100.1"]
+        wEdge["Edge pair"]
+        wFw["FW pair"]
+        wCore1["Core-1"]
+        wCore2["Core-2"]
+        wPod["Pods 10.2.0.0/24"]
+    end
+    subgraph wan [WAN]
+        peE["PE East 192.0.2.11"]
+        peW["PE West 192.0.2.12"]
+    end
+    subgraph spokes [Spokes]
+        reg1["Region-1 10.10.0.0/24"]
+        reg2["Region-2 10.20.0.0/24"]
+    end
+    eIsp --> eEdge
+    eEdge --> eFw
+    eFw --> eCore1
+    eFw --> eCore2
+    eCore1 --> ePod
+    eCore2 --> ePod
+    eCore1 --- eCore2
+    wIsp --> wEdge
+    wEdge --> wFw
+    wFw --> wCore1
+    wFw --> wCore2
+    wCore1 --> wPod
+    wCore2 --> wPod
+    wCore1 --- wCore2
+    eCore1 ==>|"DCI"| wCore1
+    eCore2 ==>|"DCI"| wCore2
+    reg1 -->|"primary"| peE
+    reg1 -->|"secondary"| peW
+    reg2 -->|"primary"| peW
+    reg2 -->|"secondary"| peE
+    peE --> eEdge
+    peW --> wEdge

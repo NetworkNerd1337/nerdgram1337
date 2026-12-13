@@ -1,0 +1,45 @@
+---
+title: GCP shared VPC network
+config:
+  theme: forest
+nerdgram:
+  description: A Shared VPC host project with Cloud Router, Cloud NAT, Cloud Load Balancing, Cloud Armor, Private Service Connect, and Cloud DNS. On-premises uses Dedicated Interconnect, with HA VPN as a backup.
+  tags:
+    - network
+    - gcp
+    - shared-vpc
+    - interconnect
+  category: Network
+---
+flowchart LR
+    subgraph onprem [On premises]
+        cr["Customer router 10.80.0.1"]
+    end
+    subgraph ic [Dedicated Interconnect]
+        colo["Colo facility"]
+        vlan["VLAN attachment"]
+    end
+    subgraph host [Host project Shared VPC]
+        router["Cloud Router BGP"]
+        nat["Cloud NAT"]
+        lb["Cloud LB"]
+        armor["Cloud Armor"]
+        dns["Cloud DNS"]
+        psc["Private Service Connect"]
+    end
+    subgraph svc [Service projects]
+        app["App 10.81.0.0/20"]
+        data["Data 10.82.0.0/20"]
+    end
+    cr -->|"Dedicated Interconnect"| colo
+    colo --> vlan
+    vlan --> router
+    cr -->|"HA VPN"| router
+    router --> nat
+    router --> lb
+    lb --> armor
+    armor --> app
+    router --> data
+    app --> psc
+    data --> dns
+    psc --> dns

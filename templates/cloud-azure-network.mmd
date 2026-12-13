@@ -1,0 +1,54 @@
+---
+title: Azure hub-and-spoke network
+config:
+  theme: default
+nerdgram:
+  description: A hub VNet with Azure Firewall, Bastion, and a DNS Private Resolver. App, data, and shared spokes peer to the hub. On-premises uses ExpressRoute, with a site-to-site VPN backup.
+  tags:
+    - network
+    - azure
+    - expressroute
+    - hub-spoke
+  category: Network
+---
+flowchart LR
+    subgraph onprem [On premises]
+        ce1["CE-1 10.60.0.1"]
+        ce2["CE-2 10.60.0.2"]
+    end
+    subgraph er [ExpressRoute]
+        circ["Circuit 192.0.2.60"]
+        msee["MSEE"]
+    end
+    subgraph hub [Hub VNet 10.61.0.0/16]
+        ergw["ER Gateway"]
+        vpngw["VPN Gateway"]
+        afw["Azure Firewall"]
+        bast["Bastion"]
+        dns["DNS Private Resolver"]
+    end
+    subgraph appv [App spoke 10.62.0.0/16]
+        agw["App Gateway WAF"]
+        appsub["App subnet"]
+    end
+    subgraph datav [Data spoke 10.63.0.0/16]
+        pe["Private Endpoint"]
+        datasub["Data subnet"]
+    end
+    subgraph shared [Shared services 10.64.0.0/16]
+        sharedsub["Shared subnet"]
+    end
+    ce1 -->|"ExpressRoute"| circ
+    circ --> msee
+    msee --> ergw
+    ce2 -->|"VPN backup"| vpngw
+    ergw --> afw
+    vpngw --> afw
+    afw --> bast
+    afw --> dns
+    afw -->|"peering"| appsub
+    afw -->|"peering"| datasub
+    afw -->|"peering"| sharedsub
+    appsub --> agw
+    datasub --> pe
+    dns --> pe

@@ -1,0 +1,37 @@
+---
+title: Collapsed-core branch
+config:
+  theme: neutral
+nerdgram:
+  description: A dual SD-WAN edge with MPLS and broadband, a collapsed core stack, and access for data, voice, and Wi-Fi.
+  tags:
+    - network
+    - branch
+    - sdwan
+  category: Network
+---
+flowchart TB
+    subgraph transport [Transports]
+        mpls["MPLS 192.0.2.10"]
+        bb["Broadband 198.51.100.10"]
+    end
+    subgraph edge [SD-WAN edge]
+        r1["Edge-1"]
+        r2["Edge-2"]
+    end
+    subgraph collapsed [Collapsed core]
+        stack["Core stack"]
+    end
+    subgraph access [Access]
+        data["Data 10.40.1.0/24"]
+        voice["Voice 10.40.2.0/24"]
+        wifi["Wi-Fi 10.40.3.0/24"]
+    end
+    mpls --> r1
+    bb --> r2
+    r1 --- r2
+    r1 --> stack
+    r2 --> stack
+    stack --> data
+    stack --> voice
+    stack --> wifi

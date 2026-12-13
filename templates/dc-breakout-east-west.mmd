@@ -1,0 +1,52 @@
+---
+title: Datacenter east-west breakout
+config:
+  theme: neo
+nerdgram:
+  description: Inside one datacenter, spine-leaf fabric with border leaves, a services leaf, and pods. East-west flows between tiers are labeled apart from north-south flows to the edge.
+  tags:
+    - network
+    - datacenter
+    - fabric
+    - east-west
+  category: Network
+---
+flowchart TB
+    subgraph north [North-south edge]
+        wan["WAN 203.0.113.20"]
+        b1["Border-1"]
+        b2["Border-2"]
+        fw["FW pair"]
+    end
+    subgraph fabric [Spine-leaf]
+        sp1["Spine-1"]
+        sp2["Spine-2"]
+        leafA["Leaf A"]
+        leafB["Leaf B"]
+        svc["Services leaf"]
+    end
+    subgraph pods [Workloads]
+        web["Web 10.8.1.0/24"]
+        app["App 10.8.2.0/24"]
+        db["DB 10.8.3.0/24"]
+        stor["Storage 10.8.4.0/24"]
+    end
+    wan ==>|"north-south"| b1
+    wan ==>|"north-south"| b2
+    b1 ==>|"north-south"| fw
+    b2 ==>|"north-south"| fw
+    b1 --> sp1
+    b2 --> sp2
+    sp1 --> leafA
+    sp1 --> leafB
+    sp1 --> svc
+    sp2 --> leafA
+    sp2 --> leafB
+    sp2 --> svc
+    leafA -->|"east-west"| web
+    leafB -->|"east-west"| app
+    leafB -->|"east-west"| db
+    svc -->|"east-west"| stor
+    web -->|"east-west"| app
+    app -->|"east-west"| db
+    app -->|"east-west"| stor

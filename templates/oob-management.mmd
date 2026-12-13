@@ -1,0 +1,34 @@
+---
+title: Out-of-band management
+config:
+  theme: base
+nerdgram:
+  description: A management switch, console server, jump host, AAA, and NMS, reached by a dedicated LTE path instead of the production network.
+  tags:
+    - network
+    - management
+    - oob
+  category: Network
+---
+flowchart TB
+    subgraph path [OOB path]
+        lte["LTE 192.0.2.50"]
+    end
+    subgraph mgmt [Management]
+        sw["Mgmt switch"]
+        cons["Console server"]
+        jump["Jump 10.255.0.10"]
+    end
+    subgraph ops [AAA and NMS]
+        aaa["AAA 10.255.0.20"]
+        nms["NMS 10.255.0.30"]
+    end
+    subgraph gear [Production gear]
+        core["Core console"]
+    end
+    lte --> sw
+    sw --> cons
+    sw --> jump
+    jump --> aaa
+    jump --> nms
+    cons --> core
