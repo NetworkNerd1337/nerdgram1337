@@ -1,0 +1,65 @@
+---
+title: Physical security system
+config:
+  theme: neutral
+nerdgram:
+  description: Cameras on an isolated PoE VLAN, access control, intrusion, and a guard station, with a firewall between the security network and the corporate LAN.
+  tags:
+    - security
+    - cameras
+    - access-control
+  category: Security
+---
+flowchart TB
+    subgraph corp [Corporate LAN]
+        hr["HR directory 10.90.0.10"]
+        ntp["NTP 10.90.0.20"]
+    end
+    subgraph edge [Security edge]
+        fw["Security firewall"]
+    end
+    subgraph video [Camera VLAN 10.91.10.0/24]
+        poe["PoE switch"]
+        nvr["NVR"]
+        vms["VMS 10.91.10.10"]
+        lobby["Lobby camera"]
+        peri["Perimeter camera"]
+        dock["Dock camera"]
+        room["Data room camera"]
+    end
+    subgraph doors [Access control]
+        panel["Access panel"]
+        reader["Badge reader"]
+        strike["Door strike"]
+        rex["REX sensor"]
+        contact["Door contact"]
+        badge["Badge server 10.91.20.10"]
+    end
+    subgraph watch [Guard station]
+        desk["Guard workstation"]
+        intercom["Intercom"]
+        alarmp["Alarm panel"]
+        store["Retention storage"]
+    end
+    hr --> fw
+    ntp --> fw
+    fw --> poe
+    fw --> panel
+    fw --> desk
+    poe --> lobby
+    poe --> peri
+    poe --> dock
+    poe --> room
+    poe --> nvr
+    nvr --> vms
+    vms --> store
+    vms --> desk
+    ntp --> nvr
+    panel --> reader
+    panel --> strike
+    panel --> rex
+    panel --> contact
+    panel --> badge
+    badge --> hr
+    alarmp --> desk
+    desk --> intercom

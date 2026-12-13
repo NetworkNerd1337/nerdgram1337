@@ -1,0 +1,67 @@
+---
+title: Electric cooperative SCADA
+config:
+  theme: base
+nerdgram:
+  description: A control center and a backup center, substations with RTUs and relays, feeder automation, AMI, and field links over fiber, radio, and cellular, with an IT and OT DMZ in front of corporate IT.
+  tags:
+    - ot
+    - scada
+    - electric
+    - dnp3
+  category: OT & Industrial
+---
+flowchart TB
+    subgraph cc [Control center]
+        scada["SCADA EMS"]
+        hmi["HMI"]
+        hist["Historian 10.100.1.10"]
+    end
+    subgraph backup [Backup center]
+        bscada["Backup SCADA"]
+    end
+    subgraph sub [Substation]
+        rtu["RTU DNP3"]
+        ied["IED 61850"]
+        relay["Relay"]
+        gw["Gateway"]
+    end
+    subgraph feeder [Feeder automation]
+        rec["Recloser"]
+        cap["Capacitor bank"]
+    end
+    subgraph ami [AMI]
+        head["AMI headend"]
+        col["Collector"]
+    end
+    subgraph field [Field comms]
+        fiber["Fiber"]
+        radio["Licensed radio"]
+        cell["Cellular"]
+    end
+    subgraph dmz [IT OT DMZ]
+        jump["Jump host 10.100.8.10"]
+    end
+    subgraph corp [Corporate IT]
+        cis["Billing CIS"]
+        gis["GIS"]
+    end
+    hmi --> scada
+    scada --> hist
+    scada --> bscada
+    scada --> fiber
+    fiber --> gw
+    radio --> gw
+    cell --> gw
+    gw --> rtu
+    rtu --> ied
+    rtu --> relay
+    rtu --> rec
+    rec --> cap
+    head --> col
+    col --> cell
+    scada --> jump
+    jump --> cis
+    jump --> gis
+    hist --> jump
+    head --> jump

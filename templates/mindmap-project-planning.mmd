@@ -1,0 +1,32 @@
+---
+title: Project planning map
+config:
+  theme: default
+nerdgram:
+  description: A project kickoff map for scope, stakeholders, risks, timeline, budget, and deliverables.
+  tags:
+    - operations
+    - planning
+    - mindmap
+  category: Operations & Planning
+---
+flowchart TD
+    root((Project kickoff))
+    root --> scope[Scope]
+    root --> people[Stakeholders]
+    root --> risks[Risks]
+    root --> time[Timeline]
+    root --> budget[Budget]
+    root --> done[Deliverables]
+    scope --> goals[Goals]
+    scope --> limits[Limits]
+    people --> sponsor[Sponsor]
+    people --> ops[Operators]
+    risks --> schedule[Schedule]
+    risks --> deps[Dependencies]
+    time --> phases[Phases]
+    time --> miles[Milestones]
+    budget --> labor[Labor]
+    budget --> hardware[Hardware]
+    done --> design[Design pack]
+    done --> handoff[Handoff]

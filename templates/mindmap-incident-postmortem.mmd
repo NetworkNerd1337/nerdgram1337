@@ -1,0 +1,32 @@
+---
+title: Incident postmortem map
+config:
+  theme: neutral
+nerdgram:
+  description: A postmortem map for the timeline, impact, root cause, contributing factors, actions, and follow-ups.
+  tags:
+    - operations
+    - incident
+    - mindmap
+  category: Operations & Planning
+---
+flowchart TD
+    root((Incident postmortem))
+    root --> when[Timeline]
+    root --> hit[Impact]
+    root --> cause[Root cause]
+    root --> factors[Factors]
+    root --> actions[Actions]
+    root --> later[Follow ups]
+    when --> detected[Detected]
+    when --> restored[Restored]
+    hit --> users[Users]
+    hit --> services[Services]
+    cause --> trigger[Trigger]
+    cause --> fault[Fault]
+    factors --> gaps[Gaps]
+    factors --> change[Change]
+    actions --> fix[Fix]
+    actions --> detect[Detect]
+    later --> owner[Owner]
+    later --> due[Date]
