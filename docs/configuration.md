@@ -42,7 +42,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_UPDATE_CHECK` | on | `false`, `0`, `off`, or `no` blocks automatic and manual checks, and **Update now**. |
 | `NERDGRAM_UPDATE_INTERVAL_MS` | `43200000` | How long a saved update answer is kept before the server asks GitHub again. The server still looks about once an hour. Clamped from 1000 to 7 days. |
 | `NERDGRAM_UPDATE_INCLUDE_PRERELEASE` | off | `true`, `1`, `yes`, or `on` includes prereleases even when the About checkbox is clear. |
-| `NERDGRAM_BASELINE_CAP` | `20` | How many named baselines each diagram keeps. They are not dropped by the 20-revision limit. A whole number from 1 to 200. Anything else uses 20. |
+| `NERDGRAM_BASELINE_CAP` | `100` | How many named baselines each diagram or cable map keeps. They are not dropped by the 100-revision limit. A whole number from 1 to 1000. Anything else uses 100. |
 | `PUPPETEER_EXECUTABLE_PATH` | unset | Browser Puppeteer launches for SVG and PNG. Unset uses the downloaded chrome-headless-shell. The linux/arm64 image sets this to `/usr/lib/chromium/chromium`, the Debian chromium binary. |
 | `NERDGRAM_CHROME_ARGS` | unset | Extra browser flags, separated by spaces. The arm64 CI smoke sets `--no-zygote --single-process` because QEMU cannot fork Chromium's zygote. Leave this unset on real hardware. |
 | `NERDGRAM_CHROME_DUMPIO` | unset | `1` copies the browser's own log to the server log. |

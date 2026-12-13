@@ -1,12 +1,13 @@
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "../diagramDataFiles.js";
 import { lintWorkspaceCached } from "../diagramLintCache.js";
 import * as historyApi from "../historyApi.js";
-import { lintDiagramSource } from "../mermaidSyntax.js";
+import { lintDiagramSource, unsavableDiagramMessage } from "../mermaidSyntax.js";
 import * as store from "../fsStore.js";
 import { resolveSafePath } from "../paths.js";
 import { createRateLimiter, renderDiagram } from "../renderDiagram.js";
 import { applyReplace, previewReplace } from "../replace.js";
 import * as search from "../search.js";
+import { readListPageValues, slicePage, type ListPage } from "../pageQuery.js";
 import { httpFail } from "../storage.js";
 import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
@@ -69,16 +70,30 @@ export function createLocalBackend(options: {
   const { tokenId, limiter } = options;
 
   return {
-    list(folder) {
-      return store.listFolder(folder);
+    async list(folder, page) {
+      const listing = await store.listFolder(folder);
+      const parsed = optionalPage(page);
+      if (!parsed) return listing;
+      const paged = slicePage([...listing.folders, ...listing.files], parsed, (node) => node.path);
+      return {
+        path: listing.path,
+        folders: paged.items.filter((node) => node.type === "folder"),
+        files: paged.items.filter((node) => node.type === "file"),
+        nextCursor: paged.nextCursor,
+        total: paged.total,
+      };
     },
-    search(input) {
-      return search.searchDiagrams({
+    async search(input) {
+      const result = await search.searchDiagrams({
         q: input.q,
         namesOnly: input.names === true,
         contents: input.contents !== false,
         regex: input.regex === true,
       });
+      const parsed = optionalPage(input);
+      if (!parsed) return result;
+      const paged = slicePage(result.hits, parsed, (hit) => `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`);
+      return { ...result, hits: paged.items, nextCursor: paged.nextCursor, total: paged.total };
     },
     get(filePath) {
       return store.readFile(filePath);
@@ -127,13 +142,19 @@ export function createLocalBackend(options: {
       if (input.format === "svg") return { format: "svg", svg: rendered.body.toString("utf8") };
       return { format: "png", png: rendered.body };
     },
-    history(filePath) {
-      return historyApi.listHistory(filePath);
+    async history(filePath, page) {
+      const full = await historyApi.listHistory(filePath);
+      const parsed = optionalPage(page);
+      if (!parsed) return full;
+      const paged = slicePage(full.revisions, parsed, (revision) => revision.id);
+      return { ...full, revisions: paged.items, nextCursor: paged.nextCursor, total: paged.total };
     },
     diff(input) {
       return historyApi.diffHistory(input.path, input.from, input.to);
     },
     async create(input) {
+      const blocked = await unsavableDiagramMessage(input.content);
+      if (blocked) throw httpFail(400, blocked, "invalid");
       try {
         await store.readFile(input.path);
         throw httpFail(409, "A diagram already exists at that path.", "exists", { path: input.path });
@@ -143,7 +164,9 @@ export function createLocalBackend(options: {
       }
       return store.writeFile(input.path, input.content);
     },
-    put(input) {
+    async put(input) {
+      const blocked = await unsavableDiagramMessage(input.content);
+      if (blocked) throw httpFail(400, blocked, "invalid");
       return store.writeFile(input.path, input.content, {
         expectedHash: input.expectedHash ?? null,
         force: input.expectedHash == null,
@@ -215,4 +238,9 @@ export function createLocalBackend(options: {
       return walkFiles(await store.buildTree()).map((file) => file.path);
     },
   };
+}
+
+function optionalPage(page?: { limit?: number; cursor?: string } | null): ListPage | null {
+  if (!page || (page.limit == null && !page.cursor)) return null;
+  return readListPageValues(page.limit == null ? undefined : String(page.limit), page.cursor);
 }

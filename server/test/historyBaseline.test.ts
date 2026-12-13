@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { clearInstanceIdentityCache } from "../src/instanceConfig.js";
 import { main } from "../src/cli.js";
 import { closeRenderer } from "../src/renderDiagram.js";
+import { baselineCap } from "../src/history.js";
 import { REVISION_RETENTION, encodeStorageKey, getVersionsRoot } from "../src/storage.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -66,7 +67,7 @@ describe("named baselines and revision diffs", () => {
     let saved = await writeNew("Net.mmd", "flowchart LR\n  A[One] --> B[Two]\n");
     saved = await writeNext(saved, "flowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]\n");
     const listed = await request(app).get("/api/history").query({ path: "Net.mmd" }).set("Host", HOST);
-    expect(listed.body.baselineCap).toBe(20);
+    expect(listed.body.baselineCap).toBe(baselineCap());
     expect(listed.body.revisions).toHaveLength(1);
     expect(listed.body.revisions[0].name).toBeNull();
     expect(listed.body.revisions[0].note).toBeNull();
@@ -248,7 +249,8 @@ describe("named baselines and revision diffs", () => {
     const afterRename = await request(app).get("/api/history").query({ path: "Lab/Edge.mmd" }).set("Host", HOST);
     expect(afterRename.body.revisions[0]).toMatchObject({ name: "Site baseline", note: "Keep" });
     const old = await request(app).get("/api/history").query({ path: "Lab/Core.mmd" }).set("Host", HOST);
-    expect(old.body.revisions).toEqual([]);
+    expect(old.status).toBe(404);
+    expect(old.body.code).toBe("not_found");
 
     const moved = await request(app).post("/api/move").set(json).send({ from: "Lab/Edge.mmd", toFolder: "" });
     expect(moved.status).toBe(200);
@@ -263,7 +265,8 @@ describe("named baselines and revision diffs", () => {
     const trashed = await request(app).delete("/api/item").query({ path: "Edge.mmd" }).set(json);
     expect(trashed.status).toBe(204);
     const hidden = await request(app).get("/api/history").query({ path: "Edge.mmd" }).set("Host", HOST);
-    expect(hidden.body.revisions).toEqual([]);
+    expect(hidden.status).toBe(404);
+    expect(hidden.body.code).toBe("not_found");
     const trash = await request(app).get("/api/trash").set("Host", HOST);
     const item = trash.body.items.find((entry: { originalPath: string }) => entry.originalPath === "Edge.mmd");
     const restored = await request(app).post("/api/trash/restore").set(json).send({ id: item.id });

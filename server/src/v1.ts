@@ -3,7 +3,7 @@ import { Router } from "express";
 import { importDiagramData } from "./diagramData.js";
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
-import { lintDiagramSource } from "./mermaidSyntax.js";
+import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
 import { lintWorkspaceCached } from "./diagramLintCache.js";
 import fs from "node:fs/promises";
 import { resolveSafePath } from "./paths.js";
@@ -21,6 +21,7 @@ import { createRateLimiter, defaultRenderRate, renderDiagram, type RateLimit, ty
 import * as search from "./search.js";
 import * as historyApi from "./historyApi.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
+import { readListPage, slicePage } from "./pageQuery.js";
 import { httpFail } from "./storage.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "./tokens.js";
 import { installedTranslators, loadTranslators, prepareConvert } from "./translators/index.js";
@@ -165,7 +166,21 @@ function readFormat(value: unknown): RenderFormat {
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
 
+export const API_CONTRACT_VERSION = "1";
+
 export function mountAutomationApi(app: Express, options: MountV1Options = {}): void {
+  app.use("/api/v1", (req, res, next) => {
+    const requested = req.header("accept-version");
+    if (requested && requested !== API_CONTRACT_VERSION && requested !== "v1") {
+      res.status(400).json({
+        error: `This server implements API contract ${API_CONTRACT_VERSION}. Accept-Version ${requested} is not supported.`,
+        code: "unsupported_version",
+      });
+      return;
+    }
+    res.setHeader("X-API-Version", API_CONTRACT_VERSION);
+    next();
+  });
   const limiter = options.renderLimiter ?? createRateLimiter(options.renderRate ?? defaultRenderRate());
   const handlers: Record<string, RequestHandler> = {
     getOpenApi: asyncHandler(async (_req, res) => {
@@ -178,9 +193,29 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     getGraphSchema: (req, res) => {
       sendSchema(req, res, GRAPH_SCHEMA_FILE, "graph");
     },
+    getWhoami: (req, res) => {
+      const token = (req as AuthedRequest).apiToken;
+      if (!token) {
+        res.status(401).json({ error: "Unauthorized", code: "unauthorized" });
+        return;
+      }
+      res.json({ name: token.name, scope: token.scope });
+    },
     listDiagrams: asyncHandler(async (req, res) => {
       const listing = await store.listFolder(String(req.query.path || ""));
-      res.json(listing);
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(listing);
+        return;
+      }
+      const paged = slicePage([...listing.folders, ...listing.files], page, (node) => node.path);
+      res.json({
+        path: listing.path,
+        folders: paged.items.filter((node) => node.type === "folder"),
+        files: paged.items.filter((node) => node.type === "file"),
+        nextCursor: paged.nextCursor,
+        total: paged.total,
+      });
     }),
     searchDiagrams: asyncHandler(async (req, res) => {
       const q = String(req.query.q ?? "");
@@ -195,7 +230,13 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         contents: req.query.contents !== "0" && req.query.contents !== "false",
         regex: req.query.regex === "1" || req.query.regex === "true",
       });
-      res.json(result);
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(result);
+        return;
+      }
+      const paged = slicePage(result.hits, page, (hit) => `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`);
+      res.json({ ...result, hits: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     getDiagram: asyncHandler(async (req, res) => {
       res.json(await store.readFile(readPath(req.query.path)));
@@ -204,6 +245,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       if (!jsonObject(req, res)) return;
       const filePath = readPath(req.body.path);
       if (typeof req.body.content !== "string") throw httpFail(400, "content must be a string", "invalid");
+      await assertSavableDiagram(req.body.content);
       try {
         await store.readFile(filePath);
         throw httpFail(409, "A diagram already exists at that path.", "exists", { path: filePath });
@@ -218,6 +260,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       if (!jsonObject(req, res)) return;
       const filePath = readPath(req.body.path);
       if (typeof req.body.content !== "string") throw httpFail(400, "content must be a string", "invalid");
+      await assertSavableDiagram(req.body.content);
       if (req.body.expectedMtimeMs != null && typeof req.body.expectedMtimeMs !== "number") {
         throw httpFail(400, "expectedMtimeMs must be a number", "invalid");
       }
@@ -292,6 +335,16 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         ...(deleted.dataKept.length > 0 ? { dataKept: deleted.dataKept, message: deleted.message } : {}),
       });
     }),
+    listFolders: asyncHandler(async (req, res) => {
+      const listing = await store.listFolder(String(req.query.path || ""));
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ path: listing.path, folders: listing.folders });
+        return;
+      }
+      const paged = slicePage(listing.folders, page, (node) => node.path);
+      res.json({ path: listing.path, folders: paged.items, nextCursor: paged.nextCursor, total: paged.total });
+    }),
     createFolder: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;
       const created = await store.createFolder(readPath(req.body.path));
@@ -299,6 +352,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     }),
     exportDiagrams: asyncHandler(async (req, res) => {
       const folder = String(req.query.path || "");
+      await store.assertExistingFolder(folder);
       const files = walkFiles(await store.buildTree(folder || "."));
       if (files.length > MAX_EXPORT_FILES) throw httpFail(413, "That folder has too many diagrams to export at once.", "too_large");
       const exported: { path: string; content: string }[] = [];
@@ -376,11 +430,25 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         background: optionalString(req.body.background, "background"),
       });
     }),
-    listTranslators: asyncHandler(async (_req, res) => {
-      res.json({ translators: await installedTranslators() });
+    listTranslators: asyncHandler(async (req, res) => {
+      const translators = await installedTranslators();
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ translators });
+        return;
+      }
+      const paged = slicePage(translators, page, (item) => item.id);
+      res.json({ translators: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
-    listExporters: asyncHandler(async (_req, res) => {
-      res.json({ exporters: await installedExporters() });
+    listExporters: asyncHandler(async (req, res) => {
+      const exporters = await installedExporters();
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ exporters });
+        return;
+      }
+      const paged = slicePage(exporters, page, (item) => item.id);
+      res.json({ exporters: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     exportTarget: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;
@@ -493,7 +561,14 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       res.json({ ...refreshed, saved: false });
     }),
     listHistory: asyncHandler(async (req, res) => {
-      res.json(await historyApi.listHistory(readPath(req.query.path)));
+      const full = await historyApi.listHistory(readPath(req.query.path));
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(full);
+        return;
+      }
+      const paged = slicePage(full.revisions, page, (revision) => revision.id);
+      res.json({ ...full, revisions: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     diffHistory: asyncHandler(async (req, res) => {
       res.json(await historyApi.diffHistory(String(req.query.path || ""), req.query.from, req.query.to));
@@ -558,6 +633,11 @@ async function sendRender(
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   res.send(rendered.body);
+}
+
+async function assertSavableDiagram(content: string): Promise<void> {
+  const message = await unsavableDiagramMessage(content);
+  if (message) throw httpFail(400, message, "invalid");
 }
 
 export function v1RouteList(): { method: string; path: string; scope: V1Scope; operationId: string }[] {

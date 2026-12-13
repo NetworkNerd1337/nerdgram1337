@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { LayeredTag } from "./LayeredTag";
 import type { DragPayload } from "../lib/drag";
 import { readFlag, writeFlag } from "../lib/bookmarks";
@@ -62,6 +62,7 @@ export function FolderTree({
   }, [collapsed]);
 
   const folderCount = countFolders(nodes);
+  const onLibraryTop = useLocation().pathname === "/" && currentPath === "";
   const nested = nodes.some((node) => node.type === "folder" && hasChildren(node));
   const expandDisabled = collapsed.size === 0;
   const fullyCollapsed = collapseAllFolders(nodes, currentPath);
@@ -127,21 +128,70 @@ export function FolderTree({
           </div>
         </div>
       ) : null}
-      <FolderLevel
-        nodes={nodes}
-        currentPath={currentPath}
-        onSelectFolder={onSelectFolder}
-        depth={0}
-        collapsed={collapsed}
-        onToggle={(path) => setCollapsed((current) => toggleCollapsed(current, path))}
-        dropHighlight={dropHighlight}
-        onFolderDragOver={onFolderDragOver}
-        onFolderDrop={onFolderDrop}
-        cableCounts={cableCounts}
-      />
+      <div className="tree-level">
+        <LibraryRoot
+          active={onLibraryTop}
+          dropHighlight={dropHighlight}
+          onSelectFolder={onSelectFolder}
+          onFolderDragOver={onFolderDragOver}
+          onFolderDrop={onFolderDrop}
+        />
+        <FolderLevel
+          nodes={nodes}
+          currentPath={currentPath}
+          onSelectFolder={onSelectFolder}
+          depth={1}
+          collapsed={collapsed}
+          onToggle={(path) => setCollapsed((current) => toggleCollapsed(current, path))}
+          dropHighlight={dropHighlight}
+          onFolderDragOver={onFolderDragOver}
+          onFolderDrop={onFolderDrop}
+          cableCounts={cableCounts}
+        />
+      </div>
     </div>
       ) : null}
     </section>
+  );
+}
+
+/** Stand-in for the library top level. Keyed by an empty path, never by the label Root. */
+function LibraryRoot({
+  active,
+  dropHighlight,
+  onSelectFolder,
+  onFolderDragOver,
+  onFolderDrop,
+}: {
+  active: boolean;
+  dropHighlight?: { path: string; valid: boolean } | null;
+  onSelectFolder: (path: string) => void;
+  onFolderDragOver?: (path: string, event: DragPayload) => void;
+  onFolderDrop?: (path: string, event: DragPayload) => void;
+}) {
+  const highlighted = dropHighlight?.path === "";
+  const dropClass = highlighted ? (dropHighlight?.valid ? " drop-valid" : " drop-invalid") : "";
+  return (
+    <div className="tree-row">
+      <span className="tree-chevron" aria-expanded="true" aria-hidden="true" />
+      <button
+        type="button"
+        className={`tree-item${active ? " active" : ""}${dropClass}`}
+        data-testid="library-root"
+        aria-label="Root, diagram library top level"
+        title="Root"
+        draggable={false}
+        onClick={() => onSelectFolder("")}
+        onDragStart={(event) => {
+          event.preventDefault();
+        }}
+        onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
+        onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
+      >
+        <span className="folder-glyph" aria-hidden="true" />
+        <span className="tree-label">Root</span>
+      </button>
+    </div>
   );
 }
 

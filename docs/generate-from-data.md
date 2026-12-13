@@ -224,7 +224,7 @@ When a translator is selected, a note above the input is titled **Your diagram r
 | Change the type, the name, or the requiredness of a field, change what a value it already accepts means, or remove a field. | Bump `schemaVersion` to 2. |
 | Send a property the schema does not list. | The file is invalid. List the property in the schema as an optional field to stay on 1. |
 
-`additionalProperties` is false on the document and on every object in `$defs`. `validateNetwork()` reports `unexpected property "<name>".` at that path. A `schemaVersion` other than 1 fails with `schemaVersion must be 1.` Version 2 is the number for a later meaning change. This tree still accepts only 1.
+`additionalProperties` is false on the document and on every object in `$defs`. `validateNetwork()` reports `unexpected property "<name>".` at that path. A missing, mistyped, or newer `schemaVersion` fails with its own message. This release reads `schemaVersion` 1. Version 2 is the number for a later meaning change. This tree still accepts only 1.
 
 A key added in NerdGram 1.5 is rejected by an earlier release, because that release's schema is closed. Leaving the key out keeps the file on version 1, and the generated diagram stays the one that file already produced. `device.model`, `device.diagram`, `interface.speed`, a link `label`, and a link `inferred` flag stay on 1. A file that omits them stays valid. `inferred` true draws a dashed edge. Omitted and false keep the solid edge. Renaming `platform`, or making `managementIp` required, is a bump to 2.
 

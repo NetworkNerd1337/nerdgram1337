@@ -1,6 +1,6 @@
 # Roadmap
 
-2.7.19 Chronometer is the current release. It keeps a narrow editor header readable: a shortened file name ends in an ellipsis, and the Read-only pill stays visible. Milestones from 2.8.0 through 3.0.0 are not planned yet. 2.7.18 Chronometer is the previous release. This is a plan, not a commitment. Scope and order can change.
+2.7.19 Chronometer is the current release. The next milestone is 3.0.0 Horizon: CLI, API, and schema stability. 2.7.18 Chronometer is the previous release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -29,6 +29,7 @@
 - [2.7.10 Chronometer](#2710-chronometer)
 - [2.7.9 Chronometer](#279-chronometer)
 - [2.7.8 Chronometer](#278-chronometer)
+- [3.0.0 Horizon](#300-horizon)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
@@ -40,7 +41,7 @@ The current release is 2.7.19, code name Chronometer. **Cable map** under Tools 
 
 2.7.1 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.0 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03.
 
-2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). Milestones after 2.7.19 are not planned yet.
+2.6.5 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.6.4 was deprecated on 2026-12-03, and its npm version and GHCR tag stay through 2027-01-02. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. Shipped work stays in the changelog and on the [releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). The next milestone is 3.0.0 Horizon.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -65,11 +66,11 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.7.5 | Chronometer | Released. Cable maps: From data and a cable schedule grid, visual views, CSV export (#490). |
 | 2.7.6 | Chronometer | Released. Config explorer hides the remaining SNMP, NTP, RADIUS, WLAN, HSRP, OSPFv3, and Junos secrets (#508). |
 | 2.7.7 | Chronometer | Released. Config explorer hides a password by its position, and the docs pass covers the current tools (#510, #511). |
-| 2.8.0 | Latitude | Features to be determined. |
-| 2.8.5 | Longitude | Features to be determined. |
-| 2.9.0 | Equator | Features to be determined. |
-| 2.9.5 | Sextant | Features to be determined. |
-| 3.0.0 | Horizon | Features to be determined. |
+| 3.0.0 | Horizon | Next. CLI, API, and schema stability. |
+| 3.1.0 | Latitude | Planned after Horizon. |
+| 3.1.5 | Longitude | Planned after Latitude. |
+| 3.2.0 | Equator | Planned after Longitude. |
+| 3.2.5 | Sextant | Planned after Equator. |
 
 ## 2.5.0 Crossstaff
 
@@ -203,9 +204,13 @@ Released as v2.7.8. It ships the Config explorer masking gaps, the docs pass, an
 
 Config explorer hides the remaining SNMP, NTP, RADIUS, TACACS, WLAN, HSRP, OSPFv3, and Junos secrets before they are drawn, copied, or exported (#508). Public keys and a bare key-chain id stay visible.
 
+## 3.0.0 Horizon
+
+Next. This is the CLI, API, and schema stability work. Unknown flags and extra arguments are usage errors. `--json` reports `ok` only when the exit code is 0. A missing folder or diagram is not an empty success. `/api` errors are JSON with `error` and `code`. `X-API-Version` is `1`. A newer `schemaVersion` stays untouched.
+
 ## Later milestones
 
-2.8.0 Latitude, 2.8.5 Longitude, 2.9.0 Equator, 2.9.5 Sextant, and 3.0.0 Horizon do not have features yet. They will be planned later. This page does not invent them.
+3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant follow Horizon. Their features are not chosen yet.
 
 ## Future ideas (not committed)
 

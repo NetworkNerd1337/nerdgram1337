@@ -248,7 +248,7 @@ describe("MCP server", () => {
       }
       const refused = await readClient.callTool({ name: "nerdgram_trash", arguments: { path: "Missing.mmd" } });
       expect(refused.isError).toBe(true);
-      expect(textOf(refused)).toMatch(/not found/i);
+      expect(JSON.parse(textOf(refused)).code).toBe("forbidden");
       const stillMissing = await request(server)
         .get("/api/v1/diagrams/content")
         .query({ path: "Missing.mmd" })
@@ -356,8 +356,8 @@ describe("MCP server", () => {
       }
       expect(rendered.isError, textOf(rendered)).not.toBe(true);
       const text = textOf(rendered);
-      expect(text).toContain("PNG written to ");
-      const filePath = text.replace("PNG written to ", "").trim();
+      const png = JSON.parse(text) as { path: string };
+      const filePath = png.path;
       const bytes = await fs.readFile(filePath);
       expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
       expect(text.includes(bytes.toString("base64"))).toBe(false);

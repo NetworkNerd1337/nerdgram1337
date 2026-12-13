@@ -101,7 +101,8 @@ describe("cable map history", () => {
     const afterRename = await request(api).get("/api/history").query({ path: "Lab/Echo west.cablemap.json" }).set("Host", HOST);
     expect(afterRename.body.revisions).toHaveLength(1);
     const old = await request(api).get("/api/history").query({ path: "Lab/Echo.cablemap.json" }).set("Host", HOST);
-    expect(old.body.revisions).toEqual([]);
+    expect(old.status).toBe(404);
+    expect(old.body.code).toBe("not_found");
 
     const moved = await request(api).post("/api/move").set(json).send({
       from: "Lab/Echo west.cablemap.json",

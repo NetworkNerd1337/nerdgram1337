@@ -44,6 +44,8 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
   const [note, setNote] = useState("");
   const [baselinePick, setBaselinePick] = useState("");
   const [compare, setCompare] = useState<{ from: string; to: string } | null>(null);
+  const [pageSize, setPageSize] = useState<5 | 10 | 20 | "all">(5);
+  const [page, setPage] = useState(0);
 
   const load = async () => {
     const data = await api.history(path);
@@ -148,7 +150,9 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
     try {
       const result = await api.removeBaseline(path, id);
       if (result.pruned) {
-        setError("The name was removed. That revision was also dropped because only the last 20 unnamed revisions are kept.");
+        setError(
+          `The name was removed. That revision was also dropped because only the last ${retention ?? 100} unnamed revisions are kept.`,
+        );
       }
       await load();
       if (selected === id) {
@@ -163,6 +167,19 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
   };
 
   const named = revisions.filter((revision) => revision.name);
+  const perPage = pageSize === "all" ? Math.max(revisions.length, 1) : pageSize;
+  const pageCount = pageSize === "all" ? 1 : Math.max(1, Math.ceil(revisions.length / perPage));
+  const safePage = Math.min(page, pageCount - 1);
+  const start = pageSize === "all" ? 0 : safePage * perPage;
+  const visible = pageSize === "all" ? revisions : revisions.slice(start, start + perPage);
+  const showNav = pageSize !== "all" && revisions.length > pageSize;
+  const rangeEnd = pageSize === "all" ? revisions.length : Math.min(start + perPage, revisions.length);
+
+  const choosePageSize = (next: 5 | 10 | 20 | "all") => {
+    const firstIndex = pageSize === "all" ? 0 : safePage * pageSize;
+    setPageSize(next);
+    setPage(next === "all" ? 0 : Math.floor(firstIndex / next));
+  };
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -176,8 +193,8 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         <h3 id="history-title">Version history</h3>
         <div className="modal-scroll">
         <p>
-          Each save keeps the previous contents. The last {retention ?? 20} unnamed revisions are kept.
-          Named baselines are kept as well, up to {baselineCap ?? 20} per {subject}, and are not dropped by that
+          Each save keeps the previous contents. The last {retention ?? 100} unnamed revisions are kept.
+          Named baselines are kept as well, up to {baselineCap ?? 100} per {subject}, and are not dropped by that
           limit. Restoring saves the current {subject === "cable map" ? "map" : "text"} as a revision first.
         </p>
         {error && <div className="error-banner">{error}</div>}
@@ -260,7 +277,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
               </div>
             ) : (
               <ul className="history-list">
-                {revisions.map((revision) => (
+                {visible.map((revision) => (
                   <li key={revision.id} className="history-item">
                     <div>
                       <strong>{revision.name || formatStamp(revision.createdAt)}</strong>
@@ -304,6 +321,66 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
                   </li>
                 ))}
               </ul>
+            )}
+            {revisions.length > 0 && (
+              <nav className="history-pager" aria-label="History pages">
+                <label>
+                  Per page
+                  <select
+                    aria-label="Revisions per page"
+                    value={String(pageSize)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      choosePageSize(value === "all" ? "all" : (Number(value) as 5 | 10 | 20));
+                    }}
+                  >
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="all">All</option>
+                  </select>
+                </label>
+                <p className="history-page-status" aria-live="polite">
+                  {revisions.length === 0
+                    ? "No revisions"
+                    : `Showing ${start + 1}–${rangeEnd} of ${revisions.length}`}
+                  {showNav ? `. Page ${safePage + 1} of ${pageCount}` : ""}
+                </p>
+                {showNav && (
+                  <div className="history-page-nav">
+                    <button type="button" className="btn btn-ghost" aria-label="First page" disabled={safePage === 0} onClick={() => setPage(0)}>
+                      First
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      aria-label="Previous page"
+                      disabled={safePage === 0}
+                      onClick={() => setPage(safePage - 1)}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      aria-label="Next page"
+                      disabled={safePage >= pageCount - 1}
+                      onClick={() => setPage(safePage + 1)}
+                    >
+                      Next
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      aria-label="Last page"
+                      disabled={safePage >= pageCount - 1}
+                      onClick={() => setPage(pageCount - 1)}
+                    >
+                      Last
+                    </button>
+                  </div>
+                )}
+              </nav>
             )}
             {selected && (
               <pre className="history-preview" aria-label="Revision preview">

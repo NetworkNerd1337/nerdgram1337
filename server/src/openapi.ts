@@ -51,6 +51,14 @@ export const V1_ROUTES: readonly V1Route[] = [
   },
   {
     method: "get",
+    path: "/whoami",
+    scope: "read",
+    operationId: "getWhoami",
+    summary: "The current token name and scope. nerdgram mcp uses this to choose read or read-write tools. This route does not write.",
+    tag: "Meta",
+  },
+  {
+    method: "get",
     path: "/diagrams",
     scope: "read",
     operationId: "listDiagrams",
@@ -119,6 +127,14 @@ export const V1_ROUTES: readonly V1Route[] = [
     scope: "write",
     operationId: "deleteDiagram",
     summary: "Move a diagram or folder to the trash. deleteData chooses whether a sibling data file goes too. A file another diagram still uses is kept, and the response names that diagram.",
+    tag: "Diagrams",
+  },
+  {
+    method: "get",
+    path: "/folders",
+    scope: "read",
+    operationId: "listFolders",
+    summary: "List folders in one workspace folder. Omit limit and cursor for the full list.",
     tag: "Diagrams",
   },
   {
@@ -358,13 +374,14 @@ function jsonBody(
   properties: Record<string, unknown>,
   required: string[],
   examples?: Record<string, { summary: string; value: unknown }>,
+  bodyRequired = true,
 ): Record<string, unknown> {
   const schema: Record<string, unknown> = { type: "object", description, properties };
   if (required.length > 0) schema.required = required;
   const media: Record<string, unknown> = { schema };
   if (examples) media.examples = examples;
   return {
-    required: true,
+    required: bodyRequired,
     content: {
       "application/json": media,
     },
@@ -374,6 +391,10 @@ function jsonBody(
 function operationBody(operationId: string): Record<string, unknown> | undefined {
   switch (operationId) {
     case "createDiagram":
+      return jsonBody("Create a diagram. This route does not overwrite. force and expectedHash belong on PUT.", {
+        path: { type: "string", description: "Workspace path ending in .mmd." },
+        content: { type: "string" },
+      }, ["path", "content"]);
     case "updateDiagram":
       return jsonBody("Diagram source.", {
         path: { type: "string", description: "Workspace path ending in .mmd." },
@@ -407,14 +428,14 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         },
       }, ["path"]);
     case "deleteDiagram":
-      return jsonBody("Trash.", {
+      return jsonBody("Optional when path is a query parameter. A DELETE with only ?path= needs no JSON body and no Content-Type.", {
         path: { type: "string" },
         confirmLinks: { type: "boolean", description: "Defaults to true. False returns 409 when other diagrams link here." },
         deleteData: {
           type: "boolean",
           description: "True moves a sibling data file to the trash with the diagram. False leaves that file in the workspace. Omit it and the call returns 409 with the file list when a sibling data file exists.",
         },
-      }, ["path"]);
+      }, [], undefined, false);
     case "createFolder":
       return jsonBody("Folder.", { path: { type: "string" } }, ["path"]);
     case "lintSource":
@@ -612,9 +633,28 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
   }
 }
 
+const limitQuery = {
+  name: "limit",
+  in: "query",
+  required: false,
+  schema: { type: "integer", minimum: 1, maximum: 500 },
+  description: "Optional page size, from 1 to 500. Omit limit and cursor for the full list, unchanged.",
+};
+const cursorQuery = {
+  name: "cursor",
+  in: "query",
+  required: false,
+  schema: { type: "string" },
+  description: "Optional opaque cursor from nextCursor. Requires limit. An unknown cursor is 400.",
+};
+const pageQuery = [limitQuery, cursorQuery];
+
 function operationParameters(operationId: string): Record<string, unknown>[] {
   switch (operationId) {
     case "listDiagrams":
+      return [pathQuery, ...pageQuery];
+    case "listFolders":
+      return [pathQuery, ...pageQuery];
     case "exportDiagrams":
     case "lintWorkspace":
       return [pathQuery];
@@ -622,10 +662,11 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       return [{ ...pathQuery, required: true }];
     case "searchDiagrams":
       return [
-        { name: "q", in: "query", required: true, schema: { type: "string" } },
+        { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Search text. Omitted is an empty query." },
         { name: "names", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         { name: "contents", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         { name: "regex", in: "query", schema: { type: "string", enum: ["0", "1"] } },
+        ...pageQuery,
       ];
     case "renderSavedDiagram":
       return [
@@ -636,7 +677,10 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
     case "deleteDiagram":
       return [{ ...pathQuery, required: false, description: "Path, if not sent in the JSON body." }];
     case "listHistory":
-      return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }];
+      return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }, ...pageQuery];
+    case "listTranslators":
+    case "listExporters":
+      return [...pageQuery];
     case "convertSource": {
       const ids = loadedTranslatorIds();
       const schema: Record<string, unknown> = {
@@ -668,9 +712,9 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
         {
           name: "to",
           in: "query",
-          required: true,
+          required: false,
           schema: { type: "string" },
-          description: "Revision id, baseline name, or current.",
+          description: "Revision id, baseline name, or current. Omitted means current.",
         },
       ];
     default:
@@ -741,6 +785,16 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     if (route.tag === "Render") {
       responses["429"] = { description: "Render rate limit.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
     }
+    const errorJson = { description: "", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
+    if (!responses["404"] && route.method === "get") {
+      responses["404"] = { ...errorJson, description: "The path was not found." };
+    }
+    if (route.method !== "get" && !responses["415"]) {
+      responses["415"] = { ...errorJson, description: "Content-Type must be application/json." };
+    }
+    if (route.operationId === "createDiagram" || route.operationId === "updateDiagram" || route.operationId === "createFolder") {
+      responses["409"] = { ...errorJson, description: "The path already exists, or the file changed." };
+    }
     const operation: Record<string, unknown> = {
       operationId: route.operationId,
       summary: route.summary,
@@ -766,8 +820,9 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     info: {
       title: "NerdGram1337 automation API",
       version: serverPackage.version,
+      "x-contract-version": "1",
       description:
-        "Versioned API for scripts and CI. Browser routes under /api are unchanged and do not use these tokens. Tokens are created in Settings. The default bind is loopback. A Host setting or HOST can open a tool port on a trusted network. A token does not protect the browser routes.",
+        "Versioned API for scripts and CI. info.version is the app version. x-contract-version and the X-API-Version response header are the API contract, currently 1. Browser routes under /api are a separate unversioned surface and do not use these tokens. Tokens are created in Settings. The default bind is loopback. A Host setting or HOST can open a tool port on a trusted network. A token does not protect the browser routes. Optional limit and cursor page list results. Omitting both returns the full list. Contract 1 stays valid. Dates createdAt, namedAt, and heartbeatAt are ISO strings. mtimeMs is epoch milliseconds. Boolean query flags accept 0, 1, true, and false.",
     },
     servers: [{ url: "/" }],
     tags: [

@@ -155,7 +155,7 @@ describe("rendered SVG", () => {
     const body = JSON.parse(stdout.join("")) as { ok: boolean; error: string; status: unknown };
     expect(body.ok).toBe(false);
     expect(body.error).toMatch(/-o/);
-    expect(body.status).toBe("error");
+    expect(body.status).toBeNull();
   });
 
   it("keeps inner padding on a long node label in light and dark themes and in SVG text", async () => {

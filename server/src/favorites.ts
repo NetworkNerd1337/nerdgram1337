@@ -173,7 +173,7 @@ async function readState(): Promise<BookmarkState> {
 
 async function writeState(state: BookmarkState): Promise<BookmarkState> {
   const next = normalizeState(state);
-  await atomicWriteJson(getFavoritesPath(), { version: 1, folders: next.folders, items: next.items });
+  await atomicWriteJson(getFavoritesPath(), { version: 1, schemaVersion: 1, folders: next.folders, items: next.items });
   return next;
 }
 

@@ -28,6 +28,9 @@ export function httpError(err: unknown): { status: number; body: Record<string, 
     if (nameTooLong) {
       status = explicit ?? 400;
       errorMessage = NAME_TOO_LONG;
+    } else if (errno === "ENOTDIR") {
+      status = 400;
+      errorMessage = "That path is a file, not a folder.";
     } else if (explicit === undefined) {
       if (errno === "ENOENT" || message.includes("ENOENT")) {
         status = 404;
@@ -45,9 +48,20 @@ export function httpError(err: unknown): { status: number; body: Record<string, 
       }
     }
 
+    if (
+      status >= 500 &&
+      (/(?:^|[\s'"])\/(?:tmp|home|Users|agent|var|opt|usr|data)\b/.test(errorMessage) ||
+        /\b(?:ENOTDIR|ENOENT|scandir)\b/.test(errorMessage))
+    ) {
+      errorMessage = "The request could not be completed.";
+    }
     const body: Record<string, unknown> = { error: errorMessage };
     if (appCode) body.code = appCode;
-    else if (nameTooLong) body.code = "invalid";
+    else if (nameTooLong || errno === "ENOTDIR" || (status === 400 && /escapes|invalid path/i.test(errorMessage))) {
+      body.code = "invalid";
+    }
+    else if (status === 404) body.code = "not_found";
+    else if (status >= 500) body.code = "internal";
     else if (status === 503 && (errno === "EACCES" || errno === "EPERM" || errno === "EROFS" || errno === "ENOSPC")) {
       body.code = "not_writable";
     }

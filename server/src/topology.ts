@@ -47,6 +47,7 @@ export type TopologyModel = {
 
 export type TopologyFile = {
   version: 1;
+  schemaVersion?: 1;
   sourceFile: string;
   sourceHash: string;
   view: "3d" | "2d";
@@ -150,7 +151,8 @@ export function modelFromLinks(links: readonly NormalizedNeighbor[]): TopologyMo
 function parseFile(value: unknown): TopologyFile | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Partial<TopologyFile>;
-  if (record.version !== 1 || typeof record.sourceFile !== "string" || typeof record.sourceHash !== "string") return null;
+  if (typeof record.schemaVersion === "number" && record.schemaVersion > 1) return null;
+  if ((record.version !== 1 && record.schemaVersion !== 1) || typeof record.sourceFile !== "string" || typeof record.sourceHash !== "string") return null;
   if (record.view !== "3d" && record.view !== "2d") return null;
   if (!record.model || !Array.isArray(record.model.devices) || !Array.isArray(record.model.links)) return null;
   return record as TopologyFile;
@@ -231,7 +233,7 @@ export async function rebuildTopologyIfPresent(diagramPath: string, diagramSourc
   try {
     const built = await buildTopology(diagramSource);
     const view = previous?.view === "2d" ? "2d" : "3d";
-    await writeTopology(diagramPath, { version: 1, view, ...built });
+    await writeTopology(diagramPath, { version: 1, schemaVersion: 1, view, ...built });
     return { warning: "" };
   } catch (err) {
     const message = err instanceof Error ? err.message : "The topology view could not be rebuilt.";
@@ -242,7 +244,7 @@ export async function rebuildTopologyIfPresent(diagramPath: string, diagramSourc
 export async function createTopology(diagramPath: string, diagramSource: string, view: "3d" | "2d"): Promise<{ content: string; file: string }> {
   const built = await buildTopology(diagramSource);
   const file = canonicalTopologyFile(diagramPath);
-  await writeTopology(diagramPath, { version: 1, view, ...built });
+  await writeTopology(diagramPath, { version: 1, schemaVersion: 1, view, ...built });
   const content = replaceTopologyPath(diagramSource, file);
   if (readTopologyPath(content) !== file) throw httpFail(400, "The topology path could not be saved.", "invalid");
   return { content, file };

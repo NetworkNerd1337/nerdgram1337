@@ -16,7 +16,7 @@ Network JSON stays on schemaVersion 1 when a change only adds optional fields, a
 
 The schema in this folder is [network.schema.json](network.schema.json). `schemaVersion` is required, and this file sets it to the number 1. `format`, when it is present, is `"network"`. The `$id` in this file is `http://127.0.0.1:8787/api/v1/schema/network.json`. That is the default-port name of the version-1 route. The running server rewrites `$id` to the host and port of the request. `GET /api/v1/schema/network.json` is the same path on any port, and it still needs no token. The Host check is unchanged. While `schemaVersion` stays 1, the route stays this path. A meaning change that bumps `schemaVersion` to 2 gets a new `$id`.
 
-The number on a file names the meanings of the fields in that file. Version 1 is the meanings in the schema today. NerdGram accepts only `schemaVersion` 1. Any other number fails with `schemaVersion must be 1.` Version 2 is the number a later change uses when a meaning changes. This page is that rule. Version 2 becomes valid when that change ships.
+The number on a file names the meanings of the fields in that file. Version 1 is the meanings in the schema today. This release reads and writes `schemaVersion` 1. A missing value, a value that is not a number, and a newer number each get their own message. A newer file is not rewritten. Version 2 is the number a later change uses when a meaning changes. This page is that rule. Version 2 becomes valid when that change ships. Older version 1 files keep working for the life of the 3.x line. A bump is announced in the changelog before it ships.
 
 | Change | What happens |
 | --- | --- |
@@ -59,6 +59,16 @@ A new key is accepted only after the schema lists it. Until that change, the key
 A file that uses a key added in NerdGram 1.5 needs NerdGram 1.5 or later. An earlier release rejects that key, because its schema is closed and does not list the key.
 
 A file that omits those keys stays on `schemaVersion` 1 and keeps working. That includes a file written before the key existed, and a new file that leaves the key out. The diagram from a file that omits the new keys stays the diagram that file already produced.
+
+## Other stored formats
+
+Every JSON file NerdGram writes under `.meta` carries `schemaVersion`. `version` stays only where a file already had it, as a legacy alias. This release reads `schemaVersion` 1 and the legacy `version` 1. A higher `schemaVersion` is left untouched and is not migrated. A lower one is migrated after a backup under `.meta/backups/`.
+
+Cable maps and topology sidecars use the same pair: `version` 1 and `schemaVersion` 1. A newer `schemaVersion` is not rewritten. Style preset import uses `version`. A newer preset file says so and is not imported.
+
+These formats stay unversioned on purpose: `.csv`, `.cdp`, `.lldp`, `.route`, and `.arpmac` sidecars, `nerdgram:` front matter, and `graph.schema.json`. They are inputs or a response shape, not a stored contract with a number.
+
+`instance-lock.json` is a live lock, not a migrated settings file.
 
 ## See also
 

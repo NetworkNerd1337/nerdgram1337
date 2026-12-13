@@ -58,6 +58,7 @@ export type FiberTrunk = {
 export type CableMapDocument = {
   kind: typeof CABLEMAP_KIND;
   version: 1;
+  schemaVersion?: 1;
   name: string;
   labelPattern: string;
   panelSize: number;
@@ -163,6 +164,7 @@ export function emptyCableMap(name = "Cable map"): CableMapDocument {
   return {
     kind: CABLEMAP_KIND,
     version: 1,
+    schemaVersion: 1,
     name: name.trim() || "Cable map",
     labelPattern: DEFAULT_LABEL_PATTERN,
     panelSize: DEFAULT_PANEL_SIZE,
@@ -190,7 +192,8 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   if (record.kind !== CABLEMAP_KIND) return null;
-  if (record.version !== 1) return null;
+  if (typeof record.schemaVersion === "number" && record.schemaVersion > 1) return null;
+  if (record.version !== 1 && record.schemaVersion !== 1) return null;
   const runsIn = Array.isArray(record.runs) ? record.runs : [];
   const runs: CableRun[] = [];
   const seen = new Set<string>();
@@ -233,6 +236,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
   return {
     kind: CABLEMAP_KIND,
     version: 1,
+    schemaVersion: 1,
     name: text(record.name) || "Cable map",
     labelPattern: text(record.labelPattern) || DEFAULT_LABEL_PATTERN,
     panelSize: Number.isFinite(panelSize) && panelSize > 0 ? Math.min(288, Math.floor(panelSize)) : DEFAULT_PANEL_SIZE,

@@ -45,15 +45,21 @@ The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `
 
 The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
 
-Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, `PATCH`, and `DELETE` needs `Content-Type: application/json`, including `DELETE /api/v1/diagrams`. Without that header the response is **415** and `{"error":"Content-Type must be application/json"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=` does not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
+
+## Versioning
+
+`/api/v1` is contract 1. `X-API-Version: 1` is on every `/api/v1` response. OpenAPI `info.version` stays the app version. `info.x-contract-version` is `1`. `Accept-Version` other than `1` or `v1` is **400** `unsupported_version`. Browser routes under `/api` are unversioned and are not this contract. A breaking change to `/api/v1` waits for a new major and is announced in the changelog. Contract 1 stays for the 3.x line.
+
+A **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors. **409** is a conflict with existing data. **422** is not used. **404** `not_found` is a missing path. **415** `unsupported_media` is a bad content type. Unknown `/api` paths are JSON **404**. `limit` and `cursor` are optional on `GET /api/v1/diagrams`, `GET /api/v1/folders`, `GET /api/v1/search`, `GET /api/v1/history`, `GET /api/v1/translators`, and `GET /api/v1/exporters`. Omit both and the response is the full list, in the same shape as before. `limit` is a whole number from 1 to 500. The paged response adds `nextCursor` (`null` on the last page) and `total`. `cursor` is the previous `nextCursor` and requires `limit`. A bad `limit` or `cursor` is **400** `invalid`. Contract 1 stays valid.
 
 ## Status codes
 
 **401** is a missing, unknown, or revoked token, on every route except the OpenAPI document and the two schema routes. **403** is a read token calling a read-write route, a `Host` that is not allowed, or an `Origin` that is not allowed.
 
-**409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write.
+**409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write that changes the diagram: save, rename, move, trash, and restore. Creating, renaming, and removing a baseline are not locked, and they do not change the `.mmd` file.
 
 The JSON `lock` object includes `instanceName`, `hostname`, `acquiredAt`, `heartbeatAt`, and `sameInstance`. `acquiredAt` and `heartbeatAt` are ISO timestamps. When another instance holds the diagram, `error` names that instance and does not include a clock time. `nerdgram` prints that same sentence. The editor formats `acquiredAt` with [Date and time format](features.md#date-and-time-format). A lock on this computer still says the diagram is open in another window. **429** is the render limit, with `Retry-After`. **400** is a rejected body or query. The table below is every route. The purpose is the success response.
 
@@ -83,15 +89,17 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | GET | `/api/v1/openapi.json` | `public` | Returns this OpenAPI document. No token. | none |
 | GET | `/api/v1/schema/network.json` | `public` | Returns the network JSON Schema. Same document as `docs/schema/network.schema.json`, with `$id` set from this request. No token. | none |
 | GET | `/api/v1/schema/graph.json` | `public` | Returns the generic nodes, edges, and links JSON Schema, with `$id` set from this request. No token. | none |
+| GET | `/api/v1/whoami` | `read` | Returns the current token `name` and `scope`. `nerdgram mcp` uses this. It does not write. | none |
 | GET | `/api/v1/diagrams` | `read` | Lists folders and diagrams in one folder. Each diagram has `layers`: true when that flowchart has layered views turned on, and false otherwise. | query `path` (empty is the root) |
 | GET | `/api/v1/search` | `read` | Searches diagram names and text. | query `q` (required), `names`, `contents`, `regex` (`0` or `1`) |
 | GET | `/api/v1/diagrams/content` | `read` | Reads one diagram's source and metadata. | query `path` (required) |
-| POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **201** on success. | body `path`, `content` |
-| PUT | `/api/v1/diagrams` | `read-write` | Creates or overwrites a diagram. `expectedHash` and `expectedMtimeMs` return **409** when the file changed. `force` overwrites. | body `path`, `content`, `force`, `expectedHash`, `expectedMtimeMs` |
+| POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **400** when the text is empty or has no Mermaid diagram type. **201** on success. | body `path`, `content` |
+| PUT | `/api/v1/diagrams` | `read-write` | Creates or overwrites a diagram. `expectedHash` and `expectedMtimeMs` return **409** when the file changed. `force` overwrites. **400** when the text is empty or has no Mermaid diagram type. | body `path`, `content`, `force`, `expectedHash`, `expectedMtimeMs` |
 | POST | `/api/v1/diagrams/rename` | `read-write` | Renames a diagram or folder and updates click links. **409** when `updateLinks` is false and another diagram links here. | body `from`, `to`, `updateLinks` (default true) |
 | POST | `/api/v1/diagrams/move` | `read-write` | Moves a diagram or folder, updates click links, and moves a sibling data file. **409** `same` when the item is already in `toFolder`. | body `from`, `toFolder` (empty is the root), `updateLinks` |
 | POST | `/api/v1/diagrams/duplicate` | `read-write` | Duplicates a diagram or folder. **409** with `files` when a sibling data file exists and `copyData` is omitted. **409** when `to` already exists. | body `path`, optional `to`, `copyData` |
 | DELETE | `/api/v1/diagrams` | `read-write` | Moves a diagram or folder to the trash. **200** with `path` and `trashed`. **409** with `files` when a sibling data file exists and `deleteData` is omitted. | query or body `path`; body `confirmLinks` (default true), `deleteData` |
+| GET | `/api/v1/folders` | `read` | Lists folders in one folder. Omit `limit` and `cursor` for the full list. | query `path` (empty is the root), optional `limit`, `cursor` |
 | POST | `/api/v1/folders` | `read-write` | Creates a folder. **409** when that folder already exists. **201** on success. | body `path` |
 | GET | `/api/v1/export` | `read` | Reads every diagram under a folder. | query `path` |
 | GET | `/api/v1/exporters` | `read` | Lists installed design exporters. Each item has `id`, `name`, `extension`, `mimeType`, and `description`. | none |

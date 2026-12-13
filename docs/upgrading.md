@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading toward 3.0.0 Horizon](#upgrading-toward-300-horizon)
 - [Upgrading to 2.1.27](#upgrading-to-2127)
 - [Upgrading to 2.1.26](#upgrading-to-2126)
 - [Check the data folder](#check-the-data-folder)
@@ -22,6 +23,17 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Upgrading toward 3.0.0 Horizon
+
+3.0.0 is not published yet. The changes on `main` are the ones below. Diagrams stay where they are.
+
+- A script that passed an unknown flag now exits 2. `--quiet` and `-q` are flags.
+- `--json` success is `ok: true` only when the exit code is 0. `status` is a number or `null`, never the string `error`.
+- A missing folder is 404, not an empty list. A missing diagram history is 404.
+- `Accept-Version` must be `1` when you send it. Read `X-API-Version`.
+- A settings file from an older release still loads. NerdGram copies it under `.meta/backups/` before adding `schemaVersion`. A file written by a newer release is left untouched.
+- MCP clients that treated "Tool not found" as the only write-tool failure now also see `code` `forbidden`. An idle session id comes back **404**, and the client initializes again. Create and put reject empty text and text with no Mermaid diagram type. `text` and `local_device` on the LLDP prompt still work.
 
 ## Upgrading to 2.1.27
 

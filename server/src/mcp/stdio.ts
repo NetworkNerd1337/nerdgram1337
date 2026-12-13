@@ -23,9 +23,11 @@ export async function runMcpStdio(options: { base: string; token: string }): Pro
   }
 
   const scope = await probeTokenScope(base, token);
-  const server: McpServer = createNerdgramMcpServer({
+  let server: McpServer;
+  server = createNerdgramMcpServer({
     scope,
     backend: createHttpBackend({ base, token }),
+    onResourcesChanged: () => server.sendResourceListChanged(),
   });
   const transport = new StdioServerTransport();
   await server.connect(transport);

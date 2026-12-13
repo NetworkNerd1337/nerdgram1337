@@ -274,6 +274,8 @@ A lock from another instance names that instance and when the diagram was opened
 
 From the dashboard, you cannot rename, move, or trash a diagram, or a folder that contains it, while an editor still holds its lock. Close that editor first. The editor that holds the lock can rename the open file from its header.
 
+A lock blocks saving the `.mmd` file, and rename, move, trash, and restore, on `/api`, `/api/v1`, `nerdgram`, and MCP. It does not block baselines. Saving a baseline, naming a revision, renaming a baseline, and removing a baseline name still work while another client holds the lock. Those calls do not change the `.mmd` file.
+
 ### Save conflict
 
 Each save sends the modification time and a content hash from the last time this editor loaded or saved the file. If the bytes on disk are different, autosave stops. You can reload the disk copy, overwrite the disk with your copy, or keep your copy without saving. Overwrite stores the disk copy as a revision first.
@@ -366,6 +368,7 @@ In the sidebar, a folder that contains a diagram or another folder has a chevron
 - The chevron expands or collapses that branch, including a branch you currently have open. The folder name still opens the folder.
 - Empty folders have no chevron, and the names stay lined up.
 - **Expand all** and **Collapse all** sit together above the tree when any folder has something inside it. **Expand all** opens every branch. **Collapse all** closes every branch except the folders you need to see the one you have open.
+- **Root** sits directly under those buttons. It is the library top level, the same place **Dashboard** opens, and it stays expanded. The folders and diagrams at the top of the tree are indented under it. Root is not a folder on disk, so it cannot be renamed, moved, duplicated, deleted, dragged, or bookmarked. A folder that is actually named Root is still a normal folder. Dropping a diagram, a cable map, or a folder on Root moves it to the library top level. An item that is already there stays put.
 - The choice is saved in this browser. Opening a folder expands the folders above it so the current one stays visible. A later click on a caret can close that branch again.
 - A button that would change nothing stays visible and is marked disabled.
 
@@ -449,7 +452,7 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 
 ### Move to
 
-**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar is the workspace root. Trash is not a drop target.
+**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
 
 A move that would land in the item's current folder, or put a folder inside itself or one of its subfolders, is refused. Dragging onto a diagram does nothing. If the destination already has that name, the drag is refused and nothing is overwritten. Move to… offers **Move as Name (copy)** (then **Name (copy 2)**, and so on). Bookmarks and revision history follow the file or folder.
 
@@ -527,14 +530,14 @@ Every save that changes a diagram keeps the previous contents as a revision. **H
 - That time, and the times in Compare, follow [Date and time format](#date-and-time-format).
 - A revision with no name, including one saved before this, says Unknown instance.
 - Restoring writes the text you are replacing into history first.
-- The last **20** unnamed revisions are kept for each diagram. Older unnamed ones are dropped. There is no age limit.
+- The last **100** unnamed revisions are kept for each diagram and each cable map. Older unnamed ones are dropped. There is no age limit.
 - Rename, move, and trash carry that history. Permanently deleting an item deletes its history. A duplicate starts with no history, including no baselines.
 
 ### Baselines
 
-A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit.
+A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit. Saving, naming, renaming, and removing a baseline still work while another editor holds the lock, in the History dialog, on `/api` and `/api/v1`, with `nerdgram baseline`, and with `nerdgram_baseline`. The live `.mmd` file is not modified.
 
-Each diagram keeps up to **20** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 200; anything else stays at 20). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 20-revision limit, and an older one can then be dropped.
+Each diagram and cable map keeps up to **100** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 1000; anything else stays at 100). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 100-revision limit, and an older one can then be dropped.
 
 The name, note, and the time it was named live in the same `.meta` revision index as the rest of history. They follow rename, move, and trash, and they are deleted with the history on a permanent delete.
 

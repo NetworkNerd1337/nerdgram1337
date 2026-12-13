@@ -39,14 +39,14 @@ export { trimChar, trimSlashes } from "./trim.js";
  */
 
 /** How many previous revisions to keep for each diagram. Newest are kept. */
-export const REVISION_RETENTION = 20;
+export const REVISION_RETENTION = 100;
 
 /**
  * How many named baselines each diagram keeps, in addition to
  * `REVISION_RETENTION`. Named baselines are not dropped by that limit.
- * `NERDGRAM_BASELINE_CAP` overrides this with a whole number from 1 to 200.
+ * `NERDGRAM_BASELINE_CAP` overrides this with a whole number from 1 to 1000.
  */
-export const BASELINE_CAP = 20;
+export const BASELINE_CAP = 100;
 
 /**
  * Writable editors heartbeat on this interval. The server tells the client
