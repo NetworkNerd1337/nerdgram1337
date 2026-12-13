@@ -227,4 +227,92 @@ describe("dashboard folder sections and tags", () => {
     expect(document.body.textContent).toContain("No tags in this folder");
     expect(document.querySelector(".tag-filter")).toBeNull();
   });
+
+  function viewButton(label: "Grid" | "List"): HTMLButtonElement | undefined {
+    return [...document.querySelectorAll(".view-toggle button")].find((button) => button.textContent === label) as
+      | HTMLButtonElement
+      | undefined;
+  }
+
+  it("starts on Grid when nothing is stored and marks the pressed button", async () => {
+    render();
+    await flush();
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBeNull();
+    expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("false");
+    expect(viewButton("Grid")?.className).toContain("active");
+    expect(document.querySelector(".card-grid")).toBeTruthy();
+    expect(document.querySelector(".list-view")).toBeNull();
+  });
+
+  it("restores a stored List and writes the next choice", async () => {
+    localStorage.setItem("nerdgram.dashboard.view", "list");
+    render();
+    await flush();
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector(".list-view")).toBeTruthy();
+    act(() => viewButton("Grid")?.click());
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBe("grid");
+    expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".card-grid")).toBeTruthy();
+    act(() => viewButton("List")?.click());
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBe("list");
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("falls back to Grid when the stored choice is invalid", async () => {
+    localStorage.setItem("nerdgram.dashboard.view", "columns");
+    render();
+    await flush();
+    expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector(".card-grid")).toBeTruthy();
+  });
+
+  it("keeps List when the folder changes", async () => {
+    render();
+    await flush();
+    act(() => viewButton("List")?.click());
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBe("list");
+    const open = document.querySelector<HTMLButtonElement>(".folder-open");
+    act(() => open?.click());
+    await flush();
+    expect(document.querySelector("h1")?.textContent).toBe("Examples");
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".list-view")).toBeTruthy();
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBe("list");
+  });
+
+  it("keeps List after opening and leaving Trash", async () => {
+    render();
+    await flush();
+    act(() => viewButton("List")?.click());
+    const trash = [...document.querySelectorAll("button.nav-link")].find((button) => button.textContent === "Trash");
+    act(() => trash?.click());
+    await flush();
+    expect(document.querySelector("h1")?.textContent).toBe("Trash");
+    expect(document.querySelector(".view-toggle")).toBeNull();
+    act(() => document.querySelector<HTMLButtonElement>("[data-testid='folder-link-Examples']")?.click());
+    await flush();
+    expect(document.querySelector("h1")?.textContent).toBe("Examples");
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".list-view")).toBeTruthy();
+    expect(localStorage.getItem("nerdgram.dashboard.view")).toBe("list");
+  });
+
+  it("keeps working when storage throws", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    render();
+    await flush();
+    expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
+    act(() => viewButton("List")?.click());
+    expect(viewButton("List")?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".list-view")).toBeTruthy();
+  });
 });

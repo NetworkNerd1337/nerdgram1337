@@ -4,6 +4,27 @@ import { readFlag, writeFlag } from "../lib/bookmarks";
 export const DASHBOARD_FOLDERS_OPEN_KEY = "nerdgram.dashboard.foldersOpen";
 export const DASHBOARD_DIAGRAMS_OPEN_KEY = "nerdgram.dashboard.diagramsOpen";
 export const DASHBOARD_CABLES_OPEN_KEY = "nerdgram.dashboard.cablesOpen";
+export const DASHBOARD_VIEW_KEY = "nerdgram.dashboard.view";
+
+export type DashboardView = "grid" | "list";
+
+/** Missing, invalid, or unreadable storage stays on Grid. */
+export function readDashboardView(storage: Pick<Storage, "getItem"> | null): DashboardView {
+  try {
+    const raw = storage?.getItem(DASHBOARD_VIEW_KEY);
+    return raw === "list" || raw === "grid" ? raw : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+export function writeDashboardView(storage: Pick<Storage, "setItem"> | null, view: DashboardView): void {
+  try {
+    storage?.setItem(DASHBOARD_VIEW_KEY, view);
+  } catch {
+    // Private mode still works for this visit.
+  }
+}
 
 export function browserStorage(): Storage | null {
   try {
