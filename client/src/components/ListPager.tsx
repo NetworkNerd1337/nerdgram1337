@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 
-export type PageSize = 5 | 10 | 20 | "all";
+export type PageSize = 5 | 10 | 20 | 50 | 100 | "all";
+
+const DIALOG_PAGE_SIZES: readonly PageSize[] = [5, 10, 20, "all"];
 
 type PageView<T> = {
   items: T[];
@@ -58,23 +60,31 @@ export function pageOf<T>(items: readonly T[], pageSize: PageSize, page: number)
   };
 }
 
-export function useListPager<T>(items: readonly T[]) {
-  const [pageSize, setPageSize] = useState<PageSize>(5);
+export function useListPager<T>(
+  items: readonly T[],
+  options?: { initialPageSize?: PageSize; onPageSize?: (size: PageSize) => void },
+) {
+  const [pageSize, setPageSize] = useState<PageSize>(options?.initialPageSize ?? 5);
   const [page, setPage] = useState(0);
   const pendingFocus = useRef<string | null>(null);
   const scrollNode = useRef<HTMLElement | null>(null);
+  const userPage = useRef(false);
+  const onPageSize = options?.onPageSize;
   const scrollRef = useCallback((node: HTMLElement | null) => {
     scrollNode.current = node;
   }, []);
   const view = pageOf(items, pageSize, page);
 
   const choosePageSize = (next: PageSize) => {
+    userPage.current = true;
     const firstIndex = pageSize === "all" ? 0 : view.safePage * pageSize;
     setPageSize(next);
     setPage(next === "all" ? 0 : Math.floor(firstIndex / next));
+    onPageSize?.(next);
   };
 
   const goToPage = (nextPage: number, event: ReactMouseEvent<HTMLButtonElement>) => {
+    userPage.current = true;
     setPage(nextPage);
     const label = event.currentTarget.getAttribute("aria-label");
     const atStart = nextPage <= 0;
@@ -85,12 +95,16 @@ export function useListPager<T>(items: readonly T[]) {
     if (losesFocus) pendingFocus.current = atStart ? "Next page" : "Previous page";
   };
 
+  const resetPage = useCallback(() => setPage(0), []);
+
   const skipFirstScroll = useRef(true);
   useEffect(() => {
     if (skipFirstScroll.current) {
       skipFirstScroll.current = false;
       return;
     }
+    if (!userPage.current) return;
+    userPage.current = false;
     scrollListTopIntoView(scrollNode.current);
   }, [view.safePage, pageSize]);
 
@@ -100,7 +114,7 @@ export function useListPager<T>(items: readonly T[]) {
     attachScroll: scrollRef,
     choosePageSize,
     goToPage,
-    resetPage: () => setPage(0),
+    resetPage,
   };
 }
 
@@ -118,6 +132,11 @@ type ListPagerProps = {
   /** Accessible name for the page-size select. The visible label stays Per page. */
   selectLabel: string;
   navLabel: string;
+  /** Page sizes in the select. History, Recent, and Trash use 5, 10, 20, and All. */
+  sizes?: readonly PageSize[];
+  className?: string;
+  /** Hide the status line when the page buttons are hidden. The size select stays. */
+  hideIdleStatus?: boolean;
 };
 
 /** Shared page controls for History and Recent. */
@@ -134,6 +153,9 @@ export function ListPager({
   onPage,
   selectLabel,
   navLabel,
+  sizes = DIALOG_PAGE_SIZES,
+  className,
+  hideIdleStatus = false,
 }: ListPagerProps) {
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -147,7 +169,7 @@ export function ListPager({
   const short = `${start + 1}–${rangeEnd} of ${count}`;
 
   return (
-    <nav ref={navRef} className="history-pager" aria-label={navLabel}>
+    <nav ref={navRef} className={className ? `history-pager ${className}` : "history-pager"} aria-label={navLabel}>
       <label>
         <span className="history-pager-caption">Per page</span>
         <select
@@ -155,19 +177,22 @@ export function ListPager({
           value={String(pageSize)}
           onChange={(event) => {
             const value = event.target.value;
-            onPageSize(value === "all" ? "all" : (Number(value) as 5 | 10 | 20));
+            onPageSize(value === "all" ? "all" : (Number(value) as PageSize));
           }}
         >
-          <option value="5">5</option>
-          <option value="10">10</option>
-          <option value="20">20</option>
-          <option value="all">All</option>
+          {sizes.map((size) => (
+            <option key={String(size)} value={String(size)}>
+              {size === "all" ? "All" : size}
+            </option>
+          ))}
         </select>
       </label>
-      <p className="history-page-status" aria-live="polite">
-        <span className="history-page-status-full">{full}</span>
-        <span className="history-page-status-short">{short}</span>
-      </p>
+      {hideIdleStatus && !showNav ? null : (
+        <p className="history-page-status" aria-live="polite" aria-current={showNav ? "page" : undefined}>
+          <span className="history-page-status-full">{full}</span>
+          <span className="history-page-status-short">{short}</span>
+        </p>
+      )}
       {showNav ? (
         <div className="history-page-nav">
           <PagerButton label="First page" word="First" icon="«" disabled={safePage === 0} onClick={(event) => onPage(0, event)} />

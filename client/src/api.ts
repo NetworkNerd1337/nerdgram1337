@@ -290,9 +290,11 @@ export const api = {
         choices: body.choices,
       }),
     }),
-  search: (query: string, options?: { namesOnly?: boolean; signal?: AbortSignal }) => {
+  search: (query: string, options?: { namesOnly?: boolean; signal?: AbortSignal; limit?: number; cursor?: string | null }) => {
     const params = new URLSearchParams({ q: query });
     if (options?.namesOnly) params.set("names", "1");
+    if (options?.limit != null) params.set("limit", String(options.limit));
+    if (options?.cursor) params.set("cursor", options.cursor);
     return request<DiagramSearchResponse>(`/api/search?${params.toString()}`, {
       signal: options?.signal,
     });

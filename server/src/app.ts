@@ -27,6 +27,7 @@ import {
   resolveBindHosts,
   type RuntimeMode,
 } from "./security.js";
+import { readListPage } from "./pageQuery.js";
 import * as search from "./search.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
 import * as sync from "./sync/engine.js";
@@ -637,6 +638,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         namesOnly: req.query.names === "1" || req.query.names === "true",
         contents: req.query.contents !== "0" && req.query.contents !== "false",
         regex: req.query.regex === "1" || req.query.regex === "true",
+        page: readListPage(req.query as Record<string, unknown>),
       });
       res.json(result);
     } catch (err) {

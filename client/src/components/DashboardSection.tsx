@@ -1,10 +1,38 @@
 import { useState, type ReactNode } from "react";
 import { readFlag, writeFlag } from "../lib/bookmarks";
+import type { PageSize } from "./ListPager";
 
 export const DASHBOARD_FOLDERS_OPEN_KEY = "nerdgram.dashboard.foldersOpen";
 export const DASHBOARD_DIAGRAMS_OPEN_KEY = "nerdgram.dashboard.diagramsOpen";
 export const DASHBOARD_CABLES_OPEN_KEY = "nerdgram.dashboard.cablesOpen";
 export const DASHBOARD_VIEW_KEY = "nerdgram.dashboard.view";
+export const DASHBOARD_FOLDERS_PAGE_KEY = "nerdgram.dashboard.foldersPageSize";
+export const DASHBOARD_DIAGRAMS_PAGE_KEY = "nerdgram.dashboard.diagramsPageSize";
+export const DASHBOARD_CABLES_PAGE_KEY = "nerdgram.dashboard.cablesPageSize";
+export const DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY = "nerdgram.dashboard.searchDiagramsPageSize";
+export const DASHBOARD_SEARCH_CABLES_PAGE_KEY = "nerdgram.dashboard.searchCablesPageSize";
+
+export const DASHBOARD_PAGE_SIZES = [20, 50, 100, "all"] as const satisfies readonly PageSize[];
+
+/** Missing, invalid, or unreadable storage stays on 20 per page. */
+export function readDashboardPageSize(storage: Pick<Storage, "getItem"> | null, key: string): PageSize {
+  try {
+    const raw = storage?.getItem(key);
+    if (raw === "20" || raw === "50" || raw === "100") return Number(raw) as PageSize;
+    if (raw === "all") return "all";
+    return 20;
+  } catch {
+    return 20;
+  }
+}
+
+export function writeDashboardPageSize(storage: Pick<Storage, "setItem"> | null, key: string, size: PageSize): void {
+  try {
+    storage?.setItem(key, String(size));
+  } catch {
+    // Private mode still works for this visit.
+  }
+}
 
 export type DashboardView = "grid" | "list";
 
@@ -46,6 +74,7 @@ export function DashboardSection({
   children,
   open: openProp,
   onToggle,
+  scrollRef,
 }: {
   id: string;
   title: string;
@@ -56,6 +85,8 @@ export function DashboardSection({
   open?: boolean;
   /** Fired when the section toggle is clicked. */
   onToggle?: (next: boolean) => void;
+  /** The section element. A page change scrolls this into view. */
+  scrollRef?: (node: HTMLElement | null) => void;
 }) {
   const [open, setOpen] = useState(() => readFlag(browserStorage(), storageKey, true));
   const isOpen = openProp ?? open;
@@ -66,7 +97,7 @@ export function DashboardSection({
     onToggle?.(next);
   };
   return (
-    <section className="dashboard-section">
+    <section ref={scrollRef} className="dashboard-section">
       <h2 className="section-title">
         <button type="button" className="section-toggle" aria-expanded={isOpen} aria-controls={id} onClick={toggle}>
           <span className="tree-chevron" aria-hidden="true" />

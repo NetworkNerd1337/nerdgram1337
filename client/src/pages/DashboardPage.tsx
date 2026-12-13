@@ -22,7 +22,8 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage, readDashboardView, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { ListPager, useListPager, type PageSize } from "../components/ListPager";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
@@ -56,7 +57,7 @@ import {
   relocatedFolder,
 } from "../lib/organize";
 import type { WorkspaceItem } from "../lib/commands";
-import { editorHref, searchDiagrams } from "../lib/diagramSearch";
+import { editorHref, fetchAllSearchHits, fetchSearchPageIndex } from "../lib/diagramSearch";
 import { openWorkspaceReplace, setWorkspaceReplaceFolder } from "../lib/workspaceReplace";
 import { diagramCardLabel, folderCountLabel } from "../lib/diagramLabel";
 import { includeWhenLayered, pruneLayeredTree } from "../lib/layeredDiagrams";
@@ -116,7 +117,13 @@ function browserStore(): Storage | null {
 }
 
 function browseSection(
-  section: { id: string; title: string; count: number; storageKey: string },
+  section: {
+    id: string;
+    title: string;
+    count: number;
+    storageKey: string;
+    scrollRef?: (node: HTMLElement | null) => void;
+  },
   body: ReactNode,
   open?: boolean,
   onToggle?: (next: boolean) => void,
@@ -129,10 +136,48 @@ function browseSection(
       storageKey={section.storageKey}
       open={open}
       onToggle={onToggle}
+      scrollRef={section.scrollRef}
     >
       {body}
     </DashboardSection>
   );
+}
+
+function PagerBar({
+  pager,
+  count,
+  selectLabel,
+  navLabel,
+}: {
+  pager: ReturnType<typeof useListPager<unknown>>;
+  count: number;
+  selectLabel: string;
+  navLabel: string;
+}) {
+  if (count === 0 || (!pager.showNav && pager.pageSize !== "all")) return null;
+  return (
+    <ListPager
+      className="dashboard-pager"
+      sizes={DASHBOARD_PAGE_SIZES}
+      hideIdleStatus
+      count={count}
+      pageSize={pager.pageSize}
+      safePage={pager.safePage}
+      pageCount={pager.pageCount}
+      showNav={pager.showNav}
+      start={pager.start}
+      rangeEnd={pager.rangeEnd}
+      pendingFocus={pager.pendingFocus}
+      onPageSize={pager.choosePageSize}
+      onPage={pager.goToPage}
+      selectLabel={selectLabel}
+      navLabel={navLabel}
+    />
+  );
+}
+
+function rememberPageSize(key: string) {
+  return (size: PageSize) => writeDashboardPageSize(browserStorage(), key, size);
 }
 
 function noteMoved(from: string, to: string, isDir: boolean) {
@@ -156,8 +201,11 @@ export function DashboardPage() {
     query: string;
     namesOnly: boolean;
     hits: DiagramSearchHit[];
-    truncated: boolean;
+    total: number;
+    gathered: boolean;
   } | null>(null);
+  const searchCache = useRef(new Map<number, { hits: DiagramSearchHit[]; nextCursor: string | null; total: number }>());
+  const searchCacheKey = useRef("");
   const [foldersOpen, setFoldersOpen] = useState(() =>
     readFlag(browserStorage(), DASHBOARD_FOLDERS_OPEN_KEY, true)
   );
@@ -435,51 +483,17 @@ export function DashboardPage() {
     return map;
   }, [tree]);
 
-  useEffect(() => {
-    const query = search.trim();
-    if (!query) {
-      setSearchState(null);
-      setSearching(false);
-      setSearchError(null);
-      return;
-    }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      void searchDiagrams(query, { namesOnly, signal: controller.signal }).then(
-        (result) => {
-          if (controller.signal.aborted) return;
-          setSearchState({
-            query,
-            namesOnly,
-            hits: result.hits,
-            truncated: result.truncated,
-          });
-          setSearching(false);
-          setSearchError(null);
-        },
-        (err: unknown) => {
-          if (controller.signal.aborted) return;
-          setSearching(false);
-          setSearchError(err instanceof Error ? err.message : "Search failed");
-        },
-      );
-    }, 250);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [search, namesOnly, tree]);
-
   const query = search.trim();
   const freshSearch =
-    searchState && searchState.query === query && searchState.namesOnly === namesOnly
-      ? searchState
-      : null;
-  const shownSearch = freshSearch
-    ? freshSearch.hits.filter((hit) => tagAllowed(hit.path) && includeWhenLayered(layeredOn(hit.path), layeredOnly))
+    searchState && searchState.query === query && searchState.namesOnly === namesOnly ? searchState : null;
+  const allowDiagram = (itemPath: string) => tagAllowed(itemPath) && includeWhenLayered(layeredOn(itemPath), layeredOnly);
+  const gatherSearch = tagFilter.length > 0 || layeredOnly;
+  const searchFiltered = freshSearch?.gathered
+    ? freshSearch.hits.filter((hit) => allowDiagram(hit.path))
     : null;
-  const shownFiles = files.filter((file) => tagAllowed(file.path) && includeWhenLayered(layeredOn(file.path), layeredOnly));
+  const searchPlaceholders =
+    freshSearch && !freshSearch.gathered ? Array.from({ length: freshSearch.total }, (_, index) => index) : [];
+  const shownFiles = files.filter((file) => allowDiagram(file.path));
   const cableAllowsTag = (map: { tags?: string[] }) => {
     if (tagFilter.length === 0) return true;
     const tags = map.tags ?? [];
@@ -490,6 +504,101 @@ export function DashboardPage() {
     : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const folderPager = useListPager(folders, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_FOLDERS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_FOLDERS_PAGE_KEY),
+  });
+  const filePager = useListPager(shownFiles, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_DIAGRAMS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_DIAGRAMS_PAGE_KEY),
+  });
+  const cablePager = useListPager(cableFolderHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_CABLES_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_CABLES_PAGE_KEY),
+  });
+  const searchPagerSource: readonly (DiagramSearchHit | number)[] = searchFiltered ?? searchPlaceholders;
+  const searchDiagramPager = useListPager(searchPagerSource, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
+  });
+  const searchCablePager = useListPager(cableQueryHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_CABLES_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_CABLES_PAGE_KEY),
+  });
+  const visibleSearch: DiagramSearchHit[] = freshSearch?.gathered
+    ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
+    : (freshSearch?.hits ?? []);
+  const diagramMatchCount = freshSearch?.gathered ? (searchFiltered?.length ?? 0) : (freshSearch?.total ?? 0);
+  const browseKey = `${folder}\0${tagFilter.join("\0")}\0${layeredOnly}`;
+  const searchKey = `${query}\0${namesOnly}\0${tagFilter.join("\0")}\0${layeredOnly}`;
+  useEffect(() => {
+    folderPager.resetPage();
+    filePager.resetPage();
+    cablePager.resetPage();
+  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage]);
+  useEffect(() => {
+    searchDiagramPager.resetPage();
+    searchCablePager.resetPage();
+  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage]);
+
+  const searchPageSize = searchDiagramPager.pageSize;
+  const searchServerPage = gatherSearch || searchPageSize === "all" ? 0 : searchDiagramPager.safePage;
+  useEffect(() => {
+    if (!query) {
+      setSearchState(null);
+      setSearching(false);
+      setSearchError(null);
+      return;
+    }
+    const pageSize = searchPageSize;
+    const serverPage = searchServerPage;
+    const cacheKey = `${query}\0${namesOnly}\0${pageSize}\0${gatherSearch}\0${revision}`;
+    if (searchCacheKey.current !== cacheKey) {
+      searchCacheKey.current = cacheKey;
+      searchCache.current = new Map();
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const delay = searchCache.current.size === 0 ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          if (gatherSearch || pageSize === "all") {
+            const all = await fetchAllSearchHits(query, { namesOnly, signal: controller.signal });
+            if (controller.signal.aborted) return;
+            setSearchState({ query, namesOnly, hits: all.hits, total: all.total, gathered: true });
+          } else {
+            const page = await fetchSearchPageIndex(query, {
+              namesOnly,
+              signal: controller.signal,
+              limit: pageSize,
+              page: serverPage,
+              cache: searchCache.current,
+            });
+            if (controller.signal.aborted) return;
+            setSearchState({ query, namesOnly, hits: page.hits, total: page.total, gathered: false });
+          }
+          setSearching(false);
+          setSearchError(null);
+        } catch (err: unknown) {
+          if (controller.signal.aborted) return;
+          setSearching(false);
+          setSearchError(err instanceof Error ? err.message : "Search failed");
+        }
+      })();
+    }, delay);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [
+    query,
+    namesOnly,
+    revision,
+    gatherSearch,
+    searchPageSize,
+    searchServerPage,
+  ]);
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -1335,26 +1444,26 @@ export function DashboardPage() {
         ) : query ? (
           <>
             <div className="section-title">
-              {shownSearch
-                ? `${shownSearch.length + cableQueryHits.length} match${shownSearch.length + cableQueryHits.length === 1 ? "" : "es"}`
+              {freshSearch
+                ? `${diagramMatchCount + cableQueryHits.length} match${diagramMatchCount + cableQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
-              {freshSearch?.truncated ? " Showing the first matches." : ""}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
-            {searching && !shownSearch ? <p>Searching…</p> : null}
-            {shownSearch && shownSearch.length === 0 && cableQueryHits.length === 0 ? (
+            {searching && !freshSearch ? <p>Searching…</p> : null}
+            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
-            {shownSearch && shownSearch.length > 0 ? (
+            {diagramMatchCount > 0 ? (
               <DashboardSection
                 id="dashboard-diagrams-search"
                 title="Diagrams"
-                count={shownSearch.length}
+                count={diagramMatchCount}
                 storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY}
+                scrollRef={searchDiagramPager.attachScroll}
               >
                 {view === "grid" ? (
                   <div className="card-grid">
-                    {shownSearch.map((hit) => (
+                    {visibleSearch.map((hit) => (
                       <DiagramCard
                         key={hit.path}
                         path={hit.path}
@@ -1382,7 +1491,7 @@ export function DashboardPage() {
                   </div>
                 ) : (
                   <div className="list-view">
-                    {shownSearch.map((hit) => (
+                    {visibleSearch.map((hit) => (
                       <ListRow
                         key={hit.path}
                         path={hit.path}
@@ -1409,6 +1518,12 @@ export function DashboardPage() {
                     ))}
                   </div>
                 )}
+                <PagerBar
+                  pager={searchDiagramPager}
+                  count={diagramMatchCount}
+                  selectLabel="Search diagrams per page"
+                  navLabel="Search diagram pages"
+                />
               </DashboardSection>
             ) : null}
             {cableQueryHits.length > 0 ? (
@@ -1417,9 +1532,10 @@ export function DashboardPage() {
                 title="Cable maps"
                 count={cableQueryHits.length}
                 storageKey={DASHBOARD_CABLES_OPEN_KEY}
+                scrollRef={searchCablePager.attachScroll}
               >
                 <CableMapCards
-                  maps={cableQueryHits}
+                  maps={searchCablePager.items}
                   query={query}
                   namesOnly={namesOnly}
                   view={view}
@@ -1436,6 +1552,12 @@ export function DashboardPage() {
                   onDuplicate={(item) => void duplicateItem(item)}
                   onDelete={(item) => void handleDelete(item)}
                   onTag={toggleTag}
+                />
+                <PagerBar
+                  pager={searchCablePager}
+                  count={cableQueryHits.length}
+                  selectLabel="Search cable maps per page"
+                  navLabel="Search cable map pages"
                 />
               </DashboardSection>
             ) : null}
@@ -1467,9 +1589,11 @@ export function DashboardPage() {
                   title: "Folders",
                   count: folders.length,
                   storageKey: DASHBOARD_FOLDERS_OPEN_KEY,
+                  scrollRef: folderPager.attachScroll,
                 },
+                <>
                 <div className="card-grid">
-                  {folders.map((item) => {
+                  {folderPager.items.map((item) => {
                     const highlighted = over?.kind === "folder" && over.path === item.path;
                     return (
                       <FolderCard
@@ -1490,7 +1614,9 @@ export function DashboardPage() {
                       />
                     );
                   })}
-                </div>,
+                </div>
+                <PagerBar pager={folderPager} count={folders.length} selectLabel="Folders per page" navLabel="Folder pages" />
+                </>,
                 foldersOpen,
                 onFoldersToggle
               )}
@@ -1501,8 +1627,10 @@ export function DashboardPage() {
                 title: "Diagrams",
                 count: shownFiles.length,
                 storageKey: DASHBOARD_DIAGRAMS_OPEN_KEY,
+                scrollRef: filePager.attachScroll,
               },
-              shownFiles.length === 0 ? (
+              <>
+              {shownFiles.length === 0 ? (
               <div className="empty-state">
                 {tagFilter.length > 0 && files.length > 0
                   ? "No diagrams with the selected tags."
@@ -1512,7 +1640,7 @@ export function DashboardPage() {
               </div>
             ) : view === "grid" ? (
               <div className="card-grid">
-                {shownFiles.map((file) => (
+                {filePager.items.map((file) => (
                   <DiagramCard
                     key={file.path}
                     path={file.path}
@@ -1538,7 +1666,7 @@ export function DashboardPage() {
               </div>
             ) : (
               <div className="list-view">
-                {shownFiles.map((file) => (
+                {filePager.items.map((file) => (
                   <ListRow
                     key={file.path}
                     path={file.path}
@@ -1562,7 +1690,9 @@ export function DashboardPage() {
                   />
                 ))}
               </div>
-            ),
+            )}
+              <PagerBar pager={filePager} count={shownFiles.length} selectLabel="Diagrams per page" navLabel="Diagram pages" />
+              </>,
             diagramsOpen,
             onDiagramsToggle
           )}
@@ -1572,9 +1702,11 @@ export function DashboardPage() {
                 title: "Cable maps",
                 count: cableFolderHits.length,
                 storageKey: DASHBOARD_CABLES_OPEN_KEY,
+                scrollRef: cablePager.attachScroll,
               },
+              <>
               <CableMapCards
-                maps={cableFolderHits}
+                maps={cablePager.items}
                 view={view}
                 favorited={(item) => favorites.includes(item)}
                 dragPath={dragPath}
@@ -1589,7 +1721,9 @@ export function DashboardPage() {
                 onDuplicate={(item) => void duplicateItem(item)}
                 onDelete={(item) => void handleDelete(item)}
                 onTag={toggleTag}
-              />,
+              />
+              <PagerBar pager={cablePager} count={cableFolderHits.length} selectLabel="Cable maps per page" navLabel="Cable map pages" />
+              </>,
               cablesOpen,
               onCablesToggle
             )}
