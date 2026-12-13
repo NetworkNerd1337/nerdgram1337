@@ -529,14 +529,14 @@ Every save that changes a diagram keeps the previous contents as a revision. **H
 - That time, and the times in Compare, follow [Date and time format](#date-and-time-format).
 - A revision with no name, including one saved before this, says Unknown instance.
 - Restoring writes the text you are replacing into history first.
-- The last **20** unnamed revisions are kept for each diagram. Older unnamed ones are dropped. There is no age limit.
+- The last **100** unnamed revisions are kept for each diagram and each cable map. Older unnamed ones are dropped. There is no age limit.
 - Rename, move, and trash carry that history. Permanently deleting an item deletes its history. A duplicate starts with no history, including no baselines.
 
 ### Baselines
 
 A revision can be given a name and an optional note, such as `Baseline - pre-change CHG-1234`. **Save baseline** stores the current saved diagram under a name even when nothing has changed since the last save. Named baselines are not dropped by the 20-revision limit. Saving, naming, renaming, and removing a baseline still work while another editor holds the lock, in the History dialog, on `/api` and `/api/v1`, with `nerdgram baseline`, and with `nerdgram_baseline`. The live `.mmd` file is not modified.
 
-Each diagram keeps up to **20** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 200; anything else stays at 20). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 20-revision limit, and an older one can then be dropped.
+Each diagram and cable map keeps up to **100** named baselines (`NERDGRAM_BASELINE_CAP`, a whole number from 1 to 1000; anything else stays at 100). At the limit, saving another baseline is refused with a message that states the number and says to remove one first. Removing a name puts that revision back under the 100-revision limit, and an older one can then be dropped.
 
 The name, note, and the time it was named live in the same `.meta` revision index as the rest of history. They follow rename, move, and trash, and they are deleted with the history on a permanent delete.
 

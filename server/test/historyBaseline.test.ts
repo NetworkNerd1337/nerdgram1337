@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { clearInstanceIdentityCache } from "../src/instanceConfig.js";
 import { main } from "../src/cli.js";
 import { closeRenderer } from "../src/renderDiagram.js";
+import { baselineCap } from "../src/history.js";
 import { REVISION_RETENTION, encodeStorageKey, getVersionsRoot } from "../src/storage.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -66,7 +67,7 @@ describe("named baselines and revision diffs", () => {
     let saved = await writeNew("Net.mmd", "flowchart LR\n  A[One] --> B[Two]\n");
     saved = await writeNext(saved, "flowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]\n");
     const listed = await request(app).get("/api/history").query({ path: "Net.mmd" }).set("Host", HOST);
-    expect(listed.body.baselineCap).toBe(20);
+    expect(listed.body.baselineCap).toBe(baselineCap());
     expect(listed.body.revisions).toHaveLength(1);
     expect(listed.body.revisions[0].name).toBeNull();
     expect(listed.body.revisions[0].note).toBeNull();

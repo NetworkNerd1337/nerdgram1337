@@ -101,6 +101,13 @@ const generateFields = {
   storeData: z.boolean().optional().describe("Write the data file beside the diagram. Default is true."),
 };
 
+function pageArgs(args: Record<string, unknown>): { limit?: number; cursor?: string } | undefined {
+  const limit = typeof args.limit === "number" ? args.limit : undefined;
+  const cursor = typeof args.cursor === "string" && args.cursor ? args.cursor : undefined;
+  if (limit == null && !cursor) return undefined;
+  return { ...(limit != null ? { limit } : {}), ...(cursor ? { cursor } : {}) };
+}
+
 function asGenerate(args: Record<string, unknown>): GenerateArgs {
   return args as GenerateArgs;
 }
@@ -145,8 +152,11 @@ const TOOLS: ToolDef[] = [
     description: `List folders and diagrams in one workspace folder. An empty path is the root. ${PATH_RULES} The result is the folder listing, not file contents. Use nerdgram_get to read a diagram.`,
     inputSchema: {
       path: z.string().optional().describe("Folder path. Omit or pass an empty string for the workspace root."),
+      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
+      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit."),
     },
-    run: (backend, args) => toolCall(() => backend.list(typeof args.path === "string" ? args.path : "")),
+    run: (backend, args) =>
+      toolCall(() => backend.list(typeof args.path === "string" ? args.path : "", pageArgs(args))),
   },
   {
     name: "nerdgram_search",
@@ -160,6 +170,8 @@ const TOOLS: ToolDef[] = [
       names: z.boolean().optional().describe("Search file names and paths only."),
       contents: z.boolean().optional().describe("Search diagram text. Default is true."),
       regex: z.boolean().optional().describe("Treat q as a regular expression."),
+      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
+      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit."),
     },
     run: (backend, args) =>
       toolCall(() =>
@@ -168,6 +180,7 @@ const TOOLS: ToolDef[] = [
           names: args.names === true,
           contents: args.contents !== false,
           regex: args.regex === true,
+          ...pageArgs(args),
         }),
       ),
   },
@@ -252,8 +265,12 @@ const TOOLS: ToolDef[] = [
     title: "List revisions",
     annotations: readHints,
     description: `List revisions for one diagram, including baseline name, note, and instanceName. instanceName is null when that save had no instance name. The file is not modified. ${PATH_RULES}`,
-    inputSchema: { path: z.string().describe(PATH_RULES) },
-    run: (backend, args) => toolCall(() => backend.history(String(args.path))),
+    inputSchema: {
+      path: z.string().describe(PATH_RULES),
+      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
+      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit."),
+    },
+    run: (backend, args) => toolCall(() => backend.history(String(args.path), pageArgs(args))),
   },
   {
     name: "nerdgram_diff",

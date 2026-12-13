@@ -53,7 +53,7 @@ The same header is required on the browser routes under `/api`. See [Security mo
 
 `/api/v1` is contract 1. `X-API-Version: 1` is on every `/api/v1` response. OpenAPI `info.version` stays the app version. `info.x-contract-version` is `1`. `Accept-Version` other than `1` or `v1` is **400** `unsupported_version`. Browser routes under `/api` are unversioned and are not this contract. A breaking change to `/api/v1` waits for a new major and is announced in the changelog. Contract 1 stays for the 3.x line.
 
-A **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors. **409** is a conflict with existing data. **422** is not used. **404** `not_found` is a missing path. **415** `unsupported_media` is a bad content type. Unknown `/api` paths are JSON **404**. Pagination is out of scope for contract 1.
+A **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors. **409** is a conflict with existing data. **422** is not used. **404** `not_found` is a missing path. **415** `unsupported_media` is a bad content type. Unknown `/api` paths are JSON **404**. `limit` and `cursor` are optional on `GET /api/v1/diagrams`, `GET /api/v1/folders`, `GET /api/v1/search`, `GET /api/v1/history`, `GET /api/v1/translators`, and `GET /api/v1/exporters`. Omit both and the response is the full list, in the same shape as before. `limit` is a whole number from 1 to 500. The paged response adds `nextCursor` (`null` on the last page) and `total`. `cursor` is the previous `nextCursor` and requires `limit`. A bad `limit` or `cursor` is **400** `invalid`. Contract 1 stays valid.
 
 ## Status codes
 
@@ -99,6 +99,7 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | POST | `/api/v1/diagrams/move` | `read-write` | Moves a diagram or folder, updates click links, and moves a sibling data file. **409** `same` when the item is already in `toFolder`. | body `from`, `toFolder` (empty is the root), `updateLinks` |
 | POST | `/api/v1/diagrams/duplicate` | `read-write` | Duplicates a diagram or folder. **409** with `files` when a sibling data file exists and `copyData` is omitted. **409** when `to` already exists. | body `path`, optional `to`, `copyData` |
 | DELETE | `/api/v1/diagrams` | `read-write` | Moves a diagram or folder to the trash. **200** with `path` and `trashed`. **409** with `files` when a sibling data file exists and `deleteData` is omitted. | query or body `path`; body `confirmLinks` (default true), `deleteData` |
+| GET | `/api/v1/folders` | `read` | Lists folders in one folder. Omit `limit` and `cursor` for the full list. | query `path` (empty is the root), optional `limit`, `cursor` |
 | POST | `/api/v1/folders` | `read-write` | Creates a folder. **409** when that folder already exists. **201** on success. | body `path` |
 | GET | `/api/v1/export` | `read` | Reads every diagram under a folder. | query `path` |
 | GET | `/api/v1/exporters` | `read` | Lists installed design exporters. Each item has `id`, `name`, `extension`, `mimeType`, and `description`. | none |

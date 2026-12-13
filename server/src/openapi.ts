@@ -130,6 +130,14 @@ export const V1_ROUTES: readonly V1Route[] = [
     tag: "Diagrams",
   },
   {
+    method: "get",
+    path: "/folders",
+    scope: "read",
+    operationId: "listFolders",
+    summary: "List folders in one workspace folder. Omit limit and cursor for the full list.",
+    tag: "Diagrams",
+  },
+  {
     method: "post",
     path: "/folders",
     scope: "write",
@@ -625,9 +633,28 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
   }
 }
 
+const limitQuery = {
+  name: "limit",
+  in: "query",
+  required: false,
+  schema: { type: "integer", minimum: 1, maximum: 500 },
+  description: "Optional page size, from 1 to 500. Omit limit and cursor for the full list, unchanged.",
+};
+const cursorQuery = {
+  name: "cursor",
+  in: "query",
+  required: false,
+  schema: { type: "string" },
+  description: "Optional opaque cursor from nextCursor. Requires limit. An unknown cursor is 400.",
+};
+const pageQuery = [limitQuery, cursorQuery];
+
 function operationParameters(operationId: string): Record<string, unknown>[] {
   switch (operationId) {
     case "listDiagrams":
+      return [pathQuery, ...pageQuery];
+    case "listFolders":
+      return [pathQuery, ...pageQuery];
     case "exportDiagrams":
     case "lintWorkspace":
       return [pathQuery];
@@ -639,6 +666,7 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
         { name: "names", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         { name: "contents", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         { name: "regex", in: "query", schema: { type: "string", enum: ["0", "1"] } },
+        ...pageQuery,
       ];
     case "renderSavedDiagram":
       return [
@@ -649,7 +677,10 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
     case "deleteDiagram":
       return [{ ...pathQuery, required: false, description: "Path, if not sent in the JSON body." }];
     case "listHistory":
-      return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }];
+      return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }, ...pageQuery];
+    case "listTranslators":
+    case "listExporters":
+      return [...pageQuery];
     case "convertSource": {
       const ids = loadedTranslatorIds();
       const schema: Record<string, unknown> = {
@@ -791,7 +822,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       version: serverPackage.version,
       "x-contract-version": "1",
       description:
-        "Versioned API for scripts and CI. info.version is the app version. x-contract-version and the X-API-Version response header are the API contract, currently 1. Browser routes under /api are a separate unversioned surface and do not use these tokens. Tokens are created in Settings. The default bind is loopback. A Host setting or HOST can open a tool port on a trusted network. A token does not protect the browser routes. Pagination is out of scope for contract 1. Dates createdAt, namedAt, and heartbeatAt are ISO strings. mtimeMs is epoch milliseconds. Boolean query flags accept 0, 1, true, and false.",
+        "Versioned API for scripts and CI. info.version is the app version. x-contract-version and the X-API-Version response header are the API contract, currently 1. Browser routes under /api are a separate unversioned surface and do not use these tokens. Tokens are created in Settings. The default bind is loopback. A Host setting or HOST can open a tool port on a trusted network. A token does not protect the browser routes. Optional limit and cursor page list results. Omitting both returns the full list. Contract 1 stays valid. Dates createdAt, namedAt, and heartbeatAt are ISO strings. mtimeMs is epoch milliseconds. Boolean query flags accept 0, 1, true, and false.",
     },
     servers: [{ url: "/" }],
     tags: [

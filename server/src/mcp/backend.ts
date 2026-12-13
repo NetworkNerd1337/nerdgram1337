@@ -36,13 +36,13 @@ export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; pn
  * services as `/api/v1`. The stdio proxy calls `/api/v1` and nothing else.
  */
 export type McpBackend = {
-  list(path: string): Promise<unknown>;
-  search(input: { q: string; names?: boolean; contents?: boolean; regex?: boolean }): Promise<unknown>;
+  list(path: string, page?: { limit?: number; cursor?: string }): Promise<unknown>;
+  search(input: { q: string; names?: boolean; contents?: boolean; regex?: boolean; limit?: number; cursor?: string }): Promise<unknown>;
   get(path: string): Promise<unknown>;
   exportFolder(path: string): Promise<unknown>;
   lint(input: { path?: string; source?: string }): Promise<unknown>;
   render(input: RenderArgs): Promise<RenderPayload>;
-  history(path: string): Promise<unknown>;
+  history(path: string, page?: { limit?: number; cursor?: string }): Promise<unknown>;
   diff(input: { path: string; from: string; to: string }): Promise<unknown>;
   create(input: { path: string; content: string }): Promise<unknown>;
   put(input: { path: string; content: string; expectedHash?: string }): Promise<unknown>;

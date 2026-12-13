@@ -71,8 +71,8 @@ const GLOBAL_FLAGS = new Set(["json", "quiet", "help", "url", "token", "version"
 const COMMAND_FLAGS: Record<string, readonly string[]> = {
   render: ["output", "server"],
   cluster: ["accept", "output"],
-  list: [],
-  search: [],
+  list: ["limit", "cursor"],
+  search: ["limit", "cursor"],
   get: ["output"],
   put: [],
   export: ["output", "map"],
@@ -127,8 +127,8 @@ const HELP = `nerdgram — automation client for NerdGram1337
 Usage
   nerdgram render <file|path> -o out.svg|png|html
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
-  nerdgram list [folder]
-  nerdgram search <query>
+  nerdgram list [folder] [--limit n] [--cursor token]
+  nerdgram search <query> [--limit n] [--cursor token]
   nerdgram get <path> [-o file]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -790,23 +790,62 @@ async function clusterCommand(parsed: Parsed, io: Io): Promise<void> {
 async function listCommand(parsed: Parsed, io: Io): Promise<void> {
   const { base, token } = configOf(parsed.flags, io.env);
   const folder = parsed.positionals[0] ?? "";
-  const result = await callApi(base, requireToken(token), "GET", `/api/v1/diagrams?path=${encodeURIComponent(folder)}`);
-  const body = result.json as { path?: string; folders?: { path: string }[]; files?: { path: string }[] };
+  const query = new URLSearchParams({ path: folder });
+  const limit = flagString(parsed.flags, "limit");
+  const cursor = flagString(parsed.flags, "cursor");
+  if (limit) query.set("limit", limit);
+  if (cursor) query.set("cursor", cursor);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/diagrams?${query.toString()}`);
+  const body = result.json as {
+    path?: string;
+    folders?: { path: string }[];
+    files?: { path: string }[];
+    nextCursor?: string | null;
+    total?: number;
+  };
   const lines = [
     ...(body.folders ?? []).map((item) => `${item.path}/`),
     ...(body.files ?? []).map((item) => item.path),
   ];
-  writeOut(io, isJson(parsed.flags), { path: body.path ?? folder, folders: body.folders ?? [], files: body.files ?? [] }, lines.join("\n") || "(empty)");
+  writeOut(
+    io,
+    isJson(parsed.flags),
+    {
+      path: body.path ?? folder,
+      folders: body.folders ?? [],
+      files: body.files ?? [],
+      ...(body.total != null ? { nextCursor: body.nextCursor ?? null, total: body.total } : {}),
+    },
+    lines.join("\n") || "(empty)",
+  );
 }
 
 async function searchCommand(parsed: Parsed, io: Io): Promise<void> {
   const query = parsed.positionals.join(" ").trim();
   if (!query) throw new CliError("search needs a query.");
   const { base, token } = configOf(parsed.flags, io.env);
-  const result = await callApi(base, requireToken(token), "GET", `/api/v1/search?q=${encodeURIComponent(query)}`);
-  const body = result.json as { hits?: { path: string; line: number | null; snippet: string }[] };
+  const params = new URLSearchParams({ q: query });
+  const limit = flagString(parsed.flags, "limit");
+  const cursor = flagString(parsed.flags, "cursor");
+  if (limit) params.set("limit", limit);
+  if (cursor) params.set("cursor", cursor);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/search?${params.toString()}`);
+  const body = result.json as {
+    hits?: { path: string; line: number | null; snippet: string }[];
+    nextCursor?: string | null;
+    total?: number;
+  };
   const lines = (body.hits ?? []).map((hit) => `${hit.path}:${hit.line ?? 1}: ${hit.snippet}`);
-  writeOut(io, isJson(parsed.flags), { query, hits: body.hits ?? [] }, lines.join("\n") || "(no matches)");
+  writeOut(
+    io,
+    isJson(parsed.flags),
+    {
+      query,
+      hits: body.hits ?? [],
+      ...(body.total != null ? { nextCursor: body.nextCursor ?? null, total: body.total } : {}),
+    },
+    lines.join("\n") || "(no matches)",
+  );
 }
 
 async function getCommand(parsed: Parsed, io: Io): Promise<void> {
