@@ -93,6 +93,7 @@ import {
 } from "../lib/organize";
 import type { WorkspaceItem } from "../lib/commands";
 import { editorHref, fetchAllSearchHits, fetchSearchPageIndex } from "../lib/diagramSearch";
+import { selectionTagCounts } from "../lib/tagSuggestions";
 import { openWorkspaceReplace, setWorkspaceReplaceFolder } from "../lib/workspaceReplace";
 import { diagramCardLabel, folderCountLabel } from "../lib/diagramLabel";
 import { includeWhenLayered, pruneLayeredTree } from "../lib/layeredDiagrams";
@@ -2140,7 +2141,21 @@ export function DashboardPage() {
         />
       ) : null}
       {bulkTagOpen ? (
-        <BulkTagDialog items={selected} onClose={() => setBulkTagOpen(false)} onApply={(mode, tag) => void runBulkTag(mode, tag)} />
+        <BulkTagDialog
+          items={selected}
+          selectionTags={selectionTagCounts(
+            selected.flatMap((item) => {
+              if (item.kind === "folder") return [];
+              const tags =
+                item.kind === "cable"
+                  ? cableMaps.find((map) => map.path === item.path)?.tags ?? []
+                  : metaByPath.get(item.path)?.tags ?? [];
+              return [tags];
+            }),
+          )}
+          onClose={() => setBulkTagOpen(false)}
+          onApply={(mode, tag) => void runBulkTag(mode, tag)}
+        />
       ) : null}
       {collision && (
         <div

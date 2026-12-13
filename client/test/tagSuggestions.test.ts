@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestTags, tagMatchParts, tagUseLabel, type TagCount } from "../src/lib/tagSuggestions";
+import { selectionTagCounts, suggestTags, tagMatchParts, tagUseLabel, type TagCount } from "../src/lib/tagSuggestions";
 
 const catalog: TagCount[] = [
   { tag: "firewall", count: 12 },
@@ -34,6 +34,17 @@ describe("tag suggestions", () => {
     expect(tagUseLabel({ count: 1, diagrams: 1, cableMaps: 0 })).toBe("1 diagram");
     expect(tagUseLabel({ count: 1, diagrams: 0, cableMaps: 1 })).toBe("1 cable map");
     expect(tagUseLabel({ count: 3, diagrams: 2, cableMaps: 1 })).toBe("2 diagrams · 1 cable map");
+  });
+
+  it("counts a tag once per selected item", () => {
+    expect(selectionTagCounts([["Wan", "wan"], ["core"], []])).toEqual([
+      { tag: "core", count: 1 },
+      { tag: "Wan", count: 1 },
+    ]);
+    expect(selectionTagCounts([["core"], ["Core", "edge"]])).toEqual([
+      { tag: "core", count: 2 },
+      { tag: "edge", count: 1 },
+    ]);
   });
 
   it("highlights the matched characters", () => {

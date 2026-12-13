@@ -82,6 +82,25 @@ export function suggestTags(
   return matches;
 }
 
+/** Count each tag once per selected item. Folders are omitted by the caller. */
+export function selectionTagCounts(groups: readonly (readonly string[])[]): TagCount[] {
+  const counts = new Map<string, { tag: string; count: number }>();
+  for (const tags of groups) {
+    const seen = new Set<string>();
+    for (const raw of tags) {
+      const tag = raw.trim();
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const existing = counts.get(key);
+      if (existing) existing.count += 1;
+      else counts.set(key, { tag, count: 1 });
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, undefined, { sensitivity: "base" }));
+}
+
 /** Split a tag into the parts before, inside, and after the case-insensitive match. */
 export function tagMatchParts(tag: string, query: string): { text: string; match: boolean }[] {
   const needle = query.trim();
