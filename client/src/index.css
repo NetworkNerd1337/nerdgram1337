@@ -882,16 +882,6 @@ a.docs-link .docs-link-icon {
   }
 }
 
-@media (max-width: 390px) {
-  .selection-actions {
-    width: 100%;
-  }
-
-  .selection-actions .btn {
-    flex: 1 1 auto;
-  }
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -3200,6 +3190,19 @@ body.is-col-resizing * {
 
   .presentation .node-find-float .btn {
     padding: 0.2rem 0.4rem;
+  }
+
+  .selection-bar {
+    left: 0.75rem;
+    right: 0.75rem;
+  }
+
+  .selection-actions {
+    width: 100%;
+  }
+
+  .selection-actions .btn {
+    flex: 1 1 auto;
   }
 }
 

@@ -285,6 +285,7 @@ describe("dashboard warning pill follows the editor mute toggle", () => {
       "From data",
       "Paste Mermaid",
       "Import",
+      "Select",
       "Replace across…",
     ]);
     expect(document.querySelector(".toolbar-split")).toBeTruthy();
