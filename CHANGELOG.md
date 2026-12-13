@@ -33,6 +33,7 @@ Also in this milestone:
 - The sidebar folder tree starts with Root, the library top level. It stays expanded. Dropping a diagram, cable map, or folder on it moves that item to the top level. A folder named Root is unchanged.
 - The Recent dialog keeps a gap between the empty-state box and Clear all and Close.
 - The History dialog scrolls the revision list to the top on each page, shows all 5 revisions without an inner scroll at desktop size, keeps keyboard focus inside the dialog, and fits the pager on one row on a narrow screen. Docs and help say the revision limit is 100.
+- The Recent dialog uses that same pager: 5 per page, with 5, 10, 20, and All. The filter pages the matches and returns to the first page.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 

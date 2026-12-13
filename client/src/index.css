@@ -3704,6 +3704,7 @@ button.status-pill {
 .modal > h3,
 .dialog-head,
 .modal-actions,
+.modal-footer,
 .history-pager {
   flex: none;
 }
@@ -7167,6 +7168,10 @@ body[data-presenting="true"] .support-link {
 
 .recent-dialog .recent-dialog-scroll > .empty-state {
   margin-bottom: var(--dialog-gap);
+}
+
+.recent-dialog .history-pager {
+  margin: var(--dialog-gap) 0;
 }
 
 .recent-row {

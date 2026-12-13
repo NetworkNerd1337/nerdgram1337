@@ -14,6 +14,8 @@ type ModalProps = {
   /** A button to the left of Cancel and the confirm button. It is not the form submit. */
   secondaryAction?: { label: string; onClick: () => void };
   className?: string;
+  /** Pinned between the scrolling body and the action row. */
+  footer?: ReactNode;
   onClose: () => void;
   onConfirm: () => void;
 };
@@ -25,6 +27,7 @@ export function Modal({
   showCancel = true,
   secondaryAction,
   className,
+  footer,
   onClose,
   onConfirm,
 }: ModalProps) {
@@ -78,6 +81,7 @@ export function Modal({
       >
         <DialogHeader title={title} titleId={titleId} onClose={onClose} />
         <div className="modal-scroll">{children}</div>
+        {footer ? <div className="modal-footer">{footer}</div> : null}
         <div className="modal-actions">
           {secondaryAction ? (
             <button type="button" className="btn btn-ghost" onClick={secondaryAction.onClick}>

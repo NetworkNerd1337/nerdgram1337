@@ -6,6 +6,7 @@ if (typeof (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_E
 }
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { useState } from "react";
 import { act } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
@@ -166,6 +167,119 @@ describe("RecentDialog", () => {
     expect(closeButton).toBeTruthy();
     act(() => closeButton?.click());
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  function many(count: number): RecentEntry[] {
+    return Array.from({ length: count }, (_, index) => ({
+      path: `Note${index}.mmd`,
+      at: Date.now() - index * 1000,
+    }));
+  }
+
+  function pagerButton(label: string) {
+    return [...document.querySelectorAll("button")].find((item) => item.querySelector(".history-nav-word")?.textContent === label);
+  }
+
+  it("pages the list without closing, and a filter returns to page 1", () => {
+    const onClose = vi.fn();
+    ({ root } = renderRecentDialog(many(12), onClose));
+    expect(document.querySelectorAll(".recent-row")).toHaveLength(5);
+    expect(document.body.textContent).toMatch(/Showing 1.5 of 12/);
+    expect(document.body.textContent).toContain("Page 1 of 3");
+    expect(pagerButton("First")?.hasAttribute("disabled")).toBe(true);
+    const scroll = document.querySelector(".recent-dialog-scroll");
+    if (!(scroll instanceof HTMLElement)) throw new Error("missing recent scroll");
+    scroll.scrollTop = 40;
+    act(() => {
+      pagerButton("Next")?.click();
+    });
+    expect(scroll.scrollTop).toBe(0);
+    expect(document.body.textContent).toMatch(/Showing 6.10 of 12/);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector("[role='dialog']")).toBeTruthy();
+
+    const filter = document.querySelector<HTMLInputElement>("#recent-filter");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(filter, "Note1");
+      filter?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.body.textContent).toMatch(/Showing 1.3 of 3/);
+    expect(document.body.textContent).not.toContain("Page 2 of");
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(filter, "zzzz-no-match");
+      filter?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelector(".recent-dialog-scroll > .empty-state")?.textContent).toBe("No recent items match.");
+    expect(document.querySelector(".history-pager")).toBeNull();
+  });
+
+  it("clamps to the last page when that page loses its card, and reopening starts at 5", () => {
+    function Host() {
+      const [items, setItems] = useState(many(6));
+      return (
+        <RecentDialog
+          recent={items}
+          onClose={vi.fn()}
+          onClear={() => setItems([])}
+          onRemove={(path) => setItems((current) => current.filter((item) => item.path !== path))}
+        />
+      );
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <Host />
+        </MemoryRouter>,
+      );
+    });
+    act(() => {
+      pagerButton("Next")?.click();
+    });
+    expect(document.body.textContent).toMatch(/Showing 6.6 of 6/);
+    act(() => {
+      document.querySelector<HTMLButtonElement>(".recent-remove")?.click();
+    });
+    expect(document.querySelectorAll(".recent-row")).toHaveLength(5);
+    expect(document.body.textContent).toMatch(/Showing 1.5 of 5/);
+    expect(document.querySelector("[role='dialog']")).toBeTruthy();
+
+    const select = document.querySelector("select[aria-label='Recent items per page']") as HTMLSelectElement;
+    act(() => {
+      select.value = "all";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(document.querySelectorAll(".recent-row")).toHaveLength(5);
+    expect(pagerButton("Next")).toBeUndefined();
+
+    act(() => {
+      root?.unmount();
+    });
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <Host />
+        </MemoryRouter>,
+      );
+    });
+    const reopened = document.querySelector("select[aria-label='Recent items per page']") as HTMLSelectElement;
+    expect(reopened.value).toBe("5");
+    expect(document.querySelectorAll(".recent-row")).toHaveLength(5);
+    expect(document.body.textContent).toMatch(/Showing 1.5 of 6/);
+  });
+
+  it("moves focus to the opposite pager button when the focused one is disabled", () => {
+    ({ root } = renderRecentDialog(many(6)));
+    act(() => {
+      pagerButton("Next")?.click();
+    });
+    expect(pagerButton("Next")?.hasAttribute("disabled")).toBe(true);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous page");
   });
 
   it("keeps the dialog in light and dark", () => {
