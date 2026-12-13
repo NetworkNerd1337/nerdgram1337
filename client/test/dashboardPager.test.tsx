@@ -227,7 +227,10 @@ describe("dashboard section pager", () => {
     expect(sectionText("dashboard-diagrams")).toContain("A00");
     expect(sectionText("dashboard-diagrams")).not.toContain("A20");
     expect(pager("Diagram pages")?.textContent).toContain("Showing 1–20 of 25");
-    expect(pager("Diagram pages")?.querySelector("[aria-current='page']")).toBeTruthy();
+    const current = pager("Diagram pages")?.querySelector("[aria-current='page']");
+    expect(current?.textContent).toBe("Page 1 of 2");
+    expect(current?.className).toContain("visually-hidden");
+    expect(pager("Diagram pages")?.querySelector(".history-page-status")?.hasAttribute("aria-current")).toBe(false);
     expect(document.querySelector(".card-grid")).toBeTruthy();
     expect(pager("Folder pages")).toBeNull();
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -248,7 +251,9 @@ describe("dashboard section pager", () => {
     expect(localStorage.getItem("nerdgram.dashboard.diagramsPageSize")).toBe("50");
     expect(sectionText("dashboard-diagrams")).toContain("A00");
     expect(sectionText("dashboard-diagrams")).toContain("A24");
-    expect(pager("Diagram pages")).toBeNull();
+    expect(pager("Diagram pages")?.querySelector("select")?.value).toBe("50");
+    expect(pager("Diagram pages")?.querySelector(".history-page-nav")).toBeNull();
+    expect(pager("Diagram pages")?.querySelector(".history-page-status")).toBeNull();
     expect(readDashboardPageSize({ getItem: () => "nope" }, "nerdgram.dashboard.diagramsPageSize")).toBe(20);
   });
 

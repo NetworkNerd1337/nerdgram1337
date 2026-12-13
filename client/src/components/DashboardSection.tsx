@@ -13,6 +13,7 @@ export const DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY = "nerdgram.dashboard.searchDiag
 export const DASHBOARD_SEARCH_CABLES_PAGE_KEY = "nerdgram.dashboard.searchCablesPageSize";
 
 export const DASHBOARD_PAGE_SIZES = [20, 50, 100, "all"] as const satisfies readonly PageSize[];
+export const DASHBOARD_DEFAULT_PAGE_SIZE = 20 satisfies PageSize;
 
 /** Missing, invalid, or unreadable storage stays on 20 per page. */
 export function readDashboardPageSize(storage: Pick<Storage, "getItem"> | null, key: string): PageSize {
@@ -20,9 +21,9 @@ export function readDashboardPageSize(storage: Pick<Storage, "getItem"> | null, 
     const raw = storage?.getItem(key);
     if (raw === "20" || raw === "50" || raw === "100") return Number(raw) as PageSize;
     if (raw === "all") return "all";
-    return 20;
+    return DASHBOARD_DEFAULT_PAGE_SIZE;
   } catch {
-    return 20;
+    return DASHBOARD_DEFAULT_PAGE_SIZE;
   }
 }
 

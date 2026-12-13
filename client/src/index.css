@@ -46,6 +46,8 @@
   --radius: 14px;
   /* Space under a dialog title before the first field. Both themes share it. */
   --dialog-gap: 0.75rem;
+  /* Room above a heading when a pager scrolls the window. The sticky bar is added on top. */
+  --pager-scroll-gap: 0.75rem;
   /* Table and code edges. 3:1 against the page, muted, and quote surfaces. */
   --docs-rule: #6d7c73;
   --font-display: "Fraunces", Georgia, serif;

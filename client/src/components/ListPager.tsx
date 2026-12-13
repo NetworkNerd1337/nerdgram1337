@@ -20,6 +20,26 @@ function elementScrolls(node: HTMLElement): boolean {
   return node.scrollHeight > node.clientHeight + 1;
 }
 
+function lengthToPx(value: string): number {
+  const raw = value.trim();
+  if (!raw) return 0;
+  if (raw.endsWith("rem")) {
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return (parseFloat(raw) || 0) * root;
+  }
+  return parseFloat(raw) || 0;
+}
+
+/** Space to leave above a heading when the window scrolls. Includes the sticky narrow bar when it is on screen. */
+export function windowScrollClearance(): number {
+  const gap = lengthToPx(getComputedStyle(document.documentElement).getPropertyValue("--pager-scroll-gap"));
+  const bar = document.querySelector(".narrow-app-bar");
+  if (!(bar instanceof HTMLElement)) return gap;
+  const style = getComputedStyle(bar);
+  if (style.display === "none" || style.visibility === "hidden") return gap;
+  return gap + bar.getBoundingClientRect().height;
+}
+
 /** Bring the list top into view. A scrolling list resets itself. Otherwise the nearest scrolling ancestor, or the window, moves. */
 export function scrollListTopIntoView(node: HTMLElement | null) {
   if (!node || typeof window === "undefined") return;
@@ -37,7 +57,7 @@ export function scrollListTopIntoView(node: HTMLElement | null) {
     if (parent === document.body || parent === document.documentElement) break;
     parent = parent.parentElement;
   }
-  const top = (window.scrollY || 0) + node.getBoundingClientRect().top;
+  const top = (window.scrollY || 0) + node.getBoundingClientRect().top - windowScrollClearance();
   window.scrollTo({ top: Math.max(0, top), left: window.scrollX || 0 });
 }
 
@@ -188,11 +208,16 @@ export function ListPager({
         </select>
       </label>
       {hideIdleStatus && !showNav ? null : (
-        <p className="history-page-status" aria-live="polite" aria-current={showNav ? "page" : undefined}>
+        <p className="history-page-status">
           <span className="history-page-status-full">{full}</span>
           <span className="history-page-status-short">{short}</span>
         </p>
       )}
+      {showNav ? (
+        <span className="visually-hidden" aria-live="polite" aria-atomic="true" aria-current="page">
+          Page {safePage + 1} of {pageCount}
+        </span>
+      ) : null}
       {showNav ? (
         <div className="history-page-nav">
           <PagerButton label="First page" word="First" icon="«" disabled={safePage === 0} onClick={(event) => onPage(0, event)} />
