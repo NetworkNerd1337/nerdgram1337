@@ -51,6 +51,7 @@ Also in this milestone:
 - A dashboard toast offers **Undo** after trash, move, rename, and a bulk move, tag, or trash. It lasts about 8 seconds, pauses on hover and focus, stacks up to 3, and has a ×. Ctrl+Z undoes the newest toast when focus is not in a text field. Undo does not overwrite a name that is taken, a locked or edited item, or an item that has left the trash.
 - **Fixed:** Cable map rows in dashboard List view no longer show a preview thumbnail. They match diagram rows. Grid cards still show the preview.
 - **Fixed:** The tag field stages the text you typed when you press Enter, including when the pointer is over a suggestion. In bulk Tag, suggestions sit under the field instead of covering **Will add:** or **Will remove:**. Remove lists the tags on the selected items.
+- Folder, diagram, and cable map cards and list rows show an accent ring on hover and when focus is inside the item. The ring stays inside the edge, so a selected outline and a warning or error border remain visible. A drop target keeps its own outline. Reduced motion skips the card lift.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
