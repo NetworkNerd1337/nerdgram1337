@@ -56,6 +56,7 @@ Also in this milestone:
 - The template gallery Network section adds a dual-datacenter hub-and-spoke with a labeled DCI, a datacenter east-west breakout, a three-tier campus, a collapsed-core branch, an enterprise SD-WAN overlay, dual-ISP BGP, and an out-of-band management network. Names, addresses, and ASNs are synthetic.
 - The Azure, AWS, and GCP hub templates are in Internet and Cloud, after the cloud VPC template.
 - The template gallery adds a physical security system and an IT and OT segmentation map (Security), an electric cooperative SCADA network, a water treatment plant, and an oil refinery (OT and Industrial), and radial planning maps for a project, a network refresh, and an incident postmortem (Operations and Planning). Names and addresses are synthetic.
+- **Fixed:** Changing pages in Recent or History no longer scrolls the dashboard behind the dialog, including the first change when the list is not overflowing. Dashboard and Trash paging still bring the list top into view.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
