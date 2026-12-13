@@ -1258,22 +1258,12 @@ a.docs-link .docs-link-icon {
   }
 }
 
-.card-thumb.cable-card-preview,
-.cable-list-preview.cable-card-preview {
+.card-thumb.cable-card-preview {
   background: var(--bg-elevated);
   color: var(--ink);
   height: 140px;
   display: grid;
   place-items: center;
-}
-
-.cable-list-preview.cable-card-preview {
-  width: 7.5rem;
-  height: 4.5rem;
-  flex: none;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 .cable-card-preview svg {
