@@ -3703,7 +3703,8 @@ button.status-pill {
 .modal > h2,
 .modal > h3,
 .dialog-head,
-.modal-actions {
+.modal-actions,
+.history-pager {
   flex: none;
 }
 
@@ -4496,11 +4497,16 @@ button.status-pill {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem 0.85rem;
-  margin: 0.85rem 0 0.9rem;
+  margin: var(--dialog-gap) 0 0;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg-muted);
+}
+
+.history-page-status-short,
+.history-nav-icon {
+  display: none;
 }
 
 .history-pager label {
@@ -4542,6 +4548,67 @@ button.status-pill {
   opacity: 0.45;
 }
 
+@media (max-width: 480px) {
+  .history-pager {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    padding: 0.4rem 0.45rem;
+  }
+
+  .history-pager-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .history-pager label {
+    position: relative;
+  }
+
+  .history-pager select {
+    min-width: 3.2rem;
+  }
+
+  .history-page-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .history-page-status-full {
+    display: none;
+  }
+
+  .history-page-status-short {
+    display: inline;
+  }
+
+  .history-page-nav {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+
+  .history-nav-word {
+    display: none;
+  }
+
+  .history-nav-icon {
+    display: inline;
+  }
+
+  .history-page-nav .btn {
+    padding: 0.3rem 0.45rem;
+    min-width: 2rem;
+  }
+}
+
 .history-list {
   list-style: none;
   margin: 0 0 0.9rem;
@@ -4549,6 +4616,9 @@ button.status-pill {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.history-list.is-scrollable {
   max-height: 280px;
   overflow: auto;
 }

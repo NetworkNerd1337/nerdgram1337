@@ -49,6 +49,12 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_RENDER_LAUNCH_TIMEOUT_MS` | `30000` | How long Puppeteer waits for the browser to start. A whole number from 1000 to 600000. Anything else uses 30000. |
 | `NERDGRAM_RENDER_TIMEOUT_MS` | `20000` | Page timeout for one SVG or PNG. A whole number from 1000 to 600000. Anything else uses 20000. |
 
+### List pages and history limits
+
+`nerdgram list`, `nerdgram search`, and the matching `/api/v1` list routes take an optional `limit` and `cursor` on that one request. They are not environment variables. Omit both and the response is the full list, the same result as before paging existed. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`.
+
+Each diagram and cable map keeps the last 100 unnamed revisions. That number is not a setting. Named baselines are extra, up to `NERDGRAM_BASELINE_CAP` (default 100, a whole number from 1 to 1000; anything else stays at 100). Removing a name puts that revision back under the 100-revision limit.
+
 ### Bind
 
 `HOST=127.0.0.1` is IPv4 loopback only. `HOST=::1` is IPv6 loopback only. `HOST=0.0.0.0` listens on every IPv4 interface. `HOST=::` listens on every IPv6 interface. The Docker image sets `HOST=0.0.0.0` so a published port can reach the process. When `HOST` is set, it wins over the Host setting saved in the UI, and the settings page says so.

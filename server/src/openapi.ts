@@ -3,6 +3,7 @@ import { jsonSuccess, REQUEST_EXAMPLES, RESPONSE_SCHEMAS, SHARED_SCHEMAS } from 
 import { graphOpenApiSchemas, networkOpenApiSchemas } from "./publishedSchemas.js";
 import { loadedTranslatorIds } from "./translators/registry.js";
 import { loadedExporterIds } from "./exporters/registry.js";
+import { REVISION_RETENTION } from "./storage.js";
 
 const require = createRequire(import.meta.url);
 const serverPackage = require("../package.json") as { version: string };
@@ -305,7 +306,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history/baseline",
     scope: "write",
     operationId: "deleteBaseline",
-    summary: "Remove a baseline name. The revision stays, then the 20-revision limit applies to it again.",
+    summary: `Remove a baseline name. The revision stays, then the ${REVISION_RETENTION}-revision limit applies to it again.`,
     tag: "History",
   },
   {
@@ -553,7 +554,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         note: { type: "string" },
       }, ["path", "id"]);
     case "deleteBaseline":
-      return jsonBody("Remove the baseline name. The revision remains and is then subject to the 20-revision limit.", {
+      return jsonBody(`Remove the baseline name. The revision remains and is then subject to the ${REVISION_RETENTION}-revision limit.`, {
         path: { type: "string" },
         id: { type: "string" },
       }, ["path", "id"]);
