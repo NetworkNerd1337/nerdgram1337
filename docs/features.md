@@ -398,6 +398,8 @@ In the sidebar, Recent is a compact row showing how many items are in the list. 
 - Each card has a remove control. Removing one item leaves the dialog open and updates the sidebar count. Removing the last item closes the dialog.
 - **Clear all** empties the list and closes the dialog. A filter that matches nothing leaves the dialog open.
 
+The dialog pages that list the same way History does. It starts at 5 per page. **Per page** offers **5**, **10**, **20**, and **All**. **First**, **Previous**, **Next**, and **Last** appear when the list is longer than the page. The status line reads **Showing 1–5 of 10. Page 1 of 2**. The filter pages the matches and returns to the first page. A filter that matches nothing keeps the empty state. Removing a card stays on the current page, or the last page that still has cards. Closing Recent and opening it again starts at 5 per page on the first page. Changing the page does not reload the browser page or close the dialog. Focus moves into the dialog, Tab stays inside it, and closing returns focus to Recent. When Next or Last becomes disabled, focus moves to Previous, and the other way around for First and Previous. On a narrow window the pager stays on one row and stays visible.
+
 The dialog shows entries in a responsive grid — two or more columns on wide windows, a single column on narrow ones. Each item shows the same preview as its dashboard card (Mermaid render for diagrams, the cable map's own preview for `.cablemap.json` items, with the "Cable map" picture only when that map has no preview) with pending, empty, and failed states plus retry, alongside the name, path, open time, and a type badge.
 
 ### Bookmarks

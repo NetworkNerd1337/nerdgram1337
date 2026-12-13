@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import type { FileWriteResult, RevisionSummary } from "../types";
+import { ListPager, useListPager } from "./ListPager";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 import { formatHistoryPreview } from "../lib/historyPreview";
 import { RevisionDiff } from "./RevisionDiff";
@@ -50,11 +51,8 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
   const [note, setNote] = useState("");
   const [baselinePick, setBaselinePick] = useState("");
   const [compare, setCompare] = useState<{ from: string; to: string } | null>(null);
-  const [pageSize, setPageSize] = useState<5 | 10 | 20 | "all">(5);
-  const [page, setPage] = useState(0);
+  const pager = useListPager(revisions);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const pendingPagerFocus = useRef<string | null>(null);
   const [returnFocus] = useState<HTMLElement | null>(() =>
     typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
@@ -212,39 +210,6 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
   };
 
   const named = revisions.filter((revision) => revision.name);
-  const perPage = pageSize === "all" ? Math.max(revisions.length, 1) : pageSize;
-  const pageCount = pageSize === "all" ? 1 : Math.max(1, Math.ceil(revisions.length / perPage));
-  const safePage = Math.min(page, pageCount - 1);
-  const start = pageSize === "all" ? 0 : safePage * perPage;
-  const visible = pageSize === "all" ? revisions : revisions.slice(start, start + perPage);
-  const showNav = pageSize !== "all" && revisions.length > pageSize;
-  const rangeEnd = pageSize === "all" ? revisions.length : Math.min(start + perPage, revisions.length);
-
-  const choosePageSize = (next: 5 | 10 | 20 | "all") => {
-    const firstIndex = pageSize === "all" ? 0 : safePage * pageSize;
-    setPageSize(next);
-    setPage(next === "all" ? 0 : Math.floor(firstIndex / next));
-  };
-
-  useEffect(() => {
-    const list = listRef.current;
-    if (list) list.scrollTop = 0;
-    const label = pendingPagerFocus.current;
-    if (!label) return;
-    pendingPagerFocus.current = null;
-    dialogRef.current?.querySelector<HTMLButtonElement>(`.history-page-nav [aria-label="${label}"]:not([disabled])`)?.focus();
-  }, [safePage, pageSize]);
-
-  const goToPage = (nextPage: number, event: ReactMouseEvent<HTMLButtonElement>) => {
-    setPage(nextPage);
-    const label = event.currentTarget.getAttribute("aria-label");
-    const atStart = nextPage <= 0;
-    const atEnd = nextPage >= pageCount - 1;
-    const losesFocus =
-      (atStart && (label === "First page" || label === "Previous page")) ||
-      (atEnd && (label === "Next page" || label === "Last page"));
-    if (losesFocus) pendingPagerFocus.current = atStart ? "Next page" : "Previous page";
-  };
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -342,8 +307,8 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
                 No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : "diagram"}.
               </div>
             ) : (
-              <ul ref={listRef} className={pageSize === 5 ? "history-list" : "history-list is-scrollable"}>
-                {visible.map((revision) => (
+              <ul ref={pager.scrollRef} className={pager.pageSize === 5 ? "history-list" : "history-list is-scrollable"}>
+                {pager.items.map((revision) => (
                   <li key={revision.id} className="history-item">
                     <div>
                       <strong>{revision.name || formatStamp(revision.createdAt)}</strong>
@@ -400,69 +365,20 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         )}
         </div>
         {compare || revisions.length === 0 ? null : (
-          <nav className="history-pager" aria-label="History pages">
-            <label>
-              <span className="history-pager-caption">Per page</span>
-              <select
-                aria-label="Revisions per page"
-                value={String(pageSize)}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  choosePageSize(value === "all" ? "all" : (Number(value) as 5 | 10 | 20));
-                }}
-              >
-                <option value="5">5</option>
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="all">All</option>
-              </select>
-            </label>
-            <p className="history-page-status" aria-live="polite">
-              <span className="history-page-status-full">
-                {`Showing ${start + 1}–${rangeEnd} of ${revisions.length}`}
-                {showNav ? `. Page ${safePage + 1} of ${pageCount}` : ""}
-              </span>
-              <span className="history-page-status-short">{`${start + 1}–${rangeEnd} of ${revisions.length}`}</span>
-            </p>
-            {showNav && (
-              <div className="history-page-nav">
-                <button type="button" className="btn btn-ghost" aria-label="First page" disabled={safePage === 0} onClick={(event) => goToPage(0, event)}>
-                  <span className="history-nav-word">First</span>
-                  <span className="history-nav-icon" aria-hidden="true">«</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  aria-label="Previous page"
-                  disabled={safePage === 0}
-                  onClick={(event) => goToPage(safePage - 1, event)}
-                >
-                  <span className="history-nav-word">Previous</span>
-                  <span className="history-nav-icon" aria-hidden="true">‹</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  aria-label="Next page"
-                  disabled={safePage >= pageCount - 1}
-                  onClick={(event) => goToPage(safePage + 1, event)}
-                >
-                  <span className="history-nav-word">Next</span>
-                  <span className="history-nav-icon" aria-hidden="true">›</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  aria-label="Last page"
-                  disabled={safePage >= pageCount - 1}
-                  onClick={(event) => goToPage(pageCount - 1, event)}
-                >
-                  <span className="history-nav-word">Last</span>
-                  <span className="history-nav-icon" aria-hidden="true">»</span>
-                </button>
-              </div>
-            )}
-          </nav>
+          <ListPager
+            count={revisions.length}
+            pageSize={pager.pageSize}
+            safePage={pager.safePage}
+            pageCount={pager.pageCount}
+            showNav={pager.showNav}
+            start={pager.start}
+            rangeEnd={pager.rangeEnd}
+            pendingFocus={pager.pendingFocus}
+            onPageSize={pager.choosePageSize}
+            onPage={pager.goToPage}
+            selectLabel="Revisions per page"
+            navLabel="History pages"
+          />
         )}
         {compare ? null : (
           <div className="modal-actions">

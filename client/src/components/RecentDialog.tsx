@@ -5,6 +5,7 @@ import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
 import { displayName } from "../lib/paths";
 import { formatDateTime } from "../lib/formatTime";
 import type { RecentEntry } from "../lib/recent";
+import { ListPager, useListPager } from "./ListPager";
 import { MermaidThumbnail } from "./MermaidThumbnail";
 import { Modal } from "./Modal";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
@@ -61,6 +62,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
         item.path.toLowerCase().includes(term) || displayName(item.path).toLowerCase().includes(term),
     );
   }, [recent, filter]);
+  const pager = useListPager(filtered);
 
   /**
    * Probe each entry once for its real modified time so thumbnails key the
@@ -106,6 +108,24 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
       showCancel={false}
       onConfirm={onClose}
       secondaryAction={{ label: "Clear all", onClick: onClear }}
+      footer={
+        filtered.length === 0 ? null : (
+          <ListPager
+            count={filtered.length}
+            pageSize={pager.pageSize}
+            safePage={pager.safePage}
+            pageCount={pager.pageCount}
+            showNav={pager.showNav}
+            start={pager.start}
+            rangeEnd={pager.rangeEnd}
+            pendingFocus={pager.pendingFocus}
+            onPageSize={pager.choosePageSize}
+            onPage={pager.goToPage}
+            selectLabel="Recent items per page"
+            navLabel="Recent pages"
+          />
+        )
+      }
     >
       <div className="recent-dialog-filter">
         <label htmlFor="recent-filter" className="visually-hidden">
@@ -116,17 +136,20 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
           autoFocus
           id="recent-filter"
           value={filter}
-          onChange={(event) => setFilter(event.target.value)}
+          onChange={(event) => {
+            setFilter(event.target.value);
+            pager.resetPage();
+          }}
           placeholder="Filter recent"
           aria-label="Filter recent items"
         />
       </div>
-      <div className="recent-dialog-scroll">
+      <div className="recent-dialog-scroll" ref={pager.scrollRef}>
         {filtered.length === 0 ? (
           <div className="empty-state">{filter.trim() ? "No recent items match." : "No recent items yet."}</div>
         ) : (
           <ul className="recent-grid" role="grid" aria-label="Recent items">
-            {filtered.map((item, index) => {
+            {pager.items.map((item, index) => {
               const name = displayName(item.path);
               const tip = name === item.path ? item.path : `${name} (${item.path})`;
               const isCable = isCableMapPath(item.path);
@@ -177,7 +200,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
                       const staying = filtered.length > 1;
                       onRemove(item.path);
                       if (!staying) return;
-                      const nextIndex = Math.min(index, filtered.length - 2);
+                      const nextIndex = Math.min(index, pager.items.length - 2);
                       requestAnimationFrame(() => {
                         const buttons = document.querySelectorAll<HTMLButtonElement>(".recent-row-button");
                         (buttons[nextIndex] ?? document.getElementById("recent-filter"))?.focus();
