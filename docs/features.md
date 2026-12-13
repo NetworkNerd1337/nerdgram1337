@@ -387,7 +387,7 @@ Drag the divider between the sidebar and the page to widen or narrow the sidebar
 - Double-click, Home, or Enter puts it back to 280 pixels. Arrow keys move it when the divider is focused.
 - The width is saved in this browser and kept across pages that use this sidebar, which are the dashboard, a folder, Diagram health, Who's editing, Config explorer, and Cable map.
 - A window that is too narrow for the saved width clamps what you see and does not replace the saved width.
-- A narrow window, the same 960 pixel width that stacks the editor, stacks the sidebar and hides this divider.
+- A narrow window, the same 960 pixel width that stacks the editor, hides this divider. The page comes first. **Library** in the top bar opens the sidebar, including the folder tree, as a panel. It starts closed. Choosing a folder, Escape, a tap outside, or **×** closes it. Focus moves into the panel and returns to **Library**. The page heading is the folder you have open, so you can see that without opening the panel. Expand, collapse, counts, and Root stay as they are. A wide window keeps the sidebar beside the page.
 - The editor's code and preview split keeps its own saved ratio. Presentation does not use this divider.
 
 ### Recent

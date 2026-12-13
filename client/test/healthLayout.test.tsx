@@ -75,7 +75,10 @@ describe("Diagram health layout", () => {
     const shell = host.querySelector(".app-shell");
     expect(shell).toBeTruthy();
     const children = [...(shell?.children ?? [])];
-    expect(children[0]?.classList.contains("sidebar")).toBe(true);
+    const drawer = children[0];
+    expect(drawer?.classList.contains("library-drawer")).toBe(true);
+    expect(drawer?.querySelector(":scope > .sidebar")).toBeTruthy();
+    expect(drawer?.querySelector(".library-drawer-head")).toBeNull();
     expect(children[1]?.classList.contains("app-split")).toBe(true);
     const main = children[2];
     expect(main?.tagName).toBe("MAIN");
