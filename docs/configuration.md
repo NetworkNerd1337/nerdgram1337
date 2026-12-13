@@ -51,7 +51,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 
 ### List pages and history limits
 
-`nerdgram list`, `nerdgram search`, and the matching `/api/v1` list routes take an optional `limit` and `cursor` on that one request. They are not environment variables. Omit both and the response is the full list, the same result as before paging existed. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`.
+`nerdgram list`, `nerdgram search`, and the matching `/api/v1` list routes take an optional `limit` and `cursor` on that one request. They are not environment variables. Omit both and list still returns the full folder. Omit both and search still returns the capped list of at most 40 hits. `nerdgram search --all` follows `nextCursor` until every match is printed. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`. `NERDGRAM_URL` and `--url` choose the server.
 
 Each diagram and cable map keeps the last 100 unnamed revisions. That number is not a setting. Named baselines are extra, up to `NERDGRAM_BASELINE_CAP` (default 100, a whole number from 1 to 1000; anything else stays at 100). Removing a name puts that revision back under the 100-revision limit.
 

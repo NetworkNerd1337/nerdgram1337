@@ -63,6 +63,7 @@ const BOOL_FLAGS = new Set([
   "repair",
   "confirm-non-empty",
   "public",
+  "all",
 ]);
 
 /** Flags every command accepts. `-q` is stored as `quiet` and `-v` as `version`. */
@@ -73,7 +74,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   render: ["output", "server"],
   cluster: ["accept", "output"],
   list: ["limit", "cursor"],
-  search: ["limit", "cursor"],
+  search: ["limit", "cursor", "all"],
   get: ["output"],
   put: [],
   export: ["output", "map"],
@@ -129,7 +130,7 @@ Usage
   nerdgram render <file|path> -o out.svg|png|html
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder] [--limit n] [--cursor token]
-  nerdgram search <query> [--limit n] [--cursor token]
+  nerdgram search <query> [--limit n] [--cursor token] [--all]
   nerdgram get <path> [-o file]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -825,26 +826,53 @@ async function searchCommand(parsed: Parsed, io: Io): Promise<void> {
   const query = parsed.positionals.join(" ").trim();
   if (!query) throw new CliError("search needs a query.");
   const { base, token } = configOf(parsed.flags, io.env);
-  const params = new URLSearchParams({ q: query });
+  const auth = requireToken(token);
   const limit = flagString(parsed.flags, "limit");
   const cursor = flagString(parsed.flags, "cursor");
-  if (limit) params.set("limit", limit);
-  if (cursor) params.set("cursor", cursor);
-  const result = await callApi(base, requireToken(token), "GET", `/api/v1/search?${params.toString()}`);
-  const body = result.json as {
+  const all = parsed.flags.get("all") === true;
+  type SearchBody = {
     hits?: { path: string; line: number | null; snippet: string }[];
     nextCursor?: string | null;
     total?: number;
   };
-  const lines = (body.hits ?? []).map((hit) => `${hit.path}:${hit.line ?? 1}: ${hit.snippet}`);
+  const load = async (pageLimit: string | undefined, pageCursor: string | undefined) => {
+    const params = new URLSearchParams({ q: query });
+    if (pageLimit) params.set("limit", pageLimit);
+    if (pageCursor) params.set("cursor", pageCursor);
+    const result = await callApi(base, auth, "GET", `/api/v1/search?${params.toString()}`);
+    return result.json as SearchBody;
+  };
+  if (!all) {
+    const body = await load(limit, cursor);
+    const lines = (body.hits ?? []).map((hit) => `${hit.path}:${hit.line ?? 1}: ${hit.snippet}`);
+    writeOut(
+      io,
+      isJson(parsed.flags),
+      {
+        query,
+        hits: body.hits ?? [],
+        ...(body.total != null ? { nextCursor: body.nextCursor ?? null, total: body.total } : {}),
+      },
+      lines.join("\n") || "(no matches)",
+    );
+    return;
+  }
+  const pageLimit = limit ?? "100";
+  const hits: NonNullable<SearchBody["hits"]> = [];
+  let pageCursor = cursor;
+  let total: number | undefined;
+  for (let page = 0; page < 1000; page += 1) {
+    const body = await load(pageLimit, pageCursor);
+    hits.push(...(body.hits ?? []));
+    if (body.total != null) total = body.total;
+    if (!body.nextCursor) break;
+    pageCursor = body.nextCursor;
+  }
+  const lines = hits.map((hit) => `${hit.path}:${hit.line ?? 1}: ${hit.snippet}`);
   writeOut(
     io,
     isJson(parsed.flags),
-    {
-      query,
-      hits: body.hits ?? [],
-      ...(body.total != null ? { nextCursor: body.nextCursor ?? null, total: body.total } : {}),
-    },
+    { query, hits, nextCursor: null, total: total ?? hits.length },
     lines.join("\n") || "(no matches)",
   );
 }

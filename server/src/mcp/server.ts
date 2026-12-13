@@ -165,14 +165,14 @@ const TOOLS: ToolDef[] = [
     title: "Search diagrams",
     annotations: readHints,
     description:
-      "Search diagram names and text. q is required. names true searches names only. contents false skips diagram text and still searches titles, tags, descriptions, and notes. regex true treats q as a regular expression. Trash is not searched.",
+      "Search diagram names and text. q is required. names true searches names only. contents false skips diagram text and still searches titles, tags, descriptions, and notes. regex true treats q as a regular expression. Trash is not searched. Omit limit and cursor for the same capped list as before, at most 40 hits. Pass limit to page every match. total is the full match count, and nextCursor is null on the last page.",
     inputSchema: {
       q: z.string().describe("Search text."),
       names: z.boolean().optional().describe("Search file names and paths only."),
       contents: z.boolean().optional().describe("Search diagram text. Default is true."),
       regex: z.boolean().optional().describe("Treat q as a regular expression."),
-      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
-      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit."),
+      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit limit and cursor for the capped list of at most 40 hits. Pass limit to page every match."),
+      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit. Null nextCursor is the last page."),
     },
     run: (backend, args) =>
       toolCall(() =>

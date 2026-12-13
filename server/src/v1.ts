@@ -224,19 +224,15 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       if (req.query.contents != null && queryFlag(req.query.contents, "contents") == null) {
         throw httpFail(400, "contents must be 0 or 1", "invalid");
       }
+      const page = readListPage(req.query as Record<string, unknown>);
       const result = await search.searchDiagrams({
         q,
         namesOnly: req.query.names === "1" || req.query.names === "true",
         contents: req.query.contents !== "0" && req.query.contents !== "false",
         regex: req.query.regex === "1" || req.query.regex === "true",
+        page,
       });
-      const page = readListPage(req.query as Record<string, unknown>);
-      if (!page) {
-        res.json(result);
-        return;
-      }
-      const paged = slicePage(result.hits, page, (hit) => `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`);
-      res.json({ ...result, hits: paged.items, nextCursor: paged.nextCursor, total: paged.total });
+      res.json(result);
     }),
     getDiagram: asyncHandler(async (req, res) => {
       res.json(await store.readFile(readPath(req.query.path)));
