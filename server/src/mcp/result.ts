@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { httpError } from "../httpError.js";
+import { getDataRoot } from "../paths.js";
 
 /**
  * PNG bytes are a render artifact in the temp directory. Diagram writes stay
@@ -19,7 +20,11 @@ export async function writeRenderPng(bytes: Buffer): Promise<{ filePath: string;
 }
 
 export function toolJson(value: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value) }] };
+  const structured = structuredObject(value);
+  return {
+    content: [{ type: "text", text: JSON.stringify(structured) }],
+    structuredContent: structured,
+  };
 }
 
 /** Tool failure the model can read. Diagram source from a conflict is left out. */
@@ -34,13 +39,41 @@ export function toolFailure(err: unknown): CallToolResult {
     if (typeof record.path === "string") currentPath = record.path;
   }
   const payload: Record<string, unknown> = {
-    error: body.error,
+    error: typeof body.error === "string" ? body.error : "The request could not be completed.",
     status,
-    ...(typeof body.code === "string" ? { code: body.code } : {}),
+    code: typeof body.code === "string" ? body.code : status === 404 ? "not_found" : status === 403 ? "forbidden" : "invalid",
     ...(currentHash ? { currentHash } : {}),
     ...(currentPath ? { path: currentPath } : {}),
   };
-  return { isError: true, content: [{ type: "text", text: JSON.stringify(payload) }] };
+  for (const [key, value] of Object.entries(body)) {
+    if (key === "error" || key === "status" || key === "code" || key === "current") continue;
+    payload[key] = value;
+  }
+  const scrubbed = scrubPaths(payload) as Record<string, unknown>;
+  return { isError: true, content: [{ type: "text", text: JSON.stringify(scrubbed) }] };
+}
+
+function structuredObject(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  return { value };
+}
+
+function scrubPaths(value: unknown): unknown {
+  const root = getDataRoot();
+  return scrub(value, root);
+}
+
+function scrub(value: unknown, root: string): unknown {
+  if (typeof value === "string") {
+    return value.split(root).join("<data>").replace(/\/(?:tmp|home|Users|agent|var|opt|usr|data)(?:\/[\w.@+-]+)+/g, "<data>");
+  }
+  if (Array.isArray(value)) return value.map((item) => scrub(item, root));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) out[key] = scrub(item, root);
+    return out;
+  }
+  return value;
 }
 
 export async function toolCall(work: () => Promise<unknown>): Promise<CallToolResult> {

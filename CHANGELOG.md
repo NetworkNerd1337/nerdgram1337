@@ -20,6 +20,11 @@ Breaking changes. The package version stays 2.7.19 until the release pull reques
 - `DELETE /api/v1/diagrams?path=` needs no JSON body.
 - `nerdgram_replace_preview` is a read tool.
 - Settings JSON gains `schemaVersion`. A newer `schemaVersion` is left untouched. Network JSON version errors name a missing value, a bad type, or a newer file.
+- MCP tool errors include `code`, `errors`, and `lock`, and a read token that calls a write tool gets `forbidden`. Malformed MCP params are JSON-RPC `-32602`. A missing diagram resource is `-32002`.
+- MCP sessions expire after 30 idle minutes and stop at 32 open sessions. Revoking a token closes its sessions. `resources/list` is paged, and the server sends `notifications/resources/list_changed`.
+- MCP prompts reject a path with a control character. `data` and `localDevice` match the tools. `text` and `local_device` stay as aliases. A read token does not see the LLDP prompt.
+- Lint reports an error when no Mermaid diagram type is detected, and a warning when the file is empty. Create and put refuse both.
+- `GET /api/v1/whoami` returns the token scope. `nerdgram mcp` uses it instead of a write probe.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 

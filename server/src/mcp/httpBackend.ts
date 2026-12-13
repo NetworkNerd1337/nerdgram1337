@@ -229,18 +229,26 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
   };
 }
 
-/** Read vs read-write, without writing. A missing path is 400 only after the scope check. */
+/** Read vs read-write from GET /api/v1/whoami. This does not call a write route. */
 export async function probeTokenScope(base: string, token: string): Promise<"read" | "read-write"> {
-  const backend = createHttpBackend({ base, token });
+  const root = base.replace(/\/+$/, "");
+  let response: Response;
   try {
-    await backend.mkdir("");
-    throw httpFail(500, "Scope probe wrote a folder.", "invalid");
+    response = await fetch(`${root}/api/v1/whoami`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      redirect: "error",
+    });
   } catch (err) {
-    const status = err && typeof err === "object" && "status" in err ? (err as { status?: unknown }).status : undefined;
-    const code = err && typeof err === "object" && "code" in err ? (err as { code?: unknown }).code : undefined;
-    if (status === 401) throw httpFail(401, "Unauthorized", "unauthorized");
-    if (status === 403 && code === "forbidden") return "read";
-    if (status === 400) return "read-write";
-    throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    throw httpFail(503, `Could not reach ${root}. ${message}`, "unreachable");
   }
+  const json = (await response.json().catch(() => undefined)) as { scope?: unknown; error?: unknown; code?: unknown } | undefined;
+  if (response.status === 401) throw httpFail(401, "Unauthorized", "unauthorized");
+  if (!response.ok) {
+    const message = typeof json?.error === "string" ? json.error : `Request failed (${response.status})`;
+    const code = typeof json?.code === "string" ? json.code : "invalid";
+    throw httpFail(response.status, message, code);
+  }
+  if (json?.scope === "read" || json?.scope === "read-write") return json.scope;
+  throw httpFail(500, "The token scope was not returned.", "invalid");
 }

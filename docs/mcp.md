@@ -137,7 +137,7 @@ Lint with `nerdgram_lint` before `nerdgram_create` or `nerdgram_put`. `content` 
 
 Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Upsert creates the diagram or updates the generated block and the data file beside it. Notes outside the generated markers stay. Refresh uses the format and view already stored in the diagram. It does not take a new view.
 
-`nerdgram_render` with `format` `svg` returns SVG text. `format` `png` writes a PNG file and returns that path and a resource link. It does not return a base64 image. On `/mcp` the file is on the machine running NerdGram. With `nerdgram mcp` the file is on the machine running the command. Render is limited to 30 calls a minute for each token, the same limit as `POST /api/v1/render`.
+`nerdgram_render` returns JSON in `content` and the same object as `structuredContent`. `format` `svg` is `{format, svg}`. `format` `png` is `{format, path, uri}` plus a resource link. It does not return a base64 image. On `/mcp` the file is on the machine running NerdGram. With `nerdgram mcp` the file is on the machine running the command. Render is limited to 30 calls a minute for each token, the same limit as `POST /api/v1/render`.
 
 `nerdgram_duplicate` copies to `Name (copy)` when `to` is omitted, then `Name (copy 2)`. `to` is an optional workspace path for the copy. A path that already exists is a conflict and nothing is written.
 
@@ -175,9 +175,79 @@ Exporters, translators, and baseline rename or delete are not tools.
 
 ## Resources and prompts
 
-A saved diagram can be read as the resource `nerdgram://diagram/<path>`. The body is the Mermaid source.
+A saved diagram can be read as the resource `nerdgram://diagram/<path>`. The body is the Mermaid source, `text/plain`. `nerdgram://contract` is JSON with the tool contract version. `resources/list` returns at most 100 resources and `nextCursor` when more remain. The cursor is the last URI of the page.
 
-Two prompts are registered. `diagram_from_lldp` takes `path`, `text`, and an optional `local_device`, and tells the client to call `nerdgram_upsert` with the raw LLDP text. `lint_and_fix` takes `path` and tells the client to lint, edit, lint the edit, and save with `expectedHash`.
+Prompt names stay without the `nerdgram_` prefix so NetClaw skills stay `mcp__nerdgram__diagram_from_lldp` and `mcp__nerdgram__lint_and_fix`. A read-write token sees both. A read token does not see `diagram_from_lldp`. Its `lint_and_fix` prompt only lints. `diagram_from_lldp` takes `path`, `data`, and an optional `localDevice`, the same names as `nerdgram_upsert`. `text` is an alias for `data`. `local_device` is an alias for `localDevice`. A `path` with a newline or other control character is rejected.
+
+## Sessions
+
+An MCP session stays open for 30 minutes after its last request, then the next request with that id is **404** `not_found`. The client initializes again. A process holds at most 32 sessions. The 33rd initialize is **429** `session_limit`. `NERDGRAM_MCP_IDLE_MS` and `NERDGRAM_MCP_MAX_SESSIONS` override those numbers. Revoking a token closes that token's sessions. `initialize` advertises `resources.listChanged`. The server sends `notifications/resources/list_changed` after create, mkdir, rename, move, duplicate, trash, generate, and upsert. Tools and prompts do not advertise `listChanged`.
+
+## Errors
+
+Three layers:
+
+- Before a session exists, `/mcp` answers HTTP JSON `{error, code}`. **401** `unauthorized`, **400** `invalid` when the session header is missing, **404** `not_found` for an unknown or expired session, **403** `forbidden` for a forbidden origin, **415** `unsupported_media`, **429** `session_limit`.
+- A JSON-RPC error is for a bad request. Malformed params are **-32602**. A missing diagram resource is **-32002**. An unknown method is **-32601**.
+- A tool that ran and failed is `isError` with JSON text `{error, status, code, ...}`. `status` is an HTTP status. `code` is always set. `errors` and `lock` match the HTTP API. The diagram body from a conflict is left out. A read token that calls a write tool gets `code` `forbidden`. No error text contains the data directory.
+
+## Compatibility and deprecation
+
+Supported protocol versions are `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`. `serverInfo.version` is the app version. The tool contract is `1`, in `nerdgram://contract` and in the server instructions. The 21 tool names and their argument names are that contract.
+
+A breaking change is a renamed or removed tool, a removed or newly required argument, or a removed result field. A new tool, a new optional argument, and a new result field are not breaking. Extra arguments such as `_rationale` are ignored. A deprecated tool keeps its name for one minor release, starts its description with `Deprecated.`, and an alias tool stays registered for that window. Prompt aliases `text` and `local_device` follow that window.
+
+## Client config
+
+Use a synthetic folder and a token you create in Settings. Do not commit the token.
+
+Claude Desktop, `~/Library/Application Support/Claude/claude_desktop_config.json`, stdio:
+
+```json
+{
+  "mcpServers": {
+    "nerdgram": {
+      "command": "nerdgram",
+      "args": ["mcp"],
+      "env": {
+        "NERDGRAM_URL": "http://127.0.0.1:8787",
+        "NERDGRAM_TOKEN": "ng_example"
+      }
+    }
+  }
+}
+```
+
+Cursor, `.cursor/mcp.json`, HTTP:
+
+```json
+{
+  "mcpServers": {
+    "nerdgram": {
+      "url": "http://127.0.0.1:8787/mcp",
+      "headers": { "Authorization": "Bearer ng_example" }
+    }
+  }
+}
+```
+
+VS Code, `.vscode/mcp.json`, stdio:
+
+```json
+{
+  "servers": {
+    "nerdgram": {
+      "type": "stdio",
+      "command": "nerdgram",
+      "args": ["mcp"],
+      "env": {
+        "NERDGRAM_URL": "http://127.0.0.1:8787",
+        "NERDGRAM_TOKEN": "ng_example"
+      }
+    }
+  }
+}
+```
 
 ## Use cases
 

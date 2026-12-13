@@ -7,12 +7,9 @@ import { sendError } from "../httpError.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "../tokens.js";
 import { createLocalBackend } from "./localBackend.js";
 import { createNerdgramMcpServer } from "./server.js";
+import { addMcpSession, forgetMcpSession, mcpSessionCount, mcpSessionLimits, sweepMcpSessions, touchMcpSession } from "./sessions.js";
 
-type Session = {
-  transport: StreamableHTTPServerTransport;
-  server: McpServer;
-  tokenId: string;
-};
+const transports = new Map<string, StreamableHTTPServerTransport>();
 
 export type MountMcpOptions = {
   renderLimiter: ReturnType<typeof createRateLimiter>;
@@ -24,21 +21,17 @@ export type MountMcpOptions = {
  * initialize handshake, which this SDK speaks.
  */
 export function mountMcp(app: Express, options: MountMcpOptions): void {
-  const sessions = new Map<string, Session>();
+  const timer = setInterval(() => sweepMcpSessions(), 60_000);
+  timer.unref();
 
   app.all("/mcp", (req, res) => {
-    handleMcp(req, res, sessions, options).catch((err: unknown) => {
+    handleMcp(req, res, options).catch((err: unknown) => {
       if (!res.headersSent) sendError(res, err);
     });
   });
 }
 
-async function handleMcp(
-  req: Request,
-  res: Response,
-  sessions: Map<string, Session>,
-  options: MountMcpOptions,
-): Promise<void> {
+async function handleMcp(req: Request, res: Response, options: MountMcpOptions): Promise<void> {
   const presented = bearerValue(req.header("authorization"));
   if (!presented) {
     res.status(401).json({ error: "Unauthorized", code: "unauthorized" });
@@ -61,22 +54,33 @@ async function handleMcp(
     res.status(400).json({ error: "MCP session required", code: "invalid" });
     return;
   }
+  sweepMcpSessions();
   if (sessionHeader) {
-    const session = sessions.get(sessionHeader);
-    if (!session || session.tokenId !== token.id) {
-      res.status(session ? 401 : 404).json(
-        session
-          ? { error: "Unauthorized", code: "unauthorized" }
-          : { error: "Session not found", code: "not_found" },
-      );
+    const session = touchMcpSession(sessionHeader);
+    if (!session) {
+      res.status(404).json({ error: "Session not found", code: "not_found" });
       return;
     }
-    await session.transport.handleRequest(req, res, req.body);
+    if (session.tokenId !== token.id) {
+      res.status(401).json({ error: "Unauthorized", code: "unauthorized" });
+      return;
+    }
+    const transport = transports.get(session.id);
+    if (!transport) {
+      res.status(404).json({ error: "Session not found", code: "not_found" });
+      return;
+    }
+    await transport.handleRequest(req, res, req.body);
     return;
   }
 
   if (req.method === "POST" && isInitialize(req.body)) {
-    await openSession(req, res, sessions, options, token);
+    const { maxSessions } = mcpSessionLimits();
+    if (mcpSessionCount() >= maxSessions) {
+      res.status(429).json({ error: "Too many MCP sessions. Close one, or wait for an idle session to expire.", code: "session_limit" });
+      return;
+    }
+    await openSession(req, res, options, token);
     return;
   }
 
@@ -86,31 +90,42 @@ async function handleMcp(
 async function openSession(
   req: Request,
   res: Response,
-  sessions: Map<string, Session>,
   options: MountMcpOptions,
   token: AuthenticatedToken,
 ): Promise<void> {
   let registered = false;
-  let record: Session | undefined;
+  let closed = false;
+  let server: McpServer | undefined;
+  const finish = (sessionId: string) => {
+    transports.delete(sessionId);
+    forgetMcpSession(sessionId);
+    if (closed) return;
+    closed = true;
+    void server?.close().catch(() => undefined);
+  };
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     enableJsonResponse: true,
     onsessioninitialized: (sessionId) => {
-      if (!record) return;
+      if (!server) return;
       registered = true;
-      sessions.set(sessionId, record);
+      transports.set(sessionId, transport);
+      addMcpSession({
+        id: sessionId,
+        tokenId: token.id,
+        lastUsed: Date.now(),
+        close: async () => finish(sessionId),
+      });
     },
     onsessionclosed: (sessionId) => {
-      const current = sessions.get(sessionId);
-      sessions.delete(sessionId);
-      void current?.server.close().catch(() => undefined);
+      finish(sessionId);
     },
   });
-  const server = createNerdgramMcpServer({
+  server = createNerdgramMcpServer({
     scope: token.scope,
     backend: createLocalBackend({ tokenId: token.id, limiter: options.renderLimiter }),
+    onResourcesChanged: () => server?.sendResourceListChanged(),
   });
-  record = { transport, server, tokenId: token.id };
   await server.connect(transport);
   try {
     await transport.handleRequest(req, res, req.body);

@@ -135,7 +135,7 @@ export type LintFix = {
 
 export type LintDiagnostic = {
   /** `"parse"` is a Mermaid syntax error. It is not a switch in Diagram checks. */
-  ruleId: LintRuleId | "parse";
+  ruleId: LintRuleId | "parse" | "empty" | "no-diagram-type";
   severity: "error" | "warning";
   message: string;
   from: number;

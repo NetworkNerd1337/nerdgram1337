@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Express, Request, Response } from "express";
 import { safeReadState } from "./dataHealth.js";
 import { getMetaPath } from "./paths.js";
+import { closeMcpSessionsForToken } from "./mcp/sessions.js";
 import { httpFail } from "./storage.js";
 import { sendError } from "./httpError.js";
 import { requireLocalPeer } from "./security.js";
@@ -192,6 +193,7 @@ export async function revokeToken(id: string): Promise<PublicToken> {
       token.revokedAt = new Date().toISOString();
       await writeFileAt(filePath, file);
     }
+    closeMcpSessionsForToken(id);
     return toPublic(token);
   });
 }

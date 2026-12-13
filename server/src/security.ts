@@ -408,7 +408,7 @@ export function createMutationGuard(options: {
 
     const originHeader = req.headers.origin;
     if (Array.isArray(originHeader)) {
-      res.status(403).json({ error: "Forbidden origin" });
+      res.status(403).json({ error: "Forbidden origin", code: "forbidden" });
       return;
     }
 
@@ -416,7 +416,7 @@ export function createMutationGuard(options: {
     if (typeof originHeader === "string" && originHeader.trim()) {
       const normalized = normalizeOrigin(originHeader);
       if (!normalized || !allowed.has(normalized)) {
-        res.status(403).json({ error: "Forbidden origin" });
+        res.status(403).json({ error: "Forbidden origin", code: "forbidden" });
         return;
       }
       originAllowed = true;
@@ -424,13 +424,13 @@ export function createMutationGuard(options: {
 
     const fetchSite = req.headers["sec-fetch-site"];
     if (Array.isArray(fetchSite)) {
-      res.status(403).json({ error: "Forbidden origin" });
+      res.status(403).json({ error: "Forbidden origin", code: "forbidden" });
       return;
     }
     if (typeof fetchSite === "string" && fetchSite.trim()) {
       const site = fetchSite.trim().toLowerCase();
       if (!SAFE_FETCH_SITES.has(site) && !(site === "cross-site" && originAllowed)) {
-        res.status(403).json({ error: "Forbidden origin" });
+        res.status(403).json({ error: "Forbidden origin", code: "forbidden" });
         return;
       }
     }

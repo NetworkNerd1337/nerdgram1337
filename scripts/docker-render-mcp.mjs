@@ -3,7 +3,7 @@
  * /app/server) so the MCP client resolves from that image's node_modules.
  * Renders Welcome.mmd as SVG and PNG through nerdgram_render.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -22,6 +22,16 @@ function textOf(result) {
     .join("\n");
 }
 
+function payload(result) {
+  const structured = result.structuredContent;
+  if (structured && typeof structured === "object") return structured;
+  try {
+    return JSON.parse(textOf(result));
+  } catch {
+    return null;
+  }
+}
+
 const client = new Client({ name: "render-smoke", version: "1" });
 const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
   requestInit: { headers: { Authorization: `Bearer ${token}` } },
@@ -32,9 +42,9 @@ try {
     name: "nerdgram_render",
     arguments: { path: "Welcome.mmd", format: "svg" },
   });
-  const svgText = textOf(svg);
-  if (svg.isError || !svgText.includes("<svg")) {
-    console.error(svgText || "mcp svg failed");
+  const svgBody = payload(svg);
+  if (svg.isError || !svgBody || svgBody.format !== "svg" || typeof svgBody.svg !== "string" || !svgBody.svg.includes("<svg")) {
+    console.error(textOf(svg) || "mcp svg failed");
     process.exit(1);
   }
   console.log(`render smoke ${platform}: mcp svg ok`);
@@ -43,12 +53,12 @@ try {
     name: "nerdgram_render",
     arguments: { path: "Welcome.mmd", format: "png" },
   });
-  const pngText = textOf(png);
-  if (png.isError || !pngText.includes("PNG written to ")) {
-    console.error(pngText || "mcp png failed");
+  const pngBody = payload(png);
+  const filePath = pngBody && typeof pngBody.path === "string" ? pngBody.path : "";
+  if (png.isError || !pngBody || pngBody.format !== "png" || !filePath || !existsSync(filePath)) {
+    console.error(textOf(png) || "mcp png failed");
     process.exit(1);
   }
-  const filePath = pngText.replace("PNG written to ", "").trim();
   const bytes = readFileSync(filePath);
   if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
     console.error("mcp png is not a png");

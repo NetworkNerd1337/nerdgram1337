@@ -3,7 +3,7 @@ import { Router } from "express";
 import { importDiagramData } from "./diagramData.js";
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
-import { lintDiagramSource } from "./mermaidSyntax.js";
+import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
 import { lintWorkspaceCached } from "./diagramLintCache.js";
 import fs from "node:fs/promises";
 import { resolveSafePath } from "./paths.js";
@@ -192,6 +192,14 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     getGraphSchema: (req, res) => {
       sendSchema(req, res, GRAPH_SCHEMA_FILE, "graph");
     },
+    getWhoami: (req, res) => {
+      const token = (req as AuthedRequest).apiToken;
+      if (!token) {
+        res.status(401).json({ error: "Unauthorized", code: "unauthorized" });
+        return;
+      }
+      res.json({ name: token.name, scope: token.scope });
+    },
     listDiagrams: asyncHandler(async (req, res) => {
       const listing = await store.listFolder(String(req.query.path || ""));
       res.json(listing);
@@ -218,6 +226,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       if (!jsonObject(req, res)) return;
       const filePath = readPath(req.body.path);
       if (typeof req.body.content !== "string") throw httpFail(400, "content must be a string", "invalid");
+      await assertSavableDiagram(req.body.content);
       try {
         await store.readFile(filePath);
         throw httpFail(409, "A diagram already exists at that path.", "exists", { path: filePath });
@@ -232,6 +241,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       if (!jsonObject(req, res)) return;
       const filePath = readPath(req.body.path);
       if (typeof req.body.content !== "string") throw httpFail(400, "content must be a string", "invalid");
+      await assertSavableDiagram(req.body.content);
       if (req.body.expectedMtimeMs != null && typeof req.body.expectedMtimeMs !== "number") {
         throw httpFail(400, "expectedMtimeMs must be a number", "invalid");
       }
@@ -573,6 +583,11 @@ async function sendRender(
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   res.send(rendered.body);
+}
+
+async function assertSavableDiagram(content: string): Promise<void> {
+  const message = await unsavableDiagramMessage(content);
+  if (message) throw httpFail(400, message, "invalid");
 }
 
 export function v1RouteList(): { method: string; path: string; scope: V1Scope; operationId: string }[] {
