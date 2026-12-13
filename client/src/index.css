@@ -1535,6 +1535,10 @@ a.docs-link .docs-link-icon {
   }
 }
 
+.dashboard-section .history-pager.dashboard-pager {
+  margin: 1rem 0 0;
+}
+
 .section-title {
   margin: 1.5rem 0 0.75rem;
   font-size: 0.95rem;

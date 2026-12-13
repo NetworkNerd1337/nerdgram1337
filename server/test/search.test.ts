@@ -311,6 +311,23 @@ describe("diagram search", () => {
     expect(res.status).toBe(200);
     expect(res.body.hits).toHaveLength(MAX_SEARCH_RESULTS);
     expect(res.body.truncated).toBe(true);
+    expect(res.body.total).toBeUndefined();
+    expect(res.body.nextCursor).toBeUndefined();
+
+    const first = await search("UniqueCap", { limit: "20" });
+    expect(first.status).toBe(200);
+    expect(first.body.truncated).toBe(false);
+    expect(first.body.total).toBe(MAX_SEARCH_RESULTS + 5);
+    expect(first.body.hits).toHaveLength(20);
+    expect(first.body.nextCursor).toBeTruthy();
+    const second = await search("UniqueCap", { limit: "20", cursor: first.body.nextCursor });
+    expect(second.status).toBe(200);
+    expect(second.body.hits).toHaveLength(20);
+    expect(second.body.hits[0].path).not.toBe(first.body.hits[0].path);
+    const last = await search("UniqueCap", { limit: "20", cursor: second.body.nextCursor });
+    expect(last.body.hits).toHaveLength(5);
+    expect(last.body.nextCursor).toBeNull();
+    expect(last.body.total).toBe(MAX_SEARCH_RESULTS + 5);
     for (const hit of res.body.hits as Hit[]) {
       expect(hit.snippet.length).toBeLessThanOrEqual(142);
       const matched = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);

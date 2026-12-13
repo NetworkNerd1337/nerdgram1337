@@ -15,6 +15,7 @@ import * as store from "./fsStore.js";
 import { getDataRoot, getMetaPath } from "./paths.js";
 import { warnUnreadable } from "./readError.js";
 import { extractTextElements } from "./textElements.js";
+import { slicePage, type ListPage } from "./pageQuery.js";
 import { atomicWriteJson, httpFail, readJsonFile, rewriteMovedPath } from "./storage.js";
 
 /**
@@ -90,7 +91,15 @@ export type DiagramSearchResponse = {
   query: string;
   truncated: boolean;
   hits: DiagramSearchHit[];
+  /** Set when `page` is requested. Null on the last page. */
+  nextCursor?: string | null;
+  /** Every match. Set when `page` is requested. */
+  total?: number;
 };
+
+function searchHitKey(hit: DiagramSearchHit): string {
+  return `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`;
+}
 
 function queued<T>(fn: () => Promise<T>): Promise<T> {
   const run = chain.then(fn, fn);
@@ -416,6 +425,8 @@ export async function searchDiagrams(options: {
   namesOnly?: boolean;
   contents?: boolean;
   regex?: boolean;
+  /** Page the full match list. Omit it and the response stays capped at MAX_SEARCH_RESULTS. */
+  page?: ListPage | null;
 }): Promise<DiagramSearchResponse> {
   const query = options.q ?? "";
   if (!query.trim()) return { query: "", hits: [], truncated: false };
@@ -464,8 +475,18 @@ export async function searchDiagrams(options: {
     hits.sort(
       (a, b) => a.rank - b.rank || a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0),
     );
-    const truncated = hits.length > MAX_SEARCH_RESULTS;
     await persist(current);
+    if (options.page) {
+      const paged = slicePage(hits, options.page, searchHitKey);
+      return {
+        query: query.trim(),
+        truncated: false,
+        hits: paged.items,
+        nextCursor: paged.nextCursor,
+        total: paged.total,
+      };
+    }
+    const truncated = hits.length > MAX_SEARCH_RESULTS;
     return {
       query: query.trim(),
       truncated,

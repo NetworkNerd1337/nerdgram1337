@@ -131,6 +131,10 @@ export type DiagramSearchResponse = {
   query: string;
   truncated: boolean;
   hits: DiagramSearchHit[];
+  /** Present when the browser search route is asked for a page. */
+  nextCursor?: string | null;
+  /** Every match, including those on other pages. */
+  total?: number;
 };
 
 export type TemplateSummary = {

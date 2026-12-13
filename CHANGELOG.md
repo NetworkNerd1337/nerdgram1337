@@ -38,6 +38,7 @@ Also in this milestone:
 - Trash and Recent page changes scroll the window or the dialog so the top of the list is visible. Bulk restore continues after a path is taken. Cancel skips that item, a message gives the counts, and the skipped items stay selected. Recent keeps the last 100 opened diagrams and cable maps. A destructive confirm focuses Cancel.
 - Recent, History, and the Bookmarks pop-up share one empty-state box and the same gap above the footer. The Bookmarks sidebar keeps its short hint. An empty Bookmarks list still accepts a drop.
 - The dashboard remembers Grid or List in this browser. A missing or invalid choice starts on Grid. The choice stays across folders, Trash, and a reload.
+- The dashboard pages Folders, Diagrams, and Cable maps, and search pages Diagrams and Cable maps. Each section has its own pager. The size starts at 20, with 20, 50, 100, and All, remembered in this browser. Search can reach every match. The browser search route accepts optional limit and cursor. /api/v1, the CLI, and MCP search stay as they are.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
