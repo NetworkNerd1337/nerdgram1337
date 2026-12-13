@@ -63,4 +63,28 @@ describe("pager scroll target", () => {
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 }));
     list.remove();
   });
+
+  it("clears the sticky narrow bar and leaves breathing room when the window scrolls", () => {
+    document.documentElement.style.setProperty("--pager-scroll-gap", "12px");
+    const bar = document.createElement("div");
+    bar.className = "narrow-app-bar";
+    bar.style.display = "flex";
+    bar.style.position = "sticky";
+    document.body.appendChild(bar);
+    vi.spyOn(bar, "getBoundingClientRect").mockReturnValue({ ...box(0), height: 50, bottom: 50 });
+    const list = document.createElement("div");
+    document.body.appendChild(list);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(80);
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(box(420));
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    scrollListTopIntoView(list);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 - 50 - 12 }));
+    bar.style.display = "none";
+    scrollTo.mockClear();
+    scrollListTopIntoView(list);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 - 12 }));
+    list.remove();
+    bar.remove();
+    document.documentElement.style.removeProperty("--pager-scroll-gap");
+  });
 });
