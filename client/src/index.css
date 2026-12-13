@@ -1343,9 +1343,8 @@ a.docs-link .docs-link-icon {
 }
 
 /* Inset ring so hover does not change the border or the selected outline.
-   A warning or error border stays on the border. A drop target keeps its own outline. */
-.card:hover:not(.drop-valid):not(.drop-invalid),
-.card:focus-within:not(.drop-valid):not(.drop-invalid),
+   A warning or error border stays on the border. A drop target keeps its own outline.
+   Diagram and cable map cards paint the ring on ::after so the thumbnail cannot cover it. */
 .folder-card:hover:not(.drop-valid):not(.drop-invalid),
 .folder-card:focus-within:not(.drop-valid):not(.drop-invalid),
 .list-row:hover:not(.drop-valid):not(.drop-invalid),
@@ -1353,9 +1352,26 @@ a.docs-link .docs-link-icon {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, var(--ink));
 }
 
-.card:hover:not(.drop-valid):not(.drop-invalid),
-.folder-card:hover:not(.drop-valid):not(.drop-invalid) {
+.card:not(.folder-card)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card:not(.folder-card):hover:not(.drop-valid):not(.drop-invalid)::after,
+.card:not(.folder-card):focus-within:not(.drop-valid):not(.drop-invalid)::after {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, var(--ink));
+}
+
+.card:hover:not(.drop-valid):not(.drop-invalid) {
   transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.folder-card:hover:not(.drop-valid):not(.drop-invalid) {
   box-shadow: var(--shadow), inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, var(--ink));
 }
 
