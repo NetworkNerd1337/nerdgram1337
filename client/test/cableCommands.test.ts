@@ -26,6 +26,7 @@ describe("cable editor commands", () => {
         "Export as CSV",
         "Export as Mermaid",
         "Export as Labels",
+        "Share (HTML)",
         "Export as PNG (transparent)",
         "Print",
         "Cable schedule",

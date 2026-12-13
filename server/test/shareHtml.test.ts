@@ -128,4 +128,45 @@ describe("share html", () => {
     expect(tall.scale).toBeLessThan(0.2);
     expect(tall.scale).toBeCloseTo(900 / 7097, 5);
   });
+
+  it("adds cable map sections without changing a diagram page", () => {
+    const diagram = buildShareHtml({
+      title: "Only",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>`,
+    });
+    expect(diagram).toContain("Drag to pan");
+    expect(diagram).not.toContain("<table");
+    expect(diagram).not.toContain("<h2>");
+    const cable = buildShareHtml({
+      title: "Lab <map>",
+      description: `Closet & "core"`,
+      svg: "",
+      background: "#333333",
+      foreground: shareForeground("#333333"),
+      sections: [
+        {
+          heading: "Grid",
+          svg: `<svg xmlns="http://www.w3.org/2000/svg"><a href="https://evil.example/x"><text>Grid</text></a></svg>`,
+        },
+        { heading: "Rack", svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>Rack</text></svg>` },
+        { heading: "Schedule", table: [["Cable ID", "Notes"], ["A-1", "Home run"]] },
+      ],
+    });
+    expect(cable).toContain("Lab &lt;map&gt;");
+    expect(cable).toContain("Closet &amp; &quot;core&quot;");
+    expect(cable).toContain("<h2>Grid</h2>");
+    expect(cable).toContain("<h2>Rack</h2>");
+    expect(cable).toContain("<h2>Schedule</h2>");
+    expect(cable).toContain("<th>Cable ID</th>");
+    expect(cable).toContain("<td>A-1</td>");
+    expect(cable).toContain(">Grid</text>");
+    expect(cable).toContain(">Rack</text>");
+    expect(cable).toContain("background: #333333");
+    expect(cable).toContain("color: #f4f6f8");
+    expect(cable).not.toContain("https://evil.example");
+    expect(cable).not.toContain("@import");
+    expect(cable.toLowerCase()).not.toContain("<script");
+    expect(cable).not.toContain("Drag to pan");
+    expect(diagram).toContain("Drag to pan");
+  });
 });

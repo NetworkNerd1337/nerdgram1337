@@ -5,6 +5,14 @@
  * fetch fonts, scripts, or images. Pan and zoom are a short script in the file.
  */
 
+/** One extra picture or table after the title. Used by a cable map share file. */
+export type ShareSection = {
+  heading: string;
+  svg?: string;
+  /** First row is the header. The same columns as the schedule export. */
+  table?: string[][];
+};
+
 export type ShareHtmlInput = {
   title: string;
   description?: string;
@@ -13,6 +21,11 @@ export type ShareHtmlInput = {
   background?: string;
   /** Header text color. Omitted, it is chosen from the background. */
   foreground?: string;
+  /**
+   * Extra views and a table. Omitted, the file is the diagram share page:
+   * one picture, pan, and zoom.
+   */
+  sections?: ShareSection[];
 };
 
 const LIGHT_BACKGROUND = "#f4f6f8";
@@ -362,12 +375,79 @@ const PAGE_SCRIPT = `
 })();
 `.trim();
 
+function tableHtml(rows: string[][]): string {
+  const [header, ...body] = rows;
+  if (!header || header.length === 0) return "";
+  const head = header.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("");
+  const lines = body
+    .map((row) => `<tr>${header.map((_, index) => `<td>${escapeHtml(row[index] ?? "")}</td>`).join("")}</tr>`)
+    .join("\n");
+  return `<table>\n<thead><tr>${head}</tr></thead>\n<tbody>\n${lines}\n</tbody>\n</table>`;
+}
+
+function sectionHtml(sections: ShareSection[]): string {
+  return sections
+    .map((section) => {
+      const picture = sanitizeShareSvg(section.svg ?? "");
+      const figure = picture ? `\n<div class="share-figure">\n${picture}\n</div>` : "";
+      const table = section.table ? `\n${tableHtml(section.table)}` : "";
+      if (!figure && !table) return "";
+      return `<section>\n<h2>${escapeHtml(section.heading.trim() || "Section")}</h2>${figure}${table}\n</section>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function documentStyle(background: string, foreground: string): string {
+  return `
+  html, body { margin: 0; background: ${background}; color: ${foreground}; font-family: sans-serif; }
+  body { padding: 0 0 24px; }
+  header { padding: 12px 16px 8px; }
+  h1 { font-size: 1.15rem; margin: 0; font-weight: 650; }
+  h2 { font-size: 1rem; margin: 20px 0 8px; font-weight: 650; }
+  header p { margin: 6px 0 0; line-height: 1.4; }
+  section { padding: 0 16px; }
+  .share-figure { overflow: auto; }
+  .share-figure svg { display: block; max-width: 100%; height: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+  th, td { border: 1px solid currentColor; padding: 4px 6px; text-align: left; vertical-align: top; }
+`.trim();
+}
+
+function buildSectionShareHtml(input: ShareHtmlInput, background: string, foreground: string): string {
+  const title = input.title.trim() || "Cable map";
+  const description = (input.description ?? "").trim();
+  const descriptionBlock = description ? `\n  <p>${escapeHtml(description)}</p>` : "";
+  const lead = sanitizeShareSvg(input.svg);
+  const leadFigure = lead ? `\n<div class="share-figure">\n${lead}\n</div>\n` : "";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<style>
+${documentStyle(background, foreground)}
+</style>
+</head>
+<body>
+<header>
+  <h1>${escapeHtml(title)}</h1>${descriptionBlock}
+  <p>Read-only. This file does not call NerdGram.</p>
+</header>
+${leadFigure}${sectionHtml(input.sections ?? [])}
+</body>
+</html>
+`;
+}
+
 export function buildShareHtml(input: ShareHtmlInput): string {
   const title = input.title.trim() || "Diagram";
   const description = (input.description ?? "").trim();
   const svg = sanitizeShareSvg(input.svg);
   const background = hexColor(input.background, LIGHT_BACKGROUND);
   const foreground = hexColor(input.foreground, shareForeground(background));
+  if (input.sections && input.sections.length > 0) return buildSectionShareHtml(input, background, foreground);
   const descriptionBlock = description ? `\n  <p>${escapeHtml(description)}</p>` : "";
   return `<!DOCTYPE html>
 <html lang="en">

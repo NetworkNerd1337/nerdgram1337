@@ -70,6 +70,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={onDelete}
+            onShare={noop}
             onTag={noop}
           />
         </MemoryRouter>,
@@ -89,7 +90,9 @@ describe("cable map cards", () => {
     });
     expect(onRename).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
     expect(onDelete).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
-    expect(host.textContent).not.toContain("Share");
+    const share = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Share Alpha as HTML");
+    expect(share?.textContent).toBe("Share");
+    expect(share?.className).toContain("btn btn-ghost");
     expect(host.textContent).toContain("fiber");
   });
 
@@ -116,6 +119,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={noop}
+            onShare={noop}
             onTag={noop}
           />
         </MemoryRouter>,
@@ -156,6 +160,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={noop}
+            onShare={noop}
           />
         </MemoryRouter>,
       );
@@ -198,6 +203,7 @@ describe("cable map cards", () => {
             onMove={noop}
             onDuplicate={noop}
             onDelete={noop}
+            onShare={noop}
             onTag={noop}
           />
         </MemoryRouter>,
@@ -207,5 +213,46 @@ describe("cable map cards", () => {
     expect(host.textContent).not.toContain("Workspace root");
     expect(host.querySelector(".search-snippet")?.textContent).toContain("Tag");
     expect(host.querySelector(".search-snippet")?.textContent).toContain("fiber");
+    const share = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Share Alpha as HTML");
+    expect(share?.textContent).toBe("Share");
+  });
+
+  it("puts Share on a list row and calls it with the map path", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const onShare = vi.fn();
+    const noop = () => undefined;
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableMapCards
+            maps={maps.slice(0, 1)}
+            view="list"
+            favorited={() => false}
+            dragPath={null}
+            onDragStart={noop}
+            onDragEnd={noop}
+            onDragOver={noop}
+            onDrop={noop}
+            onFavorite={noop}
+            onPresent={noop}
+            onRename={noop}
+            onMove={noop}
+            onDuplicate={noop}
+            onDelete={noop}
+            onShare={onShare}
+            onTag={noop}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelector(".list-view")).toBeTruthy();
+    const share = host.querySelector<HTMLButtonElement>("[aria-label='Share Zebra as HTML']");
+    expect(share?.textContent).toBe("Share");
+    await act(async () => {
+      share?.click();
+    });
+    expect(onShare).toHaveBeenCalledWith("Sites/Zebra.cablemap.json");
   });
 });
