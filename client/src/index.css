@@ -7467,6 +7467,22 @@ body[data-presenting="true"] .support-link {
 .bookmark-dialog .sidebar-block-body {
   max-height: none;
   overflow: visible;
+  padding-left: 0;
+}
+
+.bookmark-dialog .sidebar-block-body:has(> .dialog-empty-state) > .bookmark-drop-zone {
+  outline: none;
+  background: transparent;
+}
+
+.bookmark-dialog .sidebar-block-body:has(> .dialog-empty-state) .bookmark-end {
+  height: 0;
+}
+
+.bookmark-name-error {
+  margin: 0.15rem 0 0;
+  color: var(--danger);
+  font-size: 0.78rem;
 }
 
 .modal.bookmarks-dialog .modal-actions {

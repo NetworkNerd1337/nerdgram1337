@@ -60,7 +60,53 @@ export function bookmarkFolderChoices(
     }
   };
   walk(null, 0, "");
-  return result;
+  const counts = new Map<string, number>();
+  for (const choice of result) {
+    const key = choice.label.toLocaleLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return result.map((choice) => {
+    const key = choice.label.toLocaleLowerCase();
+    if ((counts.get(key) ?? 0) < 2) return choice;
+    const next = (seen.get(key) ?? 0) + 1;
+    seen.set(key, next);
+    return next === 1 ? choice : { ...choice, label: `${choice.label} (${next})` };
+  });
+}
+
+function folderNameKey(name: string): string {
+  return name.trim().toLocaleLowerCase();
+}
+
+/** True when a sibling, other than `exceptId`, already uses this name. Matching ignores case and surrounding spaces. */
+export function bookmarkFolderNameTaken(
+  state: BookmarkState,
+  name: string,
+  parentId: string | null,
+  exceptId?: string,
+): boolean {
+  const key = folderNameKey(name);
+  if (!key) return false;
+  return state.folders.some(
+    (folder) =>
+      folder.id !== exceptId && folderParentId(folder) === parentId && folderNameKey(folder.name) === key,
+  );
+}
+
+/** A message when this name cannot be saved. Null when it can. An empty name is refused without comparing siblings. */
+export function bookmarkFolderNameIssue(
+  state: BookmarkState,
+  name: string,
+  parentId: string | null,
+  exceptId?: string,
+): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return "Enter a folder name.";
+  if (bookmarkFolderNameTaken(state, trimmed, parentId, exceptId)) {
+    return `A folder named ${trimmed} is already here.`;
+  }
+  return null;
 }
 
 export function folderParentAllowed(folders: readonly BookmarkFolder[], id: string, parentId: string | null): boolean {
@@ -87,13 +133,16 @@ export function createBookmarkFolder(
 ): BookmarkState {
   const trimmed = name.trim();
   if (!trimmed || state.folders.some((folder) => folder.id === id)) return state;
+  if (bookmarkFolderNameTaken(state, trimmed, parentId)) return state;
   if (parentId && !state.folders.some((folder) => folder.id === parentId)) return state;
   return { ...state, folders: [...state.folders, { id, name: trimmed, parentId }] };
 }
 
 export function renameBookmarkFolder(state: BookmarkState, id: string, name: string): BookmarkState {
   const trimmed = name.trim();
-  if (!trimmed) return state;
+  const current = state.folders.find((folder) => folder.id === id);
+  if (!trimmed || !current) return state;
+  if (bookmarkFolderNameTaken(state, trimmed, folderParentId(current), id)) return state;
   return {
     ...state,
     folders: state.folders.map((folder) => (folder.id === id ? { ...folder, name: trimmed } : folder)),

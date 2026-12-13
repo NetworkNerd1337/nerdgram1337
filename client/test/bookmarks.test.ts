@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   bookmarkDropIndex,
   bookmarkFolderChoices,
+  bookmarkFolderNameIssue,
   createBookmarkFolder,
   deleteBookmarkFolder,
   moveBookmark,
   moveBookmarkFolder,
   normalizeBookmarks,
+  renameBookmarkFolder,
   placeBookmark,
   removeBookmark,
   reorderBookmark,
@@ -83,6 +85,31 @@ describe("bookmark folders", () => {
       "sites",
     ]);
     expect(moved.folders.find((folder) => folder.id === "lab")?.parentId).toBe("sites");
+  });
+
+  it("refuses a sibling name that matches after trimming and case folding, and still loads saved duplicates", () => {
+    expect(createBookmarkFolder(start, " sites ", "again")).toBe(start);
+    expect(createBookmarkFolder(start, "  ", "blank")).toBe(start);
+    expect(bookmarkFolderNameIssue(start, " sites ", null)).toBe("A folder named sites is already here.");
+    const withLab = createBookmarkFolder(start, "Lab", "lab");
+    expect(renameBookmarkFolder(withLab, "lab", " sites ")).toBe(withLab);
+    const nestedLab = createBookmarkFolder(start, "Lab", "lab", "sites");
+    expect(nestedLab.folders.map((folder) => folder.name)).toEqual(["Sites", "Lab"]);
+    expect(bookmarkFolderNameIssue(nestedLab, " North ", null)).toBeNull();
+    const legacy = normalizeBookmarks({
+      folders: [
+        { id: "a", name: "Sites", parentId: null },
+        { id: "b", name: "sites", parentId: null },
+        { id: "c", name: "North", parentId: "b" },
+      ],
+      items: [],
+    });
+    expect(legacy.folders.map((folder) => folder.name)).toEqual(["Sites", "sites", "North"]);
+    expect(bookmarkFolderChoices(legacy.folders).map((choice) => choice.label)).toEqual([
+      "Sites",
+      "sites (2)",
+      "sites / North",
+    ]);
   });
 
   it("labels nested folders with a path and hides a folder's descendants from its move list", () => {

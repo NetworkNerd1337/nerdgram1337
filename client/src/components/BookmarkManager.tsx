@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { folderDropBand, useBookmarkFolderDrag } from "../lib/bookmarkDrag";
 import {
   bookmarkFolderChoices,
+  bookmarkFolderNameIssue,
   createBookmarkFolder,
   deleteBookmarkFolder,
   folderParentId,
@@ -47,6 +48,12 @@ export function BookmarkManager() {
   const folderDrag = useBookmarkFolderDrag(draft, (next) => void commit(next));
 
   const addFolder = (parentId: string | null, name: string) => {
+    const issue = bookmarkFolderNameIssue(draft, name, parentId);
+    if (issue) {
+      setNotice(null);
+      setError(issue);
+      return;
+    }
     const next = createBookmarkFolder(draft, name, newFolderId(), parentId);
     if (next === draft) return;
     if (parentId) {
@@ -111,6 +118,10 @@ export function BookmarkManager() {
         onFolderDraft={setFolderDraft}
         onAddFolder={addFolder}
         onCommit={(next) => void commit(next)}
+        onReject={(message) => {
+          setNotice(null);
+          setError(message);
+        }}
       />
       {folderDraft && folderDraft.parentId == null ? (
         <FolderNameForm
@@ -148,6 +159,7 @@ function FolderLevel({
   onFolderDraft,
   onAddFolder,
   onCommit,
+  onReject,
 }: {
   draft: BookmarkState;
   parentId: string | null;
@@ -155,6 +167,7 @@ function FolderLevel({
   collapsed: Set<string>;
   folderDrag: FolderDrag;
   onToggle: (id: string) => void;
+  onReject: (message: string) => void;
   folderDraft: { parentId: string | null; name: string } | null;
   onFolderDraft: (draft: { parentId: string | null; name: string } | null) => void;
   onAddFolder: (parentId: string | null, name: string) => void;
@@ -177,6 +190,7 @@ function FolderLevel({
           onFolderDraft={onFolderDraft}
           onAddFolder={onAddFolder}
           onCommit={onCommit}
+          onReject={onReject}
         />
       ))}
     </ul>
@@ -194,6 +208,7 @@ function FolderBlock({
   onFolderDraft,
   onAddFolder,
   onCommit,
+  onReject,
 }: {
   folder: BookmarkFolder;
   draft: BookmarkState;
@@ -205,6 +220,7 @@ function FolderBlock({
   onFolderDraft: (draft: { parentId: string | null; name: string } | null) => void;
   onAddFolder: (parentId: string | null, name: string) => void;
   onCommit: (next: BookmarkState) => void;
+  onReject: (message: string) => void;
 }) {
   const open = !collapsed.has(folder.id);
   const items = draft.items.filter((item) => item.folderId === folder.id);
@@ -253,6 +269,12 @@ function FolderBlock({
           onBlur={(event) => {
             const next = event.target.value.trim();
             if (!next || next === folder.name) return;
+            const issue = bookmarkFolderNameIssue(draft, next, folderParentId(folder), folder.id);
+            if (issue) {
+              event.target.value = folder.name;
+              onReject(issue);
+              return;
+            }
             onCommit(renameBookmarkFolder(draft, folder.id, next));
           }}
         />
@@ -306,6 +328,7 @@ function FolderBlock({
             onFolderDraft={onFolderDraft}
             onAddFolder={onAddFolder}
             onCommit={onCommit}
+            onReject={onReject}
           />
         </>
       ) : null}
