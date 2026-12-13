@@ -213,7 +213,7 @@ export function publicRevision(revision: RevisionMeta): PublicRevision {
   };
 }
 
-/** Configured named-baseline cap. Invalid values keep the default of 20. */
+/** Configured named-baseline cap. Invalid values keep the default of 100. */
 export function baselineCap(): number {
   const raw = process.env.NERDGRAM_BASELINE_CAP;
   if (raw == null || raw.trim() === "") return BASELINE_CAP;

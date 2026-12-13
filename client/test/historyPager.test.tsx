@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,7 +89,10 @@ describe("history dialog pages", () => {
   }
 
   function button(label: string) {
-    return [...(container?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label);
+    return [...(container?.querySelectorAll("button") ?? [])].find((item) => {
+      const word = item.querySelector(".history-nav-word");
+      return word ? word.textContent === label : item.textContent === label;
+    });
   }
 
   it("shows five revisions, moves between pages, and keeps the dialog open", async () => {
@@ -135,6 +140,83 @@ describe("history dialog pages", () => {
     expect(container?.querySelectorAll(".history-item")).toHaveLength(12);
     expect(button("Next")).toBeUndefined();
     expect(container?.textContent).toMatch(/Showing 1.12 of 12/);
+  });
+
+  it("scrolls the revision list to the top when the page or the page size changes", async () => {
+    await renderDialog();
+    const list = container?.querySelector(".history-list");
+    if (!(list instanceof HTMLUListElement)) throw new Error("list missing");
+    expect(list.className).not.toContain("is-scrollable");
+    list.scrollTop = 80;
+    await act(async () => {
+      button("Next")?.click();
+    });
+    expect(list.scrollTop).toBe(0);
+    expect(container?.querySelector(".history-preview")).toBeNull();
+    list.scrollTop = 40;
+    const select = container?.querySelector("select[aria-label='Revisions per page']") as HTMLSelectElement;
+    await act(async () => {
+      select.value = "10";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(list.scrollTop).toBe(0);
+    expect(list.className).toContain("is-scrollable");
+    expect(container?.querySelectorAll(".history-item")).toHaveLength(10);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("moves focus into the dialog, keeps Tab inside it, and restores the opener", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "History";
+    document.body.appendChild(opener);
+    opener.focus();
+    await renderDialog();
+    const dialog = container?.querySelector("[role='dialog']");
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toContain("Save baseline");
+    const items = [...(dialog?.querySelectorAll<HTMLElement>("button, select, input, textarea") ?? [])].filter(
+      (item) => !item.hasAttribute("disabled"),
+    );
+    const first = items[0];
+    const last = items[items.length - 1];
+    last?.focus();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(first);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true, shiftKey: true }));
+    });
+    expect(document.activeElement).toBe(last);
+
+    await act(async () => {
+      button("Next")?.click();
+    });
+    await act(async () => {
+      button("Next")?.click();
+    });
+    expect(button("Next")?.hasAttribute("disabled")).toBe(true);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous page");
+    expect(container?.textContent).toMatch(/Showing 11.12 of 12/);
+
+    await act(async () => {
+      root?.unmount();
+    });
+    root = null;
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("uses a one-row pager on a narrow window and keeps the wide labels", () => {
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const narrow = css.slice(css.indexOf("@media (max-width: 480px) {\n  .history-pager"));
+    const rule = narrow.slice(0, narrow.indexOf(".history-list {"));
+    expect(rule).toMatch(/flex-wrap:\s*nowrap/);
+    expect(rule).toMatch(/\.history-nav-word\s*\{[^}]*display:\s*none/);
+    expect(rule).toMatch(/\.history-nav-icon\s*\{[^}]*display:\s*inline/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    const wide = css.slice(css.indexOf(".history-page-status-short"), css.indexOf(".history-pager label"));
+    expect(wide).toMatch(/display:\s*none/);
   });
 
   it("pages a cable map history dialog the same way", async () => {

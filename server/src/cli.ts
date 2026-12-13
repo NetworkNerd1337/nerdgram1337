@@ -7,6 +7,7 @@ import type { RenderFormat } from "./renderDiagram.js";
 import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordDataIssue } from "./dataHealth.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
+import { REVISION_RETENTION } from "./storage.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
 
 /**
@@ -226,7 +227,7 @@ current. --format md prints a Markdown summary, json prints the diff, and
 svg writes the read-only visual diff. svg needs -o file.svg. The diagram
 file is not modified.
 baseline saves the current diagram as a named baseline. --id names an
-existing revision instead. Names are kept when the 20-revision limit drops
+existing revision instead. Names are kept when the ${REVISION_RETENTION}-revision limit drops
 older saves.
 template save <diagram> copies that diagram into <data>/.templates as a
 User created template. It does not change the diagram. --name sets the

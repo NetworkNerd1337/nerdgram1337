@@ -68,8 +68,10 @@ export function EditorMoreMenu({ items }: { items: readonly EditorMoreItem[] }) 
                 className={`editor-more-item${item.pressed ? " is-active" : ""}`}
                 aria-pressed={item.pressed || undefined}
                 disabled={item.disabled}
-                onClick={() => {
+                onClick={(event) => {
                   setOpen(false);
+                  const menuButton = event.currentTarget.closest(".editor-more")?.querySelector("button");
+                  if (menuButton instanceof HTMLElement) menuButton.focus();
                   item.onSelect?.();
                 }}
               >
