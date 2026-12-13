@@ -875,10 +875,60 @@ a.docs-link .docs-link-icon {
   margin-bottom: 0.75rem;
 }
 
+.toast-stack {
+  position: fixed;
+  z-index: 8;
+  right: 1.5rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(22rem, calc(100vw - var(--sidebar-width, 280px) - 4rem));
+  pointer-events: none;
+}
+
+.toast-stack.is-raised {
+  bottom: 5.75rem;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.toast p {
+  flex: 1 1 8rem;
+  margin: 0;
+  color: var(--ink);
+}
+
+.main.has-toasts {
+  padding-bottom: 6.5rem;
+}
+
+.main.has-selection.has-toasts {
+  padding-bottom: 11rem;
+}
+
 @media (max-width: 960px) {
   .selection-bar {
     left: 0.75rem;
     right: 0.75rem;
+  }
+
+  .toast-stack {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
   }
 }
 
@@ -3203,6 +3253,17 @@ body.is-col-resizing * {
 
   .selection-actions .btn {
     flex: 1 1 auto;
+  }
+
+  .toast-stack,
+  .toast-stack.is-raised {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
+
+  .toast-stack.is-raised {
+    bottom: 8.5rem;
   }
 }
 

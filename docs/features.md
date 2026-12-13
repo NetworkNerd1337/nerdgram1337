@@ -462,6 +462,8 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 
 While items are selected, a bar stays at the bottom of the page. It says how many are selected and the breakdown, such as 3 folders, 12 diagrams, 2 cable maps. **Move…** opens the folder picker once and moves every selected item. A folder cannot move into itself or a subfolder. A name that is already in the destination is kept as **Name (copy)**, the same as a single move. **Tag…** adds or removes a tag on the selected diagrams and cable maps. Folders are skipped, and the dialog says so. **Move to trash** asks once, with the counts, then trashes every selected item. You can restore them from Trash. If one item is locked or fails, the rest still run, and a message lists what finished and what failed. Dragging one selected item drags the whole selection. The same edge scroll applies.
 
+A toast appears at the bottom of the window after a trash, a move (including a drag onto a folder), or a rename, and after a bulk move, tag, or trash. It offers **Undo** for about 8 seconds, pauses while the pointer is over it or while it has focus, and stacks up to 3, newest on top. × closes it. **Undo** puts the item back. A bulk toast undoes the whole action. If the name is taken, the item is open in an editor, the file was edited, or the trash was emptied, Undo leaves that item as it is and says what could not be undone. Ctrl+Z (Cmd+Z on a Mac) undoes the newest toast when focus is not in a text field. The command palette lists **Undo** while a toast is showing. The toast is kept in this tab only. Nothing is saved for the next visit. It uses the same colors in light and dark, and it sits above the selection bar.
+
 ### Move to
 
 **Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
@@ -1147,6 +1149,7 @@ A diagram of about 200 nodes or more shows **Rendering 1,001 nodes…** with **C
 | Action | Keys |
 | --- | --- |
 | Command palette | Ctrl+K. The **Commands** button does the same thing when the browser takes the shortcut. |
+| Undo | Ctrl+Z on the dashboard, while an Undo toast is showing and focus is not in a text field. |
 | Find | Ctrl+F |
 | Find next | Ctrl+G or F3 |
 | Find previous | Ctrl+Shift+G or Shift+F3 |
@@ -1165,7 +1168,7 @@ On Windows, AltGr is reported as Ctrl+Alt. On a layout where AltGr+G types a cha
 
 ### Palette actions
 
-The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
+The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, undo, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. **Undo** is listed on the dashboard while an Undo toast is showing. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
 
 ## Search
 

@@ -23,6 +23,8 @@ export type BulkItemOutcome = {
   to?: string;
   previousTags?: string[];
   nextTags?: string[];
+  /** Hash after a tag write, so Undo can tell the file was edited later. */
+  hash?: string;
 };
 
 export function toggleItem(selected: readonly SelectableItem[], item: SelectableItem): SelectableItem[] {

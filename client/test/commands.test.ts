@@ -69,6 +69,13 @@ describe("command palette registry", () => {
     expect(titles).not.toContain("Search diagrams");
     expect(titles).toContain("Replace across diagrams…");
     expect(titles).toContain("Open trash");
+    expect(titles).not.toContain("Undo");
+    const undoHost = context();
+    const undoTitles = collectCommands(
+      context({ actions: { ...undoHost.actions, undo: () => undefined } }),
+    );
+    const undo = undoTitles.find((command) => command.title === "Undo");
+    expect(undo?.shortcut).toBe("Mod-z");
     const presenting = collectCommands(context({ route: "other", readOnly: true })).map((command) => command.title);
     expect(presenting).not.toContain("Replace across diagrams…");
     expect(titles).not.toContain("Find");
