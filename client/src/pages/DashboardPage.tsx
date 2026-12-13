@@ -2540,7 +2540,6 @@ export function ListRow({
   onDuplicate,
   onDelete,
   onShare,
-  previewSvg,
   folderLabel,
   selected = false,
   showSelect = false,
@@ -2568,7 +2567,6 @@ export function ListRow({
   onDuplicate: () => void;
   onDelete: () => void;
   onShare?: () => void;
-  previewSvg?: string;
   folderLabel?: string;
   selected?: boolean;
   showSelect?: boolean;
@@ -2606,11 +2604,7 @@ export function ListRow({
         <ItemCheckbox label={selectLabel || `Select ${label.name}`} checked={selected} onChange={() => onToggleSelect?.()} />
       ) : null}
       <div className="list-row-main">
-        {previewSvg ? (
-          <div className="card-thumb cable-card-preview cable-list-preview" dangerouslySetInnerHTML={{ __html: sanitizeSvg(previewSvg) }} />
-        ) : (
-          <DiagramHealthBadge health={health} />
-        )}
+        <DiagramHealthBadge health={health} />
         <div className="list-name-line">
           <Link to={href} draggable={false}>
             <strong>{label.name}</strong>
@@ -2860,7 +2854,6 @@ export function CableMapCards({
       onDelete: () => onDelete(map.path),
       onShare: () => onShare(map.path),
       ...(selectFor ? selectFor(map.path, map.name) : {}),
-      previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
       match: query.trim()
         ? (() => {
             const reason = cableMatchReason(map, query, namesOnly);
@@ -2881,7 +2874,14 @@ export function CableMapCards({
           })()
         : undefined,
     };
-    return view === "list" ? <ListRow key={map.path} {...shared} /> : <DiagramCard key={map.path} {...shared} />;
+    const previewSvg =
+      map.preview ||
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`;
+    return view === "list" ? (
+      <ListRow key={map.path} {...shared} />
+    ) : (
+      <DiagramCard key={map.path} {...shared} previewSvg={previewSvg} />
+    );
   });
   return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
 }
