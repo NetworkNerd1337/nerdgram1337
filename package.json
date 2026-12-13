@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337",
-  "version": "2.7.19",
+  "version": "3.0.0",
   "codenames": {
     "1.0": "Atlas",
     "1.5": "Compass",
@@ -34,7 +34,8 @@
     "2.7.16": "Chronometer",
     "2.7.17": "Chronometer",
     "2.7.18": "Chronometer",
-    "2.7.19": "Chronometer"
+    "2.7.19": "Chronometer",
+    "3.0": "Horizon"
   },
   "private": true,
   "description": "Local-first Mermaid diagramming app by NetworkNerd1337",
