@@ -129,6 +129,15 @@ describe("semver", () => {
     const beta = parseSemver("1.0.0-beta.2");
     const beta1 = parseSemver("1.0.0-beta.10");
     expect(beta && beta1 && compareSemver(beta, beta1)).toBe(-1);
+    const installed = parseSemver("2.7.19");
+    const horizon = parseSemver("3.0.0");
+    const next = parseSemver("3.0.1");
+    expect(installed && horizon && compareSemver(installed, horizon)).toBe(-1);
+    expect(horizon && next && compareSemver(horizon, next)).toBe(-1);
+    expect(relationToRelease("2.7.19", "v3.0.0", false)).toBe("newer");
+    expect(relationToRelease("3.0.0", "v3.0.1", false)).toBe("newer");
+    expect(relationToRelease("3.0.0", "v3.0.0", false)).toBe("same");
+    expect(relationToRelease("3.0.0", "v2.7.19", false)).toBe("ahead");
   });
 });
 
@@ -143,6 +152,9 @@ describe("side pane release notice", () => {
     expect(showReleaseNotice("2.1.25", "v2.1.27-beta.1", true)).toBe(true);
     expect(showReleaseNotice("2.1.25", null)).toBe(false);
     expect(showReleaseNotice("not-a-version", "v2.1.26")).toBe(false);
+    expect(showReleaseNotice("2.7.19", "v3.0.0")).toBe(true);
+    expect(showReleaseNotice("3.0.0", "v3.0.0")).toBe(false);
+    expect(showReleaseNotice("3.0.0", "v2.7.19")).toBe(false);
   });
 });
 
@@ -252,13 +264,13 @@ describe("update check API", () => {
     useEnv("NERDGRAM_COMMIT", "abc1234");
     const res = await request(app()).get("/api/version").set("Host", HOST);
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe("2.7.19");
-    expect(res.body.codename).toBe("Chronometer");
+    expect(res.body.version).toBe("3.0.0");
+    expect(res.body.codename).toBe("Horizon");
     expect(res.body.commit).toBe("abc1234");
     expect(res.body.installKind).toBe("zip");
     const health = await request(app()).get("/api/health").set("Host", HOST);
-    expect(health.body.version).toBe("2.7.19");
-    expect(health.body.codename).toBe("Chronometer");
+    expect(health.body.version).toBe("3.0.0");
+    expect(health.body.codename).toBe("Horizon");
     expect(health.body.installKind).toBe("zip");
   });
 
@@ -282,8 +294,8 @@ describe("update check API", () => {
       try {
         const res = await request(app()).get("/api/updates").set("Host", HOST);
         expect(res.status).toBe(200);
-        expect(res.body.currentVersion).toBe("2.7.19");
-        expect(res.body.codename).toBe("Chronometer");
+        expect(res.body.currentVersion).toBe("3.0.0");
+        expect(res.body.codename).toBe("Horizon");
       } finally {
         console.warn = warn;
         await fs.chmod(path.dirname(file), 0o755).catch(() => undefined);
@@ -313,13 +325,13 @@ describe("update check API", () => {
   it("caches GitHub, honors ETag 304, and stays quiet when offline", async () => {
     useEnv("NERDGRAM_GITHUB_TOKEN", "ghp_should_not_be_sent");
     let status = 200;
-    const calls = mockFetch(() => jsonResponse(status, releaseBody("v2.7.19", NOTES)));
+    const calls = mockFetch(() => jsonResponse(status, releaseBody("v3.0.0", NOTES)));
     let clock = Date.parse("2026-11-13T00:00:00Z");
     setUpdateClock(() => clock);
 
     const first = await manualCheck();
     expect(first.updateAvailable).toBe(false);
-    expect(first.latest?.version).toBe("2.7.19");
+    expect(first.latest?.version).toBe("3.0.0");
     expect(first.latest?.body).toContain("NOTES_PWN_");
     expect(first.latest?.htmlUrl.startsWith("https://github.com/NetworkNerd1337/NerdGram1337/releases/")).toBe(true);
     expect(calls).toHaveLength(1);
@@ -333,7 +345,7 @@ describe("update check API", () => {
     status = 304;
     clock += 25 * 60 * 60 * 1000;
     const again = await manualCheck();
-    expect(again.latest?.version).toBe("2.7.19");
+    expect(again.latest?.version).toBe("3.0.0");
     expect(again.error).toBeNull();
     expect(calls).toHaveLength(2);
     expect(calls.at(-1)?.etag).toBe('"rel"');
@@ -344,7 +356,7 @@ describe("update check API", () => {
     clock += 25 * 60 * 60 * 1000;
     const quiet = await runAutomaticCheck();
     expect(quiet.error).toBeNull();
-    expect(quiet.latest?.version).toBe("2.7.19");
+    expect(quiet.latest?.version).toBe("3.0.0");
     const manual = await manualCheck();
     expect(manual.error?.code).toBe("offline");
     expect(manual.error?.message).toMatch(/GitHub/);
@@ -395,10 +407,10 @@ describe("update check API", () => {
     const skipped = await skipCurrentRelease();
     expect(skipped.skipped).toBe(true);
     expect(skipped.updateAvailable).toBe(false);
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     const next = await manualCheck();
     expect(next.updateAvailable).toBe(false);
-    expect(next.latest?.version).toBe("2.7.19");
+    expect(next.latest?.version).toBe("3.0.0");
   });
 
   it("rate limits are silent on the automatic check", async () => {
@@ -535,7 +547,7 @@ describe("update check API", () => {
 
   it("refuses a dirty tree, the wrong remote, and a non-fast-forward, and fast-forwards when clean", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.20", NOTES)));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.1", NOTES)));
     await manualCheck();
 
     const dirty = scripted((call) => happy(call, { status: " M README.md" }));
@@ -568,8 +580,8 @@ describe("update check API", () => {
     expect(job.result?.previousCommit).toBe("a".repeat(40));
     const rendered = calls.map((call) => `${call.command} ${call.args.join(" ")}`);
     expect(rendered[0]).toBe("git remote get-url origin");
-    expect(rendered).toContain("git fetch origin refs/tags/v2.7.20:refs/tags/v2.7.20");
-    expect(rendered).toContain("git merge --ff-only v2.7.20");
+    expect(rendered).toContain("git fetch origin refs/tags/v3.0.1:refs/tags/v3.0.1");
+    expect(rendered).toContain("git merge --ff-only v3.0.1");
     expect(rendered).toContain("npm ci");
     expect(rendered).toContain("npm ci --prefix client");
     expect(rendered).toContain("npm ci --prefix server");
@@ -580,7 +592,7 @@ describe("update check API", () => {
 
   it("rolls back with reset --keep when the build fails", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.20")));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.1")));
     await manualCheck();
     const calls = scripted((call) => happy(call, { failNpm: "run build" }));
     await request(app()).post("/api/updates/apply").set("Host", HOST).set("Content-Type", "application/json").send({});
@@ -591,13 +603,13 @@ describe("update check API", () => {
   });
 
   it("never runs git for a docker or zip install", async () => {
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.20", NOTES)));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.1", NOTES)));
     useEnv("NERDGRAM_INSTALL", "docker");
     const dockerCalls = scripted((call) => happy(call));
     const status = await manualCheck();
     expect(status.installKind).toBe("docker");
     expect(status.canApply).toBe(false);
-    expect(status.docker?.steps[0]?.command).toContain("ghcr.io/networknerd1337/nerdgram1337:v2.7.20");
+    expect(status.docker?.steps[0]?.command).toContain("ghcr.io/networknerd1337/nerdgram1337:v3.0.1");
     expect(JSON.stringify(status.docker)).not.toContain("NOTES_PWN_");
     expect(status.matchesLatest).toBe(false);
     await request(app()).post("/api/updates/apply").set("Host", HOST).set("Content-Type", "application/json").send({});
@@ -615,30 +627,47 @@ describe("update check API", () => {
 
   it("confirms a matching version and reports one that still lags", async () => {
     useEnv("NERDGRAM_INSTALL", "docker");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     const same = await manualCheck();
     expect(same.matchesLatest).toBe(true);
     expect(same.updateAvailable).toBe(false);
     expect(same.canApply).toBe(false);
-    expect(same.codename).toBe("Chronometer");
-    expect(same.docker?.tag).toBe("v2.7.19");
+    expect(same.codename).toBe("Horizon");
+    expect(same.docker?.tag).toBe("v3.0.0");
     expect(same.docker?.steps.map((step) => step.command).join("\n")).toContain("127.0.0.1:8787:8787");
     expect(same.docker?.persistNote).toContain(".nerdgram-git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.20", "Meridian notes", { name: 'v2.7.20 "Chronometer"' })));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.1", "Meridian notes", { name: 'v3.0.1 "Horizon"' })));
     const behind = await manualCheck();
     expect(behind.matchesLatest).toBe(false);
     expect(behind.updateAvailable).toBe(true);
-    expect(behind.currentVersion).toBe("2.7.19");
-    expect(behind.codename).toBe("Chronometer");
-    expect(behind.latest?.version).toBe("2.7.20");
-    expect(behind.latest?.tag).toBe("v2.7.20");
-    expect(behind.latest?.codename).toBe("Chronometer");
+    expect(behind.currentVersion).toBe("3.0.0");
+    expect(behind.codename).toBe("Horizon");
+    expect(behind.latest?.version).toBe("3.0.1");
+    expect(behind.latest?.tag).toBe("v3.0.1");
+    expect(behind.latest?.codename).toBe("Horizon");
+  });
+
+  it("offers 3.0.0 Horizon to a 2.7.19 install", async () => {
+    setUpdateVersion("2.7.19");
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.0", "Horizon notes", { name: 'v3.0.0 "Horizon"' })));
+    const status = await manualCheck();
+    expect(status.currentVersion).toBe("2.7.19");
+    expect(status.codename).toBe("Chronometer");
+    expect(status.matchesLatest).toBe(false);
+    expect(status.updateAvailable).toBe(true);
+    expect(status.latest?.version).toBe("3.0.0");
+    expect(status.latest?.tag).toBe("v3.0.0");
+    expect(status.latest?.codename).toBe("Horizon");
   });
 
   it("derives an unmapped code name only from a safe release title", async () => {
     mockFetch(() => jsonResponse(200, releaseBody("v3.0.0", "notes", { name: 'v3.0.0 "<script>alert(1)</script>"' })));
+    const mapped = await manualCheck();
+    expect(mapped.latest?.version).toBe("3.0.0");
+    expect(mapped.latest?.codename).toBe("Horizon");
+    mockFetch(() => jsonResponse(200, releaseBody("v4.0.0", "notes", { name: 'v4.0.0 "<script>alert(1)</script>"' })));
     const hostile = await manualCheck();
-    expect(hostile.latest?.version).toBe("3.0.0");
+    expect(hostile.latest?.version).toBe("4.0.0");
     expect(hostile.latest?.codename).toBeNull();
     mockFetch(() => jsonResponse(200, releaseBody("v3.1.0", "notes", { name: 'v3.1.0 "Harbor"' })));
     const named = await manualCheck();
@@ -661,7 +690,7 @@ describe("update check API", () => {
 
   it("serializes apply", async () => {
     useEnv("NERDGRAM_INSTALL", "git");
-    mockFetch(() => jsonResponse(200, releaseBody("v2.7.20")));
+    mockFetch(() => jsonResponse(200, releaseBody("v3.0.1")));
     await manualCheck();
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -747,46 +776,46 @@ describe("update check API", () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
     await writeCache("v2.1.28", { clock, ageMs: 2 * 60 * 60 * 1000, checkedByVersion: null });
-    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     const status = await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     expect(status.phase).not.toBe("ahead");
     expect(status.phase === "current" || status.phase === "available").toBe(true);
-    expect(status.latest?.version).toBe("2.7.19");
+    expect(status.latest?.version).toBe("3.0.0");
   });
 
   it("refetches when the cache was written by another version", async () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
     await writeCache("v2.5.6", { clock, ageMs: 60 * 1000, checkedByVersion: "2.5.5" });
-    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     const status = await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     expect(status.phase).toBe("current");
-    expect(status.latest?.tag).toBe("v2.7.19");
+    expect(status.latest?.tag).toBe("v3.0.0");
   });
 
   it("keeps a fresh cache that this version already checked", async () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
-    await writeCache("v2.7.19", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.7.19" });
+    await writeCache("v3.0.0", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "3.0.0" });
     const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.7.13")));
     const status = await runAutomaticCheck();
     expect(calls).toHaveLength(0);
     expect(status.phase).toBe("current");
-    expect(status.latest?.version).toBe("2.7.19");
+    expect(status.latest?.version).toBe("3.0.0");
   });
 
   it("serves a newer cached release without asking again", async () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
-    await writeCache("v2.7.19", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "2.7.19" });
+    await writeCache("v3.0.0", { clock, ageMs: 60 * 60 * 1000, checkedByVersion: "3.0.0" });
     const calls = mockFetch(() => jsonResponse(200, releaseBody("v9.9.9")));
     const status = await runAutomaticCheck();
     expect(calls).toHaveLength(0);
     expect(status.phase).toBe("current");
     expect(status.updateAvailable).toBe(false);
-    expect(status.latest?.tag).toBe("v2.7.19");
+    expect(status.latest?.tag).toBe("v3.0.0");
   });
 
   it("does not reuse a stale release when GitHub answers 304", async () => {
@@ -797,26 +826,26 @@ describe("update check API", () => {
     const calls = mockFetch((_url, _init, headers) => {
       attempts += 1;
       if (headers.get("if-none-match") || attempts === 1) return jsonResponse(304, null);
-      return jsonResponse(200, releaseBody("v2.7.19"));
+      return jsonResponse(200, releaseBody("v3.0.0"));
     });
     const status = await runAutomaticCheck();
     expect(calls.length).toBeGreaterThan(1);
     expect(calls.at(-1)?.etag).toBeNull();
     expect(status.phase).not.toBe("ahead");
-    expect(status.latest?.version).toBe("2.7.19");
+    expect(status.latest?.version).toBe("3.0.0");
     expect(status.latest?.tag).not.toBe("v2.1.28");
   });
 
   it("sends the saved ETag when a same-version cache is older than 12 hours", async () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
-    await writeCache("v2.7.19", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "2.7.19", etag: '"rel"' });
+    await writeCache("v3.0.0", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "3.0.0", etag: '"rel"' });
     const calls = mockFetch(() => jsonResponse(304, null));
     const status = await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     expect(calls[0]?.etag).toBe('"rel"');
     expect(status.phase).toBe("current");
-    expect(status.latest?.version).toBe("2.7.19");
+    expect(status.latest?.version).toBe("3.0.0");
   });
 
   it("does not call a pre-upgrade cache ahead when automatic checks are off", async () => {
@@ -849,7 +878,7 @@ describe("update check API", () => {
   it("asks again within an hour after the cached answer is 12 hours old", async () => {
     let clock = Date.parse("2026-11-01T00:00:00Z");
     setUpdateClock(() => clock);
-    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     clock += 12 * 60 * 60 * 1000 - 60 * 1000;
@@ -877,7 +906,7 @@ describe("update check API", () => {
     const clock = Date.parse("2026-11-20T00:00:00Z");
     setUpdateClock(() => clock);
     await writeCache("v2.1.28", { clock, ageMs: 13 * 60 * 60 * 1000, checkedByVersion: "2.1.28" });
-    const calls = mockFetch(() => jsonResponse(200, releaseBody("v2.7.19")));
+    const calls = mockFetch(() => jsonResponse(200, releaseBody("v3.0.0")));
     const first = await request(app()).get("/api/updates").set("Host", HOST);
     expect(first.status).toBe(200);
     expect(first.body.phase).toBe("unknown");
@@ -886,7 +915,7 @@ describe("update check API", () => {
     const checked = await runAutomaticCheck();
     expect(calls).toHaveLength(1);
     expect(checked.phase).toBe("current");
-    expect(checked.latest?.tag).toBe("v2.7.19");
+    expect(checked.latest?.tag).toBe("v3.0.0");
   });
 });
 
