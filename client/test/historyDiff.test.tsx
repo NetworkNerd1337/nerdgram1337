@@ -137,6 +137,9 @@ describe("history diff dialog", () => {
     expect(container.querySelector(".history-pager")).toBeNull();
     expect(container.querySelector(".modal-footer")).toBeNull();
     expect(container.querySelector(".diff-footer .modal-actions")?.textContent).toContain("Back to history");
+    expect(dialogClose(container)?.textContent).toBe("Close");
+    expect(container.textContent).toContain("Export SVG");
+    expect(container.textContent).toContain("Present");
     expect(container.querySelector("[aria-label='Diff legend']")).toBeTruthy();
     expect(container.querySelector(".diff-summary h4")?.textContent).toBe("Change summary");
     const writeText = vi.fn(async () => undefined);
@@ -501,14 +504,136 @@ describe("history diff dialog", () => {
     expect(container.querySelector(".cable-merged-row.is-remove")?.textContent).toContain("Gone");
     expect(container.querySelector(".cable-merged-row.is-add")?.textContent).toContain("New");
     expect(container.textContent).toContain("This comparison is read-only");
+    expect(dialogClose(container)?.textContent).toBe("Close");
+    expect(container.textContent).toContain("Export Markdown");
+    for (const label of ["Side by side", "Text", "Merged"]) {
+      const mode = [...container.querySelectorAll(".diff-views button")].find((button) => button.textContent === label);
+      await act(async () => {
+        mode?.click();
+      });
+      expect(dialogClose(container)?.textContent).toBe("Close");
+    }
     const back = [...container.querySelectorAll("button")].find((button) => button.textContent === "Back to history");
     await act(async () => {
       back?.click();
     });
     expect(container.querySelector(".cable-merged")).toBeNull();
     expect(container.textContent).toContain("Restore");
+    expect(dialogClose(container)?.textContent).toBe("Close");
+  });
+
+  it("closes Compare with Close or Escape, and Back to history returns to the list", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "History";
+    document.body.appendChild(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    history.mockResolvedValue({
+      path: "Net.mmd",
+      retention: 20,
+      baselineCap: 20,
+      baselineCount: 1,
+      revisions: [revision],
+    });
+    historyDiff.mockResolvedValue({
+      path: "Net.mmd",
+      semantic: true,
+      diagramType: "flowchart",
+      note: null,
+      from: { ref: "rev-1", id: "rev-1", name: revision.name, label: revision.name, createdAt: revision.createdAt },
+      to: { ref: "current", id: null, name: null, label: "Current", createdAt: "2026-11-21T15:00:00.000Z" },
+      text: { unified: "", rows: [] },
+      frontMatter: [],
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      clicks: { added: [], removed: [], changed: [] },
+      subgraphs: { added: [], removed: [], changed: [] },
+      summary: [],
+      counts: {
+        nodesAdded: 0,
+        nodesRemoved: 0,
+        nodesChanged: 0,
+        edgesAdded: 0,
+        edgesRemoved: 0,
+        edgesChanged: 0,
+        clicksAdded: 0,
+        clicksRemoved: 0,
+        clicksChanged: 0,
+        frontMatter: 0,
+      },
+      markdown: "# Diagram changes\n",
+      visualSource: "flowchart LR\n  A\n",
+      fromSource: "flowchart LR\n  A\n",
+      toSource: "flowchart LR\n  A\n",
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog path="Net.mmd" lockToken={null} canRestore onClose={onClose} onRestored={() => undefined} />,
+      );
+    });
+    const baseline = [...container.querySelectorAll(".history-baseline button")].find((button) => button.textContent === "Compare");
+    await act(async () => {
+      baseline?.click();
+    });
+    expect(container.querySelector(".diff-views .btn-primary")?.textContent).toBe("Merged");
+    expect(dialogClose(container)?.textContent).toBe("Close");
+    for (const label of ["Side by side", "Text"]) {
+      const mode = [...container.querySelectorAll(".diff-views button")].find((button) => button.textContent === label);
+      await act(async () => {
+        mode?.click();
+      });
+      expect(dialogClose(container)?.textContent).toBe("Close");
+      expect(container.textContent).toContain("Export SVG");
+    }
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((button) => button.textContent === "Back to history")?.click();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(container.querySelector(".revision-diff")).toBeNull();
+    expect(dialogClose(container)?.textContent).toBe("Close");
+    const row = [...container.querySelectorAll(".history-item button")].find((button) => button.textContent === "Compare");
+    await act(async () => {
+      row?.click();
+    });
+    expect(container.querySelector(".revision-diff")).toBeTruthy();
+    const close = dialogClose(container);
+    expect(close).toBeTruthy();
+    const dialog = container.querySelector("[role='dialog']");
+    const items = [...(dialog?.querySelectorAll<HTMLElement>("button, select, input, textarea") ?? [])].filter(
+      (item) => !item.hasAttribute("disabled"),
+    );
+    expect(items.at(-1)).toBe(close);
+    close?.focus();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(items[0]);
+    await act(async () => {
+      close?.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    onClose.mockClear();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      root?.unmount();
+    });
+    root = null;
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });
+
+function dialogClose(container: HTMLElement | null): HTMLButtonElement | undefined {
+  return [...(container?.querySelectorAll<HTMLButtonElement>(".modal > .modal-actions button") ?? [])].find(
+    (button) => button.textContent === "Close",
+  );
+}
 
 describe("diff node label color", () => {
   it("uses near-white text on the colored fills in the compare view and presentation", () => {
