@@ -1,0 +1,36 @@
+---
+title: Network refresh map
+config:
+  theme: forest
+nerdgram:
+  description: A planning map for a network refresh, from inventory and design through procurement, migration, testing, cutover, and documentation.
+  tags:
+    - operations
+    - planning
+    - mindmap
+    - network
+  category: Operations & Planning
+---
+flowchart TD
+    root((Network refresh))
+    root --> inv[Inventory]
+    root --> design[Design]
+    root --> buy[Procurement]
+    root --> move[Migration]
+    root --> test[Testing]
+    root --> cut[Cutover]
+    root --> docs[Documentation]
+    inv --> devices[Devices]
+    inv --> circuits[Circuits]
+    design --> topo[Topology]
+    design --> addr[Addressing]
+    buy --> hw[Hardware]
+    buy --> lic[Licenses]
+    move --> phases[Phases]
+    move --> backout[Backout]
+    test --> lab[Lab]
+    test --> pilot[Pilot]
+    cut --> window[Window]
+    cut --> rollback[Rollback]
+    docs --> diagrams[Diagrams]
+    docs --> runbooks[Runbooks]

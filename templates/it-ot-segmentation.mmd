@@ -1,0 +1,50 @@
+---
+title: IT and OT segmentation
+config:
+  theme: forest
+nerdgram:
+  description: Enterprise IT, an IT and OT DMZ, and IEC 62443 supervisory, control, and safety zones. Firewalls sit between the zones, and a data diode carries one-way history.
+  tags:
+    - security
+    - ot
+    - iec62443
+    - dmz
+  category: Security
+---
+flowchart LR
+    subgraph it [Enterprise IT]
+        users["Users 10.1.0.0/16"]
+        apps["Corporate apps"]
+        itfw["IT firewall"]
+    end
+    subgraph dmz [IT OT DMZ]
+        jump["Jump host 10.92.0.10"]
+        patch["Patch server"]
+        xfer["File transfer"]
+        mirror["Historian mirror"]
+    end
+    subgraph sup [Supervisory zone]
+        otfw["OT firewall"]
+        hmi["HMI"]
+        scada["SCADA"]
+    end
+    subgraph ctrl [Control zone]
+        plc["PLC"]
+    end
+    subgraph safety [Safety zone]
+        sis["SIS"]
+        diode["Data diode"]
+    end
+    users --> itfw
+    apps --> itfw
+    itfw -->|"TCP 443"| jump
+    itfw -->|"TCP 445"| xfer
+    jump --> patch
+    jump --> mirror
+    jump -->|"TCP 44818"| otfw
+    otfw --> hmi
+    hmi --> scada
+    scada -->|"Modbus"| plc
+    plc --> sis
+    plc -->|"one-way"| diode
+    diode --> mirror

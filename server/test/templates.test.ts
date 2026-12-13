@@ -23,13 +23,21 @@ const SHIPPED = [
   { id: "sdwan-enterprise", title: "Enterprise SD-WAN", category: "Network", diagramType: "Flowchart", theme: "default" },
   { id: "bgp-multihoming", title: "Dual-ISP BGP", category: "Network", diagramType: "Flowchart", theme: "dark" },
   { id: "oob-management", title: "Out-of-band management", category: "Network", diagramType: "Flowchart", theme: "base" },
-  { id: "cloud-azure-network", title: "Azure hub-and-spoke network", category: "Network", diagramType: "Flowchart", theme: "default" },
-  { id: "cloud-aws-network", title: "AWS transit network", category: "Network", diagramType: "Flowchart", theme: "neutral" },
-  { id: "cloud-gcp-network", title: "GCP shared VPC network", category: "Network", diagramType: "Flowchart", theme: "forest" },
+  { id: "cloud-azure-network", title: "Azure hub-and-spoke network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "default" },
+  { id: "cloud-aws-network", title: "AWS transit network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "neutral" },
+  { id: "cloud-gcp-network", title: "GCP shared VPC network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "forest" },
   { id: "firewall-policy", title: "Firewall rule policy", category: "Security", diagramType: "Flowchart", theme: "neutral" },
   { id: "rack-elevation", title: "Rack elevation", category: "Data Center", diagramType: "Block", theme: "redux" },
   { id: "flowchart-starter", title: "Flowchart starter", category: "Software", diagramType: "Flowchart", theme: "dark" },
   { id: "sequence-starter", title: "Sequence starter", category: "Software", diagramType: "Sequence", theme: "default" },
+  { id: "physical-security", title: "Physical security system", category: "Security", diagramType: "Flowchart", theme: "neutral" },
+  { id: "it-ot-segmentation", title: "IT and OT segmentation", category: "Security", diagramType: "Flowchart", theme: "forest" },
+  { id: "electric-coop-scada", title: "Electric cooperative SCADA", category: "OT & Industrial", diagramType: "Flowchart", theme: "base" },
+  { id: "water-treatment-plant", title: "Water treatment plant", category: "OT & Industrial", diagramType: "Flowchart", theme: "neo" },
+  { id: "oil-refinery-network", title: "Oil refinery network", category: "OT & Industrial", diagramType: "Flowchart", theme: "dark" },
+  { id: "mindmap-project-planning", title: "Project planning map", category: "Operations & Planning", diagramType: "Flowchart", theme: "default" },
+  { id: "mindmap-network-refresh", title: "Network refresh map", category: "Operations & Planning", diagramType: "Flowchart", theme: "forest" },
+  { id: "mindmap-incident-postmortem", title: "Incident postmortem map", category: "Operations & Planning", diagramType: "Flowchart", theme: "neutral" },
 ] as const;
 
 function app() {
@@ -91,7 +99,7 @@ describe("bundled templates", () => {
     const ranks = categories.map((name) => order.indexOf(name));
     expect(ranks.every((rank) => rank >= 0)).toBe(true);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
-    expect(templates.filter((item) => item.category === "Network").map((item) => item.id).slice(0, 12)).toEqual([
+    expect(templates.filter((item) => item.category === "Network").map((item) => item.id)).toEqual([
       "network-topology",
       "home-lab",
       "dc-hub-spoke-dci",
@@ -101,10 +109,49 @@ describe("bundled templates", () => {
       "sdwan-enterprise",
       "bgp-multihoming",
       "oob-management",
+    ]);
+    expect(templates.filter((item) => item.category === "Internet & Cloud").map((item) => item.id)).toEqual([
+      "wan-topology",
+      "internet-edge",
+      "cloud-vpc",
       "cloud-azure-network",
       "cloud-aws-network",
       "cloud-gcp-network",
+      "hybrid-cloud",
+      "site-to-site-vpn",
     ]);
+    expect(templates.filter((item) => item.category === "Security").map((item) => item.id)).toEqual([
+      "firewall-policy",
+      "zero-trust-access",
+      "incident-response",
+      "network-segmentation",
+      "physical-security",
+      "it-ot-segmentation",
+    ]);
+    expect(templates.filter((item) => item.category === "OT & Industrial").map((item) => item.id)).toEqual([
+      "purdue-model",
+      "scada-communications",
+      "remote-site-cellular",
+      "electric-coop-scada",
+      "water-treatment-plant",
+      "oil-refinery-network",
+    ]);
+    expect(templates.filter((item) => item.category === "Operations & Planning").map((item) => item.id)).toEqual([
+      "change-window",
+      "migration-plan",
+      "change-request",
+      "team-task-board",
+      "brainstorm",
+      "mindmap-project-planning",
+      "mindmap-network-refresh",
+      "mindmap-incident-postmortem",
+    ]);
+    for (const id of ["mindmap-project-planning", "mindmap-network-refresh", "mindmap-incident-postmortem"]) {
+      const item = templates.find((entry) => entry.id === id);
+      expect(item?.diagramType).toBe("Flowchart");
+      expect(item?.source).toContain("((");
+      expect(item?.source).not.toMatch(/^\s*mindmap\b/m);
+    }
 
     for (const expected of SHIPPED) {
       const item = templates.find((entry) => entry.id === expected.id);

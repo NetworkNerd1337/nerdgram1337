@@ -1,0 +1,54 @@
+---
+title: Oil refinery network
+config:
+  theme: dark
+nerdgram:
+  description: A DCS for each process unit, an isolated safety system, analyzers, a historian, advanced process control, wireless instruments, and loading-rack automation behind a Level 3.5 DMZ.
+  tags:
+    - ot
+    - refinery
+    - dcs
+    - sis
+  category: OT & Industrial
+---
+flowchart TB
+    subgraph ent [Enterprise]
+        corp["Enterprise LAN 10.120.0.0/16"]
+    end
+    subgraph dmz [Level 3.5 DMZ]
+        jump["Jump host 10.120.8.10"]
+        mirror["Historian mirror"]
+    end
+    subgraph control [Control room]
+        hist["Historian"]
+        apc["APC"]
+    end
+    subgraph units [Process units]
+        crude["Crude DCS"]
+        fcc["FCC DCS"]
+        hdt["Hydrotreater DCS"]
+        tanks["Tank farm DCS"]
+    end
+    subgraph safety [Safety]
+        sis["SIS isolated"]
+    end
+    subgraph field [Field]
+        an["Analyzer PLC"]
+        hart["WirelessHART GW"]
+        isa["ISA100 GW"]
+        rack["Loading rack"]
+    end
+    corp --> jump
+    jump --> mirror
+    mirror --> hist
+    hist --> apc
+    hist --> crude
+    crude --> fcc
+    fcc --> hdt
+    hdt --> tanks
+    crude --> sis
+    fcc --> an
+    tanks --> hart
+    tanks --> isa
+    tanks --> rack
+    apc --> crude

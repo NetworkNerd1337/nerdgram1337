@@ -1,0 +1,53 @@
+---
+title: Water treatment plant
+config:
+  theme: neo
+nerdgram:
+  description: Plant SCADA and HMIs, a PLC for each process area on a ring, and remote wells, lift stations, and tanks over radio or cellular. A historian, LIMS, DMZ, and jump host sit beside the plant.
+  tags:
+    - ot
+    - water
+    - scada
+    - plc
+  category: OT & Industrial
+---
+flowchart TB
+    subgraph ops [Plant operations]
+        scada["SCADA servers"]
+        hmi["HMI"]
+        hist["Historian 10.110.1.10"]
+        lims["LIMS"]
+    end
+    subgraph ring [Plant ring]
+        intake["Intake PLC"]
+        filt["Filter PLC"]
+        dis["Disinfect PLC"]
+        wellc["Clearwell PLC"]
+        hsp["High service PLC"]
+    end
+    subgraph remote [Remote sites]
+        radio["Radio"]
+        cell["Cellular"]
+        wells["Wells"]
+        lift["Lift stations"]
+        tanks["Tanks"]
+    end
+    subgraph dmz [IT OT DMZ]
+        jump["Jump host 10.110.8.10"]
+    end
+    scada --> hmi
+    scada --> hist
+    hist --> lims
+    scada --> intake
+    intake --> filt
+    filt --> dis
+    dis --> wellc
+    wellc --> hsp
+    hsp --> intake
+    scada --> radio
+    scada --> cell
+    radio --> wells
+    radio --> tanks
+    cell --> lift
+    hist --> jump
+    lims --> jump
