@@ -253,6 +253,114 @@ describe("sidebar folder tree", () => {
     expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).toContain("Field Sites");
   });
 
+  it("opens the library top level from Root and drops there", async () => {
+    const dropped: string[] = [];
+    const over: string[] = [];
+    await act(async () => {
+      root?.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(FolderTree, {
+            nodes: tree,
+            currentPath: "",
+            onSelectFolder: (path: string) => {
+              selected.push(path);
+            },
+            dropHighlight: { path: "", valid: true },
+            onFolderDragOver: (path: string) => {
+              over.push(path);
+            },
+            onFolderDrop: (path: string) => {
+              dropped.push(path);
+            },
+          }),
+        ),
+      );
+    });
+    const rootItem = document.querySelector('[data-testid="library-root"]');
+    if (!(rootItem instanceof HTMLButtonElement)) throw new Error("root missing");
+    const expand = [...document.querySelectorAll("button")].find((button) => button.textContent === "Expand all");
+    if (!(expand instanceof HTMLButtonElement)) throw new Error("Expand all missing");
+    expect(expand.compareDocumentPosition(rootItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rootItem.getAttribute("aria-label")).toBe("Root, diagram library top level");
+    expect(rootItem.querySelector(".tree-label")?.textContent).toBe("Root");
+    expect(rootItem.querySelector(".folder-glyph")).toBeTruthy();
+    expect(rootItem.className).toContain("tree-item");
+    expect(rootItem.className).toContain("active");
+    expect(rootItem.className).toContain("drop-valid");
+    expect(rootItem.getAttribute("draggable")).toBe("false");
+    const row = rootItem.closest(".tree-row");
+    expect(row?.querySelector("button")).toBe(rootItem);
+    expect(row?.querySelector(".tree-chevron")?.getAttribute("aria-expanded")).toBe("true");
+    expect(row?.textContent).not.toMatch(/Rename|Delete|Duplicate|Move/);
+    const children = document.querySelector(".tree-children");
+    expect(children?.querySelector('[data-testid="folder-link-Field Sites"]')).toBeTruthy();
+    expect(children?.contains(rootItem)).toBe(false);
+
+    rootItem.focus();
+    expect(document.activeElement).toBe(rootItem);
+    await act(async () => {
+      rootItem.click();
+    });
+    expect(selected).toEqual([""]);
+
+    const dragOver = new Event("dragover", { bubbles: true, cancelable: true });
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    for (const event of [dragOver, drop]) {
+      Object.defineProperty(event, "dataTransfer", { value: { dropEffect: "move", types: [] } });
+    }
+    await act(async () => {
+      rootItem.dispatchEvent(dragOver);
+      rootItem.dispatchEvent(drop);
+    });
+    expect(over).toEqual([""]);
+    expect(dropped).toEqual([""]);
+
+    const collapse = [...document.querySelectorAll("button")].find((button) => button.textContent === "Collapse all");
+    if (!(collapse instanceof HTMLButtonElement)) throw new Error("Collapse all missing");
+    await act(async () => {
+      collapse.click();
+    });
+    expect(document.querySelector('[data-testid="library-root"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="folder-link-Loose"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="folder-toggle-"]')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_FOLDERS_KEY) ?? "[]")).not.toContain("");
+  });
+
+  it("keeps a real folder named Root separate from the library top level", async () => {
+    await renderNodes([folder("Root", [folder("Root/Lab")]), folder("Sites")]);
+    const sentinel = document.querySelector('[data-testid="library-root"]');
+    const named = document.querySelector('[data-testid="folder-link-Root"]');
+    if (!(named instanceof HTMLButtonElement)) throw new Error("named root missing");
+    expect(sentinel).toBeTruthy();
+    expect(sentinel).not.toBe(named);
+    expect(named.querySelector(".tree-label")?.textContent).toBe("Root");
+    expect(document.querySelector('[data-testid="folder-toggle-Root"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="folder-link-Root/Lab"]')).toBeTruthy();
+    await act(async () => {
+      named.click();
+    });
+    expect(selected).toEqual(["Root"]);
+  });
+
+  it("does not highlight Root away from the dashboard", async () => {
+    await act(async () => {
+      root?.render(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ["/settings"] },
+          createElement(FolderTree, {
+            nodes: tree,
+            currentPath: "",
+            onSelectFolder: () => undefined,
+          }),
+        ),
+      );
+    });
+    expect(document.querySelector('[data-testid="library-root"]')?.className).not.toContain("active");
+  });
+
   it("counts cable maps on a folder that has them", async () => {
     const diagram = (itemPath: string): TreeNode => ({
       name: itemPath.split("/").pop() ?? itemPath,

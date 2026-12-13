@@ -7095,6 +7095,10 @@ body[data-presenting="true"] .support-link {
   width: 100%;
 }
 
+.recent-dialog .recent-dialog-scroll > .empty-state {
+  margin-bottom: var(--dialog-gap);
+}
+
 .recent-row {
   position: relative;
   margin: 0;

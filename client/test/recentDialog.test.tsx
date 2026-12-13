@@ -136,6 +136,29 @@ describe("RecentDialog", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a gap under the empty state and leaves the card grid spacing alone", () => {
+    ({ root } = renderRecentDialog([]));
+    expect(document.querySelector(".recent-dialog-scroll > .empty-state")?.textContent).toBe("No recent items yet.");
+    const filter = document.querySelector<HTMLInputElement>("#recent-filter");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(filter, "zzzz-no-match");
+      filter?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const empty = document.querySelector(".recent-dialog-scroll > .empty-state");
+    expect(empty?.textContent).toBe("No recent items match.");
+    expect(empty?.className).toBe("empty-state");
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const emptyRule = css.slice(
+      css.indexOf(".recent-dialog .recent-dialog-scroll > .empty-state"),
+      css.indexOf(".recent-row {"),
+    );
+    expect(emptyRule).toMatch(/margin-bottom:\s*var\(--dialog-gap\)/);
+    expect(emptyRule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    const grid = css.slice(css.indexOf(".recent-grid {"), css.indexOf(".recent-dialog .recent-dialog-scroll"));
+    expect(grid).toMatch(/margin:\s*0/);
+    expect(grid).not.toMatch(/margin-bottom/);
+  });
+
   it("closes via the Close button", () => {
     const onClose = vi.fn();
     ({ root } = renderRecentDialog([], onClose, vi.fn()));
