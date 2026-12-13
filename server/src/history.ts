@@ -76,6 +76,41 @@ function versionDirFor(relativePath: string): string {
   return path.join(getVersionsRoot(), safeStorageKey(relativePath));
 }
 
+/**
+ * One queue per revision index. Saves and baselines read the index, change
+ * it, and write it back. Overlapping writes used to drop the entry that
+ * lost the race. A rejected operation does not stall the rest of the queue.
+ */
+const historyQueues = new Map<string, Promise<unknown>>();
+
+function historyQueueKey(dir: string): string {
+  return path.resolve(dir);
+}
+
+function enqueueHistory<T>(dir: string, task: () => Promise<T>): Promise<T> {
+  const key = historyQueueKey(dir);
+  const previous = historyQueues.get(key) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  const settled = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  historyQueues.set(key, settled);
+  void settled.then(() => {
+    if (historyQueues.get(key) === settled) historyQueues.delete(key);
+  });
+  return run;
+}
+
+function enqueueHistoryDirs<T>(dirs: string[], task: () => Promise<T>): Promise<T> {
+  const keys = [...new Set(dirs.map(historyQueueKey))].sort();
+  const runAt = (index: number): Promise<T> => {
+    if (index >= keys.length) return task();
+    return enqueueHistory(keys[index]!, () => runAt(index + 1));
+  };
+  return runAt(0);
+}
+
 /** Diagram revisions stay `.mmd`. Cable map revisions stay JSON beside the same index. */
 export function revisionFileName(id: string, relativePath: string): string {
   return isCableMapPath(relativePath) ? `${id}.cablemap.json` : `${id}.mmd`;
@@ -217,6 +252,14 @@ export async function snapshotPrevious(
 ): Promise<string> {
   const normalized = normalizeRelative(relativePath);
   const dir = versionDirFor(normalized);
+  return enqueueHistory(dir, () => snapshotPreviousNow(dir, normalized, previous));
+}
+
+async function snapshotPreviousNow(
+  dir: string,
+  normalized: string,
+  previous: { content: string; mtimeMs: number; size: number; hash: string },
+): Promise<string> {
   await fs.mkdir(dir, { recursive: true });
   const index = await loadIndex(dir, normalized);
   const id = createId();
@@ -321,6 +364,10 @@ async function writeMovedIndex(dir: string, nextPath: string): Promise<void> {
 
 async function moveVersionDir(fromDir: string, nextPath: string): Promise<void> {
   const dest = versionDirFor(nextPath);
+  return enqueueHistoryDirs([fromDir, dest], () => moveVersionDirNow(fromDir, dest, nextPath));
+}
+
+async function moveVersionDirNow(fromDir: string, dest: string, nextPath: string): Promise<void> {
   if (path.resolve(fromDir) === path.resolve(dest)) {
     await writeMovedIndex(dest, nextPath);
     return;
@@ -370,9 +417,12 @@ export async function archiveHistory(
   if (matches.length === 0) return;
   await fs.mkdir(destDir, { recursive: true });
   for (const match of matches) {
-    const target = path.join(destDir, match.key);
-    if (await pathExists(target)) continue;
-    await fs.rename(match.dir, target);
+    await enqueueHistory(match.dir, async () => {
+      const target = path.join(destDir, match.key);
+      if (await pathExists(target)) return;
+      if (!(await pathExists(match.dir))) return;
+      await fs.rename(match.dir, target);
+    });
   }
 }
 
@@ -456,6 +506,16 @@ export async function captureBaseline(
   const note = noteProvided ? validateBaselineNote(noteInput) : null;
   const normalized = normalizeRelative(relativePath);
   const dir = versionDirFor(normalized);
+  return enqueueHistory(dir, () => captureBaselineNow(dir, normalized, current, name, note));
+}
+
+async function captureBaselineNow(
+  dir: string,
+  normalized: string,
+  current: { content: string; mtimeMs: number; size: number; hash: string },
+  name: string,
+  note: string | null,
+): Promise<PublicRevision> {
   await fs.mkdir(dir, { recursive: true });
   const index = await loadIndex(dir, normalized);
   assertBaselineRoom(index);
@@ -494,17 +554,19 @@ export async function nameRevision(
   const note = noteProvided ? validateBaselineNote(noteInput) : null;
   const normalized = normalizeRelative(relativePath);
   const dir = versionDirFor(normalized);
-  const index = await loadIndex(dir, normalized);
-  const meta = index.revisions.find((revision) => revision.id === id);
-  if (!meta) throw httpFail(404, "Revision not found", "not_found");
-  if (!isNamedRevision(meta)) assertBaselineRoom(index);
-  assertUniqueName(index, name, id);
-  meta.name = name;
-  meta.namedAt = meta.namedAt ?? new Date().toISOString();
-  applyNote(meta, note, noteProvided);
-  index.path = normalized;
-  await saveIndex(dir, index);
-  return publicRevision(meta);
+  return enqueueHistory(dir, async () => {
+    const index = await loadIndex(dir, normalized);
+    const meta = index.revisions.find((revision) => revision.id === id);
+    if (!meta) throw httpFail(404, "Revision not found", "not_found");
+    if (!isNamedRevision(meta)) assertBaselineRoom(index);
+    assertUniqueName(index, name, id);
+    meta.name = name;
+    meta.namedAt = meta.namedAt ?? new Date().toISOString();
+    applyNote(meta, note, noteProvided);
+    index.path = normalized;
+    await saveIndex(dir, index);
+    return publicRevision(meta);
+  });
 }
 
 export async function updateBaseline(
@@ -517,23 +579,25 @@ export async function updateBaseline(
   if (!fields.name && !fields.note) throw httpFail(400, "name or note is required", "invalid");
   const normalized = normalizeRelative(relativePath);
   const dir = versionDirFor(normalized);
-  const index = await loadIndex(dir, normalized);
-  const meta = index.revisions.find((revision) => revision.id === id);
-  if (!meta) throw httpFail(404, "Revision not found", "not_found");
-  if (!isNamedRevision(meta) && !fields.name) {
-    throw httpFail(404, "That revision is not a baseline", "not_found");
-  }
-  if (fields.name) {
-    const name = validateBaselineName(patch.name);
-    if (!isNamedRevision(meta)) assertBaselineRoom(index);
-    assertUniqueName(index, name, id);
-    meta.name = name;
-    meta.namedAt = meta.namedAt ?? new Date().toISOString();
-  }
-  if (fields.note) applyNote(meta, validateBaselineNote(patch.note), true);
-  index.path = normalized;
-  await saveIndex(dir, index);
-  return publicRevision(meta);
+  return enqueueHistory(dir, async () => {
+    const index = await loadIndex(dir, normalized);
+    const meta = index.revisions.find((revision) => revision.id === id);
+    if (!meta) throw httpFail(404, "Revision not found", "not_found");
+    if (!isNamedRevision(meta) && !fields.name) {
+      throw httpFail(404, "That revision is not a baseline", "not_found");
+    }
+    if (fields.name) {
+      const name = validateBaselineName(patch.name);
+      if (!isNamedRevision(meta)) assertBaselineRoom(index);
+      assertUniqueName(index, name, id);
+      meta.name = name;
+      meta.namedAt = meta.namedAt ?? new Date().toISOString();
+    }
+    if (fields.note) applyNote(meta, validateBaselineNote(patch.note), true);
+    index.path = normalized;
+    await saveIndex(dir, index);
+    return publicRevision(meta);
+  });
 }
 
 /**
@@ -547,17 +611,19 @@ export async function clearBaseline(
   assertSafeId(id);
   const normalized = normalizeRelative(relativePath);
   const dir = versionDirFor(normalized);
-  const index = await loadIndex(dir, normalized);
-  const meta = index.revisions.find((revision) => revision.id === id);
-  if (!meta) throw httpFail(404, "Revision not found", "not_found");
-  if (!isNamedRevision(meta)) throw httpFail(404, "That revision is not a baseline", "not_found");
-  delete meta.name;
-  delete meta.note;
-  delete meta.namedAt;
-  await prune(dir, index);
-  await saveIndex(dir, index);
-  const kept = index.revisions.find((revision) => revision.id === id);
-  return { revision: kept ? publicRevision(kept) : null, pruned: !kept };
+  return enqueueHistory(dir, async () => {
+    const index = await loadIndex(dir, normalized);
+    const meta = index.revisions.find((revision) => revision.id === id);
+    if (!meta) throw httpFail(404, "Revision not found", "not_found");
+    if (!isNamedRevision(meta)) throw httpFail(404, "That revision is not a baseline", "not_found");
+    delete meta.name;
+    delete meta.note;
+    delete meta.namedAt;
+    await prune(dir, index);
+    await saveIndex(dir, index);
+    const kept = index.revisions.find((revision) => revision.id === id);
+    return { revision: kept ? publicRevision(kept) : null, pruned: !kept };
+  });
 }
 
 /** Startup audit. Uses the same index parser as a history read. */

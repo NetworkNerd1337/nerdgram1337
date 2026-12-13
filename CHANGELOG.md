@@ -26,6 +26,10 @@ Breaking changes. The package version stays 2.7.19 until the release pull reques
 - Lint reports an error when no Mermaid diagram type is detected, and a warning when the file is empty. Create and put refuse both.
 - `GET /api/v1/whoami` returns the token scope. `nerdgram mcp` uses it instead of a write probe.
 
+Also in this milestone:
+
+- Concurrent saves and baselines on one diagram keep every revision the server acknowledged. A lock still blocks save, rename, move, trash, and restore. Saving, naming, renaming, and removing a baseline still works while another client holds the lock.
+
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
 ## 2.7.19 "Chronometer" - 2026-12-12
