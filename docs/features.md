@@ -46,6 +46,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
     - [Actions menu](#actions-menu)
     - [Reordering](#reordering)
   - [Diagram health count](#diagram-health-count)
+  - [Select](#select)
   - [Move to](#move-to)
   - [Duplicate](#duplicate)
   - [Rename, move, and data files](#rename-move-and-data-files)
@@ -454,6 +455,12 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 - The count is the number of diagrams with a problem, not each problem.
 - A warning that is muted on that diagram is left out of the count. An error is not.
 - An old `?attention=1` link opens Diagram health. There is no separate Needs attention view.
+
+### Select
+
+**Select** in the dashboard toolbar shows a checkbox on each folder, diagram, and cable map, in Grid and in List. Ctrl or Cmd-click toggles one item, and Shift-click selects a range in that section, even before you press **Select**. Each section has **Select all** for every item that matches the tag filter, Layered only, and search, including items on other pages. The count reads **Select all 137**. Changing folders clears the selection. A filter drops items that no longer match. Escape, **Clear**, or × clears the selection and leaves select mode.
+
+While items are selected, a bar stays at the bottom of the page. It says how many are selected and the breakdown, such as 3 folders, 12 diagrams, 2 cable maps. **Move…** opens the folder picker once and moves every selected item. A folder cannot move into itself or a subfolder. A name that is already in the destination is kept as **Name (copy)**, the same as a single move. **Tag…** adds or removes a tag on the selected diagrams and cable maps. Folders are skipped, and the dialog says so. **Move to trash** asks once, with the counts, then trashes every selected item. You can restore them from Trash. If one item is locked or fails, the rest still run, and a message lists what finished and what failed. Dragging one selected item drags the whole selection. The same edge scroll applies.
 
 ### Move to
 

@@ -104,6 +104,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab. A lock from another instance shows the open time with [Date and time format](docs/features.md#date-and-time-format). The server sends that time as an ISO timestamp.
 - **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
 - **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to…** sits next to Rename and Delete.
+- **[Select](docs/features.md#select).** Select folders, diagrams, and cable maps, then move, tag, or trash them together. **Select all** includes other pages.
 - **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
 - **[Config explorer](docs/features.md#config-explorer).** Paste a Cisco, Arista EOS, or Junos configuration. The map stays in this browser, and passwords are hidden before they are drawn, copied, or exported.
 - **[Who's editing](docs/features.md#whos-editing).** Lists every diagram and cable map open in this library, including other instances on a shared folder.

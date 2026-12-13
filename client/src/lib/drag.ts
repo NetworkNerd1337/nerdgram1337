@@ -10,6 +10,8 @@ export type DragPayload = {
 export type DragItem = {
   path: string;
   type: "file" | "folder";
+  /** When a selected card is dragged, every selected item moves with it. */
+  group?: { path: string; type: "file" | "folder" }[];
 };
 
 type DirectoryEntry = { isFile: boolean; isDirectory: boolean };
@@ -47,6 +49,29 @@ export function readDragItem(dataTransfer: DataTransfer): DragItem | null {
     return null;
   }
   return null;
+}
+
+/** The dragged item, or every selected item when the drag started from the selection. */
+export function readDragGroup(dataTransfer: DataTransfer): DragItem[] {
+  const raw = dataTransfer.getData(ITEM_DRAG_TYPE);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as Partial<DragItem>;
+    const group = Array.isArray(parsed.group)
+      ? parsed.group.filter(
+          (item): item is DragItem =>
+            !!item &&
+            (item.type === "file" || item.type === "folder") &&
+            typeof item.path === "string" &&
+            item.path.length > 0,
+        )
+      : [];
+    if (group.length > 0) return group;
+  } catch {
+    return [];
+  }
+  const one = readDragItem(dataTransfer);
+  return one ? [one] : [];
 }
 
 export function filesFromDataTransfer(dataTransfer: DataTransfer): {
