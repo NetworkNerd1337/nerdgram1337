@@ -743,6 +743,10 @@ a.docs-link .docs-link-icon {
   padding: 1.25rem 1.5rem 2rem;
 }
 
+.main.has-selection {
+  padding-bottom: 5.5rem;
+}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -785,6 +789,107 @@ a.docs-link .docs-link-icon {
   min-height: 1.6rem;
   margin: 0 0.15rem;
   background: var(--line);
+}
+
+.selection-bar {
+  position: fixed;
+  left: calc(var(--sidebar-width, 280px) + 8px + 1.5rem);
+  right: 1.5rem;
+  bottom: 0.75rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.selection-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  color: var(--ink);
+}
+
+.selection-breakdown {
+  color: var(--ink-soft);
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.section-select-all {
+  margin: 0.35rem 0 0.65rem;
+}
+
+.card,
+.list-row {
+  position: relative;
+}
+
+.card.is-selected,
+.list-row.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-select {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+}
+
+.card-select input {
+  accent-color: var(--accent);
+}
+
+.list-row .card-select {
+  position: static;
+  margin-right: 0.35rem;
+}
+
+.selection-tag-mode {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 960px) {
+  .selection-bar {
+    left: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .selection-actions {
+    width: 100%;
+  }
+
+  .selection-actions .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .btn {

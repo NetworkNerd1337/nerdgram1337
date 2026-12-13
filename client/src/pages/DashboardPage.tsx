@@ -27,6 +27,22 @@ import { ListPager, useListPager, type PageSize } from "../components/ListPager"
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
+import { BulkMoveDialog, BulkTagDialog } from "../components/BulkDialogs";
+import { ItemCheckbox, SelectAllButton, SelectionBar } from "../components/SelectionBar";
+import {
+  bulkSummary,
+  keepVisible,
+  planBulkMove,
+  rangeSelect,
+  sectionAllSelected,
+  selectAll,
+  selectionBreakdown,
+  selectionCounts,
+  settleEach,
+  toggleItem,
+  type BulkItemOutcome,
+  type SelectableItem,
+} from "../lib/dashboardSelection";
 import { downloadCableShareHtml } from "../lib/shareCable";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
@@ -46,6 +62,7 @@ import {
   type DragItem,
   type DragPayload,
 } from "../lib/drag";
+import { applyDiagramPatch, parseDiagram } from "../lib/frontMatter";
 import { useDashboardDragScroll } from "../lib/dragScroll";
 import { attentionBadgeCount } from "../lib/attention";
 import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
@@ -318,6 +335,13 @@ export function DashboardPage() {
   const [importDrafts, setImportDrafts] = useState<ImportDraft[] | null>(null);
   const [importFolder, setImportFolder] = useState("");
   const [dragPath, setDragPath] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<SelectableItem[]>([]);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [bulkTagOpen, setBulkTagOpen] = useState(false);
+  const selectAnchor = useRef<{ section: string; path: string } | null>(null);
+  const dragGroupRef = useRef<DragItem[] | null>(null);
+  const lastBulk = useRef<BulkItemOutcome[]>([]);
   useDashboardDragScroll(dragPath !== null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -507,6 +531,69 @@ export function DashboardPage() {
     : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
+  const diagramSelectItems: SelectableItem[] = (query ? (searchFiltered ?? freshSearch?.hits ?? []) : shownFiles).map((item) => ({
+    path: item.path,
+    kind: "diagram" as const,
+  }));
+  const cableSelectItems: SelectableItem[] = (query ? cableQueryHits : cableFolderHits).map((map) => ({
+    path: map.path,
+    kind: "cable" as const,
+  }));
+  const visibleSelection = useMemo(() => {
+    const paths = new Set<string>();
+    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems]) paths.add(item.path);
+    return paths;
+  }, [folderSelectItems, diagramSelectItems, cableSelectItems]);
+  useEffect(() => {
+    setSelected((current) => {
+      const next = keepVisible(current, visibleSelection);
+      if (next.length === current.length && next.every((item, index) => item.path === current[index]?.path)) return current;
+      return next;
+    });
+  }, [visibleSelection]);
+  const previousFolder = useRef(folder);
+  useEffect(() => {
+    if (previousFolder.current === folder) return;
+    previousFolder.current = folder;
+    setSelected([]);
+  }, [folder]);
+  useEffect(() => {
+    if (!selectMode && selected.length === 0) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector(".modal-backdrop")) return;
+      setSelected([]);
+      setSelectMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectMode, selected.length]);
+  const showSelect = !showTrash && (selectMode || selected.length > 0);
+  const selectedPaths = useMemo(() => new Set(selected.map((item) => item.path)), [selected]);
+  const clearSelection = () => {
+    setSelected([]);
+    setSelectMode(false);
+    selectAnchor.current = null;
+  };
+  const modifySelect = (section: string, order: readonly SelectableItem[], item: SelectableItem, gesture: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+    if (gesture.shiftKey) {
+      const anchor = selectAnchor.current?.section === section ? selectAnchor.current.path : item.path;
+      setSelected((current) => rangeSelect(order, anchor, item.path, current));
+      setSelectMode(true);
+      return;
+    }
+    setSelected((current) => toggleItem(current, item));
+    selectAnchor.current = { section, path: item.path };
+    if (gesture.metaKey || gesture.ctrlKey) setSelectMode(true);
+  };
+  const selectProps = (section: string, order: readonly SelectableItem[], item: SelectableItem, label: string) => ({
+    selected: selectedPaths.has(item.path),
+    showSelect,
+    selectLabel: label,
+    onToggleSelect: () => modifySelect(section, order, item, { shiftKey: false, metaKey: false, ctrlKey: false }),
+    onModifySelect: (gesture: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => modifySelect(section, order, item, gesture),
+  });
   const folderPager = useListPager(folders, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_FOLDERS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_FOLDERS_PAGE_KEY),
@@ -532,6 +619,23 @@ export function DashboardPage() {
     ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
     : (freshSearch?.hits ?? []);
   const diagramMatchCount = freshSearch?.gathered ? (searchFiltered?.length ?? 0) : (freshSearch?.total ?? 0);
+  const searchQueryRef = useRef(query);
+  searchQueryRef.current = query;
+  const selectSearchDiagrams = async () => {
+    let hits = freshSearch?.gathered ? (searchFiltered ?? freshSearch.hits) : null;
+    if (!hits) {
+      if (!query) return;
+      const requested = query;
+      const all = await fetchAllSearchHits(query, { namesOnly });
+      if (searchQueryRef.current !== requested) return;
+      setSearchState({ query, namesOnly, hits: all.hits, total: all.total, gathered: true });
+      hits = all.hits.filter((hit) => allowDiagram(hit.path));
+    }
+    const items = hits.map((hit) => ({ path: hit.path, kind: "diagram" as const }));
+    setSelected((current) => selectAll(current, items, !sectionAllSelected(current, items)));
+  };
+  const searchDiagramsComplete =
+    !query || Boolean(freshSearch?.gathered) || (freshSearch ? freshSearch.hits.length >= diagramMatchCount : false);
   const browseKey = `${folder}\0${tagFilter.join("\0")}\0${layeredOnly}`;
   const searchKey = `${query}\0${namesOnly}\0${tagFilter.join("\0")}\0${layeredOnly}`;
   useEffect(() => {
@@ -961,9 +1065,109 @@ export function DashboardPage() {
     }
   };
 
+  const finishBulk = async (verb: string, outcomes: BulkItemOutcome[]) => {
+    lastBulk.current = outcomes;
+    setStatus(bulkSummary(verb, outcomes));
+    const failed = new Set(outcomes.filter((item) => !item.ok).map((item) => item.path));
+    setSelected((current) => current.filter((item) => failed.has(item.path)));
+    await refresh();
+  };
+
+  const runBulkMove = async (toFolder: string, items: readonly SelectableItem[]) => {
+    const plan = planBulkMove(items, toFolder, collectPaths(tree));
+    const outcomes = await settleEach(items, "move", async (item) => {
+      const step = plan.find((entry) => entry.path === item.path);
+      if (!step?.ok) return { ok: false, reason: step?.reason || "Could not move that item." };
+      if (step.withFolder) return { ok: true, from: item.path, reason: step.reason };
+      try {
+        if (step.copy && step.to) {
+          const result = await api.rename(item.path, step.to);
+          return { ok: true, from: item.path, to: result.path };
+        }
+        const result = await api.move(item.path, toFolder);
+        return { ok: true, from: item.path, to: result.path };
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "links" && !(step.copy && step.to)) {
+          const result = await api.move(item.path, toFolder, true);
+          return { ok: true, from: item.path, to: result.path };
+        }
+        if (err instanceof ApiError && err.code === "links" && step.to) {
+          const result = await api.rename(item.path, step.to, true);
+          return { ok: true, from: item.path, to: result.path };
+        }
+        return { ok: false, reason: explainOrganizeError(err) };
+      }
+    });
+    setBulkMoveOpen(false);
+    await finishBulk("Moved", outcomes);
+  };
+
+  const runBulkTag = async (mode: "add" | "remove", tag: string) => {
+    const outcomes = await settleEach(selected, "tag", async (item) => {
+      if (item.kind === "folder") return { ok: true, reason: "Folders are not tagged." };
+      const same = (value: string) => value.toLowerCase() === tag.toLowerCase();
+      if (item.kind === "cable") {
+        const file = await api.readCableMap(item.path);
+        const previous = file.document.tags ?? [];
+        const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+        const document = { ...file.document };
+        if (next.length === 0) delete document.tags;
+        else document.tags = next;
+        await api.writeCableMap(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next };
+      }
+      const file = await api.readFile(item.path);
+      const previous = parseDiagram(file.content).tags ?? [];
+      const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+      const patched = applyDiagramPatch(file.content, { tags: next });
+      if (!patched.ok) return { ok: false, reason: patched.error, previousTags: previous };
+      await api.writeFile(item.path, patched.source, { expectedHash: file.hash });
+      return { ok: true, previousTags: previous, nextTags: next };
+    });
+    setBulkTagOpen(false);
+    await finishBulk("Tagged", outcomes);
+  };
+
+  const runBulkTrash = async () => {
+    const counts = selectionCounts(selected);
+    const ok = await confirmChoice({
+      title: "Move to trash",
+      message: `Move ${selectionBreakdown(counts)} to the trash? You can restore them later.`,
+      confirmLabel: "Move to trash",
+      danger: true,
+    });
+    if (!ok) return;
+    const outcomes = await settleEach(selected, "trash", async (item) => {
+      try {
+        await api.delete(item.path, false);
+        return { ok: true, from: item.path };
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "data") {
+          await api.delete(item.path, false, true);
+          return { ok: true, from: item.path };
+        }
+        if (err instanceof ApiError && err.code === "linked") {
+          await api.delete(item.path, true);
+          return { ok: true, from: item.path };
+        }
+        return { ok: false, reason: explainOrganizeError(err) };
+      }
+    });
+    await loadTrash();
+    await finishBulk("Trashed", outcomes);
+  };
+
   const startDrag = (event: DragEvent, item: DragItem) => {
+    const inSelection = selected.some((entry) => entry.path === item.path);
+    const group = inSelection
+      ? selected.map((entry) => ({
+          path: entry.path,
+          type: entry.kind === "folder" ? ("folder" as const) : ("file" as const),
+        }))
+      : undefined;
+    dragGroupRef.current = group && group.length > 1 ? group : null;
     dragItemRef.current = item;
-    writeDragItem(event.dataTransfer, item);
+    writeDragItem(event.dataTransfer, group && group.length > 1 ? { ...item, group } : item);
     setDragPath(item.path);
   };
 
@@ -971,6 +1175,7 @@ export function DashboardPage() {
     const reason = rejectRef.current;
     const landed = landedRef.current;
     dragItemRef.current = null;
+    dragGroupRef.current = null;
     rejectRef.current = null;
     landedRef.current = false;
     setDragPath(null);
@@ -1025,9 +1230,19 @@ export function DashboardPage() {
       void beginImport(toFolder, files, sawDirectory);
       return;
     }
+    const group = dragGroupRef.current;
     const item = dragItemRef.current ?? readDragItem(event.dataTransfer);
     dragItemRef.current = null;
+    dragGroupRef.current = null;
     setDragPath(null);
+    if (group && group.length > 1) {
+      const moving: SelectableItem[] = group.map((entry) => ({
+        path: entry.path,
+        kind: entry.type === "folder" ? "folder" : isCableMapFile(entry.path) ? "cable" : "diagram",
+      }));
+      void runBulkMove(toFolder, moving);
+      return;
+    }
     if (!item) return;
     const decision = dropMoveState(item, toFolder, takenRef.current);
     if (!decision.ok) {
@@ -1287,7 +1502,7 @@ export function DashboardPage() {
       />
       }
     >
-      <main className={`main${paneClass}`} onDragOver={markPane} onDrop={dropOnPane}>
+      <main className={`main${paneClass}${!showTrash && selected.length > 0 ? " has-selection" : ""}`} onDragOver={markPane} onDrop={dropOnPane}>
         <header className="page-header">
           <h1>{heading}</h1>
           <HeaderActions className="page-header-actions" docs="dashboard" backToDashboard={showTrash} />
@@ -1342,6 +1557,17 @@ export function DashboardPage() {
               </Link>
               <ImportButton onClick={() => fileInputRef.current?.click()} />
               <span className="toolbar-split" aria-hidden="true" />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                aria-pressed={selectMode}
+                onClick={() => {
+                  if (selectMode) clearSelection();
+                  else setSelectMode(true);
+                }}
+              >
+                Select
+              </button>
               <button type="button" className="btn btn-ghost" onClick={() => openWorkspaceReplace({ folder })}>
                 Replace across…
               </button>
@@ -1471,6 +1697,13 @@ export function DashboardPage() {
                 storageKey={DASHBOARD_DIAGRAMS_OPEN_KEY}
                 scrollRef={searchDiagramPager.attachScroll}
               >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={diagramMatchCount}
+                    checked={searchDiagramsComplete && sectionAllSelected(selected, diagramSelectItems)}
+                    onClick={() => void selectSearchDiagrams()}
+                  />
+                ) : null}
                 {view === "grid" ? (
                   <div className="card-grid">
                     {visibleSearch.map((hit) => (
@@ -1496,6 +1729,7 @@ export function DashboardPage() {
                         onDuplicate={() => void duplicateItem(hit.path)}
                         onDelete={() => void handleDelete(hit.path)}
                         onShare={() => shareFile(hit.path)}
+                        {...selectProps("search-diagrams", diagramSelectItems, { path: hit.path, kind: "diagram" }, `Select diagram ${displayName(hit.path)}`)}
                       />
                     ))}
                   </div>
@@ -1524,6 +1758,7 @@ export function DashboardPage() {
                         onDuplicate={() => void duplicateItem(hit.path)}
                         onDelete={() => void handleDelete(hit.path)}
                         onShare={() => shareFile(hit.path)}
+                        {...selectProps("search-diagrams", diagramSelectItems, { path: hit.path, kind: "diagram" }, `Select diagram ${displayName(hit.path)}`)}
                       />
                     ))}
                   </div>
@@ -1544,6 +1779,15 @@ export function DashboardPage() {
                 storageKey={DASHBOARD_CABLES_OPEN_KEY}
                 scrollRef={searchCablePager.attachScroll}
               >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={cableQueryHits.length}
+                    checked={sectionAllSelected(selected, cableSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, cableSelectItems, !sectionAllSelected(current, cableSelectItems)))
+                    }
+                  />
+                ) : null}
                 <CableMapCards
                   maps={searchCablePager.items}
                   query={query}
@@ -1563,6 +1807,7 @@ export function DashboardPage() {
                   onDelete={(item) => void handleDelete(item)}
                   onShare={(item) => shareCable(item)}
                   onTag={toggleTag}
+                  selectFor={(item, name) => selectProps("search-cables", cableSelectItems, { path: item, kind: "cable" }, `Select cable map ${name}`)}
                 />
                 <PagerBar
                   pager={searchCablePager}
@@ -1603,6 +1848,15 @@ export function DashboardPage() {
                   scrollRef: folderPager.attachScroll,
                 },
                 <>
+                {showSelect ? (
+                  <SelectAllButton
+                    count={folders.length}
+                    checked={sectionAllSelected(selected, folderSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, folderSelectItems, !sectionAllSelected(current, folderSelectItems)))
+                    }
+                  />
+                ) : null}
                 <div className="card-grid">
                   {folderPager.items.map((item) => {
                     const highlighted = over?.kind === "folder" && over.path === item.path;
@@ -1622,6 +1876,7 @@ export function DashboardPage() {
                         onDuplicate={() => void duplicateItem(item.path)}
                         onDelete={() => void handleDelete(item.path)}
                         cableMaps={cableCounts.get(item.path) ?? 0}
+                        {...selectProps("folders", folderSelectItems, { path: item.path, kind: "folder" }, `Select folder ${item.name}`)}
                       />
                     );
                   })}
@@ -1641,6 +1896,15 @@ export function DashboardPage() {
                 scrollRef: filePager.attachScroll,
               },
               <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={shownFiles.length}
+                  checked={sectionAllSelected(selected, diagramSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, diagramSelectItems, !sectionAllSelected(current, diagramSelectItems)))
+                  }
+                />
+              ) : null}
               {shownFiles.length === 0 ? (
               <div className="empty-state">
                 {tagFilter.length > 0 && files.length > 0
@@ -1672,6 +1936,7 @@ export function DashboardPage() {
                     onDuplicate={() => void duplicateItem(file.path)}
                     onDelete={() => void handleDelete(file.path)}
                     onShare={() => shareFile(file.path)}
+                    {...selectProps("diagrams", diagramSelectItems, { path: file.path, kind: "diagram" }, `Select diagram ${displayName(file.path)}`)}
                   />
                 ))}
               </div>
@@ -1698,6 +1963,7 @@ export function DashboardPage() {
                     onDuplicate={() => void duplicateItem(file.path)}
                     onDelete={() => void handleDelete(file.path)}
                     onShare={() => shareFile(file.path)}
+                    {...selectProps("diagrams", diagramSelectItems, { path: file.path, kind: "diagram" }, `Select diagram ${displayName(file.path)}`)}
                   />
                 ))}
               </div>
@@ -1716,6 +1982,15 @@ export function DashboardPage() {
                 scrollRef: cablePager.attachScroll,
               },
               <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={cableFolderHits.length}
+                  checked={sectionAllSelected(selected, cableSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, cableSelectItems, !sectionAllSelected(current, cableSelectItems)))
+                  }
+                />
+              ) : null}
               <CableMapCards
                 maps={cablePager.items}
                 view={view}
@@ -1733,6 +2008,7 @@ export function DashboardPage() {
                 onDelete={(item) => void handleDelete(item)}
                 onShare={(item) => shareCable(item)}
                 onTag={toggleTag}
+                selectFor={(item, name) => selectProps("cables", cableSelectItems, { path: item, kind: "cable" }, `Select cable map ${name}`)}
               />
               <PagerBar pager={cablePager} count={cableFolderHits.length} selectLabel="Cable maps per page" navLabel="Cable map pages" />
               </>,
@@ -1741,8 +2017,28 @@ export function DashboardPage() {
             )}
           </>
         )}
+        {!showTrash ? (
+          <SelectionBar
+            selected={selected}
+            onMove={() => setBulkMoveOpen(true)}
+            onTag={() => setBulkTagOpen(true)}
+            onTrash={() => void runBulkTrash()}
+            onClear={clearSelection}
+          />
+        ) : null}
       </main>
 
+      {bulkMoveOpen ? (
+        <BulkMoveDialog
+          items={selected}
+          tree={tree}
+          onClose={() => setBulkMoveOpen(false)}
+          onConfirm={(toFolder) => void runBulkMove(toFolder, selected)}
+        />
+      ) : null}
+      {bulkTagOpen ? (
+        <BulkTagDialog items={selected} onClose={() => setBulkTagOpen(false)} onApply={(mode, tag) => void runBulkTag(mode, tag)} />
+      ) : null}
       {collision && (
         <div
           className="modal-backdrop"
@@ -1996,6 +2292,11 @@ export function DiagramCard({
   onShare,
   previewSvg,
   folderLabel,
+  selected = false,
+  showSelect = false,
+  selectLabel,
+  onToggleSelect,
+  onModifySelect,
 }: {
   path: string;
   href?: string;
@@ -2020,6 +2321,11 @@ export function DiagramCard({
   /** Inline SVG for a cable map card. Diagram cards leave this empty and draw Mermaid. */
   previewSvg?: string;
   folderLabel?: string;
+  selected?: boolean;
+  showSelect?: boolean;
+  selectLabel?: string;
+  onToggleSelect?: () => void;
+  onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus | null>(null);
@@ -2038,15 +2344,24 @@ export function DiagramCard({
   });
   return (
     <article
-      className={`card${diagramHealthClass(health)}${meta?.layers === true ? " is-layered" : ""}${dragging ? " is-dragging" : ""}`}
+      className={`card${diagramHealthClass(health)}${meta?.layers === true ? " is-layered" : ""}${dragging ? " is-dragging" : ""}${selected ? " is-selected" : ""}`}
       data-path={path}
       draggable
       aria-describedby="drag-help"
+      onClick={(event) => {
+        if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onModifySelect(event);
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
+      {showSelect ? (
+        <ItemCheckbox label={selectLabel || `Select ${label.name}`} checked={selected} onChange={() => onToggleSelect?.()} />
+      ) : null}
       <div className="card-thumb-frame">
         {previewSvg ? (
           <div className="card-thumb cable-card-preview" dangerouslySetInnerHTML={{ __html: sanitizeSvg(previewSvg) }} />
@@ -2124,6 +2439,11 @@ export function ListRow({
   onShare,
   previewSvg,
   folderLabel,
+  selected = false,
+  showSelect = false,
+  selectLabel,
+  onToggleSelect,
+  onModifySelect,
 }: {
   path: string;
   href?: string;
@@ -2147,6 +2467,11 @@ export function ListRow({
   onShare?: () => void;
   previewSvg?: string;
   folderLabel?: string;
+  selected?: boolean;
+  showSelect?: boolean;
+  selectLabel?: string;
+  onToggleSelect?: () => void;
+  onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const health = diagramSurfaceHealth({
@@ -2159,14 +2484,24 @@ export function ListRow({
   });
   return (
     <div
-      className={`list-row${diagramHealthClass(health)}${dragging ? " is-dragging" : ""}`}
+      className={`list-row${diagramHealthClass(health)}${dragging ? " is-dragging" : ""}${selected ? " is-selected" : ""}`}
+      data-path={path}
       draggable
       aria-describedby="drag-help"
+      onClick={(event) => {
+        if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onModifySelect(event);
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
+      {showSelect ? (
+        <ItemCheckbox label={selectLabel || `Select ${label.name}`} checked={selected} onChange={() => onToggleSelect?.()} />
+      ) : null}
       <div className="list-row-main">
         {previewSvg ? (
           <div className="card-thumb cable-card-preview cable-list-preview" dangerouslySetInnerHTML={{ __html: sanitizeSvg(previewSvg) }} />
@@ -2247,6 +2582,11 @@ function FolderCard({
   onDuplicate,
   onDelete,
   cableMaps = 0,
+  selected = false,
+  showSelect = false,
+  selectLabel,
+  onToggleSelect,
+  onModifySelect,
 }: {
   node: TreeNode;
   dragging: boolean;
@@ -2261,13 +2601,25 @@ function FolderCard({
   onDuplicate: () => void;
   onDelete: () => void;
   cableMaps?: number;
+  selected?: boolean;
+  showSelect?: boolean;
+  selectLabel?: string;
+  onToggleSelect?: () => void;
+  onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const suppressClick = useRef(false);
   return (
     <article
-      className={`card folder-card${dragging ? " is-dragging" : ""}${dropClass}`}
+      className={`card folder-card${dragging ? " is-dragging" : ""}${dropClass}${selected ? " is-selected" : ""}`}
+      data-path={node.path}
       draggable
       aria-describedby="drag-help"
+      onClick={(event) => {
+        if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onModifySelect(event);
+      }}
       onDragStart={(event) => {
         suppressClick.current = true;
         onDragStart(event);
@@ -2281,6 +2633,9 @@ function FolderCard({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
+      {showSelect ? (
+        <ItemCheckbox label={selectLabel || `Select folder ${node.name}`} checked={selected} onChange={() => onToggleSelect?.()} />
+      ) : null}
       <button
         type="button"
         className="folder-open"
@@ -2330,6 +2685,7 @@ export function CableMapCards({
   onDelete,
   onShare,
   onTag,
+  selectFor,
   query = "",
   namesOnly = false,
 }: {
@@ -2351,6 +2707,13 @@ export function CableMapCards({
   onDelete: (path: string) => void;
   onShare: (path: string) => void;
   onTag: (tag: string) => void;
+  selectFor?: (path: string, name: string) => {
+    selected: boolean;
+    showSelect: boolean;
+    selectLabel: string;
+    onToggleSelect: () => void;
+    onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
+  };
 }) {
   if (maps.length === 0) {
     return (
@@ -2393,6 +2756,7 @@ export function CableMapCards({
       onDuplicate: () => onDuplicate(map.path),
       onDelete: () => onDelete(map.path),
       onShare: () => onShare(map.path),
+      ...(selectFor ? selectFor(map.path, map.name) : {}),
       previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
       match: query.trim()
         ? (() => {
