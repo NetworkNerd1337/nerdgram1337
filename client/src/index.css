@@ -7350,7 +7350,7 @@ body[data-presenting="true"] .support-link {
   margin-bottom: var(--dialog-gap);
 }
 
-.recent-dialog .history-pager {
+.modal-footer .history-pager {
   margin: var(--dialog-gap) 0;
 }
 

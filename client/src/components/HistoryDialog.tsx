@@ -365,20 +365,22 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         )}
         </div>
         {compare || revisions.length === 0 ? null : (
-          <ListPager
-            count={revisions.length}
-            pageSize={pager.pageSize}
-            safePage={pager.safePage}
-            pageCount={pager.pageCount}
-            showNav={pager.showNav}
-            start={pager.start}
-            rangeEnd={pager.rangeEnd}
-            pendingFocus={pager.pendingFocus}
-            onPageSize={pager.choosePageSize}
-            onPage={pager.goToPage}
-            selectLabel="Revisions per page"
-            navLabel="History pages"
-          />
+          <div className="modal-footer">
+            <ListPager
+              count={revisions.length}
+              pageSize={pager.pageSize}
+              safePage={pager.safePage}
+              pageCount={pager.pageCount}
+              showNav={pager.showNav}
+              start={pager.start}
+              rangeEnd={pager.rangeEnd}
+              pendingFocus={pager.pendingFocus}
+              onPageSize={pager.choosePageSize}
+              onPage={pager.goToPage}
+              selectLabel="Revisions per page"
+              navLabel="History pages"
+            />
+          </div>
         )}
         {compare ? null : (
           <div className="modal-actions">
