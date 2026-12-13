@@ -170,6 +170,7 @@ A flowchart with layered views turned on shows a **Layered** tag in the tree and
 - A grid card that already has a warning or error border keeps that border. The Layered accent does not replace it, and the two are not mixed. The Layered tag still shows.
 - An error border is a parse error, a broken settings block, or one or more diagram errors.
 - A warning border is one or more warnings that are not muted. Muted warnings do not draw a border.
+- **Grid** and **List**, next to **Layered only**, switch the cards. This browser remembers that choice. A missing or invalid saved choice starts on Grid. Opening another folder, leaving Trash, and reloading the page keep it.
 - **Layered only**, next to Grid and List, hides every other diagram. Folders with no layered diagram drop out of the tree. Search still narrows that set.
 - The choice lasts for this visit. A reload starts with it off.
 - Turning layers on or off in the editor shows up the next time the dashboard loads or refreshes the list. **Auto-refresh** on the toolbar can re-read that list.

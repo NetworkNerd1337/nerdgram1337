@@ -22,7 +22,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage, readDashboardView, writeDashboardView, type DashboardView } from "../components/DashboardSection";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
@@ -188,7 +188,11 @@ export function DashboardPage() {
     writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_CABLES_OPEN_KEY, open);
   };
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [view, setView] = useState<DashboardView>(() => readDashboardView(browserStorage()));
+  const chooseView = (next: DashboardView) => {
+    setView(next);
+    writeDashboardView(browserStorage(), next);
+  };
   const [modal, setModal] = useState<
     | null
     | { type: "folder" }
@@ -1253,14 +1257,16 @@ export function DashboardPage() {
               <button
                 type="button"
                 className={view === "grid" ? "active" : ""}
-                onClick={() => setView("grid")}
+                aria-pressed={view === "grid"}
+                onClick={() => chooseView("grid")}
               >
                 Grid
               </button>
               <button
                 type="button"
                 className={view === "list" ? "active" : ""}
-                onClick={() => setView("list")}
+                aria-pressed={view === "list"}
+                onClick={() => chooseView("list")}
               >
                 List
               </button>
