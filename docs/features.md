@@ -565,7 +565,7 @@ The name, note, and the time it was named live in the same `.meta` revision inde
 
 **Compare** in History shows what changed between two revisions, or between a revision and the current diagram. **Compare with baseline** starts from a named one.
 
-The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. Export and **Back to history** stay at the bottom. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme.
+The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. Export and **Back to history** stay at the bottom of the comparison. **Back to history** returns to the revision list. **Close** stays in the dialog footer, the same button as on the list, and closes Version history. Escape does that too. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme.
 
 | View | What you see |
 | --- | --- |
