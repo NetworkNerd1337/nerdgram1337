@@ -134,6 +134,9 @@ describe("history diff dialog", () => {
       compare?.click();
     });
 
+    expect(container.querySelector(".history-pager")).toBeNull();
+    expect(container.querySelector(".modal-footer")).toBeNull();
+    expect(container.querySelector(".diff-footer .modal-actions")?.textContent).toContain("Back to history");
     expect(container.querySelector("[aria-label='Diff legend']")).toBeTruthy();
     expect(container.querySelector(".diff-summary h4")?.textContent).toBe("Change summary");
     const writeText = vi.fn(async () => undefined);

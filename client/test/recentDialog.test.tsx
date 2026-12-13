@@ -184,6 +184,9 @@ describe("RecentDialog", () => {
     const onClose = vi.fn();
     ({ root } = renderRecentDialog(many(12), onClose));
     expect(document.querySelectorAll(".recent-row")).toHaveLength(5);
+    const footer = document.querySelector(".modal-footer");
+    expect(footer?.querySelector(":scope > .history-pager")).toBeTruthy();
+    expect(footer?.nextElementSibling?.classList.contains("modal-actions")).toBe(true);
     expect(document.body.textContent).toMatch(/Showing 1.5 of 12/);
     expect(document.body.textContent).toContain("Page 1 of 3");
     expect(pagerButton("First")?.hasAttribute("disabled")).toBe(true);

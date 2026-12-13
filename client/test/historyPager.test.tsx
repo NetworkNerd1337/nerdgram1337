@@ -275,4 +275,49 @@ describe("history dialog pages", () => {
     expect(look).toMatch(/color:\s*var\(--ink-soft\)/);
     expect(look).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
   });
+
+  it("puts the pager in the shared footer above Close, for diagrams and cable maps", async () => {
+    await renderDialog();
+    expect(footerGap(container)).toBe(true);
+    expect(container?.querySelector(".history-page-nav")).toBeTruthy();
+    await renderDialog("cable map");
+    expect(footerGap(container)).toBe(true);
+
+    act(() => root?.unmount());
+    container?.remove();
+    history.mockResolvedValue({
+      path: "Short.mmd",
+      retention: 100,
+      baselineCap: 100,
+      baselineCount: 0,
+      revisions: [revision(1), revision(2)],
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog path="Short.mmd" lockToken={null} canRestore onClose={onClose} onRestored={() => undefined} />,
+      );
+    });
+    expect(container?.querySelector(".history-page-nav")).toBeNull();
+    expect(footerGap(container)).toBe(true);
+
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const shared = css.slice(css.indexOf(".modal-footer .history-pager"), css.indexOf(".recent-row {"));
+    expect(shared.slice(0, 80)).toMatch(/margin:\s*var\(--dialog-gap\)\s+0\s*;/);
+    expect(shared.slice(0, 120)).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    expect(css).not.toMatch(/\.recent-dialog \.history-pager/);
+    expect(css).toMatch(/\.trash-screen \.history-pager\s*\{[^}]*margin:\s*0/);
+    expect(css).toMatch(/\.dashboard-section \.history-pager\.dashboard-pager\s*\{[^}]*margin:\s*1rem 0 0/);
+    const dark = css.match(/html\[data-theme="dark"\]\s*\{([^}]*)\}/);
+    expect(dark?.[1]).not.toContain("--dialog-gap");
+    expect(css).toMatch(/\.modal:not\(:has\(> \.modal-scroll\)\) > \.modal-actions\s*\{[^}]*position:\s*sticky/);
+  });
 });
+
+function footerGap(container: HTMLElement | null): boolean {
+  const footer = container?.querySelector(".modal-footer");
+  const pager = footer?.querySelector(":scope > .history-pager");
+  return Boolean(pager && footer?.nextElementSibling?.classList.contains("modal-actions"));
+}

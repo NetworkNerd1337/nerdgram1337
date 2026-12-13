@@ -545,7 +545,7 @@ Every save that changes a diagram keeps the previous contents as a revision. **H
 - A revision with no name, including one saved before this, says Unknown instance.
 - Restoring writes the text you are replacing into history first.
 - The last **100** unnamed revisions are kept for each diagram and each cable map. Older unnamed ones are dropped. There is no age limit.
-- Diagram History and cable map History use the same pager. The list starts at **5** per page. **Per page** offers **5**, **10**, **20**, and **All**. **First**, **Previous**, **Next**, and **Last** move between pages when the list is longer than the page. The status line reads **Showing 1–5 of 12. Page 1 of 3**.
+- Diagram History and cable map History use the same pager. The list starts at **5** per page. **Per page** offers **5**, **10**, **20**, and **All**. **First**, **Previous**, **Next**, and **Last** move between pages when the list is longer than the page. The status line reads **Showing 1–5 of 12. Page 1 of 3**. The pager sits above **Close** with the same gap Recent uses, including when the page buttons are hidden.
 - Naming a revision or saving a baseline leaves you on that page. If the page no longer has rows, the list shows the last page that does.
 - Closing History and opening it again starts over at 5 per page, on the first page.
 - A new page or a new page size scrolls the revision list to the top. At 5 per page those five rows fit in the dialog on a normal desktop, and the list grows with the dialog. **10**, **20**, and **All** can scroll inside the list. On a narrow window the pager stays on one row, with the page controls as icons, and it stays visible.
