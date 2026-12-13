@@ -1342,9 +1342,38 @@ a.docs-link .docs-link-icon {
   border: 2px solid var(--card-warn-bg);
 }
 
-.card:hover {
+/* Inset ring so hover does not change the border or the selected outline.
+   A warning or error border stays on the border. A drop target keeps its own outline. */
+.card:hover:not(.drop-valid):not(.drop-invalid),
+.card:focus-within:not(.drop-valid):not(.drop-invalid),
+.folder-card:hover:not(.drop-valid):not(.drop-invalid),
+.folder-card:focus-within:not(.drop-valid):not(.drop-invalid),
+.list-row:hover:not(.drop-valid):not(.drop-invalid),
+.list-row:focus-within:not(.drop-valid):not(.drop-invalid) {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, var(--ink));
+}
+
+.card:hover:not(.drop-valid):not(.drop-invalid),
+.folder-card:hover:not(.drop-valid):not(.drop-invalid) {
   transform: translateY(-3px);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, var(--ink));
+}
+
+.list-row {
+  transition: box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .folder-card,
+  .list-row {
+    transition: none;
+  }
+
+  .card:hover:not(.drop-valid):not(.drop-invalid),
+  .folder-card:hover:not(.drop-valid):not(.drop-invalid) {
+    transform: none;
+  }
 }
 
 .card-thumb-frame {
