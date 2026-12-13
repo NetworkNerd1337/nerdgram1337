@@ -187,13 +187,23 @@ describe("RecentDialog", () => {
     expect(document.body.textContent).toMatch(/Showing 1.5 of 12/);
     expect(document.body.textContent).toContain("Page 1 of 3");
     expect(pagerButton("First")?.hasAttribute("disabled")).toBe(true);
-    const scroll = document.querySelector(".recent-dialog-scroll");
-    if (!(scroll instanceof HTMLElement)) throw new Error("missing recent scroll");
+    const scroll = document.querySelector(".modal-scroll");
+    const list = document.querySelector(".recent-dialog-scroll");
+    if (!(scroll instanceof HTMLElement) || !(list instanceof HTMLElement)) throw new Error("missing recent scroll");
+    scroll.style.overflowY = "auto";
+    Object.defineProperty(scroll, "scrollHeight", { value: 900, configurable: true });
+    Object.defineProperty(scroll, "clientHeight", { value: 200, configurable: true });
     scroll.scrollTop = 40;
+    vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue({
+      top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON() { return {}; },
+    });
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue({
+      top: 70, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 70, toJSON() { return {}; },
+    });
     act(() => {
       pagerButton("Next")?.click();
     });
-    expect(scroll.scrollTop).toBe(0);
+    expect(scroll.scrollTop).toBe(110);
     expect(document.body.textContent).toMatch(/Showing 6.10 of 12/);
     expect(onClose).not.toHaveBeenCalled();
     expect(document.querySelector("[role='dialog']")).toBeTruthy();

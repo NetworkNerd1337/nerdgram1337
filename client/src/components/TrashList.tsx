@@ -3,6 +3,7 @@ import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
 import { formatDateTime } from "../lib/formatTime";
 import { formatRelativeTime, parentPath } from "../lib/paths";
+import type { RestoreSelectionResult } from "../lib/restoreSelection";
 import type { TrashItem, TreeNode } from "../types";
 import { ListPager, useListPager } from "./ListPager";
 
@@ -39,6 +40,11 @@ function missingFolderNote(item: TrashItem, tree: readonly TreeNode[]): string |
   return `The folder ${parent} is gone. Restore puts this back at ${item.originalPath}.`;
 }
 
+function metaText(item: TrashItem, kind: string, ago: string | null): string {
+  const count = item.type === "folder" && item.itemCount != null ? ` · ${folderCountLabel(item.itemCount)}` : "";
+  return `${kind}${count} · ${item.originalPath} · ${formatDateTime(item.deletedAt)}${ago ? ` · ${ago}` : ""}`;
+}
+
 function folderCountLabel(count: number): string {
   return `${count} ${count === 1 ? "item" : "items"}`;
 }
@@ -61,7 +67,7 @@ export function TrashList({
   tree?: readonly TreeNode[];
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
-  onRestoreMany: (ids: string[]) => void | Promise<void>;
+  onRestoreMany: (ids: string[]) => Promise<RestoreSelectionResult>;
   onPurgeMany: (ids: string[]) => void | Promise<void>;
 }) {
   useDateTimeFormat();
@@ -125,11 +131,11 @@ export function TrashList({
     });
   };
 
-  const restoreSelected = () => {
+  const restoreSelected = async () => {
     const ids = selectedIds;
     if (ids.length === 0) return;
-    setSelected(new Set());
-    void onRestoreMany(ids);
+    const result = await onRestoreMany(ids);
+    setSelected(new Set([...result.skipped, ...result.failed]));
   };
 
   const deleteSelected = async () => {
@@ -243,7 +249,7 @@ export function TrashList({
                 </label>
                 <div className="list-row-main">
                   <strong className="list-meta">{item.name}</strong>
-                  <div className="list-meta">
+                  <div className="list-meta" title={metaText(item, kind, ago)}>
                     {kind}
                     {item.type === "folder" && item.itemCount != null ? ` · ${folderCountLabel(item.itemCount)}` : ""} ·{" "}
                     {item.originalPath} · {formatDateTime(item.deletedAt)}
@@ -251,10 +257,15 @@ export function TrashList({
                   </div>
                   {note ? <p className="trash-restore-note">{note}</p> : null}
                 </div>
-                <button type="button" className="btn btn-primary" onClick={() => onRestore(item.id)}>
+                <button type="button" className="btn btn-primary" aria-label={`Restore ${item.name}`} onClick={() => onRestore(item.id)}>
                   Restore
                 </button>
-                <button type="button" className="btn btn-danger" onClick={() => onPurge(item.id)}>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  aria-label={`Delete ${item.name} permanently`}
+                  onClick={() => onPurge(item.id)}
+                >
                   Delete permanently
                 </button>
               </div>

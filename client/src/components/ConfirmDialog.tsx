@@ -53,7 +53,8 @@ export function ConfirmDialog({
         event.preventDefault();
         event.stopPropagation();
         const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest("[data-confirm-cancel]")) cancelRef.current();
+        const focused = document.activeElement instanceof Element ? document.activeElement : null;
+        if (target?.closest("[data-confirm-cancel]") || focused?.closest("[data-confirm-cancel]")) cancelRef.current();
         else confirmRef.current();
         return;
       }
@@ -74,7 +75,8 @@ export function ConfirmDialog({
       next?.focus();
     };
     window.addEventListener("keydown", onKey, true);
-    root.querySelector<HTMLElement>("[data-confirm-accept]")?.focus();
+    const initial = danger ? "[data-confirm-cancel]" : "[data-confirm-accept]";
+    root.querySelector<HTMLElement>(initial)?.focus();
     return () => {
       window.removeEventListener("keydown", onKey, true);
       previous?.focus();

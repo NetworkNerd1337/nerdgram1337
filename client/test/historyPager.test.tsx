@@ -147,6 +147,9 @@ describe("history dialog pages", () => {
     const list = container?.querySelector(".history-list");
     if (!(list instanceof HTMLUListElement)) throw new Error("list missing");
     expect(list.className).not.toContain("is-scrollable");
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 200, configurable: true });
     list.scrollTop = 80;
     await act(async () => {
       button("Next")?.click();
