@@ -83,6 +83,16 @@ describe("pager scroll target", () => {
     scrollTo.mockClear();
     scrollListTopIntoView(list);
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 - 12 }));
+    const toggle = document.createElement("button");
+    toggle.className = "library-toggle";
+    toggle.textContent = "Library";
+    bar.appendChild(toggle);
+    bar.style.display = "flex";
+    vi.spyOn(bar, "getBoundingClientRect").mockReturnValue({ ...box(0), height: 64, bottom: 64 });
+    scrollTo.mockClear();
+    scrollListTopIntoView(list);
+    expect(bar.querySelector(".library-toggle")).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 500 - 64 - 12 }));
     list.remove();
     bar.remove();
     document.documentElement.style.removeProperty("--pager-scroll-gap");

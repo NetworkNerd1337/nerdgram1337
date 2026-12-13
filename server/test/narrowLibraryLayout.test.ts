@@ -49,6 +49,7 @@ describe("narrow library layout", () => {
         const heading = document.querySelector("#folder-heading");
         const drawer = document.querySelector("#library-drawer");
         const bar = document.querySelector(".narrow-app-bar");
+        const toggle = document.querySelector(".narrow-app-bar .library-toggle");
         const headingBox = heading instanceof HTMLElement ? heading.getBoundingClientRect() : null;
         const drawerBox = drawer instanceof HTMLElement ? drawer.getBoundingClientRect() : null;
         const barBox = bar instanceof HTMLElement ? bar.getBoundingClientRect() : null;
@@ -60,11 +61,14 @@ describe("narrow library layout", () => {
           ink,
           drawerRight: drawerBox?.right ?? 9999,
           barHeight: barBox?.height ?? 0,
+          toggleInBar: toggle instanceof HTMLElement,
           scrollHeight: document.documentElement.scrollHeight,
         };
       });
       expect(layout.headingTop, theme).toBeLessThan(700);
       expect(layout.headingTop, theme).toBeGreaterThanOrEqual(layout.barHeight);
+      expect(layout.toggleInBar, theme).toBe(true);
+      expect(layout.barHeight, theme).toBeGreaterThan(0);
       expect(layout.drawerRight, theme).toBeLessThanOrEqual(1);
       expect(layout.scrollHeight, theme).toBeLessThan(2000);
       expect(layout.ink.length, theme).toBeGreaterThan(0);
