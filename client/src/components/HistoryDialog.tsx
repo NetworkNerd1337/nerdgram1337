@@ -307,7 +307,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
                 No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : "diagram"}.
               </div>
             ) : (
-              <ul ref={pager.scrollRef} className={pager.pageSize === 5 ? "history-list" : "history-list is-scrollable"}>
+              <ul ref={pager.attachScroll} className={pager.pageSize === 5 ? "history-list" : "history-list is-scrollable"}>
                 {pager.items.map((revision) => (
                   <li key={revision.id} className="history-item">
                     <div>

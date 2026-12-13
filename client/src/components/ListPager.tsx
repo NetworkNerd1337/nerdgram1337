@@ -66,7 +66,7 @@ export function useListPager<T>(items: readonly T[]) {
   return {
     ...view,
     pendingFocus,
-    scrollRef,
+    attachScroll: scrollRef,
     choosePageSize,
     goToPage,
     resetPage: () => setPage(0),

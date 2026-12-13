@@ -16,6 +16,7 @@ import { TagCombobox } from "../components/TagCombobox";
 import { Modal } from "../components/Modal";
 import { MoveDialog } from "../components/MoveDialog";
 import { Sidebar } from "../components/Sidebar";
+import { TrashList } from "../components/TrashList";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
@@ -44,8 +45,6 @@ import {
 } from "../lib/drag";
 import { attentionBadgeCount } from "../lib/attention";
 import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
-import { formatDateTime } from "../lib/formatTime";
-import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
 import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import {
@@ -652,6 +651,38 @@ export function DashboardPage() {
         return;
       }
       showFailure(err instanceof Error ? err.message : "Restore failed");
+    }
+  };
+
+  const restoreMany = async (ids: string[]) => {
+    clearActionError();
+    for (const id of ids) {
+      try {
+        await api.restoreTrash(id);
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "collision") {
+          setCollision({
+            id,
+            path: err.path || "that path",
+            suggestedPath: err.suggestedPath,
+          });
+          break;
+        }
+        showFailure(err instanceof Error ? err.message : "Restore failed");
+        break;
+      }
+    }
+    await refresh();
+    await loadTrash();
+  };
+
+  const purgeMany = async (ids: string[]) => {
+    clearActionError();
+    try {
+      for (const id of ids) await api.purgeTrash(id);
+      await loadTrash();
+    } catch (err) {
+      showFailure(err instanceof Error ? err.message : "Could not delete those items");
     }
   };
 
@@ -1291,8 +1322,11 @@ export function DashboardPage() {
         {showTrash ? (
           <TrashList
             items={trash}
+            tree={tree}
             onRestore={(id) => void restoreItem(id)}
             onPurge={(id) => void purgeItem(id)}
+            onRestoreMany={(ids) => restoreMany(ids)}
+            onPurgeMany={(ids) => purgeMany(ids)}
           />
         ) : query ? (
           <>
@@ -1744,42 +1778,6 @@ function findFolder(nodes: TreeNode[], path: string): TreeNode[] {
     current = next.children;
   }
   return current;
-}
-
-function TrashList({
-  items,
-  onRestore,
-  onPurge,
-}: {
-  items: TrashItem[];
-  onRestore: (id: string) => void;
-  onPurge: (id: string) => void;
-}) {
-  useDateTimeFormat();
-  if (items.length === 0) {
-    return <div className="empty-state">Trash is empty.</div>;
-  }
-  return (
-    <div className="list-view">
-      {items.map((item) => (
-        <div key={item.id} className="list-row">
-          <div className="list-row-main">
-            <strong className="list-meta">{item.name}</strong>
-            <div className="list-meta">
-              {item.type === "folder" ? "Folder" : item.kind === "cablemap" ? "Cable map" : "Diagram"} · {item.originalPath} ·{" "}
-              {formatDateTime(item.deletedAt)}
-            </div>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={() => onRestore(item.id)}>
-            Restore
-          </button>
-          <button type="button" className="btn btn-danger" onClick={() => onPurge(item.id)}>
-            Delete permanently
-          </button>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function SearchMatch({ hit }: { hit: Pick<DiagramSearchHit, "field" | "label" | "snippet" | "matchStart" | "matchLength"> }) {
