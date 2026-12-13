@@ -59,6 +59,7 @@ export function CableStart({
           onMove={actions.onMove}
           onDuplicate={actions.onDuplicate}
           onDelete={actions.onDelete}
+          onShare={actions.onShare}
           onTag={() => undefined}
         />
       )}

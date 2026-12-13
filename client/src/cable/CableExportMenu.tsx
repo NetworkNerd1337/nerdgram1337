@@ -10,7 +10,8 @@ export type CableExportId =
   | "jpg"
   | "pdf"
   | "print"
-  | "labels";
+  | "labels"
+  | "html";
 
 const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?: boolean }[] = [
   { id: "csv", label: "CSV" },
@@ -23,6 +24,7 @@ const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?
   { id: "pdf", label: "PDF" },
   { id: "print", label: "Print" },
   { id: "labels", label: "Labels" },
+  { id: "html", label: "Share (HTML)" },
 ];
 
 /** Picture exports for the open cable view, in the same menu shape as the diagram editor. */

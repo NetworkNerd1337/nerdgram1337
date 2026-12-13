@@ -21,6 +21,7 @@ const EXPORTS: { id: CableExportId; title: string; pictureOnly?: boolean }[] = [
   { id: "jpg", title: "Export as JPG", pictureOnly: true },
   { id: "pdf", title: "Export as PDF" },
   { id: "labels", title: "Export as Labels" },
+  { id: "html", title: "Share (HTML)" },
   { id: "print", title: "Print" },
 ];
 

@@ -52,6 +52,7 @@ import { CablePresent } from "./CablePresent";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
 import { viewTitle } from "./titles";
 import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, omitPageBackground, rackSvg, rasterFileName, svgToPngPages } from "./download";
+import { downloadCableShareDocument } from "../lib/shareCable";
 import { svgWithPixelSize } from "./svgSize";
 
 type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
@@ -822,7 +823,13 @@ export function CableEditor({
     else if (id === "png" || id === "png-transparent" || id === "jpg") void exportRaster(id);
     else if (id === "pdf") void downloadSchedulePdf(doc, exportStem);
     else if (id === "print") window.print();
-    else downloadLabelCsv(doc, exportStem);
+    else if (id === "html") {
+      try {
+        downloadCableShareDocument(doc);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not share that cable map.");
+      }
+    } else downloadLabelCsv(doc, exportStem);
   };
 
   const openCreateTemplate = () => {

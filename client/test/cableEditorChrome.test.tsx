@@ -137,6 +137,7 @@ describe("cable editor chrome", () => {
     const menuItems = [...host.querySelectorAll("[aria-label='Export'] [role='menuitem']")];
     expect(menuItems.map((item) => item.textContent)).toContain("CSV");
     expect(menuItems.map((item) => item.textContent)).toContain("SVG");
+    expect(menuItems.map((item) => item.textContent)).toContain("Share (HTML)");
     expect(document.activeElement).toBe(menuItems[0]);
     await act(async () => {
       host.querySelector("[aria-label='Export']")?.dispatchEvent(

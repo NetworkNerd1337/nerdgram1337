@@ -27,6 +27,7 @@ import { ListPager, useListPager, type PageSize } from "../components/ListPager"
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
+import { downloadCableShareHtml } from "../lib/shareCable";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -915,6 +916,13 @@ export function DashboardPage() {
     });
   };
 
+  const shareCable = (itemPath: string) => {
+    clearActionError();
+    void downloadCableShareHtml(itemPath).catch((err: unknown) => {
+      showFailure(err instanceof Error ? err.message : "Could not share that cable map.");
+    });
+  };
+
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
       showWarning(
@@ -1553,6 +1561,7 @@ export function DashboardPage() {
                   onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
                   onDuplicate={(item) => void duplicateItem(item)}
                   onDelete={(item) => void handleDelete(item)}
+                  onShare={(item) => shareCable(item)}
                   onTag={toggleTag}
                 />
                 <PagerBar
@@ -1722,6 +1731,7 @@ export function DashboardPage() {
                 onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
                 onDuplicate={(item) => void duplicateItem(item)}
                 onDelete={(item) => void handleDelete(item)}
+                onShare={(item) => shareCable(item)}
                 onTag={toggleTag}
               />
               <PagerBar pager={cablePager} count={cableFolderHits.length} selectLabel="Cable maps per page" navLabel="Cable map pages" />
@@ -2318,6 +2328,7 @@ export function CableMapCards({
   onMove,
   onDuplicate,
   onDelete,
+  onShare,
   onTag,
   query = "",
   namesOnly = false,
@@ -2338,6 +2349,7 @@ export function CableMapCards({
   onMove: (path: string) => void;
   onDuplicate: (path: string) => void;
   onDelete: (path: string) => void;
+  onShare: (path: string) => void;
   onTag: (tag: string) => void;
 }) {
   if (maps.length === 0) {
@@ -2380,6 +2392,7 @@ export function CableMapCards({
       onMove: () => onMove(map.path),
       onDuplicate: () => onDuplicate(map.path),
       onDelete: () => onDelete(map.path),
+      onShare: () => onShare(map.path),
       previewSvg: map.preview || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>`,
       match: query.trim()
         ? (() => {
