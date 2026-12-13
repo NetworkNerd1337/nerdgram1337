@@ -91,6 +91,61 @@ describe("tag combobox", () => {
       field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     expect(added).toEqual(["firewall", "wan"]);
+    expect(field.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps the typed text when the pointer rests on an existing suggestion", () => {
+    render();
+    const field = input();
+    act(() => {
+      field.focus();
+    });
+    const first = container?.querySelector("[role='option'] button");
+    expect(first?.textContent).toContain("firewall");
+    act(() => {
+      first?.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(added).toEqual([]);
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "cloud");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(options().some((text) => text.includes("Create") && text.includes("cloud"))).toBe(true);
+    const create = [...(container?.querySelectorAll("[role='option'] button") ?? [])].find((node) =>
+      node.textContent?.includes("Create"),
+    );
+    act(() => {
+      create?.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(added).toEqual(["cloud"]);
+  });
+
+  it("stages an existing tag from a click and the typed text from Create", () => {
+    render();
+    const field = input();
+    act(() => {
+      field.focus();
+    });
+    const firewall = [...(container?.querySelectorAll("button") ?? [])].find((node) => node.textContent?.includes("firewall"));
+    act(() => {
+      firewall?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(added).toEqual(["firewall"]);
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "cloud");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const create = [...(container?.querySelectorAll("button") ?? [])].find((node) => node.textContent?.includes("Create"));
+    act(() => {
+      create?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(added).toEqual(["firewall", "cloud"]);
   });
 
   it("puts the existing spelling ahead of a case-only variant", () => {

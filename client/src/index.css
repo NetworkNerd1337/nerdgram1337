@@ -3092,6 +3092,7 @@ body.is-col-resizing * {
 .tag-combobox {
   position: relative;
   display: flex;
+  align-items: center;
   gap: 0.4rem;
   flex: 1;
   min-width: 12rem;
@@ -3166,6 +3167,83 @@ body.is-col-resizing * {
   color: var(--ink-soft);
   font-size: 0.78rem;
   white-space: nowrap;
+}
+
+.bulk-tag-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-gap);
+}
+
+.bulk-tag-body .tag-combobox,
+.bulk-tag-body .selection-tag-mode {
+  margin: 0;
+}
+
+.tag-combobox.is-inline {
+  flex-wrap: wrap;
+}
+
+.tag-existing-label,
+.tag-combobox.is-inline .tag-suggestions {
+  flex: 1 1 100%;
+}
+
+.tag-existing-label {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.tag-combobox.is-inline .tag-suggestions {
+  position: static;
+  z-index: auto;
+  top: auto;
+  left: auto;
+  right: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.tag-combobox.is-inline .tag-suggestions li {
+  display: flex;
+}
+
+.tag-combobox.is-inline .tag-suggestions button {
+  width: auto;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+}
+
+.bulk-tag-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--ink);
+}
+
+.bulk-tag-chip {
+  border: 1px solid var(--line);
+  background: var(--bg-muted);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+}
+
+.bulk-tag-stage-empty {
+  color: var(--ink-soft);
 }
 
 .render-progress {
