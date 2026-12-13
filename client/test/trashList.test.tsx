@@ -57,7 +57,10 @@ describe("trash list", () => {
           tree={tree}
           onRestore={handlers.restore ?? vi.fn()}
           onPurge={handlers.purge ?? vi.fn()}
-          onRestoreMany={handlers.restoreMany ?? vi.fn()}
+          onRestoreMany={
+            handlers.restoreMany ??
+            vi.fn(async (ids: string[]) => ({ restored: ids.length, total: ids.length, skipped: [], failed: [] }))
+          }
           onPurgeMany={handlers.purgeMany ?? vi.fn()}
         />,
       );
@@ -78,11 +81,29 @@ describe("trash list", () => {
 
     const scroll = document.querySelector(".trash-list");
     if (!(scroll instanceof HTMLElement)) throw new Error("missing trash list");
-    scroll.scrollTop = 30;
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(120);
+    vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue({
+      top: 340,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 340,
+      toJSON() {
+        return {};
+      },
+    });
     act(() => {
       pagerButton("Next")?.click();
     });
-    expect(scroll.scrollTop).toBe(0);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 460 }));
+    expect(document.querySelector("[aria-label='Restore Old']")).toBeTruthy();
+    expect(document.querySelector("[aria-label='Delete Old permanently']")).toBeTruthy();
+    expect(document.querySelector("[aria-label='Select Old']")).toBeTruthy();
+    expect(document.querySelector(".trash-row div.list-meta")?.getAttribute("title")).toContain("Gone/Old");
     expect(document.body.textContent).toMatch(/Showing 6.6 of 6/);
     expect(document.querySelector(".trash-row strong")?.textContent).toBe("Old");
     expect(document.body.textContent).toContain("Folder · 7 items");
@@ -116,7 +137,12 @@ describe("trash list", () => {
   });
 
   it("restores and permanently deletes the filtered selection", async () => {
-    const restoreMany = vi.fn();
+    const restoreMany = vi.fn(async (ids: string[]) => ({
+      restored: ids.length - 1,
+      total: ids.length,
+      skipped: [ids[0]],
+      failed: [] as string[],
+    }));
     const purgeMany = vi.fn();
     render(sample.slice(0, 2), { restoreMany, purgeMany });
     const selectAll = document.querySelector("input[aria-label='Select all 2 filtered items']") as HTMLInputElement;
@@ -124,10 +150,11 @@ describe("trash list", () => {
       selectAll.click();
     });
     expect(document.body.textContent).toContain("2 selected");
-    act(() => {
+    await act(async () => {
       [...document.querySelectorAll("button")].find((button) => button.textContent === "Restore selected")?.click();
     });
     expect(restoreMany).toHaveBeenCalledWith(["a", "b"]);
+    expect(document.querySelectorAll("input[aria-label^='Select ']:checked")).toHaveLength(1);
 
     act(() => {
       selectAll.click();

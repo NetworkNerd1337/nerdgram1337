@@ -91,8 +91,12 @@ describe("themed confirm dialog", () => {
     const cancel = document.querySelector("[data-confirm-cancel]");
     expect(accept?.className).toContain("btn-danger");
     expect(accept?.className).not.toContain("btn-primary");
-    expect(document.activeElement).toBe(accept);
+    expect(document.activeElement).toBe(cancel);
 
+    await act(async () => {
+      key("Tab");
+    });
+    expect(document.activeElement).toBe(accept);
     await act(async () => {
       key("Tab");
     });
@@ -225,6 +229,21 @@ describe("dashboard delete uses the themed confirm", () => {
       again?.click();
     });
     await flush();
+    expect(document.activeElement).toBe(document.querySelector("[data-confirm-cancel]"));
+    await act(async () => {
+      key("Enter");
+    });
+    await flush();
+    expect(remove).not.toHaveBeenCalled();
+
+    const reopen = [...document.querySelectorAll("button")].find((button) => button.textContent === "Delete");
+    await act(async () => {
+      reopen?.click();
+    });
+    await flush();
+    await act(async () => {
+      key("Tab");
+    });
     await act(async () => {
       key("Enter");
     });

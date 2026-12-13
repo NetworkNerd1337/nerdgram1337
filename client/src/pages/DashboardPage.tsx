@@ -25,6 +25,7 @@ import { noticeAfterTick } from "../lib/dashboardBanner";
 import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DashboardSection, browserStorage } from "../components/DashboardSection";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
+import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -254,6 +255,7 @@ export function DashboardPage() {
     id: string;
     path: string;
     suggestedPath?: string;
+    resolve?: (choice: RestoreChoice) => void;
   } | null>(null);
   const [diagramMeta, setDiagramMeta] = useState<DiagramMeta[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
@@ -656,24 +658,20 @@ export function DashboardPage() {
 
   const restoreMany = async (ids: string[]) => {
     clearActionError();
-    for (const id of ids) {
-      try {
-        await api.restoreTrash(id);
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "collision") {
-          setCollision({
-            id,
-            path: err.path || "that path",
-            suggestedPath: err.suggestedPath,
-          });
-          break;
-        }
-        showFailure(err instanceof Error ? err.message : "Restore failed");
-        break;
-      }
-    }
+    const result = await restoreTrashSelection(
+      ids,
+      async (id, options) => {
+        await api.restoreTrash(id, options);
+      },
+      (info) =>
+        new Promise((resolve) => {
+          setCollision({ ...info, resolve });
+        }),
+    );
     await refresh();
     await loadTrash();
+    setStatus(restoreSummary(result));
+    return result;
   };
 
   const purgeMany = async (ids: string[]) => {
@@ -1594,7 +1592,15 @@ export function DashboardPage() {
       </main>
 
       {collision && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setCollision(null)}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            const resolve = collision.resolve;
+            setCollision(null);
+            resolve?.("cancel");
+          }}
+        >
           <div
             className="modal"
             role="dialog"
@@ -1608,13 +1614,29 @@ export function DashboardPage() {
               beside it, or replace it. Replacing moves the current item to the trash.
             </p>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setCollision(null)}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  const resolve = collision.resolve;
+                  setCollision(null);
+                  resolve?.("cancel");
+                }}
+              >
                 Cancel
               </button>
               <button
                 type="button"
                 className="btn btn-danger"
-                onClick={() => void restoreItem(collision.id, { overwrite: true })}
+                onClick={() => {
+                  if (collision.resolve) {
+                    const resolve = collision.resolve;
+                    setCollision(null);
+                    resolve("overwrite");
+                    return;
+                  }
+                  void restoreItem(collision.id, { overwrite: true });
+                }}
               >
                 Replace
               </button>
@@ -1622,7 +1644,16 @@ export function DashboardPage() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => void restoreItem(collision.id, { path: collision.suggestedPath })}
+                  onClick={() => {
+                    const suggestedPath = collision.suggestedPath;
+                    if (collision.resolve) {
+                      const resolve = collision.resolve;
+                      setCollision(null);
+                      resolve("copy");
+                      return;
+                    }
+                    void restoreItem(collision.id, { path: suggestedPath });
+                  }}
                 >
                   Restore as {displayName(collision.suggestedPath)}
                 </button>

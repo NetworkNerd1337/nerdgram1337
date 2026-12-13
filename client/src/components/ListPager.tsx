@@ -12,6 +12,33 @@ type PageView<T> = {
   showNav: boolean;
 };
 
+function elementScrolls(node: HTMLElement): boolean {
+  const overflow = window.getComputedStyle(node).overflowY;
+  if (overflow !== "auto" && overflow !== "scroll" && overflow !== "overlay") return false;
+  return node.scrollHeight > node.clientHeight + 1;
+}
+
+/** Bring the list top into view. A scrolling list resets itself. Otherwise the nearest scrolling ancestor, or the window, moves. */
+export function scrollListTopIntoView(node: HTMLElement | null) {
+  if (!node || typeof window === "undefined") return;
+  if (elementScrolls(node)) {
+    node.scrollTop = 0;
+    return;
+  }
+  let parent = node.parentElement;
+  while (parent) {
+    if (elementScrolls(parent)) {
+      const delta = node.getBoundingClientRect().top - parent.getBoundingClientRect().top;
+      parent.scrollTop += delta;
+      return;
+    }
+    if (parent === document.body || parent === document.documentElement) break;
+    parent = parent.parentElement;
+  }
+  const top = (window.scrollY || 0) + node.getBoundingClientRect().top;
+  window.scrollTo({ top: Math.max(0, top), left: window.scrollX || 0 });
+}
+
 /** The page of `items` History and Recent both show. */
 export function pageOf<T>(items: readonly T[], pageSize: PageSize, page: number): PageView<T> {
   const count = items.length;
@@ -58,9 +85,13 @@ export function useListPager<T>(items: readonly T[]) {
     if (losesFocus) pendingFocus.current = atStart ? "Next page" : "Previous page";
   };
 
+  const skipFirstScroll = useRef(true);
   useEffect(() => {
-    const node = scrollNode.current;
-    if (node) node.scrollTop = 0;
+    if (skipFirstScroll.current) {
+      skipFirstScroll.current = false;
+      return;
+    }
+    scrollListTopIntoView(scrollNode.current);
   }, [view.safePage, pageSize]);
 
   return {

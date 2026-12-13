@@ -1,6 +1,6 @@
 export const RECENT_KEY = "nerdgram.recent";
 export const RECENT_OPEN_KEY = "nerdgram.sidebar.recentOpen";
-export const RECENT_LIMIT = 10;
+export const RECENT_LIMIT = 100;
 
 export type RecentEntry = {
   path: string;
@@ -41,7 +41,7 @@ export function removeRecent(entries: readonly RecentEntry[], path: string): Rec
   return entries.filter((item) => item.path !== path);
 }
 
-/** Newest first, one row per path, capped at 10. */
+/** Newest first, one row per path, capped at RECENT_LIMIT. */
 export function touchRecent(entries: readonly RecentEntry[], path: string, at = Date.now()): RecentEntry[] {
   const trimmed = path.trim();
   if (!trimmed) return [...entries];
