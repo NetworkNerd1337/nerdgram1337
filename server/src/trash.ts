@@ -32,6 +32,8 @@ export type TrashItem = {
   favorites: string[];
   /** Set for a cable map. Diagrams omit it so older clients stay the same. */
   kind?: "cablemap";
+  /** Diagrams and cable maps inside a deleted folder. Omitted for files. */
+  itemCount?: number;
 };
 
 type TrashDataFile = {
@@ -149,6 +151,42 @@ export async function relativePathTaken(relativePath: string): Promise<boolean> 
   return pathExists(resolveSafePath(relativePath));
 }
 
+function isLibraryFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.endsWith(".mmd") || lower.endsWith(".cablemap.json");
+}
+
+async function countLibraryFiles(dir: string): Promise<number | undefined> {
+  let entries: { name: string; isDirectory: () => boolean; isFile: () => boolean }[];
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw err;
+  }
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const child = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const nested = await countLibraryFiles(child);
+      if (nested == null) return undefined;
+      count += nested;
+    } else if (entry.isFile() && isLibraryFile(entry.name)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+async function withFolderCount(item: TrashItem): Promise<TrashItem> {
+  if (item.type !== "folder") return item;
+  const itemCount = await countLibraryFiles(payloadFile(item.id, "folder"));
+  if (itemCount == null) return item;
+  return { ...item, itemCount };
+}
+
 async function finishMove(manifest: TrashManifest, keepLock = false): Promise<TrashItem> {
   const isDir = manifest.type === "folder";
   await archiveHistory(manifest.originalPath, isDir, versionsArchive(manifest.id));
@@ -183,10 +221,10 @@ export async function listTrash(): Promise<TrashItem[]> {
         await fs.rm(itemDir(manifest.id), { recursive: true, force: true });
         continue;
       }
-      items.push(await finishMove(manifest));
+      items.push(await withFolderCount(await finishMove(manifest)));
       continue;
     }
-    items.push(toPublic(manifest));
+    items.push(await withFolderCount(toPublic(manifest)));
   }
 
   items.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt) || b.id.localeCompare(a.id));

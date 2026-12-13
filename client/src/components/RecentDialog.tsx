@@ -144,7 +144,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
           aria-label="Filter recent items"
         />
       </div>
-      <div className="recent-dialog-scroll" ref={pager.scrollRef}>
+      <div className="recent-dialog-scroll" ref={pager.attachScroll}>
         {filtered.length === 0 ? (
           <div className="empty-state">{filter.trim() ? "No recent items match." : "No recent items yet."}</div>
         ) : (

@@ -515,12 +515,19 @@ Delete moves a diagram or a folder into the trash. It does not erase the files. 
 
 - If other diagrams link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you.
 - If a data file sits next to the diagram, delete asks whether to move that file to the trash too or leave it in the workspace. Trash takes the data file with the diagram, and restore puts it back beside the diagram. Keep leaves the file where it is.
-- **Trash** in the sidebar restores an item or deletes it permanently. The row shows when it was deleted, using [Date and time format](#date-and-time-format).
+- **Trash** in the sidebar restores an item or deletes it permanently. The row shows the absolute time, using [Date and time format](#date-and-time-format), and a relative age such as **deleted 3 days ago**.
+- The list uses the same pager as History and Recent. It starts at 5 per page, with **5**, **10**, **20**, and **All**. **First**, **Previous**, **Next**, and **Last** appear when the list is longer than the page. The status line reads **Showing 1–5 of 12. Page 1 of 3**. Leaving Trash and opening it again starts at 5 per page on the first page. Changing the page scrolls the list to the top and does not reload the browser page.
+- **Sort** is **Newest deleted** by default, or **Oldest deleted**, **Name**, or **Type**. Changing the sort returns to the first page.
+- A filter matches the name and the original path. **All**, **Diagrams**, **Cable maps**, and **Folders** limit the type. Changing the filter returns to the first page. **No items match this filter** offers **Clear filter**.
+- Each row has a checkbox. **Select all** covers the filtered items on every page and the count reads **12 selected**. **Restore selected** and **Delete selected permanently** act on that selection. Permanent delete asks first and states the count. The selection clears after the action and when Trash is opened again. The row buttons still restore or delete one item.
+- A deleted folder shows how many diagrams and cable maps it holds, such as **Folder · 7 items**.
+- When the original folder is gone, the row says so and names the path restore uses. Restore still puts the item back at that path and recreates the missing folders.
+- After a restore, a permanent delete, a bulk action, or **Empty trash**, the list moves to a page that still has rows, and the sidebar Trash count matches what is left.
 - **Empty trash** removes everything in the trash for good.
 
 ### Restore
 
-Restore puts the item back at its original path. If something is already there, the app asks you to restore a copy (`Name (restored).mmd`, or `Name (restored 2)` and so on) or to replace the current item. Replacing moves that current item to the trash first. A folder is one trash entry. Restore puts the whole folder back.
+Restore puts the item back at its original path. If that folder is gone, restore recreates it and still uses the original path. If something is already there, the app asks you to restore a copy (`Name (restored).mmd`, or `Name (restored 2)` and so on) or to replace the current item. Replacing moves that current item to the trash first. A folder is one trash entry. Restore puts the whole folder back.
 
 Bookmarks come off the sidebar while an item is in the trash and go back when you restore it. If you restore to a different path, the bookmark follows that path. A move or rename does the same.
 

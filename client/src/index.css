@@ -1422,6 +1422,88 @@ a.docs-link .docs-link-icon {
   overflow: hidden;
 }
 
+.trash-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-gap);
+  min-width: 0;
+}
+
+.trash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+}
+
+.trash-filter,
+.trash-sort select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0.4rem 0.55rem;
+}
+
+.trash-filter {
+  min-width: 12rem;
+  flex: 1 1 12rem;
+}
+
+.trash-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.trash-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.trash-type .btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.trash-select-all,
+.trash-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.trash-select-all input,
+.trash-check input {
+  accent-color: var(--accent);
+}
+
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.trash-restore-note {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.trash-screen .history-pager {
+  margin: 0;
+}
+
+.trash-screen .empty-state p {
+  margin: 0 0 0.75rem;
+}
+
 .list-name-line {
   flex-wrap: nowrap;
   max-width: 100%;
