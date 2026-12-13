@@ -213,11 +213,11 @@ const TOOLS: ToolDef[] = [
     title: "Render a diagram",
     annotations: readHints,
     description:
-      "Render a saved diagram or Mermaid source. format is svg or png. Send path or source, not both. SVG comes back as text. PNG is written to a file and returned as a path and a resource link, not as base64. background is a CSS hex color. More than 30 renders a minute for one token is refused.",
+      "Render a saved diagram or Mermaid source. format is svg or png. Send path or source, not both. The result is JSON and structuredContent. svg is {format, svg}. png is {format, path, uri} plus a resource link, not base64. background is a CSS hex color. More than 30 renders a minute for one token is refused.",
     inputSchema: {
       path: z.string().optional().describe("Saved diagram to render."),
       source: z.string().optional().describe("Mermaid source to render without reading a file."),
-      format: z.enum(["svg", "png"]).describe("svg returns text. png returns a file path."),
+      format: z.enum(["svg", "png"]).describe("svg returns {format, svg}. png returns {format, path, uri}."),
       background: z.string().optional().describe("CSS hex background color."),
     },
     run: async (backend, args) => {
