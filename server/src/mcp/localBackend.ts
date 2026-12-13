@@ -84,16 +84,13 @@ export function createLocalBackend(options: {
       };
     },
     async search(input) {
-      const result = await search.searchDiagrams({
+      return search.searchDiagrams({
         q: input.q,
         namesOnly: input.names === true,
         contents: input.contents !== false,
         regex: input.regex === true,
+        page: optionalPage(input),
       });
-      const parsed = optionalPage(input);
-      if (!parsed) return result;
-      const paged = slicePage(result.hits, parsed, (hit) => `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`);
-      return { ...result, hits: paged.items, nextCursor: paged.nextCursor, total: paged.total };
     },
     get(filePath) {
       return store.readFile(filePath);
