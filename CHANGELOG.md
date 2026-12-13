@@ -36,7 +36,8 @@ Also in this milestone:
 - The Recent dialog uses that same pager: 5 per page, with 5, 10, 20, and All. The filter pages the matches and returns to the first page.
 - Trash uses that pager, plus sort, a name and type filter, and bulk restore and permanent delete. A deleted folder reports how many diagrams and cable maps it holds. Each row shows how long ago it was deleted, and a note when the original folder is gone.
 - Trash and Recent page changes scroll the window or the dialog so the top of the list is visible. Bulk restore continues after a path is taken. Cancel skips that item, a message gives the counts, and the skipped items stay selected. Recent keeps the last 100 opened diagrams and cable maps. A destructive confirm focuses Cancel.
-- Recent, History, and the Bookmarks pop-up share one empty-state box and the same gap above the footer. The Bookmarks sidebar keeps its short hint. An empty Bookmarks list still accepts a drop.
+- Recent, History, and the Bookmarks pop-up share one empty-state box and the same gap above the footer. The Bookmarks pop-up uses that box when it has no bookmarks and no folders. An empty Bookmarks list still accepts a drop.
+- The Bookmarks pop-up empty box lines up with Recent and History. A new or renamed bookmark folder cannot repeat a sibling's name. Move… shows the folder path. An empty list shows one drop highlight. Up and Down close the Actions menu and return to that row's Actions button.
 - The dashboard remembers Grid or List in this browser. A missing or invalid choice starts on Grid. The choice stays across folders, Trash, and a reload.
 - The dashboard pages Folders, Diagrams, and Cable maps, and search pages Diagrams and Cable maps. Each section has its own pager. The size starts at 20, with 20, 50, 100, and All, remembered in this browser. Search can reach every match. The browser search route accepts optional limit and cursor. /api/v1, the CLI, and MCP search stay as they are.
 

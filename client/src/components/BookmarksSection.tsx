@@ -6,6 +6,7 @@ import {
   BOOKMARKS_OPEN_KEY,
   bookmarkDropIndex,
   bookmarkFolderChoices,
+  bookmarkFolderNameIssue,
   createBookmarkFolder,
   deleteBookmarkFolder,
   ensureBookmark,
@@ -65,8 +66,10 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
   const [collapsed, setCollapsed] = useState(() => readIdSet(store, BOOKMARK_FOLDERS_KEY));
   const [draft, setDraft] = useState<string | null>(null);
   const [draftParent, setDraftParent] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [draggingPath, setDraggingPath] = useState<string | null>(null);
   const [dropSpot, setDropSpot] = useState<DropSpot | null>(null);
   const draggingRef = useRef<string | null>(null);
@@ -178,14 +181,27 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
   const startDraft = (parentId: string | null, anchor?: HTMLElement | null) => {
     draftAnchor.current = anchor ?? newFolderRef.current;
     setDraft("");
+    setDraftError(null);
     setDraftParent(parentId);
     if (parentId && collapsed.has(parentId)) toggleFolder(parentId);
   };
 
   const closeDraft = () => {
     setDraft(null);
+    setDraftError(null);
     const back = draftAnchor.current ?? newFolderRef.current;
     requestAnimationFrame(() => back?.focus());
+  };
+
+  const submitDraft = (parentId: string | null) => {
+    const issue = bookmarkFolderNameIssue(state, draft ?? "", parentId);
+    if (issue) {
+      setDraftError(issue);
+      return;
+    }
+    const next = createBookmarkFolder(state, draft ?? "", newFolderId(), parentId);
+    if (next !== state) onChange(next);
+    closeDraft();
   };
 
   const renderItems = (folderId: string | null) => {
@@ -216,9 +232,11 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
           onDragOver={(event) => hoverAt(event, folderId, null)}
           onDrop={(event) => dropAt(event, folderId, null)}
         >
-          {dropSpot?.folderId === folderId && dropSpot.beforePath == null ? (
-            <span className="bookmark-insert" aria-hidden="true" />
-          ) : null}
+          {folderId === null && state.items.length === 0 && state.folders.length === 0
+            ? null
+            : dropSpot?.folderId === folderId && dropSpot.beforePath == null ? (
+              <span className="bookmark-insert" aria-hidden="true" />
+            ) : null}
         </li>
       </ul>
     );
@@ -280,15 +298,29 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
                     <input
                       aria-label={`Rename folder ${folder.name}`}
                       value={renameValue}
-                      onChange={(event) => setRenameValue(event.target.value)}
                       autoFocus
+                      onChange={(event) => {
+                        setRenameValue(event.target.value);
+                        setRenameError(null);
+                      }}
                       onKeyDown={(event) => {
                         if (event.key !== "Enter") return;
                         event.preventDefault();
+                        const issue = bookmarkFolderNameIssue(state, renameValue, folderParentId(folder), folder.id);
+                        if (issue) {
+                          setRenameError(issue);
+                          return;
+                        }
                         onChange(renameBookmarkFolder(state, folder.id, renameValue));
                         setRenaming(null);
+                        setRenameError(null);
                       }}
                     />
+                    {renameError ? (
+                      <p className="bookmark-name-error" role="alert">
+                        {renameError}
+                      </p>
+                    ) : null}
                   </div>
                 ) : dialog ? (
                   <span className="sidebar-row-label bookmark-folder-name" title={folder.name}>
@@ -348,6 +380,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
                     onClick={() => {
                       setRenaming(folder.id);
                       setRenameValue(folder.name);
+                      setRenameError(null);
                     }}
                   >
                     Rename
@@ -371,13 +404,13 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
                     <FolderDraft
                       dialog={dialog}
                       value={draft}
-                      onChange={setDraft}
-                      onCancel={closeDraft}
-                      onSubmit={() => {
-                        const next = createBookmarkFolder(state, draft, newFolderId(), folder.id);
-                        if (next !== state) onChange(next);
-                        closeDraft();
+                      error={draftError}
+                      onChange={(value) => {
+                        setDraft(value);
+                        setDraftError(null);
                       }}
+                      onCancel={closeDraft}
+                      onSubmit={() => submitDraft(folder.id)}
                     />
                   ) : null}
                 </div>
@@ -451,13 +484,13 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
             <FolderDraft
               dialog={dialog}
               value={draft}
-              onChange={setDraft}
-              onCancel={closeDraft}
-              onSubmit={() => {
-                const next = createBookmarkFolder(state, draft, newFolderId(), null);
-                if (next !== state) onChange(next);
-                closeDraft();
+              error={draftError}
+              onChange={(value) => {
+                setDraft(value);
+                setDraftError(null);
               }}
+              onCancel={closeDraft}
+              onSubmit={() => submitDraft(null)}
             />
           ) : (
             <button
@@ -478,12 +511,14 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
 function FolderDraft({
   dialog,
   value,
+  error,
   onChange,
   onCancel,
   onSubmit,
 }: {
   dialog: boolean;
   value: string;
+  error: string | null;
   onChange: (value: string) => void;
   onCancel: () => void;
   onSubmit: () => void;
@@ -492,6 +527,8 @@ function FolderDraft({
     <div className="sidebar-rename bookmark-draft">
       <input
         aria-label="New bookmark folder name"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "bookmark-folder-name-error" : undefined}
         value={value}
         placeholder="Folder name"
         autoFocus
@@ -508,6 +545,11 @@ function FolderDraft({
       <button type="button" className={commandClass(dialog, "sidebar-mini", "btn btn-ghost bookmark-command")} onClick={onCancel}>
         Cancel
       </button>
+      {error ? (
+        <p id="bookmark-folder-name-error" className="bookmark-name-error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -745,6 +787,11 @@ function RowActions({ label, dialog, children }: { label: string; dialog: boolea
       className={`sidebar-menu-panel bookmark-actions-menu${dialog ? " is-above-modal" : ""}`}
       role="menu"
       aria-label={label}
+      onClick={(event) => {
+        const button = event.target instanceof Element ? event.target.closest("button") : null;
+        const name = button?.getAttribute("aria-label") ?? "";
+        if (name.startsWith("Move ") && (name.endsWith(" up") || name.endsWith(" down"))) close(true);
+      }}
     >
       {children}
     </div>

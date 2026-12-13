@@ -251,6 +251,79 @@ describe("BookmarksDialog", () => {
     expect(onChange.mock.calls[0]?.[0].items).toEqual([{ path: "Lab/Core.mmd", folderId: null }]);
   });
 
+  it("refuses a duplicate folder name and explains it inline", () => {
+    const onChange = vi.fn();
+    ({ root } = renderBookmarksDialog(
+      { folders: [{ id: "sites", name: "Sites", parentId: null }], items: [] },
+      vi.fn(),
+      onChange,
+    ));
+    clickNamed("New folder");
+    const input = document.querySelector<HTMLInputElement>("[aria-label='New bookmark folder name']");
+    act(() => setInputValue(input as HTMLInputElement, "  sites "));
+    act(() => input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.querySelector("[role='alert']")?.textContent).toBe("A folder named sites is already here.");
+    act(() => root?.unmount());
+    ({ root } = renderBookmarksDialog(
+      {
+        folders: [
+          { id: "sites", name: "Sites", parentId: null },
+          { id: "lab", name: "Lab", parentId: null },
+        ],
+        items: [],
+      },
+      vi.fn(),
+      onChange,
+    ));
+    act(() => document.querySelector<HTMLButtonElement>("[aria-label='Actions for Lab']")?.click());
+    act(() => document.querySelector<HTMLButtonElement>("[aria-label='Rename Lab']")?.click());
+    const rename = document.querySelector<HTMLInputElement>("[aria-label='Rename folder Lab']");
+    act(() => {
+      setInputValue(rename as HTMLInputElement, "SITES");
+      rename?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.querySelector("[role='alert']")?.textContent).toBe("A folder named SITES is already here.");
+  });
+
+  it("highlights only the empty box while a drop is over it", () => {
+    ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
+    const list = document.getElementById("bookmark-dialog-list");
+    const transfer = {
+      types: ["application/x-nerdgram-path"],
+      getData: () => JSON.stringify({ path: "Lab/Core.mmd", type: "file" }),
+    };
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    Object.defineProperty(over, "dataTransfer", { value: transfer });
+    act(() => list?.dispatchEvent(over));
+    expect(list?.className).toContain("is-drop-over");
+    expect(list?.querySelector(".empty-state")).toBeTruthy();
+    expect(list?.querySelector(".bookmark-insert")).toBeNull();
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const dialogBody = css.slice(css.indexOf(".bookmark-dialog .sidebar-block-body {"));
+    expect(dialogBody.slice(0, 180)).toMatch(/padding-left:\s*0/);
+    const single = css.slice(css.indexOf(".bookmark-dialog .sidebar-block-body:has(> .dialog-empty-state) > .bookmark-drop-zone"));
+    expect(single.slice(0, 220)).toMatch(/outline:\s*none/);
+    expect(single.slice(0, 220)).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+
+  it("closes the Actions menu after Up or Down and returns focus to that row", () => {
+    ({ root } = renderBookmarksDialog({
+      folders: [],
+      items: [
+        { path: "A.mmd", folderId: null },
+        { path: "B.mmd", folderId: null },
+      ],
+    }));
+    const actions = document.querySelector<HTMLButtonElement>("[aria-label='Actions for B']");
+    act(() => actions?.click());
+    expect(document.querySelector("[role='menu']")).toBeTruthy();
+    act(() => document.querySelector<HTMLButtonElement>("[aria-label='Move B up']")?.click());
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Actions for B");
+  });
+
   it("keeps themed buttons in light and dark", () => {
     ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
     for (const theme of ["light", "dark"]) {
