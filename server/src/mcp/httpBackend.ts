@@ -84,8 +84,11 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
   }
 
   return {
-    async list(folder) {
-      const result = await call("GET", `/api/v1/diagrams?path=${encodeURIComponent(folder)}`);
+    async list(folder, page) {
+      const query = new URLSearchParams({ path: folder });
+      if (page?.limit != null) query.set("limit", String(page.limit));
+      if (page?.cursor) query.set("cursor", page.cursor);
+      const result = await call("GET", `/api/v1/diagrams?${query.toString()}`);
       return result.json;
     },
     async search(input) {
@@ -96,6 +99,8 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       if (names) query.set("names", names);
       if (contents) query.set("contents", contents);
       if (regex) query.set("regex", regex);
+      if (input.limit != null) query.set("limit", String(input.limit));
+      if (input.cursor) query.set("cursor", input.cursor);
       const result = await call("GET", `/api/v1/search?${query.toString()}`);
       return result.json;
     },
@@ -127,8 +132,11 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       if (input.format === "svg") return { format: "svg", svg: result.bytes.toString("utf8") };
       return { format: "png", png: result.bytes };
     },
-    async history(filePath) {
-      const result = await call("GET", `/api/v1/history?path=${encodeURIComponent(filePath)}`);
+    async history(filePath, page) {
+      const query = new URLSearchParams({ path: filePath });
+      if (page?.limit != null) query.set("limit", String(page.limit));
+      if (page?.cursor) query.set("cursor", page.cursor);
+      const result = await call("GET", `/api/v1/history?${query.toString()}`);
       return result.json;
     },
     async diff(input) {

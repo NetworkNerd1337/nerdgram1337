@@ -21,6 +21,7 @@ import { createRateLimiter, defaultRenderRate, renderDiagram, type RateLimit, ty
 import * as search from "./search.js";
 import * as historyApi from "./historyApi.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
+import { readListPage, slicePage } from "./pageQuery.js";
 import { httpFail } from "./storage.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "./tokens.js";
 import { installedTranslators, loadTranslators, prepareConvert } from "./translators/index.js";
@@ -202,7 +203,19 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     },
     listDiagrams: asyncHandler(async (req, res) => {
       const listing = await store.listFolder(String(req.query.path || ""));
-      res.json(listing);
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(listing);
+        return;
+      }
+      const paged = slicePage([...listing.folders, ...listing.files], page, (node) => node.path);
+      res.json({
+        path: listing.path,
+        folders: paged.items.filter((node) => node.type === "folder"),
+        files: paged.items.filter((node) => node.type === "file"),
+        nextCursor: paged.nextCursor,
+        total: paged.total,
+      });
     }),
     searchDiagrams: asyncHandler(async (req, res) => {
       const q = String(req.query.q ?? "");
@@ -217,7 +230,13 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         contents: req.query.contents !== "0" && req.query.contents !== "false",
         regex: req.query.regex === "1" || req.query.regex === "true",
       });
-      res.json(result);
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(result);
+        return;
+      }
+      const paged = slicePage(result.hits, page, (hit) => `${hit.path}\n${hit.line ?? ""}\n${hit.matchStart}`);
+      res.json({ ...result, hits: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     getDiagram: asyncHandler(async (req, res) => {
       res.json(await store.readFile(readPath(req.query.path)));
@@ -316,6 +335,16 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         ...(deleted.dataKept.length > 0 ? { dataKept: deleted.dataKept, message: deleted.message } : {}),
       });
     }),
+    listFolders: asyncHandler(async (req, res) => {
+      const listing = await store.listFolder(String(req.query.path || ""));
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ path: listing.path, folders: listing.folders });
+        return;
+      }
+      const paged = slicePage(listing.folders, page, (node) => node.path);
+      res.json({ path: listing.path, folders: paged.items, nextCursor: paged.nextCursor, total: paged.total });
+    }),
     createFolder: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;
       const created = await store.createFolder(readPath(req.body.path));
@@ -401,11 +430,25 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         background: optionalString(req.body.background, "background"),
       });
     }),
-    listTranslators: asyncHandler(async (_req, res) => {
-      res.json({ translators: await installedTranslators() });
+    listTranslators: asyncHandler(async (req, res) => {
+      const translators = await installedTranslators();
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ translators });
+        return;
+      }
+      const paged = slicePage(translators, page, (item) => item.id);
+      res.json({ translators: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
-    listExporters: asyncHandler(async (_req, res) => {
-      res.json({ exporters: await installedExporters() });
+    listExporters: asyncHandler(async (req, res) => {
+      const exporters = await installedExporters();
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json({ exporters });
+        return;
+      }
+      const paged = slicePage(exporters, page, (item) => item.id);
+      res.json({ exporters: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     exportTarget: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;
@@ -518,7 +561,14 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       res.json({ ...refreshed, saved: false });
     }),
     listHistory: asyncHandler(async (req, res) => {
-      res.json(await historyApi.listHistory(readPath(req.query.path)));
+      const full = await historyApi.listHistory(readPath(req.query.path));
+      const page = readListPage(req.query as Record<string, unknown>);
+      if (!page) {
+        res.json(full);
+        return;
+      }
+      const paged = slicePage(full.revisions, page, (revision) => revision.id);
+      res.json({ ...full, revisions: paged.items, nextCursor: paged.nextCursor, total: paged.total });
     }),
     diffHistory: asyncHandler(async (req, res) => {
       res.json(await historyApi.diffHistory(String(req.query.path || ""), req.query.from, req.query.to));

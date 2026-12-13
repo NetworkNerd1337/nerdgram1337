@@ -188,6 +188,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/schema/network.json` |
 | none | `GET /api/v1/schema/graph.json` |
 | none | `GET /api/v1/whoami` |
+| none | `GET /api/v1/folders` |
 | `nerdgram list` | `GET /api/v1/diagrams` |
 | `nerdgram search` | `GET /api/v1/search` |
 | `nerdgram get` | `GET /api/v1/diagrams/content` |

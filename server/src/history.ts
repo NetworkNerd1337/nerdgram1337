@@ -218,7 +218,7 @@ export function baselineCap(): number {
   const raw = process.env.NERDGRAM_BASELINE_CAP;
   if (raw == null || raw.trim() === "") return BASELINE_CAP;
   const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1 || value > 200) return BASELINE_CAP;
+  if (!Number.isInteger(value) || value < 1 || value > 1000) return BASELINE_CAP;
   return value;
 }
 
