@@ -368,6 +368,7 @@ In the sidebar, a folder that contains a diagram or another folder has a chevron
 - The chevron expands or collapses that branch, including a branch you currently have open. The folder name still opens the folder.
 - Empty folders have no chevron, and the names stay lined up.
 - **Expand all** and **Collapse all** sit together above the tree when any folder has something inside it. **Expand all** opens every branch. **Collapse all** closes every branch except the folders you need to see the one you have open.
+- **Root** sits directly under those buttons. It is the library top level, the same place **Dashboard** opens, and it stays expanded. The folders and diagrams at the top of the tree are indented under it. Root is not a folder on disk, so it cannot be renamed, moved, duplicated, deleted, dragged, or bookmarked. A folder that is actually named Root is still a normal folder. Dropping a diagram, a cable map, or a folder on Root moves it to the library top level. An item that is already there stays put.
 - The choice is saved in this browser. Opening a folder expands the folders above it so the current one stays visible. A later click on a caret can close that branch again.
 - A button that would change nothing stays visible and is marked disabled.
 
@@ -451,7 +452,7 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 
 ### Move to
 
-**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar is the workspace root. Trash is not a drop target.
+**Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
 
 A move that would land in the item's current folder, or put a folder inside itself or one of its subfolders, is refused. Dragging onto a diagram does nothing. If the destination already has that name, the drag is refused and nothing is overwritten. Move to… offers **Move as Name (copy)** (then **Name (copy 2)**, and so on). Bookmarks and revision history follow the file or folder.
 

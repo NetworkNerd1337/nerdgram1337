@@ -30,6 +30,8 @@ Also in this milestone:
 
 - Concurrent saves and baselines on one diagram keep every revision the server acknowledged. A lock still blocks save, rename, move, trash, and restore. Saving, naming, renaming, and removing a baseline still works while another client holds the lock.
 - Optional `limit` and `cursor` page `/api/v1` list results. Omitting them returns the full list. Unnamed history and the baseline cap both default to 100 for diagrams and cable maps. The History dialog shows 5 revisions per page, with 5, 10, 20, and All.
+- The sidebar folder tree starts with Root, the library top level. It stays expanded. Dropping a diagram, cable map, or folder on it moves that item to the top level. A folder named Root is unchanged.
+- The Recent dialog keeps a gap between the empty-state box and Clear all and Close.
 
 Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
