@@ -201,6 +201,56 @@ describe("BookmarksDialog", () => {
     expect(Number.parseFloat(menu?.style.maxWidth ?? "")).toBeLessThanOrEqual(window.innerWidth);
   });
 
+  it("shows the shared empty box only when the dialog has no bookmarks and no folders", () => {
+    ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
+    const box = document.querySelector("#bookmark-dialog-list > .empty-state");
+    expect(box?.className).toBe("empty-state dialog-empty-state");
+    expect(box?.textContent).toBe("No bookmarks yet. Bookmark a diagram or cable map to see it here.");
+    expect(document.querySelector(".sidebar-hint")).toBeNull();
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "New folder")).toBe(true);
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const rule = css.slice(css.indexOf(".recent-dialog .recent-dialog-scroll > .empty-state"), css.indexOf(".recent-row {"));
+    expect(rule).toMatch(/\.empty-state\.dialog-empty-state[\s\S]*margin-bottom:\s*var\(--dialog-gap\)/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    const narrow = css.slice(css.indexOf(".modal.recent-dialog,\n  .modal.wide {"));
+    expect(narrow.slice(0, 80)).toMatch(/width:\s*100%/);
+  });
+
+  it("keeps the folder tree when a folder has no bookmarks", () => {
+    ({ root } = renderBookmarksDialog({
+      folders: [{ id: "lab", name: "Lab", parentId: null }],
+      items: [],
+    }));
+    expect(document.querySelector(".empty-state")).toBeNull();
+    expect(document.querySelector(".sidebar-hint")).toBeNull();
+    expect(document.querySelector(".bookmark-folder-chip")?.textContent).toContain("Lab");
+    expect(document.querySelector("#bookmark-dialog-list .bookmark-drop-zone")).toBeTruthy();
+  });
+
+  it("adds a bookmark when a diagram is dropped on the empty dialog box", () => {
+    const onChange = vi.fn();
+    ({ root } = renderBookmarksDialog({ folders: [], items: [] }, vi.fn(), onChange));
+    const box = document.querySelector("#bookmark-dialog-list > .empty-state");
+    expect(box).toBeTruthy();
+    const data = new Map<string, string>([
+      ["application/x-nerdgram-path", JSON.stringify({ path: "Lab/Core.mmd", type: "file" })],
+    ]);
+    const transfer = {
+      types: ["application/x-nerdgram-path"],
+      getData: (type: string) => data.get(type) ?? "",
+    };
+    const list = document.getElementById("bookmark-dialog-list");
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    Object.defineProperty(over, "dataTransfer", { value: transfer });
+    act(() => list?.dispatchEvent(over));
+    expect(list?.className).toContain("is-drop-over");
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", { value: transfer });
+    act(() => box?.dispatchEvent(drop));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0].items).toEqual([{ path: "Lab/Core.mmd", folderId: null }]);
+  });
+
   it("keeps themed buttons in light and dark", () => {
     ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
     for (const theme of ["light", "dark"]) {

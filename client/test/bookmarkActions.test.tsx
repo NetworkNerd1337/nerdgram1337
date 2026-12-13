@@ -106,6 +106,19 @@ describe("bookmark rows", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the compact hint in an empty sidebar and still accepts a drop", () => {
+    const calls: BookmarkState[] = [];
+    root = mount({ folders: [], items: [] }, (next) => calls.push(next));
+    const hint = document.querySelector("#bookmark-list > .sidebar-hint");
+    expect(hint?.textContent).toBe("Bookmarked items appear here.");
+    expect(document.querySelector(".empty-state")).toBeNull();
+    const list = document.getElementById("bookmark-list");
+    fire(list as Element, "dragover", "Lab/Edge.cablemap.json");
+    expect(list?.className).toContain("is-drop-over");
+    fire(hint as Element, "drop", "Lab/Edge.cablemap.json");
+    expect(calls.at(-1)?.items).toEqual([{ path: "Lab/Edge.cablemap.json", folderId: null }]);
+  });
+
   it("lines New folder up with the other sidebar actions", () => {
     root = mount(state);
     const button = [...document.querySelectorAll("button")].find((item) => item.textContent === "New folder");
