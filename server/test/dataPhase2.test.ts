@@ -138,7 +138,7 @@ describe("data folder phase 2", () => {
     const code = await main(["doctor", "--json"], { stdout: (chunk) => stdout.push(chunk) });
     expect(code).not.toBe(0);
     const report = JSON.parse(stdout.join("")) as { ok: boolean; status: string; issues: { file?: string }[] };
-    expect(report.ok).toBe(true);
+    expect(report.ok).toBe(false);
     expect(report.issues.some((issue) => issue.file === "updates.json")).toBe(true);
     const repaired: string[] = [];
     const repairCode = await main(["doctor", "--repair"], { stdout: (chunk) => repaired.push(chunk) });

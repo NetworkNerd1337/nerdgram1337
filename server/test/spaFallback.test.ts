@@ -32,8 +32,8 @@ describe("SPA fallback", () => {
   it("keeps an unknown API path on the Cannot GET 404 and does not return the client page", async () => {
     const missing = await request(app()).get("/api/not-a-real-route").set("Host", HOST);
     expect(missing.status).toBe(404);
-    expect(missing.type).toBe("text/html");
-    expect(missing.text).toContain("Cannot GET /api/not-a-real-route");
+    expect(missing.type).toBe("application/json");
+    expect(missing.body).toEqual({ error: "Not found", code: "not_found" });
     expect(missing.text).not.toContain("nerdgram.appearance");
   });
 

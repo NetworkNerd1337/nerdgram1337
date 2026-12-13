@@ -109,7 +109,7 @@ describe("nerdgram CLI", () => {
     expect(refreshView.stderr).toMatch(/does not take --view/);
 
     const unknown = await runCli(["nope"]);
-    expect(unknown.code).toBe(1);
+    expect(unknown.code).toBe(2);
     expect(unknown.stderr).toMatch(/Unknown command/);
   });
 
@@ -144,7 +144,7 @@ describe("nerdgram CLI", () => {
       const failed = await runCli(["lint", broken, "--json"]);
       expect(failed.code).toBe(1);
       const body = JSON.parse(failed.stdout) as { ok: boolean; diagnostics: { severity: string }[] };
-      expect(body.ok).toBe(true);
+      expect(body.ok).toBe(false);
       expect(body.diagnostics.some((item) => item.severity === "error")).toBe(true);
     } finally {
       await fs.rm(broken, { force: true });

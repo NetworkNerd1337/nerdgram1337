@@ -1822,6 +1822,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     });
   }
 
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Not found", code: "not_found" });
+  });
+
   app.use(apiErrorHandler);
 
   return app;

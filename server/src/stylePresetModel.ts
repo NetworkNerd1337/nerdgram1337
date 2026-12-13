@@ -307,6 +307,11 @@ export function parseImportBody(value: unknown): {
 } {
   if (!isRecord(value)) throw stylePresetError("JSON object required.");
   rejectUnknown(value, IMPORT_KEYS, "import");
+  if (value.version == null) throw stylePresetError("version is missing. This release reads version 1.");
+  if (typeof value.version !== "number") throw stylePresetError("version must be a number. This release reads version 1.");
+  if (value.version > STYLE_PRESET_VERSION) {
+    throw stylePresetError(`version ${value.version} was written by a newer NerdGram. This release reads version 1.`);
+  }
   if (value.version !== STYLE_PRESET_VERSION) throw stylePresetError("version must be 1.");
   if (!Array.isArray(value.presets)) throw stylePresetError("presets must be an array.");
   if (value.presets.length > MAX_PRESETS) throw stylePresetError("That file has too many presets.");

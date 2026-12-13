@@ -44,7 +44,7 @@ describe("network schema", () => {
     const missing = clone(sample);
     delete missing.schemaVersion;
     expect(validateNetwork(missing).issues).toEqual([
-      { path: "/schemaVersion", message: "schemaVersion must be 1." },
+      { path: "/schemaVersion", message: "schemaVersion is missing. This release reads schemaVersion 1." },
     ]);
 
     const badPrefix = clone(sample) as { interfaces: { ipv4?: { prefix: number }[] }[] };

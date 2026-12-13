@@ -48,6 +48,7 @@ export type HistoryComparison = DiagramDiff & {
 
 export async function listHistory(filePath: string): Promise<HistoryList> {
   if (!String(filePath || "").trim()) throw httpFail(400, "path is required", "invalid");
+  await historyFile(filePath);
   const revisions = await listRevisions(filePath);
   const published = revisions.map(publicRevision);
   return {
@@ -111,20 +112,21 @@ export async function deleteBaseline(
 }
 
 export async function diffHistory(filePath: string, fromRef: unknown, toRef: unknown): Promise<HistoryComparison> {
-  if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim() || typeof toRef !== "string" || !toRef.trim()) {
-    throw httpFail(400, "path, from, and to are required", "invalid");
+  const toText = typeof toRef === "string" && toRef.trim() ? toRef.trim() : "current";
+  if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim()) {
+    throw httpFail(400, "path and from are required", "invalid");
   }
   if (isCableMapPath(String(filePath))) {
     const loaded = await readCableMap(String(filePath));
     const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
     const from = await resolveEndpoint(file, fromRef.trim());
-    const to = await resolveEndpoint(file, toRef.trim());
+    const to = await resolveEndpoint(file, toText);
     const diff = diffCableText(from.content, to.content);
     return { path: file.path, from: from.endpoint, to: to.endpoint, ...diff };
   }
   const file = await store.readFile(filePath);
   const from = await resolveEndpoint(file, fromRef.trim());
-  const to = await resolveEndpoint(file, toRef.trim());
+  const to = await resolveEndpoint(file, toText);
   const diff = diffDiagrams(from.content, to.content, { from: from.endpoint.label, to: to.endpoint.label });
   return { path: file.path, from: from.endpoint, to: to.endpoint, ...diff };
 }

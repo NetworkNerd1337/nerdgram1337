@@ -36,6 +36,8 @@ export const STATE_CONTRACTS: StateContract[] = [
   contract("versions/index.json", (name) => name === "versions/index.json" || name.endsWith("/index.json")),
   contract("trash/manifest.json", (name) => name.startsWith("trash/") && name.endsWith("/manifest.json")),
   contract("locks", (name) => name === "locks" || name.startsWith("locks/")),
+  contract("diagram-sightings.json", (name) => name === "diagram-sightings.json"),
+  contract("search/index.json", (name) => name === "search/index.json"),
 ];
 
 export function contractFor(name: string): StateContract | null {

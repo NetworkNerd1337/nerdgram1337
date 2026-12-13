@@ -56,10 +56,71 @@ const BOOL_FLAGS = new Set([
   "include-down",
   "create-only",
   "version",
+  "v",
+  "quiet",
+  "q",
   "repair",
   "confirm-non-empty",
   "public",
 ]);
+
+/** Flags every command accepts. `-q` is stored as `quiet` and `-v` as `version`. */
+const GLOBAL_FLAGS = new Set(["json", "quiet", "help", "url", "token", "version"]);
+
+/** Flags a command accepts besides the global ones. An unknown flag is a usage error. */
+const COMMAND_FLAGS: Record<string, readonly string[]> = {
+  render: ["output", "server"],
+  cluster: ["accept", "output"],
+  list: [],
+  search: [],
+  get: ["output"],
+  put: [],
+  export: ["output", "map"],
+  lint: ["strict", "source"],
+  "repair-links": ["dry-run", "apply"],
+  rename: ["no-update-links"],
+  move: ["no-update-links"],
+  duplicate: ["copy-data", "share-data"],
+  delete: ["with-data", "keep-data"],
+  generate: ["path", "data", "format", "view", "group-by", "vlan", "create-only", "shape", "direction", "title", "local-device", "hosts", "include-down"],
+  convert: ["output"],
+  refresh: ["data", "path", "view"],
+  diff: ["from", "to", "format", "output"],
+  baseline: ["name", "note", "id"],
+  replace: ["undo", "folder", "regex", "whole-word", "match-case", "front-matter", "no-recursive", "dry-run", "yes"],
+  template: ["name", "replace"],
+  token: ["name", "scope"],
+  sync: ["client-id", "name", "public", "confirm-non-empty"],
+  doctor: ["repair", "restore", "url"],
+  mcp: [],
+};
+
+const MAX_POSITIONALS: Record<string, number> = {
+  render: 1,
+  cluster: 1,
+  list: 1,
+  search: 32,
+  get: 1,
+  put: 2,
+  export: 2,
+  lint: 1,
+  "repair-links": 0,
+  rename: 2,
+  move: 2,
+  duplicate: 1,
+  delete: 1,
+  generate: 1,
+  convert: 2,
+  refresh: 1,
+  diff: 1,
+  baseline: 1,
+  replace: 2,
+  template: 3,
+  token: 2,
+  sync: 2,
+  doctor: 0,
+  mcp: 0,
+};
 
 const HELP = `nerdgram — automation client for NerdGram1337
 
@@ -106,17 +167,29 @@ registered target reads network JSON in this process. export of a folder
 talks to the server. Anything else uses
 NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787) and NERDGRAM_TOKEN.
 --url and --token override those. --server forces render to use a workspace
-path on the API, not a file on this computer. Exit status is 1 on errors.
+path on the API, not a file on this computer.
+
+Exit status
+  0  The command succeeded. doctor is 0 only when the data folder is ok.
+  1  A runtime error, or lint found an error. doctor is 1 for a warning.
+  2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
-  --help          Print this help and exit.
-  --version       Print the nerdgram version and code name, then exit.
+  --help, -h      Print help. nerdgram <command> --help prints that command.
+  --version, -v   Print the nerdgram version and code name, then exit.
+  --quiet, -q     Do not print the human success text. Errors still print.
+                  --json is unchanged.
   --url <url>     Server URL. Overrides NERDGRAM_URL.
   --token <token> Automation token. Overrides NERDGRAM_TOKEN.
   --json          Print one JSON object and nothing else. Success is
-                  {"ok":true, ...} with that command's fields (path, hits,
-                  diagnostics, folders, files, and the rest of the payload).
-                  Failure is {"ok":false,"error","status"} on stdout.
+                  {"ok":true, ...} only when the exit code is 0. Failure is
+                  {"ok":false,"error","status","code"} on stdout. status is
+                  an HTTP status or null. code is set when one is known.
+  --output, -o    Write the result to this file or directory.
+  --direction     generate. Flowchart direction: TD, TB, LR, RL, or BT.
+  --title         generate. Title stored on the diagram.
+  --no-update-links
+                  rename and move. Leave click targets unchanged.
   --include-down  Network data. Draw shutdown and down interfaces. Off by default.
   --create-only   Create the diagram and return 409 when the path exists.
                   Without this flag, generate creates the diagram or updates
@@ -371,20 +444,35 @@ async function shutdownCli(): Promise<void> {
 class CliError extends Error {
   readonly status: number | undefined;
   readonly details: Record<string, unknown> | undefined;
-  constructor(message: string, status?: number, details?: Record<string, unknown>) {
+  readonly usage: boolean;
+  constructor(message: string, status?: number, details?: Record<string, unknown>, usage = false) {
     super(message);
     this.status = status;
     this.details = details;
+    this.usage = usage;
   }
 }
 
-/** HTTP status when the failure has one, otherwise a stable non-null marker. */
-function failureStatus(err: unknown): number | "error" {
+function usageError(message: string): CliError {
+  return new CliError(message, undefined, { code: "usage" }, true);
+}
+
+/** HTTP status when the failure has one. Usage and local failures have none. */
+function failureStatus(err: unknown): number | null {
   if (err instanceof CliError && typeof err.status === "number") return err.status;
   if (err && typeof err === "object" && "status" in err && typeof (err as { status: unknown }).status === "number") {
     return (err as { status: number }).status;
   }
-  return "error";
+  return null;
+}
+
+function failureCode(err: unknown): string | undefined {
+  if (err instanceof CliError) {
+    const fromDetails = err.details?.code;
+    if (typeof fromDetails === "string" && fromDetails.trim()) return fromDetails;
+    if (err.usage) return "usage";
+  }
+  return undefined;
 }
 
 type RowIssue = { row?: unknown; message?: unknown; path?: unknown };
@@ -426,7 +514,7 @@ function parseArgs(argv: string[]): Parsed {
     if (arg.startsWith("--")) {
       const eq = arg.indexOf("=");
       const rawName = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
-      const name = rawName === "o" ? "output" : rawName;
+      const name = rawName === "o" ? "output" : rawName === "q" ? "quiet" : rawName === "v" ? "version" : rawName;
       if (BOOL_FLAGS.has(rawName) && eq === -1) {
         flags.set(name, true);
         continue;
@@ -439,6 +527,14 @@ function parseArgs(argv: string[]): Parsed {
     }
     if (arg === "-h") {
       flags.set("help", true);
+      continue;
+    }
+    if (arg === "-q") {
+      flags.set("quiet", true);
+      continue;
+    }
+    if (arg === "-v") {
+      flags.set("version", true);
       continue;
     }
     if (arg === "-o") {
@@ -463,9 +559,24 @@ function isJson(flags: Parsed["flags"]): boolean {
   return flags.get("json") === true;
 }
 
-function writeOut(io: Io, json: boolean, payload: Record<string, unknown>, human: string): void {
-  if (json) io.stdout(`${JSON.stringify({ ok: true, ...payload })}\n`);
-  else io.stdout(human.endsWith("\n") ? human : `${human}\n`);
+let quietOutput = false;
+
+function writeOut(io: Io, json: boolean, payload: Record<string, unknown>, human: string, ok = true): void {
+  if (json) io.stdout(`${JSON.stringify({ ok, ...payload })}\n`);
+  else if (!quietOutput) io.stdout(human.endsWith("\n") ? human : `${human}\n`);
+}
+
+function assertCommandArgs(parsed: Parsed): void {
+  const allowed = COMMAND_FLAGS[parsed.command];
+  if (!allowed) return;
+  for (const name of parsed.flags.keys()) {
+    if (GLOBAL_FLAGS.has(name) || allowed.includes(name)) continue;
+    throw usageError(`Unknown flag --${name}. Run nerdgram ${parsed.command} --help.`);
+  }
+  const max = MAX_POSITIONALS[parsed.command] ?? 0;
+  if (parsed.positionals.length > max) {
+    throw usageError(`Unexpected argument ${parsed.positionals[max]}. Run nerdgram ${parsed.command} --help.`);
+  }
 }
 
 function configOf(flags: Parsed["flags"], env: NodeJS.ProcessEnv): { base: string; token: string } {
@@ -907,24 +1018,25 @@ async function lintCommand(parsed: Parsed, io: Io): Promise<number> {
         ...unreadable.map((item) => item.message),
         ...diagnostics.map((item) => `${item.ruleId}: ${item.message}`),
       ];
-      writeOut(
-        io,
-        isJson(parsed.flags),
-        { checked: body.checked ?? 0, diagrams: body.diagrams, unreadable },
-        lines.join("\n") || `Checked ${body.checked ?? 0} diagrams.`,
-      );
       const failed =
         unreadable.length > 0 ||
         body.diagrams.some((diagram) =>
           diagram.diagnostics.some((item) => item.severity === "error" || (strict && diagram.diagnostics.length > 0)),
         );
+      writeOut(
+        io,
+        isJson(parsed.flags),
+        { checked: body.checked ?? 0, diagrams: body.diagrams, unreadable },
+        lines.join("\n") || `Checked ${body.checked ?? 0} diagrams.`,
+        !failed,
+      );
       return failed ? 1 : 0;
     }
     diagnostics = body.diagnostics ?? [];
   }
   const lines = diagnostics.map((item) => `${label}:${item.line}: ${item.severity}: ${item.ruleId}: ${item.message}`);
-  writeOut(io, isJson(parsed.flags), { path: label, diagnostics }, lines.join("\n") || "No problems.");
   const failed = diagnostics.some((item) => item.severity === "error" || (strict && diagnostics.length > 0));
+  writeOut(io, isJson(parsed.flags), { path: label, diagnostics }, lines.join("\n") || "No problems.", !failed);
   return failed ? 1 : 0;
 }
 
@@ -1013,6 +1125,9 @@ async function duplicateCommand(parsed: Parsed, io: Io): Promise<void> {
   const copyData = parsed.flags.get("copy-data") === true;
   const shareData = parsed.flags.get("share-data") === true;
   if (copyData && shareData) throw new CliError("Pass either --copy-data or --share-data.");
+  if (shareData) {
+    io.stderr("warning: --share-data remains supported. It shares the sibling data file.\n");
+  }
   const { base, token } = configOf(parsed.flags, io.env);
   const result = await callApi(base, requireToken(token), "POST", "/api/v1/diagrams/duplicate", {
     path: itemPath,
@@ -1376,10 +1491,11 @@ function runningLine(lock: InstanceLockSnapshot): string {
 }
 
 function printDoctor(io: Io, report: ReturnType<typeof dataHealthReport>, asJson: boolean, running?: InstanceLockSnapshot): number {
+  const code = doctorExit(report.status);
   if (asJson) {
     const body = running
-      ? { ok: true, ...report, runningServer: { pid: running.pid, heartbeatSeconds: heartbeatAgeSeconds(running) } }
-      : { ok: true, ...report };
+      ? { ok: code === 0, health: report.status, ...report, runningServer: { pid: running.pid, heartbeatSeconds: heartbeatAgeSeconds(running) } }
+      : { ok: code === 0, health: report.status, ...report };
     io.stdout(`${JSON.stringify(body)}\n`);
   } else {
     io.stdout(`Data folder: ${report.status}. Writable: ${report.writable ? "yes" : "no"}.\n`);
@@ -1391,7 +1507,7 @@ function printDoctor(io: Io, report: ReturnType<typeof dataHealthReport>, asJson
     }
     if (running) io.stdout(`${runningLine(running)}\n`);
   }
-  return doctorExit(report.status);
+  return code;
 }
 
 type RemoteDoctor = {
@@ -1421,21 +1537,22 @@ function remoteHasConflict(report: RemoteDoctor): boolean {
 }
 
 function printRemoteDoctor(io: Io, fetched: { body: string; report: RemoteDoctor }, asJson: boolean): number {
+  const code = doctorExit(fetched.report.status);
   if (asJson) {
-    io.stdout(fetched.body.endsWith("\n") ? fetched.body : `${fetched.body}\n`);
+    io.stdout(`${JSON.stringify({ ok: code === 0, health: fetched.report.status ?? "ok", ...fetched.report })}\n`);
   } else {
     io.stdout(`Data folder: ${fetched.report.status ?? "ok"}. Writable: ${fetched.report.writable ? "yes" : "no"}.\n`);
     for (const issue of fetched.report.issues ?? []) {
       if (issue.message) io.stdout(`${issue.message}\n`);
     }
   }
-  return doctorExit(fetched.report.status);
+  return code;
 }
 
-function refuseLiveWrite(io: Io, lock: InstanceLockSnapshot): number {
-  io.stderr(
-    `${runningLine(lock)} Stop NerdGram before nerdgram doctor --repair or --restore, or restore a quarantine set from Settings. Doctor will not write while that server holds the lock.\n`,
-  );
+function refuseLiveWrite(io: Io, lock: InstanceLockSnapshot, asJson: boolean): number {
+  const message = `${runningLine(lock)} Stop NerdGram before nerdgram doctor --repair or --restore, or restore a quarantine set from Settings. Doctor will not write while that server holds the lock.`;
+  if (asJson) io.stdout(`${JSON.stringify({ ok: false, error: message, status: null, code: "locked", health: "degraded" })}\n`);
+  else io.stderr(`${message}\n`);
   return 2;
 }
 
@@ -1506,7 +1623,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
   }
   const holder = lock ? lockHolderKind(lock) : "stale";
   if ((repair || restore) && lock && (holder === "local-server" || holder === "other-host")) {
-    return refuseLiveWrite(io, lock);
+    return refuseLiveWrite(io, lock, asJson);
   }
   if (lock && holder === "local-server" && !repair && !restore) {
     const fetched = await doctorFromLockPort(lock.port);
@@ -1539,7 +1656,8 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
       return 0;
     } catch (err) {
       const message = err instanceof Error ? err.message : "That quarantine set could not be restored.";
-      io.stderr(`${message}\n`);
+      if (asJson) io.stdout(`${JSON.stringify({ ok: false, error: message, status: null, code: "invalid" })}\n`);
+      else io.stderr(`${message}\n`);
       return 2;
     }
   }
@@ -1583,17 +1701,28 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     streams.stderr(`${message}\n`);
-    return 1;
+    return 2;
   }
-  if (parsed.flags.get("version") === true) {
-    streams.stdout(`nerdgram ${cliVersion()}\n`);
+  quietOutput = parsed.flags.get("quiet") === true;
+  if (parsed.flags.get("version") === true && !parsed.command) {
+    if (isJson(parsed.flags)) {
+      streams.stdout(`${JSON.stringify({ ok: true, name: "nerdgram", version: cliVersion() })}\n`);
+    } else {
+      streams.stdout(`nerdgram ${cliVersion()}\n`);
+    }
     return 0;
   }
-  if (parsed.flags.get("help") === true || parsed.command === "help" || parsed.command === "") {
+  const helpTopic = parsed.command === "help" ? parsed.positionals[0] ?? "" : parsed.flags.get("help") === true ? parsed.command : "";
+  if (helpTopic) {
+    streams.stdout(commandHelp(helpTopic));
+    return 0;
+  }
+  if (parsed.flags.get("help") === true || parsed.command === "" ) {
     streams.stdout(HELP);
-    return parsed.command === "" && parsed.flags.get("help") !== true && parsed.positionals.length === 0 ? 0 : 0;
+    return 0;
   }
   try {
+    assertCommandArgs(parsed);
     switch (parsed.command) {
       case "render":
         await renderCommand(parsed, streams);
@@ -1672,18 +1801,26 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         }
         return 0;
       default:
-        throw new CliError(`Unknown command ${parsed.command}. Run nerdgram --help.`);
+        throw usageError(`Unknown command ${parsed.command}. Run nerdgram --help.`);
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    const code = failureCode(err);
+    const usage = err instanceof CliError && err.usage;
     if (isJson(parsed.flags)) {
       const errors = err instanceof CliError && Array.isArray(err.details?.errors) ? err.details.errors : undefined;
       streams.stdout(
-        `${JSON.stringify({ ok: false, error: message, status: failureStatus(err), ...(errors ? { errors } : {}) })}\n`,
+        `${JSON.stringify({ ok: false, error: message, status: failureStatus(err), ...(code ? { code } : {}), ...(errors ? { errors } : {}) })}\n`,
       );
     } else streams.stderr(`${message}\n`);
-    return 1;
+    return usage ? 2 : 1;
   }
+}
+
+function commandHelp(command: string): string {
+  const lines = HELP.split("\n").filter((line) => line.includes(`nerdgram ${command} `) || line.startsWith(`  nerdgram ${command}`));
+  if (lines.length === 0) return `${HELP}\nUnknown command ${command}.\n`;
+  return [`nerdgram ${command}`, "", ...lines, "", "Global flags: --json, --quiet/-q, --url, --token, --help, --version/-v.", "Unknown flags and extra arguments exit 2."].join("\n") + "\n";
 }
 
 function isDirectRun(): boolean {

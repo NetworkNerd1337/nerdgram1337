@@ -445,14 +445,17 @@ export function createMutationGuard(options: {
     // Lucid and Visio import sends the file bytes. Origin checks above still apply.
     const contentType = singleHeader(req.headers["content-type"]);
     const mcpDelete = req.path === "/mcp" && req.method.toUpperCase() === "DELETE";
+    const deleteDiagram =
+      req.method.toUpperCase() === "DELETE" &&
+      (req.path === "/api/v1/diagrams" || req.path === "/api/diagrams");
     const foreignFile = req.path === "/api/import/foreign" && req.method.toUpperCase() === "POST";
     if (foreignFile) {
       if (!isOctetStream(contentType)) {
-        res.status(415).json({ error: "Content-Type must be application/octet-stream" });
+        res.status(415).json({ error: "Content-Type must be application/octet-stream", code: "unsupported_media" });
         return;
       }
-    } else if (!mcpDelete && !isJsonContentType(contentType)) {
-      res.status(415).json({ error: "Content-Type must be application/json" });
+    } else if (!mcpDelete && !deleteDiagram && !isJsonContentType(contentType)) {
+      res.status(415).json({ error: "Content-Type must be application/json", code: "unsupported_media" });
       return;
     }
 

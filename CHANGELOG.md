@@ -6,7 +6,22 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+### 3.0.0 Horizon
+
+Breaking changes. The package version stays 2.7.19 until the release pull request.
+
+- Unknown CLI flags, including `--flag=value`, and extra positional arguments exit 2.
+- `-q` and `--quiet` are flags. They are not folder names.
+- `--json` sets `ok` to true only when the process exits 0. `status` is a number or null. `code` is included when one is known.
+- `nerdgram list` and `nerdgram export` of a missing folder, and the matching HTTP routes, are not-found. A file path used as a folder is 400 and the message has no filesystem path. History of a missing diagram is 404.
+- `/api` errors are JSON with `error` and `code`, including unknown paths, 415, and 500. A 500 message has no filesystem path.
+- `Accept-Version` other than `1` is rejected. Responses send `X-API-Version: 1`.
+- History diff `to` defaults to `current` when it is omitted.
+- `DELETE /api/v1/diagrams?path=` needs no JSON body.
+- `nerdgram_replace_preview` is a read tool.
+- Settings JSON gains `schemaVersion`. A newer `schemaVersion` is left untouched. Network JSON version errors name a missing value, a bad type, or a newer file.
+
+Upgrade notes. Scripts that passed unknown flags, or that treated an empty list as "folder missing", need to handle exit 2 and 404. JSON clients that branched on `status: "error"` should branch on `status === null`. `ok: true` on a lint or doctor failure is no longer returned. Existing diagram files and schemaVersion 1 data keep loading. NerdGram backs up a `.meta` file before it migrates that file.
 
 ## 2.7.19 "Chronometer" - 2026-12-12
 
