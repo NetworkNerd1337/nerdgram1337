@@ -51,6 +51,14 @@ export const V1_ROUTES: readonly V1Route[] = [
   },
   {
     method: "get",
+    path: "/whoami",
+    scope: "read",
+    operationId: "getWhoami",
+    summary: "The current token name and scope. nerdgram mcp uses this to choose read or read-write tools. This route does not write.",
+    tag: "Meta",
+  },
+  {
+    method: "get",
     path: "/diagrams",
     scope: "read",
     operationId: "listDiagrams",

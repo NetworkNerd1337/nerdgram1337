@@ -33,6 +33,7 @@ Stop the app before you replace it. Diagrams stay where they are when you keep t
 - A missing folder is 404, not an empty list. A missing diagram history is 404.
 - `Accept-Version` must be `1` when you send it. Read `X-API-Version`.
 - A settings file from an older release still loads. NerdGram copies it under `.meta/backups/` before adding `schemaVersion`. A file written by a newer release is left untouched.
+- MCP clients that treated "Tool not found" as the only write-tool failure now also see `code` `forbidden`. An idle session id comes back **404**, and the client initializes again. Create and put reject empty text and text with no Mermaid diagram type. `text` and `local_device` on the LLDP prompt still work.
 
 ## Upgrading to 2.1.27
 

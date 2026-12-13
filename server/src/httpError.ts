@@ -57,7 +57,9 @@ export function httpError(err: unknown): { status: number; body: Record<string, 
     }
     const body: Record<string, unknown> = { error: errorMessage };
     if (appCode) body.code = appCode;
-    else if (nameTooLong || errno === "ENOTDIR") body.code = "invalid";
+    else if (nameTooLong || errno === "ENOTDIR" || (status === 400 && /escapes|invalid path/i.test(errorMessage))) {
+      body.code = "invalid";
+    }
     else if (status === 404) body.code = "not_found";
     else if (status >= 500) body.code = "internal";
     else if (status === 503 && (errno === "EACCES" || errno === "EPERM" || errno === "EROFS" || errno === "ENOSPC")) {

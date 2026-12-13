@@ -726,7 +726,7 @@ export async function duplicateItem(
   if (companions.length > 0 && options.copyData == null) {
     throw httpFail(
       409,
-      "This diagram has a data file beside it. Choose whether to copy that file or share it.",
+      "This diagram has a data file beside it. Set copyData true to copy that file, or false to share it.",
       "data",
       { files: companions },
     );
@@ -896,7 +896,7 @@ export async function deleteItem(relativePath: string, options: DeleteOptions = 
   if (companions.length > 0 && options.deleteData == null) {
     throw httpFail(
       409,
-      "A data file sits next to this diagram. Choose whether to trash that file or keep it.",
+      "A data file sits next to this diagram. Set deleteData true to trash that file, or false to keep it.",
       "data",
       { files: companions },
     );

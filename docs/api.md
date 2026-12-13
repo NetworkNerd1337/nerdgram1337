@@ -89,11 +89,12 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | GET | `/api/v1/openapi.json` | `public` | Returns this OpenAPI document. No token. | none |
 | GET | `/api/v1/schema/network.json` | `public` | Returns the network JSON Schema. Same document as `docs/schema/network.schema.json`, with `$id` set from this request. No token. | none |
 | GET | `/api/v1/schema/graph.json` | `public` | Returns the generic nodes, edges, and links JSON Schema, with `$id` set from this request. No token. | none |
+| GET | `/api/v1/whoami` | `read` | Returns the current token `name` and `scope`. `nerdgram mcp` uses this. It does not write. | none |
 | GET | `/api/v1/diagrams` | `read` | Lists folders and diagrams in one folder. Each diagram has `layers`: true when that flowchart has layered views turned on, and false otherwise. | query `path` (empty is the root) |
 | GET | `/api/v1/search` | `read` | Searches diagram names and text. | query `q` (required), `names`, `contents`, `regex` (`0` or `1`) |
 | GET | `/api/v1/diagrams/content` | `read` | Reads one diagram's source and metadata. | query `path` (required) |
-| POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **201** on success. | body `path`, `content` |
-| PUT | `/api/v1/diagrams` | `read-write` | Creates or overwrites a diagram. `expectedHash` and `expectedMtimeMs` return **409** when the file changed. `force` overwrites. | body `path`, `content`, `force`, `expectedHash`, `expectedMtimeMs` |
+| POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **400** when the text is empty or has no Mermaid diagram type. **201** on success. | body `path`, `content` |
+| PUT | `/api/v1/diagrams` | `read-write` | Creates or overwrites a diagram. `expectedHash` and `expectedMtimeMs` return **409** when the file changed. `force` overwrites. **400** when the text is empty or has no Mermaid diagram type. | body `path`, `content`, `force`, `expectedHash`, `expectedMtimeMs` |
 | POST | `/api/v1/diagrams/rename` | `read-write` | Renames a diagram or folder and updates click links. **409** when `updateLinks` is false and another diagram links here. | body `from`, `to`, `updateLinks` (default true) |
 | POST | `/api/v1/diagrams/move` | `read-write` | Moves a diagram or folder, updates click links, and moves a sibling data file. **409** `same` when the item is already in `toFolder`. | body `from`, `toFolder` (empty is the root), `updateLinks` |
 | POST | `/api/v1/diagrams/duplicate` | `read-write` | Duplicates a diagram or folder. **409** with `files` when a sibling data file exists and `copyData` is omitted. **409** when `to` already exists. | body `path`, optional `to`, `copyData` |

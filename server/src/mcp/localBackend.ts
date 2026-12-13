@@ -1,7 +1,7 @@
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "../diagramDataFiles.js";
 import { lintWorkspaceCached } from "../diagramLintCache.js";
 import * as historyApi from "../historyApi.js";
-import { lintDiagramSource } from "../mermaidSyntax.js";
+import { lintDiagramSource, unsavableDiagramMessage } from "../mermaidSyntax.js";
 import * as store from "../fsStore.js";
 import { resolveSafePath } from "../paths.js";
 import { createRateLimiter, renderDiagram } from "../renderDiagram.js";
@@ -134,6 +134,8 @@ export function createLocalBackend(options: {
       return historyApi.diffHistory(input.path, input.from, input.to);
     },
     async create(input) {
+      const blocked = await unsavableDiagramMessage(input.content);
+      if (blocked) throw httpFail(400, blocked, "invalid");
       try {
         await store.readFile(input.path);
         throw httpFail(409, "A diagram already exists at that path.", "exists", { path: input.path });
@@ -143,7 +145,9 @@ export function createLocalBackend(options: {
       }
       return store.writeFile(input.path, input.content);
     },
-    put(input) {
+    async put(input) {
+      const blocked = await unsavableDiagramMessage(input.content);
+      if (blocked) throw httpFail(400, blocked, "invalid");
       return store.writeFile(input.path, input.content, {
         expectedHash: input.expectedHash ?? null,
         force: input.expectedHash == null,
