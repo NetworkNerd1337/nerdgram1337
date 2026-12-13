@@ -45,6 +45,7 @@ import {
   type DragItem,
   type DragPayload,
 } from "../lib/drag";
+import { useDashboardDragScroll } from "../lib/dragScroll";
 import { attentionBadgeCount } from "../lib/attention";
 import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
@@ -316,6 +317,7 @@ export function DashboardPage() {
   const [importDrafts, setImportDrafts] = useState<ImportDraft[] | null>(null);
   const [importFolder, setImportFolder] = useState("");
   const [dragPath, setDragPath] = useState<string | null>(null);
+  useDashboardDragScroll(dragPath !== null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {

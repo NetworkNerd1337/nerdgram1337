@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bookmarkInsertIsNoOp,
   bookmarkScrollDelta,
+  edgeScrollDelta,
   folderDropBand,
   folderDropIntent,
   folderInsertIsNoOp,
@@ -29,6 +30,22 @@ describe("bookmark box auto-scroll", () => {
     expect(bookmarkScrollDelta(98, 0, 100)).toBeGreaterThan(0);
     expect(bookmarkScrollDelta(Number.NaN, 0, 100)).toBe(0);
     expect(bookmarkScrollDelta(10, 0, 0)).toBe(0);
+  });
+
+  it("ramps the step toward the edge and keeps the bookmark delta on that same math", () => {
+    const edge = Math.abs(edgeScrollDelta(0, 0, 400));
+    const midBand = Math.abs(edgeScrollDelta(14, 0, 400));
+    const inner = Math.abs(edgeScrollDelta(27, 0, 400));
+    expect(edge).toBeGreaterThan(midBand);
+    expect(midBand).toBeGreaterThan(inner);
+    expect(inner).toBeGreaterThan(0);
+    expect(edgeScrollDelta(200, 0, 400)).toBe(0);
+    expect(bookmarkScrollDelta(2, 0, 100)).toBe(edgeScrollDelta(2, 0, 100));
+    expect(bookmarkScrollDelta(-10, 0, 100)).toBe(edgeScrollDelta(-10, 0, 100));
+    expect(edgeScrollDelta(2, 0, 400, { constantStep: 4 })).toBe(-4);
+    expect(edgeScrollDelta(20, 0, 400, { constantStep: 4 })).toBe(-4);
+    expect(edgeScrollDelta(390, 0, 400, { constantStep: 4 })).toBe(4);
+    expect(edge).toBeGreaterThan(4);
   });
 });
 

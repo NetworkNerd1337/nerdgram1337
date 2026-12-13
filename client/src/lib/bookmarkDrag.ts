@@ -157,23 +157,49 @@ function dragBlocked(event: DragEvent): boolean {
 const SCROLL_EDGE = 28;
 const SCROLL_STEP = 12;
 
+/** One slower step for the whole band when the user prefers reduced motion. */
+export const REDUCED_SCROLL_STEP = 4;
+
+export type EdgeScrollOptions = {
+  /** When set, every step inside the band uses this size instead of the ramp. */
+  constantStep?: number;
+};
+
 /**
  * Pixels to add to scrollTop. Negative scrolls toward the top.
  * The pointer has to be near the box edge. The middle returns 0.
+ * Closer to the edge is a larger step, unless constantStep is set.
  */
-export function bookmarkScrollDelta(clientY: number, top: number, bottom: number): number {
+export function edgeScrollDelta(
+  clientY: number,
+  top: number,
+  bottom: number,
+  options?: EdgeScrollOptions,
+): number {
   if (!Number.isFinite(clientY) || !Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top) return 0;
   const height = bottom - top;
   const band = Math.min(SCROLL_EDGE, Math.max(12, height * 0.22));
+  const stepOf = (closeness: number) => {
+    if (options?.constantStep != null) {
+      if (!Number.isFinite(options.constantStep) || options.constantStep <= 0) return 0;
+      return Math.max(1, Math.round(options.constantStep));
+    }
+    return Math.max(1, Math.round(SCROLL_STEP * closeness));
+  };
   if (clientY < top + band) {
     const closeness = (top + band - clientY) / band;
-    return -Math.max(1, Math.round(SCROLL_STEP * closeness));
+    return -stepOf(closeness);
   }
   if (clientY > bottom - band) {
     const closeness = (clientY - (bottom - band)) / band;
-    return Math.max(1, Math.round(SCROLL_STEP * closeness));
+    return stepOf(closeness);
   }
   return 0;
+}
+
+/** Bookmark-box scroll. Same band and ramp as before. */
+export function bookmarkScrollDelta(clientY: number, top: number, bottom: number): number {
+  return edgeScrollDelta(clientY, top, bottom);
 }
 
 /** The nearest box that can actually scroll, or the document scroller when the page itself moves. */
@@ -203,11 +229,18 @@ export function nudgeBookmarkScroll(node: Element, clientY: number): boolean {
   return box.scrollTop !== before;
 }
 
-/** Keep scrolling while the pointer stays in the edge band. Stop on drag end or unmount. */
-export function useBookmarkAutoScroll() {
-  const pointer = useRef<{ node: Element; clientY: number } | null>(null);
+type ScrollSample = { node: Element; clientY: number };
+
+/**
+ * Keep scrolling while the pointer stays in the edge band.
+ * The caller supplies the nudge. Stop clears the pointer and the pending frame.
+ */
+export function useEdgeAutoScroll(nudge: (sample: ScrollSample) => boolean) {
+  const pointer = useRef<ScrollSample | null>(null);
   const frame = useRef<number | null>(null);
   const pump = useRef<() => void>(() => undefined);
+  const nudgeRef = useRef(nudge);
+  nudgeRef.current = nudge;
 
   const stop = useCallback(() => {
     pointer.current = null;
@@ -222,7 +255,7 @@ export function useBookmarkAutoScroll() {
       frame.current = null;
       const sample = pointer.current;
       if (!sample) return;
-      const moved = nudgeBookmarkScroll(sample.node, sample.clientY);
+      const moved = nudgeRef.current(sample);
       if (pointer.current && moved) frame.current = requestAnimationFrame(() => pump.current());
     };
     return stop;
@@ -234,6 +267,11 @@ export function useBookmarkAutoScroll() {
   }, []);
 
   return { track, stop };
+}
+
+/** Keep scrolling the bookmark box while the pointer stays in the edge band. Stop on drag end or unmount. */
+export function useBookmarkAutoScroll() {
+  return useEdgeAutoScroll((sample) => nudgeBookmarkScroll(sample.node, sample.clientY));
 }
 
 /** Drag a bookmark folder to nest it, un-nest it, or reorder it among siblings. */

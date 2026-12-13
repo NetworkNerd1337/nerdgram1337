@@ -459,6 +459,8 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 
 **Move to…** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
 
+While that drag is in progress, holding the pointer near the top or bottom of the window scrolls the page. The closer the pointer is to the edge, the faster it scrolls. The top edge sits below the sticky bar, using the same offset as a page change. The sidebar folder tree scrolls the same way when that list is taller than its box, so a folder that is out of view can still be a drop target. Letting go, pressing Escape, or moving the pointer away from the edge stops the scroll. A browser that asks for less motion scrolls more slowly, at one speed. The Bookmarks pop-up keeps its own edge scroll.
+
 A move that would land in the item's current folder, or put a folder inside itself or one of its subfolders, is refused. Dragging onto a diagram does nothing. If the destination already has that name, the drag is refused and nothing is overwritten. Move to… offers **Move as Name (copy)** (then **Name (copy 2)**, and so on). Bookmarks and revision history follow the file or folder.
 
 ### Duplicate
