@@ -40,13 +40,14 @@ export function windowScrollClearance(): number {
   return gap + bar.getBoundingClientRect().height;
 }
 
-/** Bring the list top into view. A scrolling list resets itself. Otherwise the nearest scrolling ancestor, or the window, moves. */
+/** Bring the list top into view. A scrolling list resets itself. A scrolling ancestor inside a dialog does the same, and the walk stops at the dialog so the page behind it stays put. Outside a dialog, the nearest scrolling ancestor or the window moves. */
 export function scrollListTopIntoView(node: HTMLElement | null) {
   if (!node || typeof window === "undefined") return;
   if (elementScrolls(node)) {
     node.scrollTop = 0;
     return;
   }
+  const dialog = node.closest('[role="dialog"]');
   let parent = node.parentElement;
   while (parent) {
     if (elementScrolls(parent)) {
@@ -54,8 +55,13 @@ export function scrollListTopIntoView(node: HTMLElement | null) {
       parent.scrollTop += delta;
       return;
     }
+    if (dialog && parent === dialog) break;
     if (parent === document.body || parent === document.documentElement) break;
     parent = parent.parentElement;
+  }
+  if (dialog) {
+    node.scrollTop = 0;
+    return;
   }
   const top = (window.scrollY || 0) + node.getBoundingClientRect().top - windowScrollClearance();
   window.scrollTo({ top: Math.max(0, top), left: window.scrollX || 0 });
@@ -182,7 +188,7 @@ export function ListPager({
     const label = pendingFocus.current;
     if (!label) return;
     pendingFocus.current = null;
-    navRef.current?.querySelector<HTMLButtonElement>(`[aria-label="${label}"]:not([disabled])`)?.focus();
+    navRef.current?.querySelector<HTMLButtonElement>(`[aria-label="${label}"]:not([disabled])`)?.focus({ preventScroll: true });
   }, [pendingFocus, safePage, pageSize]);
 
   const full = `Showing ${start + 1}–${rangeEnd} of ${count}${showNav ? `. Page ${safePage + 1} of ${pageCount}` : ""}`;

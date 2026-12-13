@@ -53,6 +53,51 @@ describe("pager scroll target", () => {
     modal.remove();
   });
 
+  it("does not scroll the window when a dialog list is not overflowing", () => {
+    const page = document.createElement("div");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const list = document.createElement("div");
+    dialog.appendChild(list);
+    page.appendChild(dialog);
+    document.body.appendChild(page);
+    scrolling(page, 2000);
+    page.scrollTop = 140;
+    list.scrollTop = 30;
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(80);
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(box(320));
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    scrollListTopIntoView(list);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(page.scrollTop).toBe(140);
+    expect(list.scrollTop).toBe(0);
+    page.remove();
+  });
+
+  it("scrolls a list ancestor inside the dialog and leaves the page behind it", () => {
+    const page = document.createElement("div");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const body = document.createElement("div");
+    const list = document.createElement("div");
+    body.appendChild(list);
+    dialog.appendChild(body);
+    page.appendChild(dialog);
+    document.body.appendChild(page);
+    scrolling(page, 2000);
+    scrolling(body, 900);
+    page.scrollTop = 140;
+    body.scrollTop = 120;
+    vi.spyOn(body, "getBoundingClientRect").mockReturnValue(box(10));
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(box(90));
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    scrollListTopIntoView(list);
+    expect(body.scrollTop).toBe(200);
+    expect(page.scrollTop).toBe(140);
+    expect(scrollTo).not.toHaveBeenCalled();
+    page.remove();
+  });
+
   it("scrolls the window for the Trash page", () => {
     const list = document.createElement("div");
     document.body.appendChild(list);

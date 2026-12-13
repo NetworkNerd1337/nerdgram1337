@@ -228,6 +228,32 @@ describe("RecentDialog", () => {
     expect(document.querySelector(".history-pager")).toBeNull();
   });
 
+  it("does not scroll the window when the recent list is not overflowing", () => {
+    ({ root } = renderRecentDialog(many(12)));
+    const list = document.querySelector(".recent-dialog-scroll");
+    const page = document.createElement("div");
+    document.body.appendChild(page);
+    page.style.overflowY = "auto";
+    Object.defineProperty(page, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(page, "clientHeight", { value: 200, configurable: true });
+    page.scrollTop = 140;
+    if (!(list instanceof HTMLElement)) throw new Error("missing recent list");
+    list.scrollTop = 24;
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(80);
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue({
+      top: 280, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 280, toJSON() { return {}; },
+    });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    act(() => {
+      pagerButton("Next")?.click();
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(page.scrollTop).toBe(140);
+    expect(list.scrollTop).toBe(0);
+    expect(document.body.textContent).toMatch(/Showing 6.10 of 12/);
+    page.remove();
+  });
+
   it("clamps to the last page when that page loses its card, and reopening starts at 5", () => {
     function Host() {
       const [items, setItems] = useState(many(6));
@@ -288,11 +314,13 @@ describe("RecentDialog", () => {
 
   it("moves focus to the opposite pager button when the focused one is disabled", () => {
     ({ root } = renderRecentDialog(many(6)));
+    const focus = vi.spyOn(HTMLButtonElement.prototype, "focus");
     act(() => {
       pagerButton("Next")?.click();
     });
     expect(pagerButton("Next")?.hasAttribute("disabled")).toBe(true);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous page");
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it("keeps the dialog in light and dark", () => {

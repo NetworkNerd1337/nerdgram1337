@@ -142,6 +142,31 @@ describe("history dialog pages", () => {
     expect(container?.textContent).toMatch(/Showing 1.12 of 12/);
   });
 
+  it("does not scroll the window when the history list is not overflowing", async () => {
+    await renderDialog();
+    const list = container?.querySelector(".history-list");
+    const page = document.createElement("div");
+    document.body.appendChild(page);
+    page.style.overflowY = "auto";
+    Object.defineProperty(page, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(page, "clientHeight", { value: 200, configurable: true });
+    page.scrollTop = 140;
+    if (!(list instanceof HTMLElement)) throw new Error("list missing");
+    expect(list.className).not.toContain("is-scrollable");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(80);
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue({
+      top: 320, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 320, toJSON() { return {}; },
+    });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    await act(async () => {
+      button("Next")?.click();
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(page.scrollTop).toBe(140);
+    expect(container?.textContent).toMatch(/Showing 6.10 of 12/);
+    page.remove();
+  });
+
   it("scrolls the revision list to the top when the page or the page size changes", async () => {
     await renderDialog();
     const list = container?.querySelector(".history-list");
@@ -195,11 +220,13 @@ describe("history dialog pages", () => {
     await act(async () => {
       button("Next")?.click();
     });
+    const focus = vi.spyOn(HTMLButtonElement.prototype, "focus");
     await act(async () => {
       button("Next")?.click();
     });
     expect(button("Next")?.hasAttribute("disabled")).toBe(true);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous page");
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(container?.textContent).toMatch(/Showing 11.12 of 12/);
 
     await act(async () => {
