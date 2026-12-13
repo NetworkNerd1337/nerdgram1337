@@ -147,7 +147,7 @@ describe("RecentDialog", () => {
     });
     const empty = document.querySelector(".recent-dialog-scroll > .empty-state");
     expect(empty?.textContent).toBe("No recent items match.");
-    expect(empty?.className).toBe("empty-state");
+    expect(empty?.className).toBe("empty-state dialog-empty-state");
     const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
     const emptyRule = css.slice(
       css.indexOf(".recent-dialog .recent-dialog-scroll > .empty-state"),

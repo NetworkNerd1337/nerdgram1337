@@ -228,4 +228,51 @@ describe("history dialog pages", () => {
     expect(container?.querySelectorAll(".history-item")).toHaveLength(5);
     expect(container?.textContent).toContain("The last 100 unnamed");
   });
+
+  it("keeps the empty box and the dialog gap above Close", async () => {
+    history.mockResolvedValue({
+      path: "Net.mmd",
+      retention: 100,
+      baselineCap: 100,
+      baselineCount: 0,
+      revisions: [],
+    });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <HistoryDialog path="Net.mmd" lockToken={null} canRestore onClose={onClose} onRestored={() => undefined} />,
+      );
+    });
+    const empty = container.querySelector(".modal-scroll > .empty-state");
+    expect(empty?.className).toBe("empty-state dialog-empty-state");
+    expect(empty?.textContent).toContain("No earlier versions yet. Save baseline keeps the current diagram.");
+    await act(async () => {
+      root?.render(
+        <HistoryDialog
+          path="Lab.cablemap.json"
+          lockToken={null}
+          canRestore
+          subject="cable map"
+          onClose={onClose}
+          onRestored={() => undefined}
+        />,
+      );
+    });
+    expect(container.querySelector(".modal-scroll > .empty-state")?.textContent).toContain(
+      "No earlier versions yet. Save baseline keeps the current map.",
+    );
+    expect(container.querySelector(".history-pager")).toBeNull();
+    expect(container.querySelector(".modal-actions")?.textContent).toBe("Close");
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const rule = css.slice(css.indexOf(".recent-dialog .recent-dialog-scroll > .empty-state"), css.indexOf(".recent-row {"));
+    expect(rule).toMatch(/\.empty-state\.dialog-empty-state/);
+    expect(rule).toMatch(/margin-bottom:\s*var\(--dialog-gap\)/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+    const look = css.slice(css.indexOf(".empty-state {"), css.indexOf(".error-banner {"));
+    expect(look).toMatch(/border:\s*1px dashed var\(--line\)/);
+    expect(look).toMatch(/color:\s*var\(--ink-soft\)/);
+    expect(look).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+  });
 });

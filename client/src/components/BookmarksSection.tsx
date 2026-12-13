@@ -8,10 +8,10 @@ import {
   bookmarkFolderChoices,
   createBookmarkFolder,
   deleteBookmarkFolder,
+  ensureBookmark,
   folderParentId,
   moveBookmark,
   moveBookmarkFolder,
-  placeBookmark,
   readFlag,
   readIdSet,
   removeBookmark,
@@ -24,6 +24,7 @@ import {
 } from "../lib/bookmarks";
 import { bookmarkInsertIsNoOp, folderDropBand, useBookmarkAutoScroll, useBookmarkFolderDrag } from "../lib/bookmarkDrag";
 import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
+import { ITEM_DRAG_TYPE, readDragItem } from "../lib/drag";
 import { displayName } from "../lib/paths";
 
 type BookmarksSectionProps = {
@@ -118,7 +119,16 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
 
   const isBookmarkDrag = (event: DragEvent) => {
     if (draggingRef.current) return true;
-    return [...event.dataTransfer.types].includes(BOOKMARK_DRAG);
+    const types = [...event.dataTransfer.types];
+    return types.includes(BOOKMARK_DRAG) || types.includes(ITEM_DRAG_TYPE);
+  };
+
+  const draggedPath = (event: DragEvent) => {
+    const bookmark = event.dataTransfer.getData(BOOKMARK_DRAG);
+    if (bookmark) return bookmark;
+    if (draggingRef.current) return draggingRef.current;
+    const item = readDragItem(event.dataTransfer);
+    return item?.type === "file" ? item.path : "";
   };
 
   const claimDrag = (event: DragEvent) => {
@@ -134,7 +144,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
     if (!isBookmarkDrag(event)) return;
     if (draggingPath && event.currentTarget instanceof Element) trackScroll(event.currentTarget, event.clientY);
     if (!claimDrag(event)) return;
-    const moving = event.dataTransfer.getData(BOOKMARK_DRAG) || draggingRef.current || "";
+    const moving = draggedPath(event);
     if (bookmarkInsertIsNoOp(state.items, folderId, beforePath, moving)) {
       setDropSpot((current) => (current == null ? current : null));
       return;
@@ -145,11 +155,11 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
   };
 
   const dropAt = (event: DragEvent, folderId: string | null, beforePath: string | null) => {
-    const path = event.dataTransfer.getData(BOOKMARK_DRAG) || draggingRef.current;
+    const path = draggedPath(event);
     if (!path) return;
     if (!claimDrag(event)) return;
     if (path !== beforePath) {
-      onChange(placeBookmark(state, path, folderId, bookmarkDropIndex(state.items, folderId, beforePath, path)));
+      onChange(ensureBookmark(state, path, folderId, bookmarkDropIndex(state.items, folderId, beforePath, path)));
     }
     finishDrag();
   };
@@ -379,7 +389,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
     );
   };
 
-  const rootHovered = Boolean(draggingPath) && dropSpot?.folderId === null;
+  const rootHovered = dropSpot?.folderId === null;
   const folderRoot = folderDrag.dragging && folderDrag.inside(null);
   const listOpen = dialog || open;
 
@@ -416,13 +426,24 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
             if (folderDrag.hover(event, null, "inside")) return;
             hoverAt(event, null, null);
           }}
+          onDragLeave={(event) => {
+            const next = event.relatedTarget;
+            if (next instanceof Node && event.currentTarget.contains(next)) return;
+            setDropSpot((current) => (current?.folderId === null ? null : current));
+          }}
           onDrop={(event) => {
             if (folderDrag.drop(event, null, "inside")) return;
             dropAt(event, null, null);
           }}
         >
           {state.items.length === 0 && state.folders.length === 0 ? (
-            <p className="sidebar-hint">Bookmarked items appear here.</p>
+            dialog ? (
+              <div className="empty-state dialog-empty-state">
+                No bookmarks yet. Bookmark a diagram or cable map to see it here.
+              </div>
+            ) : (
+              <p className="sidebar-hint">Bookmarked items appear here.</p>
+            )
           ) : null}
           {renderItems(null)}
           {renderFolders(null)}

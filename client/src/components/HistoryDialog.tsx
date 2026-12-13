@@ -303,7 +303,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
               </form>
             )}
             {revisions.length === 0 ? (
-              <div className="empty-state">
+              <div className="empty-state dialog-empty-state">
                 No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : "diagram"}.
               </div>
             ) : (

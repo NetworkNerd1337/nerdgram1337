@@ -7256,7 +7256,8 @@ body[data-presenting="true"] .support-link {
   width: 100%;
 }
 
-.recent-dialog .recent-dialog-scroll > .empty-state {
+.recent-dialog .recent-dialog-scroll > .empty-state,
+.empty-state.dialog-empty-state {
   margin-bottom: var(--dialog-gap);
 }
 
@@ -7395,7 +7396,11 @@ body[data-presenting="true"] .support-link {
 .sidebar-block-body.is-dragging .bookmark-folder.is-drop-over,
 .sidebar-block-body.is-dragging.is-folder-drop,
 .bookmark-manage.is-dragging.is-folder-drop,
-.bookmark-manage.is-dragging .bookmark-folder.is-drop-over {
+.bookmark-manage.is-dragging .bookmark-folder.is-drop-over,
+.sidebar-block-body.is-drop-over > .dialog-empty-state,
+.sidebar-block-body.is-folder-drop > .dialog-empty-state,
+.sidebar-block-body.is-drop-over > .sidebar-hint,
+.sidebar-block-body.is-folder-drop > .sidebar-hint {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);

@@ -160,6 +160,13 @@ export function bookmarkDropIndex(
   return at < 0 ? siblings.length : at;
 }
 
+/** Add a path that is not bookmarked yet, then place it. An existing bookmark is only moved. */
+export function ensureBookmark(state: BookmarkState, path: string, folderId: string | null, index: number): BookmarkState {
+  if (!path || state.items.some((item) => item.path === path)) return placeBookmark(state, path, folderId, index);
+  if (folderId && !state.folders.some((folder) => folder.id === folderId)) return state;
+  return placeBookmark({ ...state, items: [...state.items, { path, folderId: null }] }, path, folderId, index);
+}
+
 /** Move a bookmark into a folder (or the top level) at a sibling index. */
 export function placeBookmark(state: BookmarkState, path: string, folderId: string | null, index: number): BookmarkState {
   if (folderId && !state.folders.some((folder) => folder.id === folderId)) return state;

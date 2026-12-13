@@ -146,7 +146,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
       </div>
       <div className="recent-dialog-scroll" ref={pager.attachScroll}>
         {filtered.length === 0 ? (
-          <div className="empty-state">{filter.trim() ? "No recent items match." : "No recent items yet."}</div>
+          <div className="empty-state dialog-empty-state">{filter.trim() ? "No recent items match." : "No recent items yet."}</div>
         ) : (
           <ul className="recent-grid" role="grid" aria-label="Recent items">
             {pager.items.map((item, index) => {
