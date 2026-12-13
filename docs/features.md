@@ -1320,7 +1320,7 @@ Each card shows a preview, the name, a short description, a category, and the di
 
 ### Shipped templates
 
-Shipped templates include a network topology and a home lab (Network), a flowchart and a sequence (Software), a firewall rule policy (Security), and a rack elevation (Data Center), plus starters for WAN, cloud, security, industrial, data center, and planning diagrams. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737).
+Shipped templates include a network topology, a home lab, and enterprise starters for a dual-datacenter hub-and-spoke with a DCI, a datacenter east-west breakout, a three-tier campus, a collapsed-core branch, an SD-WAN overlay, dual-ISP BGP, out-of-band management, and hub networks for Azure, AWS, and GCP (Network), a flowchart and a sequence (Software), a firewall rule policy (Security), and a rack elevation (Data Center), plus starters for WAN, cloud, security, industrial, data center, and planning diagrams. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737). Autonomous system numbers are documentation values (64496–64511) or private values (65000 and up).
 
 Cable maps are not files in `templates/`. The gallery adds Single IDF, MDF and two IDFs, Branch office, Campus backbone, Data center row, and Multi-floor riser. The names in those schedules are synthetic. They are not read from a `.mmd` file, and saving one writes a `.cablemap.json` file right away.
 

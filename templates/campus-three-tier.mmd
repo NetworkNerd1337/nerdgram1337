@@ -1,0 +1,45 @@
+---
+title: Three-tier campus
+config:
+  theme: neo
+nerdgram:
+  description: A redundant core pair, distribution pairs for two buildings, access switches, and a wireless controller, with an uplink to the WAN edge.
+  tags:
+    - network
+    - campus
+    - wireless
+  category: Network
+---
+flowchart TB
+    subgraph edge [WAN edge]
+        wan["WAN 192.0.2.1"]
+    end
+    subgraph core [Core]
+        c1["Core-1"]
+        c2["Core-2"]
+    end
+    subgraph bldgA [Building A]
+        dA1["Dist-A1"]
+        dA2["Dist-A2"]
+        accA["Access A"]
+    end
+    subgraph bldgB [Building B]
+        dB1["Dist-B1"]
+        dB2["Dist-B2"]
+        accB["Access B"]
+        wlc["WLC 10.30.0.10"]
+    end
+    wan --> c1
+    wan --> c2
+    c1 --- c2
+    c1 --> dA1
+    c2 --> dA2
+    c1 --> dB1
+    c2 --> dB2
+    dA1 --- dA2
+    dB1 --- dB2
+    dA1 --> accA
+    dA2 --> accA
+    dB1 --> accB
+    dB2 --> accB
+    accB --> wlc

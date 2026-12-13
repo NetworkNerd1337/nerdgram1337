@@ -1,0 +1,59 @@
+---
+title: AWS transit network
+config:
+  theme: neutral
+nerdgram:
+  description: A Transit Gateway with prod, dev, inspection, and shared VPCs. Direct Connect uses a DX Gateway and a transit VIF, with a site-to-site VPN backup.
+  tags:
+    - network
+    - aws
+    - transit-gateway
+    - direct-connect
+  category: Network
+---
+flowchart LR
+    subgraph onprem [On premises]
+        cr["Customer router 10.70.0.1"]
+    end
+    subgraph dx [Direct Connect]
+        dxloc["DX location"]
+        dxgw["DX Gateway"]
+        tvif["Transit VIF"]
+    end
+    subgraph transit [Transit]
+        tgw["Transit Gateway"]
+    end
+    subgraph insp [Inspection VPC]
+        nfw["Network Firewall"]
+        gwlbe["GWLB endpoint"]
+    end
+    subgraph prod [Prod VPC]
+        igw["IGW"]
+        alb["ALB"]
+        nat["NAT GW"]
+        app["App AZ-a 10.71.1.0/24"]
+        nlb["NLB"]
+    end
+    subgraph dev [Dev VPC]
+        devapp["Dev 10.72.1.0/24"]
+    end
+    subgraph shared [Shared VPC]
+        r53["Route 53 Resolver"]
+        plink["PrivateLink"]
+    end
+    cr -->|"Direct Connect"| dxloc
+    dxloc --> dxgw
+    dxgw --> tvif
+    tvif --> tgw
+    cr -->|"VPN backup"| tgw
+    tgw --> nfw
+    nfw --> gwlbe
+    gwlbe --> alb
+    igw --> alb
+    alb --> app
+    app --> nat
+    app --> nlb
+    tgw --> devapp
+    tgw --> r53
+    app --> plink
+    r53 --> plink

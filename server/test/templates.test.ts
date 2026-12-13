@@ -16,6 +16,16 @@ const HOST = "127.0.0.1:8787";
 const SHIPPED = [
   { id: "network-topology", title: "Network topology", category: "Network", diagramType: "Flowchart", theme: "forest" },
   { id: "home-lab", title: "Home lab", category: "Network", diagramType: "Flowchart", theme: "neo" },
+  { id: "dc-hub-spoke-dci", title: "Dual-datacenter hub-and-spoke", category: "Network", diagramType: "Flowchart", theme: "forest" },
+  { id: "dc-breakout-east-west", title: "Datacenter east-west breakout", category: "Network", diagramType: "Flowchart", theme: "neo" },
+  { id: "campus-three-tier", title: "Three-tier campus", category: "Network", diagramType: "Flowchart", theme: "neo" },
+  { id: "branch-collapsed-core", title: "Collapsed-core branch", category: "Network", diagramType: "Flowchart", theme: "neutral" },
+  { id: "sdwan-enterprise", title: "Enterprise SD-WAN", category: "Network", diagramType: "Flowchart", theme: "default" },
+  { id: "bgp-multihoming", title: "Dual-ISP BGP", category: "Network", diagramType: "Flowchart", theme: "dark" },
+  { id: "oob-management", title: "Out-of-band management", category: "Network", diagramType: "Flowchart", theme: "base" },
+  { id: "cloud-azure-network", title: "Azure hub-and-spoke network", category: "Network", diagramType: "Flowchart", theme: "default" },
+  { id: "cloud-aws-network", title: "AWS transit network", category: "Network", diagramType: "Flowchart", theme: "neutral" },
+  { id: "cloud-gcp-network", title: "GCP shared VPC network", category: "Network", diagramType: "Flowchart", theme: "forest" },
   { id: "firewall-policy", title: "Firewall rule policy", category: "Security", diagramType: "Flowchart", theme: "neutral" },
   { id: "rack-elevation", title: "Rack elevation", category: "Data Center", diagramType: "Block", theme: "redux" },
   { id: "flowchart-starter", title: "Flowchart starter", category: "Software", diagramType: "Flowchart", theme: "dark" },
@@ -81,6 +91,20 @@ describe("bundled templates", () => {
     const ranks = categories.map((name) => order.indexOf(name));
     expect(ranks.every((rank) => rank >= 0)).toBe(true);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+    expect(templates.filter((item) => item.category === "Network").map((item) => item.id).slice(0, 12)).toEqual([
+      "network-topology",
+      "home-lab",
+      "dc-hub-spoke-dci",
+      "dc-breakout-east-west",
+      "campus-three-tier",
+      "branch-collapsed-core",
+      "sdwan-enterprise",
+      "bgp-multihoming",
+      "oob-management",
+      "cloud-azure-network",
+      "cloud-aws-network",
+      "cloud-gcp-network",
+    ]);
 
     for (const expected of SHIPPED) {
       const item = templates.find((entry) => entry.id === expected.id);

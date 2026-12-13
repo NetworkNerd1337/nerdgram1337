@@ -1,0 +1,36 @@
+---
+title: Dual-ISP BGP
+config:
+  theme: dark
+nerdgram:
+  description: Two edge routers, each with eBGP to one ISP, iBGP between them, a firewall pair, and a DMZ.
+  tags:
+    - network
+    - bgp
+    - edge
+  category: Network
+---
+flowchart LR
+    subgraph isps [ISPs]
+        ispA["ISP-A AS 64496"]
+        ispB["ISP-B AS 64497"]
+    end
+    subgraph edge [Edge AS 65001]
+        e1["Edge-1 203.0.113.10"]
+        e2["Edge-2 198.51.100.10"]
+    end
+    subgraph fw [Firewalls]
+        fw1["FW-1"]
+        fw2["FW-2"]
+    end
+    subgraph dmz [DMZ]
+        dmzHost["DMZ 192.0.2.40"]
+    end
+    ispA -->|"eBGP"| e1
+    ispB -->|"eBGP"| e2
+    e1 -->|"iBGP"| e2
+    e1 --> fw1
+    e2 --> fw2
+    fw1 --- fw2
+    fw1 --> dmzHost
+    fw2 --> dmzHost
