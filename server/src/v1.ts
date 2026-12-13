@@ -165,7 +165,21 @@ function readFormat(value: unknown): RenderFormat {
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
 
+export const API_CONTRACT_VERSION = "1";
+
 export function mountAutomationApi(app: Express, options: MountV1Options = {}): void {
+  app.use("/api/v1", (req, res, next) => {
+    const requested = req.header("accept-version");
+    if (requested && requested !== API_CONTRACT_VERSION && requested !== "v1") {
+      res.status(400).json({
+        error: `This server implements API contract ${API_CONTRACT_VERSION}. Accept-Version ${requested} is not supported.`,
+        code: "unsupported_version",
+      });
+      return;
+    }
+    res.setHeader("X-API-Version", API_CONTRACT_VERSION);
+    next();
+  });
   const limiter = options.renderLimiter ?? createRateLimiter(options.renderRate ?? defaultRenderRate());
   const handlers: Record<string, RequestHandler> = {
     getOpenApi: asyncHandler(async (_req, res) => {
@@ -299,6 +313,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     }),
     exportDiagrams: asyncHandler(async (req, res) => {
       const folder = String(req.query.path || "");
+      await store.assertExistingFolder(folder);
       const files = walkFiles(await store.buildTree(folder || "."));
       if (files.length > MAX_EXPORT_FILES) throw httpFail(413, "That folder has too many diagrams to export at once.", "too_large");
       const exported: { path: string; content: string }[] = [];

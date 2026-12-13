@@ -45,9 +45,15 @@ The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `
 
 The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
 
-Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, `PATCH`, and `DELETE` needs `Content-Type: application/json`, including `DELETE /api/v1/diagrams`. Without that header the response is **415** and `{"error":"Content-Type must be application/json"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=` does not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
+
+## Versioning
+
+`/api/v1` is contract 1. `X-API-Version: 1` is on every `/api/v1` response. OpenAPI `info.version` stays the app version. `info.x-contract-version` is `1`. `Accept-Version` other than `1` or `v1` is **400** `unsupported_version`. Browser routes under `/api` are unversioned and are not this contract. A breaking change to `/api/v1` waits for a new major and is announced in the changelog. Contract 1 stays for the 3.x line.
+
+A **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors. **409** is a conflict with existing data. **422** is not used. **404** `not_found` is a missing path. **415** `unsupported_media` is a bad content type. Unknown `/api` paths are JSON **404**. Pagination is out of scope for contract 1.
 
 ## Status codes
 

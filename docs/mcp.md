@@ -165,7 +165,7 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 | `nerdgram_generate` | read-write | |
 | `nerdgram_upsert` | read-write | |
 | `nerdgram_refresh` | read-write | |
-| `nerdgram_replace_preview` | read-write | `readOnlyHint` |
+| `nerdgram_replace_preview` | read | `readOnlyHint` |
 | `nerdgram_replace_apply` | read-write | `destructiveHint` |
 | `nerdgram_baseline` | read-write | |
 
@@ -259,9 +259,9 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`.
+Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`.
 
-Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_preview`, `nerdgram_replace_apply`, `nerdgram_baseline`.
+Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 
 Create a read token with `--scope read`, or choose **Read** on the settings page. Create a read-write token with `--scope read-write`.
 

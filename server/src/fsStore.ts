@@ -218,11 +218,27 @@ export async function listDiagramMeta(): Promise<{ diagrams: DiagramMeta[]; unre
   return { diagrams, unreadable };
 }
 
+/** A missing folder is 404. A file path is 400 and the message has no absolute path. */
+export async function assertExistingFolder(relativePath = ""): Promise<void> {
+  if (!relativePath) return;
+  const abs = resolveSafePath(relativePath);
+  let stat: Awaited<ReturnType<typeof fs.stat>>;
+  try {
+    stat = await fs.stat(abs);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") throw httpFail(code === "ENOTDIR" ? 400 : 404, code === "ENOTDIR" ? "That path is a file, not a folder." : "Not found", code === "ENOTDIR" ? "invalid" : "not_found");
+    throw err;
+  }
+  if (!stat.isDirectory()) throw httpFail(400, "That path is a file, not a folder.", "invalid");
+}
+
 export async function listFolder(relativePath = ""): Promise<{
   path: string;
   folders: TreeNode[];
   files: TreeNode[];
 }> {
+  await assertExistingFolder(relativePath);
   const tree = await buildTree(relativePath || ".");
   return {
     path: relativePath || "",

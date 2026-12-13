@@ -427,7 +427,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "nerdgram_replace_preview",
-    scope: "write",
+    scope: "read",
     title: "Preview find and replace",
     annotations: { ...readHints, idempotentHint: true },
     description:

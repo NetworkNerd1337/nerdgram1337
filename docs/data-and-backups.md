@@ -59,7 +59,7 @@ On a Node install, copy the `diagrams/` folder, or the directory `NERDGRAM_DATA_
 
 Do not run `docker volume rm` on a volume you still want.
 
-NerdGram's own settings and history files under `.meta` carry `schemaVersion`. A file from an older build is migrated in place after a copy is written to `.meta/backups/<fromVersion>-<time>/`. The last 3 of those backups are kept. A file from a newer build is not overwritten. NerdGram serves a fresh copy and asks you to upgrade or restore.
+NerdGram's own settings and history files under `.meta` carry `schemaVersion`. Files that already had `version` keep it as a legacy alias. A file from an older build is migrated in place after a copy is written to `.meta/backups/<fromVersion>-<time>/`. The last 3 of those backups are kept. A file from a newer build is not overwritten. NerdGram serves a fresh copy and asks you to upgrade or restore. Diagram files are not migrated by this step.
 
 `.meta/instance-lock.json` is the heartbeat for this process. A second install on the same folder is a note. That is expected on a shared library.
 

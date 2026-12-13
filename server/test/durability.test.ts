@@ -288,7 +288,8 @@ describe("trash, history, conflicts, and locks", () => {
       .get("/api/history")
       .query({ path: "Lab/Core.mmd" })
       .set("Host", HOST);
-    expect(oldHistory.body.revisions).toEqual([]);
+    expect(oldHistory.status).toBe(404);
+    expect(oldHistory.body.code).toBe("not_found");
 
     const moved = await request(app)
       .post("/api/move")
@@ -315,7 +316,8 @@ describe("trash, history, conflicts, and locks", () => {
       .get("/api/history")
       .query({ path: "Notes.mmd" })
       .set("Host", HOST);
-    expect(whileTrashed.body.revisions).toEqual([]);
+    expect(whileTrashed.status).toBe(404);
+    expect(whileTrashed.body.code).toBe("not_found");
 
     const listed = await request(app).get("/api/trash").set("Host", HOST);
     await request(app).post("/api/trash/restore").set(json).send({ id: listed.body.items[0].id });

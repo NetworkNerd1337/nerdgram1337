@@ -35,6 +35,19 @@ const VLAN_FIELDS = new Set(["id", "name"]);
 const ROOT_FIELDS = new Set(["schemaVersion", "format", "devices", "interfaces", "links", "vlans", "neighbors"]);
 const NEIGHBOR_FIELDS = new Set(["cdp", "lldp", "localDevice"]);
 
+/** Missing, mistyped, and newer schema versions get different messages. */
+export function schemaVersionMessage(value: unknown): string | null {
+  if (value == null) return "schemaVersion is missing. This release reads schemaVersion 1.";
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    return "schemaVersion must be a number. This release reads schemaVersion 1.";
+  }
+  if (value > 1) {
+    return `schemaVersion ${value} was written by a newer NerdGram. This release reads schemaVersion 1. Upgrade NerdGram, or export a schemaVersion 1 file.`;
+  }
+  if (value !== 1) return "schemaVersion must be 1.";
+  return null;
+}
+
 export function validateNetwork(value: unknown): { document: NetworkDocument | null; issues: SchemaIssue[] } {
   const issues: SchemaIssue[] = [];
   if (!isRecord(value)) {
@@ -42,9 +55,8 @@ export function validateNetwork(value: unknown): { document: NetworkDocument | n
     return { document: null, issues };
   }
   rejectUnknown(value, ROOT_FIELDS, "", issues);
-  if (value.schemaVersion !== 1) {
-    issues.push({ path: "/schemaVersion", message: "schemaVersion must be 1." });
-  }
+  const versionIssue = schemaVersionMessage(value.schemaVersion);
+  if (versionIssue) issues.push({ path: "/schemaVersion", message: versionIssue });
   if (value.format != null && value.format !== "network") {
     issues.push({ path: "/format", message: 'format must be "network" when it is set.' });
   }

@@ -57,7 +57,7 @@ An info note, such as a case-insensitive disk, prints as `Info:` and does not ch
 
 It does not change diagrams. `--restore <ts>` copies that quarantine set back. Both refuse while a live server holds the lock. Stop the app first, or restore a quarantine set from Settings. `--url http://127.0.0.1:8787` reads `GET /api/doctor` from a running server instead of the local folder. `--json` prints one JSON object and nothing else. Success is `{"ok":true, ...}` with that command's fields, such as `path`, `hits`, `diagnostics`, `folders`, and `files`. Failure is `{"ok":false,"error","status"}` on stdout, and the process exits `1`.
 
-`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse. A failure with no HTTP status uses `"error"`.
+`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse, or `null` when it does not. `code` is set when one is known. Exit 0 is success. Exit 1 is a runtime error or a lint finding. Exit 2 is a usage error, including an unknown flag, or a degraded doctor report. `ok` is true only for exit 0. `--quiet` and `-q` hide the human success text. `nerdgram <command> --help` prints that command. Accepted flags include `--output` / `-o`, `--direction`, `--title`, and `--no-update-links`.
 
 `generate --format network` needs `--view l3` (subnets), `--view l2` (VLANs, trunks, and LAGs), or `--view layered` (both, with element tags). `--group-by` and `--vlan` are not used with layered. `--include-down` draws shutdown and down interfaces. `--vlan` is an integer from 1 to 4094 and keeps Layer 2 links that carry that VLAN. `--group-by` is `platform` or `capability` for CDP and LLDP, `vrf` for a Layer 3 network view, and `site`, `role`, or `platform` for a Layer 2 network view. `refresh` rejects `--view`. The view is already in the diagram. `render <file> --server` renders a workspace path such as `Sites/Campus.mmd`. A file on this computer is rendered without `--server`. Passing that file with `--server` says so, instead of `Not found`.
 
@@ -274,6 +274,20 @@ jobs:
 ```
 
 To render from a running server instead, create a read token, store it as a secret, and set `NERDGRAM_URL` and `NERDGRAM_TOKEN`.
+
+## CLI, API, and MCP
+
+The same job uses the same idea on each surface, with these names:
+
+| Job | CLI | API | MCP |
+| --- | --- | --- | --- |
+| Delete | `delete` | `DELETE /api/v1/diagrams` | `nerdgram_trash` |
+| Generate input | `--data <file>` | `text` | `data` |
+| Sibling data | `--copy-data`, `--share-data`, `--with-data`, `--keep-data` | `copyData`, `deleteData` | the same JSON fields |
+| Overwrite | `put` sends `force: true` | PUT is 409 unless `force` or `expectedHash` | `force: true` when `expectedHash` is omitted |
+| Diff target | `--to` defaults to current | `to` defaults to current | `to` is still required by the tool schema |
+
+`mkdir`, lint of unsaved source, generate preview, link repair, and replace undo are API routes. The CLI has `repair-links` and `replace --undo`. MCP does not add those tools in this release. Convert and design export stay local CLI commands. A read token can call `nerdgram_replace_preview`.
 
 ## See also
 
