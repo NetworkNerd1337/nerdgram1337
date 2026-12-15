@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- The Cable map start screen puts Grid and List on the right of the search row, with space between that row and the maps. In an empty library, **templates** is a link to the Cable maps section of the gallery.
 
 ## 3.0.0 "Horizon" - 2026-12-13
 

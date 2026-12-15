@@ -6,8 +6,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cablePreviewSvg } from "../../server/src/cableMap/views.ts";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
+import { CableStart } from "../src/cable/CableStart";
 import { cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableMatchReason, sortCableMaps } from "../src/lib/cableLibrary";
 import { CableMapCards } from "../src/pages/DashboardPage";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
@@ -126,7 +129,48 @@ describe("cable map cards", () => {
       );
     });
     expect(host.querySelector(".empty-state")?.textContent).toContain("No cable maps here yet");
-    expect(host.querySelector("a")?.getAttribute("href")).toBe("/templates?category=Cable%20maps#template-cable-maps");
+    const link = host.querySelector(".empty-state a");
+    expect(link?.textContent).toBe("templates");
+    expect(link?.getAttribute("href")).toBe("/templates?category=Cable%20maps#template-cable-maps");
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const rule = css.slice(css.indexOf(".empty-state a {"), css.indexOf(".error-banner {"));
+    expect(rule).toMatch(/color:\s*var\(--accent\)/);
+    expect(rule).toMatch(/text-decoration:\s*underline/);
+    expect(rule).toMatch(/a:hover,\s*\n\.empty-state a:focus-visible/);
+    expect(rule).toMatch(/outline:\s*2px solid var\(--accent\)/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
+  });
+
+  it("puts Grid and List on the right and marks the pressed view", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CableStart maps={[]} query="" onQuery={() => undefined} onDraft={() => undefined} tree={[]} onChanged={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    const bar = host.querySelector(".cable-library-bar");
+    const toggle = bar?.querySelector(".toolbar-end .view-toggle");
+    expect(toggle).toBeTruthy();
+    expect(bar?.querySelector(".cable-field")).toBeTruthy();
+    const grid = [...(toggle?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Grid");
+    const list = [...(toggle?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "List");
+    expect(grid?.getAttribute("aria-pressed")).toBe("true");
+    expect(list?.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => {
+      list?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(grid?.getAttribute("aria-pressed")).toBe("false");
+    expect(list?.getAttribute("aria-pressed")).toBe("true");
+    const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const layout = css.slice(css.indexOf(".cable-library-bar {"), css.indexOf(".cable-field,"));
+    expect(layout).toMatch(/flex-wrap:\s*wrap/);
+    expect(layout).toMatch(/gap:\s*var\(--dialog-gap\)/);
+    expect(layout).toMatch(/margin-left:\s*auto/);
+    expect(layout).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(/);
   });
 
   it("uses the file name for a copy and does not repeat the stored name", async () => {

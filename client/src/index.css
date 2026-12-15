@@ -4207,6 +4207,24 @@ button.status-pill {
   background: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
 }
 
+.empty-state a {
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.empty-state a:hover,
+.empty-state a:focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+.empty-state a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .error-banner {
   position: relative;
   z-index: 50;
@@ -9095,6 +9113,25 @@ g.edgeLabel.is-traced {
   background: var(--accent-soft);
   color: var(--ink);
 }
+.cable-library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--dialog-gap);
+  margin: var(--dialog-gap) 0;
+}
+
+.cable-library-bar > .cable-field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.cable-library-bar > .toolbar-end {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
 .cable-field,
 .cable-inline,
 .cable-form label {

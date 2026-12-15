@@ -2830,7 +2830,7 @@ export function CableMapCards({
   if (maps.length === 0) {
     return (
       <div className="empty-state">
-        No cable maps here yet. <Link to={CABLE_TEMPLATES_HREF}>Browse cable map templates</Link>
+        No cable maps here yet. Browse cable map <Link to={CABLE_TEMPLATES_HREF}>templates</Link>
       </div>
     );
   }
