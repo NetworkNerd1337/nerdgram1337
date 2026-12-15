@@ -2014,7 +2014,12 @@ export function DashboardPage() {
                   ? "No diagrams with the selected tags."
                   : layeredOnly && files.length > 0
                     ? "No layered diagrams here."
-                    : "No diagrams here yet. Create one, import a .mmd file, or paste Mermaid markdown."}
+                    : (
+                      <>
+                        No diagrams here yet. Create one, import a .mmd file, paste Mermaid markdown, or browse{" "}
+                        <Link to="/templates">templates</Link>.
+                      </>
+                    )}
               </div>
             ) : view === "grid" ? (
               <div className="card-grid">

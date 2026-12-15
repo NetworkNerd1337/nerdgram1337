@@ -81,6 +81,22 @@ describe("dashboard folder and trash addresses", () => {
     return document.querySelector("h1")?.textContent ?? "";
   }
 
+  it("points an empty Diagrams section at the template gallery", async () => {
+    tree.mockResolvedValue({ tree: [] });
+    await renderAt("/");
+    const empty = [...document.querySelectorAll(".empty-state")].find((node) =>
+      node.textContent?.startsWith("No diagrams here yet"),
+    );
+    expect(empty?.textContent).toBe(
+      "No diagrams here yet. Create one, import a .mmd file, paste Mermaid markdown, or browse templates.",
+    );
+    const link = empty?.querySelector("a");
+    expect(link?.textContent).toBe("templates");
+    expect(link?.getAttribute("href")).toBe("/templates");
+    expect(empty?.textContent).not.toContain("No diagrams with the selected tags.");
+    expect(empty?.textContent).not.toContain("No layered diagrams here.");
+  });
+
   it("opens the named folder when the address also asks for Trash", async () => {
     await renderAt("/?trash=1&folder=Closet");
     expect(heading()).toBe("Closet");
