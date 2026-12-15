@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.0.1 "Horizon" - 2026-12-15
+
 - The Cable map start screen puts Grid and List on the right of the search row, with space between that row and the maps. In an empty library, **templates** is a link to the Cable maps section of the gallery.
 - The Cable map start screen uses the same Auto-refresh setting as the dashboard, the same Filter by tag row, and collapsible tag sections with Expand all and Collapse all. A map with several tags is listed in each section. Maps with no tags are in Untagged, last.
 - **Upload a file** on From data, and on cable map Generate from data, lists the extensions for the source you picked. The file chooser accepts those same types. Auto-detect lists every built-in type. A translator uses its metadata, or `.txt` when it does not declare any.
