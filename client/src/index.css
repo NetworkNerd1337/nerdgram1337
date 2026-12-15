@@ -9129,6 +9129,10 @@ g.edgeLabel.is-traced {
 
 .cable-library-bar > .toolbar-end {
   flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
   margin-left: auto;
 }
 

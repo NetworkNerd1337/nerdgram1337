@@ -91,6 +91,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
 
   return {
     dialogs,
+    dialogOpen: renamePath !== null || movePath !== null || deletePath !== null,
     favorited: (path: string) => favorites.includes(path),
     dragPath: null as string | null,
     onDragStart: () => undefined,

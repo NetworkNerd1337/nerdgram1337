@@ -1,0 +1,145 @@
+/**
+ * @vitest-environment happy-dom
+ */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it } from "vitest";
+import { CableStart } from "../src/cable/CableStart";
+import { DASHBOARD_REFRESH_KEY } from "../src/lib/dashboardRefresh";
+import { cableSectionStorageKey } from "../src/lib/cableLibrary";
+import type { CableMapIndex } from "../src/hooks/useWorkspace";
+
+function map(path: string, tags: string[] = []): CableMapIndex {
+  const name = path.replace(/\.cablemap\.json$/, "");
+  return { path, name, mtimeMs: 1, runs: 0, labels: [], tags };
+}
+
+const maps = [
+  map("alpha.cablemap.json", ["fiber", "copper"]),
+  map("beta.cablemap.json", ["fiber"]),
+  map("gamma.cablemap.json"),
+];
+
+describe("cable map start screen", () => {
+  let root: Root | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    localStorage.clear();
+  });
+
+  function render(props: Partial<Parameters<typeof CableStart>[0]> = {}) {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <CableStart
+            maps={props.maps ?? maps}
+            query={props.query ?? ""}
+            onQuery={props.onQuery ?? (() => undefined)}
+            onDraft={props.onDraft ?? (() => undefined)}
+            tree={props.tree ?? []}
+            onChanged={props.onChanged ?? (() => undefined)}
+          />
+        </MemoryRouter>,
+      );
+    });
+    return host;
+  }
+
+  function titles() {
+    return [...document.querySelectorAll(".section-toggle")].map((button) => button.textContent?.replace(/\s+/g, " ").trim());
+  }
+
+  it("shares the dashboard auto-refresh setting", () => {
+    localStorage.setItem(DASHBOARD_REFRESH_KEY, "30s");
+    render();
+    const selected = document.querySelector<HTMLInputElement>('input[name="dashboard-auto-refresh"][value="30s"]');
+    expect(selected?.checked).toBe(true);
+    const offLabel = [...document.querySelectorAll(".auto-refresh-options label")].find((label) => label.textContent?.trim() === "Off");
+    act(() => {
+      offLabel?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(localStorage.getItem(DASHBOARD_REFRESH_KEY)).toBe("off");
+    expect(document.querySelector(".toolbar-end .auto-refresh")).toBeTruthy();
+    expect(document.querySelector(".toolbar-end .view-toggle")).toBeTruthy();
+  });
+
+  it("filters by tag, lists a map in each tag, and keeps Untagged last", () => {
+    const host = render();
+    expect(titles()).toEqual(["copper (1)", "fiber (2)", "Untagged (1)"]);
+    expect(host.textContent).toContain("alpha");
+    const fiber = [...document.querySelectorAll(".tag-filter button")].find((button) => button.textContent?.startsWith("fiber"));
+    expect(fiber?.getAttribute("aria-pressed")).toBe("false");
+    expect(fiber?.querySelector(".tag-filter-count")?.textContent).toContain("2");
+    act(() => {
+      fiber?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(fiber?.getAttribute("aria-pressed")).toBe("true");
+    expect(titles()).toEqual(["fiber (2)"]);
+    const cards = [...document.querySelectorAll("#cable-section-0 h3, #cable-section-0 .list-name-line")].map((node) => node.textContent);
+    expect(host.textContent).toContain("alpha");
+    expect(host.textContent).toContain("beta");
+    expect(document.querySelector("#cable-section-untagged")).toBeNull();
+    expect(cards.length).toBeGreaterThan(0);
+    const all = [...document.querySelectorAll(".tag-filter button")].find((button) => button.textContent === "All tags");
+    act(() => {
+      all?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(titles()?.at(-1)).toBe("Untagged (1)");
+  });
+
+  it("expands and collapses every section and remembers that choice", () => {
+    render();
+    const collapse = [...document.querySelectorAll(".tree-fold-button")].find((button) => button.textContent === "Collapse all");
+    const expand = [...document.querySelectorAll(".tree-fold-button")].find((button) => button.textContent === "Expand all");
+    act(() => {
+      collapse?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.querySelectorAll(".section-toggle[aria-expanded='false']")).toHaveLength(3);
+    expect(document.getElementById("cable-section-0")).toBeNull();
+    const copperKey = cableSectionStorageKey({ title: "copper", untagged: false });
+    expect(localStorage.getItem(copperKey)).toBe("0");
+    expect(localStorage.getItem("nerdgram.cableStart.untagged")).toBe("0");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    render();
+    expect(document.querySelectorAll(".section-toggle[aria-expanded='false']")).toHaveLength(3);
+    const expandAgain = [...document.querySelectorAll(".tree-fold-button")].find((button) => button.textContent === "Expand all");
+    act(() => {
+      expandAgain?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.querySelectorAll(".section-toggle[aria-expanded='true']")).toHaveLength(3);
+    expect(localStorage.getItem(copperKey)).toBe("1");
+    expect(expand).toBeTruthy();
+  });
+
+  it("hides empty sections while searching and says when nothing matches", () => {
+    const host = render({ query: "beta" });
+    expect(titles()).toEqual(["fiber (1)"]);
+    expect(host.textContent).toContain("beta");
+    expect(host.textContent).not.toContain("alpha");
+    expect(document.querySelector("#cable-section-untagged")).toBeNull();
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const missed = render({ query: "missing-id" });
+    expect(document.querySelector(".section-toggle")).toBeNull();
+    expect(missed.querySelector(".empty-state")?.textContent).toContain("No cable maps match that search.");
+    const buttons = [...missed.querySelectorAll(".tree-fold-button")];
+    expect(buttons.every((button) => button.hasAttribute("disabled"))).toBe(true);
+  });
+
+  it("keeps the templates link and disables folding when there are no maps", () => {
+    const host = render({ maps: [] });
+    expect(host.querySelector(".empty-state a")?.textContent).toBe("templates");
+    expect(host.querySelector(".tag-filter-empty")?.textContent).toBe("No tags");
+    expect(host.querySelector(".section-toggle")).toBeNull();
+    expect([...host.querySelectorAll(".tree-fold-button")].every((button) => button.hasAttribute("disabled"))).toBe(true);
+  });
+});

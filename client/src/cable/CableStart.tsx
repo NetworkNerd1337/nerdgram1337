@@ -1,11 +1,26 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { DashboardSection, browserStorage } from "../components/DashboardSection";
+import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
+import { TagCombobox } from "../components/TagCombobox";
+import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { CableMapCards } from "../pages/DashboardPage";
 import { useCableMapActions } from "./CableMapActions";
-import { cableMapsMatching, sortCableMaps } from "../lib/cableLibrary";
+import { readFlag, writeFlag } from "../lib/bookmarks";
+import {
+  cableMapsMatching,
+  cableSectionStorageKey,
+  cableTagSections,
+  type CableTagSection,
+} from "../lib/cableLibrary";
+import { folderTagCounts, tagsKeptInFolder } from "../lib/folderTags";
 import type { CableMapIndex } from "../hooks/useWorkspace";
 import type { TreeNode } from "../types";
+
+function sectionDomId(section: CableTagSection, index: number): string {
+  return section.untagged ? "cable-section-untagged" : `cable-section-${index}`;
+}
 
 export function CableStart({
   maps,
@@ -22,11 +37,89 @@ export function CableStart({
   onDraft: (doc: CableMapDocument) => void;
   tree: TreeNode[];
   favorites?: readonly string[];
-  onChanged: () => void;
+  onChanged: () => void | Promise<void>;
 }) {
   const [view, setView] = useState<"grid" | "list">("grid");
-  const actions = useCableMapActions(tree, favorites, onChanged);
-  const shown = sortCableMaps(cableMapsMatching(maps, query));
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
+  const actions = useCableMapActions(tree, favorites, () => {
+    void onChanged();
+  });
+  const tags = useMemo(() => folderTagCounts(maps.map((map) => ({ tags: map.tags ?? [] }))), [maps]);
+  const tagKey = tags.map((item) => item.tag).join("\0");
+  useEffect(() => {
+    const available = tagKey.length > 0 ? tagKey.split("\0") : [];
+    setTagFilter((current) => {
+      const next = tagsKeptInFolder(current, available);
+      if (next.length === current.length && next.every((tag, index) => tag === current[index])) return current;
+      return next;
+    });
+  }, [tagKey]);
+
+  const toggleTag = (tag: string) => {
+    setTagFilter((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
+  };
+
+  const matched = useMemo(() => cableMapsMatching(maps, query), [maps, query]);
+  const sections = useMemo(() => cableTagSections(matched, tagFilter), [matched, tagFilter]);
+
+  const sectionOpen = (section: CableTagSection) => {
+    const key = cableSectionStorageKey(section);
+    if (key in openOverride) return openOverride[key] !== false;
+    return readFlag(browserStorage(), key, true);
+  };
+
+  const setSectionOpen = (section: CableTagSection, next: boolean) => {
+    const key = cableSectionStorageKey(section);
+    setOpenOverride((current) => ({ ...current, [key]: next }));
+    writeFlag(browserStorage(), key, next);
+  };
+
+  const foldAll = (next: boolean) => {
+    const storage = browserStorage();
+    const patch: Record<string, boolean> = {};
+    for (const section of sections) {
+      const key = cableSectionStorageKey(section);
+      patch[key] = next;
+      writeFlag(storage, key, next);
+    }
+    setOpenOverride((current) => ({ ...current, ...patch }));
+  };
+
+  const refreshList = useCallback(async () => {
+    const main = document.querySelector("main.cable-page");
+    const scrollTop = main instanceof HTMLElement ? main.scrollTop : window.scrollY;
+    const scrollLeft = main instanceof HTMLElement ? main.scrollLeft : window.scrollX;
+    const focus = document.activeElement;
+    await onChanged();
+    if (main instanceof HTMLElement) {
+      main.scrollTop = scrollTop;
+      main.scrollLeft = scrollLeft;
+    } else {
+      window.scrollTo(scrollLeft, scrollTop);
+    }
+    if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
+  }, [onChanged]);
+
+  const refreshBlocked = useCallback(
+    () => ({
+      dialogOpen: actions.dialogOpen || document.querySelector("[role='dialog'], [role='menu']") !== null,
+      renameOpen: actions.dialogOpen,
+      dragActive: actions.dragPath !== null,
+      bulkBusy: false,
+    }),
+    [actions.dialogOpen, actions.dragPath],
+  );
+
+  const autoRefresh = useDashboardAutoRefresh({
+    active: true,
+    blocked: refreshBlocked,
+    refresh: refreshList,
+  });
+
+  const noMaps = maps.length === 0;
+  const noMatches = !noMaps && sections.length === 0;
+
   return (
     <div className="cable-start">
       <p className="reference-meta">A cable map is its own file. It is not a Mermaid diagram, and it does not change your .mmd files.</p>
@@ -45,11 +138,55 @@ export function CableStart({
             <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</button>
             <button type="button" className={view === "list" ? "active" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
           </div>
+          <DashboardAutoRefresh
+            choice={autoRefresh.choice}
+            onChange={autoRefresh.setChoice}
+            updatedAt={autoRefresh.updatedAt}
+            note={autoRefresh.note}
+          />
         </div>
       </div>
-      {maps.length > 0 && shown.length === 0 ? <p className="empty-state">No cable maps match that search.</p> : (
+      {tags.length > 0 ? (
+        <div className="tag-filter" role="group" aria-label="Filter by tag">
+          <TagCombobox
+            catalog={tags}
+            exclude={tagFilter}
+            allowCreate={false}
+            label="Filter by tag"
+            placeholder="Filter by tag"
+            onAdd={toggleTag}
+          />
+          <button type="button" className={tagFilter.length === 0 ? "active" : ""} onClick={() => setTagFilter([])}>
+            All tags
+          </button>
+          {tags.map((item) => (
+            <button
+              key={item.tag}
+              type="button"
+              className={tagFilter.includes(item.tag) ? "active" : ""}
+              aria-pressed={tagFilter.includes(item.tag)}
+              aria-label={`${item.tag}, ${item.count}`}
+              onClick={() => toggleTag(item.tag)}
+            >
+              {item.tag}
+              <span className="tag-filter-count"> ({item.count})</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="tag-filter-empty">No tags</p>
+      )}
+      <div className="tree-fold-control" role="group" aria-label="Cable map sections">
+        <button type="button" className="tree-fold-button" disabled={sections.length === 0} onClick={() => foldAll(true)}>
+          Expand all
+        </button>
+        <button type="button" className="tree-fold-button" disabled={sections.length === 0} onClick={() => foldAll(false)}>
+          Collapse all
+        </button>
+      </div>
+      {noMaps ? (
         <CableMapCards
-          maps={shown}
+          maps={[]}
           view={view}
           favorited={actions.favorited}
           dragPath={actions.dragPath}
@@ -64,9 +201,44 @@ export function CableStart({
           onDuplicate={actions.onDuplicate}
           onDelete={actions.onDelete}
           onShare={actions.onShare}
-          onTag={() => undefined}
+          onTag={toggleTag}
         />
-      )}
+      ) : null}
+      {noMatches ? <p className="empty-state">No cable maps match that search.</p> : null}
+      {sections.map((section, index) => {
+        const id = sectionDomId(section, index);
+        return (
+          <DashboardSection
+            key={cableSectionStorageKey(section)}
+            id={id}
+            title={section.title}
+            count={section.maps.length}
+            storageKey={cableSectionStorageKey(section)}
+            open={sectionOpen(section)}
+            onToggle={(next) => setSectionOpen(section, next)}
+          >
+            <CableMapCards
+              maps={section.maps}
+              query={query}
+              view={view}
+              favorited={actions.favorited}
+              dragPath={actions.dragPath}
+              onDragStart={actions.onDragStart}
+              onDragEnd={actions.onDragEnd}
+              onDragOver={actions.onDragOver}
+              onDrop={actions.onDrop}
+              onFavorite={actions.onFavorite}
+              onPresent={actions.onPresent}
+              onRename={actions.onRename}
+              onMove={actions.onMove}
+              onDuplicate={actions.onDuplicate}
+              onDelete={actions.onDelete}
+              onShare={actions.onShare}
+              onTag={toggleTag}
+            />
+          </DashboardSection>
+        );
+      })}
       {actions.dialogs}
     </div>
   );

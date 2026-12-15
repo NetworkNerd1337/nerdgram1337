@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - The Cable map start screen puts Grid and List on the right of the search row, with space between that row and the maps. In an empty library, **templates** is a link to the Cable maps section of the gallery.
+- The Cable map start screen uses the same Auto-refresh setting as the dashboard, the same Filter by tag row, and collapsible tag sections with Expand all and Collapse all. A map with several tags is listed in each section. Maps with no tags are in Untagged, last.
 
 ## 3.0.0 "Horizon" - 2026-12-13
 
