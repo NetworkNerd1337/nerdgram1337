@@ -10,6 +10,7 @@ import { CableMapCards } from "../pages/DashboardPage";
 import { useCableMapActions } from "./CableMapActions";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import {
+  CABLE_TEMPLATES_HREF,
   cableMapsMatching,
   cableSectionStorageKey,
   cableTagSections,
@@ -187,7 +188,7 @@ export function CableStart({
           ))}
         </div>
       ) : libraryReady ? (
-        <p className="tag-filter-empty">No tags</p>
+        <p className="tag-filter-empty">No tags in this folder</p>
       ) : null}
       {libraryReady ? (
       <div className="tree-fold-control" role="group" aria-label="Cable map sections">
@@ -200,24 +201,10 @@ export function CableStart({
       </div>
       ) : null}
       {noMaps ? (
-        <CableMapCards
-          maps={[]}
-          view={view}
-          favorited={actions.favorited}
-          dragPath={actions.dragPath}
-          onDragStart={actions.onDragStart}
-          onDragEnd={actions.onDragEnd}
-          onDragOver={actions.onDragOver}
-          onDrop={actions.onDrop}
-          onFavorite={actions.onFavorite}
-          onPresent={actions.onPresent}
-          onRename={actions.onRename}
-          onMove={actions.onMove}
-          onDuplicate={actions.onDuplicate}
-          onDelete={actions.onDelete}
-          onShare={actions.onShare}
-          onTag={toggleTag}
-        />
+        <div className="empty-state">
+          No cable maps here yet. Generate one from data, start a cable schedule, or browse{" "}
+          <Link to={CABLE_TEMPLATES_HREF}>templates</Link>.
+        </div>
       ) : null}
       {noMatches ? <p className="empty-state">No cable maps match that search.</p> : null}
       {libraryReady
