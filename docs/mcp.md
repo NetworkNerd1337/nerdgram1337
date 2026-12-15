@@ -397,7 +397,7 @@ The older SSE transport is not served. A client that only speaks SSE cannot conn
 
 ## Security
 
-`/mcp` requires `Authorization: Bearer <token>`. A missing, unknown, or revoked token is **401**. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. The token does not stop someone who can reach those browser routes. It also does not let another machine create a token. See [Security model](security.md).
+`/mcp` requires `Authorization: Bearer <token>`. A missing, unknown, or revoked token is **401**. Each client address and token can make 600 requests a minute. Past that, the response is **429** with code `rate_limited`. `NERDGRAM_MCP_LIMIT` and `NERDGRAM_MCP_WINDOW_MS` change that budget. The browser routes under `/api` stay open on the machine and are not a fallback for a failed MCP call. The token does not stop someone who can reach those browser routes. It also does not let another machine create a token. See [Security model](security.md).
 
 Host and Origin are the checks `/api/v1` already uses, on every `/mcp` method, including GET. A missing `Origin` is allowed, which is what curl and NetClaw send. An `Origin` that is present has to be one the API allows. A Host or Origin the API rejects is **403**. The token is not written to the log.
 

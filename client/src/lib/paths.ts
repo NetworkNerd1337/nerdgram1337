@@ -1,6 +1,8 @@
+import { trimTrailingSlashes } from "../../../server/src/trim.ts";
+
 export function joinPath(folder: string, name: string): string {
   if (!folder) return name;
-  return `${folder.replace(/\/+$/, "")}/${name.replace(/^\/+/, "")}`;
+  return `${trimTrailingSlashes(folder)}/${name.replace(/^\/+/, "")}`;
 }
 
 export function parentPath(filePath: string): string {

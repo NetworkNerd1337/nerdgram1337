@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { httpFail } from "../storage.js";
+import { trimTrailingSlashes } from "../trim.js";
 import { createHttpBackend, probeTokenScope } from "./httpBackend.js";
 import { createNerdgramMcpServer } from "./server.js";
 
@@ -9,7 +10,7 @@ import { createNerdgramMcpServer } from "./server.js";
  * over `/api/v1`, using NERDGRAM_URL and NERDGRAM_TOKEN. stdout is the protocol.
  */
 export async function runMcpStdio(options: { base: string; token: string }): Promise<void> {
-  const base = options.base.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(options.base);
   const token = options.token.trim();
   if (!token) throw httpFail(401, "Set NERDGRAM_TOKEN or pass --token.", "unauthorized");
   let url: URL;

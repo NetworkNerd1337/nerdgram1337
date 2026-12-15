@@ -15,6 +15,7 @@ import {
   trimSlashes,
   type DiskState,
 } from "../src/storage.js";
+import { trimTrailingSlashes } from "../src/trim.js";
 import { makeTempDataDir } from "./helpers.js";
 
 const sample = (hash: string, mtimeMs = 1_000): DiskState => ({
@@ -160,6 +161,17 @@ describe("linear slash and dash trimming", () => {
     const value = `${"/".repeat(200_000)}x`;
     const started = performance.now();
     expect(normalizeRelative(value)).toBe("x");
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it("drops only trailing slashes, including a very long run", () => {
+    expect(trimTrailingSlashes("Sites/Lab///")).toBe("Sites/Lab");
+    expect(trimTrailingSlashes("/Sites/")).toBe("/Sites");
+    expect(trimTrailingSlashes("Sites")).toBe("Sites");
+    expect(trimTrailingSlashes("")).toBe("");
+    const folder = `Sites/${"/".repeat(200_000)}`;
+    const started = performance.now();
+    expect(trimTrailingSlashes(folder)).toBe("Sites");
     expect(performance.now() - started).toBeLessThan(200);
   });
 
