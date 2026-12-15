@@ -275,7 +275,7 @@ export function CableMapPage() {
     >
       <main className="cable-page">
         <header className="page-header">
-          <h1>Cable map</h1>
+          <h1>{mode === "data" ? "Generate a cable map from data" : "Cable map"}</h1>
           <HeaderActions className="page-header-actions" docs="cables" backToDashboard />
         </header>
         {mode === "start" && restoredNoticeFrom(location.state) ? (
