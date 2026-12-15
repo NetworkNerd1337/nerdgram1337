@@ -8,6 +8,7 @@ import { useCommandHost } from "../components/commandPaletteContext";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
@@ -30,7 +31,8 @@ export function EditorsPage() {
   usePageTitle(pageTitle("Who's editing"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const [recentCleared, setRecentCleared] = useState(false);
@@ -112,7 +114,7 @@ export function EditorsPage() {
             setRecentRevision((value) => value + 1);
           }}
           cableMaps={cableMaps}
-          attentionCount={null}
+          attentionCount={attentionCount}
           currentFolder="__editing__"
           search=""
           onSearch={() => navigate("/")}

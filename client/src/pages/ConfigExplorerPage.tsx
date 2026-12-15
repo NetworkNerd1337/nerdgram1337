@@ -10,6 +10,7 @@ import { useAppearance } from "../hooks/useAppearance";
 import { useConfigSplit } from "../hooks/useConfigSplit";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
@@ -35,7 +36,8 @@ export function ConfigExplorerPage() {
   usePageTitle(pageTitle("Config explorer"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const { resolved } = useAppearance();
@@ -148,7 +150,7 @@ export function ConfigExplorerPage() {
             });
           }}
           cableMaps={cableMaps}
-          attentionCount={null}
+          attentionCount={attentionCount}
           currentFolder="__config__"
           cableCounts={cableCounts}
           search=""
