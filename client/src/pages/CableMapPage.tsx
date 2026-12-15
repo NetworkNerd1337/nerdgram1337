@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CableEditor } from "../cable/CableEditor";
 import { CableFromData } from "../cable/CableFromData";
 import { CableStart } from "../cable/CableStart";
+import type { CableFolderDrag } from "../cable/CableMapActions";
 import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
@@ -57,6 +58,8 @@ export function CableMapPage() {
   const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
+  const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
+  const onFolderDrag = useCallback((drag: CableFolderDrag | null) => setFolderDrag(drag), []);
   const [namesOnly, setNamesOnly] = useState(false);
   const [draft, setDraft] = useState<CableMapDocument | null>(null);
   const [recentCleared, setRecentCleared] = useState(false);
@@ -275,6 +278,9 @@ export function CableMapPage() {
           onSelectFolder={(path) => go(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => go("/?trash=1")}
           cableCounts={cableCounts}
+          dropHighlight={folderDrag?.dropHighlight ?? null}
+          onFolderDragOver={folderDrag?.onFolderDragOver}
+          onFolderDrop={folderDrag?.onFolderDrop}
         />
       }
     >
@@ -298,6 +304,7 @@ export function CableMapPage() {
             loading={loading}
             error={error}
             onChanged={() => refreshQuiet()}
+            onFolderDrag={onFolderDrag}
           />
         ) : null}
         {mode === "data" ? <CableFromData onDraft={openCreate} /> : null}

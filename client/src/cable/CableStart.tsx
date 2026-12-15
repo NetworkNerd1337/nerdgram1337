@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { DashboardBanner } from "../components/DashboardBanner";
@@ -7,7 +7,7 @@ import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { TagCombobox } from "../components/TagCombobox";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { CableMapCards } from "../pages/DashboardPage";
-import { useCableMapActions } from "./CableMapActions";
+import { useCableMapActions, type CableFolderDrag } from "./CableMapActions";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import {
   CABLE_TEMPLATES_HREF,
@@ -35,6 +35,7 @@ export function CableStart({
   onChanged,
   loading = false,
   error = null,
+  onFolderDrag,
 }: {
   maps: CableMapIndex[];
   query: string;
@@ -46,14 +47,36 @@ export function CableStart({
   onChanged: () => void | Promise<void>;
   loading?: boolean;
   error?: string | null;
+  onFolderDrag?: (drag: CableFolderDrag | null) => void;
 }) {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [hiddenLoadError, setHiddenLoadError] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
+  const cablePaths = useMemo(() => maps.map((map) => map.path), [maps]);
   const actions = useCableMapActions(tree, favorites, () => {
     void onChanged();
+  }, cablePaths);
+  const folderDragRef = useRef({
+    dropHighlight: actions.dropHighlight,
+    onFolderDragOver: actions.onFolderDragOver,
+    onFolderDrop: actions.onFolderDrop,
   });
+  useEffect(() => {
+    folderDragRef.current = {
+      dropHighlight: actions.dropHighlight,
+      onFolderDragOver: actions.onFolderDragOver,
+      onFolderDrop: actions.onFolderDrop,
+    };
+  });
+  useEffect(() => {
+    onFolderDrag?.({
+      dropHighlight: folderDragRef.current.dropHighlight,
+      onFolderDragOver: (path, event) => folderDragRef.current.onFolderDragOver(path, event),
+      onFolderDrop: (path, event) => folderDragRef.current.onFolderDrop(path, event),
+    });
+  }, [actions.dropHighlight, onFolderDrag]);
+  useEffect(() => () => onFolderDrag?.(null), [onFolderDrag]);
   const tags = useMemo(() => folderTagCounts(maps.map((map) => ({ tags: map.tags ?? [] }))), [maps]);
   const tagKey = tags.map((item) => item.tag).join("\0");
   useEffect(() => {
