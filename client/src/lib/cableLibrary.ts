@@ -73,6 +73,68 @@ export function cableMapsMatching(maps: readonly CableMapIndex[], query: string,
   return maps.filter((map) => cableMatchReason(map, needle, namesOnly) !== null);
 }
 
+export const CABLE_UNTAGGED = "Untagged";
+
+export type CableTagSection = {
+  /** Visible title. Untagged is the section for maps with no tags. */
+  title: string;
+  untagged: boolean;
+  maps: CableMapIndex[];
+};
+
+function mapTags(map: CableMapIndex): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const tag of map.tags ?? []) {
+    const name = tag.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    tags.push(name);
+  }
+  return tags;
+}
+
+/**
+ * One section per tag, alphabetical, then Untagged last.
+ * A map with several tags is listed in each of those sections.
+ * A selected tag list keeps only those sections.
+ */
+export function cableTagSections(maps: readonly CableMapIndex[], tagFilter: readonly string[] = []): CableTagSection[] {
+  const buckets = new Map<string, CableMapIndex[]>();
+  const untagged: CableMapIndex[] = [];
+  for (const map of maps) {
+    const tags = mapTags(map);
+    if (tags.length === 0) {
+      untagged.push(map);
+      continue;
+    }
+    for (const tag of tags) {
+      const list = buckets.get(tag) ?? [];
+      list.push(map);
+      buckets.set(tag, list);
+    }
+  }
+  const selected = new Set(tagFilter.map((tag) => tag.trim()).filter(Boolean));
+  const titles = [...buckets.keys()]
+    .filter((tag) => selected.size === 0 || selected.has(tag))
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  const sections: CableTagSection[] = titles.map((title) => ({
+    title,
+    untagged: false,
+    maps: sortCableMaps(buckets.get(title) ?? []),
+  }));
+  if (selected.size === 0 && untagged.length > 0) {
+    sections.push({ title: CABLE_UNTAGGED, untagged: true, maps: sortCableMaps(untagged) });
+  }
+  return sections;
+}
+
+/** Open or closed choice for one cable-map tag section. Never a dashboard section key. */
+export function cableSectionStorageKey(section: Pick<CableTagSection, "title" | "untagged">): string {
+  if (section.untagged) return "nerdgram.cableStart.untagged";
+  return `nerdgram.cableStart.tag.${encodeURIComponent(section.title)}`;
+}
+
 /** A typed `.mmd` is refused. The message is what the rename dialog shows. */
 export function cableRenameMessage(name: string): string | null {
   const trimmed = name.trim();

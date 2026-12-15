@@ -282,7 +282,7 @@ export function CableMapPage() {
             onDraft={openCreate}
             tree={tree}
             favorites={favorites}
-            onChanged={() => void refreshQuiet()}
+            onChanged={() => refreshQuiet()}
           />
         ) : null}
         {mode === "data" ? <CableFromData onDraft={openCreate} /> : null}
