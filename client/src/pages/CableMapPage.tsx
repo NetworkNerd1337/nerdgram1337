@@ -53,7 +53,7 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, refreshQuiet } = useWorkspace();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<CableMapDocument | null>(null);
   const [recentCleared, setRecentCleared] = useState(false);
@@ -289,6 +289,8 @@ export function CableMapPage() {
             onDraft={openCreate}
             tree={tree}
             favorites={favorites}
+            loading={loading}
+            error={error}
             onChanged={() => refreshQuiet()}
           />
         ) : null}
