@@ -1,0 +1,132 @@
+{
+  "devices": {
+    "code": 0,
+    "message": "Found: 3",
+    "objects": {
+      "NetworkDevice::1": {
+        "code": 0,
+        "message": "",
+        "class": "NetworkDevice",
+        "key": 1,
+        "fields": {
+          "name": "edge-rtr",
+          "location_name": "hq",
+          "model_name": "ISR4451",
+          "osfamily_name": "IOS-XE",
+          "managementip_id": 21,
+          "managementip_id_friendlyname": "ignored"
+        }
+      },
+      "NetworkDevice::2": {
+        "code": 0,
+        "message": "",
+        "class": "NetworkDevice",
+        "key": 2,
+        "fields": {
+          "name": "core-rtr",
+          "location_name": "hq",
+          "managementip": "192.0.2.1",
+          "brand_name": "Example",
+          "iosversion_name": "17.9"
+        }
+      },
+      "Server::3": {
+        "code": 0,
+        "message": "",
+        "class": "Server",
+        "key": 3,
+        "fields": {
+          "name": "db-1",
+          "location_name": "hq",
+          "osfamily_name": "Linux",
+          "managementip_id": 99,
+          "managementip_id_friendlyname": "192.0.2.30"
+        }
+      }
+    }
+  },
+  "interfaces": {
+    "code": 0,
+    "message": "Found: 4",
+    "objects": {
+      "PhysicalInterface::11": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 11,
+        "fields": {
+          "name": "Gi0/0",
+          "connectableci_id": 1,
+          "connectableci_name": "edge-rtr",
+          "interfacespeed_id": 5,
+          "interfacespeed_name": "100 Mbps"
+        }
+      },
+      "PhysicalInterface::12": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 12,
+        "fields": {
+          "name": "Gi0/1",
+          "connectableci_id": 1,
+          "interfacespeed_name": "1 Gbps"
+        }
+      },
+      "PhysicalInterface::13": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 13,
+        "fields": {
+          "name": "Gi0/2",
+          "connectableci_id": 1,
+          "interfacespeed_name": "10G"
+        }
+      },
+      "PhysicalInterface::21": {
+        "code": 0,
+        "message": "",
+        "class": "PhysicalInterface",
+        "key": 21,
+        "fields": {
+          "name": "Gi0/3",
+          "connectableci_id": 2,
+          "interfacespeed_name": "fast"
+        }
+      }
+    }
+  },
+  "addresses": {
+    "code": 0,
+    "message": "Found: 1",
+    "objects": {
+      "IPAddress::21": {
+        "code": 0,
+        "message": "",
+        "class": "IPAddress",
+        "key": 21,
+        "fields": {
+          "ip": "192.0.2.21",
+          "friendlyname": "edge (192.0.2.21)"
+        }
+      }
+    }
+  },
+  "speeds": {
+    "code": 0,
+    "message": "Found: 1",
+    "objects": {
+      "InterfaceSpeed::5": {
+        "code": 0,
+        "message": "",
+        "class": "InterfaceSpeed",
+        "key": 5,
+        "fields": {
+          "name": "10 Gbps",
+          "raw": 10000000000
+        }
+      }
+    }
+  }
+}
