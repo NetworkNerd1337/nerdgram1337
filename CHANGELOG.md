@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Names only** limits cable map search to the file name and path. The cable search field matches the tag filter. Diagram health shows its count on the cable start screen, Config explorer, and Who's editing (#735, #736, #739).
 
 ## 3.0.3 "Horizon" - 2026-12-15
 

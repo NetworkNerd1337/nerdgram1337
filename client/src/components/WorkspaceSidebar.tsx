@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
@@ -24,7 +25,8 @@ function knownPathsFrom(tree: TreeNode[], maps: readonly { path: string }[]): Se
 /** The library sidebar for Settings, the Template gallery, and Syntax reference. */
 export function WorkspaceSidebar() {
   const navigate = useNavigate();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const knownPaths = useMemo(() => knownPathsFrom(tree, cableMaps), [cableMaps, tree]);
@@ -56,7 +58,7 @@ export function WorkspaceSidebar() {
         });
       }}
       cableMaps={cableMaps}
-      attentionCount={null}
+      attentionCount={attentionCount}
       currentFolder=""
       cableCounts={cableCounts}
       search=""

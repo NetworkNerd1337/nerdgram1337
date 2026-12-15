@@ -9,7 +9,10 @@ describe("dashboard does not run a library check", () => {
     expect(source).not.toContain("DiagramLintProvider");
     expect(source).not.toContain("<DiagramChecks");
     expect(source).not.toContain("Needs attention");
-    expect(source).toContain("diagramLintSummary");
+    expect(source).toContain("useDiagramLintSummary");
+    const hook = fs.readFileSync(path.join(import.meta.dirname, "../src/hooks/useDiagramLintSummary.ts"), "utf8");
+    expect(hook).toContain("diagramLintSummary");
+    expect(hook).not.toContain("diagramLint(");
     expect(source).toContain('navigate("/health", { replace: true })');
   });
 });

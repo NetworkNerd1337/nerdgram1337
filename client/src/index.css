@@ -9128,6 +9128,20 @@ g.edgeLabel.is-traced {
   min-width: 0;
 }
 
+.cable-library-bar .cable-field input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-muted);
+  color: var(--ink);
+  padding: 0.4rem 0.5rem;
+}
+
+.tag-filter .tag-combobox-input:focus-visible,
+.cable-library-bar .cable-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .cable-library-bar > .toolbar-end {
   flex: 0 1 auto;
   flex-wrap: wrap;

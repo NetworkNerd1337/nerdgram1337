@@ -25,6 +25,7 @@ function sectionDomId(section: CableTagSection, index: number): string {
 export function CableStart({
   maps,
   query,
+  namesOnly = false,
   onQuery,
   onDraft,
   tree,
@@ -33,6 +34,7 @@ export function CableStart({
 }: {
   maps: CableMapIndex[];
   query: string;
+  namesOnly?: boolean;
   onQuery: (value: string) => void;
   onDraft: (doc: CableMapDocument) => void;
   tree: TreeNode[];
@@ -60,7 +62,7 @@ export function CableStart({
     setTagFilter((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
   };
 
-  const matched = useMemo(() => cableMapsMatching(maps, query), [maps, query]);
+  const matched = useMemo(() => cableMapsMatching(maps, query, namesOnly), [maps, namesOnly, query]);
   const sections = useMemo(() => cableTagSections(matched, tagFilter), [matched, tagFilter]);
 
   const sectionOpen = (section: CableTagSection) => {
@@ -220,6 +222,7 @@ export function CableStart({
             <CableMapCards
               maps={section.maps}
               query={query}
+              namesOnly={namesOnly}
               view={view}
               favorited={actions.favorited}
               dragPath={actions.dragPath}

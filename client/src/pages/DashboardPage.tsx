@@ -62,6 +62,7 @@ import {
 import { downloadCableShareHtml } from "../lib/shareCable";
 import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
+import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
@@ -337,7 +338,7 @@ export function DashboardPage() {
     } else params.delete("trash");
     setSearchParams(params);
   };
-  const [summary, setSummary] = useState<Awaited<ReturnType<typeof api.diagramLintSummary>> | null>(null);
+  const { summary } = useDiagramLintSummary(revision);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [trash, setTrash] = useState<TrashItem[]>([]);
   const [collision, setCollision] = useState<{
@@ -368,20 +369,6 @@ export function DashboardPage() {
   useEffect(() => {
     if (searchParams.get("attention") === "1") navigate("/health", { replace: true });
   }, [navigate, searchParams]);
-  useEffect(() => {
-    let cancelled = false;
-    void api.diagramLintSummary().then(
-      (result) => {
-        if (!cancelled) setSummary(result);
-      },
-      () => {
-        if (!cancelled) setSummary(null);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [revision]);
   const folder = loading ? requestedFolder : nearestExistingFolder(tree, requestedFolder);
   const setFolder = (value: string | ((current: string) => string)) => {
     const next = typeof value === "function" ? value(folder) : value;
