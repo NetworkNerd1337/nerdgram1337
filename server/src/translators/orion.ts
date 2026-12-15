@@ -220,6 +220,7 @@ const orion: TranslatorModule = {
   id: "orion",
   name: "SolarWinds Orion",
   formatHint: "Saved SWIS Query JSON (nodes, interfaces, topology connections)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "nodes": { "results": [ { "NodeID": 1, "Caption": "core-rtr", "IPAddress": "192.0.2.1" } ] },
   "interfaces": { "results": [] },

@@ -223,6 +223,7 @@ const terraform: TranslatorModule = {
   id: "terraform",
   name: "Terraform",
   formatHint: "Saved terraform show -json state or plan",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "format_version": "1.0",
   "terraform_version": "1.9.0",

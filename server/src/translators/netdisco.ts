@@ -181,6 +181,7 @@ const netdisco: TranslatorModule = {
   id: "netdisco",
   name: "Netdisco",
   formatHint: "Saved Netdisco API export (devices, ports, neighbors)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": [ { "ip": "192.0.2.1", "dns": "core-rtr" } ],
   "ports": [ { "ip": "192.0.2.1", "port": "GigabitEthernet1/0/1" } ],

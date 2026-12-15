@@ -42,6 +42,8 @@ export type TranslatorChoice = {
   name: string;
   formatHint: string;
   placeholder: string;
+  /** Omitted when the server did not send one. The upload box then lists `.txt`. */
+  acceptedExtensions?: readonly string[];
 };
 
 export type WizardState = {

@@ -403,6 +403,7 @@ const nautobot: TranslatorModule = {
   id: "nautobot",
   name: "Nautobot",
   formatHint: "Saved Nautobot REST export (devices, interfaces, cables)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": { "results": [ { "name": "core-rtr", "location": { "name": "hq" } } ] },
   "interfaces": { "results": [] },

@@ -7210,6 +7210,7 @@ body[data-presenting="true"] .support-link {
   gap: 0.35rem;
   font-size: 0.85rem;
   color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .generate-map {

@@ -391,6 +391,7 @@ const librenms: TranslatorModule = {
   id: "librenms",
   name: "LibreNMS",
   formatHint: "Saved LibreNMS API export (devices, ports, links)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": { "status": "ok", "devices": [ { "hostname": "core-rtr" } ] },
   "ports": { "status": "ok", "ports": [] },

@@ -283,6 +283,7 @@ const batfish: TranslatorModule = {
   id: "batfish",
   name: "Batfish",
   formatHint: "Saved Batfish question JSON, with an optional layer1 topology",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "interfaceProperties": [],
   "layer3Edges": [],

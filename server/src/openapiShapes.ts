@@ -467,14 +467,15 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
 export const SHARED_SCHEMAS: Record<string, unknown> = {
   TranslatorDescriptor: {
     type: "object",
-    description: "One installed translator. id is the convert path segment. name, formatHint, and placeholder are for a picker.",
+    description: "One installed translator. id is the convert path segment. name, formatHint, and placeholder are for a picker. acceptedExtensions lists the upload types. It is .txt when a module omits it.",
     properties: {
       id: { type: "string" },
       name: { type: "string" },
       formatHint: { type: "string" },
       placeholder: { type: "string" },
+      acceptedExtensions: { type: "array", items: { type: "string" } },
     },
-    required: ["id", "name", "formatHint", "placeholder"],
+    required: ["id", "name", "formatHint", "placeholder", "acceptedExtensions"],
   },
   ExporterDescriptor: {
     type: "object",

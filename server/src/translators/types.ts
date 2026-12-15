@@ -84,6 +84,8 @@ export type TranslatorModule = {
   name: string;
   formatHint: string;
   placeholder: string;
+  /** File extensions this source uploads. Omitted means `.txt`. */
+  acceptedExtensions?: readonly string[];
   convert: (input: unknown) => TranslatorResult;
 };
 
@@ -92,4 +94,5 @@ export type TranslatorInfo = {
   name: string;
   formatHint: string;
   placeholder: string;
+  acceptedExtensions: string[];
 };

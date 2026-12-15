@@ -365,7 +365,7 @@ const example: TranslatorModule = {
 export default example;
 ```
 
-`name`, `formatHint`, and `placeholder` are what a picker shows. The client does not learn the export shape. Put a fixture in `docs/samples/translators/<id>/` and a test next to `server/test/translators/`. `server/test/translatorHarness.ts` checks the document against the published schema and builds the Layer 3 and Layer 2 views. Shared helpers cover warnings, CIDR splits, speed text, and link dedupe. The module must not call the network and must not read a credential. The published `nerdgram` package picks up the file the next time the CLI bundle is built. That bundle scans the directory. It does not keep a hand-written import list.
+`name`, `formatHint`, and `placeholder` are what a picker shows. Optional `acceptedExtensions`, such as `[".json"]`, is what **Upload a file** lists for that source. Leave it out and the upload box lists `.txt`. The client does not learn the export shape. Put a fixture in `docs/samples/translators/<id>/` and a test next to `server/test/translators/`. `server/test/translatorHarness.ts` checks the document against the published schema and builds the Layer 3 and Layer 2 views. Shared helpers cover warnings, CIDR splits, speed text, and link dedupe. The module must not call the network and must not read a credential. The published `nerdgram` package picks up the file the next time the CLI bundle is built. That bundle scans the directory. It does not keep a hand-written import list.
 
 Deleting the file removes the id from `nerdgram convert`, from `POST /api/v1/convert/<id>`, and from both translator lists.
 

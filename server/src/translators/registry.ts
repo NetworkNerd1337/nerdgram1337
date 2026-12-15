@@ -39,8 +39,27 @@ export function assertTranslatorModule(value: unknown, label: string): Translato
     name: item.name.trim(),
     formatHint: item.formatHint.trim(),
     placeholder: item.placeholder,
+    acceptedExtensions: translatorAcceptedExtensions(item.acceptedExtensions, label),
     convert: item.convert,
   };
+}
+
+const EXTENSION = /^\.[a-z0-9]+(?:\.[a-z0-9]+)*$/;
+
+/** Missing metadata is `.txt`. A declared list is dotted, lowercase, and unique. */
+export function translatorAcceptedExtensions(value: unknown, label = "translator"): string[] {
+  if (value == null) return [".txt"];
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${label} acceptedExtensions must list at least one extension.`);
+  }
+  const out: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") throw new Error(`${label} has an invalid accepted extension.`);
+    const ext = raw.trim().toLowerCase();
+    if (!EXTENSION.test(ext)) throw new Error(`${label} has an invalid accepted extension.`);
+    if (!out.includes(ext)) out.push(ext);
+  }
+  return out;
 }
 
 function sortModules(modules: TranslatorModule[]): TranslatorModule[] {
@@ -119,6 +138,7 @@ export async function listTranslatorInfo(): Promise<TranslatorInfo[]> {
     name: item.name,
     formatHint: item.formatHint,
     placeholder: item.placeholder,
+    acceptedExtensions: item.acceptedExtensions,
   }));
 }
 

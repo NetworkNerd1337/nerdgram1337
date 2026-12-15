@@ -28,6 +28,7 @@ import {
   type WizardState,
   type WizardStep,
 } from "../lib/generateWizard";
+import { sourceUploadExtensions, uploadFileChoice } from "../lib/uploadTypes";
 
 const DIRECTIONS: { value: FlowDirection; label: string }[] = [
   { value: "LR", label: "Left to right" },
@@ -107,6 +108,7 @@ export function GenerateWizard({
   const layer2 = isArpMacSource(state);
   const network = isNetworkSource(state);
   const translator = translators.find((item) => item.id === state.translatorId) ?? null;
+  const upload = uploadFileChoice(sourceUploadExtensions(state.format, state.translatorId, translators));
   const [converting, setConverting] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [childName, setChildName] = useState("");
@@ -199,12 +201,14 @@ export function GenerateWizard({
             rows={12}
             placeholder={translator ? translator.placeholder : dataPlaceholder(state.format)}
           />
-          <label className="generate-file">
-            Upload a file
+          <label className="generate-file" htmlFor="generate-upload">
+            <span id="generate-upload-types">{upload.label}</span>
             <input
+              id="generate-upload"
               type="file"
-              accept=".csv,.json,.network.json,.cdp,.lldp,.route,.arpmac,.txt,text/csv,application/json,text/plain"
+              accept={upload.accept}
               aria-label="Upload data file"
+              aria-describedby="generate-upload-types"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";

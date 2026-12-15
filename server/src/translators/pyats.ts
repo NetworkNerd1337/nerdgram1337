@@ -243,6 +243,7 @@ const pyats: TranslatorModule = {
   id: "pyats",
   name: "Cisco pyATS",
   formatHint: "Saved pyATS testbed or Genie learn JSON",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": {
     "core-rtr": { "os": "iosxe", "type": "router", "connections": { "cli": { "ip": "192.0.2.1" } } }
