@@ -60,7 +60,7 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
     },
     {
       id: "cable.present",
-      title: "Present diagram",
+      title: "Present cable map",
       section: "Preview",
       keywords: ["slideshow", "fullscreen", "f5"],
       shortcut: "F5",
