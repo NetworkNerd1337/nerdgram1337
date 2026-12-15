@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.0.3 "Horizon" - 2026-12-15
+
 - The iTop and TeemIP translator reads TeemIP interface speed, management IP, and OS family, and the guide has a copy-paste export recipe (#725, #588).
 
 ## 3.0.2 "Horizon" - 2026-12-15
