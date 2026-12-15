@@ -135,10 +135,48 @@ describe("cable map start screen", () => {
     expect(buttons.every((button) => button.hasAttribute("disabled"))).toBe(true);
   });
 
+  it("uses the diagram rename dialog and omits the drag sentence from Move", () => {
+    render();
+    const rename = [...document.querySelectorAll("button")].find((button) => button.textContent === "Rename");
+    act(() => {
+      rename?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const dialog = document.querySelector("[role='dialog']");
+    const title = dialog?.querySelector("[id]");
+    expect(title?.textContent).toBe("Rename");
+    expect(dialog?.querySelector("label")?.textContent).toBe("File name");
+    const buttons = [...(dialog?.querySelectorAll(".modal-actions button") ?? [])].map((button) => button.textContent);
+    expect(buttons).toEqual(["Cancel", "Rename"]);
+    const input = dialog?.querySelector("input");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    act(() => {
+      setter?.call(input, "Echo.mmd");
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const confirm = [...(dialog?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Rename");
+    act(() => {
+      confirm?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.body.textContent).toContain("Cable maps are not .mmd files.");
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+
+    const move = [...document.querySelectorAll("button")].find((button) => button.textContent === "Move to…");
+    act(() => {
+      move?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.querySelector("#move-dialog-help")?.textContent).not.toContain("drag this item");
+    expect(document.querySelector("#move-dialog-help")?.textContent).toContain("Trash is not a destination.");
+  });
+
   it("keeps the templates link and disables folding when there are no maps", () => {
     const host = render({ maps: [] });
     expect(host.querySelector(".empty-state a")?.textContent).toBe("templates");
-    expect(host.querySelector(".tag-filter-empty")?.textContent).toBe("No tags");
+    expect(host.querySelector(".tag-filter-empty")?.textContent).toBe("No tags in this folder");
+    expect(host.querySelector(".empty-state")?.textContent).toContain("Generate one from data");
+    expect(host.querySelector(".empty-state")?.textContent).toContain("start a cable schedule");
     expect(host.querySelector(".section-toggle")).toBeNull();
     expect([...host.querySelectorAll(".tree-fold-button")].every((button) => button.hasAttribute("disabled"))).toBe(true);
   });

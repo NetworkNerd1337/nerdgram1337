@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- The cable map rename dialog uses the same title, file name field, and button order as a diagram rename. The Move dialog on the cable start screen does not mention dragging. An empty library names Generate from data, Start a cable schedule, and templates, and the tag row says **No tags in this folder**. The cable editor command is **Present cable map** (#731, #732, #734, #737).
 - Cable map Generate from data uses one heading, then the intro, then the step trail, and a dismissible note. Cable map previews on the dashboard, the cable start screen, and Recent already follow the light and dark theme. Bookmarks show a themed icon rather than the preview. Print and the shared HTML export stay paper-white (#733, #738).
 
 ## 3.0.3 "Horizon" - 2026-12-15
