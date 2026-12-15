@@ -59,7 +59,7 @@ import { assertConvertInputSize } from "./translators/limits.js";
 import { convertExport } from "./translators/run.js";
 import { installedExporters, prepareExport } from "./exporters/index.js";
 import { assertExportInputSize } from "./exporters/limits.js";
-import { mountMcp } from "./mcp/http.js";
+import { defaultMcpRate, mountMcp } from "./mcp/http.js";
 import { mountAutomationApi } from "./v1.js";
 import { createRateLimiter, defaultRenderRate, type RateLimit } from "./renderDiagram.js";
 import {
@@ -96,6 +96,8 @@ export type CreateAppOptions = {
   renderRate?: RateLimit;
   /** Page fallback requests per address. Defaults to 600 a minute. */
   pageRate?: RateLimit;
+  /** MCP requests per client address and token. Defaults to 600 a minute. */
+  mcpRate?: RateLimit;
 };
 
 function jsonObject(req: express.Request, res: express.Response): boolean {
@@ -1807,7 +1809,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   registerTokenRoutes(app);
   const renderLimiter = createRateLimiter(options.renderRate ?? defaultRenderRate());
   mountAutomationApi(app, { renderLimiter });
-  mountMcp(app, { renderLimiter });
+  mountMcp(app, { renderLimiter, requestRate: options.mcpRate ?? defaultMcpRate() });
 
   serveBundledFonts(app);
 

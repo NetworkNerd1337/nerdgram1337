@@ -2,6 +2,7 @@ import path from "node:path";
 import { REPO_ROOT } from "../paths.js";
 import { inferRuntimeMode, type RuntimeMode } from "../security.js";
 import { httpFail } from "../storage.js";
+import { trimTrailingSlashes } from "../trim.js";
 import { npmCommand, runCommand, type CommandRequest, type CommandResult } from "./commands.js";
 import { hasAppGit, type InstallKind } from "./installKind.js";
 import { stableTag, parseSemver } from "./semver.js";
@@ -27,7 +28,7 @@ export type ApplyOutcome = {
 };
 
 export function isOfficialOrigin(url: string): boolean {
-  const value = url.trim().replace(/\/+$/, "").replace(/\.git$/i, "");
+  const value = trimTrailingSlashes(url.trim()).replace(/\.git$/i, "");
   return (
     new RegExp(`^https://github\\.com/${OFFICIAL}$`, "i").test(value) ||
     new RegExp(`^ssh://git@github\\.com/${OFFICIAL}$`, "i").test(value) ||

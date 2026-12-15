@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Express, Request, Response } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { createRateLimiter } from "../renderDiagram.js";
+import { type RateLimit, type createRateLimiter } from "../renderDiagram.js";
 import { sendError } from "../httpError.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "../tokens.js";
 import { createLocalBackend } from "./localBackend.js";
@@ -13,7 +14,37 @@ const transports = new Map<string, StreamableHTTPServerTransport>();
 
 export type MountMcpOptions = {
   renderLimiter: ReturnType<typeof createRateLimiter>;
+  /** Requests per client address and token. Defaults to 600 a minute. */
+  requestRate?: RateLimit;
 };
+
+/** Same shape as the render limiter. A NetClaw session makes many calls and stays under this. */
+export function defaultMcpRate(): RateLimit {
+  const limit = Number(process.env.NERDGRAM_MCP_LIMIT ?? 600);
+  const windowMs = Number(process.env.NERDGRAM_MCP_WINDOW_MS ?? 60_000);
+  return {
+    limit: Number.isInteger(limit) && limit > 0 ? limit : 600,
+    windowMs: Number.isInteger(windowMs) && windowMs >= 1000 ? windowMs : 60_000,
+  };
+}
+
+function mcpRequestLimit(rate: RateLimit) {
+  return rateLimit({
+    windowMs: rate.windowMs,
+    limit: rate.limit,
+    standardHeaders: false,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, forwardedHeader: false },
+    keyGenerator(req) {
+      const ip = ipKeyGenerator(req.ip ?? "");
+      const token = bearerValue(req.header("authorization")) ?? "";
+      return `${ip}\n${token}`;
+    },
+    handler(_req, res) {
+      res.status(429).json({ error: "Too many MCP requests.", code: "rate_limited" });
+    },
+  });
+}
 
 /**
  * Streamable HTTP at `/mcp`. Legacy SSE is not mounted. NetClaw's `http`
@@ -24,7 +55,7 @@ export function mountMcp(app: Express, options: MountMcpOptions): void {
   const timer = setInterval(() => sweepMcpSessions(), 60_000);
   timer.unref();
 
-  app.all("/mcp", (req, res) => {
+  app.all("/mcp", mcpRequestLimit(options.requestRate ?? defaultMcpRate()), (req, res) => {
     handleMcp(req, res, options).catch((err: unknown) => {
       if (!res.headersSent) sendError(res, err);
     });

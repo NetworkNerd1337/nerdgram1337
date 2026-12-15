@@ -17,3 +17,14 @@ export function trimChar(value: string, ch: string): string {
 export function trimSlashes(value: string): string {
   return trimChar(value, "/");
 }
+
+/** Drop `ch` from the end only. A character walk stays linear when `ch` is repeated. */
+export function trimTrailingChar(value: string, ch: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === ch) end -= 1;
+  return value.slice(0, end);
+}
+
+export function trimTrailingSlashes(value: string): string {
+  return trimTrailingChar(value, "/");
+}

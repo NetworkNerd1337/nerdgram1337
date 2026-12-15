@@ -5,6 +5,7 @@ import * as store from "../fsStore.js";
 import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
 import { readRevision, snapshotPrevious } from "../history.js";
 import { hashContent, httpFail } from "../storage.js";
+import { trimTrailingSlashes } from "../trim.js";
 import { assertWriteAllowed } from "../locks.js";
 import { moveToTrash } from "../trash.js";
 import { cablePreviewSvg } from "./views.js";
@@ -197,7 +198,7 @@ export async function exportConnectionDiagram(
   if (body.includes("```") || /<script/i.test(body)) throw httpFail(400, "The connection view is not valid Mermaid.", "invalid");
   // The folder is a user pick: refuse escapes and invalid segment names up front.
   resolveSafePath(folder);
-  const cleanFolder = (folder || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const cleanFolder = trimTrailingSlashes((folder || "").replace(/\\/g, "/"));
   const stem = cableMapFileName(name).replace(/\.cablemap\.json$/i, "") || "Cable map";
   let candidate = cleanFolder ? `${cleanFolder}/${stem}.mmd` : `${stem}.mmd`;
   let suffix = 2;

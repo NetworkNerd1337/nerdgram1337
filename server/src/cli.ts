@@ -8,6 +8,7 @@ import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordD
 import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
 import { REVISION_RETENTION } from "./storage.js";
+import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
 
 /**
@@ -585,7 +586,7 @@ function configOf(flags: Parsed["flags"], env: NodeJS.ProcessEnv): { base: strin
   const explicit = flagString(flags, "url") ?? env.NERDGRAM_URL?.trim();
   const port = env.PORT?.trim();
   const fallbackPort = port && /^[0-9]+$/.test(port) ? port : "8787";
-  const base = (explicit && explicit.length > 0 ? explicit : `http://127.0.0.1:${fallbackPort}`).replace(/\/+$/, "");
+  const base = trimTrailingSlashes(explicit && explicit.length > 0 ? explicit : `http://127.0.0.1:${fallbackPort}`);
   const token = flagString(flags, "token") ?? env.NERDGRAM_TOKEN ?? "";
   return { base, token };
 }

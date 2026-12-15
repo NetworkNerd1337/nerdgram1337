@@ -1,4 +1,5 @@
 import { httpFail } from "../storage.js";
+import { trimTrailingSlashes } from "../trim.js";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
 
 type TreeNode = { type?: string; path?: string; children?: TreeNode[] };
@@ -8,7 +9,7 @@ type TreeNode = { type?: string; path?: string; children?: TreeNode[] };
  * unauthenticated browser routes under `/api`.
  */
 export function createHttpBackend(options: { base: string; token: string }): McpBackend {
-  const base = options.base.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(options.base);
   const token = options.token;
 
   async function call(method: string, apiPath: string, body?: unknown): Promise<{ json: unknown; bytes: Buffer; contentType: string }> {
@@ -239,7 +240,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
 
 /** Read vs read-write from GET /api/v1/whoami. This does not call a write route. */
 export async function probeTokenScope(base: string, token: string): Promise<"read" | "read-write"> {
-  const root = base.replace(/\/+$/, "");
+  const root = trimTrailingSlashes(base);
   let response: Response;
   try {
     response = await fetch(`${root}/api/v1/whoami`, {

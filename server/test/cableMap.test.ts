@@ -415,6 +415,13 @@ describe("cable map files stay apart from diagrams", () => {
     });
     expect(exported.status).toBe(201);
     expect(exported.body.path).toBe("Sites/Lab.mmd");
+    const slashed = await request(api).post("/api/cablemaps/diagram").set(json).send({
+      name: "Lab slash",
+      mermaid,
+      folder: `Sites/${"/".repeat(50_000)}`,
+    });
+    expect(slashed.status).toBe(201);
+    expect(slashed.body.path).toBe("Sites/Lab slash.mmd");
     const onDisk = await request(api).get("/api/file").query({ path: "Sites/Lab.mmd" }).set("Host", HOST);
     expect(onDisk.status).toBe(200);
     expect(onDisk.body.content).toBe(mermaid);
