@@ -54,7 +54,7 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, revision, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -295,6 +295,8 @@ export function CableMapPage() {
             onDraft={openCreate}
             tree={tree}
             favorites={favorites}
+            loading={loading}
+            error={error}
             onChanged={() => refreshQuiet()}
           />
         ) : null}
