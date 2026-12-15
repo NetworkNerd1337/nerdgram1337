@@ -35,13 +35,17 @@ export function CableStart({
         <button type="button" className="btn" onClick={() => onDraft(emptyCableMap("Cable map"))}>Start a cable schedule</button>
       </div>
       <h2>Open a cable map</h2>
-      <label className="cable-field">
-        Search cable maps
-        <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name, path, cable ID, or tag" />
-      </label>
-      <div className="view-toggle" role="group" aria-label="View mode">
-        <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
-        <button type="button" className={view === "list" ? "active" : ""} onClick={() => setView("list")}>List</button>
+      <div className="cable-library-bar">
+        <label className="cable-field">
+          Search cable maps
+          <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name, path, cable ID, or tag" />
+        </label>
+        <div className="toolbar-end">
+          <div className="view-toggle" role="group" aria-label="View mode">
+            <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</button>
+            <button type="button" className={view === "list" ? "active" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
+          </div>
+        </div>
       </div>
       {maps.length > 0 && shown.length === 0 ? <p className="empty-state">No cable maps match that search.</p> : (
         <CableMapCards

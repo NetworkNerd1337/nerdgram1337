@@ -185,6 +185,26 @@ describe("cable templates in the gallery", () => {
     expect(css).toContain("var(--ink)");
   });
 
+  it("opens and scrolls to Cable maps when that section was collapsed", async () => {
+    localStorage.setItem("nerdgram.templateSection.Cable maps", "0");
+    const scrolls: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scroll() {
+      if (this instanceof HTMLElement) scrolls.push(this.id);
+    };
+    try {
+      await render("/templates?category=Cable%20maps#template-cable-maps");
+      const section = document.getElementById("template-cable-maps");
+      expect(section).toBeTruthy();
+      expect(section?.querySelector("button.tree-chevron")?.getAttribute("aria-expanded")).toBe("true");
+      expect(section?.querySelector(".template-card")).toBeTruthy();
+      expect(scrolls).toContain("template-cable-maps");
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      localStorage.removeItem("nerdgram.templateSection.Cable maps");
+    }
+  });
+
   it("searches and filters cable templates, and the deep link survives the address", async () => {
     await render("/templates?category=Cable%20maps#template-cable-maps");
     expect(document.querySelector("select[aria-label='Filter by category']")).toBeTruthy();
