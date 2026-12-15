@@ -263,6 +263,7 @@ const observium: TranslatorModule = {
   id: "observium",
   name: "Observium",
   formatHint: "Saved Observium API export (devices, ports, neighbours)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": { "status": "ok", "devices": { "1": { "hostname": "core-rtr", "os": "ios" } } },
   "ports": { "status": "ok", "ports": [] },

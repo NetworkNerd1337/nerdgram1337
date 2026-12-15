@@ -126,6 +126,7 @@ const prtg: TranslatorModule = {
   id: "prtg",
   name: "PRTG",
   formatHint: "Saved PRTG table.json devices export",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "prtg-version": "24.0.0",
   "devices": [ { "objid": 1, "group": "HQ", "device": "core-rtr", "host": "192.0.2.1" } ]

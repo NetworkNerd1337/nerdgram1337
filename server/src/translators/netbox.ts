@@ -429,6 +429,7 @@ const netbox: TranslatorModule = {
   id: "netbox",
   name: "NetBox",
   formatHint: "Saved NetBox REST export (devices, interfaces, cables)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": { "count": 1, "results": [ { "name": "core-rtr" } ] },
   "interfaces": { "count": 0, "results": [] },

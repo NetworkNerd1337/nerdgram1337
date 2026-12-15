@@ -352,7 +352,7 @@ export const api = {
       body: JSON.stringify({ path, ...(copyData == null ? {} : { copyData }) }),
     }),
   listTranslators: () =>
-    request<{ translators: { id: string; name: string; formatHint: string; placeholder: string }[] }>("/api/translators"),
+    request<{ translators: { id: string; name: string; formatHint: string; placeholder: string; acceptedExtensions?: string[] }[] }>("/api/translators"),
   convertTranslator: (source: string, body: unknown) =>
     request<{ source: string; document: unknown; warnings: { path: string; message: string }[] }>(
       `/api/convert/${encodeURIComponent(source)}`,

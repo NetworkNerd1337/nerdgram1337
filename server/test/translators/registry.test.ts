@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../../src/paths.js";
 import { TRANSLATOR_INFRA } from "../../src/translators/infra.js";
-import { loadTranslators, translatorBasenames, translatorDirectory } from "../../src/translators/registry.js";
+import { loadTranslators, translatorAcceptedExtensions, translatorBasenames, translatorDirectory } from "../../src/translators/registry.js";
 
 const CORE = [
   "server/src/cli.ts",
@@ -34,9 +34,16 @@ describe("translator registry", () => {
       expect(item.name.trim().length).toBeGreaterThan(0);
       expect(item.formatHint.trim().length).toBeGreaterThan(0);
       expect(item.placeholder.trim().length).toBeGreaterThan(0);
+      expect(item.acceptedExtensions).toEqual([".json"]);
       expect(TRANSLATOR_INFRA).not.toContain(item.id);
     }
     expect(bases.length).toBeGreaterThan(0);
+  });
+
+  it("defaults a translator with no accepted extensions to .txt", () => {
+    expect(translatorAcceptedExtensions(undefined)).toEqual([".txt"]);
+    expect(translatorAcceptedExtensions([".JSON", ".json"])).toEqual([".json"]);
+    expect(() => translatorAcceptedExtensions([])).toThrow(/acceptedExtensions/);
   });
 
   it("keeps the CLI bundle skip list aligned with the registry", () => {

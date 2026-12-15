@@ -163,6 +163,7 @@ const catalystCenter: TranslatorModule = {
   id: "catalyst-center",
   name: "Cisco Catalyst Center",
   formatHint: "Saved Catalyst Center physical topology JSON",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "response": {
     "nodes": [ { "id": "1", "label": "core-rtr" } ],

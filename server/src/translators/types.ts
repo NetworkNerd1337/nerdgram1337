@@ -84,7 +84,14 @@ export type TranslatorModule = {
   name: string;
   formatHint: string;
   placeholder: string;
+  /** File extensions this source uploads. Omitted means `.txt`. */
+  acceptedExtensions?: readonly string[];
   convert: (input: unknown) => TranslatorResult;
+};
+
+/** A module after load. `acceptedExtensions` is always a concrete list (`.txt` when omitted). */
+export type LoadedTranslatorModule = Omit<TranslatorModule, "acceptedExtensions"> & {
+  acceptedExtensions: string[];
 };
 
 export type TranslatorInfo = {
@@ -92,4 +99,5 @@ export type TranslatorInfo = {
   name: string;
   formatHint: string;
   placeholder: string;
+  acceptedExtensions: string[];
 };

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { emptyCableMap, SCHEDULE_COLUMNS, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { parseCableLabels, parseNeighborDraft, parseNetbox, parseScheduleCsv, suggestColumnMap } from "../../../server/src/cableMap/parse.ts";
 import { parseCsv } from "../../../server/src/cableMap/csv.ts";
+import { cableUploadExtensions, uploadFileChoice } from "../lib/uploadTypes";
 
 const SOURCES = [
   { id: "labels", title: "Cable labels", hint: "Paste TIA-606 labels, or a house pattern such as B1-F2-IDF3-R02-PP1-14." },
@@ -23,6 +24,7 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
   const [map, setMap] = useState<Record<string, string>>({});
   const [name, setName] = useState("Cable map");
   const headers = useMemo(() => (source === "csv" ? parseCsv(text)[0] ?? [] : []), [source, text]);
+  const upload = uploadFileChoice(cableUploadExtensions(source));
 
   const parsed = useMemo(() => {
     if (step === "source") return null;
@@ -102,9 +104,16 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
                 <textarea className="config-paste" value={descriptions} onChange={(event) => setDescriptions(event.target.value)} spellCheck={false} placeholder="Gi1/0/1    up    up    PP2-14 to IDF3" />
               </label>
             ) : null}
-            <label className="generate-file">
-              Upload a file
-              <input type="file" accept=".txt,.csv,.json,.cdp,.lldp,text/plain" onChange={(event) => void readFile(event.target.files?.[0])} />
+            <label className="generate-file" htmlFor="cable-upload">
+              <span id="cable-upload-types">{upload.label}</span>
+              <input
+                id="cable-upload"
+                type="file"
+                accept={upload.accept}
+                aria-label="Upload data file"
+                aria-describedby="cable-upload-types"
+                onChange={(event) => void readFile(event.target.files?.[0])}
+              />
             </label>
             <div className="generate-actions">
               <button type="button" className="btn" onClick={() => setStep("source")}>Back</button>

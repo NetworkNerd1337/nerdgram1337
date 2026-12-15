@@ -413,6 +413,7 @@ const itop: TranslatorModule = {
   id: "itop",
   name: "iTop / TeemIP",
   formatHint: "Saved iTop REST core/get export (devices, interfaces, connections)",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": { "code": 0, "message": "Found: 1", "objects": {
     "NetworkDevice::1": { "code": 0, "message": "", "class": "NetworkDevice", "key": 1,

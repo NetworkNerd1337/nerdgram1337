@@ -192,6 +192,7 @@ const zabbix: TranslatorModule = {
   id: "zabbix",
   name: "Zabbix",
   formatHint: "Saved Zabbix host.get JSON, with an optional map.get topology",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "jsonrpc": "2.0",
   "result": [ { "hostid": "1", "host": "core-rtr", "name": "core-rtr", "interfaces": [], "inventory": {} } ],

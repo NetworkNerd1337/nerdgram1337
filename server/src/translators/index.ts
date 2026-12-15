@@ -13,6 +13,7 @@ export {
 export { convertExport, installedTranslators, parseExport, type ConvertedExport } from "./run.js";
 export type {
   CanonicalDocument,
+  LoadedTranslatorModule,
   TranslatorInfo,
   TranslatorModule,
   TranslatorResult,

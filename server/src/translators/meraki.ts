@@ -146,6 +146,7 @@ const meraki: TranslatorModule = {
   id: "meraki",
   name: "Meraki Dashboard",
   formatHint: "Saved Meraki devices and lldpCdp JSON",
+  acceptedExtensions: [".json"],
   placeholder: `{
   "devices": [ { "serial": "Q2XX-AAAA-BBBB", "name": "core-sw", "model": "MS250-24" } ],
   "lldpCdp": {}
