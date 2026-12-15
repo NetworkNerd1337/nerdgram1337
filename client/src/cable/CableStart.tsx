@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { DashboardBanner } from "../components/DashboardBanner";
 import { DashboardSection, browserStorage } from "../components/DashboardSection";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { TagCombobox } from "../components/TagCombobox";
@@ -30,6 +31,8 @@ export function CableStart({
   tree,
   favorites = [],
   onChanged,
+  loading = false,
+  error = null,
 }: {
   maps: CableMapIndex[];
   query: string;
@@ -38,8 +41,11 @@ export function CableStart({
   tree: TreeNode[];
   favorites?: readonly string[];
   onChanged: () => void | Promise<void>;
+  loading?: boolean;
+  error?: string | null;
 }) {
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [hiddenLoadError, setHiddenLoadError] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
   const actions = useCableMapActions(tree, favorites, () => {
@@ -117,8 +123,10 @@ export function CableStart({
     refresh: refreshList,
   });
 
-  const noMaps = maps.length === 0;
-  const noMatches = !noMaps && sections.length === 0;
+  const loadError = error && error !== hiddenLoadError ? error : null;
+  const libraryReady = !loading && !loadError;
+  const noMaps = libraryReady && maps.length === 0;
+  const noMatches = libraryReady && maps.length > 0 && sections.length === 0;
 
   return (
     <div className="cable-start">
@@ -146,7 +154,12 @@ export function CableStart({
           />
         </div>
       </div>
-      {tags.length > 0 ? (
+      {loading ? <p>Loading cable maps…</p> : null}
+      {loadError ? (
+        <DashboardBanner tone="error" text={loadError} onDismiss={() => setHiddenLoadError(loadError)} />
+      ) : null}
+      {actions.notices}
+      {libraryReady && tags.length > 0 ? (
         <div className="tag-filter" role="group" aria-label="Filter by tag">
           <TagCombobox
             catalog={tags}
@@ -173,9 +186,10 @@ export function CableStart({
             </button>
           ))}
         </div>
-      ) : (
+      ) : libraryReady ? (
         <p className="tag-filter-empty">No tags</p>
-      )}
+      ) : null}
+      {libraryReady ? (
       <div className="tree-fold-control" role="group" aria-label="Cable map sections">
         <button type="button" className="tree-fold-button" disabled={sections.length === 0} onClick={() => foldAll(true)}>
           Expand all
@@ -184,6 +198,7 @@ export function CableStart({
           Collapse all
         </button>
       </div>
+      ) : null}
       {noMaps ? (
         <CableMapCards
           maps={[]}
@@ -205,7 +220,8 @@ export function CableStart({
         />
       ) : null}
       {noMatches ? <p className="empty-state">No cable maps match that search.</p> : null}
-      {sections.map((section, index) => {
+      {libraryReady
+        ? sections.map((section, index) => {
         const id = sectionDomId(section, index);
         return (
           <DashboardSection
@@ -238,7 +254,8 @@ export function CableStart({
             />
           </DashboardSection>
         );
-      })}
+      })
+        : null}
       {actions.dialogs}
     </div>
   );

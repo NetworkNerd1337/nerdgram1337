@@ -46,6 +46,8 @@ describe("cable map start screen", () => {
             onDraft={props.onDraft ?? (() => undefined)}
             tree={props.tree ?? []}
             onChanged={props.onChanged ?? (() => undefined)}
+            loading={props.loading}
+            error={props.error}
           />
         </MemoryRouter>,
       );
@@ -133,6 +135,30 @@ describe("cable map start screen", () => {
     expect(missed.querySelector(".empty-state")?.textContent).toContain("No cable maps match that search.");
     const buttons = [...missed.querySelectorAll(".tree-fold-button")];
     expect(buttons.every((button) => button.hasAttribute("disabled"))).toBe(true);
+  });
+
+  it("shows a loading message instead of the empty library", () => {
+    const host = render({ maps: [], loading: true });
+    expect(host.textContent).toContain("Loading cable maps…");
+    expect(host.textContent).not.toContain("No cable maps here yet");
+    expect(host.querySelector(".tag-filter-empty")).toBeNull();
+    expect(host.querySelector(".section-toggle")).toBeNull();
+    expect(host.querySelector(".cable-field input")).toBeTruthy();
+  });
+
+  it("shows a dismissible load error and still has an empty state after a successful empty load", () => {
+    const failed = render({ maps: [], error: "Could not load the workspace." });
+    expect(failed.textContent).toContain("Could not load the workspace.");
+    expect(failed.textContent).not.toContain("No cable maps here yet");
+    const dismiss = failed.querySelector<HTMLButtonElement>('button[aria-label="Dismiss message"]');
+    act(() => {
+      dismiss?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(failed.textContent).not.toContain("Could not load the workspace.");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const empty = render({ maps: [], loading: false, error: null });
+    expect(empty.querySelector(".empty-state")?.textContent).toContain("No cable maps here yet");
   });
 
   it("keeps the templates link and disables folding when there are no maps", () => {

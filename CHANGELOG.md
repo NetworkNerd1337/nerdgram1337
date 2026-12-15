@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- The cable map start screen says it is loading instead of showing an empty library, and a load or action error is a dismissible banner. Rename, move, and trash show a toast with Undo (#728, #729, #730).
 
 ## 3.0.3 "Horizon" - 2026-12-15
 
