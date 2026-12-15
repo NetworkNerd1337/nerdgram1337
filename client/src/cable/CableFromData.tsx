@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { DashboardBanner } from "../components/DashboardBanner";
 import { emptyCableMap, SCHEDULE_COLUMNS, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { parseCableLabels, parseNeighborDraft, parseNetbox, parseScheduleCsv, suggestColumnMap } from "../../../server/src/cableMap/parse.ts";
 import { parseCsv } from "../../../server/src/cableMap/csv.ts";
@@ -23,6 +24,7 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
   const [localDevice, setLocalDevice] = useState("");
   const [map, setMap] = useState<Record<string, string>>({});
   const [name, setName] = useState("Cable map");
+  const [showNotice, setShowNotice] = useState(true);
   const headers = useMemo(() => (source === "csv" ? parseCsv(text)[0] ?? [] : []), [source, text]);
   const upload = uploadFileChoice(cableUploadExtensions(source));
 
@@ -52,6 +54,14 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
 
   return (
     <div className="generate-wizard cable-from-data">
+      <p className="generate-hint">This list is only for cabling. Diagram From data is unchanged.</p>
+      {showNotice ? (
+        <DashboardBanner
+          tone="info"
+          text="This schedule reflects the data you paste. Nothing is saved until you save it in the editor."
+          onDismiss={() => setShowNotice(false)}
+        />
+      ) : null}
       <div className="generate-steps" role="list" aria-label="Steps">
         <span className="generate-steps-mark" aria-hidden="true">[</span>
         {(["source", "input", "review"] as const).map((id, index) => (
@@ -65,8 +75,6 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
       <div className="generate-panel">
         {step === "source" ? (
           <>
-            <h1>Generate a cable map from data</h1>
-            <p className="generate-hint">This list is only for cabling. Diagram From data is unchanged.</p>
             <div className="cable-source-list" role="listbox" aria-label="Cable data source">
               {SOURCES.map((item) => (
                 <button key={item.id} type="button" className={source === item.id ? "cable-source is-selected" : "cable-source"} aria-pressed={source === item.id} onClick={() => setSource(item.id)}>
@@ -83,7 +91,7 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
         ) : null}
         {step === "input" ? (
           <>
-            <h1>{SOURCES.find((item) => item.id === source)?.title}</h1>
+            <h2>{SOURCES.find((item) => item.id === source)?.title}</h2>
             <p className="generate-hint">{SOURCES.find((item) => item.id === source)?.hint}</p>
             {source === "labels" ? (
               <label className="cable-field">Label pattern
@@ -123,7 +131,7 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
         ) : null}
         {step === "review" && parsed ? (
           <>
-            <h1>Review</h1>
+            <h2>Review</h2>
             {parsed.errors.length > 0 ? <div className="error-banner" role="alert">{parsed.errors.join(" ")}</div> : null}
             {parsed.warnings.length > 0 ? <div className="cable-note" role="status">{parsed.warnings.slice(0, 8).join(" ")}</div> : null}
             {parsed.runs.length === 0 ? <p className="empty-state">Nothing was added to the schedule. Fix the paste and review again.</p> : <p className="generate-hint">{parsed.runs.length} cable {parsed.runs.length === 1 ? "run" : "runs"} will open in the schedule. Nothing is saved until you save there.</p>}
