@@ -1,6 +1,6 @@
 # Roadmap
 
-3.0.1 Horizon is the current release. It is the CLI, API, and schema stability line. 3.1.0 Latitude is next. 3.0.0 Horizon is the previous release. This is a plan, not a commitment. Scope and order can change.
+3.0.2 Horizon is the current release. It is the CLI, API, and schema stability line. 3.1.0 Latitude is next. 3.0.1 Horizon is the previous release. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -29,6 +29,7 @@
 - [2.7.10 Chronometer](#2710-chronometer)
 - [2.7.9 Chronometer](#279-chronometer)
 - [2.7.8 Chronometer](#278-chronometer)
+- [3.0.2 Horizon](#302-horizon)
 - [3.0.1 Horizon](#301-horizon)
 - [3.0.0 Horizon](#300-horizon)
 - [Later milestones](#later-milestones)
@@ -36,9 +37,9 @@
 
 ## Where we are
 
-The current release is 3.0.1, code name Horizon. **Cable map** under Tools keeps a cable schedule in its own file and does not change `.mmd` files. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library.
+The current release is 3.0.2, code name Horizon. **Cable map** under Tools keeps a cable schedule in its own file and does not change `.mmd` files. **Config explorer** under Tools shows a pasted Cisco, Arista EOS, or Junos configuration as a Markmap, and it can switch to a policy reference tree. About lists the Markmap and three.js versions and credits John Capobianco's mind_nmap. **Who's editing** lists open diagrams from the locks this library already stores. A CDP or LLDP diagram can open an opt-in 3-D or 2-D topology view. A node can still open another diagram in this library.
 
-**Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 3.0.0 is the previous release. It was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14. 2.7.19 was deprecated on 2026-12-13, and its npm version and GHCR tag stay through 2027-01-12. 2.7.12 was deprecated on 2026-12-10, and its npm version and GHCR tag stay through 2027-01-09. 2.7.11 was deprecated on 2026-12-10, and its npm version and GHCR tag stay through 2027-01-09. 2.7.10 was deprecated on 2026-12-09, and its npm version and GHCR tag stay through 2027-01-08. 2.7.9 was deprecated on 2026-12-08, and its npm version and GHCR tag stay through 2027-01-07. 2.7.8 was deprecated on 2026-12-07, and its npm version and GHCR tag stay through 2027-01-06. 2.7.7 was deprecated on 2026-12-07, and its npm version and GHCR tag stay through 2027-01-06. 2.7.6 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.5 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05.
+**Link to diagram…** picks that diagram from a folder tree. **Links** lists outgoing links and backlinks. Diagram health names a missing target. **From data** can split one import into an overview and child diagrams after a plan you confirm. Settings can show dates and times as the browser default, 24-hour, 12-hour, or ISO. It is published to npm, Docker and GHCR, and the GitHub Release. 3.0.1 is the previous release. It was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14. 3.0.0 was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14. 2.7.19 was deprecated on 2026-12-13, and its npm version and GHCR tag stay through 2027-01-12. 2.7.12 was deprecated on 2026-12-10, and its npm version and GHCR tag stay through 2027-01-09. 2.7.11 was deprecated on 2026-12-10, and its npm version and GHCR tag stay through 2027-01-09. 2.7.10 was deprecated on 2026-12-09, and its npm version and GHCR tag stay through 2027-01-08. 2.7.9 was deprecated on 2026-12-08, and its npm version and GHCR tag stay through 2027-01-07. 2.7.8 was deprecated on 2026-12-07, and its npm version and GHCR tag stay through 2027-01-06. 2.7.7 was deprecated on 2026-12-07, and its npm version and GHCR tag stay through 2027-01-06. 2.7.6 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.5 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05.
 
 2.7.1 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.7.0 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.9 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.8 was deprecated on 2026-12-06, and its npm version and GHCR tag stay through 2027-01-05. 2.6.7 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03. 2.6.6 was deprecated on 2026-12-04, and its npm version and GHCR tag stay through 2027-01-03.
 
@@ -68,7 +69,8 @@ The code names below are the names planned for those milestones. A name goes int
 | 2.7.6 | Chronometer | Released. Config explorer hides the remaining SNMP, NTP, RADIUS, WLAN, HSRP, OSPFv3, and Junos secrets (#508). |
 | 2.7.7 | Chronometer | Released. Config explorer hides a password by its position, and the docs pass covers the current tools (#510, #511). |
 | 3.0.0 | Horizon | Released. CLI, API, and schema stability. |
-| 3.0.1 | Horizon | Current patch. Cable map start screen and From data upload types. |
+| 3.0.1 | Horizon | Released. Cable map start screen and From data upload types. |
+| 3.0.2 | Horizon | Current patch. Cable map header, empty Diagrams gallery link, and /mcp rate limit. |
 | 3.1.0 | Latitude | Planned after Horizon. |
 | 3.1.5 | Longitude | Planned after Latitude. |
 | 3.2.0 | Equator | Planned after Longitude. |
@@ -206,9 +208,13 @@ Released as v2.7.8. It ships the Config explorer masking gaps, the docs pass, an
 
 Config explorer hides the remaining SNMP, NTP, RADIUS, TACACS, WLAN, HSRP, OSPFv3, and Junos secrets before they are drawn, copied, or exported (#508). Public keys and a bare key-chain id stay visible.
 
+## 3.0.2 Horizon
+
+Released as v3.0.2. This is the current release. The cable map editor header returns to the cable map start screen. An empty Diagrams section links **templates** to the gallery. `/mcp` is rate limited, and user-supplied trailing slashes are trimmed without a backtracking pattern. 3.0.1 is the previous release. It was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14.
+
 ## 3.0.1 Horizon
 
-Released as v3.0.1. This is the current release. The Cable map start screen matches the dashboard for Auto-refresh, Filter by tag, and tag sections, and **templates** opens the Cable maps gallery. From data names the file types each source accepts. 3.0.0 is the previous release. It was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14.
+Released as v3.0.1. The Cable map start screen matches the dashboard for Auto-refresh, Filter by tag, and tag sections, and **templates** opens the Cable maps gallery. From data names the file types each source accepts. 3.0.0 is the release before it. It was deprecated on 2026-12-15, and its npm version and GHCR tag stay through 2027-01-14.
 
 ## 3.0.0 Horizon
 
