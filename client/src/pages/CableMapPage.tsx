@@ -9,6 +9,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
+import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -53,8 +54,10 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
+  const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
+  const [namesOnly, setNamesOnly] = useState(false);
   const [draft, setDraft] = useState<CableMapDocument | null>(null);
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
@@ -263,9 +266,11 @@ export function CableMapPage() {
             setRecentRevision((value) => value + 1);
           }}
           cableMaps={cableMaps}
-          attentionCount={null}
+          attentionCount={attentionCount}
           currentFolder="__cables__"
           search={query}
+          namesOnly={namesOnly}
+          onNamesOnly={setNamesOnly}
           onSearch={setQuery}
           onSelectFolder={(path) => go(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => go("/?trash=1")}
@@ -285,6 +290,7 @@ export function CableMapPage() {
           <CableStart
             maps={cableMaps}
             query={query}
+            namesOnly={namesOnly}
             onQuery={setQuery}
             onDraft={openCreate}
             tree={tree}

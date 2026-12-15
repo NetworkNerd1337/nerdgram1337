@@ -42,6 +42,7 @@ describe("cable map start screen", () => {
           <CableStart
             maps={props.maps ?? maps}
             query={props.query ?? ""}
+            namesOnly={props.namesOnly}
             onQuery={props.onQuery ?? (() => undefined)}
             onDraft={props.onDraft ?? (() => undefined)}
             tree={props.tree ?? []}
@@ -120,6 +121,22 @@ describe("cable map start screen", () => {
     expect(document.querySelectorAll(".section-toggle[aria-expanded='true']")).toHaveLength(3);
     expect(localStorage.getItem(copperKey)).toBe("1");
     expect(expand).toBeTruthy();
+  });
+
+  it("limits search to the file name and path when names only is on", () => {
+    const tagged = [map("core-sw-01.example.com patching.cablemap.json", ["audit"])];
+    tagged[0] = { ...tagged[0], labels: ["B1-001"] };
+    const named = render({ maps: tagged, query: "audit", namesOnly: false });
+    expect(named.textContent).toContain("core-sw-01.example.com patching");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const names = render({ maps: tagged, query: "audit", namesOnly: true });
+    expect(names.textContent).not.toContain("core-sw-01.example.com patching");
+    expect(names.textContent).toContain("No cable maps match that search.");
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const byName = render({ maps: tagged, query: "core-sw-01", namesOnly: true });
+    expect(byName.textContent).toContain("core-sw-01.example.com patching");
   });
 
   it("hides empty sections while searching and says when nothing matches", () => {
