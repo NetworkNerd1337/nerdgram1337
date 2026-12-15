@@ -17,6 +17,7 @@ import { cableCountsByFolder } from "../lib/cableLibrary";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { editorExitHref } from "../lib/editorBreadcrumb";
+import { parentPath } from "../lib/paths";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, removeRecent, writeRecent } from "../lib/recent";
 import { normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -226,7 +227,13 @@ export function CableMapPage() {
           draft={draft}
           templateId={templateEditId}
           bookmarked={(favorites ?? []).includes(filePath)}
-          exitHref={templateEditId ? "/templates?category=User%20created" : filePath ? editorExitHref(filePath, tree) : "/tools/cables"}
+          exitHref={
+            templateEditId
+              ? "/templates?category=User%20created"
+              : filePath && parentPath(filePath)
+                ? editorExitHref(filePath, tree)
+                : "/tools/cables"
+          }
           onSaved={() => void refreshQuiet()}
           onDirty={setDirty}
           tree={tree}
