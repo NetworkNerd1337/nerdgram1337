@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundledTranslators } from "./bundled.js";
 import { TRANSLATOR_INFRA } from "./infra.js";
-import type { TranslatorInfo, TranslatorModule } from "./types.js";
+import type { LoadedTranslatorModule, TranslatorInfo, TranslatorModule } from "./types.js";
 
 const INFRA = new Set<string>(TRANSLATOR_INFRA);
 const ID_RE = /^[a-z][a-z0-9-]*$/;
@@ -24,7 +24,7 @@ export function translatorBasenames(fileNames: readonly string[]): string[] {
   return [...bases].sort();
 }
 
-export function assertTranslatorModule(value: unknown, label: string): TranslatorModule {
+export function assertTranslatorModule(value: unknown, label: string): LoadedTranslatorModule {
   if (!value || typeof value !== "object") throw new Error(`${label} must default-export a translator.`);
   const item = value as Partial<TranslatorModule>;
   if (typeof item.id !== "string" || !ID_RE.test(item.id)) {
@@ -62,7 +62,7 @@ export function translatorAcceptedExtensions(value: unknown, label = "translator
   return out;
 }
 
-function sortModules(modules: TranslatorModule[]): TranslatorModule[] {
+function sortModules(modules: LoadedTranslatorModule[]): LoadedTranslatorModule[] {
   const seen = new Set<string>();
   const sorted = [...modules].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const item of sorted) {
@@ -77,14 +77,14 @@ function sortModules(modules: TranslatorModule[]): TranslatorModule[] {
  * directory is read and each sibling is imported. The CLI bundle does neither:
  * `bundledTranslators` is already the list.
  */
-async function loadFromDirectory(): Promise<TranslatorModule[]> {
+async function loadFromDirectory(): Promise<LoadedTranslatorModule[]> {
   let loaders: Record<string, () => Promise<Record<string, unknown>>> | null = null;
   try {
     loaders = import.meta.glob("./*.ts");
   } catch {
     loaders = null;
   }
-  const modules: TranslatorModule[] = [];
+  const modules: LoadedTranslatorModule[] = [];
   if (loaders && typeof loaders === "object") {
     for (const [key, load] of Object.entries(loaders)) {
       if (translatorBasenames([key]).length === 0) continue;
@@ -106,14 +106,14 @@ async function loadFromDirectory(): Promise<TranslatorModule[]> {
   return sortModules(modules);
 }
 
-let cache: readonly TranslatorModule[] | null = null;
-let pending: Promise<readonly TranslatorModule[]> | null = null;
+let cache: readonly LoadedTranslatorModule[] | null = null;
+let pending: Promise<readonly LoadedTranslatorModule[]> | null = null;
 
 export function loadedTranslatorIds(): string[] {
   return cache ? cache.map((item) => item.id) : [];
 }
 
-export function loadTranslators(): Promise<readonly TranslatorModule[]> {
+export function loadTranslators(): Promise<readonly LoadedTranslatorModule[]> {
   if (cache) return Promise.resolve(cache);
   if (bundledTranslators) {
     cache = sortModules(bundledTranslators.map((item) => assertTranslatorModule(item, item.id)));
@@ -126,7 +126,7 @@ export function loadTranslators(): Promise<readonly TranslatorModule[]> {
   return pending;
 }
 
-export async function translatorById(id: string): Promise<TranslatorModule | undefined> {
+export async function translatorById(id: string): Promise<LoadedTranslatorModule | undefined> {
   const modules = await loadTranslators();
   return modules.find((item) => item.id === id);
 }
@@ -138,7 +138,7 @@ export async function listTranslatorInfo(): Promise<TranslatorInfo[]> {
     name: item.name,
     formatHint: item.formatHint,
     placeholder: item.placeholder,
-    acceptedExtensions: item.acceptedExtensions,
+    acceptedExtensions: [...item.acceptedExtensions],
   }));
 }
 

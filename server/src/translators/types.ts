@@ -89,6 +89,11 @@ export type TranslatorModule = {
   convert: (input: unknown) => TranslatorResult;
 };
 
+/** A module after load. `acceptedExtensions` is always a concrete list (`.txt` when omitted). */
+export type LoadedTranslatorModule = Omit<TranslatorModule, "acceptedExtensions"> & {
+  acceptedExtensions: string[];
+};
+
 export type TranslatorInfo = {
   id: string;
   name: string;
