@@ -20,7 +20,7 @@ describe("cable editor commands", () => {
     expect(titles).toEqual(
       expect.arrayContaining([
         "History",
-        "Present diagram",
+        "Present cable map",
         "Rename file",
         "Bookmark",
         "Export as CSV",
@@ -72,8 +72,9 @@ describe("cable editor commands", () => {
     expect(templateTitles).toContain("Rename template");
     expect(templateTitles).not.toContain("Rename file");
 
-    expect(collectCommands(cable).some((command) => command.title === "Present diagram")).toBe(true);
-    expect(collectCommands(other).some((command) => command.title === "Present diagram")).toBe(false);
+    expect(collectCommands(cable).some((command) => command.title === "Present cable map")).toBe(true);
+    expect(collectCommands(cable).some((command) => command.title === "Present diagram")).toBe(false);
+    expect(collectCommands(other).some((command) => command.title === "Present cable map")).toBe(false);
     const schedule = collectCommands(cable).map((command) => command.title);
     expect(schedule).not.toContain("Export as JPG");
     expect(schedule).not.toContain("Export as PNG (transparent)");

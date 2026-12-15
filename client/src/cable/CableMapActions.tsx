@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FileNameField } from "../components/FileNameField";
 import { MoveDialog } from "../components/MoveDialog";
 import { Modal } from "../components/Modal";
 import { cableMapPresentHref } from "../lib/cablePaths";
@@ -24,7 +25,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {renamePath ? (
         <Modal
-          title={`Rename ${displayName(renamePath)}`}
+          title="Rename"
           confirmLabel="Rename"
           onClose={() => setRenamePath(null)}
           onConfirm={() => {
@@ -50,10 +51,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
             );
           }}
         >
-          <label className="cable-field">
-            Name
-            <input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} />
-          </label>
+          <FileNameField id="cable-rename-name" value={renameValue} suffix="" autoFocus onChange={setRenameValue} />
         </Modal>
       ) : null}
       {movePath ? (
@@ -62,6 +60,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
           isFolder={false}
           tree={tree}
           initialFolder={parentPath(movePath)}
+          dragHint={false}
           onClose={() => setMovePath(null)}
           onMoved={() => {
             setMovePath(null);
