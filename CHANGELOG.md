@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - The cable map editor header says **Back to cable maps** and returns to the cable map start screen. A map at the workspace root uses that same link on the logo. Editing a template still says **Back to gallery**.
+- An empty Diagrams section says to create one, import a .mmd file, paste Mermaid markdown, or browse templates. **templates** opens the template gallery.
 
 ## 3.0.1 "Horizon" - 2026-12-15
 
