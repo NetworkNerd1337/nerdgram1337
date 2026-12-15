@@ -217,6 +217,135 @@ describe("iTop / TeemIP translator", () => {
     expect(result.warnings.some((warning) => warning.message.includes("SELECT ConnectableCI WHERE status = 'production'"))).toBe(true);
   });
 
+  it("reads TeemIP speed, management IP, and OS family from the sample", async () => {
+    const result = await convertExport("itop", translatorFixture("itop", "teemip.json"));
+    assertCanonical(result.document);
+    expect(device(result.document, "edge-rtr")).toMatchObject({
+      platform: "IOS-XE",
+      managementIp: "192.0.2.21",
+      model: "ISR4451",
+    });
+    expect(device(result.document, "core-rtr")?.platform).toBeUndefined();
+    expect(device(result.document, "core-rtr")?.managementIp).toBe("192.0.2.1");
+    expect(device(result.document, "db-1")).toMatchObject({ role: "Server", platform: "Linux", managementIp: "192.0.2.30" });
+    expect(iface(result.document, "edge-rtr", "Gi0/0")?.speed).toBe("10G");
+    expect(iface(result.document, "edge-rtr", "Gi0/1")?.speed).toBe("1G");
+    expect(iface(result.document, "edge-rtr", "Gi0/2")?.speed).toBe("10G");
+    expect(iface(result.document, "core-rtr", "Gi0/3")?.speed).toBeUndefined();
+    expect(result.warnings.filter((warning) => warning.message.includes("interfacespeed_name"))).toHaveLength(1);
+    expect(result.warnings.filter((warning) => warning.message.includes("not in the addresses export"))).toHaveLength(1);
+    expect(result.warnings.some((warning) => warning.message.includes("unmapped device fields") && warning.message.includes("brand_name"))).toBe(true);
+  });
+
+  it("uses interfacespeed_name when no speeds export is included", async () => {
+    const result = await convertExport("itop", {
+      devices: { code: 0, objects: { "NetworkDevice::1": { code: 0, class: "NetworkDevice", key: 1, fields: { name: "edge-rtr" } } } },
+      interfaces: {
+        code: 0,
+        objects: {
+          "PhysicalInterface::1": {
+            code: 0,
+            class: "PhysicalInterface",
+            key: 1,
+            fields: { name: "Gi0/0", connectableci_name: "edge-rtr", interfacespeed_name: "100 Mbps" },
+          },
+          "PhysicalInterface::2": {
+            code: 0,
+            class: "PhysicalInterface",
+            key: 2,
+            fields: { name: "Gi0/1", connectableci_name: "edge-rtr", interfacespeed_name: "fast" },
+          },
+          "PhysicalInterface::3": {
+            code: 0,
+            class: "PhysicalInterface",
+            key: 3,
+            fields: { name: "Gi0/2", connectableci_name: "edge-rtr", interfacespeed_name: "also-fast" },
+          },
+        },
+      },
+    });
+    expect(iface(result.document, "edge-rtr", "Gi0/0")?.speed).toBe("100M");
+    expect(iface(result.document, "edge-rtr", "Gi0/1")?.speed).toBeUndefined();
+    expect(result.warnings.filter((warning) => warning.message.includes("interfacespeed_name"))).toHaveLength(1);
+    expect(result.warnings.some((warning) => warning.message.includes("unit of speed"))).toBe(false);
+    expect(result.warnings.some((warning) => warning.message.includes("not in the speeds export"))).toBe(false);
+  });
+
+  it("warns once when interfacespeed_id is missing from speeds and still reads the name", async () => {
+    const result = await convertExport("itop", {
+      devices: { code: 0, objects: { "NetworkDevice::1": { code: 0, class: "NetworkDevice", key: 1, fields: { name: "edge-rtr" } } } },
+      interfaces: {
+        code: 0,
+        objects: {
+          "PhysicalInterface::1": {
+            code: 0,
+            class: "PhysicalInterface",
+            key: 1,
+            fields: { name: "Gi0/0", connectableci_name: "edge-rtr", interfacespeed_id: 8, interfacespeed_name: "10G" },
+          },
+          "PhysicalInterface::2": {
+            code: 0,
+            class: "PhysicalInterface",
+            key: 2,
+            fields: { name: "Gi0/1", connectableci_name: "edge-rtr", interfacespeed_id: 9, interfacespeed_name: "1 Gbps" },
+          },
+        },
+      },
+      speeds: { code: 0, message: "Found: 0", objects: null },
+    });
+    expect(iface(result.document, "edge-rtr", "Gi0/0")?.speed).toBe("10G");
+    expect(iface(result.document, "edge-rtr", "Gi0/1")?.speed).toBe("1G");
+    expect(result.warnings.filter((warning) => warning.message.includes("not in the speeds export"))).toHaveLength(1);
+  });
+
+  it("resolves managementip_id from addresses and falls back when the id is missing", async () => {
+    const devices = {
+      code: 0,
+      objects: {
+        "NetworkDevice::1": {
+          code: 0,
+          class: "NetworkDevice",
+          key: 1,
+          fields: { name: "edge-rtr", managementip_id: 21, managementip_id_friendlyname: "192.0.2.99" },
+        },
+        "Server::2": {
+          code: 0,
+          class: "Server",
+          key: 2,
+          fields: { name: "db-1", osfamily_name: "Linux", managementip_id: 99, managementip_id_friendlyname: "192.0.2.30" },
+        },
+        "Server::3": {
+          code: 0,
+          class: "Server",
+          key: 3,
+          fields: { name: "app-1", managementip_id: 100, managementip_id_friendlyname: "console" },
+        },
+        "NetworkDevice::4": {
+          code: 0,
+          class: "NetworkDevice",
+          key: 4,
+          fields: { name: "core-rtr", managementip: "192.0.2.1", managementip_id: 21, brand_name: "Example", iosversion_name: "17.9" },
+        },
+      },
+    };
+    const addresses = {
+      code: 0,
+      objects: {
+        "IPAddress::21": { code: 0, class: "IPAddress", key: 21, fields: { ip: "192.0.2.21", friendlyname: "edge" } },
+        "IPAddress::100": { code: 0, class: "IPAddress", key: 100, fields: { ip: "not-an-ip", friendlyname: "192.0.2.40" } },
+      },
+    };
+    const result = await convertExport("itop", { devices, addresses });
+    expect(device(result.document, "edge-rtr")?.managementIp).toBe("192.0.2.21");
+    expect(device(result.document, "db-1")?.managementIp).toBe("192.0.2.30");
+    expect(device(result.document, "db-1")?.platform).toBe("Linux");
+    expect(device(result.document, "core-rtr")?.managementIp).toBe("192.0.2.1");
+    expect(device(result.document, "core-rtr")?.platform).toBeUndefined();
+    expect(device(result.document, "app-1")?.managementIp).toBeUndefined();
+    expect(result.warnings.filter((warning) => warning.message.includes("not in the addresses export"))).toHaveLength(1);
+    expect(result.warnings.filter((warning) => warning.message.includes("not an IP"))).toHaveLength(1);
+  });
+
   it("keeps a hostile name inside the Mermaid label", async () => {
     const name = 'core"];\nclick x href "http://127.0.0.1"';
     const result = await convertExport("itop", envelope("NetworkDevice", 1, { name, location_name: "hq" }));

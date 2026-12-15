@@ -302,18 +302,24 @@ Run these operations and save each response. `output_fields` of `*+` returns eve
   "output_fields": "*+", "auth_token": "YOUR_TOKEN" }
 
 { "operation": "core/get", "class": "PhysicalInterface", "key": "SELECT PhysicalInterface",
-  "output_fields": "name, connectableci_id, connectableci_name, speed, ipaddress, ipmask, comment" }
+  "output_fields": "name, connectableci_id, connectableci_name, speed, interfacespeed_id, interfacespeed_name, ipaddress, ipmask, comment" }
 
 { "operation": "core/get", "class": "lnkConnectableCIToNetworkDevice", "key": "SELECT lnkConnectableCIToNetworkDevice",
   "output_fields": "connectableci_id, connectableci_name, networkdevice_id, networkdevice_name, network_port, device_port, connection_type" }
 
 { "operation": "core/get", "class": "VLAN", "key": "SELECT VLAN",
   "output_fields": "vlan_tag, description" }
+
+{ "operation": "core/get", "class": "IPAddress", "key": "SELECT IPAddress",
+  "output_fields": "ip, friendlyname" }
+
+{ "operation": "core/get", "class": "InterfaceSpeed", "key": "SELECT InterfaceSpeed",
+  "output_fields": "name, raw" }
 ```
 
-The recommended file is a wrapper. `devices` is required. `interfaces`, `connections`, and `vlans` are optional. Each value is one raw response, `{ "objects", "code", "message" }`. A devices-only file is valid. A single bare response is also accepted and is classified by the `class` of its first object. A response whose `code` is not 0 is refused. `objects: null` is an empty section.
+The recommended file is a wrapper. `devices` is required. `interfaces`, `connections`, `vlans`, `addresses`, and `speeds` are optional. Each value is one raw response, `{ "objects", "code", "message" }`. A devices-only file is valid. A single bare response is also accepted and is classified by the `class` of its first object. A response whose `code` is not 0 is refused. `objects: null` is an empty section.
 
-Every object in `devices` becomes a device, whatever its class. `role` is that class. Links exist only between a network device and another connectable CI, because that is what `lnkConnectableCIToNetworkDevice` stores. A pair written from both ends is one link. `network_port` is the port on the network device, and `device_port` is the port on the other CI. A port name that is not in the interface list becomes a placeholder interface. IPAM objects such as subnets and address ranges are not drawn. `speed` is left empty because iTop does not document the unit. `brand_name` and `iosversion_name` are not copied to `platform`.
+Every object in `devices` becomes a device, whatever its class. `role` is that class. Links exist only between a network device and another connectable CI, because that is what `lnkConnectableCIToNetworkDevice` stores. A pair written from both ends is one link. `network_port` is the port on the network device, and `device_port` is the port on the other CI. A port name that is not in the interface list becomes a placeholder interface. IPAM objects such as subnets and address ranges are not drawn. A bare iTop `speed` is left empty because iTop does not document the unit. TeemIP `interfacespeed_name` is read when it is a number plus a unit, such as `1 Gbps`, `100 Mbps`, or `10G`. When `speeds` is included, `interfacespeed_id` is resolved to that `InterfaceSpeed` object's `raw` bits per second, and `raw` wins over the name. `osfamily_name` is copied to `platform`. `brand_name` and `iosversion_name` are not.
 
 | Canonical field | iTop source |
 | --- | --- |
@@ -321,18 +327,65 @@ Every object in `devices` becomes a device, whatever its class. `role` is that c
 | `device.role` | the object's `class` |
 | `device.site` | `fields.location_name` |
 | `device.model` | `fields.model_name` |
-| `device.managementIp` | `fields.managementip` when it is an address. Otherwise `managementip_id_friendlyname`, or `managementip_id` when that saved value is address text. A numeric key alone is left empty. A class with none of these fields gets no address and no warning |
+| `device.platform` | `fields.osfamily_name` when that field is present. `brand_name` and `iosversion_name` are not copied |
+| `device.managementIp` | `fields.managementip` when it is an address. When `addresses` is included, `managementip_id` is resolved to that `IPAddress` object's `ip`. Otherwise `managementip_id_friendlyname`, or `managementip_id` when that saved value is address text. A numeric key alone is left empty. A class with none of these fields gets no address and no warning |
 | `interface.device` | `connectableci_id`, else `connectableci_name` |
 | `interface.name` | `fields.name` |
 | `interface.description` | first line of `fields.comment` |
 | `interface.ipv4` / `ipv6` | `ipaddress` and `ipmask`. A missing or non-contiguous mask is a host route |
-| `interface.speed` | not mapped |
+| `interface.speed` | TeemIP `interfacespeed_id` via `speeds[].raw` in bits per second, else `interfacespeed_name` when it has a unit. A bare iTop `speed` is left empty |
 | `links[]` | one link per `lnkConnectableCIToNetworkDevice` row. `connection_type` is not drawn |
 | `vlans[]` | `vlan_tag` is `id` (1 to 4094). The first line of `description` is `name` |
 
 A diagram stops at 2,000 nodes. The convert body stops at 4 MiB. When the export has more than 2,000 devices the translator still returns the document and warns you to narrow the OQL key, for example `SELECT ConnectableCI WHERE status = 'production'`, and save it again.
 
-Samples: [campus.json](samples/translators/itop/campus.json) and [devices-only.json](samples/translators/itop/devices-only.json).
+To build that wrapper yourself, run one `core/get` per class and merge the saved responses. NerdGram does not call iTop. Replace the placeholders. Use `auth_user` and `auth_pwd` instead of `auth_token` when the account has no token. `devices.json` is required. The other files are optional. Narrow a large CMDB in the `key`, for example `SELECT ConnectableCI WHERE status = 'production'`.
+
+```bash
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"ConnectableCI","key":"SELECT ConnectableCI","output_fields":"*+"}' \
+  -o devices.json
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"PhysicalInterface","key":"SELECT PhysicalInterface","output_fields":"name, connectableci_id, connectableci_name, speed, interfacespeed_id, interfacespeed_name, ipaddress, ipmask, comment"}' \
+  -o interfaces.json
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"lnkConnectableCIToNetworkDevice","key":"SELECT lnkConnectableCIToNetworkDevice","output_fields":"connectableci_id, connectableci_name, networkdevice_id, networkdevice_name, network_port, device_port, connection_type"}' \
+  -o connections.json
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"VLAN","key":"SELECT VLAN","output_fields":"vlan_tag, description"}' \
+  -o vlans.json
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"IPAddress","key":"SELECT IPAddress","output_fields":"ip, friendlyname"}' \
+  -o addresses.json
+curl -sS -X POST "$ITOP_URL/webservices/rest.php" \
+  --data-urlencode "version=1.3" \
+  --data-urlencode "auth_token=$ITOP_TOKEN" \
+  --data-urlencode 'json_data={"operation":"core/get","class":"InterfaceSpeed","key":"SELECT InterfaceSpeed","output_fields":"name, raw"}' \
+  -o speeds.json
+jq -n \
+  --slurpfile devices devices.json \
+  --slurpfile interfaces interfaces.json \
+  --slurpfile connections connections.json \
+  --slurpfile vlans vlans.json \
+  --slurpfile addresses addresses.json \
+  --slurpfile speeds speeds.json \
+  '{devices:$devices[0], interfaces:$interfaces[0], connections:$connections[0], vlans:$vlans[0], addresses:$addresses[0], speeds:$speeds[0]}' \
+  > itop.json
+```
+
+`itop.json` is the file for **From data**, `POST /api/v1/convert/itop`, or `nerdgram convert itop`. Omit an optional `--slurpfile` and its key when you did not save that response. If a field in your export does not match this page, send a redacted sample.
+
+Samples: [campus.json](samples/translators/itop/campus.json), [devices-only.json](samples/translators/itop/devices-only.json), and [teemip.json](samples/translators/itop/teemip.json).
 
 ## Picker
 

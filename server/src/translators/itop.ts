@@ -6,6 +6,7 @@ import {
   blankLink,
   dedupeLinks,
   ensureLinkEnds,
+  formatRate,
   hostAddress,
   isRecord,
   publishDocument,
@@ -33,6 +34,7 @@ const DEVICE_USED = new Set([
   "managementip",
   "managementip_id",
   "managementip_id_friendlyname",
+  "osfamily_name",
 ]);
 const SKIP_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -115,7 +117,9 @@ function readObjects(warnings: TranslatorWarning[], value: unknown, section: str
   return rows;
 }
 
-function classifyBare(value: Record<string, unknown>): "devices" | "interfaces" | "connections" | "vlans" {
+type SectionKind = "devices" | "interfaces" | "connections" | "vlans" | "addresses" | "speeds";
+
+function classifyBare(value: Record<string, unknown>): SectionKind {
   const objects = isRecord(value.objects) ? value.objects : null;
   const firstKey = objects ? fieldKeys(objects)[0] : "";
   const first = firstKey && objects ? objects[firstKey] : null;
@@ -123,6 +127,8 @@ function classifyBare(value: Record<string, unknown>): "devices" | "interfaces" 
   if (className === "PhysicalInterface") return "interfaces";
   if (className === "lnkConnectableCIToNetworkDevice") return "connections";
   if (className === "VLAN") return "vlans";
+  if (className === "InterfaceSpeed") return "speeds";
+  if (className === "IPAddress" || className === "IPv4Address" || className === "IPv6Address") return "addresses";
   return "devices";
 }
 
@@ -131,14 +137,24 @@ function sections(input: Record<string, unknown>): {
   interfaces: unknown;
   connections: unknown;
   vlans: unknown;
+  addresses: unknown;
+  speeds: unknown;
 } {
-  const wrapped = "devices" in input || "interfaces" in input || "connections" in input || "vlans" in input;
+  const wrapped =
+    "devices" in input ||
+    "interfaces" in input ||
+    "connections" in input ||
+    "vlans" in input ||
+    "addresses" in input ||
+    "speeds" in input;
   if (wrapped) {
     return {
       devices: input.devices,
       interfaces: input.interfaces,
       connections: input.connections,
       vlans: input.vlans,
+      addresses: input.addresses,
+      speeds: input.speeds,
     };
   }
   if ("objects" in input) {
@@ -148,12 +164,57 @@ function sections(input: Record<string, unknown>): {
       interfaces: kind === "interfaces" ? input : undefined,
       connections: kind === "connections" ? input : undefined,
       vlans: kind === "vlans" ? input : undefined,
+      addresses: kind === "addresses" ? input : undefined,
+      speeds: kind === "speeds" ? input : undefined,
     };
   }
   throw translatorFail(
     400,
-    "This does not look like a saved iTop REST export. Expected devices, interfaces, connections, or vlans, or a core/get objects list.",
+    "This does not look like a saved iTop REST export. Expected devices, interfaces, connections, vlans, addresses, or speeds, or a core/get objects list.",
   );
+}
+
+function refKey(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(Math.trunc(value));
+  return textOf(value);
+}
+
+function indexByKey(rows: ItopRow[]): Map<string, ItopRow> {
+  const indexed = new Map<string, ItopRow>();
+  for (const row of rows) {
+    if (row.key) indexed.set(row.key, row);
+  }
+  return indexed;
+}
+
+const SPEED_UNIT: Record<string, number> = {
+  bps: 1,
+  kbps: 1_000,
+  mbps: 1_000_000,
+  gbps: 1_000_000_000,
+  tbps: 1_000_000_000_000,
+  k: 1_000,
+  m: 1_000_000,
+  g: 1_000_000_000,
+  t: 1_000_000_000_000,
+};
+
+/** "1 Gbps", "100 Mbps", and "10G" become bits per second. Anything else is null. */
+function parseSpeedName(value: unknown): number | null {
+  const text = textOf(value).replace(/\s+/g, "").toLowerCase();
+  const match = /^(\d+(?:\.\d+)?)([a-z]+)$/.exec(text);
+  if (!match) return null;
+  const number = Number(match[1]);
+  const unit = SPEED_UNIT[match[2] ?? ""];
+  if (!Number.isFinite(number) || number <= 0 || unit == null) return null;
+  const bps = number * unit;
+  return Number.isFinite(bps) && bps > 0 ? bps : null;
+}
+
+function rawBits(value: unknown): number | null {
+  const bits = typeof value === "number" ? value : Number(textOf(value));
+  if (!Number.isFinite(bits) || bits <= 0) return null;
+  return bits;
 }
 
 function ipv4MaskPrefix(mask: string): number | "bad" | null {
@@ -197,28 +258,45 @@ function prefixFor(mask: unknown, family: "ipv4" | "ipv6"): { prefix: number; fa
   return { prefix: max, fallback: true };
 }
 
-function managementAddress(fields: Record<string, unknown>): { address: string; invalid: boolean; present: boolean } {
+function managementAddress(
+  fields: Record<string, unknown>,
+  addresses: Map<string, ItopRow> | null,
+): { address: string; invalid: boolean; present: boolean; missingRef: boolean } {
   const hasString = "managementip" in fields;
   const hasRef = "managementip_id" in fields || "managementip_id_friendlyname" in fields;
-  if (!hasString && !hasRef) return { address: "", invalid: false, present: false };
+  if (!hasString && !hasRef) return { address: "", invalid: false, present: false, missingRef: false };
   const stringAddress = hasString ? hostAddress(fields.managementip) : "";
-  if (stringAddress) return { address: stringAddress, invalid: false, present: true };
-  const friendly = hostAddress(fields.managementip_id_friendlyname);
-  if (friendly) return { address: friendly, invalid: false, present: true };
+  if (stringAddress) return { address: stringAddress, invalid: false, present: true, missingRef: false };
+
   const rawId = fields.managementip_id;
+  const id = refKey(rawId);
+  let missingRef = false;
+  if (addresses && id) {
+    const row = addresses.get(id);
+    if (!row) missingRef = true;
+    else {
+      const resolved = hostAddress(row.fields.ip);
+      if (resolved) return { address: resolved, invalid: false, present: true, missingRef: false };
+      if (textOf(row.fields.ip)) return { address: "", invalid: true, present: true, missingRef: false };
+    }
+  }
+
+  const friendly = hostAddress(fields.managementip_id_friendlyname);
+  if (friendly) return { address: friendly, invalid: false, present: true, missingRef };
   const idText = typeof rawId === "string" && !/^\d+$/.test(rawId.trim()) ? hostAddress(rawId) : "";
-  if (idText) return { address: idText, invalid: false, present: true };
+  if (idText) return { address: idText, invalid: false, present: true, missingRef };
   const raw = textOf(fields.managementip) || textOf(fields.managementip_id_friendlyname);
   const numericOnly = rawId != null && rawId !== "" && !idText && !friendly && !stringAddress;
-  return { address: "", invalid: Boolean(raw) || numericOnly, present: true };
+  return { address: "", invalid: Boolean(raw) || numericOnly, present: true, missingRef };
 }
 
-function mapDevices(rows: ItopRow[], warnings: TranslatorWarning[]) {
+function mapDevices(rows: ItopRow[], addresses: Map<string, ItopRow> | null, warnings: TranslatorWarning[]) {
   const devices: NetworkDevice[] = [];
   const byKey = new Map<string, string[]>();
   const byName = new Map<string, string>();
   const unused = new Set<string>();
   let badManagement = false;
+  let missingAddress = false;
   rows.forEach((row) => {
     for (const key of fieldKeys(row.fields)) {
       if (key.endsWith("_list") || DEVICE_USED.has(key)) continue;
@@ -233,13 +311,16 @@ function mapDevices(rows: ItopRow[], warnings: TranslatorWarning[]) {
       pushWarning(warnings, row.pointer, `Skipped duplicate device "${name}".`);
       return;
     }
-    const address = managementAddress(row.fields);
+    const address = managementAddress(row.fields, addresses);
     if (address.invalid) badManagement = true;
+    if (address.missingRef) missingAddress = true;
+    const platform = textOf(row.fields.osfamily_name);
     const stored = blankDevice(name, {
       role: row.className,
       site: textOf(row.fields.location_name),
       model: textOf(row.fields.model_name),
       managementIp: address.address,
+      ...(platform ? { platform } : {}),
     });
     devices.push(stored);
     byName.set(name.toLowerCase(), name);
@@ -255,6 +336,9 @@ function mapDevices(rows: ItopRow[], warnings: TranslatorWarning[]) {
   }
   if (badManagement) {
     pushWarning(warnings, "/devices", "A management address was not an IP, so it was left empty.");
+  }
+  if (missingAddress) {
+    pushWarning(warnings, "/devices", "A managementip_id was not in the addresses export, so the friendly name was used.");
   }
   return { devices, byKey, byName };
 }
@@ -279,19 +363,45 @@ function resolveDevice(
   return byName.get(named.toLowerCase()) ?? "";
 }
 
+function interfaceSpeed(
+  fields: Record<string, unknown>,
+  speeds: Map<string, ItopRow> | null,
+  flags: { bare: boolean; badName: boolean; missing: boolean },
+): string {
+  const id = refKey(fields.interfacespeed_id);
+  const name = textOf(fields.interfacespeed_name);
+  if (id && speeds) {
+    const row = speeds.get(id);
+    if (!row) flags.missing = true;
+    else {
+      const bits = rawBits(row.fields.raw);
+      if (bits != null) return formatRate(bits, "bps");
+    }
+  }
+  if (name) {
+    const bits = parseSpeedName(name);
+    if (bits != null) return formatRate(bits, "bps");
+    flags.badName = true;
+    return "";
+  }
+  const bare = fields.speed;
+  if (bare != null && bare !== "" && bare !== 0 && bare !== "0") flags.bare = true;
+  return "";
+}
+
 function mapInterfaces(
   rows: ItopRow[],
   byKey: Map<string, string[]>,
   byName: Map<string, string>,
+  speeds: Map<string, ItopRow> | null,
   warnings: TranslatorWarning[],
 ): NetworkInterface[] {
   const interfaces: NetworkInterface[] = [];
   const seen = new Set<string>();
   let badMask = false;
-  let sawSpeed = false;
+  const speedFlags = { bare: false, badName: false, missing: false };
   rows.forEach((row) => {
-    const speed = row.fields.speed;
-    if (speed != null && speed !== "" && speed !== 0 && speed !== "0") sawSpeed = true;
+    const speed = interfaceSpeed(row.fields, speeds, speedFlags);
     const device = resolveDevice(byKey, byName, row.fields.connectableci_id, row.fields.connectableci_name);
     const name = textOf(row.fields.name);
     if (!device || !name) {
@@ -305,7 +415,7 @@ function mapInterfaces(
     }
     seen.add(pair);
     const address = textOf(row.fields.ipaddress);
-    const iface = blankInterface(device, name, { description: firstLine(row.fields.comment) });
+    const iface = blankInterface(device, name, { description: firstLine(row.fields.comment), ...(speed ? { speed } : {}) });
     if (address) {
       const family = address.includes(":") ? "ipv6" : "ipv4";
       const host = canonicalIp(address, family);
@@ -323,8 +433,14 @@ function mapInterfaces(
   if (badMask) {
     pushWarning(warnings, "/interfaces", "A missing or non-contiguous mask was saved as a host route.");
   }
-  if (sawSpeed) {
+  if (speedFlags.bare) {
     pushWarning(warnings, "/interfaces", "iTop does not define the unit of speed, so speed was left empty.");
+  }
+  if (speedFlags.badName) {
+    pushWarning(warnings, "/interfaces", "An interfacespeed_name could not be read as a speed, so speed was left empty.");
+  }
+  if (speedFlags.missing) {
+    pushWarning(warnings, "/interfaces", "An interfacespeed_id was not in the speeds export.");
   }
   return interfaces;
 }
@@ -384,17 +500,19 @@ function convertItop(input: unknown): TranslatorResult {
   if (!isRecord(input)) {
     throw translatorFail(
       400,
-      "This does not look like a saved iTop REST export. Expected devices, interfaces, connections, or vlans, or a core/get objects list.",
+      "This does not look like a saved iTop REST export. Expected devices, interfaces, connections, vlans, addresses, or speeds, or a core/get objects list.",
     );
-  }
+}
   const warnings: TranslatorWarning[] = [];
   const parts = sections(input);
   const deviceRows = readObjects(warnings, parts.devices, "devices");
   const interfaceRows = readObjects(warnings, parts.interfaces, "interfaces");
   const connectionRows = readObjects(warnings, parts.connections, "connections");
   const vlanRows = readObjects(warnings, parts.vlans, "vlans");
-  const { devices, byKey, byName } = mapDevices(deviceRows, warnings);
-  const interfaces = mapInterfaces(interfaceRows, byKey, byName, warnings);
+  const addresses = "addresses" in input || parts.addresses != null ? indexByKey(readObjects(warnings, parts.addresses, "addresses")) : null;
+  const speeds = "speeds" in input || parts.speeds != null ? indexByKey(readObjects(warnings, parts.speeds, "speeds")) : null;
+  const { devices, byKey, byName } = mapDevices(deviceRows, addresses, warnings);
+  const interfaces = mapInterfaces(interfaceRows, byKey, byName, speeds, warnings);
   const links = mapConnections(connectionRows, byKey, byName, warnings);
   const vlans = mapVlans(vlanRows, warnings);
   ensureLinkEnds(devices, interfaces, links);
