@@ -19,6 +19,8 @@ type MoveDialogProps = {
   isFolder: boolean;
   tree: TreeNode[];
   initialFolder: string;
+  /** The dashboard can drag an item onto a folder. The cable start screen cannot. */
+  dragHint?: boolean;
   onClose: () => void;
   onMoved: (from: string, to: string, detail?: string) => void;
 };
@@ -34,6 +36,7 @@ export function MoveDialog({
   isFolder,
   tree,
   initialFolder,
+  dragHint = true,
   onClose,
   onMoved,
 }: MoveDialogProps) {
@@ -170,8 +173,8 @@ export function MoveDialog({
         <h3 id="move-dialog-title">Move “{label}”</h3>
         <div className="modal-scroll">
         <p id="move-dialog-help">
-          Choose a folder. Arrow keys move through the list. You can also drag this item onto a
-          folder. Trash is not a destination.
+          Choose a folder. Arrow keys move through the list.
+          {dragHint ? " You can also drag this item onto a folder." : ""} Trash is not a destination.
         </p>
         <FolderPicker
           ref={pickerRef}
