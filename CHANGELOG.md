@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.0.5 "Horizon" - 2026-12-16
+
 - The cable map editor tag field stays a compact width, with Add beside it, and shrinks on a narrow window (#749).
 
 ## 3.0.4 "Horizon" - 2026-12-15
