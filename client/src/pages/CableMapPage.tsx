@@ -280,6 +280,7 @@ export function CableMapPage() {
           cableCounts={cableCounts}
           dropHighlight={folderDrag?.dropHighlight ?? null}
           onFolderDragOver={folderDrag?.onFolderDragOver}
+          onFolderDragLeave={folderDrag?.onFolderDragLeave}
           onFolderDrop={folderDrag?.onFolderDrop}
         />
       }

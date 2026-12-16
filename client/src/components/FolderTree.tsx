@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LayeredTag } from "./LayeredTag";
-import type { DragPayload } from "../lib/drag";
+import { dragLeftTarget, type DragPayload } from "../lib/drag";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import {
   collapseAllFolders,
@@ -25,6 +25,7 @@ type FolderTreeProps = {
   onNewFolder?: () => void;
   dropHighlight?: { path: string; valid: boolean } | null;
   onFolderDragOver?: (path: string, event: DragPayload) => void;
+  onFolderDragLeave?: () => void;
   onFolderDrop?: (path: string, event: DragPayload) => void;
   cableCounts?: ReadonlyMap<string, number>;
 };
@@ -44,6 +45,7 @@ export function FolderTree({
   onNewFolder,
   dropHighlight = null,
   onFolderDragOver,
+  onFolderDragLeave,
   onFolderDrop,
   cableCounts,
 }: FolderTreeProps) {
@@ -134,6 +136,7 @@ export function FolderTree({
           dropHighlight={dropHighlight}
           onSelectFolder={onSelectFolder}
           onFolderDragOver={onFolderDragOver}
+          onFolderDragLeave={onFolderDragLeave}
           onFolderDrop={onFolderDrop}
         />
         <FolderLevel
@@ -145,6 +148,7 @@ export function FolderTree({
           onToggle={(path) => setCollapsed((current) => toggleCollapsed(current, path))}
           dropHighlight={dropHighlight}
           onFolderDragOver={onFolderDragOver}
+          onFolderDragLeave={onFolderDragLeave}
           onFolderDrop={onFolderDrop}
           cableCounts={cableCounts}
         />
@@ -161,12 +165,14 @@ function LibraryRoot({
   dropHighlight,
   onSelectFolder,
   onFolderDragOver,
+  onFolderDragLeave,
   onFolderDrop,
 }: {
   active: boolean;
   dropHighlight?: { path: string; valid: boolean } | null;
   onSelectFolder: (path: string) => void;
   onFolderDragOver?: (path: string, event: DragPayload) => void;
+  onFolderDragLeave?: () => void;
   onFolderDrop?: (path: string, event: DragPayload) => void;
 }) {
   const highlighted = dropHighlight?.path === "";
@@ -186,6 +192,13 @@ function LibraryRoot({
           event.preventDefault();
         }}
         onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
+        onDragLeave={
+          onFolderDragLeave
+            ? (event) => {
+                if (dragLeftTarget(event)) onFolderDragLeave();
+              }
+            : undefined
+        }
         onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
       >
         <span className="folder-glyph" aria-hidden="true" />
@@ -204,6 +217,7 @@ function FolderLevel({
   onToggle,
   dropHighlight,
   onFolderDragOver,
+  onFolderDragLeave,
   onFolderDrop,
   cableCounts,
 }: {
@@ -215,6 +229,7 @@ function FolderLevel({
   onToggle: (path: string) => void;
   dropHighlight?: { path: string; valid: boolean } | null;
   onFolderDragOver?: (path: string, event: DragPayload) => void;
+  onFolderDragLeave?: () => void;
   onFolderDrop?: (path: string, event: DragPayload) => void;
   cableCounts?: ReadonlyMap<string, number>;
 }) {
@@ -266,6 +281,13 @@ function FolderLevel({
                 onDragOver={
                   onFolderDragOver ? (event) => onFolderDragOver(folder.path, event) : undefined
                 }
+                onDragLeave={
+                  onFolderDragLeave
+                    ? (event) => {
+                        if (dragLeftTarget(event)) onFolderDragLeave();
+                      }
+                    : undefined
+                }
                 onDrop={onFolderDrop ? (event) => onFolderDrop(folder.path, event) : undefined}
               >
                 <span className="folder-glyph" aria-hidden="true" />
@@ -283,6 +305,7 @@ function FolderLevel({
                 onToggle={onToggle}
                 dropHighlight={dropHighlight}
                 onFolderDragOver={onFolderDragOver}
+                onFolderDragLeave={onFolderDragLeave}
                 onFolderDrop={onFolderDrop}
                 cableCounts={cableCounts}
               />
