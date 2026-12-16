@@ -4225,6 +4225,10 @@ button.status-pill {
   border-radius: 2px;
 }
 
+.tree-fold-control + .empty-state {
+  margin-top: calc(var(--dialog-gap) * 2);
+}
+
 .error-banner {
   position: relative;
   z-index: 50;
