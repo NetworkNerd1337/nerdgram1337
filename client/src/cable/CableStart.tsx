@@ -60,12 +60,14 @@ export function CableStart({
   const folderDragRef = useRef({
     dropHighlight: actions.dropHighlight,
     onFolderDragOver: actions.onFolderDragOver,
+    onFolderDragLeave: actions.onFolderDragLeave,
     onFolderDrop: actions.onFolderDrop,
   });
   useEffect(() => {
     folderDragRef.current = {
       dropHighlight: actions.dropHighlight,
       onFolderDragOver: actions.onFolderDragOver,
+      onFolderDragLeave: actions.onFolderDragLeave,
       onFolderDrop: actions.onFolderDrop,
     };
   });
@@ -73,6 +75,7 @@ export function CableStart({
     onFolderDrag?.({
       dropHighlight: folderDragRef.current.dropHighlight,
       onFolderDragOver: (path, event) => folderDragRef.current.onFolderDragOver(path, event),
+      onFolderDragLeave: () => folderDragRef.current.onFolderDragLeave(),
       onFolderDrop: (path, event) => folderDragRef.current.onFolderDrop(path, event),
     });
   }, [actions.dropHighlight, onFolderDrag]);

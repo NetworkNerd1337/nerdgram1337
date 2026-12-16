@@ -133,6 +133,58 @@ describe("cable map drop onto a folder", () => {
     expect(document.querySelector(".toast")).toBeNull();
   });
 
+  it("shows the duplicate banner when the card is released without a drop", async () => {
+    await openLibrary([
+      mapFile("alpha.cablemap.json", "alpha"),
+      mapFile("lab/alpha.cablemap.json", "alpha"),
+    ]);
+    const card = document.querySelector<HTMLElement>("[data-path='alpha.cablemap.json']");
+    const folder = document.querySelector<HTMLElement>("[data-testid='folder-link-lab']");
+    const data = new DataTransfer();
+    act(() => {
+      card?.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: data }));
+      folder?.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: data }));
+      card?.dispatchEvent(new DragEvent("dragend", { bubbles: true, cancelable: true, dataTransfer: data }));
+    });
+    await flush();
+    expect(move).not.toHaveBeenCalled();
+    const banner = document.querySelector(".error-banner");
+    expect(banner?.textContent).toContain(
+      "alpha.cablemap.json is already in that folder. Use Move to… to keep both.",
+    );
+    expect(banner?.querySelector("[aria-label='Dismiss message']")).not.toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+  });
+
+  it("shows no banner when the drag is cancelled outside a folder", async () => {
+    await openLibrary([
+      mapFile("alpha.cablemap.json", "alpha"),
+      mapFile("lab/alpha.cablemap.json", "alpha"),
+    ]);
+    const card = document.querySelector<HTMLElement>("[data-path='alpha.cablemap.json']");
+    const folder = document.querySelector<HTMLElement>("[data-testid='folder-link-lab']");
+    const released = new DataTransfer();
+    act(() => {
+      card?.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: released }));
+      card?.dispatchEvent(new DragEvent("dragend", { bubbles: true, cancelable: true, dataTransfer: released }));
+    });
+    expect(document.querySelector(".error-banner")).toBeNull();
+
+    const left = new DataTransfer();
+    act(() => {
+      card?.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: left }));
+      folder?.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: left }));
+      folder?.dispatchEvent(new DragEvent("dragleave", { bubbles: true, cancelable: true, dataTransfer: left }));
+    });
+    await flush();
+    act(() => {
+      card?.dispatchEvent(new DragEvent("dragend", { bubbles: true, cancelable: true, dataTransfer: left }));
+    });
+    expect(move).not.toHaveBeenCalled();
+    expect(document.querySelector(".error-banner")).toBeNull();
+    expect(document.querySelector(".toast")).toBeNull();
+  });
+
   it("does nothing when the card is dropped on its current folder", async () => {
     await openLibrary([mapFile("beta.cablemap.json", "beta")]);
     const rootFolder = document.querySelector<HTMLElement>("[data-testid='library-root']");

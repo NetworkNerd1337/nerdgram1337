@@ -30,6 +30,7 @@ import type { TreeNode } from "../types";
 export type CableFolderDrag = {
   dropHighlight: { path: string; valid: boolean } | null;
   onFolderDragOver: (path: string, event: DragPayload) => void;
+  onFolderDragLeave: () => void;
   onFolderDrop: (path: string, event: DragPayload) => void;
 };
 
@@ -55,6 +56,7 @@ export function useCableMapActions(
   const landedRef = useRef(false);
   const finishMoveRef = useRef<(from: string, to: string) => void>(() => undefined);
   const showErrorRef = useRef<(message: string) => void>(() => undefined);
+  const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const taken = useMemo(() => {
     const paths = collectPaths(tree);
     for (const path of cablePaths) paths.add(path);
@@ -232,13 +234,24 @@ export function useCableMapActions(
     </>
   );
 
+  const cancelLeave = () => {
+    if (leaveTimerRef.current != null) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  };
+  useEffect(() => () => cancelLeave(), []);
+
   const onFolderDragOver = useCallback((path: string, event: DragPayload) => {
     const item = dragItemRef.current;
     const kind = item ? "item" : event.dataTransfer ? classifyDrag(event.dataTransfer) : "unknown";
     if (kind !== "item" || !item) return;
+    cancelLeave();
     event.preventDefault();
     const decision = dropMoveState(item, path, taken);
     const alreadyHere = parentPath(item.path) === path;
+    // A refused folder sets dropEffect to none, so the browser never fires drop.
+    // The reason is kept until dragend, and cleared when the pointer reaches a valid folder.
     rejectRef.current = alreadyHere || decision.ok ? null : decision.reason;
     if (event.dataTransfer) event.dataTransfer.dropEffect = decision.ok ? "move" : "none";
     setDropHighlight((current) =>
@@ -246,12 +259,25 @@ export function useCableMapActions(
     );
   }, [taken]);
 
+  const onFolderDragLeave = useCallback(() => {
+    cancelLeave();
+    // Releasing on a refused folder fires dragleave, then dragend, in the same turn.
+    // Wait a tick so dragend can still read the reason. A pointer that actually left
+    // the folder clears it before the card is released in empty space.
+    leaveTimerRef.current = setTimeout(() => {
+      leaveTimerRef.current = null;
+      rejectRef.current = null;
+      setDropHighlight(null);
+    }, 0);
+  }, []);
+
   useEffect(() => {
     finishMoveRef.current = finishMove;
     showErrorRef.current = showActionError;
   });
 
   const onFolderDrop = useCallback((path: string, event: DragPayload) => {
+    cancelLeave();
     const item = dragItemRef.current;
     dragItemRef.current = null;
     rejectRef.current = null;
@@ -290,6 +316,7 @@ export function useCableMapActions(
     dragPath,
     dropHighlight,
     onFolderDragOver,
+    onFolderDragLeave,
     onFolderDrop,
     onDragStart: (event: DragEvent<HTMLElement>, path: string) => {
       const item: DragItem = { path, type: "file" };
@@ -300,6 +327,7 @@ export function useCableMapActions(
       setDragPath(path);
     },
     onDragEnd: () => {
+      cancelLeave();
       const reason = rejectRef.current;
       const landed = landedRef.current;
       dragItemRef.current = null;

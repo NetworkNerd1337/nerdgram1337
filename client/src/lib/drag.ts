@@ -20,6 +20,16 @@ type EntryItem = DataTransferItem & {
   webkitGetAsEntry?: () => DirectoryEntry | null;
 };
 
+/** True when the pointer left the drop target, not when it moved onto a child inside it. */
+export function dragLeftTarget(event: {
+  relatedTarget: EventTarget | null;
+  currentTarget: EventTarget | null;
+}): boolean {
+  const next = event.relatedTarget;
+  const current = event.currentTarget;
+  return !(next instanceof Node && current instanceof Node && current.contains(next));
+}
+
 export function classifyDrag(dataTransfer: DataTransfer): "item" | "files" | "unknown" {
   const types = Array.from(dataTransfer.types);
   if (types.includes(ITEM_DRAG_TYPE)) return "item";

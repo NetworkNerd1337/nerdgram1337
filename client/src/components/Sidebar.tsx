@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { DragPayload } from "../lib/drag";
+import { dragLeftTarget, type DragPayload } from "../lib/drag";
 import type { TreeNode } from "../types";
 import { Brand } from "./Brand";
 import { ReleaseNotice } from "./ReleaseNotice";
@@ -39,6 +39,7 @@ type SidebarProps = {
   onOpenTrash?: () => void;
   dropHighlight?: { path: string; valid: boolean } | null;
   onFolderDragOver?: (path: string, event: DragPayload) => void;
+  onFolderDragLeave?: () => void;
   onFolderDrop?: (path: string, event: DragPayload) => void;
   onTrashDragOver?: (event: DragPayload) => void;
   onTrashDrop?: (event: DragPayload) => void;
@@ -69,6 +70,7 @@ export function Sidebar({
   onOpenTrash,
   dropHighlight = null,
   onFolderDragOver,
+  onFolderDragLeave,
   onFolderDrop,
   onTrashDragOver,
   onTrashDrop,
@@ -140,6 +142,13 @@ export function Sidebar({
           className={`nav-link${dashboardActive ? " active" : ""}${rootDrop}`}
           onClick={() => onSelectFolder("")}
           onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
+          onDragLeave={
+            onFolderDragLeave
+              ? (event) => {
+                  if (dragLeftTarget(event)) onFolderDragLeave();
+                }
+              : undefined
+          }
           onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
         >
           Dashboard
@@ -214,6 +223,7 @@ export function Sidebar({
         onNewFolder={onNewFolder}
         dropHighlight={dropHighlight}
         onFolderDragOver={onFolderDragOver}
+        onFolderDragLeave={onFolderDragLeave}
         onFolderDrop={onFolderDrop}
         cableCounts={cableCounts}
       />
