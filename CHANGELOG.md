@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Docs:** AGENTS.md is a harness-neutral guide for any coding agent, with a short start path, current checks, and the library-first rule for new tools. CLAUDE.md only points at it (#760).
 - The cable map start screen leaves a gap between Expand all / Collapse all and the empty-state box (#758).
 - **Docs:** The roadmap lists milestones, not every patch. Patch notes stay in this changelog. Supported versions, deprecation dates, and code names stay in the releases guide (#752).
 - **Docs:** The roadmap plans 3.1.0 Latitude as carrier circuit inventory, 3.1.5 Longitude as change runbooks, and 3.2.0 Equator as rack elevations (#754).
