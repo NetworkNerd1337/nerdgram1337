@@ -16,12 +16,15 @@
 - [2.7.0 Octant](#270-octant)
 - [2.7.5 Chronometer](#275-chronometer)
 - [3.0.0 Horizon](#300-horizon)
+- [3.1.0 Latitude](#310-latitude)
+- [3.1.5 Longitude](#315-longitude)
+- [3.2.0 Equator](#320-equator)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
 ## Where we are
 
-The current release is 3.0.5 Horizon. The next milestone is 3.1.0 Latitude. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
+The current release is 3.0.5 Horizon. The next milestone is 3.1.0 Latitude. 3.1.0 through 3.2.0 are planned below. 3.2.5 Sextant's features are not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -42,9 +45,9 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 2.7.0 | Octant | Released. Markmap integration: Config explorer and policy reference tree. |
 | 2.7.5 | Chronometer | Released. Cable maps, plus the rest of the Octant line. |
 | 3.0.0 | Horizon | Released. CLI, API, and schema stability. 3.0.x is maintenance on this line. |
-| 3.1.0 | Latitude | Planned after Horizon. |
-| 3.1.5 | Longitude | Planned after Latitude. |
-| 3.2.0 | Equator | Planned after Longitude. |
+| 3.1.0 | Latitude | Planned. Carrier circuit inventory. |
+| 3.1.5 | Longitude | Planned. Change runbooks for CAB review. |
+| 3.2.0 | Equator | Planned. Rack elevations with power. |
 | 3.2.5 | Sextant | Planned after Equator. |
 
 ## 2.5.0 Crossstaff
@@ -133,9 +136,45 @@ By Horizon, Config explorer also hides the remaining SNMP, NTP, RADIUS, TACACS, 
 
 Later 3.0 patches stay on Horizon. The cable map start screen matches the dashboard for auto-refresh, tag filters, and the gallery, and From data names the file types each source accepts. The cable editor header returns to the cable maps screen. An empty Diagrams section links to templates. `/mcp` is rate limited. The iTop and TeemIP translator reads interface speed, management IP, and OS family. The cable map screen stays its own page and matches the dashboard for loading, errors, undo, rename, search, and diagram health. A card can be dropped on a folder, a refused drop shows the red banner, and the tag field stays a compact width with Add beside it.
 
+## 3.1.0 Latitude
+
+Planned. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many circuit inventory documents. Each one opens in its own editor. Each document stays a local file. There is no login.
+
+### Circuits
+
+The editor lists carrier circuits. Typical fields are circuit ID, carrier, service type, bandwidth, A and Z locations, demarc, contract term and dates, support contacts, and notes.
+
+### Export
+
+A document exports with the standard export function and its types and targets.
+
+## 3.1.5 Longitude
+
+Planned. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. Each document stays a local file. There is no login.
+
+### Change runbooks
+
+A runbook is a method-of-procedure checklist written so it can be attached in an ITSM platform, for example ServiceNow, for a Change Approval Board review. It covers summary, scope, risk and impact, schedule and window, pre-checks, implementation steps, validation, rollback, and communications.
+
+### Export
+
+A document exports with the standard export function and its types and targets.
+
+## 3.2.0 Equator
+
+Planned. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many rack elevation documents. Each one opens in its own editor. Each document stays a local file. There is no login. Cable maps already draw a Rack and panel view of a schedule. This tool is the official elevation record.
+
+### Elevations
+
+A document is one data center, or one tenant in a data center. Inside it you define rows, racks, rack units, and devices, including weight and power draw. It also records PDUs and outlets, A and B power feeds, and power totals per rack.
+
+### Export
+
+A document exports with the standard export function and its types and targets.
+
 ## Later milestones
 
-3.1.0 Latitude is next. 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant follow it. Their features are not chosen yet.
+3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator are planned above. 3.2.5 Sextant's features are not chosen yet.
 
 ## Future ideas (not committed)
 
