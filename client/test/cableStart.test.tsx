@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -223,5 +225,9 @@ describe("cable map start screen", () => {
     expect(host.querySelector(".empty-state")?.textContent).toContain("start a cable schedule");
     expect(host.querySelector(".section-toggle")).toBeNull();
     expect([...host.querySelectorAll(".tree-fold-button")].every((button) => button.hasAttribute("disabled"))).toBe(true);
+    expect(host.querySelector(".tree-fold-control")?.nextElementSibling?.classList.contains("empty-state")).toBe(true);
+    const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    const gap = css.match(/\.tree-fold-control \+ \.empty-state \{[^}]+\}/)?.[0] ?? "";
+    expect(gap).toContain("margin-top: calc(var(--dialog-gap) * 2)");
   });
 });
