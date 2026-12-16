@@ -115,6 +115,7 @@ describe("cable editor chrome", () => {
     const host = await renderAt("/tools/cables/edit/Sites/Lab.cablemap.json");
     expect(host.querySelector(".sidebar")).toBeNull();
     expect(host.querySelector(".editor-top")).toBeTruthy();
+    expect(host.querySelector(".cable-editor-tags .tag-combobox")).toBeTruthy();
     expect(host.querySelector(".breadcrumb-current")?.textContent).toBe("Lab");
     expect(host.querySelector("h1")).toBeNull();
     expect(host.querySelector("input[aria-label='Cable map name']")).toBeNull();
@@ -236,6 +237,10 @@ describe("cable editor chrome", () => {
     expect(rule).toContain("flex: 1 1 100%");
     expect(rule).not.toContain("max-width: 6rem");
     expect(css).toContain(".cable-editor-frame > .info-tags");
+    const tagField = css.match(/\.cable-editor-tags \.tag-combobox \{[^}]+\}/)?.[0] ?? "";
+    expect(tagField).toContain("max-width: 24rem");
+    expect(tagField).toContain("width: 100%");
+    expect(tagField).toContain("min-width: 0");
     expect(css).toContain(".cable-editor > .editor-top > .editor-top-actions {\n  margin-left: auto;\n  justify-content: flex-end;\n}");
   });
 

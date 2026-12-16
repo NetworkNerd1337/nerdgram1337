@@ -9077,6 +9077,12 @@ g.edgeLabel.is-traced {
   margin-left: 1rem;
   margin-right: 1rem;
 }
+
+.cable-editor-tags .tag-combobox {
+  width: 100%;
+  max-width: 24rem;
+  min-width: 0;
+}
 .cable-start h1,
 .cable-editor h1,
 .cable-from-data h1,

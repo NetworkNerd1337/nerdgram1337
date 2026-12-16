@@ -1281,7 +1281,7 @@ function CableTags({
     onChange(copy);
   };
   return (
-    <div className="info-tags">
+    <div className="info-tags cable-editor-tags">
       <span>Tags</span>
       <div className="tag-row">
         {tags.map((tag) => (
