@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -21,11 +21,24 @@ import {
   undoSummary,
   type UndoStep,
 } from "../lib/dashboardUndo";
+import { classifyDrag, writeDragItem, type DragItem, type DragPayload } from "../lib/drag";
+import { collectPaths, dropMoveState } from "../lib/organize";
 import { displayName, parentPath, joinPath } from "../lib/paths";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { TreeNode } from "../types";
 
-export function useCableMapActions(tree: TreeNode[], favorites: readonly string[], onChanged: () => void) {
+export type CableFolderDrag = {
+  dropHighlight: { path: string; valid: boolean } | null;
+  onFolderDragOver: (path: string, event: DragPayload) => void;
+  onFolderDrop: (path: string, event: DragPayload) => void;
+};
+
+export function useCableMapActions(
+  tree: TreeNode[],
+  favorites: readonly string[],
+  onChanged: () => void,
+  cablePaths: readonly string[] = [],
+) {
   const navigate = useNavigate();
   const [renamePath, setRenamePath] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -35,6 +48,18 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
   const [actionError, setActionError] = useState("");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastsRef = useRef<ToastItem[]>([]);
+  const [dragPath, setDragPath] = useState<string | null>(null);
+  const [dropHighlight, setDropHighlight] = useState<{ path: string; valid: boolean } | null>(null);
+  const dragItemRef = useRef<DragItem | null>(null);
+  const rejectRef = useRef<string | null>(null);
+  const landedRef = useRef(false);
+  const finishMoveRef = useRef<(from: string, to: string) => void>(() => undefined);
+  const showErrorRef = useRef<(message: string) => void>(() => undefined);
+  const taken = useMemo(() => {
+    const paths = collectPaths(tree);
+    for (const path of cablePaths) paths.add(path);
+    return paths;
+  }, [cablePaths, tree]);
 
   const replaceToasts = (recipe: (current: ToastItem[]) => ToastItem[]) => {
     setToasts((current) => {
@@ -71,6 +96,13 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
     });
     const summary = undoSummary(results);
     if (summary) setActionError(summary);
+    onChanged();
+  };
+  const finishMove = (from: string, to: string) => {
+    clearActionError();
+    offerUndo(moveToast(displayName(from), parentPath(to)), [
+      { op: "move", path: to, folder: parentPath(from), name: displayName(from) },
+    ]);
     onChanged();
   };
   const offerUndo = (message: string, steps: readonly UndoStep[]) => {
@@ -165,11 +197,7 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
           }}
           onMoved={(from, to) => {
             setMovePath(null);
-            clearActionError();
-            offerUndo(moveToast(displayName(from), parentPath(to)), [
-              { op: "move", path: to, folder: parentPath(from), name: displayName(from) },
-            ]);
-            onChanged();
+            finishMove(from, to);
           }}
         />
       ) : null}
@@ -204,6 +232,48 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
     </>
   );
 
+  const onFolderDragOver = useCallback((path: string, event: DragPayload) => {
+    const item = dragItemRef.current;
+    const kind = item ? "item" : event.dataTransfer ? classifyDrag(event.dataTransfer) : "unknown";
+    if (kind !== "item" || !item) return;
+    event.preventDefault();
+    const decision = dropMoveState(item, path, taken);
+    const alreadyHere = parentPath(item.path) === path;
+    rejectRef.current = alreadyHere || decision.ok ? null : decision.reason;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = decision.ok ? "move" : "none";
+    setDropHighlight((current) =>
+      current?.path === path && current.valid === decision.ok ? current : { path, valid: decision.ok },
+    );
+  }, [taken]);
+
+  useEffect(() => {
+    finishMoveRef.current = finishMove;
+    showErrorRef.current = showActionError;
+  });
+
+  const onFolderDrop = useCallback((path: string, event: DragPayload) => {
+    const item = dragItemRef.current;
+    dragItemRef.current = null;
+    rejectRef.current = null;
+    landedRef.current = true;
+    setDragPath(null);
+    setDropHighlight(null);
+    const kind = item ? "item" : event.dataTransfer ? classifyDrag(event.dataTransfer) : "unknown";
+    if (kind !== "item" || !item) return;
+    event.preventDefault();
+    const decision = dropMoveState(item, path, taken);
+    if (parentPath(item.path) === path) return;
+    if (!decision.ok) {
+      showErrorRef.current(decision.reason);
+      return;
+    }
+    void api.move(item.path, path).then(
+      (moved) => finishMoveRef.current(item.path, moved.path),
+      (err: unknown) =>
+        showErrorRef.current(err instanceof ApiError ? err.message : "Could not move that cable map."),
+    );
+  }, [taken]);
+
   const notices: ReactNode = (
     <>
       {banner}
@@ -217,9 +287,28 @@ export function useCableMapActions(tree: TreeNode[], favorites: readonly string[
     dialogs,
     dialogOpen: renamePath !== null || movePath !== null || deletePath !== null,
     favorited: (path: string) => favorites.includes(path),
-    dragPath: null as string | null,
-    onDragStart: () => undefined,
-    onDragEnd: () => undefined,
+    dragPath,
+    dropHighlight,
+    onFolderDragOver,
+    onFolderDrop,
+    onDragStart: (event: DragEvent<HTMLElement>, path: string) => {
+      const item: DragItem = { path, type: "file" };
+      dragItemRef.current = item;
+      landedRef.current = false;
+      rejectRef.current = null;
+      if (event.dataTransfer) writeDragItem(event.dataTransfer, item);
+      setDragPath(path);
+    },
+    onDragEnd: () => {
+      const reason = rejectRef.current;
+      const landed = landedRef.current;
+      dragItemRef.current = null;
+      rejectRef.current = null;
+      landedRef.current = false;
+      setDragPath(null);
+      setDropHighlight(null);
+      if (!landed && reason) showActionError(reason);
+    },
     onDragOver: () => undefined,
     onDrop: () => undefined,
     onFavorite: (path: string) => {
