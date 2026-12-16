@@ -101,6 +101,7 @@ describe("code names", () => {
     expect(codenameForVersion("3.0.2", map)).toBe("Horizon");
     expect(codenameForVersion("3.0.3", map)).toBe("Horizon");
     expect(codenameForVersion("3.0.4", map)).toBe("Horizon");
+    expect(codenameForVersion("3.0.5", map)).toBe("Horizon");
     expect(releaseCodename("3.0.0", 'v3.0.0 "<script>alert(1)</script>"', map)).toBe("Horizon");
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");
