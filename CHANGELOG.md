@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Docs:** The roadmap lists milestones, not every patch. Patch notes stay in this changelog. Supported versions, deprecation dates, and code names stay in the releases guide (#752).
+- **Docs:** The roadmap plans 3.1.0 Latitude as carrier circuit inventory, 3.1.5 Longitude as change runbooks, and 3.2.0 Equator as rack elevations (#754).
 
 ## 3.0.5 "Horizon" - 2026-12-16
 
