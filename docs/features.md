@@ -91,6 +91,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Cable maps](#cable-maps)
   - [Start screen](#start-screen)
   - [Views](#views)
+  - [Fiber strands and splices](#fiber-strands-and-splices)
   - [Export](#export)
   - [Sharing and locks](#sharing-and-locks)
 - [Circuit inventories](#circuit-inventories)
@@ -1021,6 +1022,28 @@ A new map writes `.cablemap.json` to disk right away, in the folder you pick, wi
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled.
 
 The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
+
+### Fiber strands and splices
+
+**Fiber strands** and **Splices** are the last two view tabs. They extend the same `.cablemap.json` file. There is no new document type, and a map with no fiber data loads and saves the same way it did before.
+
+**Fiber strands** lists the map's fiber cables. A fiber trunk from the schedule is a fiber cable here, and **Add fiber cable** adds one here. It can also add one schedule row per strand. Each cable has a label, fiber type (OS2, OM3, OM4, or OM5), connector, strand count (up to 288), strands per tube, construction (loose tube, tight buffer, ribbon, or micro), jacket (plenum, riser, or OSP), length, A end, Z end, and notes. The A end and Z end are the trunk's source and destination panels.
+
+- **Picture.** Tubes and strands are drawn in TIA-598 colors: blue, orange, green, brown, slate, white, red, black, yellow, violet, rose, and aqua. Strands 13 to 24 in a tube carry a black tracer, and black carries a yellow one. Each strand is numbered. A solid ring is lit, a dashed ring is reserved, a dotted ring is spare, and a cross is damaged. A diamond marks a strand assigned to a circuit. The fiber colors are a fixed standard palette. Lines and labels use the theme.
+- **Strand table.** Strand, tube color, fiber color, status (lit, dark, spare, reserved, or damaged), circuit, service, A end, Z end, wavelength, loss in dB, and notes. **Patched as** lists schedule rows that use the strand. **Spliced at** lists the splice points that join it. **Bulk edit** sets status, circuit, service, or wavelength on the selected strands.
+- **Trace.** **Trace** on a strand follows it through every splice, from the A end to the Z end, with each splice's loss and the total.
+- **Delete fiber cable** asks first. It removes the cable's strand details and splices. Schedule rows that name it stay.
+
+**Splices** lists splice points: closures, panels, pedestals, and vaults. A splice point has a label, kind, building, room, location, make and model, trays, status (planned, installed, tested, or abandoned), and notes. A fiber cable whose A or Z end names the splice point is in it already. Other cables can be checked in. Each splice has a tray, slot, from cable and strand, to cable and strand, type (fusion, mechanical, connector, or express), loss in dB, date, and notes. Both strand colors are shown beside the strand numbers.
+
+- **Add splice** picks the next free strands and slot.
+- **Splice straight through** joins strand 1 to 1, 2 to 2, and so on, between two cables, for a range you choose. A strand that is already spliced there is skipped.
+- **Splice diagram** draws the splices by cable pair. Express splices are dashed.
+- **Delete splice point** asks first and removes its splices.
+
+Both tabs list warnings below the table: an unknown splice point or cable, a strand past a cable's count, a strand spliced to itself, a strand spliced more than twice, and a strand spliced twice in one splice point. Save is still allowed.
+
+On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture on the light present surface. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
 
 ### Export
 

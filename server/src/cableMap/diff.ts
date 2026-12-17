@@ -1,4 +1,5 @@
 import type { DiagramDiff, FieldChange, TextRow } from "../diagramDiff.js";
+import { fiberDiffLines } from "./fiber.js";
 import { fieldValue, normalizeDocument, SCHEDULE_COLUMNS, type CableMapDocument, type CableRun } from "./model.js";
 
 /** Every schedule column, including blanks, so a rack-only edit is a change. */
@@ -144,16 +145,46 @@ function diffDocumentFields(
   const trunks = diffTrunks(fromDoc.trunks, toDoc.trunks);
   summary.push(...trunks.summary);
   rows.push(...trunks.rows);
+  const fiber = diffFiber(fromDoc, toDoc);
+  summary.push(...fiber.summary);
+  rows.push(...fiber.rows);
   return { summary, rows };
 }
 
-const TRUNK_FIELDS: { key: "label" | "media" | "connector" | "strands" | "sourcePanel" | "destinationPanel"; label: string }[] = [
+/** Strand records, splice points, and splices: one line each, added, removed, or changed. */
+function diffFiber(fromDoc: CableMapDocument, toDoc: CableMapDocument): { summary: string[]; rows: TextRow[] } {
+  const fromLines = fiberDiffLines(fromDoc);
+  const toLines = fiberDiffLines(toDoc);
+  const keys = [...fromLines.keys()];
+  for (const key of toLines.keys()) if (!fromLines.has(key)) keys.push(key);
+  const summary: string[] = [];
+  const rows: TextRow[] = [];
+  for (const key of keys) {
+    const left = fromLines.get(key);
+    const right = toLines.get(key);
+    if (left && right && left.line === right.line) continue;
+    const label = (right ?? left)!.label;
+    summary.push(!left ? `Added ${label}.` : !right ? `Removed ${label}.` : `Changed ${label}.`);
+    rows.push(markedRow(left ? `${label}: ${left.line}` : null, right ? `${label}: ${right.line}` : null));
+  }
+  return { summary, rows };
+}
+
+const TRUNK_FIELDS: {
+  key: "label" | "media" | "connector" | "strands" | "sourcePanel" | "destinationPanel" | "strandsPerTube" | "cableType" | "jacket" | "length" | "notes";
+  label: string;
+}[] = [
   { key: "label", label: "label" },
   { key: "media", label: "media" },
   { key: "connector", label: "connector" },
   { key: "strands", label: "strands" },
   { key: "sourcePanel", label: "source panel" },
   { key: "destinationPanel", label: "destination panel" },
+  { key: "strandsPerTube", label: "strands per tube" },
+  { key: "cableType", label: "construction" },
+  { key: "jacket", label: "jacket" },
+  { key: "length", label: "length" },
+  { key: "notes", label: "notes" },
 ];
 
 function diffTrunks(
@@ -175,8 +206,8 @@ function diffTrunks(
       continue;
     }
     for (const field of TRUNK_FIELDS) {
-      const fromValue = String(left[field.key]);
-      const toValue = String(right[field.key]);
+      const fromValue = String(left[field.key] ?? (field.key === "strandsPerTube" ? 12 : ""));
+      const toValue = String(right[field.key] ?? (field.key === "strandsPerTube" ? 12 : ""));
       if (fromValue === toValue) continue;
       summary.push(`Changed trunk \`${id}\` ${field.label} from ${quoted(fromValue)} to ${quoted(toValue)}.`);
       rows.push(markedRow(`trunk ${id} ${field.label}: ${shown(fromValue)}`, `trunk ${id} ${field.label}: ${shown(toValue)}`));

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { PrintSheet } from "../components/PrintSheet";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
@@ -53,9 +54,19 @@ import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews
 import { viewTitle } from "./titles";
 import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, omitPageBackground, rackSvg, rasterFileName, svgToPngPages } from "./download";
 import { downloadCableShareDocument } from "../lib/shareCable";
+import { FiberStrandsView } from "./FiberStrandsView";
+import { FiberSplicesView } from "./FiberSplicesView";
+import { activeFiberCable, activeSplicePoint } from "./fiberScreen";
+import { downloadFiberCsv, downloadFiberPdf, downloadFiberRaster, downloadFiberSvg, fiberExportSvg, fiberPrintSections, type FiberKind } from "./fiberDownload";
 import { svgWithPixelSize } from "./svgSize";
 
-type ViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
+type ViewId = CableViewId;
+
+const VIEW_IDS: readonly ViewId[] = ["grid", "connection", "trace", "racks", "hierarchy", "strands", "splices"];
+
+function fiberKind(view: ViewId): FiberKind | null {
+  return view === "strands" || view === "splices" ? view : null;
+}
 type PendingCell = { runId: string; column: string; value: string };
 
 function documentWithPending(current: CableMapDocument | null, pending: PendingCell | null): CableMapDocument | null {
@@ -133,6 +144,13 @@ export function CableEditor({
   const [copyName, setCopyName] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
+  const [fiberCable, setFiberCable] = useState("");
+  const [splicePoint, setSplicePoint] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const endPrint = useCallback(() => setPrinting(false), []);
+  /** The fiber cable or splice point the open fiber tab shows, so an export draws the same one. */
+  const fiberTarget = (current: CableMapDocument, kind: FiberKind) =>
+    kind === "strands" ? activeFiberCable(current, fiberCable) : activeSplicePoint(current, splicePoint);
   const [presence, setPresence] = useState<{ path: string; message: string } | null>(null);
   const presenceText = presence?.path === path ? presence.message : "";
   const [readOnly, setReadOnly] = useState(false);
@@ -612,6 +630,8 @@ export function CableEditor({
       return transparent ? omitPageBackground(sized) : sized;
     };
     if (view === "grid") return paint(gridSvg(doc, { background: !transparent }));
+    const kind = fiberKind(view);
+    if (kind) return fiberExportSvg(doc, kind, fiberTarget(doc, kind), transparent);
     if (view === "connection") {
       if (doc.runs.length > CONNECTION_MERMAID_LIMIT) return paint(connectionFastSvg(doc));
       return paint(await renderForExport(connectionMermaid(doc, resolved)));
@@ -630,6 +650,12 @@ export function CableEditor({
 
   const exportSvg = async () => {
     if (!doc) return;
+    const kind = fiberKind(view);
+    if (kind) {
+      downloadFiberSvg(doc, kind, fiberTarget(doc, kind), exportStem);
+      setError("");
+      return;
+    }
     try {
       downloadText(`${exportStem}.svg`, await viewSvg(), "image/svg+xml");
       setError("");
@@ -640,6 +666,17 @@ export function CableEditor({
 
   const exportRaster = async (kind: "png" | "png-transparent" | "jpg") => {
     if (!doc) return;
+    const fiber = fiberKind(view);
+    if (fiber) {
+      try {
+        const count = await downloadFiberRaster(doc, fiber, fiberTarget(doc, fiber), kind, exportStem);
+        if (count > 1) setNotice(`Saved ${count} ${kind === "jpg" ? "JPG" : "PNG"} pages so the picture stays readable.`);
+        setError("");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not export that picture.");
+      }
+      return;
+    }
     try {
       const pages = await svgToPngPages(await viewSvg(kind === "png-transparent"), {
         mime: kind === "jpg" ? "image/jpeg" : "image/png",
@@ -692,8 +729,15 @@ export function CableEditor({
   const pillState =
     !readOnly && dirty && path && !conflict && !nameClash && saveState !== "paused" ? "saving" : saveState;
   const saveLabel = saveStatusLabel(pillState, readOnly);
-  const pictureBlocked = view === "trace" && !traceQuery.trim();
-  const pictureTitle = "Choose a cable or port to trace before exporting SVG or PNG.";
+  const fiberEmpty =
+    doc != null && ((view === "strands" && doc.trunks.length === 0) || (view === "splices" && (doc.closures?.length ?? 0) === 0));
+  const pictureBlocked = (view === "trace" && !traceQuery.trim()) || fiberEmpty;
+  const pictureTitle =
+    view === "strands"
+      ? "Add a fiber cable before exporting a strand picture."
+      : view === "splices"
+        ? "Add a splice point before exporting a splice diagram."
+        : "Choose a cable or port to trace before exporting SVG or PNG.";
 
   useEffect(() => {
     if (!templateId) return;
@@ -816,6 +860,14 @@ export function CableEditor({
 
   const chooseExport = (id: CableExportId) => {
     if (!doc) return;
+    const kind = fiberKind(view);
+    if (kind && (id === "csv" || id === "pdf" || id === "print")) {
+      // On a fiber tab the standard types export that tab: the strand or splice report.
+      if (id === "csv") downloadFiberCsv(doc, kind, exportStem);
+      else if (id === "pdf") void downloadFiberPdf(doc, kind, exportStem).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not export the PDF."));
+      else setPrinting(true);
+      return;
+    }
     if (id === "csv") downloadScheduleCsv(doc, exportStem);
     else if (id === "json") downloadCableJson(doc, exportStem);
     else if (id === "mermaid") openExportDialog();
@@ -909,6 +961,12 @@ export function CableEditor({
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
+      {view === "strands" ? (
+        <FiberStrandsView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} cableId={fiberCable} onCable={setFiberCable} />
+      ) : null}
+      {view === "splices" ? (
+        <FiberSplicesView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} closureId={splicePoint} onClosure={setSplicePoint} />
+      ) : null}
     </>
   ) : null;
 
@@ -1042,7 +1100,7 @@ export function CableEditor({
       {doc ? (
       <div className="cable-views">
         <div role="tablist" aria-label="Cable map views">
-          {(["grid", "connection", "trace", "racks", "hierarchy"] as const).map((id) => (
+          {VIEW_IDS.map((id) => (
             <button
               key={id}
               id={`cable-tab-${id}`}
@@ -1070,10 +1128,14 @@ export function CableEditor({
           theme={resolved}
           traceQuery={traceQuery}
           onTrace={setTraceQuery}
+          fiberId={fiberKind(view) ? fiberTarget(doc, fiberKind(view)!) : ""}
           onExit={() => setPresenting(false)}
         />
       ) : doc ? (
         <div key="cable-stage" id={`cable-panel-${view}`} role="tabpanel" aria-labelledby={`cable-tab-${view}`} className={readOnly ? "cable-stage is-readonly" : "cable-stage"} data-theme={resolved}>{stage}</div>
+      ) : null}
+      {doc && printing && fiberKind(view) ? (
+        <PrintSheet title={visibleStem} sections={fiberPrintSections(doc, fiberKind(view)!)} onDone={endPrint} />
       ) : null}
       {takeoverOpen ? (
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
@@ -1311,7 +1373,7 @@ function CableTags({
 }
 
 function onViewKey(event: ReactKeyboardEvent<HTMLButtonElement>, id: ViewId, setView: (next: ViewId) => void) {
-  const views: ViewId[] = ["grid", "connection", "trace", "racks", "hierarchy"];
+  const views = VIEW_IDS;
   const index = views.indexOf(id);
   let next = index;
   if (event.key === "ArrowRight") next = (index + 1) % views.length;

@@ -1,7 +1,7 @@
 import type { CommandContext, PaletteCommand } from "./commands";
 import type { CableExportId } from "../cable/CableExportMenu";
 
-export type CableViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy";
+export type CableViewId = "grid" | "connection" | "trace" | "racks" | "hierarchy" | "strands" | "splices";
 
 const VIEWS: { id: CableViewId; title: string }[] = [
   { id: "grid", title: "Cable schedule" },
@@ -9,6 +9,8 @@ const VIEWS: { id: CableViewId; title: string }[] = [
   { id: "trace", title: "Trace a cable" },
   { id: "racks", title: "Rack and panel" },
   { id: "hierarchy", title: "Hierarchy" },
+  { id: "strands", title: "Fiber strands" },
+  { id: "splices", title: "Splices" },
 ];
 
 const EXPORTS: { id: CableExportId; title: string; pictureOnly?: boolean }[] = [

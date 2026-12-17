@@ -9446,6 +9446,195 @@ g.edgeLabel.is-traced {
   color: var(--danger);
   font-weight: 600;
 }
+/* Fiber strands and splices (Sextant): the cable and splice point forms, the
+   strand and splice tables, the trace, and the pictures. Fiber colors are the
+   fixed TIA-598 colors; every swatch has a theme outline so white and black show. */
+.fiber-view {
+  display: grid;
+  gap: var(--dialog-gap);
+}
+.fiber-view > .cable-toolbar {
+  margin: 0;
+}
+.fiber-section,
+.fiber-trace {
+  display: grid;
+  gap: var(--dialog-gap);
+  padding: var(--dialog-gap);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+.fiber-form {
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--dialog-gap);
+  align-items: start;
+}
+.fiber-form-wide {
+  grid-column: 1 / -1;
+}
+.fiber-form input,
+.fiber-form select,
+.fiber-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.cable-form select,
+.cable-form textarea,
+.cable-table select,
+.cable-table textarea {
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+}
+.cable-form textarea {
+  resize: vertical;
+}
+/* The fiber dialogs space fields with the form gap, not the modal's field margin. */
+.modal .fiber-dialog {
+  gap: var(--dialog-gap);
+}
+.modal .fiber-dialog input,
+.modal .fiber-dialog select {
+  margin-bottom: 0;
+}
+.fiber-check {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+}
+.modal .fiber-check input[type="checkbox"] {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.fiber-cables {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fiber-cables legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+.fiber-cable-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.25rem;
+}
+.fiber-cable-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink);
+}
+.fiber-cable-checks .cable-hint {
+  margin: 0;
+}
+.fiber-picture {
+  overflow: auto;
+  max-height: calc(100vh - 14rem);
+  padding: var(--dialog-gap);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+.fiber-picture:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fiber-picture svg {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+.fiber-picture.is-present {
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.fiber-heading {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.fiber-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.fiber-swatch {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 50%;
+}
+.fiber-table tbody th {
+  position: static;
+  background: transparent;
+}
+.fiber-table .fiber-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fiber-table td.fiber-short input {
+  width: 4.5rem;
+}
+.fiber-table input[type="checkbox"] {
+  width: auto;
+}
+.fiber-table thead th {
+  white-space: nowrap;
+}
+.fiber-table textarea {
+  width: 12rem;
+  resize: vertical;
+}
+.fiber-table td.fiber-derived {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.fiber-table tr.is-traced > td,
+.fiber-table tr.is-traced > th {
+  background: var(--accent-soft);
+}
+.fiber-trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dialog-gap);
+}
+.fiber-trace h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.fiber-trace .cable-hint,
+.fiber-trace .cable-trace-list {
+  margin: 0;
+}
+.fiber-trace .cable-trace-list li {
+  align-items: center;
+}
+.fiber-trace .cable-trace-list li > span:first-child {
+  min-width: 4.5rem;
+  color: var(--ink-soft);
+}
 /* Change runbooks: view tabs, the change record form, and the step grid. */
 .runbook-view-tabs {
   display: flex;

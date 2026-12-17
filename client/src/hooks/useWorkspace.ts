@@ -9,6 +9,8 @@ export type CableMapIndex = {
   mtimeMs: number;
   runs: number;
   labels: string[];
+  /** Fiber cable and splice point labels, circuit IDs, and services. */
+  fiber?: string[];
   preview?: string;
   tags?: string[];
 };

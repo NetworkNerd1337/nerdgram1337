@@ -106,6 +106,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to…** sits next to Rename and Delete.
 - **[Select](docs/features.md#select).** Select folders, diagrams, cable maps, and circuit inventories, then move, tag, or trash them together. **Select all** includes other pages. A toast offers **Undo**, and Ctrl+Z does the same.
 - **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
+- **[Fiber strands and splices](docs/features.md#fiber-strands-and-splices).** Fiber cables in a cable map show their tubes and strands in TIA-598 colors, with splice points, splice tables, and a strand trace through every splice.
 - **[Circuit inventory](docs/features.md#circuit-inventories).** A `.circuits.json` list of carrier circuits, with sites, demarcs, contracts, and support contacts. It does not change `.mmd` files or cable maps.
 - **[Change runbook](docs/features.md#change-runbooks).** A `.runbook.json` method of procedure for one change: the ITSM change record, risk, schedule, test and backout plans, and numbered steps by phase. It exports a Markdown MOP to attach to a change request.
 - **[Rack elevation](docs/features.md#rack-elevations).** A `.racks.json` record of racks, devices at their rack units, and A and B power. It draws and exports the racks as you would see them standing in the aisle.

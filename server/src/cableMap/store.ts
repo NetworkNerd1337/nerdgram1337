@@ -17,9 +17,23 @@ export type CableMapSummary = {
   mtimeMs: number;
   runs: number;
   labels: string[];
+  /** Fiber cable and splice point labels, circuit IDs, and services, for library search. Omitted when empty. */
+  fiber?: string[];
   preview: string;
   tags: string[];
 };
+
+function fiberLabels(document: CableMapDocument | null): string[] {
+  if (!document) return [];
+  const labels = [
+    ...document.trunks.map((trunk) => trunk.label),
+    ...(document.closures ?? []).map((closure) => closure.label),
+    ...(document.strands ?? []).flatMap((strand) => [strand.circuit, strand.service]),
+  ]
+    .map((label) => label.trim())
+    .filter(Boolean);
+  return [...new Set(labels)].slice(0, 80);
+}
 
 const MAX_BYTES = 8_000_000;
 
@@ -66,6 +80,7 @@ async function walk(dir: string, prefix: string, out: CableMapSummary[]): Promis
         mtimeMs: stat.mtimeMs,
         runs: document?.runs.length ?? 0,
         labels: (document?.runs ?? []).map((run) => run.label).filter(Boolean).slice(0, 80),
+        ...(fiberLabels(document).length > 0 ? { fiber: fiberLabels(document) } : {}),
         preview: cablePreviewSvg(document ? { ...document, name: fileTitle } : emptyCableMap(fileTitle)),
         tags: document?.tags ?? [],
       });

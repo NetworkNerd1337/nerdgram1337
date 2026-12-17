@@ -1,4 +1,5 @@
 import { endpointText, fieldValue, type CableEnd, type CableMapDocument, type CableRun } from "./model.js";
+import { fiberSearchText } from "./fiber.js";
 import { escapeXml } from "./svg.js";
 
 export type TraceStep = {
@@ -357,5 +358,12 @@ export function rackLayout(doc: CableMapDocument): RackPanel[] {
 }
 
 export function searchBlob(doc: CableMapDocument): string {
-  return [doc.name, ...doc.runs.flatMap((run) => [run.label, fieldValue(run, "source.room"), fieldValue(run, "destination.outlet"), run.notes])].join(" ");
+  return [
+    doc.name,
+    ...doc.runs.flatMap((run) => [run.label, fieldValue(run, "source.room"), fieldValue(run, "destination.outlet"), run.notes]),
+    ...doc.trunks.map((trunk) => trunk.label),
+    fiberSearchText(doc),
+  ]
+    .filter((part) => part.trim())
+    .join(" ");
 }

@@ -12,7 +12,7 @@ export function cableFolderLabel(path: string): string {
 }
 
 export type CableMatchReason = {
-  field: "filename" | "path" | "name" | "tag" | "label";
+  field: "filename" | "path" | "name" | "tag" | "label" | "fiber";
   label: string;
   snippet: string;
   matchStart: number;
@@ -21,7 +21,7 @@ export type CableMatchReason = {
 
 /** Why a cable map matched. Names only stays on the file name and path. */
 export function cableMatchReason(
-  map: Pick<CableMapIndex, "name" | "path" | "labels" | "tags">,
+  map: Pick<CableMapIndex, "name" | "path" | "labels" | "tags"> & { fiber?: string[] },
   query: string,
   namesOnly = false,
 ): CableMatchReason | null {
@@ -36,6 +36,7 @@ export function cableMatchReason(
     if (map.name.trim() && map.name.trim() !== fileName) fields.push({ field: "name", label: "Name", text: map.name });
     for (const tag of map.tags ?? []) fields.push({ field: "tag", label: "Tag", text: tag });
     for (const label of map.labels) fields.push({ field: "label", label: "Cable ID", text: label });
+    for (const label of map.fiber ?? []) fields.push({ field: "fiber", label: "Fiber", text: label });
   }
   for (const field of fields) {
     const start = field.text.toLowerCase().indexOf(needle);
