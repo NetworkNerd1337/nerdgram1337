@@ -14,6 +14,14 @@ function documentOf(text: string): CircuitInventoryDocument | null {
   }
 }
 
+/** Hidden columns by their labels, in schedule order. */
+function columnLabels(ids: readonly string[]): string {
+  const hidden = new Set(ids);
+  return CIRCUIT_COLUMNS.filter((column) => hidden.has(column.id))
+    .map((column) => column.label)
+    .join(", ");
+}
+
 function quoted(value: string): string {
   return value ? `\`${value}\`` : "none";
 }
@@ -54,8 +62,8 @@ export function diffCircuitText(fromText: string, toText: string): DiagramDiff {
       extras.push(`Changed name from ${quoted(fromDoc.name)} to ${quoted(toDoc.name)}.`);
       rows.push(markedRow(`name: ${fromDoc.name || "none"}`, `name: ${toDoc.name || "none"}`));
     }
-    const fromHidden = fromDoc.hiddenColumns.join(", ");
-    const toHidden = toDoc.hiddenColumns.join(", ");
+    const fromHidden = columnLabels(fromDoc.hiddenColumns);
+    const toHidden = columnLabels(toDoc.hiddenColumns);
     if (fromHidden !== toHidden) {
       extras.push(`Changed hidden columns from ${quoted(fromHidden)} to ${quoted(toHidden)}.`);
       rows.push(markedRow(`hidden columns: ${fromHidden || "none"}`, `hidden columns: ${toHidden || "none"}`));

@@ -17,6 +17,7 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { editorExitHref } from "../lib/editorBreadcrumb";
@@ -56,7 +57,8 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, circuitInventories, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, circuitInventories: loadedInventories, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
+  const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);

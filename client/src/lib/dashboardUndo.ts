@@ -108,7 +108,7 @@ export function bulkUndoSteps(
         op: "tags",
         path: item.path,
         cable: item.kind === "cable",
-        circuits: item.kind === "circuits",
+        ...(item.kind === "circuits" ? { circuits: true } : {}),
         tags: item.previousTags,
         name: displayName(item.path),
         hash: item.hash,

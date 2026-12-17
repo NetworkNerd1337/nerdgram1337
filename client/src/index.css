@@ -9284,6 +9284,13 @@ g.edgeLabel.is-traced {
 .cable-table td.cable-id-cell input {
   width: 13.5rem;
 }
+/* Carrier names, addresses, and contacts run longer than cable fields. */
+.circuit-table input {
+  width: 10rem;
+}
+.circuit-summary {
+  margin: 0;
+}
 .cable-warnings,
 .cable-note {
   margin-top: 0.75rem;
