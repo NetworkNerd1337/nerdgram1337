@@ -45,6 +45,10 @@ describe("code names", () => {
       "2.7.18": "Chronometer",
       "2.7.19": "Chronometer",
       "3.0": "Horizon",
+      "3.1": "Latitude",
+      "3.1.5": "Longitude",
+      "3.2": "Equator",
+      "3.2.5": "Sextant",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -102,6 +106,15 @@ describe("code names", () => {
     expect(codenameForVersion("3.0.3", map)).toBe("Horizon");
     expect(codenameForVersion("3.0.4", map)).toBe("Horizon");
     expect(codenameForVersion("3.0.5", map)).toBe("Horizon");
+    expect(codenameForVersion("3.1.0", map)).toBe("Latitude");
+    expect(codenameForVersion("3.1.4", map)).toBe("Latitude");
+    expect(codenameForVersion("3.1.5", map)).toBe("Longitude");
+    expect(codenameForVersion("3.1.9", map)).toBe("Longitude");
+    expect(codenameForVersion("3.2.0", map)).toBe("Equator");
+    expect(codenameForVersion("3.2.4", map)).toBe("Equator");
+    expect(codenameForVersion("3.2.5", map)).toBe("Sextant");
+    expect(codenameForVersion("3.2.6", map)).toBe("Sextant");
+    expect(codenameForVersion("3.3.0", map)).toBeNull();
     expect(releaseCodename("3.0.0", 'v3.0.0 "<script>alert(1)</script>"', map)).toBe("Horizon");
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");
