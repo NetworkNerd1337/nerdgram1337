@@ -14,6 +14,7 @@ Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffi
 - [What the update check offers](#what-the-update-check-offers)
 - [Release policy](#release-policy)
 - [Cutting a release](#cutting-a-release)
+  - [Deprecate the previous release](#deprecate-the-previous-release)
 
 Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. `X` is the major line, `Y` is the maintenance line, and `Z` is the patch. The root `package.json` `version` is the version of the tree you have. A GitHub Release and its git tag use the same numbers with a leading `v`.
 
@@ -176,15 +177,52 @@ This is the maintainer path for a milestone release. A normal pull request does 
 
    Keep pending notes under `## Unreleased`, above the numbered releases. When nothing is pending, that section is the line `_No unreleased items._`. A blank Unreleased heading is not allowed: it looks like the heading for the release below it, and `npm run version:check` fails. `npm run version:sync` is what cuts the release notes. If this version does not have a section yet and Unreleased has real notes, it moves those notes under `## X.Y.Z "Code name" - YYYY-MM-DD` (the date is the UTC day the command runs) and sets Unreleased back to `_No unreleased items._`. If the version section is already there, it does not copy the notes a second time. Notes that are still only under Unreleased stay there for the next release. You can edit the new section after that. The quoted code name has to match the map. The section body is the GitHub Release notes. `_No unreleased items._` is not part of that body. The notes script also accepts `## X.Y.Z` and `## [X.Y.Z]`, with an optional code name and date, but `version:check` requires the code name on the heading. The release title is not taken from the heading. It is `vX.Y.Z "Code name"` from the tag and the map.
 
-5. Commit, merge to `main`, then tag and push.
+   In that same pull request, name the new release as current in this file, in `SECURITY.md`, and in the README. List the previous release as deprecated on the release day, with grace through that day plus 29 days, and update the supported-versions text and the [grace-period table](#grace-period). Update-check fixtures and their tests treat the new version as installed and the next patch as the one offered next.
 
-   `vX.Y.Z` is that version:
+   Before you open the pull request, run `npm run version:check`, `npm run lint`, `npm run build`, `npm test`, and `node scripts/check-supply-chain.mjs`.
+
+5. Open the pull request from the latest `main`. Wait until every CI check is green on that head, and confirm the branch is not behind `main`. Squash-merge. The tag goes on the squash commit on `main`, not on the pull request head.
+
+   Create an annotated tag on that commit and push only that tag. The tag name is `vX.Y.Z`. The message is `vX.Y.Z Code name`. The tagger is the maintainer's name and email. The maintainer supplies that identity for the release. Do not write a personal email into the repository. Do not move or delete an existing tag.
 
 ```bash
 git checkout main
 git pull
-git tag vX.Y.Z
+git -c user.name="<maintainer name>" -c user.email="<maintainer email>" tag -a vX.Y.Z -m "vX.Y.Z Code name"
 git push origin vX.Y.Z
+```
+
+   When `git push` is not available, create the same annotated tag with the GitHub API. Create the tag object first. `object` is the merge commit. The response `sha` is the tag object, not the commit.
+
+```http
+POST /repos/NetworkNerd1337/NerdGram1337/git/tags
+```
+
+```json
+{
+  "tag": "vX.Y.Z",
+  "message": "vX.Y.Z Code name",
+  "object": "<merge-commit-sha>",
+  "type": "commit",
+  "tagger": {
+    "name": "<maintainer name>",
+    "email": "<maintainer email>",
+    "date": "<ISO-8601>"
+  }
+}
+```
+
+   Then create the ref. Its `sha` is the tag object's `sha` from the response above. A ref that points at the commit is a lightweight tag. This release uses an annotated tag. Push only `vX.Y.Z`.
+
+```http
+POST /repos/NetworkNerd1337/NerdGram1337/git/refs
+```
+
+```json
+{
+  "ref": "refs/tags/vX.Y.Z",
+  "sha": "<tag-object-sha>"
+}
 ```
 
 6. Let the release workflow publish the GitHub Release.
@@ -201,11 +239,45 @@ git push origin vX.Y.Z
 
 After the tag is pushed, check the release and the image:
 
+- `release.yml` and `docker-publish.yml` both succeeded for that tag.
 - The GitHub Release title is `vX.Y.Z Code name`, and the body is that version's section of `CHANGELOG.md`, with no extra "What's Changed" list appended.
 - `GET /api/version` on a build of that tag returns the same `version` and `codename`.
 - `docker pull ghcr.io/networknerd1337/nerdgram1337:vX.Y.Z` succeeds. If the package is private, set it to **Public** once and pull again.
+- The GHCR digest for `:vX.Y.Z` matches `:latest`. `docker buildx imagetools inspect ghcr.io/networknerd1337/nerdgram1337:vX.Y.Z` and the same command for `:latest` show one manifest-list digest.
+- Without a local Docker daemon, compare `docker-content-digest` from two anonymous `HEAD` requests. The token is a short-lived public pull token. Do not print it.
+
+```bash
+accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json'
+token=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:networknerd1337/nerdgram1337:pull" | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>process.stdout.write(JSON.parse(s).token))")
+for tag in vX.Y.Z latest; do
+  curl -fsSI -H "Authorization: Bearer $token" -H "Accept: $accept" \
+    "https://ghcr.io/v2/networknerd1337/nerdgram1337/manifests/$tag" \
+    | awk 'tolower($1)=="docker-content-digest:" { print }'
+done
+```
+
 - `docker image inspect ghcr.io/networknerd1337/nerdgram1337:vX.Y.Z` shows `org.opencontainers.image.version` and `org.opencontainers.image.codename` for that release. A new container's `/api/health` returns the same version and code name, and an empty volume has `/data/Welcome.mmd`.
-- `npm view nerdgram1337 version` prints that release. `npx nerdgram1337 --help` then prints the command list.
+- `npm view nerdgram1337 dist-tags.latest` prints that release. `npx nerdgram1337 --help` then prints the command list.
+
+### Deprecate the previous release
+
+Deprecate the previous npm version once `dist-tags.latest` is the new release. Read the wording already on an older version with `npm view nerdgram1337@<older> deprecated`, and keep that sentence shape. The recent shape is `<prev> is deprecated. Upgrade to X.Y.Z Code name or later. Supported until YYYY-MM-DD.` The date is the grace-through day, the release day plus 29 days.
+
+Authenticate with `NPM_TOKEN` from the environment. Write it into a temporary npm userconfig, mode 600, pass that file with `--userconfig`, and delete the file as soon as the command finishes, including when it fails. Do not print the file, the environment, or the token, and do not enable shell tracing around this command. Do not commit the file.
+
+```bash
+tmp=$(mktemp)
+chmod 600 "$tmp"
+printf '%s\n' "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$tmp"
+npm deprecate "nerdgram1337@<prev>" "<message>" --userconfig "$tmp"
+status=$?
+rm -f "$tmp"
+test "$status" -eq 0
+```
+
+Confirm with `npm view nerdgram1337@<prev> deprecated --prefer-online`. The registry can take about a minute to show the new message. If npm asks for a passkey or any other interactive login, stop. The maintainer finishes that step.
+
+The deprecated version and its GHCR tag stay published through the grace period. After those 30 days, unpublishing that npm version and removing its GHCR tag happen only when the maintainer explicitly asks. Do not do either on your own.
 
 ## See also
 
