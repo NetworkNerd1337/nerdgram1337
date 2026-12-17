@@ -244,7 +244,7 @@ Drag the divider between the code pane and the preview to give either side more 
 
 The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**.
 
-- At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. A narrower window can wrap that row.
+- At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. The **Theme**, **Look**, and **Layout** labels shrink before the row overflows, so **Theme** stays inside the preview pane. A narrower window can wrap that row.
 - **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. On a CDP or LLDP diagram it also lists **3-D view** and **2-D view**. **Trace path** opens over the canvas instead of pushing the diagram down.
 - **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Editing a user-created template leaves out **History** and **Refresh from data**.
 - Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
@@ -798,6 +798,8 @@ The jump labels are short: Data, Look, Dates, Presets, Host, Folder, Name, Token
 ### What follows the choice
 
 The dashboard, sidebar, settings, dialogs, the reference, and the editor, including the code pane, follow that choice. The page is painted with the saved choice before the first frame, so a dark choice does not flash light. Match system follows the computer, including when the computer changes.
+
+Text boxes, drop-down lists, and text areas have a border with at least 3:1 contrast against the page in light and dark, and placeholder text uses the same readable gray as hint text. **Choose File** buttons for uploads are styled like the app's other buttons. Card titles use the display font. Card summaries and body text use IBM Plex Sans.
 
 Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled as local font files. A page, including a self-hosted or air-gapped install, does not request Google Fonts. Exported Config explorer HTML uses a system font stack so the file stays offline.
 
