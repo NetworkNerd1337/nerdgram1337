@@ -50,6 +50,8 @@
   --pager-scroll-gap: 0.75rem;
   /* Table and code edges. 3:1 against the page, muted, and quote surfaces. */
   --docs-rule: #6d7c73;
+  /* Text field, select, and text area edges. 3:1 against the page, elevated, and muted surfaces. */
+  --field-line: #7a877f;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -118,6 +120,7 @@ html[data-theme="dark"] {
   --topo-card-ink: var(--ink);
   --topo-card-line: var(--ink-soft);
   --docs-rule: #8aa0c4;
+  --field-line: #61768f;
   color: var(--ink);
   color-scheme: dark;
   background:
@@ -146,6 +149,33 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+/* Placeholders are 4.5:1 or better on every field surface, in both themes. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+/* A visible file input's button matches the app's ghost button. */
+input[type="file"] {
+  color: var(--ink-soft);
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--bg-muted);
 }
 
 /* Native menus follow the app theme. Edge paints the option list from these
@@ -345,7 +375,7 @@ a.docs-link .docs-link-icon {
   min-width: 0;
   max-width: 100%;
   background: var(--bg-elevated);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 999px;
   padding: 0.55rem 0.85rem;
 }
@@ -775,6 +805,16 @@ a.docs-link .docs-link-icon {
   white-space: nowrap;
 }
 
+.generate-shell .page-header {
+  flex-wrap: wrap;
+  row-gap: var(--dialog-gap);
+}
+
+.generate-shell .page-header h1 {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -983,6 +1023,23 @@ a.docs-link .docs-link-icon {
 .style-preset-choice,
 .style-preset-card {
   margin-top: 0.9rem;
+}
+
+.style-preset-choice label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.style-preset-choice select {
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  padding: 0.45rem 0.6rem;
+  font-size: 1rem;
 }
 
 .style-preset-bar h3,
@@ -1625,7 +1682,7 @@ a.docs-link .docs-link-icon {
 
 .trash-filter,
 .trash-sort select {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
@@ -1829,7 +1886,7 @@ a.docs-link .docs-link-icon {
 
 .paste-box {
   background: var(--bg-elevated);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 18px;
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -2691,7 +2748,7 @@ svg .node .nerdgram-link-badge.is-unavailable > path {
 .split-plan-dialog input:not([type]) {
   background: var(--bg-muted);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
 }
 
 .split-plan-problems {
@@ -2950,8 +3007,10 @@ body.is-col-resizing * {
 
 .preview-toolbar.is-single-row label {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 0.2rem;
+  min-width: 0;
   font-size: 0.78rem;
   white-space: nowrap;
 }
@@ -3018,7 +3077,7 @@ body.is-col-resizing * {
 .preview-toolbar select {
   background-color: var(--bg-muted);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.3rem 0.5rem;
 }
@@ -3074,7 +3133,7 @@ body.is-col-resizing * {
 .diagram-info select {
   background: var(--bg-muted);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.4rem 0.5rem;
 }
@@ -3155,7 +3214,7 @@ body.is-col-resizing * {
   min-width: 0;
   background: var(--bg-muted);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.4rem 0.5rem;
 }
@@ -3415,7 +3474,7 @@ body.is-col-resizing * {
   width: 4.5rem;
   background: var(--bg-elevated);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.25rem 0.4rem;
 }
@@ -4164,7 +4223,7 @@ button.status-pill {
 
 .modal input {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 10px;
   padding: 0.6rem 0.75rem;
   margin-bottom: 0.9rem;
@@ -4644,7 +4703,7 @@ button.status-pill {
 
 .reference-annotation textarea {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 12px;
   padding: 0.75rem 0.85rem;
   background: var(--bg-elevated);
@@ -5004,7 +5063,7 @@ button.status-pill {
 .history-pager select {
   min-width: 4.5rem;
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
@@ -5213,7 +5272,7 @@ button.status-pill {
 .history-baseline select {
   min-width: 12rem;
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-muted);
   color: var(--ink);
@@ -5828,7 +5887,7 @@ button.status-pill {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.4rem 0.5rem;
   background: var(--bg-elevated);
@@ -6056,7 +6115,7 @@ button.status-pill {
 
 .mermaid-code-editor .cm-panel.cm-search input {
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 6px;
   padding: 0.2rem 0.4rem;
 }
@@ -6083,6 +6142,7 @@ button.status-pill {
 
 .presentation {
   /* Present mode keeps the light control bar. The diagram theme still comes from the file. */
+  --field-line: #7a877f;
   --bg: #f3f6f4;
   --bg-elevated: #ffffff;
   --bg-muted: #e8eeea;
@@ -6418,7 +6478,7 @@ button.status-pill {
 
 .template-select select,
 .paste-fields input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 10px;
   background: var(--bg-elevated);
   color: var(--ink);
@@ -6611,7 +6671,7 @@ button.status-pill {
 .sync-card input:not([type="checkbox"]):not([type="radio"]),
 .sync-card select {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 10px;
   padding: 0.6rem 0.75rem;
   margin-bottom: 0.9rem;
@@ -7210,7 +7270,7 @@ body[data-presenting="true"] .support-link {
 .generate-panel input,
 .generate-panel select {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 10px;
   padding: 0.6rem 0.75rem;
   background: var(--bg-elevated);
@@ -7433,6 +7493,7 @@ body[data-presenting="true"] .support-link {
 }
 
 .settings-card-summary {
+  font-family: var(--font-sans);
   color: var(--ink-soft);
   font-size: 0.85rem;
   font-weight: 400;
@@ -7999,7 +8060,7 @@ body[data-presenting="true"] .support-link {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.4rem 0.55rem;
 }
@@ -8039,7 +8100,7 @@ body[data-presenting="true"] .support-link {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.35rem 0.5rem;
 }
@@ -8350,11 +8411,22 @@ button.breadcrumb-current {
 .health-search {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   font-size: 0.75rem;
   color: var(--ink-soft);
   min-width: 8rem;
   flex: 1;
+}
+
+.health-filters select,
+.health-search input {
+  min-width: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
 }
 
 .health-group {
@@ -8499,7 +8571,7 @@ button.breadcrumb-current {
 .trace-pick input {
   background: var(--bg-elevated);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   padding: 0.25rem 0.4rem;
 }
@@ -8955,7 +9027,7 @@ g.edgeLabel.is-traced {
   max-height: 7rem;
   resize: none;
   overflow: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--ink);
@@ -8969,6 +9041,7 @@ g.edgeLabel.is-traced {
   gap: 0.4rem;
   align-items: center;
 }
+.config-load-actions label,
 .config-toolbar label,
 .config-search {
   display: inline-flex;
@@ -8976,9 +9049,10 @@ g.edgeLabel.is-traced {
   gap: 0.35rem;
   color: var(--ink);
 }
+.config-load-actions select,
 .config-toolbar select,
 .config-search input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--ink);
@@ -9174,7 +9248,7 @@ g.edgeLabel.is-traced {
 }
 
 .cable-library-bar .cable-field input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-muted);
   color: var(--ink);
@@ -9215,7 +9289,7 @@ g.edgeLabel.is-traced {
 .cable-form input,
 .cable-table input,
 .cable-map-columns select {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--ink);
@@ -9396,7 +9470,7 @@ g.edgeLabel.is-traced {
 .runbook-field input,
 .runbook-field textarea,
 .runbook-table textarea {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--ink);
