@@ -31,6 +31,7 @@ vi.mock("../src/api", async () => {
       listCableMaps: vi.fn(async () => ({ maps: [] })),
       listCircuitInventories: vi.fn(async () => ({ inventories: [] })),
       listRunbooks: vi.fn(async () => ({ runbooks: [] })),
+      listRackElevations: vi.fn(async () => ({ elevations: [] })),
       runbookTemplates: vi.fn(async () => ({ templates: [] })),
       writeRunbook: vi.fn(async (path: string) => ({ path, hash: "h1", mtimeMs: 0 })),
       templates: vi.fn(async () => ({ templates: [] })),

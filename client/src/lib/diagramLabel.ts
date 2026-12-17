@@ -12,8 +12,8 @@ export function diagramCardLabel(
   return { name, subtitle };
 }
 
-/** Direct children only. A zero folder count is omitted. Cable maps, circuit inventories, and change runbooks in that folder are counted when there is at least one. */
-export function folderCountLabel(node: Pick<TreeNode, "children">, cableMaps = 0, circuitInventories = 0, runbooks = 0): string {
+/** Direct children only. A zero folder count is omitted. Cable maps, circuit inventories, change runbooks, and rack elevations in that folder are counted when there is at least one. */
+export function folderCountLabel(node: Pick<TreeNode, "children">, cableMaps = 0, circuitInventories = 0, runbooks = 0, rackElevations = 0): string {
   const children = node.children ?? [];
   const diagrams = children.filter((child) => child.type === "file").length;
   const folders = children.filter((child) => child.type === "folder").length;
@@ -21,6 +21,7 @@ export function folderCountLabel(node: Pick<TreeNode, "children">, cableMaps = 0
   if (cableMaps > 0) parts.push(`${cableMaps} cable map${cableMaps === 1 ? "" : "s"}`);
   if (circuitInventories > 0) parts.push(`${circuitInventories} circuit ${circuitInventories === 1 ? "inventory" : "inventories"}`);
   if (runbooks > 0) parts.push(`${runbooks} change ${runbooks === 1 ? "runbook" : "runbooks"}`);
+  if (rackElevations > 0) parts.push(`${rackElevations} rack ${rackElevations === 1 ? "elevation" : "elevations"}`);
   if (folders > 0) parts.push(`${folders} folder${folders === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }

@@ -27,6 +27,7 @@ import { bookmarkInsertIsNoOp, folderDropBand, useBookmarkAutoScroll, useBookmar
 import { isCableMapPath } from "../lib/cablePaths";
 import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { isRunbookPath } from "../lib/runbookPaths";
+import { isRacksPath } from "../lib/rackPaths";
 import { ITEM_DRAG_TYPE, readDragItem } from "../lib/drag";
 import { displayName } from "../lib/paths";
 
@@ -474,7 +475,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
           {state.items.length === 0 && state.folders.length === 0 ? (
             dialog ? (
               <div className="empty-state dialog-empty-state">
-                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, or change runbook to see it here.
+                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, or rack elevation to see it here.
               </div>
             ) : (
               <p className="sidebar-hint">Bookmarked items appear here.</p>
@@ -580,7 +581,25 @@ function FolderMark() {
   );
 }
 
-function ItemMark({ cable, circuits = false, runbook = false }: { cable: boolean; circuits?: boolean; runbook?: boolean }) {
+function ItemMark({
+  cable,
+  circuits = false,
+  runbook = false,
+  racks = false,
+}: {
+  cable: boolean;
+  circuits?: boolean;
+  runbook?: boolean;
+  racks?: boolean;
+}) {
+  if (racks) {
+    return (
+      <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <rect x="3" y="1.8" width="10" height="12.4" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M5.4 5h5.2M5.4 8h5.2M5.4 11h5.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (runbook) {
     return (
       <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -663,13 +682,13 @@ function BookmarkRow({
       {insert ? <span className="bookmark-insert" aria-hidden="true" /> : null}
       {missing ? (
         <span className="sidebar-row-label is-missing" title={`${tip} (missing)`}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} /> : null}
           {name}
           <span className="sidebar-missing"> Missing</span>
         </span>
       ) : (
         <Link className="sidebar-row-label" to={libraryEditHref(path)} title={tip}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} /> : null}
           {name}
         </Link>
       )}

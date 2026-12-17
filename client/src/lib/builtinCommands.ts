@@ -75,6 +75,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/runbooks"),
   },
   {
+    id: "nav.rackElevations",
+    title: "Rack elevations",
+    section: "Go",
+    keywords: ["racks", "elevation", "rack unit", "ru", "u", "pdu", "power", "data center", "colo", "dcim", "tools", "equator"],
+    order: 32.8,
+    run: (ctx) => ctx.navigate("/tools/racks"),
+  },
+  {
     id: "nav.configExplorer",
     title: "Config explorer",
     section: "Go",

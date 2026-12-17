@@ -68,19 +68,21 @@ export function rewriteRecent(entries: readonly RecentEntry[], from: string, to:
   return unique.slice(0, RECENT_LIMIT);
 }
 
-/** Drop diagrams, cable maps, circuit inventories, and change runbooks that are gone or in the trash. */
+/** Drop diagrams, cable maps, circuit inventories, change runbooks, and rack elevations that are gone or in the trash. */
 export function pruneRecent(
   entries: readonly RecentEntry[],
   existing: ReadonlySet<string>,
   cableMaps?: ReadonlySet<string>,
   circuitInventories?: ReadonlySet<string>,
   runbooks?: ReadonlySet<string>,
+  rackElevations?: ReadonlySet<string>,
 ): RecentEntry[] {
   return entries
     .filter((item) => {
       if (item.path.toLowerCase().endsWith(".cablemap.json")) return (cableMaps ?? existing).has(item.path);
       if (item.path.toLowerCase().endsWith(".circuits.json")) return (circuitInventories ?? existing).has(item.path);
       if (item.path.toLowerCase().endsWith(".runbook.json")) return (runbooks ?? existing).has(item.path);
+      if (item.path.toLowerCase().endsWith(".racks.json")) return (rackElevations ?? existing).has(item.path);
       return existing.has(item.path);
     })
     .slice(0, RECENT_LIMIT);

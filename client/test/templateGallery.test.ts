@@ -92,6 +92,7 @@ describe("template gallery filters", () => {
       "Cable maps",
       "Circuit inventories",
       "Change runbooks",
+      "Rack elevations",
       "User created",
       "Lab",
       "Starter",

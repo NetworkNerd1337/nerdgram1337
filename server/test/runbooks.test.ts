@@ -533,6 +533,7 @@ describe("change runbook files", () => {
       cableMaps: 0,
       circuitInventories: 0,
       runbooks: 1,
+      rackElevations: 0,
     });
   });
 });

@@ -3,6 +3,7 @@ import path from "node:path";
 import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
+import { isRacksPath } from "./racks/model.js";
 import { safeReadState } from "./dataHealth.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import {
@@ -117,6 +118,7 @@ function enqueueHistoryDirs<T>(dirs: string[], task: () => Promise<T>): Promise<
 export function revisionFileName(id: string, relativePath: string): string {
   if (isCircuitInventoryPath(relativePath)) return `${id}.circuits.json`;
   if (isRunbookPath(relativePath)) return `${id}.runbook.json`;
+  if (isRacksPath(relativePath)) return `${id}.racks.json`;
   return isCableMapPath(relativePath) ? `${id}.cablemap.json` : `${id}.mmd`;
 }
 
@@ -459,9 +461,10 @@ function namedCount(index: RevisionIndex): number {
   return index.revisions.filter((revision) => isNamedRevision(revision)).length;
 }
 
-function historyKind(index: RevisionIndex): "diagram" | "cable map" | "circuit inventory" | "change runbook" {
+function historyKind(index: RevisionIndex): "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" {
   if (isCircuitInventoryPath(index.path)) return "circuit inventory";
   if (isRunbookPath(index.path)) return "change runbook";
+  if (isRacksPath(index.path)) return "rack elevation";
   return isCableMapPath(index.path) ? "cable map" : "diagram";
 }
 

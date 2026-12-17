@@ -1,6 +1,7 @@
 import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
+import type { RackElevationDocument } from "../../server/src/racks/model.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
@@ -51,6 +52,34 @@ export type RunbookListItem = {
   plannedStart: string;
   tasks: string[];
   targets: string[];
+  preview?: string;
+  tags?: string[];
+};
+
+/** A rack elevation template saved with Create as template. */
+export type RacksTemplateRecord = {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: string;
+  summary: string[];
+  document: unknown;
+};
+
+/** A rack elevation on the library list. */
+export type RacksListItem = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  racks: number;
+  devices: number;
+  pdus: number;
+  site: string;
+  room: string;
+  tenant: string;
+  rackNames: string[];
+  deviceNames: string[];
   preview?: string;
   tags?: string[];
 };
@@ -773,6 +802,28 @@ export const api = {
     }),
   deleteRunbookTemplate: (id: string) =>
     request<void>(`/api/runbook-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  racksTemplates: () =>
+    request<{ templates: RacksTemplateRecord[] }>("/api/racks-templates"),
+  readRacksTemplate: (id: string) =>
+    request<RacksTemplateRecord>(`/api/racks-templates/${encodeURIComponent(id)}`),
+  createRacksTemplate: (body: {
+    name?: string;
+    description?: string;
+    tags?: string[];
+    document: RackElevationDocument;
+    replace?: boolean;
+  }) =>
+    request<RacksTemplateRecord>("/api/racks-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  renameRacksTemplate: (id: string, name: string) =>
+    request<RacksTemplateRecord>(`/api/racks-templates/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteRacksTemplate: (id: string) =>
+    request<void>(`/api/racks-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>
@@ -1142,6 +1193,25 @@ export const api = {
     options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
   ) =>
     request<{ path: string; hash: string; mtimeMs: number }>("/api/runbooks/file", {
+      method: "PUT",
+      keepalive: options.keepalive,
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
+    }),
+  listRackElevations: () => request<{ elevations: RacksListItem[] }>("/api/racks"),
+  readRackElevation: (path: string) =>
+    request<{ path: string; hash: string; document: RackElevationDocument }>(`/api/racks/file?path=${encodeURIComponent(path)}`),
+  writeRackElevation: (
+    path: string,
+    document: RackElevationDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/racks/file", {
       method: "PUT",
       keepalive: options.keepalive,
       body: JSON.stringify({

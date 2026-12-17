@@ -12,6 +12,7 @@ import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
+import { isRacksPath } from "./racks/model.js";
 import {
   assertSafeId,
   atomicWriteJson,
@@ -32,9 +33,9 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
-  /** Set for a cable map, a circuit inventory, or a change runbook. Diagrams omit it so older clients stay the same. */
+  /** Set for a cable map, a circuit inventory, a change runbook, or a rack elevation. Diagrams omit it so older clients stay the same. */
   kind?: LibraryDocumentKind;
-  /** Diagrams, cable maps, circuit inventories, and change runbooks inside a deleted folder. Omitted for files. */
+  /** Diagrams, cable maps, circuit inventories, change runbooks, and rack elevations inside a deleted folder. Omitted for files. */
   itemCount?: number;
 };
 
@@ -62,13 +63,16 @@ function manifestFile(id: string): string {
 }
 
 /** A library file that is its own document, not a diagram. */
-export type LibraryDocumentKind = "cablemap" | "circuits" | "runbook";
+export type LibraryDocumentKind = "cablemap" | "circuits" | "runbook" | "racks";
 
 /** The document kind a trashed file had, from its manifest or its original name. Null for a diagram. */
 function documentKind(manifest: { kind?: LibraryDocumentKind; originalPath: string }): LibraryDocumentKind | null {
-  if (manifest.kind === "cablemap" || manifest.kind === "circuits" || manifest.kind === "runbook") return manifest.kind;
+  if (manifest.kind === "cablemap" || manifest.kind === "circuits" || manifest.kind === "runbook" || manifest.kind === "racks") {
+    return manifest.kind;
+  }
   if (isCircuitInventoryPath(manifest.originalPath)) return "circuits";
   if (isRunbookPath(manifest.originalPath)) return "runbook";
+  if (isRacksPath(manifest.originalPath)) return "racks";
   if (isCableMapPath(manifest.originalPath)) return "cablemap";
   return null;
 }
@@ -78,6 +82,7 @@ function payloadFile(id: string, type: "file" | "folder", kind: LibraryDocumentK
   if (kind === "cablemap") return path.join(itemDir(id), "payload.cablemap.json");
   if (kind === "circuits") return path.join(itemDir(id), "payload.circuits.json");
   if (kind === "runbook") return path.join(itemDir(id), "payload.runbook.json");
+  if (kind === "racks") return path.join(itemDir(id), "payload.racks.json");
   return path.join(itemDir(id), "payload.mmd");
 }
 
@@ -175,7 +180,8 @@ function isLibraryFile(name: string): boolean {
     lower.endsWith(".mmd") ||
     lower.endsWith(".cablemap.json") ||
     lower.endsWith(".circuits.json") ||
-    lower.endsWith(".runbook.json")
+    lower.endsWith(".runbook.json") ||
+    lower.endsWith(".racks.json")
   );
 }
 
@@ -286,6 +292,8 @@ export async function moveToTrash(
         ? "circuits"
         : isRunbookPath(normalized)
           ? "runbook"
+          : isRacksPath(normalized)
+          ? "racks"
           : isCableMapPath(normalized)
             ? "cablemap"
             : null;
@@ -373,6 +381,9 @@ export async function restoreTrashItem(
   }
   if (kind === "runbook" && !isRunbookPath(destination)) {
     throw httpFail(400, "Change runbooks use the .runbook.json extension.", "invalid");
+  }
+  if (kind === "racks" && !isRacksPath(destination)) {
+    throw httpFail(400, "Rack elevations use the .racks.json extension.", "invalid");
   }
   if (manifest.type === "file" && !kind && !destination.toLowerCase().endsWith(".mmd")) {
     throw httpFail(400, "Diagram files must use .mmd extension", "invalid");

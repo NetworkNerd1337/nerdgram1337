@@ -7,6 +7,9 @@ import { readCircuitInventory } from "./circuits/store.js";
 import { diffRunbookText } from "./runbooks/diff.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { readRunbook } from "./runbooks/store.js";
+import { diffRackElevationText } from "./racks/diff.js";
+import { isRacksPath } from "./racks/model.js";
+import { readRackElevation } from "./racks/store.js";
 import { diffDiagrams, type DiagramDiff } from "./diagramDiff.js";
 import * as store from "./fsStore.js";
 import {
@@ -72,6 +75,11 @@ function requirePath(filePath: string): string {
 }
 
 async function historyFile(filePath: string): Promise<{ path: string; content: string; mtimeMs: number; size: number; hash: string }> {
+  if (isRacksPath(filePath)) {
+    const loaded = await readRackElevation(filePath);
+    const content = `${JSON.stringify(loaded.document)}\n`;
+    return { path: loaded.path, content, mtimeMs: Date.now(), size: Buffer.byteLength(content), hash: loaded.hash };
+  }
   if (isRunbookPath(filePath)) {
     const runbook = await readRunbook(filePath);
     const content = `${JSON.stringify(runbook.document)}\n`;
@@ -131,6 +139,13 @@ export async function diffHistory(filePath: string, fromRef: unknown, toRef: unk
   const toText = typeof toRef === "string" && toRef.trim() ? toRef.trim() : "current";
   if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim()) {
     throw httpFail(400, "path and from are required", "invalid");
+  }
+  if (isRacksPath(String(filePath))) {
+    const loaded = await readRackElevation(String(filePath));
+    const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
+    const from = await resolveEndpoint(file, fromRef.trim());
+    const to = await resolveEndpoint(file, toText);
+    return { path: file.path, from: from.endpoint, to: to.endpoint, ...diffRackElevationText(from.content, to.content) };
   }
   if (isRunbookPath(String(filePath))) {
     const loaded = await readRunbook(String(filePath));
