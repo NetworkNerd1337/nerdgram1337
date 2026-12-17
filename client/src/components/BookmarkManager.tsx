@@ -17,6 +17,7 @@ import {
 } from "../lib/bookmarks";
 import { displayName, flattenFiles } from "../lib/paths";
 import { useWorkspace } from "../hooks/useWorkspace";
+import { libraryEditHref } from "../lib/circuitPaths";
 import { SettingsCard } from "./SettingsCard";
 
 /** Settings view for every bookmark and folder. The page already loads the saved list. */
@@ -360,7 +361,7 @@ function ItemList({
                 {name} <span className="sidebar-missing">Missing</span>
               </span>
             ) : (
-              <Link to={`/edit/${item.path}`} title={item.path}>
+              <Link to={libraryEditHref(item.path)} title={item.path}>
                 {name}
               </Link>
             )}

@@ -15,6 +15,7 @@ export const PAGE_DOCS = {
   editing: "docs/features.md#whos-editing",
   config: "docs/features.md#config-explorer",
   cables: "docs/features.md#cable-maps",
+  circuits: "docs/features.md#circuit-inventories",
   topology: "docs/features.md#topology-view",
   reference: "docs/features.md#syntax-reference",
   present: "docs/features.md#presentation",

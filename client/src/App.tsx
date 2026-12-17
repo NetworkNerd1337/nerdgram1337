@@ -17,10 +17,14 @@ import { EditorsPage } from "./pages/EditorsPage";
 import { TemplatePresentPage } from "./pages/TemplatePresentPage";
 import { TemplatesPage } from "./pages/TemplatesPage";
 import { CableNewPage } from "./pages/CableNewPage";
+import { CircuitNewPage } from "./pages/CircuitNewPage";
 
 const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 const ConfigExplorerPage = lazy(() => import("./pages/ConfigExplorerPage").then((mod) => ({ default: mod.ConfigExplorerPage })));
 const CableMapPage = lazy(() => import("./pages/CableMapPage").then((mod) => ({ default: mod.CableMapPage })));
+const CircuitInventoryPage = lazy(() =>
+  import("./pages/CircuitInventoryPage").then((mod) => ({ default: mod.CircuitInventoryPage })),
+);
 
 export default function App() {
   return (
@@ -64,6 +68,23 @@ export default function App() {
             element={
               <Suspense fallback={<p className="reference-hint">Loading Cable map…</p>}>
                 <CableMapPage />
+              </Suspense>
+            }
+          />
+          <Route path="/tools/circuits/new" element={<CircuitNewPage />} />
+          <Route
+            path="/tools/circuits"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Circuit inventory…</p>}>
+                <CircuitInventoryPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/tools/circuits/*"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Circuit inventory…</p>}>
+                <CircuitInventoryPage />
               </Suspense>
             }
           />

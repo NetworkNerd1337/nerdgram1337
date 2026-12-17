@@ -22,7 +22,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
 import { ListPager, useListPager, type PageSize } from "../components/ListPager";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -70,7 +70,19 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
 import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
-import type { CableMapIndex } from "../hooks/useWorkspace";
+import type { CableMapIndex, CircuitInventoryIndex } from "../hooks/useWorkspace";
+import { NO_CIRCUIT_INVENTORIES, CIRCUITS_HOME, circuitInventoryEditHref, circuitInventoryPresentHref } from "../lib/circuitPaths";
+import {
+  circuitCountsByFolder,
+  circuitInventoriesInFolder,
+  circuitInventoriesMatching,
+  circuitMatchReason,
+  circuitRenameMessage,
+  circuitRenameTarget,
+  isCircuitInventoryFile,
+  sortCircuitInventories,
+} from "../lib/circuitLibrary";
+import { downloadCircuitShareHtml } from "../lib/shareCircuits";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -228,8 +240,9 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, cableMaps: loadedMaps, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
+  const circuitInventories = (loadedInventories ?? NO_CIRCUIT_INVENTORIES) as CircuitInventoryIndex[];
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -253,6 +266,13 @@ export function DashboardPage() {
   const [cablesOpen, setCablesOpen] = useState(() =>
     readFlag(browserStorage(), DASHBOARD_CABLES_OPEN_KEY, true)
   );
+  const [circuitsOpen, setCircuitsOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_CIRCUITS_OPEN_KEY, true)
+  );
+  const onCircuitsToggle = (next: boolean) => {
+    setCircuitsOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_CIRCUITS_OPEN_KEY, next);
+  };
   const onFoldersToggle = (next: boolean) => {
     setFoldersOpen(next);
     writeFlag(browserStorage(), DASHBOARD_FOLDERS_OPEN_KEY, next);
@@ -269,10 +289,12 @@ export function DashboardPage() {
     setFoldersOpen(open);
     setDiagramsOpen(open);
     setCablesOpen(open);
+    setCircuitsOpen(open);
     const storage = browserStorage();
     writeFlag(storage, DASHBOARD_FOLDERS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_CABLES_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_CIRCUITS_OPEN_KEY, open);
   };
   const [view, setView] = useState<DashboardView>(() => readDashboardView(browserStorage()));
   const chooseView = (next: DashboardView) => {
@@ -492,8 +514,9 @@ export function DashboardPage() {
       folderTagCounts([
         ...files.map((file) => ({ tags: metaByPath.get(file.path)?.tags ?? [] })),
         ...cableMapsInFolder(cableMaps, folder).map((map) => ({ tags: map.tags ?? [] })),
+        ...circuitInventoriesInFolder(circuitInventories, folder).map((inventory) => ({ tags: inventory.tags ?? [] })),
       ]),
-    [cableMaps, files, folder, metaByPath],
+    [cableMaps, circuitInventories, files, folder, metaByPath],
   );
   const folderTagKey = folderTags.map((item) => item.tag).join("\0");
   useEffect(() => {
@@ -538,6 +561,13 @@ export function DashboardPage() {
     : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const circuitQueryHits = query
+    ? sortCircuitInventories(circuitInventoriesMatching(circuitInventories, query, namesOnly).filter(cableAllowsTag))
+    : [];
+  const circuitFolderHits = query
+    ? []
+    : sortCircuitInventories(circuitInventoriesInFolder(circuitInventories, folder).filter(cableAllowsTag));
+  const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
   const diagramSelectItems: SelectableItem[] = (query ? (searchFiltered ?? freshSearch?.hits ?? []) : shownFiles).map((item) => ({
     path: item.path,
@@ -547,11 +577,15 @@ export function DashboardPage() {
     path: map.path,
     kind: "cable" as const,
   }));
+  const circuitSelectItems: SelectableItem[] = (query ? circuitQueryHits : circuitFolderHits).map((inventory) => ({
+    path: inventory.path,
+    kind: "circuits" as const,
+  }));
   const visibleSelection = useMemo(() => {
     const paths = new Set<string>();
-    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems]) paths.add(item.path);
+    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems]) paths.add(item.path);
     return paths;
-  }, [folderSelectItems, diagramSelectItems, cableSelectItems]);
+  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems]);
   useEffect(() => {
     setSelected((current) => {
       const next = keepVisible(current, visibleSelection);
@@ -613,6 +647,10 @@ export function DashboardPage() {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_CABLES_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_CABLES_PAGE_KEY),
   });
+  const circuitPager = useListPager(circuitFolderHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_CIRCUITS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_CIRCUITS_PAGE_KEY),
+  });
   const searchPagerSource: readonly (DiagramSearchHit | number)[] = searchFiltered ?? searchPlaceholders;
   const searchDiagramPager = useListPager(searchPagerSource, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
@@ -621,6 +659,10 @@ export function DashboardPage() {
   const searchCablePager = useListPager(cableQueryHits, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_CABLES_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_SEARCH_CABLES_PAGE_KEY),
+  });
+  const searchCircuitPager = useListPager(circuitQueryHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY),
   });
   const visibleSearch: DiagramSearchHit[] = freshSearch?.gathered
     ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
@@ -649,11 +691,13 @@ export function DashboardPage() {
     folderPager.resetPage();
     filePager.resetPage();
     cablePager.resetPage();
-  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage]);
+    circuitPager.resetPage();
+  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage]);
   useEffect(() => {
     searchDiagramPager.resetPage();
     searchCablePager.resetPage();
-  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage]);
+    searchCircuitPager.resetPage();
+  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage]);
 
   const searchPageSize = searchDiagramPager.pageSize;
   const searchServerPage = gatherSearch || searchPageSize === "all" ? 0 : searchDiagramPager.safePage;
@@ -761,6 +805,12 @@ export function DashboardPage() {
       },
       writeCableMap: (path, document, options) =>
         api.writeCableMap(path, { ...document } as Parameters<typeof api.writeCableMap>[1], options),
+      readCircuitInventory: async (path) => {
+        const file = await api.readCircuitInventory(path);
+        return { hash: file.hash, document: file.document };
+      },
+      writeCircuitInventory: (path, document, options) =>
+        api.writeCircuitInventory(path, { ...document } as Parameters<typeof api.writeCircuitInventory>[1], options),
     });
     const summary = undoSummary(results);
     if (summary) setStatus(summary);
@@ -828,11 +878,17 @@ export function DashboardPage() {
           const rejected = cableRenameMessage(nameValue);
           if (rejected) throw new Error(rejected);
         }
+        if (!modal.isFolder && isCircuitInventoryFile(modal.path)) {
+          const rejected = circuitRenameMessage(nameValue);
+          if (rejected) throw new Error(rejected);
+        }
         const nextName = modal.isFolder
           ? nameValue.trim()
           : isCableMapFile(modal.path)
             ? cableRenameTarget(nameValue)
-            : ensureMmd(nameValue);
+            : isCircuitInventoryFile(modal.path)
+              ? circuitRenameTarget(nameValue)
+              : ensureMmd(nameValue);
         if (!nextName) throw new Error("Name is required");
         const parent = modal.path.includes("/")
           ? modal.path.slice(0, modal.path.lastIndexOf("/"))
@@ -1109,6 +1165,13 @@ export function DashboardPage() {
     });
   };
 
+  const shareCircuits = (itemPath: string) => {
+    clearActionError();
+    void downloadCircuitShareHtml(itemPath).catch((err: unknown) => {
+      showFailure(err instanceof Error ? err.message : "Could not share that circuit inventory.");
+    });
+  };
+
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
       showWarning(
@@ -1198,6 +1261,16 @@ export function DashboardPage() {
         if (next.length === 0) delete document.tags;
         else document.tags = next;
         const written = await api.writeCableMap(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
+      }
+      if (item.kind === "circuits") {
+        const file = await api.readCircuitInventory(item.path);
+        const previous = file.document.tags ?? [];
+        const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+        const document = { ...file.document };
+        if (next.length === 0) delete document.tags;
+        else document.tags = next;
+        const written = await api.writeCircuitInventory(item.path, document, { expectedHash: file.hash });
         return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
       }
       const file = await api.readFile(item.path);
@@ -1327,7 +1400,14 @@ export function DashboardPage() {
     if (group && group.length > 1) {
       const moving: SelectableItem[] = group.map((entry) => ({
         path: entry.path,
-        kind: entry.type === "folder" ? "folder" : isCableMapFile(entry.path) ? "cable" : "diagram",
+        kind:
+          entry.type === "folder"
+            ? "folder"
+            : isCableMapFile(entry.path)
+              ? "cable"
+              : isCircuitInventoryFile(entry.path)
+                ? "circuits"
+                : "diagram",
       }));
       void runBulkMove(toFolder, moving);
       return;
@@ -1447,8 +1527,9 @@ export function DashboardPage() {
   const knownPaths = useMemo(() => {
     const paths = new Set(flattenFiles(tree).map((file) => file.path));
     for (const map of cableMaps) paths.add(map.path);
+    for (const inventory of circuitInventories) paths.add(inventory.path);
     return paths;
-  }, [cableMaps, tree]);
+  }, [cableMaps, circuitInventories, tree]);
   useEffect(() => {
     if (loading) return;
     const pruned = pruneRecent(readRecent(browserStore()), knownPaths);
@@ -1549,6 +1630,7 @@ export function DashboardPage() {
           });
         }}
         cableMaps={cableMaps}
+        circuitInventories={circuitInventories}
         attentionCount={problemCount}
         currentFolder={showTrash ? "__other__" : folder}
         search={search}
@@ -1589,6 +1671,7 @@ export function DashboardPage() {
           showWarning("Trash is not a drop target.");
         }}
         cableCounts={cableCounts}
+        circuitCounts={circuitCounts}
       />
       }
     >
@@ -1771,12 +1854,12 @@ export function DashboardPage() {
           <>
             <div className="section-title">
               {freshSearch
-                ? `${diagramMatchCount + cableQueryHits.length} match${diagramMatchCount + cableQueryHits.length === 1 ? "" : "es"}`
+                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
             {searching && !freshSearch ? <p>Searching…</p> : null}
-            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 ? (
+            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {diagramMatchCount > 0 ? (
@@ -1907,6 +1990,54 @@ export function DashboardPage() {
                 />
               </DashboardSection>
             ) : null}
+            {circuitQueryHits.length > 0 ? (
+              <DashboardSection
+                id="dashboard-circuits-search"
+                title="Circuit inventories"
+                count={circuitQueryHits.length}
+                storageKey={DASHBOARD_CIRCUITS_OPEN_KEY}
+                scrollRef={searchCircuitPager.attachScroll}
+              >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={circuitQueryHits.length}
+                    checked={sectionAllSelected(selected, circuitSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, circuitSelectItems, !sectionAllSelected(current, circuitSelectItems)))
+                    }
+                  />
+                ) : null}
+                <CircuitInventoryCards
+                  inventories={searchCircuitPager.items}
+                  query={query}
+                  namesOnly={namesOnly}
+                  view={view}
+                  favorited={(item) => favorites.includes(item)}
+                  dragPath={dragPath}
+                  onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                  onDragEnd={endDrag}
+                  onDragOver={rejectFileDrop}
+                  onDrop={dropOnFile}
+                  onFavorite={(item) => void toggleFavorite(item)}
+                  onPresent={(item) => startPresentation(() => navigate(circuitInventoryPresentHref(item)))}
+                  onRename={(item) => openRename(item, false)}
+                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                  onDuplicate={(item) => void duplicateItem(item)}
+                  onDelete={(item) => void handleDelete(item)}
+                  onShare={(item) => shareCircuits(item)}
+                  onTag={toggleTag}
+                  selectFor={(item, name) =>
+                    selectProps("search-circuits", circuitSelectItems, { path: item, kind: "circuits" }, `Select circuit inventory ${name}`)
+                  }
+                />
+                <PagerBar
+                  pager={searchCircuitPager}
+                  count={circuitQueryHits.length}
+                  selectLabel="Search circuit inventories per page"
+                  navLabel="Search circuit inventory pages"
+                />
+              </DashboardSection>
+            ) : null}
           </>
         ) : (
           <>
@@ -1914,7 +2045,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0}
               onClick={() => foldAll(true)}
             >
               Expand all
@@ -1922,7 +2053,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0}
               onClick={() => foldAll(false)}
             >
               Collapse all
@@ -1966,6 +2097,7 @@ export function DashboardPage() {
                         onDuplicate={() => void duplicateItem(item.path)}
                         onDelete={() => void handleDelete(item.path)}
                         cableMaps={cableCounts.get(item.path) ?? 0}
+                        circuitInventories={circuitCounts.get(item.path) ?? 0}
                         {...selectProps("folders", folderSelectItems, { path: item.path, kind: "folder" }, `Select folder ${item.name}`)}
                       />
                     );
@@ -2110,6 +2242,55 @@ export function DashboardPage() {
               cablesOpen,
               onCablesToggle
             )}
+            {browseSection(
+              {
+                id: "dashboard-circuits",
+                title: "Circuit inventories",
+                count: circuitFolderHits.length,
+                storageKey: DASHBOARD_CIRCUITS_OPEN_KEY,
+                scrollRef: circuitPager.attachScroll,
+              },
+              <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={circuitFolderHits.length}
+                  checked={sectionAllSelected(selected, circuitSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, circuitSelectItems, !sectionAllSelected(current, circuitSelectItems)))
+                  }
+                />
+              ) : null}
+              <CircuitInventoryCards
+                inventories={circuitPager.items}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(circuitInventoryPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+                onShare={(item) => shareCircuits(item)}
+                onTag={toggleTag}
+                selectFor={(item, name) =>
+                  selectProps("circuits", circuitSelectItems, { path: item, kind: "circuits" }, `Select circuit inventory ${name}`)
+                }
+              />
+              <PagerBar
+                pager={circuitPager}
+                count={circuitFolderHits.length}
+                selectLabel="Circuit inventories per page"
+                navLabel="Circuit inventory pages"
+              />
+              </>,
+              circuitsOpen,
+              onCircuitsToggle
+            )}
           </>
         )}
         {!showTrash ? (
@@ -2141,7 +2322,9 @@ export function DashboardPage() {
               const tags =
                 item.kind === "cable"
                   ? cableMaps.find((map) => map.path === item.path)?.tags ?? []
-                  : metaByPath.get(item.path)?.tags ?? [];
+                  : item.kind === "circuits"
+                    ? circuitInventories.find((inventory) => inventory.path === item.path)?.tags ?? []
+                    : metaByPath.get(item.path)?.tags ?? [];
               return [tags];
             }),
           )}
@@ -2686,6 +2869,7 @@ function FolderCard({
   onDuplicate,
   onDelete,
   cableMaps = 0,
+  circuitInventories = 0,
   selected = false,
   showSelect = false,
   selectLabel,
@@ -2705,6 +2889,7 @@ function FolderCard({
   onDuplicate: () => void;
   onDelete: () => void;
   cableMaps?: number;
+  circuitInventories?: number;
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
@@ -2757,7 +2942,7 @@ function FolderCard({
           <span className="folder-glyph" aria-hidden="true" />
           <span className="folder-card-name">{node.name}</span>
         </h3>
-        <p>{folderCountLabel(node, cableMaps)}</p>
+        <p>{folderCountLabel(node, cableMaps, circuitInventories)}</p>
       </button>
       <div className="card-body">
         <ItemActions
@@ -2809,7 +2994,7 @@ export function CableMapCards({
   onMove: (path: string) => void;
   onDuplicate: (path: string) => void;
   onDelete: (path: string) => void;
-  onShare: (path: string) => void;
+  onShare?: (path: string) => void;
   onTag: (tag: string) => void;
   selectFor?: (path: string, name: string) => {
     selected: boolean;
@@ -2859,7 +3044,7 @@ export function CableMapCards({
       onMove: () => onMove(map.path),
       onDuplicate: () => onDuplicate(map.path),
       onDelete: () => onDelete(map.path),
-      onShare: () => onShare(map.path),
+      onShare: onShare ? () => onShare(map.path) : undefined,
       ...(selectFor ? selectFor(map.path, map.name) : {}),
       match: query.trim()
         ? (() => {
@@ -2888,6 +3073,127 @@ export function CableMapCards({
       <ListRow key={map.path} {...shared} />
     ) : (
       <DiagramCard key={map.path} {...shared} previewSvg={previewSvg} />
+    );
+  });
+  return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
+}
+
+const CIRCUIT_PREVIEW =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Circuit inventory</text></svg>`;
+
+export function CircuitInventoryCards({
+  inventories,
+  view,
+  favorited,
+  dragPath,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+  onFavorite,
+  onPresent,
+  onRename,
+  onMove,
+  onDuplicate,
+  onDelete,
+  onShare,
+  onTag,
+  selectFor,
+  query = "",
+  namesOnly = false,
+}: {
+  inventories: CircuitInventoryIndex[];
+  view: "grid" | "list";
+  query?: string;
+  namesOnly?: boolean;
+  favorited: (path: string) => boolean;
+  dragPath: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragPayload) => void;
+  onDrop: (event: DragPayload) => void;
+  onFavorite: (path: string) => void;
+  onPresent: (path: string) => void;
+  onRename: (path: string) => void;
+  onMove: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDelete: (path: string) => void;
+  onShare?: (path: string) => void;
+  onTag: (tag: string) => void;
+  selectFor?: (path: string, name: string) => {
+    selected: boolean;
+    showSelect: boolean;
+    selectLabel: string;
+    onToggleSelect: () => void;
+    onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
+  };
+}) {
+  if (inventories.length === 0) {
+    return (
+      <div className="empty-state">
+        No circuit inventories here yet. <Link to={`${CIRCUITS_HOME}/new`}>Start a circuit inventory</Link>
+      </div>
+    );
+  }
+  const cards = inventories.map((inventory) => {
+    const shared = {
+      path: inventory.path,
+      href: circuitInventoryEditHref(inventory.path),
+      meta: {
+        path: inventory.path,
+        // File name only, as on cable map cards.
+        title: null,
+        description: "",
+        notes: "",
+        tags: inventory.tags ?? [],
+        theme: null,
+        look: null,
+        layout: null,
+        malformed: false,
+        error: null,
+        errorLine: null,
+        cacheKey: `${inventory.path}:${inventory.mtimeMs}`,
+      },
+      onTag,
+      mtimeMs: inventory.mtimeMs,
+      favorited: favorited(inventory.path),
+      dragging: dragPath === inventory.path,
+      onDragStart: (event: DragEvent<HTMLElement>) => onDragStart(event, inventory.path),
+      onDragEnd,
+      onDragOver,
+      onDrop,
+      onFavorite: () => onFavorite(inventory.path),
+      onPresent: () => onPresent(inventory.path),
+      onRename: () => onRename(inventory.path),
+      onMove: () => onMove(inventory.path),
+      onDuplicate: () => onDuplicate(inventory.path),
+      onDelete: () => onDelete(inventory.path),
+      onShare: onShare ? () => onShare(inventory.path) : undefined,
+      ...(selectFor ? selectFor(inventory.path, inventory.name) : {}),
+      match: query.trim()
+        ? (() => {
+            const reason = circuitMatchReason(inventory, query, namesOnly);
+            if (!reason) return undefined;
+            return {
+              path: inventory.path,
+              name: inventory.name,
+              title: null,
+              rank: 0,
+              field: reason.field,
+              element: null,
+              label: reason.label,
+              line: null,
+              snippet: reason.snippet,
+              matchStart: reason.matchStart,
+              matchLength: reason.matchLength,
+            };
+          })()
+        : undefined,
+    };
+    return view === "list" ? (
+      <ListRow key={inventory.path} {...shared} />
+    ) : (
+      <DiagramCard key={inventory.path} {...shared} previewSvg={inventory.preview || CIRCUIT_PREVIEW} />
     );
   });
   return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;

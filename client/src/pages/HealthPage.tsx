@@ -10,6 +10,8 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
+import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -36,9 +38,11 @@ export function HealthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -117,8 +121,9 @@ export function HealthPage() {
     };
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
+    for (const inventory of circuitInventories) paths.add(inventory.path);
     return paths;
-  }, [cableMaps, tree]);
+  }, [cableMaps, circuitInventories, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -205,6 +210,8 @@ export function HealthPage() {
           attentionCount={findings == null ? null : attentionDiagrams}
           currentFolder="__health__"
           cableCounts={cableCounts}
+          circuitInventories={circuitInventories}
+          circuitCounts={circuitCounts}
           healthActive
           search=""
           onSearch={() => navigate("/")}

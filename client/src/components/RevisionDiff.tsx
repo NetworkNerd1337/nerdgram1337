@@ -16,7 +16,7 @@ type RevisionDiffProps = {
   revisions: RevisionSummary[];
   initialFrom: string;
   initialTo: string;
-  subject?: "diagram" | "cable map";
+  subject?: "diagram" | "cable map" | "circuit inventory";
   onClose: () => void;
 };
 
@@ -42,7 +42,7 @@ function captionLabel(label: string, createdAt: string | null | undefined): stri
 
 function fileStem(path: string, subject: string): string {
   const name = path.split("/").pop() || subject;
-  return name.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "") || subject;
+  return name.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.mmd$/i, "") || subject;
 }
 
 function ColumnHeading({

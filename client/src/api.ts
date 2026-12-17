@@ -1,4 +1,5 @@
 import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
+import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
@@ -1015,5 +1016,38 @@ export const api = {
     request<{ path: string }>("/api/cablemaps/diagram", {
       method: "POST",
       body: JSON.stringify({ name, mermaid, folder }),
+    }),
+  listCircuitInventories: () =>
+    request<{
+      inventories: {
+        path: string;
+        name: string;
+        mtimeMs: number;
+        circuits: number;
+        circuitIds: string[];
+        carriers: string[];
+        preview?: string;
+        tags?: string[];
+      }[];
+    }>("/api/circuits"),
+  readCircuitInventory: (path: string) =>
+    request<{ path: string; hash: string; document: CircuitInventoryDocument }>(
+      `/api/circuits/file?path=${encodeURIComponent(path)}`,
+    ),
+  writeCircuitInventory: (
+    path: string,
+    document: CircuitInventoryDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/circuits/file", {
+      method: "PUT",
+      keepalive: options.keepalive,
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
     }),
 };

@@ -16,6 +16,7 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { cableCountsByFolder } from "../lib/cableLibrary";
+import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { editorExitHref } from "../lib/editorBreadcrumb";
@@ -55,7 +56,7 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, circuitInventories, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
@@ -70,17 +71,24 @@ export function CableMapPage() {
   const knownPaths = useMemo(() => {
     const paths = new Set(diagrams);
     for (const map of cableMaps) paths.add(map.path);
+    for (const inventory of circuitInventories) paths.add(inventory.path);
     return paths;
-  }, [cableMaps, diagrams]);
+  }, [cableMaps, circuitInventories, diagrams]);
 
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
     // recentRevision only changes after one item is removed. It is never negative.
     if (loading || recentRevision < 0) return stored;
-    return pruneRecent(stored, diagrams, new Set(cableMaps.map((map) => map.path)));
-  }, [cableMaps, diagrams, loading, recentCleared, recentRevision]);
+    return pruneRecent(
+      stored,
+      diagrams,
+      new Set(cableMaps.map((map) => map.path)),
+      new Set(circuitInventories.map((inventory) => inventory.path)),
+    );
+  }, [cableMaps, circuitInventories, diagrams, loading, recentCleared, recentRevision]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -269,6 +277,7 @@ export function CableMapPage() {
             setRecentRevision((value) => value + 1);
           }}
           cableMaps={cableMaps}
+          circuitInventories={circuitInventories}
           attentionCount={attentionCount}
           currentFolder="__cables__"
           search={query}
@@ -278,6 +287,7 @@ export function CableMapPage() {
           onSelectFolder={(path) => go(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => go("/?trash=1")}
           cableCounts={cableCounts}
+          circuitCounts={circuitCounts}
           dropHighlight={folderDrag?.dropHighlight ?? null}
           onFolderDragOver={folderDrag?.onFolderDragOver}
           onFolderDragLeave={folderDrag?.onFolderDragLeave}

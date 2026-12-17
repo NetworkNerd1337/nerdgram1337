@@ -2,7 +2,7 @@ import { basename } from "./paths";
 import { destinationPath, moveBlockReason, nextAvailablePath } from "./organize";
 
 /** One dashboard row that can be selected. Cable maps are files, not folders. */
-export type SelectKind = "folder" | "diagram" | "cable";
+export type SelectKind = "folder" | "diagram" | "cable" | "circuits";
 
 export type SelectableItem = {
   path: string;
@@ -78,19 +78,22 @@ export function selectionCounts(selected: readonly SelectableItem[]) {
   let folders = 0;
   let diagrams = 0;
   let cables = 0;
+  let circuits = 0;
   for (const item of selected) {
     if (item.kind === "folder") folders += 1;
     else if (item.kind === "cable") cables += 1;
+    else if (item.kind === "circuits") circuits += 1;
     else diagrams += 1;
   }
-  return { total: selected.length, folders, diagrams, cables };
+  return { total: selected.length, folders, diagrams, cables, circuits };
 }
 
-export function selectionBreakdown(counts: { folders: number; diagrams: number; cables: number }): string {
+export function selectionBreakdown(counts: { folders: number; diagrams: number; cables: number; circuits?: number }): string {
   const parts: string[] = [];
   if (counts.folders) parts.push(`${counts.folders} folder${counts.folders === 1 ? "" : "s"}`);
   if (counts.diagrams) parts.push(`${counts.diagrams} diagram${counts.diagrams === 1 ? "" : "s"}`);
   if (counts.cables) parts.push(`${counts.cables} cable map${counts.cables === 1 ? "" : "s"}`);
+  if (counts.circuits) parts.push(`${counts.circuits} circuit ${counts.circuits === 1 ? "inventory" : "inventories"}`);
   return parts.join(", ");
 }
 

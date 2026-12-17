@@ -59,6 +59,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/cables"),
   },
   {
+    id: "nav.circuitInventory",
+    title: "Circuit inventory",
+    section: "Go",
+    keywords: ["circuits", "carrier", "isp", "wan", "tools", "latitude"],
+    order: 32.5,
+    run: (ctx) => ctx.navigate("/tools/circuits"),
+  },
+  {
     id: "nav.configExplorer",
     title: "Config explorer",
     section: "Go",

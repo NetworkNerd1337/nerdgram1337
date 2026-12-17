@@ -13,6 +13,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
+import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { NO_CIRCUIT_INVENTORIES, libraryEditHref } from "../lib/circuitPaths";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, removeRecent, writeRecent } from "../lib/recent";
@@ -31,10 +33,12 @@ export function EditorsPage() {
   usePageTitle(pageTitle("Who's editing"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
+  const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
@@ -64,8 +68,9 @@ export function EditorsPage() {
     };
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
+    for (const inventory of circuitInventories) paths.add(inventory.path);
     return pruneRecent(stored, paths);
-  }, [cableMaps, loading, recentCleared, recentRevision, tree]);
+  }, [cableMaps, circuitInventories, loading, recentCleared, recentRevision, tree]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -121,6 +126,8 @@ export function EditorsPage() {
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
           onOpenTrash={() => navigate("/")}
           cableCounts={cableCounts}
+          circuitInventories={circuitInventories}
+          circuitCounts={circuitCounts}
         />
       }
       width={sidebar}
@@ -132,7 +139,7 @@ export function EditorsPage() {
           <HeaderActions docs="editing" backToDashboard />
         </header>
         <p className="sidebar-hint">
-          Open diagrams and cable maps in this library. The list is read from the editor locks and does not take or break a lock.
+          Open diagrams, cable maps, and circuit inventories in this library. The list is read from the editor locks and does not take or break a lock.
         </p>
         {error ? <p className="error-banner">{error}</p> : null}
         {rows && rows.length === 0 ? <div className="empty-state">Nothing is open.</div> : null}
@@ -150,8 +157,8 @@ export function EditorsPage() {
               {rows.map((row) => (
                 <tr key={`${row.path}:${row.instanceId}:${row.acquiredAt}`}>
                   <td>
-                    <Link to={row.path.toLowerCase().endsWith(".cablemap.json") ? `/tools/cables/edit/${row.path}` : `/edit/${row.path}`}>
-                      {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "")}
+                    <Link to={libraryEditHref(row.path)}>
+                      {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.mmd$/i, "")}
                     </Link>
                   </td>
                   <td>
