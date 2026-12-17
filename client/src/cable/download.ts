@@ -4,6 +4,7 @@ import { fieldValue, visibleColumns, type CableMapDocument } from "../../../serv
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { svgPages, svgRasterSize, svgWithPixelSize } from "./svgSize";
+import type { jsPDF as JsPdf } from "jspdf";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -106,6 +107,19 @@ export type RowsPdfOptions = {
 export async function downloadRowsPdf(rows: readonly (readonly string[])[], options: RowsPdfOptions): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
+  paintRowsPdf(pdf, rows, options);
+  pdf.save(options.fileName);
+}
+
+/**
+ * Paint the record pages and the table into an open landscape letter PDF.
+ * With `continued`, the PDF already has pages, so this starts on a new one.
+ */
+export function paintRowsPdf(
+  pdf: JsPdf,
+  rows: readonly (readonly string[])[],
+  options: Omit<RowsPdfOptions, "fileName"> & { continued?: boolean },
+): void {
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 28;
@@ -143,6 +157,7 @@ export async function downloadRowsPdf(rows: readonly (readonly string[])[], opti
   const record = options.record;
   if (record) {
     // The record pages: a heading per section, then a Field and Value table whose long values wrap line by line across pages.
+    if (options.continued) pdf.addPage();
     paintPage();
     pdf.setFontSize(14);
     pdf.text(latin(options.title), margin, y);
@@ -199,7 +214,7 @@ export async function downloadRowsPdf(rows: readonly (readonly string[])[], opti
     }
   }
   groups.forEach((indexes, groupIndex) => {
-    if (groupIndex > 0 || record) {
+    if (groupIndex > 0 || record || options.continued) {
       pdf.addPage();
       y = margin;
     }
@@ -247,7 +262,6 @@ export async function downloadRowsPdf(rows: readonly (readonly string[])[], opti
       y += height;
     }
   });
-  pdf.save(options.fileName);
 }
 
 function latin(value: string): string {

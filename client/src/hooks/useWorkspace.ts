@@ -39,11 +39,28 @@ export type RunbookIndex = {
   tags?: string[];
 };
 
+export type RacksIndex = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  racks: number;
+  devices: number;
+  pdus: number;
+  site: string;
+  room: string;
+  tenant: string;
+  rackNames: string[];
+  deviceNames: string[];
+  preview?: string;
+  tags?: string[];
+};
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
   const [circuitInventories, setCircuitInventories] = useState<CircuitInventoryIndex[]>([]);
   const [runbooks, setRunbooks] = useState<RunbookIndex[]>([]);
+  const [rackElevations, setRackElevations] = useState<RacksIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -59,17 +76,22 @@ export function useWorkspace() {
     const runbooksPromise = api.listRunbooks
       ? api.listRunbooks().catch(() => ({ runbooks: [] as RunbookIndex[] }))
       : Promise.resolve({ runbooks: [] as RunbookIndex[] });
-    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes] = await Promise.all([
+    const racksPromise = api.listRackElevations
+      ? api.listRackElevations().catch(() => ({ elevations: [] as RacksIndex[] }))
+      : Promise.resolve({ elevations: [] as RacksIndex[] });
+    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes, racksRes] = await Promise.all([
       api.tree(),
       api.bookmarks(),
       mapsPromise,
       circuitsPromise,
       runbooksPromise,
+      racksPromise,
     ]);
     setTree(treeRes.tree);
     setCableMaps(mapsRes.maps);
     setCircuitInventories(circuitsRes.inventories);
     setRunbooks(runbooksRes.runbooks);
+    setRackElevations(racksRes.elevations);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -127,6 +149,7 @@ export function useWorkspace() {
     cableMaps,
     circuitInventories,
     runbooks,
+    rackElevations,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

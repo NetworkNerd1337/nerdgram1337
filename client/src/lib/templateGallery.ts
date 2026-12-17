@@ -1,6 +1,7 @@
 import { CABLE_TEMPLATE_CATEGORY } from "../../../server/src/cableMap/templates.ts";
 import { CIRCUIT_TEMPLATE_CATEGORY } from "../../../server/src/circuits/templates.ts";
 import { RUNBOOK_TEMPLATE_CATEGORY } from "../../../server/src/runbooks/templates.ts";
+import { RACKS_TEMPLATE_CATEGORY } from "../../../server/src/racks/templates.ts";
 import type { TreeNode } from "../types";
 
 export type TemplateCardFields = {
@@ -107,6 +108,11 @@ export function runbookTemplatesHref(): string {
   return `/templates?category=${encodeURIComponent(RUNBOOK_TEMPLATE_CATEGORY)}#${templateSectionId(RUNBOOK_TEMPLATE_CATEGORY)}`;
 }
 
+/** Gallery address that lands on the Rack elevations section after a reload. */
+export function racksTemplatesHref(): string {
+  return `/templates?category=${encodeURIComponent(RACKS_TEMPLATE_CATEGORY)}#${templateSectionId(RACKS_TEMPLATE_CATEGORY)}`;
+}
+
 export function templateEditHref(id: string): string {
   return `/templates/edit/${encodeURIComponent(id)}`;
 }
@@ -123,6 +129,7 @@ export const TEMPLATE_CATEGORIES = [
   CABLE_TEMPLATE_CATEGORY,
   CIRCUIT_TEMPLATE_CATEGORY,
   RUNBOOK_TEMPLATE_CATEGORY,
+  RACKS_TEMPLATE_CATEGORY,
   "User created",
 ] as const;
 

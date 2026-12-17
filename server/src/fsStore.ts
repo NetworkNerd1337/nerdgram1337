@@ -3,6 +3,7 @@ import path from "node:path";
 import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
+import { isRacksPath } from "./racks/model.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -92,8 +93,14 @@ function isDiagramFile(name: string): boolean {
   return name.toLowerCase().endsWith(DIAGRAM_EXT);
 }
 
-/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. */
+/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. Rack elevations stay .racks.json. */
 export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
+  if (isRacksPath(fromPath)) {
+    if (!isRacksPath(toPath)) return "Rack elevations use the .racks.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.racks\.json$/i.test(base)) return "Rack elevations are not .mmd files.";
+    return null;
+  }
   if (isRunbookPath(fromPath)) {
     if (!isRunbookPath(toPath)) return "Change runbooks use the .runbook.json extension.";
     const base = toPath.split("/").pop() ?? "";
@@ -767,8 +774,8 @@ export async function duplicateItem(
     }
   }
 
-  // A cable map, a circuit inventory, or a change runbook is its own document: copy the bytes, with no companion data.
-  const ownDocument = isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel);
+  // A cable map, a circuit inventory, a change runbook, or a rack elevation is its own document: copy the bytes, with no companion data.
+  const ownDocument = isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel) || isRacksPath(fromRel);
   if (!stat.isFile() || (!isDiagramFile(fromRel) && !ownDocument)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }

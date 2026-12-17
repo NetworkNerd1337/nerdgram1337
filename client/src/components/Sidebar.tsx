@@ -54,6 +54,10 @@ type SidebarProps = {
   runbooks?: readonly { path: string; preview?: string }[];
   /** Direct change runbooks in each folder. */
   runbookCounts?: ReadonlyMap<string, number>;
+  /** Rack elevations in the library, so Recent can draw their card preview. */
+  rackElevations?: readonly { path: string; preview?: string }[];
+  /** Direct rack elevations in each folder. */
+  rackCounts?: ReadonlyMap<string, number>;
 };
 
 export function Sidebar({
@@ -88,6 +92,8 @@ export function Sidebar({
   circuitCounts,
   runbooks,
   runbookCounts,
+  rackElevations,
+  rackCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
@@ -95,6 +101,7 @@ export function Sidebar({
   const cableActive = pathname.startsWith("/tools/cables");
   const circuitsActive = pathname.startsWith("/tools/circuits");
   const runbooksActive = pathname.startsWith("/tools/runbooks");
+  const racksActive = pathname.startsWith("/tools/racks");
   const settingsActive = pathname === "/settings";
   const templatesActive = pathname === "/templates";
   const referenceActive = pathname === "/reference";
@@ -113,8 +120,11 @@ export function Sidebar({
     for (const runbook of runbooks ?? []) {
       if (runbook.preview) previews.set(runbook.path, runbook.preview);
     }
+    for (const elevation of rackElevations ?? []) {
+      if (elevation.preview) previews.set(elevation.path, elevation.preview);
+    }
     return previews;
-  }, [cableMaps, circuitInventories, runbooks]);
+  }, [cableMaps, circuitInventories, rackElevations, runbooks]);
   useEffect(() => {
     if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
       setRecentDialogOpen(false);
@@ -223,6 +233,9 @@ export function Sidebar({
           <Link className={`nav-link${runbooksActive ? " active" : ""}`} to="/tools/runbooks">
             Change runbook
           </Link>
+          <Link className={`nav-link${racksActive ? " active" : ""}`} to="/tools/racks">
+            Rack elevation
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
           </Link>
@@ -254,6 +267,7 @@ export function Sidebar({
         cableCounts={cableCounts}
         circuitCounts={circuitCounts}
         runbookCounts={runbookCounts}
+        rackCounts={rackCounts}
       />
 
       {recentDialogOpen && (

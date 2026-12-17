@@ -16,6 +16,8 @@ import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { runbookCountsByFolder } from "../lib/runbookLibrary";
 import { NO_RUNBOOKS } from "../lib/runbookPaths";
+import { racksCountsByFolder } from "../lib/rackLibrary";
+import { NO_RACKS } from "../lib/rackPaths";
 import { NO_CIRCUIT_INVENTORIES, libraryEditHref } from "../lib/circuitPaths";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
@@ -35,14 +37,16 @@ export function EditorsPage() {
   usePageTitle(pageTitle("Who's editing"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
+  const rackElevations = loadedRacks ?? NO_RACKS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
+  const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
@@ -74,8 +78,9 @@ export function EditorsPage() {
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of circuitInventories) paths.add(inventory.path);
     for (const runbook of runbooks) paths.add(runbook.path);
+    for (const elevation of rackElevations) paths.add(elevation.path);
     return pruneRecent(stored, paths);
-  }, [cableMaps, circuitInventories, runbooks, loading, recentCleared, recentRevision, tree]);
+  }, [cableMaps, circuitInventories, rackElevations, runbooks, loading, recentCleared, recentRevision, tree]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -134,7 +139,9 @@ export function EditorsPage() {
           circuitInventories={circuitInventories}
           circuitCounts={circuitCounts}
           runbooks={runbooks}
+          rackElevations={rackElevations}
           runbookCounts={runbookCounts}
+          rackCounts={rackCounts}
         />
       }
       width={sidebar}

@@ -17,6 +17,7 @@ export const PAGE_DOCS = {
   cables: "docs/features.md#cable-maps",
   circuits: "docs/features.md#circuit-inventories",
   runbooks: "docs/features.md#change-runbooks",
+  racks: "docs/features.md#rack-elevations",
   topology: "docs/features.md#topology-view",
   reference: "docs/features.md#syntax-reference",
   present: "docs/features.md#presentation",

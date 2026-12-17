@@ -14,7 +14,7 @@ type HistoryDialogProps = {
   lockToken: string | null;
   canRestore: boolean;
   /** Cable and circuit history use their own wording. Diagram history is the default. */
-  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook";
+  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation";
   onClose: () => void;
   onRestored: (file: FileWriteResult & { content: string }) => void;
   /** Diagram history only: Compare offers Escalate to change runbook when this is set. */
@@ -229,7 +229,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         <p>
           Each save keeps the previous contents. The last {retention ?? 100} unnamed revisions are kept.
           Named baselines are kept as well, up to {baselineCap ?? 100} per {subject}, and are not dropped by that
-          limit. Restoring saves the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : "text"} as a revision first.
+          limit. Restoring saves the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : "text"} as a revision first.
         </p>
         {error && <div className="error-banner">{error}</div>}
         {compare ? (
@@ -309,7 +309,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             )}
             {revisions.length === 0 ? (
               <div className="empty-state dialog-empty-state">
-                No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : "diagram"}.
+                No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : "diagram"}.
               </div>
             ) : (
               <ul ref={pager.attachScroll} className={pager.pageSize === 5 ? "history-list" : "history-list is-scrollable"}>

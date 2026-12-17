@@ -9400,6 +9400,52 @@ g.edgeLabel.is-traced {
 .circuit-summary {
   margin: 0;
 }
+/* Rack elevations: the picture of the racks, the units column, and the space and power totals.
+   The racks themselves use a fixed hardware palette, so they read the same in light and dark;
+   the page around them follows the theme. */
+.rack-elevation-wrap {
+  display: grid;
+  gap: var(--dialog-gap);
+  min-width: 0;
+}
+.rack-elevation-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 14rem);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  padding: var(--dialog-gap);
+}
+.rack-elevation-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rack-elevation svg {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+.is-presenting .rack-elevation-scroll {
+  max-height: none;
+}
+.rack-table td.rack-units-col,
+.rack-table th.rack-units-col {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+.rack-totals {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: var(--dialog-gap);
+}
+.rack-totals-table td {
+  white-space: nowrap;
+}
+.rack-totals-table td[data-over] {
+  color: var(--danger);
+  font-weight: 600;
+}
 /* Change runbooks: view tabs, the change record form, and the step grid. */
 .runbook-view-tabs {
   display: flex;
@@ -9826,5 +9872,7 @@ g.edgeLabel.is-traced {
   .print-sheet tr { break-inside: avoid; }
   .print-sheet-fields th { width: 26%; font-weight: 600; }
   .print-sheet-section.is-page-start { break-before: page; }
+  .print-sheet-figure { break-inside: avoid; }
+  .print-sheet-figure svg { display: block; width: 100%; height: auto; max-height: 9.5in; }
 }
 

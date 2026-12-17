@@ -20,7 +20,7 @@ export type TemplateCommandSource = {
   category: string;
   diagramType: string;
   tags: readonly string[];
-  kind?: "diagram" | "cable" | "circuit" | "runbook";
+  kind?: "diagram" | "cable" | "circuit" | "runbook" | "racks";
 };
 
 export function templatePaletteCommands(
@@ -41,12 +41,16 @@ export function templatePaletteCommands(
           ? `template.circuit.${template.id}`
           : template.kind === "runbook"
             ? `template.runbook.${template.id}`
-            : `template.use.${template.id}`,
+            : template.kind === "racks"
+              ? `template.racks.${template.id}`
+              : `template.use.${template.id}`,
       title: `${
         template.kind === "circuit"
           ? "New circuit inventory from template"
           : template.kind === "runbook"
             ? "New change runbook from template"
+            : template.kind === "racks"
+            ? "New rack elevation from template"
             : template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
             ? "New cable map from template"
             : "New from template"
@@ -69,7 +73,9 @@ export function templatePaletteCommands(
             ? `/tools/circuits/new?template=${encodeURIComponent(template.id)}`
             : template.kind === "runbook"
               ? `/tools/runbooks/new?template=${encodeURIComponent(template.id)}`
-              : `/templates?use=${encodeURIComponent(template.id)}`,
+              : template.kind === "racks"
+                ? `/tools/racks/new?template=${encodeURIComponent(template.id)}`
+                : `/templates?use=${encodeURIComponent(template.id)}`,
         );
       },
     }),

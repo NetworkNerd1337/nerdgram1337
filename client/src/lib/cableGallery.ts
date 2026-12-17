@@ -16,11 +16,17 @@ import {
   isRunbookTemplateId,
   runbookTemplateById,
 } from "../../../server/src/runbooks/templates.ts";
-import type { CircuitTemplateRecord, RunbookTemplateRecord } from "../api";
+import {
+  RACKS_TEMPLATE_CATEGORY,
+  RACKS_TEMPLATES,
+  isRacksTemplateId,
+  racksTemplateById,
+} from "../../../server/src/racks/templates.ts";
+import type { CircuitTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
 import type { TemplateSummary } from "../types";
 
 export type GalleryTemplate = TemplateSummary & {
-  kind: "diagram" | "cable" | "circuit" | "runbook";
+  kind: "diagram" | "cable" | "circuit" | "runbook" | "racks";
   preview: readonly string[];
   previewText?: string;
 };
@@ -127,6 +133,47 @@ export function userRunbookGalleryCards(templates: readonly RunbookTemplateRecor
   }));
 }
 
+export function racksGalleryCards(): GalleryTemplate[] {
+  return RACKS_TEMPLATES.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: RACKS_TEMPLATE_CATEGORY,
+    theme: null,
+    diagramType: "Rack elevation",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "builtin",
+    kind: "racks",
+    preview: item.summary,
+    previewText: item.summary.join("\n"),
+  }));
+}
+
+/** Cards for rack elevation templates saved with Create as template. They sit in User created. */
+export function userRacksGalleryCards(templates: readonly RacksTemplateRecord[]): GalleryTemplate[] {
+  return templates.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: item.category,
+    theme: null,
+    diagramType: "Rack elevation",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "user",
+    kind: "racks",
+    preview: item.summary ?? [],
+    previewText: (item.summary ?? []).join("\n"),
+  }));
+}
+
 /** Gallery cards of different kinds can share an id, so a pick is kind and id. */
 export function galleryKey(template: Pick<GalleryTemplate, "id" | "kind">): string {
   return `${template.kind}:${template.id}`;
@@ -146,4 +193,7 @@ export {
   isRunbookTemplateId,
   runbookTemplateById,
   RUNBOOK_TEMPLATE_CATEGORY,
+  isRacksTemplateId,
+  racksTemplateById,
+  RACKS_TEMPLATE_CATEGORY,
 };

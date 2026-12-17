@@ -20,6 +20,9 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import * as runbooks from "./runbooks/store.js";
 import * as runbookUserTemplates from "./runbooks/userTemplates.js";
+import { isRacksPath } from "./racks/model.js";
+import * as rackElevations from "./racks/store.js";
+import * as racksUserTemplates from "./racks/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import {
   createDevCors,
@@ -1431,6 +1434,63 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/racks", async (_req, res) => {
+    try {
+      res.json({ elevations: await rackElevations.listRackElevations() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/racks/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await rackElevations.readRackElevation(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/racks/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await rackElevations.writeRackElevation(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/racks/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await rackElevations.trashRackElevation(
+        filePath,
+        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      );
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {
       const name = String(req.body?.name || "Cable map");
@@ -1532,7 +1592,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
-      const result = isRunbookPath(filePath)
+      const result = isRacksPath(filePath)
+        ? await rackElevations.restoreRackElevationRevision(filePath, id, token)
+        : isRunbookPath(filePath)
         ? await runbooks.restoreRunbookRevision(filePath, id, token)
         : isCircuitInventoryPath(filePath)
         ? await circuitInventories.restoreCircuitRevision(filePath, id, token)
@@ -1557,11 +1619,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       !lower.endsWith(".mmd") &&
       !lower.endsWith(".cablemap.json") &&
       !lower.endsWith(".circuits.json") &&
-      !lower.endsWith(".runbook.json")
+      !lower.endsWith(".runbook.json") &&
+      !lower.endsWith(".racks.json")
     ) {
       throw Object.assign(
         new Error(
-          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, and .runbook.json change runbooks can be locked",
+          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, .runbook.json change runbooks, and .racks.json rack elevations can be locked",
         ),
         {
           status: 400,
@@ -1753,6 +1816,47 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.delete("/api/runbook-templates/:id", async (req, res) => {
     try {
       await runbookUserTemplates.deleteUserRunbookTemplate(String(req.params.id || ""));
+      res.status(204).end();
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/racks-templates", async (_req, res) => {
+    try {
+      res.json({ templates: await racksUserTemplates.listUserRacksTemplates() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/racks-templates/:id", async (req, res) => {
+    try {
+      res.json(await racksUserTemplates.readUserRacksTemplate(String(req.params.id || "")));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/racks-templates", async (req, res) => {
+    try {
+      res.status(201).json(await racksUserTemplates.createUserRacksTemplate(req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/racks-templates/:id/rename", async (req, res) => {
+    try {
+      res.json(await racksUserTemplates.renameUserRacksTemplate(String(req.params.id || ""), req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/racks-templates/:id", async (req, res) => {
+    try {
+      await racksUserTemplates.deleteUserRacksTemplate(String(req.params.id || ""));
       res.status(204).end();
     } catch (err) {
       sendError(res, err);

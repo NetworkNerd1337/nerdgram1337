@@ -20,15 +20,21 @@ import { circuitRenameMessage, circuitRenameTarget } from "../lib/circuitLibrary
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { runbookRenameMessage, runbookRenameTarget } from "../lib/runbookLibrary";
 import { runbookEditHref } from "../lib/runbookPaths";
+import { racksRenameMessage, racksRenameTarget } from "../lib/rackLibrary";
+import { racksEditHref } from "../lib/rackPaths";
 import { joinPath } from "../lib/paths";
 import {
   cableGalleryCards,
   cableTemplateById,
   circuitGalleryCards,
   runbookGalleryCards,
+  racksGalleryCards,
+  racksTemplateById,
+  isRacksTemplateId,
   runbookTemplateById,
   isRunbookTemplateId,
   userRunbookGalleryCards,
+  userRacksGalleryCards,
   circuitTemplateById,
   diagramGalleryCards,
   galleryKey,
@@ -40,7 +46,8 @@ import {
 import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import { normalizeCircuitInventory } from "../../../server/src/circuits/model.ts";
 import { normalizeRunbook } from "../../../server/src/runbooks/model.ts";
-import type { CircuitTemplateRecord, RunbookTemplateRecord } from "../api";
+import { normalizeRackElevation } from "../../../server/src/racks/model.ts";
+import type { CircuitTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
@@ -126,17 +133,20 @@ export function TemplatesPage() {
   const [userCables, setUserCables] = useState<TemplateSummary[]>([]);
   const [userCircuits, setUserCircuits] = useState<CircuitTemplateRecord[]>([]);
   const [userRunbooks, setUserRunbooks] = useState<RunbookTemplateRecord[]>([]);
+  const [userRacks, setUserRacks] = useState<RacksTemplateRecord[]>([]);
   const gallery = useMemo(
     () => [
       ...diagramGalleryCards(templates),
       ...cableGalleryCards(),
       ...circuitGalleryCards(),
       ...runbookGalleryCards(),
+      ...racksGalleryCards(),
       ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] })),
       ...userCircuitGalleryCards(userCircuits),
       ...userRunbookGalleryCards(userRunbooks),
+      ...userRacksGalleryCards(userRacks),
     ],
-    [templates, userCables, userCircuits, userRunbooks],
+    [templates, userCables, userCircuits, userRunbooks, userRacks],
   );
   const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
   const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
@@ -150,7 +160,7 @@ export function TemplatesPage() {
   const picked = gallery.find((item) => galleryKey(item) === pickedId) ?? null;
   const selected = (picked ?? linked) as GalleryTemplate | null;
   const selectedKey = picked ? galleryKey(picked) : linked ? `diagram:${linked.id}` : null;
-  const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse) || isRunbookTemplateId(requestedUse));
+  const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse) || isRunbookTemplateId(requestedUse) || isRacksTemplateId(requestedUse));
   const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
 
   const setCategory = (value: string) => {
@@ -224,7 +234,27 @@ export function TemplatesPage() {
   }, [reloadKey]);
 
   useEffect(() => {
+    let dead = false;
+    const load = typeof api.racksTemplates === "function" ? api.racksTemplates() : Promise.resolve({ templates: [] });
+    void load.then(
+      (result) => {
+        if (!dead) setUserRacks(result.templates);
+      },
+      () => {
+        if (!dead) setUserRacks([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
     if (!requestedUse) return;
+    if (isRacksTemplateId(requestedUse)) {
+      navigate(`/tools/racks/new?template=${encodeURIComponent(requestedUse)}`, { replace: true });
+      return;
+    }
     if (isRunbookTemplateId(requestedUse)) {
       navigate(`/tools/runbooks/new?template=${encodeURIComponent(requestedUse)}`, { replace: true });
       return;
@@ -351,7 +381,46 @@ export function TemplatesPage() {
     setSaving(true);
     setDialogError(null);
     try {
-      const presetStyle = selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" ? null : preset.style;
+      const presetStyle = selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? null : preset.style;
+      if (selected.kind === "racks") {
+        const nameIssue = racksRenameMessage(name);
+        if (nameIssue) {
+          setDialogError(nameIssue);
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        let doc = racksTemplateById(selected.id);
+        if (!doc) {
+          try {
+            const loaded = await api.readRacksTemplate(selected.id);
+            doc = normalizeRackElevation(loaded.document);
+          } catch {
+            doc = null;
+          }
+        }
+        if (!doc) {
+          setDialogError("Could not open that rack elevation template.");
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        try {
+          const target = joinPath(folder, racksRenameTarget(name));
+          const stem = name.trim().replace(/\.racks\.json$/i, "");
+          await api.writeRackElevation(target, { ...doc, name: stem || doc.name });
+          navigate(racksEditHref(target), { replace: true });
+        } catch (err) {
+          if (err instanceof Error && (err as { status?: number }).status === 409) {
+            setDialogError("A rack elevation with that name already exists in this folder. Choose another name.");
+          } else {
+            setDialogError(err instanceof Error ? err.message : "Could not save that rack elevation.");
+          }
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
       if (selected.kind === "runbook") {
         const nameIssue = runbookRenameMessage(name);
         if (nameIssue) {
@@ -492,8 +561,8 @@ export function TemplatesPage() {
         <p className="template-intro">
           Pick a starter. Use template on a diagram copies it into a folder you choose and opens
           that copy. A cable map template opens as an unsaved draft in the cable editor and does
-          not create a .mmd file. A circuit inventory or change runbook template creates a new file of
-          that kind in the folder you choose. The original stays in the gallery.
+          not create a .mmd file. A circuit inventory, change runbook, or rack elevation template creates a
+          new file of that kind in the folder you choose. The original stays in the gallery.
         </p>
         {error || unknownTemplate ? (
           <div className="error-banner">{error || "That template is not available."}</div>
@@ -636,7 +705,7 @@ export function TemplatesPage() {
                           </span>
                           <p>No templates here yet</p>
                           {section.category === "User created" ? (
-                            <p>Open a diagram, cable map, circuit inventory, or change runbook and choose Create as template to add one here.</p>
+                            <p>Open a diagram, cable map, circuit inventory, change runbook, or rack elevation and choose Create as template to add one here.</p>
                           ) : null}
                         </div>
                       ) : (
@@ -696,7 +765,7 @@ export function TemplatesPage() {
                                   )}
                                   {template.origin === "user" ? (
                                     <>
-                                      {template.kind === "circuit" || template.kind === "runbook" ? null : template.kind === "cable" ? (
+                                      {template.kind === "circuit" || template.kind === "runbook" || template.kind === "racks" ? null : template.kind === "cable" ? (
                                         <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
                                           Edit
                                         </Link>
@@ -755,7 +824,9 @@ export function TemplatesPage() {
             ? "Create circuit inventory"
             : selected.kind === "runbook"
               ? "Create change runbook"
-              : "Create diagram"
+              : selected.kind === "racks"
+                ? "Create rack elevation"
+                : "Create diagram"
     }
           onClose={closeDialog}
           onConfirm={() => void create()}
@@ -767,6 +838,8 @@ export function TemplatesPage() {
                 ? "If a circuit inventory with that name already exists in the folder, choose another name."
                 : selected.kind === "runbook"
                   ? "If a change runbook with that name already exists in the folder, choose another name."
+                  : selected.kind === "racks"
+                    ? "If a rack elevation with that name already exists in the folder, choose another name."
                   : "If that name is already in the folder, a number is added and the existing diagram is kept."}
           </p>
           {dialogError ? <div className="error-banner">{dialogError}</div> : null}
@@ -775,11 +848,11 @@ export function TemplatesPage() {
             value={name}
             autoFocus
             onChange={setName}
-            suffix={selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" ? "" : ".mmd"}
+            suffix={selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? "" : ".mmd"}
           />
           <div className="template-folder-label">Folder</div>
           <FolderPicker tree={tree} value={folder} onChange={setFolderChoice} />
-          {selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
+          {selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
         </Modal>
       ) : null}
       {renameTarget ? (
@@ -795,6 +868,8 @@ export function TemplatesPage() {
                   ? api.renameCircuitTemplate(renameTarget.id, renameValue)
                   : renameTarget.kind === "runbook"
                     ? api.renameRunbookTemplate(renameTarget.id, renameValue)
+                    : renameTarget.kind === "racks"
+                      ? api.renameRacksTemplate(renameTarget.id, renameValue)
                     : api.renameTemplate(renameTarget.id, renameValue);
             void rename.then(
               () => {
@@ -823,6 +898,8 @@ export function TemplatesPage() {
                   ? api.deleteCircuitTemplate(deleteTarget.id)
                   : deleteTarget.kind === "runbook"
                     ? api.deleteRunbookTemplate(deleteTarget.id)
+                    : deleteTarget.kind === "racks"
+                      ? api.deleteRacksTemplate(deleteTarget.id)
                     : api.deleteTemplate(deleteTarget.id);
             void remove.then(
               () => {
@@ -841,6 +918,8 @@ export function TemplatesPage() {
                 ? "Delete this circuit inventory template? Circuit inventories already created from it stay where they are."
                 : deleteTarget.kind === "runbook"
                   ? "Delete this change runbook template? Change runbooks already created from it stay where they are."
+                  : deleteTarget.kind === "racks"
+                    ? "Delete this rack elevation template? Rack elevations already created from it stay where they are."
                   : "Delete this template? Diagrams already created from it stay where they are."}
           </p>
         </Modal>

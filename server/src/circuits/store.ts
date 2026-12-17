@@ -210,6 +210,7 @@ function requireCircuitInventory(relativePath: string): string {
   if (!normalized) throw httpFail(400, "path is required", "invalid");
   if (normalized.toLowerCase().endsWith(".mmd")) throw httpFail(400, "Circuit inventories are not .mmd files.", "invalid");
   if (/\.cablemap\.json$/i.test(normalized)) throw httpFail(400, "Circuit inventories are not cable maps.", "invalid");
+  if (/\.racks\.json$/i.test(normalized)) throw httpFail(400, "Circuit inventories are not rack elevations.", "invalid");
   const withExt = isCircuitInventoryPath(normalized) ? normalized : `${normalized}${CIRCUITS_EXT}`;
   if (!isCircuitInventoryPath(withExt)) throw httpFail(400, "Circuit inventories use the .circuits.json extension.", "invalid");
   return withExt;

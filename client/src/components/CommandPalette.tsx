@@ -16,8 +16,10 @@ import {
   cableGalleryCards,
   circuitGalleryCards,
   runbookGalleryCards,
+  racksGalleryCards,
   userCircuitGalleryCards,
   userRunbookGalleryCards,
+  userRacksGalleryCards,
 } from "../lib/cableGallery";
 import { syncTemplateCommands } from "../lib/templateCommands";
 import type { DiagramSearchHit } from "../types";
@@ -78,13 +80,18 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
       typeof api.runbookTemplates === "function"
         ? api.runbookTemplates().catch(() => ({ templates: [] }))
         : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.runbookTemplates>>["templates"] });
+    const savedRacks =
+      typeof api.racksTemplates === "function"
+        ? api.racksTemplates().catch(() => ({ templates: [] }))
+        : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.racksTemplates>>["templates"] });
     void Promise.all([
       api.templates().catch(() => ({ templates: [] })),
       savedCables,
       savedCircuits,
       savedRunbooks,
+      savedRacks,
     ])
-      .then(([result, cable, circuit, runbook]) => {
+      .then(([result, cable, circuit, runbook, racks]) => {
         if (cancelled) return;
         syncTemplateCommands([
           ...result.templates,
@@ -123,6 +130,15 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
             diagramType: item.diagramType,
             tags: item.tags,
             kind: "runbook" as const,
+          })),
+          ...[...racksGalleryCards(), ...userRacksGalleryCards(racks.templates)].map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            category: item.category,
+            diagramType: item.diagramType,
+            tags: item.tags,
+            kind: "racks" as const,
           })),
         ]);
         setTemplateEpoch((value) => value + 1);

@@ -3,7 +3,7 @@ import { formatDateTime } from "./formatTime";
 
 const RELEASE_URL = "/api/lock/release";
 
-export type LockDocumentKind = "diagram" | "cable map" | "circuit inventory" | "change runbook";
+export type LockDocumentKind = "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation";
 
 /** One sentence. The same computer, another window, and no second clause. */
 export function openElsewhereNote(kind: LockDocumentKind): string {

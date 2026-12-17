@@ -205,7 +205,7 @@ describe("BookmarksDialog", () => {
     ({ root } = renderBookmarksDialog({ folders: [], items: [] }));
     const box = document.querySelector("#bookmark-dialog-list > .empty-state");
     expect(box?.className).toBe("empty-state dialog-empty-state");
-    expect(box?.textContent).toBe("No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, or change runbook to see it here.");
+    expect(box?.textContent).toBe("No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, or rack elevation to see it here.");
     expect(document.querySelector(".sidebar-hint")).toBeNull();
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === "New folder")).toBe(true);
     const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");

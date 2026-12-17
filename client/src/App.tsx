@@ -19,11 +19,15 @@ import { TemplatesPage } from "./pages/TemplatesPage";
 import { CableNewPage } from "./pages/CableNewPage";
 import { CircuitNewPage } from "./pages/CircuitNewPage";
 import { RunbookNewPage } from "./pages/RunbookNewPage";
+import { RackNewPage } from "./pages/RackNewPage";
 
 const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 const ConfigExplorerPage = lazy(() => import("./pages/ConfigExplorerPage").then((mod) => ({ default: mod.ConfigExplorerPage })));
 const CableMapPage = lazy(() => import("./pages/CableMapPage").then((mod) => ({ default: mod.CableMapPage })));
 const RunbookPage = lazy(() => import("./pages/RunbookPage").then((mod) => ({ default: mod.RunbookPage })));
+const RackElevationPage = lazy(() =>
+  import("./pages/RackElevationPage").then((mod) => ({ default: mod.RackElevationPage })),
+);
 const CircuitInventoryPage = lazy(() =>
   import("./pages/CircuitInventoryPage").then((mod) => ({ default: mod.CircuitInventoryPage })),
 );
@@ -104,6 +108,23 @@ export default function App() {
             element={
               <Suspense fallback={<p className="reference-hint">Loading Change runbook…</p>}>
                 <RunbookPage />
+              </Suspense>
+            }
+          />
+          <Route path="/tools/racks/new" element={<RackNewPage />} />
+          <Route
+            path="/tools/racks"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Rack elevation…</p>}>
+                <RackElevationPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/tools/racks/*"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading Rack elevation…</p>}>
+                <RackElevationPage />
               </Suspense>
             }
           />

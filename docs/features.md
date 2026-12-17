@@ -101,6 +101,15 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Import a circuit table](#import-a-circuit-table)
   - [Circuit export](#circuit-export)
   - [Circuit templates](#circuit-templates)
+- [Rack elevations](#rack-elevations)
+  - [Rack elevation screen](#rack-elevation-screen)
+  - [Site](#site)
+  - [Racks, devices, and power](#racks-devices-and-power)
+  - [Elevation](#elevation)
+  - [Rack elevation editor](#rack-elevation-editor)
+  - [Import a rack table](#import-a-rack-table)
+  - [Rack elevation export](#rack-elevation-export)
+  - [Rack elevation templates](#rack-elevation-templates)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Check cache](#check-cache)
@@ -1168,6 +1177,81 @@ Saving works the same way as a cable map: a new runbook is written to disk right
 The Template gallery has a **Change runbooks** section after **Circuit inventories**. It ships five starters: Router OS upgrade, Firewall rule change, Carrier circuit cutover, Access switch replacement, and BGP peer turn-up. Each one fills the record, including the test, backout, and communication plans, and has steps in every phase. The change number and dates are blank, so the only warning on a new runbook is the change number. Every host, address, and team name in them is synthetic.
 
 **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New change runbook from template:**. Saved runbook templates are `<data>/.templates/runbooks/<id>.json`. `GET` and `POST /api/runbook-templates`, `GET` and `DELETE /api/runbook-templates/:id`, and `POST /api/runbook-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+
+## Rack elevations
+
+**Rack elevation** is under **Tools**, after **Change runbook**, and **Rack elevations** is in the command palette. A rack elevation records the racks in a room, the devices at their rack units, and the PDUs and feeds that power them. It draws the racks as you would see them standing in the aisle, one rack unit at a time. A rack elevation is a `.racks.json` file in the library, next to diagrams, cable maps, circuit inventories, and change runbooks. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, a circuit inventory, and a change runbook are never rewritten, moved, or deleted by this tool. GitHub sync does not upload `.racks.json` files.
+
+### Rack elevation screen
+
+The screen works the same way as the cable map, circuit inventory, and change runbook start screens. It offers **Start a rack elevation**, **Import CSV**, and the rack elevations already in the library. Search matches the file name, the path, tags, the site, room, and tenant, rack names and rows, and device names, models, serials, and asset tags. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a small picture of the racks with the name, the site, and the rack and device counts, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd`, `.cablemap.json`, `.circuits.json`, or `.runbook.json` is refused. An empty library says to start one, import a table, or browse templates. A new rack elevation starts with one empty 42U rack.
+
+On the dashboard, rack elevations have their own collapsible **Rack elevations** section after **Change runbooks**, with the same cards, grid and list toggle, and page size choice. Dashboard search lists matching rack elevations under that heading. **Select** includes them, so they can be moved, tagged, or trashed with the other documents, with **Undo**. A folder card and the sidebar count them (`2 diagrams · 1 rack elevation`). Trash has a **Rack elevations** filter, and a restore keeps the `.racks.json` extension. Recent, Bookmarks, and Who's editing open a rack elevation in its editor.
+
+### Site
+
+The editor has five tabs: **Elevation**, **Site**, **Racks**, **Devices**, and **Power**. The left and right arrow keys, Home, and End move between them. **Site** has folding groups, the same as a change record.
+
+| Group | Fields |
+| --- | --- |
+| Site | Data center or site, Building, Floor, Room or hall, Cage or suite, Tenant, Address |
+| Contacts | Site contact, Contact phone or email, Remote hands |
+| Defaults | Weight unit, Default rack height (U), Default PDU voltage |
+| Notes | Notes |
+
+A new rack elevation uses kg, 42U racks, and 208 V. A rack with no height uses the default height, and a PDU with no voltage uses the default voltage.
+
+### Racks, devices, and power
+
+**Racks**, **Devices**, and **Power** are grids with the same toolbar as the other tools: **Add**, **Copy**, **Duplicate**, **Delete**, **Move up**, **Move down**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group**. **Columns** shows or hides any column. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell.
+
+| Grid | Columns | Hidden in a new document |
+| --- | --- | --- |
+| Racks | Rack, Row, Position in row, Height (U), U numbering, Width, Depth (mm), Role, Status, Facility ID, Asset tag, Serial, Manufacturer, Model, Max weight, Power budget (W), Airflow, Notes | Width, Depth, Facility ID, Asset tag, Serial, Manufacturer, Model, Airflow |
+| Devices | Rack, Position (U), Height (U), Face, Full depth, Name, Role, Manufacturer, Model, Serial, Asset tag, Status, Management address, Weight, Typical power (W), Max power (W), Power supplies, PSU 1 PDU, PSU 1 outlet, PSU 2 PDU, PSU 2 outlet, Airflow, Notes | Serial, Asset tag, Management address, Max power, Power supplies, Airflow |
+| Power | Rack, Name, Feed, Mounting, Position (U), Height (U), Voltage, Amps, Phase, Outlets, Outlet type, Source panel, Source circuit, Manufacturer, Model, Notes | Position, Height, Source panel, Source circuit, Manufacturer, Model |
+
+- **Position (U)** is the lowest unit a device fills, so a 2U server at U10 fills U10 and U11. A rack numbers its units from the bottom unless **U numbering** is Top to bottom. The Devices grid also shows the units each device fills (`U10–U11`).
+- **Face** is Front or Rear. A **Full depth** device shows from both faces.
+- Role suggests Router, Switch, Firewall, Load balancer, Server, Storage, Patch panel, Cable manager, UPS, KVM or console, Optical, Shelf, Blank panel, and Other. Device status suggests Planned, Staged, Active, Failed, Decommissioning, and Offline.
+- A PDU's **Feed** is A, B, or Single, and its **Mounting** is 0U left, 0U right, or Rack mounted. A device's PSU columns name the PDU and outlet each power supply plugs into.
+- Renaming a rack in the Racks grid renames it on its devices and PDUs too.
+
+Under the Power grid, **Space and power by rack** lists each rack's units used and free, typical power against its budget, the load on feed A and feed B, the watts with no PDU connection, and the weight against the rack's max weight. A PDU is planned to 80% of its rating. A device on two feeds splits its draw between them, and **on failover** shows what one feed carries when the other is lost. A value over its limit is shown in the warning color.
+
+Warnings sit under the grids and the elevation. Nothing blocks a save. They name a rack with no name or listed twice, a device with no rack, a rack that is not in the Racks grid, a missing or bad position or height, a device that runs past the top of its rack, two devices that share a unit, a PSU on a PDU that is not in its rack, an outlet past the PDU's outlet count or already in use, a device that draws power with no PDU connection, a PDU over 80% of its rating, a feed that cannot carry the load on failover, and a rack over its power budget or max weight.
+
+### Elevation
+
+**Elevation** draws each row of racks side by side, as you would see them standing in the cold aisle. Each rack has its rails, a unit number on both sides of every unit, and each device drawn at its units and height, colored by role, with its name, model, and units. Patch panels show ports, cable managers show their fingers, and empty units stay open so free space is easy to see. A Planned or Staged device has a dashed outline, a Failed device has a red status light, and two devices that share a unit are outlined in red. Under each rack are its units used, power by feed, and weight.
+
+**Face** chooses **Front**, **Rear**, or **Front and rear**. The rear view is drawn from the hot aisle, so the racks in a row are in reverse order, and the 0U PDUs show as vertical strips in the side channels, red for feed A and blue for feed B. **Row** and **Rack** limit the picture to one row or one rack. The legend lists only the roles in the racks shown. The racks use a fixed hardware palette, so they look the same in light and dark mode. The page around them follows the theme.
+
+### Rack elevation editor
+
+The open rack elevation uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to rack elevation**, **More** (Create as template, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. Tags use the same tag box as diagrams and cable maps.
+
+Saving works the same way as a cable map: a new rack elevation is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. **Present** (F5) shows the elevation read-only, with zoom, Fit, and Title, and the bar switches to the site and each grid. A saved rack elevation is up to 8 MB, 2,000 racks, 20,000 devices, and 5,000 PDUs.
+
+### Import a rack table
+
+**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. A plain table is read as devices. Headers are matched by column name, and common spellings such as `U`, `RU`, `Hostname`, and `Size` are matched too. A device or PDU that names a rack the file does not list adds that rack. A CSV exported from a rack elevation fills the site, racks, devices, and PDUs. A column that matches nothing is listed as skipped. Review shows the first rows and the counts. **Continue** asks for the file name and folder, and nothing is written until you create it.
+
+### Rack elevation export
+
+**Export** offers CSV, JSON, SVG, PNG, PNG (transparent), JPG, PDF, Print, and **Share (HTML)**. The pictures use the face, row, and rack chosen on the Elevation tab.
+
+- **SVG**, **PNG**, and **JPG** are the elevation picture, `<name>-elevation.svg`. A very tall picture is saved as numbered PNG or JPG pages so it stays readable. **PNG (transparent)** leaves out the page background.
+- **PDF** is a white landscape document. Each row of racks is on its own page, scaled to fit. The site record and the Racks, Devices, and Power tables follow, each on a new page.
+- **Print** prints the same pages, whichever tab is open, and the editor on screen does not change.
+- **CSV** is the whole document in one file, `<name>-racks.csv`: a **Site** section, then **Racks**, **Devices**, and **Power**, each with a title row and a header row. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+- **Share (HTML)** is one offline HTML file with the row pictures, the site, and the tables. The card **Share** button downloads that same file.
+
+### Rack elevation templates
+
+The Template gallery has a **Rack elevations** section after **Change runbooks**. It ships five starters: Branch network rack, Core network pair, Compute row, Colocation cage, and MDF and IDF closets. Each one has racks, devices at their units, A and B PDUs, and power connections, and opens with no warnings. Every name and address in them is synthetic.
+
+**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New rack elevation from template:**. Saved rack elevation templates are `<data>/.templates/racks/<id>.json`. `GET` and `POST /api/racks-templates`, `GET` and `DELETE /api/racks-templates/:id`, and `POST /api/racks-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
 
 ## Topology view
 
