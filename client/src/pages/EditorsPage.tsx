@@ -14,6 +14,8 @@ import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { runbookCountsByFolder } from "../lib/runbookLibrary";
+import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { NO_CIRCUIT_INVENTORIES, libraryEditHref } from "../lib/circuitPaths";
 import { formatDateTime } from "../lib/formatTime";
 import { pageTitle } from "../lib/pageTitle";
@@ -33,12 +35,14 @@ export function EditorsPage() {
   usePageTitle(pageTitle("Who's editing"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
@@ -69,8 +73,9 @@ export function EditorsPage() {
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of circuitInventories) paths.add(inventory.path);
+    for (const runbook of runbooks) paths.add(runbook.path);
     return pruneRecent(stored, paths);
-  }, [cableMaps, circuitInventories, loading, recentCleared, recentRevision, tree]);
+  }, [cableMaps, circuitInventories, runbooks, loading, recentCleared, recentRevision, tree]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -128,6 +133,8 @@ export function EditorsPage() {
           cableCounts={cableCounts}
           circuitInventories={circuitInventories}
           circuitCounts={circuitCounts}
+          runbooks={runbooks}
+          runbookCounts={runbookCounts}
         />
       }
       width={sidebar}
@@ -139,7 +146,7 @@ export function EditorsPage() {
           <HeaderActions docs="editing" backToDashboard />
         </header>
         <p className="sidebar-hint">
-          Open diagrams, cable maps, and circuit inventories in this library. The list is read from the editor locks and does not take or break a lock.
+          Open diagrams, cable maps, circuit inventories, and change runbooks in this library. The list is read from the editor locks and does not take or break a lock.
         </p>
         {error ? <p className="error-banner">{error}</p> : null}
         {rows && rows.length === 0 ? <div className="empty-state">Nothing is open.</div> : null}
@@ -158,7 +165,7 @@ export function EditorsPage() {
                 <tr key={`${row.path}:${row.instanceId}:${row.acquiredAt}`}>
                   <td>
                     <Link to={libraryEditHref(row.path)}>
-                      {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.mmd$/i, "")}
+                      {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.mmd$/i, "")}
                     </Link>
                   </td>
                   <td>

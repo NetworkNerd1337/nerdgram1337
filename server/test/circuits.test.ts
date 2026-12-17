@@ -427,6 +427,7 @@ describe("circuit inventory files", () => {
       diagrams: 0,
       cableMaps: 0,
       circuitInventories: 1,
+      runbooks: 0,
     });
   });
 });

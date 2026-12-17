@@ -9326,6 +9326,144 @@ g.edgeLabel.is-traced {
 .circuit-summary {
   margin: 0;
 }
+/* Change runbooks: view tabs, the change record form, and the step grid. */
+.runbook-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.runbook-summary {
+  margin: 0;
+}
+.runbook-record {
+  display: grid;
+  gap: var(--dialog-gap);
+  max-width: 72rem;
+}
+.runbook-group {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  padding: 0.6rem 0.85rem;
+}
+.runbook-group-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.runbook-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+.runbook-group-caret {
+  width: 1rem;
+  color: var(--ink-soft);
+}
+.runbook-group-count {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+.runbook-group-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem var(--dialog-gap);
+  padding: 0.6rem 0 0.35rem;
+}
+.runbook-field {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  color: var(--ink);
+}
+.runbook-field.is-wide {
+  grid-column: 1 / -1;
+}
+.runbook-field label {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.runbook-field input,
+.runbook-field textarea,
+.runbook-table textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+}
+.runbook-field textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.runbook-field input[readonly],
+.runbook-field textarea[readonly] {
+  background: var(--bg-muted);
+}
+.runbook-table textarea {
+  width: 14rem;
+  min-height: 2rem;
+  max-height: 9.5rem;
+  resize: vertical;
+  line-height: 1.35;
+  /* Grow with wrapped lines where the browser can, so a cell never cuts a line in half. */
+  field-sizing: content;
+  overflow-y: auto;
+}
+.runbook-table textarea.runbook-cell-code {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.runbook-table td.cable-id-cell input {
+  width: 16rem;
+}
+.runbook-table .runbook-step-number {
+  text-align: right;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.runbook-table tr[data-status="done"] .runbook-step-number {
+  color: var(--banner-ok-ink);
+}
+.runbook-table tr[data-status="failed"] .runbook-step-number {
+  color: var(--danger);
+}
+.runbook-record-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.6rem var(--dialog-gap);
+  margin: 0.5rem 0 0;
+}
+.runbook-record-item {
+  margin: 0;
+}
+.runbook-record-item.is-wide {
+  grid-column: 1 / -1;
+}
+.runbook-record-item dt {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+.runbook-record-item dd {
+  margin: 0.15rem 0 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+.runbook-record.is-presenting .runbook-group-title {
+  padding: 0.25rem 0;
+}
 .cable-warnings,
 .cable-note {
   margin-top: 0.75rem;

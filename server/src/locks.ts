@@ -45,6 +45,7 @@ function openFileNoun(relativePath: string): string {
   const lower = relativePath.toLowerCase();
   if (lower.endsWith(".cablemap.json")) return "cable map";
   if (lower.endsWith(".circuits.json")) return "circuit inventory";
+  if (lower.endsWith(".runbook.json")) return "change runbook";
   return "diagram";
 }
 
@@ -179,7 +180,7 @@ function sameInstance(record: LockRecord, identity: InstanceIdentity): boolean {
 
 function diagramLabel(relativePath: string): string {
   const base = relativePath.split("/").pop() || relativePath;
-  return base.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.mmd$/i, "") || base;
+  return base.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.mmd$/i, "") || base;
 }
 
 export function lockedMessage(record: LockRecord, identity: InstanceIdentity): string {
@@ -581,7 +582,8 @@ export async function listEditing(): Promise<EditorPresence[]> {
         lock.token !== "unreadable" &&
         (lock.path.endsWith(".mmd") ||
           lock.path.toLowerCase().endsWith(".cablemap.json") ||
-          lock.path.toLowerCase().endsWith(".circuits.json")),
+          lock.path.toLowerCase().endsWith(".circuits.json") ||
+          lock.path.toLowerCase().endsWith(".runbook.json")),
     )
     .map((lock) => ({
       path: lock.path,

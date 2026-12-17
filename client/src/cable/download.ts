@@ -49,7 +49,7 @@ export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 7
   const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
   const groups: number[][] = [];
   for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
-  const idAt = header.findIndex((label) => label.trim() === "Cable ID" || label.trim() === "Circuit ID");
+  const idAt = header.findIndex((label) => ["Cable ID", "Circuit ID", "Step"].includes(label.trim()));
   const withId =
     idAt < 0
       ? groups
@@ -81,7 +81,7 @@ export function rowsNeedPrint(rows: readonly (readonly string[])[]): boolean {
 
 /**
  * A landscape letter PDF of a table. The first row is the header. Wide tables
- * split into column groups, and each group repeats the Cable ID or Circuit ID column.
+ * split into column groups, and each group repeats the Cable ID, Circuit ID, or Step column.
  */
 export async function downloadRowsPdf(
   rows: readonly (readonly string[])[],

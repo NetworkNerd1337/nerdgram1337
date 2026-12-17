@@ -12,7 +12,13 @@ import {
 import { api } from "../api";
 import { DialogHeader } from "./DialogHeader";
 import { searchDiagrams } from "../lib/diagramSearch";
-import { cableGalleryCards, circuitGalleryCards, userCircuitGalleryCards } from "../lib/cableGallery";
+import {
+  cableGalleryCards,
+  circuitGalleryCards,
+  runbookGalleryCards,
+  userCircuitGalleryCards,
+  userRunbookGalleryCards,
+} from "../lib/cableGallery";
 import { syncTemplateCommands } from "../lib/templateCommands";
 import type { DiagramSearchHit } from "../types";
 import "../lib/builtinCommands";
@@ -68,12 +74,17 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
       typeof api.circuitTemplates === "function"
         ? api.circuitTemplates().catch(() => ({ templates: [] }))
         : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.circuitTemplates>>["templates"] });
+    const savedRunbooks =
+      typeof api.runbookTemplates === "function"
+        ? api.runbookTemplates().catch(() => ({ templates: [] }))
+        : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.runbookTemplates>>["templates"] });
     void Promise.all([
       api.templates().catch(() => ({ templates: [] })),
       savedCables,
       savedCircuits,
+      savedRunbooks,
     ])
-      .then(([result, cable, circuit]) => {
+      .then(([result, cable, circuit, runbook]) => {
         if (cancelled) return;
         syncTemplateCommands([
           ...result.templates,
@@ -103,6 +114,15 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
             diagramType: item.diagramType,
             tags: item.tags,
             kind: "circuit" as const,
+          })),
+          ...[...runbookGalleryCards(), ...userRunbookGalleryCards(runbook.templates)].map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            category: item.category,
+            diagramType: item.diagramType,
+            tags: item.tags,
+            kind: "runbook" as const,
           })),
         ]);
         setTemplateEpoch((value) => value + 1);

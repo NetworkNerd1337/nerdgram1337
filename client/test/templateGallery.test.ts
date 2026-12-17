@@ -91,6 +91,7 @@ describe("template gallery filters", () => {
       "Operations & Planning",
       "Cable maps",
       "Circuit inventories",
+      "Change runbooks",
       "User created",
       "Lab",
       "Starter",

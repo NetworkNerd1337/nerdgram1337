@@ -15,6 +15,8 @@ import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { flushCableLeave, setCableLeaveGuard } from "../lib/cableLeave";
 import { cableCountsByFolder } from "../lib/cableLibrary";
+import { runbookCountsByFolder } from "../lib/runbookLibrary";
+import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { CIRCUITS_HOME, NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
@@ -65,6 +67,7 @@ export function CircuitInventoryPage() {
     tree,
     cableMaps: loadedMaps,
     circuitInventories: loadedInventories,
+    runbooks: loadedRunbooks,
     bookmarks,
     favorites,
     saveBookmarks,
@@ -75,6 +78,7 @@ export function CircuitInventoryPage() {
   } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const inventories = (loadedInventories ?? NO_CIRCUIT_INVENTORIES) as CircuitInventoryIndex[];
+  const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
@@ -89,11 +93,13 @@ export function CircuitInventoryPage() {
     const paths = new Set(diagrams);
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of inventories) paths.add(inventory.path);
+    for (const runbook of runbooks) paths.add(runbook.path);
     return paths;
-  }, [cableMaps, diagrams, inventories]);
+  }, [cableMaps, diagrams, inventories, runbooks]);
 
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitCounts = useMemo(() => circuitCountsByFolder(inventories), [inventories]);
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
@@ -104,8 +110,9 @@ export function CircuitInventoryPage() {
       diagrams,
       new Set(cableMaps.map((map) => map.path)),
       new Set(inventories.map((inventory) => inventory.path)),
+      new Set(runbooks.map((runbook) => runbook.path)),
     );
-  }, [cableMaps, diagrams, inventories, loading, recentCleared, recentRevision]);
+  }, [cableMaps, diagrams, inventories, runbooks, loading, recentCleared, recentRevision]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -250,6 +257,7 @@ export function CircuitInventoryPage() {
           }}
           cableMaps={cableMaps}
           circuitInventories={inventories}
+          runbooks={runbooks}
           attentionCount={attentionCount}
           currentFolder="__circuits__"
           search={query}
@@ -260,6 +268,7 @@ export function CircuitInventoryPage() {
           onOpenTrash={() => depart("/?trash=1")}
           cableCounts={cableCounts}
           circuitCounts={circuitCounts}
+          runbookCounts={runbookCounts}
           dropHighlight={folderDrag?.dropHighlight ?? null}
           onFolderDragOver={folderDrag?.onFolderDragOver}
           onFolderDragLeave={folderDrag?.onFolderDragLeave}

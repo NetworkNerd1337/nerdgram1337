@@ -10,11 +10,17 @@ import {
   circuitTemplateById,
   isCircuitTemplateId,
 } from "../../../server/src/circuits/templates.ts";
-import type { CircuitTemplateRecord } from "../api";
+import {
+  RUNBOOK_TEMPLATE_CATEGORY,
+  RUNBOOK_TEMPLATES,
+  isRunbookTemplateId,
+  runbookTemplateById,
+} from "../../../server/src/runbooks/templates.ts";
+import type { CircuitTemplateRecord, RunbookTemplateRecord } from "../api";
 import type { TemplateSummary } from "../types";
 
 export type GalleryTemplate = TemplateSummary & {
-  kind: "diagram" | "cable" | "circuit";
+  kind: "diagram" | "cable" | "circuit" | "runbook";
   preview: readonly string[];
   previewText?: string;
 };
@@ -80,6 +86,47 @@ export function userCircuitGalleryCards(templates: readonly CircuitTemplateRecor
   }));
 }
 
+export function runbookGalleryCards(): GalleryTemplate[] {
+  return RUNBOOK_TEMPLATES.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: RUNBOOK_TEMPLATE_CATEGORY,
+    theme: null,
+    diagramType: "Change runbook",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "builtin",
+    kind: "runbook",
+    preview: item.summary,
+    previewText: item.summary.join("\n"),
+  }));
+}
+
+/** Cards for change runbook templates saved with Create as template. They sit in User created. */
+export function userRunbookGalleryCards(templates: readonly RunbookTemplateRecord[]): GalleryTemplate[] {
+  return templates.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: item.category,
+    theme: null,
+    diagramType: "Change runbook",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "user",
+    kind: "runbook",
+    preview: item.summary ?? [],
+    previewText: (item.summary ?? []).join("\n"),
+  }));
+}
+
 /** Gallery cards of different kinds can share an id, so a pick is kind and id. */
 export function galleryKey(template: Pick<GalleryTemplate, "id" | "kind">): string {
   return `${template.kind}:${template.id}`;
@@ -96,4 +143,7 @@ export {
   CIRCUIT_TEMPLATE_CATEGORY,
   isCableTemplateId,
   isCircuitTemplateId,
+  isRunbookTemplateId,
+  runbookTemplateById,
+  RUNBOOK_TEMPLATE_CATEGORY,
 };

@@ -93,6 +93,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Export](#export)
   - [Sharing and locks](#sharing-and-locks)
 - [Circuit inventories](#circuit-inventories)
+- [Change runbooks](#change-runbooks)
   - [Circuit inventory screen](#circuit-inventory-screen)
   - [Circuit columns](#circuit-columns)
   - [Circuit editor](#circuit-editor)
@@ -1067,6 +1068,67 @@ The Template gallery has a **Circuit inventories** section after **Cable maps**.
 In the circuit editor, **More** → **Create as template** (also in the command palette) opens the same **Create as template** dialog as a cable map: Name, Description, and Tags, and the category is always User created. It saves a copy of the inventory as it is now. The file is not changed. A name already used by a circuit template shows the clash with **Replace**. After it saves, the editor shows **Saved as a circuit inventory template.** with **Open gallery** and **Dismiss**. The saved template is a card in **User created** with **Use template**, **Rename**, and **Delete**. Delete asks first and does not change inventories already created from it. To change a saved template, use it, edit the inventory, and save it again with **Create as template** and **Replace**.
 
 Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the saved cable map templates. `GET` and `POST /api/circuit-templates`, `GET` and `DELETE /api/circuit-templates/:id`, and `POST /api/circuit-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+
+## Change runbooks
+
+**Change runbook** is under **Tools**, after **Circuit inventory**, and **Change runbook** is in the command palette. A change runbook is a method of procedure (MOP) for one change: the change record that an ITSM platform such as ServiceNow asks for, plus the numbered steps for pre-checks, implementation, validation, rollback, and communication. It is written so it can be attached to a change request for a Change Approval Board (CAB) review, then followed and filled in during the window. A runbook is a `.runbook.json` file in the library, next to diagrams, cable maps, and circuit inventories. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, and a circuit inventory are never rewritten, moved, or deleted by this tool. GitHub sync does not upload `.runbook.json` files.
+
+### Change runbook screen
+
+The screen works the same way as the cable map and circuit inventory start screens. It offers **Start a change runbook**, **Import CSV**, and the runbooks already in the library. Search matches the file name, the path, tags, the change number, step tasks, and targets. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the name, the change number, type, and state, the step count, and the first few tasks, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd`, `.cablemap.json`, or `.circuits.json` is refused. An empty library says to start one, import a step table, or browse templates, and **templates** opens the Change runbooks section of the gallery.
+
+On the dashboard, runbooks have their own collapsible **Change runbooks** section after **Circuit inventories**, with the same cards, grid and list toggle, and page size choice. Dashboard search lists matching runbooks under that heading, and the card shows the change number, task, target, tag, or name that matched. **Select** includes runbooks, so they can be moved, tagged, or trashed with the other documents, with **Undo**. A folder card and the sidebar count runbooks (`2 diagrams · 1 change runbook`). Trash has a **Change runbooks** filter, and a restore keeps the `.runbook.json` extension. Recent, Bookmarks, and Who's editing open a runbook in the runbook editor.
+
+### Change record
+
+The editor has two tabs, **Change record** and **Steps**. The left and right arrow keys, Home, and End move between them. A new runbook opens on **Change record**. The record fields are grouped. Each group folds, shows how many of its fields are filled (`3 of 5`), and remembers whether it is folded.
+
+| Group | Fields |
+| --- | --- |
+| Change record | Change number, Change type, Category, State, Priority |
+| Risk and impact | Risk, Impact, Expected outage or service impact, Risk and impact analysis |
+| People | Requested by, Change owner, Implementer, Assignment group, Approvers or CAB, Peer reviewer |
+| Schedule | CAB date, Planned start, Planned end, Maintenance window, Time zone |
+| Scope | Short description, Affected services, Configuration items, Locations, Description, Justification, In scope, Out of scope, Prerequisites and dependencies |
+| Plans | Implementation plan summary, Test plan, Backout or rollback plan, Rollback trigger and decision point, Communication plan |
+| Closure | Outcome, Close notes |
+
+Every value is plain text, so nothing you type is rejected. Long fields are multi-line. Change type suggests Standard, Normal, and Emergency. State suggests Draft, Assess, Ready for CAB, Approved, Scheduled, Implement, Review, Closed, and Cancelled. Risk suggests Low, Moderate, and High, and Impact suggests Low, Medium, and High. Priority suggests 1 - Critical through 4 - Low. Outcome suggests Successful, Successful with issues, Unsuccessful, Rolled back, and Cancelled. The CAB date uses `YYYY-MM-DD`, and the planned start and end use `YYYY-MM-DD HH:MM`. A new runbook is a Normal change in Draft.
+
+### Steps
+
+**Steps** is a grid with these columns: Phase, Task, Details or commands, Target or CI, Owner, Expected result, Duration (min), Planned time, Status, Actual result, and Notes. A new runbook hides Planned time and Actual result. **Columns** shows or hides any of them. The first column numbers the steps within each phase, so the third rollback step is **Rollback 3**. Phase suggests Pre-check, Implementation, Validation, Rollback, Communication, and Post-implementation. Status suggests Not started, In progress, Done, Failed, and Skipped, and the status cell is colored by its value. Details, Expected result, Actual result, and Notes are multi-line. Enter adds a line there, and Ctrl+Enter (Cmd+Enter on a Mac) keeps the cell.
+
+The grid has **Add row**, **Copy** (the visible rows with a header row, ready to paste into a spreadsheet), **Duplicate**, **Delete**, **Move up**, **Move down**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group** by phase, owner, status, or target. **Move up** and **Move down** keep the order of the procedure, so they are off while a filter or grouping is on. A new row takes the phase of the last row. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell and adds rows for the rest. **Bulk edit** sets the status, phase, owner, target, duration, or planned time on the selected rows. A field left blank keeps what each row has.
+
+A line above the grid counts the steps, the steps done, failed, and in rollback, and adds up the durations of every step that is not a rollback step (`About 2 h 15 min before rollback`).
+
+Warnings sit at the top of the record and under the grid. Nothing blocks a save. They name a blank change number, a date that does not match its format, a planned end before the planned start, an emergency change with no justification, a high risk change with no backout plan, a runbook with steps but no Rollback or no Validation steps, a step with no task, and a duration that is not a number of minutes.
+
+### Runbook editor
+
+The open runbook uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to change runbook**, **More** (Create as template, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. Tags use the same tag box as diagrams and cable maps.
+
+Saving works the same way as a cable map: a new runbook is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary, such as ``Changed State from `Draft` to `Scheduled`.`` **Present** (F5) shows the runbook read-only, with zoom, Fit, and Title. It opens on the steps, and the bar switches to the change record, which lists only the filled fields. A saved runbook is up to 8 MB and up to 5,000 steps.
+
+### Import a step table
+
+**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. Headers are matched by column name, so `Phase`, `Task`, and `Expected result` land in those columns. Common spellings such as `Stage`, `Action`, `Command`, `CI`, `Assignee`, `Success criteria`, and `Minutes` are matched too. A `Step`, `Step number`, `No`, or `Sequence` column is ignored, because steps are numbered from their order. A column that matches nothing is listed as skipped. Review shows the first rows and the count. **Continue** asks for the file name and folder, and nothing is written until you create it. A blank status becomes Not started.
+
+### Runbook export
+
+**Export** offers **Markdown (MOP)**, CSV, JSON, PDF, Print, and **Share (HTML)**.
+
+- **Markdown (MOP)** is the document to attach to the change request. Its title is the change number and name. Each record group is a Field and Value table, long fields are their own sections, and each phase is a numbered step table.
+- **CSV** has the steps, with a Step column first and every step column in the order above, so it imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+- **PDF** is a white landscape document with the record and the visible step columns. It repeats the Step column when the columns continue on another page.
+- **Share (HTML)** is one offline HTML file with the record and a step table per phase. The card **Share** button downloads that same file.
+
+### Runbook templates
+
+The Template gallery has a **Change runbooks** section after **Circuit inventories**. It ships five starters: Router OS upgrade, Firewall rule change, Carrier circuit cutover, Access switch replacement, and BGP peer turn-up. Each one fills the record, including the test, backout, and communication plans, and has steps in every phase. The change number and dates are blank, so the only warning on a new runbook is the change number. Every host, address, and team name in them is synthetic.
+
+**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New change runbook from template:**. Saved runbook templates are `<data>/.templates/runbooks/<id>.json`. `GET` and `POST /api/runbook-templates`, `GET` and `DELETE /api/runbook-templates/:id`, and `POST /api/runbook-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
 
 ## Topology view
 

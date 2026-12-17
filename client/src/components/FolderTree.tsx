@@ -29,6 +29,7 @@ type FolderTreeProps = {
   onFolderDrop?: (path: string, event: DragPayload) => void;
   cableCounts?: ReadonlyMap<string, number>;
   circuitCounts?: ReadonlyMap<string, number>;
+  runbookCounts?: ReadonlyMap<string, number>;
 };
 
 function browserStorage(): Storage | null {
@@ -50,6 +51,7 @@ export function FolderTree({
   onFolderDrop,
   cableCounts,
   circuitCounts,
+  runbookCounts,
 }: FolderTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
     expandAncestors(readCollapsedFolders(window.localStorage), currentPath),
@@ -154,6 +156,7 @@ export function FolderTree({
           onFolderDrop={onFolderDrop}
           cableCounts={cableCounts}
           circuitCounts={circuitCounts}
+          runbookCounts={runbookCounts}
         />
       </div>
     </div>
@@ -224,6 +227,7 @@ function FolderLevel({
   onFolderDrop,
   cableCounts,
   circuitCounts,
+  runbookCounts,
 }: {
   nodes: TreeNode[];
   currentPath: string;
@@ -237,6 +241,7 @@ function FolderLevel({
   onFolderDrop?: (path: string, event: DragPayload) => void;
   cableCounts?: ReadonlyMap<string, number>;
   circuitCounts?: ReadonlyMap<string, number>;
+  runbookCounts?: ReadonlyMap<string, number>;
 }) {
   const folders = nodes.filter((node) => node.type === "folder");
   const files = nodes.filter((node) => node.type === "file");
@@ -247,7 +252,8 @@ function FolderLevel({
         const expandable = (folder.children ?? []).length > 0;
         const cables = cableCounts?.get(folder.path) ?? 0;
         const circuits = circuitCounts?.get(folder.path) ?? 0;
-        const counted = cables > 0 || circuits > 0;
+        const runbooks = runbookCounts?.get(folder.path) ?? 0;
+        const counted = cables > 0 || circuits > 0 || runbooks > 0;
         const expanded = expandable && !collapsed.has(folder.path);
         const active = currentPath === folder.path;
         const highlighted = dropHighlight?.path === folder.path;
@@ -299,7 +305,7 @@ function FolderLevel({
               >
                 <span className="folder-glyph" aria-hidden="true" />
                 <span className="tree-label">{folder.name}</span>
-                {counted ? <span className="tree-count">{folderCountLabel(folder, cables, circuits)}</span> : null}
+                {counted ? <span className="tree-count">{folderCountLabel(folder, cables, circuits, runbooks)}</span> : null}
               </button>
             </div>
             {expanded && folder.children ? (
@@ -316,6 +322,7 @@ function FolderLevel({
                 onFolderDrop={onFolderDrop}
                 cableCounts={cableCounts}
                 circuitCounts={circuitCounts}
+                runbookCounts={runbookCounts}
               />
             ) : null}
           </div>

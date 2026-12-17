@@ -60,7 +60,7 @@ export function BulkTagDialog({
   onApply,
 }: {
   items: readonly SelectableItem[];
-  /** Tags already on the selected diagrams, cable maps, and circuit inventories. Remove mode suggests these. */
+  /** Tags already on the selected diagrams, cable maps, circuit inventories, and change runbooks. Remove mode suggests these. */
   selectionTags?: readonly TagCount[];
   onClose: () => void;
   onApply: (mode: "add" | "remove", tag: string) => void;
@@ -95,7 +95,7 @@ export function BulkTagDialog({
         <h3 id="bulk-tag-title">Tag selected items</h3>
         <div className="bulk-tag-body">
           <p>
-            Folders are not tagged. Tags apply to diagrams, cable maps, and circuit inventories.{skipped}
+            Folders are not tagged. Tags apply to diagrams, cable maps, circuit inventories, and change runbooks.{skipped}
           </p>
           <div className="selection-tag-mode" role="group" aria-label="Tag action">
             <button type="button" className="btn btn-ghost" aria-pressed={mode === "add"} onClick={() => setMode("add")}>

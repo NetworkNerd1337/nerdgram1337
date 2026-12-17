@@ -15,6 +15,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { runbookCountsByFolder } from "../lib/runbookLibrary";
+import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
@@ -38,12 +40,14 @@ export function ConfigExplorerPage() {
   usePageTitle(pageTitle("Config explorer"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const { resolved } = useAppearance();
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
   const [paste, setPaste] = useState("");
@@ -83,8 +87,9 @@ export function ConfigExplorerPage() {
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of circuitInventories) paths.add(inventory.path);
+    for (const runbook of runbooks) paths.add(runbook.path);
     return paths;
-  }, [cableMaps, circuitInventories, tree]);
+  }, [cableMaps, circuitInventories, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -160,6 +165,8 @@ export function ConfigExplorerPage() {
           cableCounts={cableCounts}
           circuitInventories={circuitInventories}
           circuitCounts={circuitCounts}
+          runbooks={runbooks}
+          runbookCounts={runbookCounts}
           search=""
           onSearch={() => navigate("/")}
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

@@ -107,6 +107,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Select](docs/features.md#select).** Select folders, diagrams, cable maps, and circuit inventories, then move, tag, or trash them together. **Select all** includes other pages. A toast offers **Undo**, and Ctrl+Z does the same.
 - **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
 - **[Circuit inventory](docs/features.md#circuit-inventories).** A `.circuits.json` list of carrier circuits, with sites, demarcs, contracts, and support contacts. It does not change `.mmd` files or cable maps.
+- **[Change runbook](docs/features.md#change-runbooks).** A `.runbook.json` method of procedure for one change: the ITSM change record, risk, schedule, test and backout plans, and numbered steps by phase. It exports a Markdown MOP to attach to a change request.
 - **[Config explorer](docs/features.md#config-explorer).** Paste a Cisco, Arista EOS, or Junos configuration. The map stays in this browser, and passwords are hidden before they are drawn, copied, or exported.
 - **[Who's editing](docs/features.md#whos-editing).** Lists every diagram, cable map, and circuit inventory open in this library, including other instances on a shared folder.
 - **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.

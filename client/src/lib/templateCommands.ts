@@ -20,7 +20,7 @@ export type TemplateCommandSource = {
   category: string;
   diagramType: string;
   tags: readonly string[];
-  kind?: "diagram" | "cable" | "circuit";
+  kind?: "diagram" | "cable" | "circuit" | "runbook";
 };
 
 export function templatePaletteCommands(
@@ -36,11 +36,18 @@ export function templatePaletteCommands(
   };
   const use = templates.map(
     (template): PaletteCommand => ({
-      id: template.kind === "circuit" ? `template.circuit.${template.id}` : `template.use.${template.id}`,
+      id:
+        template.kind === "circuit"
+          ? `template.circuit.${template.id}`
+          : template.kind === "runbook"
+            ? `template.runbook.${template.id}`
+            : `template.use.${template.id}`,
       title: `${
         template.kind === "circuit"
           ? "New circuit inventory from template"
-          : template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
+          : template.kind === "runbook"
+            ? "New change runbook from template"
+            : template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
             ? "New cable map from template"
             : "New from template"
       }: ${template.title.trim() || template.id}`,
@@ -60,7 +67,9 @@ export function templatePaletteCommands(
         ctx.navigate(
           template.kind === "circuit"
             ? `/tools/circuits/new?template=${encodeURIComponent(template.id)}`
-            : `/templates?use=${encodeURIComponent(template.id)}`,
+            : template.kind === "runbook"
+              ? `/tools/runbooks/new?template=${encodeURIComponent(template.id)}`
+              : `/templates?use=${encodeURIComponent(template.id)}`,
         );
       },
     }),

@@ -11,6 +11,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { runbookCountsByFolder } from "../lib/runbookLibrary";
+import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
@@ -38,11 +40,13 @@ export function HealthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -122,8 +126,9 @@ export function HealthPage() {
     walk(tree);
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of circuitInventories) paths.add(inventory.path);
+    for (const runbook of runbooks) paths.add(runbook.path);
     return paths;
-  }, [cableMaps, circuitInventories, tree]);
+  }, [cableMaps, circuitInventories, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -212,6 +217,8 @@ export function HealthPage() {
           cableCounts={cableCounts}
           circuitInventories={circuitInventories}
           circuitCounts={circuitCounts}
+          runbooks={runbooks}
+          runbookCounts={runbookCounts}
           healthActive
           search=""
           onSearch={() => navigate("/")}

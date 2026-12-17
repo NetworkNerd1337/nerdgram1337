@@ -42,6 +42,7 @@ vi.mock("../src/api", async () => {
       readFile,
       listCableMaps,
       listCircuitInventories: async () => ({ inventories: [] }),
+      listRunbooks: async () => ({ runbooks: [] }),
       search,
       delete: deleteItem,
       move,
