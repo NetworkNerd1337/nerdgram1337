@@ -7,6 +7,7 @@ import { formatHistoryPreview } from "../lib/historyPreview";
 import { RevisionDiff } from "./RevisionDiff";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { formatDateTime } from "../lib/formatTime";
+import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 
 type HistoryDialogProps = {
   path: string;
@@ -16,6 +17,8 @@ type HistoryDialogProps = {
   subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook";
   onClose: () => void;
   onRestored: (file: FileWriteResult & { content: string }) => void;
+  /** Diagram history only: Compare offers Escalate to change runbook when this is set. */
+  onEscalate?: (runbook: RunbookDocument) => void;
 };
 
 function formatStamp(iso: string): string {
@@ -36,7 +39,7 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => !item.hasAttribute("disabled"));
 }
 
-export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram", onClose, onRestored }: HistoryDialogProps) {
+export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram", onClose, onRestored, onEscalate }: HistoryDialogProps) {
   useCloseOnEscape(onClose);
   useDateTimeFormat();
   const [revisions, setRevisions] = useState<RevisionSummary[]>([]);
@@ -238,6 +241,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             subject={subject}
             onClose={() => setCompare(null)}
             onDismiss={onClose}
+            onEscalate={subject === "diagram" ? onEscalate : undefined}
           />
         ) : (
           <>

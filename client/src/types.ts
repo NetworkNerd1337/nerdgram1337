@@ -69,15 +69,26 @@ export type HistoryDiff = {
   from: { ref: string; id: string | null; name: string | null; label: string; createdAt?: string | null };
   to: { ref: string; id: string | null; name: string | null; label: string; createdAt?: string | null };
   nodes?: {
-    added: { id: string }[];
-    removed: { id: string }[];
-    changed: { id: string }[];
+    added: { id: string; label?: string }[];
+    removed: { id: string; label?: string }[];
+    changed: { id: string; changes?: { field: string; from: string; to: string }[] }[];
   };
   edges?: {
-    added: { from: string; to: string; index: number }[];
-    removed: { from: string; to: string; index: number }[];
+    added: { from: string; to: string; index: number; label?: string }[];
+    removed: { from: string; to: string; index: number; label?: string }[];
     changed: { from: string; to: string; index: number }[];
   };
+  clicks?: {
+    added: { nodeId: string }[];
+    removed: { nodeId: string }[];
+    changed: { nodeId: string }[];
+  };
+  subgraphs?: {
+    added: { id: string; title: string }[];
+    removed: { id: string; title: string }[];
+    changed: { id: string; from: string; to: string }[];
+  };
+  frontMatter?: { field: string; from: string; to: string }[];
   text: {
     unified: string;
     rows: {

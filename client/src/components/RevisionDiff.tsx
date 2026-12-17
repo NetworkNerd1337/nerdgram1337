@@ -10,6 +10,8 @@ import { CableMergedDiff } from "./CableMergedDiff";
 import { PresentationView } from "./PresentationView";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { formatDateTime } from "../lib/formatTime";
+import { diagramDiffRunbook, diffHasChanges } from "../lib/diffRunbook";
+import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 
 type RevisionDiffProps = {
   path: string;
@@ -20,6 +22,11 @@ type RevisionDiffProps = {
   onClose: () => void;
   /** Closes the whole dialog. Shown as Close beside Back to history, in the same footer row. */
   onDismiss?: () => void;
+  /**
+   * Diagram history only. Turns the difference on screen into a new change runbook.
+   * The caller chooses where to save it. The diagram is not changed.
+   */
+  onEscalate?: (runbook: RunbookDocument) => void;
 };
 
 type View = "merged" | "side" | "text";
@@ -40,6 +47,14 @@ function captionLabel(label: string, createdAt: string | null | undefined): stri
   if (!createdAt) return label;
   if (label === createdAt || label === `Revision ${createdAt}`) return `Revision ${formatStamp(createdAt)}`;
   return label;
+}
+
+/** An endpoint as a runbook names it: its label, with the time when the label does not show it. */
+function endpointText(endpoint: HistoryDiff["from"]): string {
+  const label = captionLabel(endpoint.label, endpoint.createdAt);
+  if (!endpoint.createdAt) return label;
+  const stamp = formatStamp(endpoint.createdAt);
+  return label.includes(stamp) ? label : `${label}, ${stamp}`;
 }
 
 function fileStem(path: string, subject: string): string {
@@ -66,7 +81,7 @@ function ColumnHeading({
   );
 }
 
-export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject = "diagram", onClose, onDismiss }: RevisionDiffProps) {
+export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject = "diagram", onClose, onDismiss, onEscalate }: RevisionDiffProps) {
   useDateTimeFormat();
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
@@ -117,6 +132,12 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   const cableMap = subject === "cable map" || diff?.diagramType === "cable map";
+  const canEscalate = Boolean(onEscalate) && subject === "diagram" && !cableMap && diff !== null && !busy && diffHasChanges(diff);
+
+  const escalate = () => {
+    if (!diff || !onEscalate) return;
+    onEscalate(diagramDiffRunbook(diff, endpointText));
+  };
 
   const copySummary = async () => {
     if (!diff) return;
@@ -384,6 +405,11 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
           </div>
         ) : null}
         <div className="modal-actions">
+          {canEscalate ? (
+            <button type="button" className="btn btn-primary" onClick={escalate}>
+              Escalate to change runbook
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Back to history
           </button>
