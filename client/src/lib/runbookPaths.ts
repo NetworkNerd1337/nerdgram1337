@@ -6,6 +6,7 @@ import type { RunbookIndex } from "../hooks/useWorkspace";
 export const NO_RUNBOOKS: RunbookIndex[] = [];
 
 export const RUNBOOKS_HOME = "/tools/runbooks";
+export const RUNBOOK_NEW_HREF = "/tools/runbooks/new";
 
 export function runbookEditHref(filePath: string): string {
   return `/tools/runbooks/edit/${filePath}`;

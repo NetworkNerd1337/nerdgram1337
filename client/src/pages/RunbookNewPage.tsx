@@ -22,9 +22,10 @@ import { displayName, joinPath, parentPath } from "../lib/paths";
 
 /**
  * State a caller can pass: a draft from Import CSV, and the folder to save it in.
+ * `escalatedFrom` is the diagram path when the draft came from a version comparison.
  * `?template=<id>` starts from a shipped or saved change runbook template instead.
  */
-export type RunbookNewState = { runbook?: RunbookDocument; folder?: string };
+export type RunbookNewState = { runbook?: RunbookDocument; folder?: string; escalatedFrom?: string };
 
 export function RunbookNewPage() {
   const location = useLocation();
@@ -132,7 +133,9 @@ export function RunbookNewPage() {
         <p className="entry-lead">
           Give the runbook a file name and choose a folder. It is written to disk as a change
           runbook file right away, and the editor opens on it.
-          {state?.runbook
+          {state?.runbook && state.escalatedFrom
+            ? ` It starts from the difference between two versions of ${displayName(state.escalatedFrom)}, with ${initial?.steps.length ?? 0} step${initial?.steps.length === 1 ? "" : "s"}. The diagram is not changed.`
+            : state?.runbook
             ? ` It starts with ${initial?.steps.length ?? 0} imported step${initial?.steps.length === 1 ? "" : "s"}.`
             : fromTemplate
               ? ` It starts from the ${fromTemplate.name} template, with ${fromTemplate.steps.length} step${fromTemplate.steps.length === 1 ? "" : "s"}.`

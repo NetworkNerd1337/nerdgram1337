@@ -117,6 +117,9 @@ import { editorExitHref, folderHref } from "../lib/editorBreadcrumb";
 import { labExportNotice } from "../lib/exportNotice";
 import { pageTitle } from "../lib/pageTitle";
 import { displayName, joinPath, parentPath } from "../lib/paths";
+import type { RunbookNewState } from "./RunbookNewPage";
+import { RUNBOOK_NEW_HREF } from "../lib/runbookPaths";
+import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 import { PREVIEW_TOOLBAR_SINGLE_ROW_QUERY } from "../lib/presentationLayout";
 import { settingsBlockTooltip } from "../lib/problemText";
 import { setWorkspaceReplaceFolder } from "../lib/workspaceReplace";
@@ -1379,6 +1382,18 @@ export function EditorPage() {
   const dirty = code !== savedCode;
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const allowLeave = useRef(false);
+  /** Router state for a guarded leave. Escalate to change runbook carries its draft here. */
+  const leaveState = useRef<RunbookNewState | null>(null);
+  const escalateToRunbook = (runbook: RunbookDocument) => {
+    setHistoryOpen(false);
+    const state: RunbookNewState = { runbook, folder: parentPath(filePath), escalatedFrom: filePath };
+    if (dirty) {
+      leaveState.current = state;
+      setLeaveHref(RUNBOOK_NEW_HREF);
+      return;
+    }
+    navigate(RUNBOOK_NEW_HREF, { state });
+  };
   useEffect(() => {
     if (dirty) document.body.dataset.unsaved = "true";
     else delete document.body.dataset.unsaved;
@@ -2026,15 +2041,20 @@ export function EditorPage() {
           danger
           onConfirm={() => {
             const href = leaveHref;
+            const state = leaveState.current;
+            leaveState.current = null;
             setLeaveHref(null);
             allowLeave.current = true;
             if (href === "__back__") {
               window.setTimeout(() => window.history.go(-2), 0);
               return;
             }
-            navigate(href);
+            navigate(href, state ? { state } : undefined);
           }}
-          onCancel={() => setLeaveHref(null)}
+          onCancel={() => {
+            leaveState.current = null;
+            setLeaveHref(null);
+          }}
         />
       ) : null}
       {historyOpen && (
@@ -2043,6 +2063,7 @@ export function EditorPage() {
           lockToken={lockToken}
           canRestore={access === "edit"}
           onClose={() => setHistoryOpen(false)}
+          onEscalate={templateId ? undefined : escalateToRunbook}
           onRestored={(file) => {
             skipNextSave.current = true;
             lastSavedRef.current = file.content;

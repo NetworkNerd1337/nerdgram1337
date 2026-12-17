@@ -59,6 +59,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Revisions](#revisions)
   - [Baselines](#baselines)
   - [Compare](#compare)
+  - [Escalate to change runbook](#escalate-to-change-runbook)
   - [Confirmations](#confirmations)
   - [History API](#history-api)
   - [Where bookkeeping is stored](#where-bookkeeping-is-stored)
@@ -582,7 +583,7 @@ The name, note, and the time it was named live in the same `.meta` revision inde
 
 **Compare** in History shows what changed between two revisions, or between a revision and the current diagram. **Compare with baseline** starts from a named one.
 
-The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. The footer stays at the bottom of the comparison, under a divider. Export buttons are on the left, and **Back to history** and **Close** are on the right, in the same row. On a narrow window the row wraps. **Back to history** returns to the revision list. **Close** closes Version history. Escape does that too. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme.
+The compare window stays within the screen, about 90% of the window height, including when the window is not maximized. The title, From and To, and the Merged, Side by side, and Text choices stay put. The footer stays at the bottom of the comparison, under a divider. Export buttons are on the left, and **Back to history** and **Close** are on the right, in the same row. For a diagram whose two versions differ, **Escalate to change runbook** comes first on the right. On a narrow window the row wraps. **Back to history** returns to the revision list. **Close** closes Version history. Escape does that too. The comparison itself scrolls inside that frame. From, To, the picture, and the Save baseline Name and Note fields follow the app theme in dark, light, and the default theme.
 
 | View | What you see |
 | --- | --- |
@@ -593,6 +594,25 @@ The compare window stays within the screen, about 90% of the window height, incl
 | Text | The left column is From (older) and the right column is To (newer), with the version label and time. Added, removed, and changed lines use the same colours. Unchanged lines stay quieter. |
 
 **Change Summary** lists the changes in words. **Copy** puts those lines on the clipboard, one per line, and the button says Copied. Export writes an SVG, PNG, JPG, or PDF of the merged picture, or a Markdown summary. **Present** shows the same picture full screen. None of this writes the diagram. Restore is still the way to put an old revision back.
+
+### Escalate to change runbook
+
+A diagram comparison can become a [change runbook](#change-runbooks). **Escalate to change runbook** is in the compare footer for Mermaid diagrams only, and only when the two versions differ. Cable map, circuit inventory, and change runbook history do not have it.
+
+It opens the **New change runbook** dialog, the same one **Start a change runbook** uses. The file name starts as `<diagram name> change`, or the next free name in that folder, and the folder starts as the diagram's folder. Choose any folder there. **Cancel** returns to the diagram and writes nothing. **Create** writes the `.runbook.json` file and opens it in the runbook editor. If the diagram has unsaved edits, the editor asks before it leaves.
+
+Only the parts that describe the difference are filled in:
+
+| Field | Filled with |
+| --- | --- |
+| Short description | `Update <diagram name>` |
+| Description | The diagram path, the two versions compared, and the change summary |
+| Configuration items | The nodes added, removed, or changed, as `label (id)` |
+| In scope | The changed nodes, links, subgraphs, click links, and front matter, one group per line |
+| Implementation plan summary | The change summary, then only the changed lines of the text diff, `-` for From and `+` for To, with line numbers |
+| Backout or rollback plan | Restore the From version from Version history |
+
+Steps get one **Implementation** step per change in the summary, up to 100, and one more that points at the plan for the rest. A diagram type with no node and edge diff gets one text step. Then a **Validation** step compares the diagram with the From version again, and the last step is a **Rollback** step to restore the previous diagram version. Each step targets the diagram path and starts as Not started. The runbook is a Normal change in Draft. Owners, dates, approvers, risk, and impact stay blank for you to fill in. The diagram and its history are not changed.
 
 ### Confirmations
 
@@ -1091,7 +1111,7 @@ Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the 
 
 ### Change runbook screen
 
-The screen works the same way as the cable map and circuit inventory start screens. It offers **Start a change runbook**, **Import CSV**, and the runbooks already in the library. Search matches the file name, the path, tags, the change number, step tasks, and targets. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the name, the change number, type, and state, the step count, and the first few tasks, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd`, `.cablemap.json`, or `.circuits.json` is refused. An empty library says to start one, import a step table, or browse templates, and **templates** opens the Change runbooks section of the gallery.
+The screen works the same way as the cable map and circuit inventory start screens. It offers **Start a change runbook**, **Import CSV**, and the runbooks already in the library. Search matches the file name, the path, tags, the change number, step tasks, and targets. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the name, the change number, type, and state, the step count, and the first few tasks, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd`, `.cablemap.json`, or `.circuits.json` is refused. An empty library says to start one, import a step table, or browse templates, and **templates** opens the Change runbooks section of the gallery. A diagram's Version history can also start one from a comparison. See [Escalate to change runbook](#escalate-to-change-runbook).
 
 On the dashboard, runbooks have their own collapsible **Change runbooks** section after **Circuit inventories**, with the same cards, grid and list toggle, and page size choice. Dashboard search lists matching runbooks under that heading, and the card shows the change number, task, target, tag, or name that matched. **Select** includes runbooks, so they can be moved, tagged, or trashed with the other documents, with **Undo**. A folder card and the sidebar count runbooks (`2 diagrams · 1 change runbook`). Trash has a **Change runbooks** filter, and a restore keeps the `.runbook.json` extension. Recent, Bookmarks, and Who's editing open a runbook in the runbook editor.
 
