@@ -16,7 +16,7 @@ import { bulkUndoSteps, runUndo, type UndoApi } from "../src/lib/dashboardUndo";
 import { folderCountLabel } from "../src/lib/diagramLabel";
 import { displayName } from "../src/lib/paths";
 import { pruneRecent } from "../src/lib/recent";
-import { runbookExportName, runbookPdfRows, runbookTitle } from "../src/runbooks/download";
+import { runbookExportName, runbookPdfRecord, runbookPdfRows, runbookPrintSections, runbookTitle } from "../src/runbooks/download";
 import { emptyRunbook, STEP_FIELDS, type RunbookStep } from "../../server/src/runbooks/model.ts";
 import type { RunbookIndex } from "../src/hooks/useWorkspace";
 import type { CommandContext } from "../src/lib/commands";
@@ -179,7 +179,7 @@ describe("change runbook commands and export", () => {
     expect(ids).toContain("runbooks.export.markdown");
     expect(ids).not.toContain("runbooks.export.png");
     expect(runbookExportName("Core: upgrade", "markdown")).toBe("Core- upgrade-mop.md");
-    expect(runbookExportName("Core", "csv")).toBe("Core-steps.csv");
+    expect(runbookExportName("Core", "csv")).toBe("Core-runbook.csv");
     expect(runbookExportName("Core", "json")).toBe("Core.runbook.json");
     expect(runbookExportName("Core", "pdf")).toBe("Core-mop.pdf");
   });
@@ -200,5 +200,36 @@ describe("change runbook commands and export", () => {
     expect(rows[0]?.[0]).toBe("Step");
     expect(rows[0]).not.toContain("Phase");
     expect(rows.slice(1).map((row) => row[0])).toEqual(["Pre-check 1", "Implementation 1", "Rollback 1", "Rollback 2"]);
+  });
+});
+
+describe("change runbook PDF and print contents", () => {
+  const step = (id: string, phase: string, task: string): RunbookStep =>
+    ({ ...Object.fromEntries(STEP_FIELDS.map((field) => [field, ""])), id, phase, task }) as RunbookStep;
+
+  it("puts the filled change record first, then the steps on a new page", () => {
+    const doc = emptyRunbook("Core upgrade");
+    doc.fields.changeNumber = "CHG0001234";
+    doc.fields.backoutPlan = "Boot the previous image.\nReload.";
+    doc.steps = [step("s1", "Pre-check", "Save config"), step("s2", "Rollback", "Boot old image")];
+    expect(runbookPdfRecord(doc).map((section) => section.heading)).toEqual(["Change record", "Plans"]);
+    expect(runbookPdfRecord(doc)[1]!.rows).toEqual([["Backout or rollback plan", "Boot the previous image.\nReload."]]);
+    const sections = runbookPrintSections(doc);
+    expect(sections.map((section) => section.heading)).toEqual(["Change record", "Plans", "Steps"]);
+    expect(sections[0]!.layout).toBe("fields");
+    expect(sections[0]!.table[1]).toEqual(["Change number", "CHG0001234"]);
+    const steps = sections[2]!;
+    expect(steps.pageStart).toBe(true);
+    expect(steps.table.slice(1).map((row) => row[0])).toEqual(["Pre-check 1", "Rollback 1"]);
+  });
+
+  it("still prints a change record heading and the steps when nothing is filled in", () => {
+    const doc = emptyRunbook("Blank");
+    doc.fields.changeType = "";
+    doc.fields.state = "";
+    const sections = runbookPrintSections(doc);
+    expect(sections.map((section) => section.heading)).toEqual(["Change record", "Steps"]);
+    expect(sections[0]!.emptyText).toBe("No change record fields are filled in.");
+    expect(sections[1]!.emptyText).toBe("No steps yet.");
   });
 });

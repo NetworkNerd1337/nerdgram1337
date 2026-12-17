@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { DashboardBanner } from "../components/DashboardBanner";
-import { importStepTable } from "../../../server/src/runbooks/csv.ts";
+import { importStepTable, stepImportSummary } from "../../../server/src/runbooks/csv.ts";
 import { STEP_COLUMNS, DEFAULT_RUNBOOK_NAME, type RunbookDocument } from "../../../server/src/runbooks/model.ts";
 import { RUNBOOKS_HOME } from "../lib/runbookPaths";
 import { uploadFileChoice } from "../lib/uploadTypes";
@@ -52,7 +52,8 @@ export function RunbookImport({ onDraft }: { onDraft: (doc: RunbookDocument) => 
             <h2>Step table</h2>
             <p className="generate-hint">
               Paste a spreadsheet export with a header row, comma or tab separated. Headers such as {HEADER_HINT} are
-              matched by name. Other columns are listed and skipped.
+              matched by name. Other columns are listed and skipped. A CSV exported from a change runbook also fills
+              the change record.
             </p>
             <label className="cable-field">
               Data
@@ -86,13 +87,10 @@ export function RunbookImport({ onDraft }: { onDraft: (doc: RunbookDocument) => 
             {parsed.ignored.length > 0 ? (
               <div className="cable-note" role="status">Skipped columns: {parsed.ignored.join(", ")}.</div>
             ) : null}
-            {parsed.document.steps.length === 0 ? (
+            {parsed.document.steps.length === 0 && parsed.recordFields === 0 ? (
               <p className="empty-state">No steps were found. The first row must be a header row. Fix the paste and review again.</p>
             ) : (
-              <p className="generate-hint">
-                {parsed.document.steps.length} {parsed.document.steps.length === 1 ? "step" : "steps"} will be in the
-                new runbook.
-              </p>
+              <p className="generate-hint">{stepImportSummary(parsed.document.steps.length, parsed.recordFields)}</p>
             )}
             {parsed.document.steps.length > 0 ? (
               <table className="cable-table">
@@ -129,7 +127,7 @@ export function RunbookImport({ onDraft }: { onDraft: (doc: RunbookDocument) => 
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={parsed.document.steps.length === 0}
+                disabled={parsed.document.steps.length === 0 && parsed.recordFields === 0}
                 onClick={() => onDraft({ ...parsed.document, name: name.trim() || DEFAULT_RUNBOOK_NAME })}
               >
                 Continue
@@ -141,3 +139,4 @@ export function RunbookImport({ onDraft }: { onDraft: (doc: RunbookDocument) => 
     </div>
   );
 }
+

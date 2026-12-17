@@ -1057,7 +1057,23 @@ Saving works the same way as a cable map: a new inventory is written to disk rig
 
 ### Circuit export
 
-**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. CSV has every column, in the order above, so it imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. The PDF is a white landscape table of the visible columns. It repeats the Circuit ID column when the columns continue on another page. **Share (HTML)** is one offline HTML file with the visible columns, the same as a cable map share. The card **Share** button downloads that same file.
+**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. CSV, PDF, Print, and Share (HTML) first open **Export columns**, which picks the columns and their order. The command palette export commands open it too. JSON skips it, because JSON is the inventory file itself and is always whole.
+
+**Export columns** has **Available columns** on the left and **Columns to export** on the right. It opens with the common columns chosen: Circuit ID, Carrier, Service type, Bandwidth, Status, A site, Z site, Contract end, and Monthly cost.
+
+- **>** adds the selected available columns, and **>>** adds every column. **<** removes the selected columns, and **<<** removes them all.
+- Click selects a column, Ctrl+click (Cmd+click on a Mac) adds one to the selection, and Shift+click selects a range. In a list, the arrow keys, Home, and End move, Shift with an arrow extends the selection, Space toggles a column, and Enter moves the selection to the other list. A double-click moves one column.
+- **Move up** and **Move down** change the order of the selected export columns. The export uses that order.
+- **Reset to suggested** puts the common columns back.
+- With no columns chosen, the dialog says **Choose at least one column to export.**, and the export button stays off. **Cancel** and Escape close it without exporting.
+- On a narrow window, the lists stack, and the arrows point down to add and up to remove.
+
+The grid's **Columns** setting is not changed by an export, and the file is not saved because of one.
+
+- **CSV** has the chosen columns, with their names as the header row, so any set of columns imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+- **PDF** is a white landscape table of the chosen columns. It repeats the first chosen column, Circuit ID by default, when the columns continue on another page.
+- **Print** prints a table of the chosen columns, in black on white, and the grid on screen does not change.
+- **Share (HTML)** is one offline HTML file with the chosen columns. The card **Share** button on the circuit inventory screen and the dashboard downloads the visible columns without asking.
 
 ### Circuit templates
 
@@ -1113,15 +1129,16 @@ Saving works the same way as a cable map: a new runbook is written to disk right
 
 ### Import a step table
 
-**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. Headers are matched by column name, so `Phase`, `Task`, and `Expected result` land in those columns. Common spellings such as `Stage`, `Action`, `Command`, `CI`, `Assignee`, `Success criteria`, and `Minutes` are matched too. A `Step`, `Step number`, `No`, or `Sequence` column is ignored, because steps are numbered from their order. A column that matches nothing is listed as skipped. Review shows the first rows and the count. **Continue** asks for the file name and folder, and nothing is written until you create it. A blank status becomes Not started.
+**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. Headers are matched by column name, so `Phase`, `Task`, and `Expected result` land in those columns. Common spellings such as `Stage`, `Action`, `Command`, `CI`, `Assignee`, `Success criteria`, and `Minutes` are matched too. A `Step`, `Step number`, `No`, or `Sequence` column is ignored, because steps are numbered from their order. A column that matches nothing is listed as skipped. A CSV exported from a change runbook also fills the change record: fields are matched by name, and a field that matches nothing is listed as skipped. Review shows the first rows and the count of steps and record fields. **Continue** asks for the file name and folder, and nothing is written until you create it. A blank status becomes Not started.
 
 ### Runbook export
 
-**Export** offers **Markdown (MOP)**, CSV, JSON, PDF, Print, and **Share (HTML)**.
+**Export** offers **Markdown (MOP)**, CSV, JSON, PDF, Print, and **Share (HTML)**. Each one has the change record and the steps.
 
 - **Markdown (MOP)** is the document to attach to the change request. Its title is the change number and name. Each record group is a Field and Value table, long fields are their own sections, and each phase is a numbered step table.
-- **CSV** has the steps, with a Step column first and every step column in the order above, so it imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
-- **PDF** is a white landscape document with the record and the visible step columns. It repeats the Step column when the columns continue on another page.
+- **CSV** is the whole runbook in one file, `<name>-runbook.csv`. A **Change record** title row comes first, then a `Group,Field,Value` header and one row for every record field in the order above, blank or not. One blank row and a **Steps** title row follow, then the step table with a Step column first and every step column. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. Line breaks stay inside the quoted cell.
+- **PDF** is a white landscape document. The change record comes first: the title, then each record group that has text as a heading with a Field and Value table. Long text such as the plans wraps in full and continues onto the next page. The steps start on a new page under a **Steps** heading, as a table of the visible step columns with a Step column (`Rollback 2`) first. It repeats the Step column when the columns continue on another page.
+- **Print** prints the change record, then the steps on a new page, whichever tab is open. The printout is the same layout as the PDF, in black on white, and the editor on screen does not change.
 - **Share (HTML)** is one offline HTML file with the record and a step table per phase. The card **Share** button downloads that same file.
 
 ### Runbook templates

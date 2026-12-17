@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { dataFileExtension } from "../src/dataFiles.js";
 import { listWorkspaceTags } from "../src/tags.js";
-import { circuitCsvRows, importCircuitTable, visibleCircuitRows } from "../src/circuits/csv.js";
+import { circuitCsvRows, circuitRowsForColumns, importCircuitTable, visibleCircuitRows } from "../src/circuits/csv.js";
 import { diffCircuitText } from "../src/circuits/diff.js";
 import { isSyncedFile } from "../src/sync/layout.js";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../src/circuits/grid.js";
 import {
   CIRCUIT_COLUMNS,
+  CIRCUIT_EXPORT_SUGGESTED,
   CIRCUITS_KIND,
   DEFAULT_HIDDEN_COLUMNS,
   blankCircuit,
@@ -244,6 +245,33 @@ describe("circuit CSV", () => {
   it("reads a tab-separated paste", () => {
     const result = importCircuitTable("circuitId\tcarrier\nT-1\tExample Carrier\n", "Paste");
     expect(result.document.circuits[0]).toMatchObject({ circuitId: "T-1", carrier: "Example Carrier" });
+  });
+});
+
+describe("circuit export columns", () => {
+  it("suggests known columns for the export dialog", () => {
+    const ids = new Set(CIRCUIT_COLUMNS.map((column) => column.id));
+    expect(CIRCUIT_EXPORT_SUGGESTED.every((id) => ids.has(id))).toBe(true);
+    expect(CIRCUIT_EXPORT_SUGGESTED[0]).toBe("circuitId");
+  });
+
+  it("builds rows for the chosen columns in the chosen order and skips unknown ids", () => {
+    const rows = circuitRowsForColumns(sample(), ["mrc", "circuitId", "nope", "carrier"]);
+    expect(rows).toEqual([
+      ["Monthly cost", "Circuit ID", "Carrier"],
+      ["$1,200.50", "EXA-100-200", "Example Carrier"],
+      ["300", "SMP-9", "Sample Fiber"],
+    ]);
+    expect(circuitRowsForColumns(sample(), [])).toEqual([[], [], []]);
+  });
+
+  it("imports a CSV of some columns back by header name", async () => {
+    const { toCsv } = await import("../src/cableMap/csv.js");
+    const back = importCircuitTable(toCsv(circuitRowsForColumns(sample(), ["carrier", "circuitId", "mrc"])), "Subset");
+    expect(back.document.circuits.map((circuit) => [circuit.circuitId, circuit.carrier, circuit.mrc])).toEqual([
+      ["EXA-100-200", "Example Carrier", "$1,200.50"],
+      ["SMP-9", "Sample Fiber", "300"],
+    ]);
   });
 });
 

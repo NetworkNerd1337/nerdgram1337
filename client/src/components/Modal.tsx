@@ -16,6 +16,10 @@ type ModalProps = {
   className?: string;
   /** Pinned between the scrolling body and the action row. */
   footer?: ReactNode;
+  /** Disables the confirm button, and Enter does not confirm, until the dialog is ready. */
+  confirmDisabled?: boolean;
+  /** Id of the text that says why the confirm button is disabled. */
+  confirmDescribedBy?: string;
   onClose: () => void;
   onConfirm: () => void;
 };
@@ -28,6 +32,8 @@ export function Modal({
   secondaryAction,
   className,
   footer,
+  confirmDisabled = false,
+  confirmDescribedBy,
   onClose,
   onConfirm,
 }: ModalProps) {
@@ -39,7 +45,10 @@ export function Modal({
   useCloseOnEscape(onClose);
   useEffect(() => {
     const root = formRef.current;
-    root?.querySelector<HTMLElement>("input, select, textarea, button:not(.banner-dismiss)")?.focus();
+    (
+      root?.querySelector<HTMLElement>("[data-autofocus]") ??
+      root?.querySelector<HTMLElement>("input, select, textarea, button:not(.banner-dismiss)")
+    )?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || !root) return;
       const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => !item.hasAttribute("disabled"));
@@ -65,6 +74,7 @@ export function Modal({
   }, [returnFocus]);
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (confirmDisabled) return;
     onConfirm();
   };
 
@@ -93,7 +103,12 @@ export function Modal({
               Cancel
             </button>
           ) : null}
-          <button type="submit" className="btn btn-primary">
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={confirmDisabled}
+            aria-describedby={confirmDisabled ? confirmDescribedBy : undefined}
+          >
             {confirmLabel}
           </button>
         </div>
