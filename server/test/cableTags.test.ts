@@ -69,6 +69,7 @@ describe("cable map tags", () => {
       count: 3,
       diagrams: 2,
       cableMaps: 1,
+      circuitInventories: 0,
     });
   });
 });

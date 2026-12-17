@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isCableMapPath } from "./cableMap/model.js";
+import { isCircuitInventoryPath } from "./circuits/model.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -90,8 +91,14 @@ function isDiagramFile(name: string): boolean {
   return name.toLowerCase().endsWith(DIAGRAM_EXT);
 }
 
-/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. */
+/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. */
 export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
+  if (isCircuitInventoryPath(fromPath)) {
+    if (!isCircuitInventoryPath(toPath)) return "Circuit inventories use the .circuits.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.circuits\.json$/i.test(base)) return "Circuit inventories are not .mmd files.";
+    return null;
+  }
   if (isCableMapPath(fromPath)) {
     if (!isCableMapPath(toPath)) return "Cable maps use the .cablemap.json extension.";
     const base = toPath.split("/").pop() ?? "";
@@ -753,11 +760,12 @@ export async function duplicateItem(
     }
   }
 
-  const cableMap = isCableMapPath(fromRel);
-  if (!stat.isFile() || (!isDiagramFile(fromRel) && !cableMap)) {
+  // A cable map or a circuit inventory is its own document: copy the bytes, with no companion data.
+  const ownDocument = isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel);
+  if (!stat.isFile() || (!isDiagramFile(fromRel) && !ownDocument)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
-  if (cableMap) {
+  if (ownDocument) {
     await fs.copyFile(abs, destAbs);
     const copied = toRelativePath(destAbs);
     noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${copied}` });

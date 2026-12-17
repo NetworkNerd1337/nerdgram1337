@@ -15,6 +15,8 @@ import * as trash from "./trash.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import * as cableMaps from "./cableMap/store.js";
 import * as cableUserTemplates from "./cableMap/userTemplates.js";
+import { isCircuitInventoryPath } from "./circuits/model.js";
+import * as circuitInventories from "./circuits/store.js";
 import {
   createDevCors,
   createHostGuard,
@@ -1311,6 +1313,63 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/circuits", async (_req, res) => {
+    try {
+      res.json({ inventories: await circuitInventories.listCircuitInventories() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/circuits/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await circuitInventories.readCircuitInventory(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/circuits/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await circuitInventories.writeCircuitInventory(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/circuits/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await circuitInventories.trashCircuitInventory(
+        filePath,
+        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      );
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {
       const name = String(req.body?.name || "Cable map");
@@ -1412,9 +1471,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
-      const result = isCableMapPath(filePath)
-        ? await cableMaps.restoreCableRevision(filePath, id, token)
-        : await store.restoreRevision(filePath, id, token);
+      const result = isCircuitInventoryPath(filePath)
+        ? await circuitInventories.restoreCircuitRevision(filePath, id, token)
+        : isCableMapPath(filePath)
+          ? await cableMaps.restoreCableRevision(filePath, id, token)
+          : await store.restoreRevision(filePath, id, token);
       res.json(result);
     } catch (err) {
       sendError(res, err);
@@ -1429,8 +1490,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const absolute = resolveSafePath(requested);
     const relative = toRelativePath(absolute);
     const lower = relative.toLowerCase();
-    if (!lower.endsWith(".mmd") && !lower.endsWith(".cablemap.json")) {
-      throw Object.assign(new Error("Only .mmd diagram files and .cablemap.json cable maps can be locked"), {
+    if (!lower.endsWith(".mmd") && !lower.endsWith(".cablemap.json") && !lower.endsWith(".circuits.json")) {
+      throw Object.assign(new Error("Only .mmd diagrams, .cablemap.json cable maps, and .circuits.json circuit inventories can be locked"), {
         status: 400,
         code: "invalid",
       });
