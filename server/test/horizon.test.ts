@@ -73,7 +73,7 @@ describe("3.0 Horizon CLI and API", () => {
     expect(version.code).toBe(0);
     const body = JSON.parse(version.stdout) as { ok: boolean; version: string };
     expect(body.ok).toBe(true);
-    expect(body.version).toContain("Horizon");
+    expect(body.version).toContain("Sextant");
   });
 
   it("returns JSON errors with a numeric status and a code", async () => {

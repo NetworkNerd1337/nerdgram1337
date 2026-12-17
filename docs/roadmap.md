@@ -1,6 +1,6 @@
 # Roadmap
 
-3.0.5 Horizon is the current release. 3.1.0 Latitude is next. This is a plan, not a commitment. Scope and order can change.
+3.2.5 Sextant is the current release. It also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. The next milestone is not chosen yet. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -25,7 +25,7 @@
 
 ## Where we are
 
-The current release is 3.0.5 Horizon. The next milestone is 3.1.0 Latitude. 3.1.0 through 3.2.5 are planned below. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
+The current release is 3.2.5 Sextant. 3.0.5 Horizon is the previous release. 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant were built in order and published together as v3.2.5. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. The next milestone is not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -46,10 +46,10 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 2.7.0 | Octant | Released. Markmap integration: Config explorer and policy reference tree. |
 | 2.7.5 | Chronometer | Released. Cable maps, plus the rest of the Octant line. |
 | 3.0.0 | Horizon | Released. CLI, API, and schema stability. 3.0.x is maintenance on this line. |
-| 3.1.0 | Latitude | In progress. Carrier circuit inventory. |
-| 3.1.5 | Longitude | In progress. Change runbooks for CAB review. |
-| 3.2.0 | Equator | In progress. Rack elevations with power. |
-| 3.2.5 | Sextant | In progress. Fiber strands and splices inside Cable maps. |
+| 3.1.0 | Latitude | Released in v3.2.5. Carrier circuit inventory. |
+| 3.1.5 | Longitude | Released in v3.2.5. Change runbooks for CAB review. |
+| 3.2.0 | Equator | Released in v3.2.5. Rack elevations with power. |
+| 3.2.5 | Sextant | Current release. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. |
 
 ## 2.5.0 Crossstaff
 
@@ -135,11 +135,11 @@ By Horizon, Config explorer also hides the remaining SNMP, NTP, RADIUS, TACACS, 
 
 ### 3.0.x maintenance
 
-Later 3.0 patches stay on Horizon. The cable map start screen matches the dashboard for auto-refresh, tag filters, and the gallery, and From data names the file types each source accepts. The cable editor header returns to the cable maps screen. An empty Diagrams section links to templates. `/mcp` is rate limited. The iTop and TeemIP translator reads interface speed, management IP, and OS family. The cable map screen stays its own page and matches the dashboard for loading, errors, undo, rename, search, and diagram health. A card can be dropped on a folder, a refused drop shows the red banner, and the tag field stays a compact width with Add beside it.
+Later 3.0 patches stay on Horizon. 3.0.5 was the last 3.0 patch. The cable map start screen matches the dashboard for auto-refresh, tag filters, and the gallery, and From data names the file types each source accepts. The cable editor header returns to the cable maps screen. An empty Diagrams section links to templates. `/mcp` is rate limited. The iTop and TeemIP translator reads interface speed, management IP, and OS family. The cable map screen stays its own page and matches the dashboard for loading, errors, undo, rename, search, and diagram health. A card can be dropped on a folder, a refused drop shows the red banner, and the tag field stays a compact width with Add beside it.
 
 ## 3.1.0 Latitude
 
-In progress. The first version is on `main` under Unreleased in the changelog, and [Circuit inventories](features.md#circuit-inventories) describes it. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many circuit inventory documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
+Released in v3.2.5. It was not published on its own. [Circuit inventories](features.md#circuit-inventories) describes it, and the 3.1.0 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many circuit inventory documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
 
 ### Circuits
 
@@ -151,7 +151,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.1.5 Longitude
 
-In progress. The first version is on `main` under Unreleased in the changelog, and [Change runbooks](features.md#change-runbooks) describes it. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
+Released in v3.2.5. It was not published on its own. [Change runbooks](features.md#change-runbooks) describes it, and the 3.1.5 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
 
 ### Change runbooks
 
@@ -163,7 +163,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.0 Equator
 
-In progress. The first version is on `main` under Unreleased in the changelog, and [Rack elevations](features.md#rack-elevations) describes it. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many rack elevation documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login. Cable maps already draw a Rack and panel view of a schedule. This tool is the official elevation record.
+Released in v3.2.5. It was not published on its own. [Rack elevations](features.md#rack-elevations) describes it, and the 3.2.0 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many rack elevation documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login. Cable maps already draw a Rack and panel view of a schedule. This tool is the official elevation record.
 
 ### Elevations
 
@@ -175,7 +175,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.5 Sextant
 
-In progress. The first version is on `main` under Unreleased in the changelog, and [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
+Released as v3.2.5. This is the current release, and it also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. 3.0.5 Horizon is the previous release. [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
 
 ### Strands
 
@@ -191,7 +191,7 @@ You can follow one strand across splices from end to end on that map. Strand and
 
 ## Later milestones
 
-3.1.0 Latitude through 3.2.5 Sextant are planned above. Later milestones are not chosen yet.
+3.1.0 Latitude through 3.2.5 Sextant are released in v3.2.5. Later milestones are not chosen yet.
 
 ## Future ideas (not committed)
 

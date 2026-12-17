@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to 3.2.5 Sextant](#upgrading-to-325-sextant)
 - [Upgrading toward 3.0.0 Horizon](#upgrading-toward-300-horizon)
 - [Upgrading to 2.1.27](#upgrading-to-2127)
 - [Upgrading to 2.1.26](#upgrading-to-2126)
@@ -24,9 +25,18 @@ Paths in this document use two placeholders, always in code formatting so GitHub
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
 
+## Upgrading to 3.2.5 Sextant
+
+3.2.5 Sextant shipped on 2026-12-17. It is the first release after 3.0.5 Horizon, and it carries four roadmap milestones: 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. Diagrams and cable maps stay where they are, and nothing is migrated.
+
+- Three new tools add their own files to the library: circuit inventories (`.circuits.json`), change runbooks (`.runbook.json`), and rack elevations (`.racks.json`). An older release does not list them.
+- A cable map can now hold fiber cable details, splice points, and splices. A map without them is saved the same way as before.
+- On a shared data folder (Mode B in [Team use](team-use.md)), upgrade every instance before anyone edits a cable map with fiber details. An older instance does not know those fields and does not keep them when it saves that map.
+- The CLI, `/api/v1`, and MCP are unchanged from 3.0.
+
 ## Upgrading toward 3.0.0 Horizon
 
-3.0.0 Horizon shipped on 2026-12-13. 3.0.5 is the current patch. The changes below are the 3.0 line. Diagrams stay where they are.
+3.0.0 Horizon shipped on 2026-12-13. 3.0.5 was the last 3.0 patch. The changes below are the 3.0 line. Diagrams stay where they are.
 
 - A script that passed an unknown flag now exits 2. `--quiet` and `-q` are flags.
 - `--json` success is `ok: true` only when the exit code is 0. `status` is a number or `null`, never the string `error`.
@@ -178,7 +188,7 @@ There is no **Update now** for a ZIP. About shows the hand steps.
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.0.5 Horizon`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.2.5 Sextant`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 
