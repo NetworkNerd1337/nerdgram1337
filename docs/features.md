@@ -98,6 +98,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Circuit editor](#circuit-editor)
   - [Import a circuit table](#import-a-circuit-table)
   - [Circuit export](#circuit-export)
+  - [Circuit templates](#circuit-templates)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Check cache](#check-cache)
@@ -1019,7 +1020,7 @@ A cable map can store tags in its JSON as an optional `tags` list. A file that h
 
 ### Circuit inventory screen
 
-The screen works the same way as the cable map start screen. It offers **Start a circuit inventory**, **Import CSV**, and the inventories already in the library. Search matches the file name, the path, tags, circuit IDs, and carriers. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the circuit count and the first few circuits, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd` or `.cablemap.json` is refused.
+The screen works the same way as the cable map start screen. It offers **Start a circuit inventory**, **Import CSV**, and the inventories already in the library. Search matches the file name, the path, tags, circuit IDs, and carriers. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the circuit count and the first few circuits, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd` or `.cablemap.json` is refused. An empty library says to start one, import a CSV or TSV export, or browse templates, and **templates** opens the Circuit inventories section of the gallery. The empty dashboard section links there too.
 
 On the dashboard, inventories have their own collapsible **Circuit inventories** section after **Cable maps**, with the same cards, grid and list toggle, and page size choice. Dashboard search lists matching inventories under that heading, after Diagrams and Cable maps, and the card shows the circuit ID, carrier, tag, or name that matched. **Select** includes inventories, so they can be moved, tagged, or trashed with diagrams and cable maps, with **Undo**. A folder card and the sidebar count inventories (`2 diagrams · 1 circuit inventory`). Trash has a **Circuit inventories** filter, and a restore keeps the `.circuits.json` extension. Recent, Bookmarks, and Who's editing open an inventory in the circuit editor.
 
@@ -1041,7 +1042,7 @@ A new inventory hides A and Z address, Z device, Z port, IP addressing, install 
 
 ### Circuit editor
 
-The open inventory uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to circuit inventories**, **More** (History and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. A line above the grid totals the circuits, the active circuits, the carriers, and the monthly cost. The monthly cost adds values that are plain numbers, with an optional currency sign or commas. Tags use the same tag box as diagrams and cable maps.
+The open inventory uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to circuit inventory**, **More** (Create as template, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. A line above the grid totals the circuits, the active circuits, the carriers, and the monthly cost. The monthly cost adds values that are plain numbers, with an optional currency sign or commas. Tags use the same tag box as diagrams and cable maps.
 
 The grid has **Add row**, **Copy** (the visible rows with a header row, ready to paste into a spreadsheet), **Duplicate**, **Delete**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group** by carrier, status, service type, or A site. A column heading sorts. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell and adds rows for the rest. **Bulk edit** sets the status, carrier, service type, bandwidth, term, contract end, or support contact and phone on the selected rows. A field left blank keeps what each row has.
 
@@ -1056,6 +1057,16 @@ Saving works the same way as a cable map: a new inventory is written to disk rig
 ### Circuit export
 
 **Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. CSV has every column, in the order above, so it imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. The PDF is a white landscape table of the visible columns. It repeats the Circuit ID column when the columns continue on another page. **Share (HTML)** is one offline HTML file with the visible columns, the same as a cable map share. The card **Share** button downloads that same file.
+
+### Circuit templates
+
+The Template gallery has a **Circuit inventories** section after **Cable maps**. It ships five starters: Branch office internet, Data center dual carrier, MPLS hub and spokes, SD-WAN underlay, and Voice trunks. Each card shows the service types, the circuit count, and the carrier (or how many carriers). Every carrier, site, address block, phone number, and email in them is synthetic, and the contract dates are blank, so a new inventory does not open with contract warnings. Columns a template fills are shown, even ones a new inventory would hide.
+
+**Use template** opens the same `Use <title>` dialog as a cable map: a **File name** and a folder. **Create circuit inventory** writes the `.circuits.json` file and opens it in the circuit editor. If that folder already has an inventory with that name, the dialog says so and nothing is written. The command palette lists each one as **New circuit inventory from template:**, which opens **New circuit inventory** starting from that template.
+
+In the circuit editor, **More** → **Create as template** (also in the command palette) opens the same **Create as template** dialog as a cable map: Name, Description, and Tags, and the category is always User created. It saves a copy of the inventory as it is now. The file is not changed. A name already used by a circuit template shows the clash with **Replace**. After it saves, the editor shows **Saved as a circuit inventory template.** with **Open gallery** and **Dismiss**. The saved template is a card in **User created** with **Use template**, **Rename**, and **Delete**. Delete asks first and does not change inventories already created from it. To change a saved template, use it, edit the inventory, and save it again with **Create as template** and **Replace**.
+
+Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the saved cable map templates. `GET` and `POST /api/circuit-templates`, `GET` and `DELETE /api/circuit-templates/:id`, and `POST /api/circuit-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
 
 ## Topology view
 
@@ -1352,7 +1363,7 @@ A node that is already in a subgraph stays there. That includes a subgraph you w
 
 ### Categories
 
-The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Cable maps, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
+The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Cable maps, Circuit inventories, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram, cable map, or circuit inventory and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
 
 ### Cards
 
@@ -1373,6 +1384,8 @@ Each card shows a preview, the name, a short description, a category, and the di
 Shipped templates include a network topology, a home lab, and enterprise starters for a dual-datacenter hub-and-spoke with a DCI, a datacenter east-west breakout, a three-tier campus, a collapsed-core branch, an SD-WAN overlay, dual-ISP BGP, and out-of-band management (Network), a flowchart and a sequence (Software), WAN, internet edge, a cloud VPC, and hub networks for Azure, AWS, and GCP (Internet and Cloud), a firewall rule policy, a physical security system, and an IT and OT segmentation map (Security), Purdue, SCADA, an electric cooperative, a water plant, and a refinery (OT and Industrial), and a rack elevation (Data Center), plus the remaining WAN, security, industrial, data center, and planning starters. Planning includes radial maps for a project, a network refresh, and an incident postmortem. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737). Autonomous system numbers are documentation values (64496–64511) or private values (65000 and up).
 
 Cable maps are not files in `templates/`. The gallery adds Single IDF, MDF and two IDFs, Branch office, Campus backbone, Data center row, and Multi-floor riser. The names in those schedules are synthetic. They are not read from a `.mmd` file, and saving one writes a `.cablemap.json` file right away.
+
+Circuit inventory templates are not files in `templates/` either. The gallery adds Branch office internet, Data center dual carrier, MPLS hub and spokes, SD-WAN underlay, and Voice trunks. See [Circuit templates](#circuit-templates).
 
 Shipped files live in `templates/` at the project root, next to `reference/`. They are not in `diagrams/`, and they are not under `.meta`. To add a shipped template, drop a `.mmd` file in `templates/` and refresh the gallery. The file name is lowercase letters, numbers, and hyphens, such as `lab-wireless.mmd`. Files in subfolders are skipped. Start the file with Mermaid front matter: `title`, `config.theme` set to a built-in Mermaid theme, and a `nerdgram` block with `description`, `tags`, and `category`. The diagram has to be valid Mermaid or the preview shows “Preview unavailable.” No manifest is required. Put `category` in one of the section names above.
 

@@ -18,6 +18,7 @@ import {
 } from "../lib/circuitLibrary";
 import { CIRCUITS_HOME, circuitInventoryPresentHref } from "../lib/circuitPaths";
 import { downloadCircuitShareHtml } from "../lib/shareCircuits";
+import { circuitTemplatesHref } from "../lib/templateGallery";
 import { folderTagCounts, tagsKeptInFolder } from "../lib/folderTags";
 import type { CircuitInventoryIndex } from "../hooks/useWorkspace";
 import type { TreeNode } from "../types";
@@ -255,7 +256,8 @@ export function CircuitStart({
       ) : null}
       {noInventories ? (
         <div className="empty-state">
-          No circuit inventories here yet. Start one, or import a CSV or TSV export from a spreadsheet.
+          No circuit inventories here yet. Start one, import a CSV or TSV export from a spreadsheet, or
+          browse <Link to={circuitTemplatesHref()}>templates</Link>.
         </div>
       ) : null}
       {noMatches ? <p className="empty-state">No circuit inventories match that search.</p> : null}

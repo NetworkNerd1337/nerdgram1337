@@ -62,6 +62,8 @@ describe("shipped circuit inventory templates", () => {
       expect(doc.name).toBe(template.title);
       expect(template.summary).toEqual(circuitTemplateSummary(doc));
       expect(template.summary[0]).toBe(`${doc.circuits.length} circuits`);
+      const carriers = new Set(doc.circuits.map((circuit) => circuit.carrier));
+      expect(template.summary[2]).toBe(carriers.size === 1 ? [...carriers][0] : `${carriers.size} carriers`);
       const first = circuitTemplateById(template.id);
       first!.circuits[0].carrier = "Changed";
       expect(circuitTemplateById(template.id)!.circuits[0].carrier).not.toBe("Changed");

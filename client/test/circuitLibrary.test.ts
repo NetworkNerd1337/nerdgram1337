@@ -146,6 +146,7 @@ describe("circuit inventory commands", () => {
     saved: true,
     readOnly: false,
     onHistory: () => undefined,
+    onCreateTemplate: () => undefined,
     onPresent: () => undefined,
     onRename: () => undefined,
     onBookmark: () => undefined,

@@ -90,6 +90,7 @@ describe("template gallery filters", () => {
       "Data Center",
       "Operations & Planning",
       "Cable maps",
+      "Circuit inventories",
       "User created",
       "Lab",
       "Starter",

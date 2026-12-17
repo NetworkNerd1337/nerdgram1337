@@ -83,6 +83,7 @@ import {
   sortCircuitInventories,
 } from "../lib/circuitLibrary";
 import { downloadCircuitShareHtml } from "../lib/shareCircuits";
+import { circuitTemplatesHref } from "../lib/templateGallery";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -3131,7 +3132,8 @@ export function CircuitInventoryCards({
   if (inventories.length === 0) {
     return (
       <div className="empty-state">
-        No circuit inventories here yet. <Link to={`${CIRCUITS_HOME}/new`}>Start a circuit inventory</Link>
+        No circuit inventories here yet. <Link to={`${CIRCUITS_HOME}/new`}>Start a circuit inventory</Link> or browse circuit
+        inventory <Link to={circuitTemplatesHref()}>templates</Link>
       </div>
     );
   }

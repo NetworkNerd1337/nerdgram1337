@@ -353,7 +353,10 @@ const CIRCUIT_TEMPLATE_DEFS: readonly Omit<CircuitTemplate, "summary">[] = [
   },
 ];
 
-/** Card lines taken from the inventory so the preview cannot drift from the rows. */
+/**
+ * Card lines taken from the inventory so the preview cannot drift from the rows:
+ * the circuit count, the service types, and the carrier (or how many carriers).
+ */
 export function circuitTemplateSummary(doc: CircuitInventoryDocument): readonly string[] {
   const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))];
   const count = doc.circuits.length;
@@ -362,7 +365,7 @@ export function circuitTemplateSummary(doc: CircuitInventoryDocument): readonly 
   return [
     `${count} ${count === 1 ? "circuit" : "circuits"}`,
     services.length > 0 ? services.join(", ") : "Circuits",
-    carriers.length > 0 ? carriers.join(", ") : "Carrier",
+    carriers.length === 0 ? "No carrier" : carriers.length === 1 ? carriers[0] : `${carriers.length} carriers`,
   ];
 }
 
