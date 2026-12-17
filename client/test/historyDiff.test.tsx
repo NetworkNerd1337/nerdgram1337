@@ -138,6 +138,14 @@ describe("history diff dialog", () => {
     expect(container.querySelector(".modal-footer")).toBeNull();
     expect(container.querySelector(".diff-footer .modal-actions")?.textContent).toContain("Back to history");
     expect(dialogClose(container)?.textContent).toBe("Close");
+    // Back to history and Close share one footer row with the export buttons, not two stacked rows.
+    expect([...container.querySelectorAll(".diff-footer .modal-actions button")].map((button) => button.textContent)).toEqual([
+      "Back to history",
+      "Close",
+    ]);
+    expect(container.querySelector(".modal > .modal-actions")).toBeNull();
+    expect(container.querySelector(".diff-footer > .diff-export")).toBeTruthy();
+    expect(container.querySelector(".diff-toolbar > .diff-views")).toBeTruthy();
     expect(container.textContent).toContain("Export SVG");
     expect(container.textContent).toContain("Present");
     expect(container.querySelector("[aria-label='Diff legend']")).toBeTruthy();
@@ -630,7 +638,7 @@ describe("history diff dialog", () => {
 });
 
 function dialogClose(container: HTMLElement | null): HTMLButtonElement | undefined {
-  return [...(container?.querySelectorAll<HTMLButtonElement>(".modal > .modal-actions button") ?? [])].find(
+  return [...(container?.querySelectorAll<HTMLButtonElement>(".modal .modal-actions button") ?? [])].find(
     (button) => button.textContent === "Close",
   );
 }

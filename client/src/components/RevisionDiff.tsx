@@ -18,6 +18,8 @@ type RevisionDiffProps = {
   initialTo: string;
   subject?: "diagram" | "cable map" | "circuit inventory";
   onClose: () => void;
+  /** Closes the whole dialog. Shown as Close beside Back to history, in the same footer row. */
+  onDismiss?: () => void;
 };
 
 type View = "merged" | "side" | "text";
@@ -64,7 +66,7 @@ function ColumnHeading({
   );
 }
 
-export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject = "diagram", onClose }: RevisionDiffProps) {
+export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject = "diagram", onClose, onDismiss }: RevisionDiffProps) {
   useDateTimeFormat();
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
@@ -385,6 +387,11 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Back to history
           </button>
+          {onDismiss ? (
+            <button type="button" className="btn btn-ghost" onClick={onDismiss}>
+              Close
+            </button>
+          ) : null}
         </div>
       </div>
       {presenting && diff?.visualSource ? (

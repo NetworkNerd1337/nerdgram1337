@@ -237,6 +237,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             initialTo={compare.to}
             subject={subject}
             onClose={() => setCompare(null)}
+            onDismiss={onClose}
           />
         ) : (
           <>
@@ -382,11 +383,13 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             />
           </div>
         )}
-        <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </div>
+        {compare ? null : (
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
