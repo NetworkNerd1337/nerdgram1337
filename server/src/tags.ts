@@ -1,4 +1,5 @@
 import { listCableMaps } from "./cableMap/store.js";
+import { listCircuitInventories } from "./circuits/store.js";
 import { parseDiagram } from "./frontMatter.js";
 import { buildTree, readFile, skippedUnreadable, type TreeNode } from "./fsStore.js";
 import type { UnreadableDiagram } from "./readError.js";
@@ -16,6 +17,7 @@ export type WorkspaceTag = {
   count: number;
   diagrams: number;
   cableMaps: number;
+  circuitInventories: number;
 };
 
 let cache: { key: string; tags: WorkspaceTag[] } | null = null;
@@ -39,18 +41,20 @@ function flattenFiles(nodes: TreeNode[]): TreeNode[] {
 export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unreadable: UnreadableDiagram[] }> {
   const files = flattenFiles(await buildTree());
   const maps = await listCableMaps();
+  const inventories = await listCircuitInventories();
   const key = [
     ...files.map((file) => `${file.path}\0${file.mtimeMs ?? 0}`),
     ...maps.map((map) => `cable:${map.path}\0${map.mtimeMs}`),
+    ...inventories.map((inventory) => `circuits:${inventory.path}\0${inventory.mtimeMs}`),
   ].join("\n");
   if (cache?.key === key) return { tags: cache.tags, unreadable: [] };
   const unreadable: UnreadableDiagram[] = [];
-  const counts = new Map<string, { diagrams: number; cableMaps: number }>();
-  const addTag = (tag: string, seen: Set<string>, kind: "diagrams" | "cableMaps") => {
+  const counts = new Map<string, { diagrams: number; cableMaps: number; circuitInventories: number }>();
+  const addTag = (tag: string, seen: Set<string>, kind: "diagrams" | "cableMaps" | "circuitInventories") => {
     const text = tag.trim();
     if (!text || seen.has(text)) return;
     seen.add(text);
-    const current = counts.get(text) ?? { diagrams: 0, cableMaps: 0 };
+    const current = counts.get(text) ?? { diagrams: 0, cableMaps: 0, circuitInventories: 0 };
     current[kind] += 1;
     counts.set(text, current);
   };
@@ -71,8 +75,12 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
     const seen = new Set<string>();
     for (const tag of map.tags) addTag(tag, seen, "cableMaps");
   }
+  for (const inventory of inventories) {
+    const seen = new Set<string>();
+    for (const tag of inventory.tags) addTag(tag, seen, "circuitInventories");
+  }
   const tags = [...counts.entries()]
-    .map(([tag, parts]) => ({ tag, count: parts.diagrams + parts.cableMaps, ...parts }))
+    .map(([tag, parts]) => ({ tag, count: parts.diagrams + parts.cableMaps + parts.circuitInventories, ...parts }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, undefined, { sensitivity: "base" }));
   if (unreadable.length === 0 && cache?.key === key) return { tags: cache.tags, unreadable };
   if (unreadable.length === 0) cache = { key, tags };

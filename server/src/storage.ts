@@ -240,6 +240,8 @@ function insertSuffix(relativePath: string, suffix: string): string {
   const dataExt = dataFileExtension(base);
   const renamed = lower.endsWith(".cablemap.json")
     ? `${base.slice(0, -".cablemap.json".length)}${suffix}.cablemap.json`
+    : lower.endsWith(".circuits.json")
+    ? `${base.slice(0, -".circuits.json".length)}${suffix}.circuits.json`
     : lower.endsWith(".mmd")
     ? `${base.slice(0, -".mmd".length)}${suffix}.mmd`
     : dataExt

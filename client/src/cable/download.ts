@@ -49,7 +49,7 @@ export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 7
   const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
   const groups: number[][] = [];
   for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
-  const idAt = header.findIndex((label) => label.trim() === "Cable ID");
+  const idAt = header.findIndex((label) => label.trim() === "Cable ID" || label.trim() === "Circuit ID");
   const withId =
     idAt < 0
       ? groups
@@ -63,17 +63,38 @@ export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
 }
 
 export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name): Promise<void> {
+  const allRows = documentCsvRows(doc);
+  const trunkAt = allRows.findIndex((row) => (row[0] ?? "").trim() === "# trunks" && (row[1] ?? "").trim() === "Label");
+  const rows = trunkAt >= 0 ? allRows.slice(0, trunkAt) : allRows;
+  await downloadRowsPdf(rows, {
+    title: doc.name || "Cable map",
+    fileName: cableExportName(stem, "pdf"),
+    emptyText: "No cable runs yet.",
+    nonLatin: scheduleNeedsPrint(doc),
+  });
+}
+
+/** True when a cell has a character the PDF's Latin font cannot draw. */
+export function rowsNeedPrint(rows: readonly (readonly string[])[]): boolean {
+  return rows.some((row) => row.some((cell) => [...cell].some((char) => char.charCodeAt(0) > 255)));
+}
+
+/**
+ * A landscape letter PDF of a table. The first row is the header. Wide tables
+ * split into column groups, and each group repeats the Cable ID or Circuit ID column.
+ */
+export async function downloadRowsPdf(
+  rows: readonly (readonly string[])[],
+  options: { title: string; fileName: string; emptyText: string; nonLatin?: boolean },
+): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 28;
-  const allRows = documentCsvRows(doc);
-  const trunkAt = allRows.findIndex((row) => (row[0] ?? "").trim() === "# trunks" && (row[1] ?? "").trim() === "Label");
-  const rows = trunkAt >= 0 ? allRows.slice(0, trunkAt) : allRows;
   const usable = pageWidth - margin * 2;
   const groups = pdfColumnGroups(rows, usable);
-  const nonLatin = scheduleNeedsPrint(doc);
+  const nonLatin = options.nonLatin ?? rowsNeedPrint(rows);
   let y = margin;
   const paintHeader = (indexes: number[]) => {
     const colW = usable / Math.max(1, indexes.length);
@@ -99,7 +120,7 @@ export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name
     }
     paintPage();
     pdf.setFontSize(14);
-    pdf.text(latin(doc.name || "Cable map"), margin, y);
+    pdf.text(latin(options.title), margin, y);
     y += 16;
     if (groups.length > 1) {
       pdf.setFontSize(8);
@@ -118,7 +139,7 @@ export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name
     const colW = paintHeader(indexes);
     pdf.setFontSize(7);
     if (rows.length < 2) {
-      pdf.text("No cable runs yet.", margin, y);
+      pdf.text(options.emptyText, margin, y);
       return;
     }
     for (const row of rows.slice(1)) {
@@ -140,7 +161,7 @@ export async function downloadSchedulePdf(doc: CableMapDocument, stem = doc.name
       y += height;
     }
   });
-  pdf.save(cableExportName(stem, "pdf"));
+  pdf.save(options.fileName);
 }
 
 function latin(value: string): string {

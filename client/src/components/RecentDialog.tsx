@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { cableMapEditHref, isCableMapPath } from "../lib/cablePaths";
+import { isCableMapPath } from "../lib/cablePaths";
+import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { displayName } from "../lib/paths";
 import { formatDateTime } from "../lib/formatTime";
 import type { RecentEntry } from "../lib/recent";
@@ -12,7 +13,7 @@ import { sanitizeSvg } from "../cable/sanitizeSvg";
 
 type RecentDialogProps = {
   recent: RecentEntry[];
-  /** Cable map path to the same preview SVG the dashboard card draws. */
+  /** Cable map or circuit inventory path to the same preview SVG the dashboard card draws. */
   cablePreviews?: ReadonlyMap<string, string>;
   onClear: () => void;
   onRemove: (path: string) => void;
@@ -46,6 +47,8 @@ function typeIcon(isCableMap: boolean) {
 /** Same fallback the dashboard card uses when a cable map has no preview. */
 const CABLE_MAP_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Cable map</text></svg>';
+const CIRCUIT_PREVIEW =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Circuit inventory</text></svg>';
 
 type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
 
@@ -93,8 +96,7 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
 
   const openItem = useCallback(
     (item: RecentEntry) => {
-      const href = isCableMapPath(item.path) ? cableMapEditHref(item.path) : `/edit/${item.path}`;
-      navigate(href);
+      navigate(libraryEditHref(item.path));
     },
     [navigate],
   );
@@ -152,9 +154,13 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
             {pager.items.map((item, index) => {
               const name = displayName(item.path);
               const tip = name === item.path ? item.path : `${name} (${item.path})`;
-              const isCable = isCableMapPath(item.path);
+              const isCircuits = isCircuitInventoryPath(item.path);
+              // A circuit inventory draws its own preview, the same way a cable map does.
+              const isCable = isCableMapPath(item.path) || isCircuits;
               const meta = thumbs.get(item.path);
-              const cablePreview = isCable ? cablePreviews?.get(item.path) || CABLE_MAP_PREVIEW : "";
+              const cablePreview = isCable
+                ? cablePreviews?.get(item.path) || (isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
+                : "";
               return (
                 <li key={item.path} className="recent-row" role="gridcell">
                   <button

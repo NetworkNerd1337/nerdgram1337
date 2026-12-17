@@ -5,6 +5,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
+import { circuitCountsByFolder } from "../lib/circuitLibrary";
+import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import type { TreeNode } from "../types";
 import { Sidebar } from "./Sidebar";
@@ -25,11 +27,16 @@ function knownPathsFrom(tree: TreeNode[], maps: readonly { path: string }[]): Se
 /** The library sidebar for Settings, the Template gallery, and Syntax reference. */
 export function WorkspaceSidebar() {
   const navigate = useNavigate();
-  const { tree, cableMaps: loadedMaps, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
-  const knownPaths = useMemo(() => knownPathsFrom(tree, cableMaps), [cableMaps, tree]);
+  const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
+  const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const knownPaths = useMemo(
+    () => knownPathsFrom(tree, [...cableMaps, ...circuitInventories]),
+    [cableMaps, circuitInventories, tree],
+  );
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
 
   useEffect(() => {
@@ -61,6 +68,8 @@ export function WorkspaceSidebar() {
       attentionCount={attentionCount}
       currentFolder=""
       cableCounts={cableCounts}
+      circuitInventories={circuitInventories}
+      circuitCounts={circuitCounts}
       search=""
       onSearch={() => navigate("/")}
       onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

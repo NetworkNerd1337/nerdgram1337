@@ -13,9 +13,21 @@ export type CableMapIndex = {
   tags?: string[];
 };
 
+export type CircuitInventoryIndex = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  circuits: number;
+  circuitIds: string[];
+  carriers: string[];
+  preview?: string;
+  tags?: string[];
+};
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
+  const [circuitInventories, setCircuitInventories] = useState<CircuitInventoryIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -25,9 +37,13 @@ export function useWorkspace() {
     const mapsPromise = api.listCableMaps
       ? api.listCableMaps().catch(() => ({ maps: [] as CableMapIndex[] }))
       : Promise.resolve({ maps: [] as CableMapIndex[] });
-    const [treeRes, bookRes, mapsRes] = await Promise.all([api.tree(), api.bookmarks(), mapsPromise]);
+    const circuitsPromise = api.listCircuitInventories
+      ? api.listCircuitInventories().catch(() => ({ inventories: [] as CircuitInventoryIndex[] }))
+      : Promise.resolve({ inventories: [] as CircuitInventoryIndex[] });
+    const [treeRes, bookRes, mapsRes, circuitsRes] = await Promise.all([api.tree(), api.bookmarks(), mapsPromise, circuitsPromise]);
     setTree(treeRes.tree);
     setCableMaps(mapsRes.maps);
+    setCircuitInventories(circuitsRes.inventories);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -83,6 +99,7 @@ export function useWorkspace() {
   return {
     tree,
     cableMaps,
+    circuitInventories,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

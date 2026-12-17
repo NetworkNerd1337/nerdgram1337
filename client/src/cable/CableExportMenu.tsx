@@ -33,6 +33,7 @@ export function CableExportMenu({
   pictureDisabled,
   pictureTitle,
   schedule,
+  items,
   onSelect,
 }: {
   disabled?: boolean;
@@ -40,8 +41,11 @@ export function CableExportMenu({
   pictureTitle?: string;
   /** The schedule has no JPG or transparent PNG. Those belong to the picture views. */
   schedule?: boolean;
+  /** Only these exports, in menu order. Omit for every cable map export. */
+  items?: readonly CableExportId[];
   onSelect: (id: CableExportId) => void;
 }) {
+  const shown = items ? ITEMS.filter((item) => items.includes(item.id)) : ITEMS;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -115,7 +119,7 @@ export function CableExportMenu({
           aria-label="Export"
           onKeyDown={onMenuKey}
         >
-          {ITEMS.map((item) => {
+          {shown.map((item) => {
             const blocked = (item.picture && pictureDisabled) || (item.pictureOnly && schedule);
             const title = item.pictureOnly && schedule
               ? "JPG and a transparent PNG export a picture view."

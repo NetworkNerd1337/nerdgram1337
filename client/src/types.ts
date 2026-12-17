@@ -35,8 +35,8 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
-  kind?: "cablemap";
-  /** Diagrams and cable maps inside a deleted folder. Omitted for files. */
+  kind?: "cablemap" | "circuits";
+  /** Diagrams, cable maps, and circuit inventories inside a deleted folder. Omitted for files. */
   itemCount?: number;
 };
 

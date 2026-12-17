@@ -42,7 +42,10 @@ export { currentBootId };
 type LockFile = LockRecord & { stale: boolean };
 
 function openFileNoun(relativePath: string): string {
-  return relativePath.toLowerCase().endsWith(".cablemap.json") ? "cable map" : "diagram";
+  const lower = relativePath.toLowerCase();
+  if (lower.endsWith(".cablemap.json")) return "cable map";
+  if (lower.endsWith(".circuits.json")) return "circuit inventory";
+  return "diagram";
 }
 
 /**
@@ -176,7 +179,7 @@ function sameInstance(record: LockRecord, identity: InstanceIdentity): boolean {
 
 function diagramLabel(relativePath: string): string {
   const base = relativePath.split("/").pop() || relativePath;
-  return base.replace(/\.cablemap\.json$/i, "").replace(/\.mmd$/i, "") || base;
+  return base.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.mmd$/i, "") || base;
 }
 
 export function lockedMessage(record: LockRecord, identity: InstanceIdentity): string {
@@ -573,7 +576,13 @@ export async function listEditing(): Promise<EditorPresence[]> {
   const identity = await getInstanceIdentity();
   const locks = await eachLock();
   return locks
-    .filter((lock) => lock.token !== "unreadable" && (lock.path.endsWith(".mmd") || lock.path.toLowerCase().endsWith(".cablemap.json")))
+    .filter(
+      (lock) =>
+        lock.token !== "unreadable" &&
+        (lock.path.endsWith(".mmd") ||
+          lock.path.toLowerCase().endsWith(".cablemap.json") ||
+          lock.path.toLowerCase().endsWith(".circuits.json")),
+    )
     .map((lock) => ({
       path: lock.path,
       instanceName: rowInstanceName(lock, identity),

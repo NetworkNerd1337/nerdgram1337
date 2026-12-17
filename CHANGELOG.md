@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** Circuit inventory, the first part of 3.1.0 Latitude. It is a new tool under Tools for carrier circuits: circuit ID, carrier, account, service type, bandwidth, status, A and Z sites, demarcs, devices and ports, handoff, VLAN, contract term and dates, monthly cost, support contacts, and notes. Each inventory is a `.circuits.json` file in the library, with the same dashboard section, cards, search, tags, folders, drag and drop, rename, move, duplicate, trash, history, locks, Present, and export as cable maps. The grid warns about duplicate circuit IDs, bad dates, and contracts that end within 90 days. **Import CSV** reads a spreadsheet export, and Export offers CSV, JSON, PDF, Print, and Share (HTML).
 - **Docs:** A release, a merge, a tag, or an npm deprecation is allowed only when the maintainer asks for that action in the current task. The releases guide describes the annotated tag and how to deprecate the previous npm version (#760).
 - **Docs:** AGENTS.md is a harness-neutral guide for any coding agent, with a short start path, current checks, and the library-first rule for new tools. CLAUDE.md only points at it (#760).
 - The cable map start screen leaves a gap between Expand all / Collapse all and the empty-state box (#758).

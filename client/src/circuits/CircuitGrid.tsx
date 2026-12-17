@@ -1,0 +1,531 @@
+import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Modal } from "../components/Modal";
+import {
+  CIRCUIT_GROUP_CHOICES,
+  addCircuit,
+  bulkEditCircuits,
+  circuitSuggestions,
+  deleteCircuits,
+  duplicateCircuit,
+  fillDownVisibleCircuits,
+  filterCircuits,
+  groupCircuits,
+  inventorySummary,
+  pasteVisibleCircuits,
+  sortCircuits,
+  updateCircuit,
+  validateInventory,
+  type CircuitGroupBy,
+} from "../../../server/src/circuits/grid.ts";
+import {
+  CIRCUIT_COLUMNS,
+  CIRCUIT_STATUS_CHOICES,
+  DATE_FIELDS,
+  SERVICE_TYPE_CHOICES,
+  circuitFieldValue,
+  visibleCircuitColumns,
+  type Circuit,
+  type CircuitField,
+  type CircuitInventoryDocument,
+} from "../../../server/src/circuits/model.ts";
+
+/** Suggestions every inventory offers, before the values it already uses. */
+const COLUMN_CHOICES: Partial<Record<CircuitField, readonly string[]>> = {
+  status: CIRCUIT_STATUS_CHOICES,
+  serviceType: SERVICE_TYPE_CHOICES,
+  handoff: ["1000BASE-LX", "1000BASE-SX", "1000BASE-T", "10GBASE-LR", "10GBASE-SR", "100GBASE-LR4", "Copper RJ45"],
+  term: ["12 months", "24 months", "36 months", "60 months", "Month to month"],
+};
+
+const BULK_FIELDS: { id: CircuitField; label: string; placeholder: string }[] = [
+  { id: "carrier", label: "Carrier", placeholder: "Leave blank to keep" },
+  { id: "serviceType", label: "Service type", placeholder: "Leave blank to keep" },
+  { id: "bandwidth", label: "Bandwidth", placeholder: "Leave blank to keep" },
+  { id: "term", label: "Contract term", placeholder: "Leave blank to keep" },
+  { id: "contractEnd", label: "Contract end", placeholder: "YYYY-MM-DD, or blank to keep" },
+  { id: "supportContact", label: "Support contact", placeholder: "Leave blank to keep" },
+  { id: "supportPhone", label: "Support phone", placeholder: "Leave blank to keep" },
+];
+
+function moneyLabel(total: number | null): string {
+  if (total === null) return "";
+  return total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** One line with totals for the whole inventory. Filters do not change it. */
+export function CircuitSummary({ doc }: { doc: CircuitInventoryDocument }) {
+  const summary = inventorySummary(doc);
+  const money = moneyLabel(summary.monthlyCost);
+  return (
+    <p className="cable-hint circuit-summary">
+      {summary.circuits} {summary.circuits === 1 ? "circuit" : "circuits"}, {summary.active} active,{" "}
+      {summary.carriers} {summary.carriers === 1 ? "carrier" : "carriers"}
+      {money ? `. Monthly cost ${money}` : ""}
+    </p>
+  );
+}
+
+export function CircuitGrid({
+  doc,
+  onChange,
+  readOnly = false,
+  presenting = false,
+  onCellDraft,
+}: {
+  doc: CircuitInventoryDocument;
+  onChange: (next: CircuitInventoryDocument) => void;
+  readOnly?: boolean;
+  /** Present hides the edit toolbar and does not write sort changes back. */
+  presenting?: boolean;
+  onCellDraft?: (circuitId: string, columnId: string, value: string, committed: string) => void;
+}) {
+  const listId = useId();
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<{ column: string; direction: "asc" | "desc" } | null>(null);
+  const [group, setGroup] = useState<CircuitGroupBy>("none");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [focus, setFocus] = useState<{ id: string; column: string } | null>(null);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [hiddenDraft, setHiddenDraft] = useState<string[]>(doc.hiddenColumns);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [bulkPatch, setBulkPatch] = useState<Record<string, string>>({});
+  const [hint, setHint] = useState("");
+  const columns = visibleCircuitColumns(doc);
+  const warnings = useMemo(() => validateInventory(doc), [doc]);
+  const groups = useMemo(() => groupCircuits(filterCircuits(doc.circuits, filter), group), [doc.circuits, filter, group]);
+  const visibleIds = () => groups.flatMap((item) => item.circuits.map((circuit) => circuit.id));
+
+  const toggleSelected = (id: string, on: boolean) => {
+    setSelected((current) => (on ? [...new Set([...current, id])] : current.filter((item) => item !== id)));
+  };
+
+  const moveFocus = (id: string, column: string, rowDelta: number, colDelta: number) => {
+    const flat = groups.flatMap((item) => item.circuits);
+    const row = flat.findIndex((circuit) => circuit.id === id);
+    const columnIndex = columns.findIndex((item) => item.id === column);
+    const nextCircuit = flat[row + rowDelta];
+    const nextColumn = columns[columnIndex + colDelta];
+    if (!nextCircuit || !nextColumn) return;
+    const target = document.querySelector<HTMLInputElement>(`[data-circuit-cell="${nextCircuit.id}:${nextColumn.id}"]`);
+    target?.focus();
+    setFocus({ id: nextCircuit.id, column: nextColumn.id });
+  };
+
+  const onPaste = (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData("text/plain");
+    if (!text.includes("\t") && !text.includes("\n")) return;
+    event.preventDefault();
+    const columnIndex = columns.findIndex((item) => item.id === column);
+    onChange(pasteVisibleCircuits(doc, columns.map((item) => item.id), visibleIds(), id, Math.max(0, columnIndex), text));
+  };
+
+  const locked = readOnly || presenting;
+  const filtered = filter.trim() !== "" && groups.every((item) => item.circuits.length === 0) && doc.circuits.length > 0;
+
+  return (
+    <div className="cable-grid-wrap">
+      {presenting ? null : (
+        <div className="cable-toolbar" role="toolbar" aria-label="Inventory tools">
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addCircuit(doc))}>
+            Add row
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const header = columns.map((column) => column.label).join("\t");
+              const rows = groups
+                .flatMap((item) => item.circuits)
+                .map((circuit) => columns.map((column) => circuitFieldValue(circuit, column.id)).join("\t"));
+              const clipboard = navigator.clipboard;
+              if (!clipboard) return;
+              void clipboard.writeText([header, ...rows].join("\n"));
+            }}
+          >
+            Copy
+          </button>
+          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateCircuit(doc, focus.id))}>
+            Duplicate
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={readOnly || selected.length === 0}
+            onClick={() => {
+              onChange(deleteCircuits(doc, selected));
+              setSelected([]);
+            }}
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={readOnly}
+            onClick={() => {
+              if (!focus) {
+                setHint("Choose a cell, then fill down.");
+                return;
+              }
+              const circuit = doc.circuits.find((item) => item.id === focus.id);
+              if (!circuit) return;
+              setHint("");
+              onChange(fillDownVisibleCircuits(doc, focus.column, visibleIds(), focus.id, circuitFieldValue(circuit, focus.column), selected));
+            }}
+          >
+            Fill down
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={readOnly || selected.length === 0}
+            onClick={() => {
+              setBulkStatus("");
+              setBulkPatch({});
+              setBulkOpen(true);
+            }}
+          >
+            Bulk edit
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setHiddenDraft(doc.hiddenColumns);
+              setColumnsOpen(true);
+            }}
+          >
+            Columns
+          </button>
+          <label className="cable-inline">
+            Filter
+            <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter circuits" />
+          </label>
+          <label className="cable-inline">
+            Group
+            <select value={group} aria-label="Group circuits" onChange={(event) => setGroup(event.target.value as CircuitGroupBy)}>
+              {CIRCUIT_GROUP_CHOICES.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {hint ? <p className="cable-note" role="status">{hint}</p> : null}
+      {doc.circuits.length === 0 ? (
+        <p className="empty-state">No circuits yet. Add a row, or paste rows from a spreadsheet into the first cell.</p>
+      ) : null}
+      {filtered ? <p className="empty-state">No circuits match that filter.</p> : null}
+      <div className="cable-table-scroll">
+        <table className="cable-table circuit-table">
+          <thead>
+            <tr>
+              {presenting ? null : (
+                <th scope="col">
+                  <span className="visually-hidden">Select</span>
+                </th>
+              )}
+              {columns.map((column) => (
+                <th
+                  key={column.id}
+                  scope="col"
+                  aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const direction = sort?.column === column.id && sort.direction === "asc" ? "desc" : "asc";
+                      setSort({ column: column.id, direction });
+                      if (!locked) onChange(sortCircuits(doc, column.id, direction));
+                    }}
+                  >
+                    {column.label}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((item) => (
+              <GroupRows
+                key={item.key || "all"}
+                groupKey={item.key}
+                columns={columns}
+                circuits={item.circuits}
+                selected={selected}
+                listId={listId}
+                doc={doc}
+                onToggle={toggleSelected}
+                onChange={onChange}
+                onFocus={setFocus}
+                onMove={moveFocus}
+                onPaste={onPaste}
+                onCellDraft={onCellDraft}
+                readOnly={locked}
+                presenting={presenting}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {presenting
+        ? null
+        : columns.map((column) => (
+            <datalist id={`${listId}-${column.id}`} key={column.id}>
+              {circuitSuggestions(doc, column.id, COLUMN_CHOICES[column.id] ?? []).map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+          ))}
+      <div role="status" aria-live="polite">
+        {warnings.length > 0 ? (
+          <div className="cable-warnings">
+            {warnings.map((warning) => (
+              <p key={`${warning.circuitId}-${warning.message}`}>{warning.message}</p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {columnsOpen ? (
+        <Modal
+          title="Columns"
+          confirmLabel="Apply"
+          onClose={() => setColumnsOpen(false)}
+          onConfirm={() => {
+            onChange({ ...doc, hiddenColumns: hiddenDraft });
+            setColumnsOpen(false);
+          }}
+        >
+          <div className="cable-checks">
+            {CIRCUIT_COLUMNS.map((column) => (
+              <label key={column.id}>
+                <input
+                  type="checkbox"
+                  checked={!hiddenDraft.includes(column.id)}
+                  onChange={(event) =>
+                    setHiddenDraft((current) =>
+                      event.target.checked ? current.filter((id) => id !== column.id) : [...current, column.id],
+                    )
+                  }
+                />
+                {column.label}
+              </label>
+            ))}
+          </div>
+        </Modal>
+      ) : null}
+      {bulkOpen ? (
+        <Modal
+          title="Bulk edit"
+          confirmLabel="Apply"
+          onClose={() => setBulkOpen(false)}
+          onConfirm={() => {
+            onChange(bulkEditCircuits(doc, selected, { ...bulkPatch, status: bulkStatus }));
+            setBulkOpen(false);
+          }}
+        >
+          <p className="dialog-note">
+            Changes {selected.length} selected {selected.length === 1 ? "circuit" : "circuits"}. A blank field keeps what each row has.
+          </p>
+          <label className="cable-field">
+            Status
+            <select value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)}>
+              <option value="">Keep</option>
+              {CIRCUIT_STATUS_CHOICES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choice.charAt(0).toUpperCase() + choice.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {BULK_FIELDS.map((field) => (
+            <label className="cable-field" key={field.id}>
+              {field.label}
+              <input
+                value={bulkPatch[field.id] ?? ""}
+                list={`${listId}-bulk-${field.id}`}
+                placeholder={field.placeholder}
+                onChange={(event) => setBulkPatch((current) => ({ ...current, [field.id]: event.target.value }))}
+              />
+              <datalist id={`${listId}-bulk-${field.id}`}>
+                {circuitSuggestions(doc, field.id, COLUMN_CHOICES[field.id] ?? []).map((value) => (
+                  <option key={value} value={value} />
+                ))}
+              </datalist>
+            </label>
+          ))}
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+function GroupRows({
+  groupKey,
+  columns,
+  circuits,
+  selected,
+  listId,
+  doc,
+  onToggle,
+  onChange,
+  onFocus,
+  onMove,
+  onPaste,
+  onCellDraft,
+  readOnly,
+  presenting = false,
+}: {
+  groupKey: string;
+  columns: { id: CircuitField; label: string }[];
+  circuits: Circuit[];
+  selected: string[];
+  listId: string;
+  doc: CircuitInventoryDocument;
+  onToggle: (id: string, on: boolean) => void;
+  onChange: (next: CircuitInventoryDocument) => void;
+  onFocus: (focus: { id: string; column: string }) => void;
+  onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
+  onPaste: (id: string, column: string, event: ClipboardEvent<HTMLInputElement>) => void;
+  onCellDraft?: (circuitId: string, columnId: string, value: string, committed: string) => void;
+  readOnly: boolean;
+  presenting?: boolean;
+}) {
+  return (
+    <>
+      {groupKey ? (
+        <tr className="cable-group">
+          <th colSpan={columns.length + (presenting ? 0 : 1)} scope="colgroup">
+            {groupKey} ({circuits.length})
+          </th>
+        </tr>
+      ) : null}
+      {circuits.map((circuit) => {
+        const name = circuit.circuitId.trim() || circuit.id;
+        return (
+          <tr key={circuit.id}>
+            {presenting ? null : (
+              <td>
+                <input
+                  type="checkbox"
+                  disabled={readOnly}
+                  aria-label={`Select ${name}`}
+                  checked={selected.includes(circuit.id)}
+                  onChange={(event) => onToggle(circuit.id, event.target.checked)}
+                />
+              </td>
+            )}
+            {columns.map((column) => (
+              <td key={column.id} className={column.id === "circuitId" ? "cable-id-cell" : undefined}>
+                <CircuitCell
+                  key={`${circuit.id}:${column.id}`}
+                  circuitRow={circuit.id}
+                  columnId={column.id}
+                  label={`${column.label} for ${name}`}
+                  listId={`${listId}-${column.id}`}
+                  date={DATE_FIELDS.includes(column.id)}
+                  readOnly={readOnly}
+                  committed={circuitFieldValue(circuit, column.id)}
+                  onDraft={(value) => onCellDraft?.(circuit.id, column.id, value, circuitFieldValue(circuit, column.id))}
+                  onCommit={(value) => onChange(updateCircuit(doc, circuit.id, column.id, value))}
+                  onFocus={() => onFocus({ id: circuit.id, column: column.id })}
+                  onPaste={(event) => onPaste(circuit.id, column.id, event)}
+                  onMove={(rowDelta, colDelta) => onMove(circuit.id, column.id, rowDelta, colDelta)}
+                />
+              </td>
+            ))}
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
+/** A cell keeps keystrokes local until blur or Enter. Dates stay text so a partial or other format is kept and flagged. */
+function CircuitCell({
+  circuitRow,
+  columnId,
+  label,
+  listId,
+  date,
+  readOnly,
+  committed,
+  onDraft,
+  onCommit,
+  onFocus,
+  onPaste,
+  onMove,
+}: {
+  circuitRow: string;
+  columnId: string;
+  label: string;
+  listId: string;
+  date: boolean;
+  readOnly: boolean;
+  committed: string;
+  onDraft?: (value: string) => void;
+  onCommit: (value: string) => void;
+  onFocus: () => void;
+  onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
+  onMove: (rowDelta: number, colDelta: number) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(committed);
+  // A background save updates the committed value. Keep whatever the focused cell is showing.
+  if (!focused && text !== committed) setText(committed);
+  const commit = (value: string) => {
+    if (readOnly || value === committed) return;
+    onCommit(value);
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      onMove(1, 0);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      onMove(-1, 0);
+    } else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) {
+      commit(event.currentTarget.value);
+      onMove(0, 1);
+    } else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) {
+      commit(event.currentTarget.value);
+      onMove(0, -1);
+    }
+  };
+  return (
+    <input
+      data-circuit-cell={`${circuitRow}:${columnId}`}
+      aria-label={label}
+      list={date ? undefined : listId}
+      placeholder={date && !readOnly ? "YYYY-MM-DD" : undefined}
+      readOnly={readOnly}
+      value={text}
+      onChange={(event) => {
+        if (readOnly) return;
+        const value = event.target.value;
+        setText(value);
+        onDraft?.(value);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit(text);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        onFocus();
+      }}
+      onPaste={onPaste}
+      onKeyDown={onKeyDown}
+    />
+  );
+}

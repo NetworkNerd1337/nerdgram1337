@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isCableMapPath } from "./cableMap/model.js";
+import { isCircuitInventoryPath } from "./circuits/model.js";
 import { safeReadState } from "./dataHealth.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import {
@@ -113,6 +114,7 @@ function enqueueHistoryDirs<T>(dirs: string[], task: () => Promise<T>): Promise<
 
 /** Diagram revisions stay `.mmd`. Cable map revisions stay JSON beside the same index. */
 export function revisionFileName(id: string, relativePath: string): string {
+  if (isCircuitInventoryPath(relativePath)) return `${id}.circuits.json`;
   return isCableMapPath(relativePath) ? `${id}.cablemap.json` : `${id}.mmd`;
 }
 
@@ -455,7 +457,8 @@ function namedCount(index: RevisionIndex): number {
   return index.revisions.filter((revision) => isNamedRevision(revision)).length;
 }
 
-function historyKind(index: RevisionIndex): "diagram" | "cable map" {
+function historyKind(index: RevisionIndex): "diagram" | "cable map" | "circuit inventory" {
+  if (isCircuitInventoryPath(index.path)) return "circuit inventory";
   return isCableMapPath(index.path) ? "cable map" : "diagram";
 }
 

@@ -46,6 +46,10 @@ type SidebarProps = {
   healthActive?: boolean;
   /** Direct cable maps in each folder. The tree shows a count only when a folder has one. */
   cableCounts?: ReadonlyMap<string, number>;
+  /** Circuit inventories in the library, so Recent can draw their card preview. */
+  circuitInventories?: readonly { path: string; preview?: string }[];
+  /** Direct circuit inventories in each folder. */
+  circuitCounts?: ReadonlyMap<string, number>;
 };
 
 export function Sidebar({
@@ -76,11 +80,14 @@ export function Sidebar({
   onTrashDrop,
   healthActive = false,
   cableCounts,
+  circuitInventories,
+  circuitCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
+  const circuitsActive = pathname.startsWith("/tools/circuits");
   const settingsActive = pathname === "/settings";
   const templatesActive = pathname === "/templates";
   const referenceActive = pathname === "/reference";
@@ -93,8 +100,11 @@ export function Sidebar({
     for (const map of cableMaps ?? []) {
       if (map.preview) previews.set(map.path, map.preview);
     }
+    for (const inventory of circuitInventories ?? []) {
+      if (inventory.preview) previews.set(inventory.path, inventory.preview);
+    }
     return previews;
-  }, [cableMaps]);
+  }, [cableMaps, circuitInventories]);
   useEffect(() => {
     if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
       setRecentDialogOpen(false);
@@ -197,6 +207,9 @@ export function Sidebar({
           <Link className={`nav-link${cableActive ? " active" : ""}`} to="/tools/cables">
             Cable map
           </Link>
+          <Link className={`nav-link${circuitsActive ? " active" : ""}`} to="/tools/circuits">
+            Circuit inventory
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
           </Link>
@@ -226,6 +239,7 @@ export function Sidebar({
         onFolderDragLeave={onFolderDragLeave}
         onFolderDrop={onFolderDrop}
         cableCounts={cableCounts}
+        circuitCounts={circuitCounts}
       />
 
       {recentDialogOpen && (

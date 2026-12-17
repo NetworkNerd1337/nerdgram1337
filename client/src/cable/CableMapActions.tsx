@@ -34,11 +34,33 @@ export type CableFolderDrag = {
   onFolderDrop: (path: string, event: DragPayload) => void;
 };
 
+/** What differs between cable map cards and circuit inventory cards. Cable maps are the default. */
+export type LibraryCardKind = {
+  /** Lower-case noun used in error messages, such as "cable map". */
+  noun: string;
+  renameMessage: (name: string) => string | null;
+  renameTarget: (name: string) => string;
+  presentHref: (path: string) => string;
+  /** Omitted when the kind has no Share (HTML) download. */
+  share?: (path: string) => Promise<void>;
+  renameFieldId: string;
+};
+
+export const CABLE_CARD_KIND: LibraryCardKind = {
+  noun: "cable map",
+  renameMessage: cableRenameMessage,
+  renameTarget: cableRenameTarget,
+  presentHref: cableMapPresentHref,
+  share: downloadCableShareHtml,
+  renameFieldId: "cable-rename-name",
+};
+
 export function useCableMapActions(
   tree: TreeNode[],
   favorites: readonly string[],
   onChanged: () => void,
   cablePaths: readonly string[] = [],
+  cardKind: LibraryCardKind = CABLE_CARD_KIND,
 ) {
   const navigate = useNavigate();
   const [renamePath, setRenamePath] = useState<string | null>(null);
@@ -153,12 +175,12 @@ export function useCableMapActions(
           onClose={closeRename}
           onConfirm={() => {
             const from = renamePath;
-            const rejected = cableRenameMessage(renameValue);
+            const rejected = cardKind.renameMessage(renameValue);
             if (rejected) {
               showActionError(rejected, true);
               return;
             }
-            const nextName = cableRenameTarget(renameValue);
+            const nextName = cardKind.renameTarget(renameValue);
             if (!nextName) {
               showActionError("Name is required", true);
               return;
@@ -174,7 +196,7 @@ export function useCableMapActions(
                 onChanged();
               },
               (err: unknown) =>
-                showActionError(err instanceof ApiError ? err.message : "Could not rename that cable map.", true),
+                showActionError(err instanceof ApiError ? err.message : `Could not rename that ${cardKind.noun}.`, true),
             );
           }}
         >
@@ -183,7 +205,7 @@ export function useCableMapActions(
               {renameError}
             </div>
           ) : null}
-          <FileNameField id="cable-rename-name" value={renameValue} suffix="" autoFocus onChange={setRenameValue} />
+          <FileNameField id={cardKind.renameFieldId} value={renameValue} suffix="" autoFocus onChange={setRenameValue} />
         </Modal>
       ) : null}
       {movePath ? (
@@ -226,7 +248,7 @@ export function useCableMapActions(
                 onChanged();
               },
               (err: unknown) =>
-                showActionError(err instanceof ApiError ? err.message : "Could not move that cable map to the trash."),
+                showActionError(err instanceof ApiError ? err.message : `Could not move that ${cardKind.noun} to the trash.`),
             );
           }}
         />
@@ -296,7 +318,7 @@ export function useCableMapActions(
     void api.move(item.path, path).then(
       (moved) => finishMoveRef.current(item.path, moved.path),
       (err: unknown) =>
-        showErrorRef.current(err instanceof ApiError ? err.message : "Could not move that cable map."),
+        showErrorRef.current(err instanceof ApiError ? err.message : `Could not move that ${cardKind.noun}.`),
     );
   }, [taken]);
 
@@ -343,10 +365,10 @@ export function useCableMapActions(
       clearActionError();
       void api.toggleFavorite(path).then(
         () => onChanged(),
-        () => showActionError("Could not bookmark that cable map."),
+        () => showActionError(`Could not bookmark that ${cardKind.noun}.`),
       );
     },
-    onPresent: (path: string) => startPresentation(() => navigate(cableMapPresentHref(path))),
+    onPresent: (path: string) => startPresentation(() => navigate(cardKind.presentHref(path))),
     onRename: (path: string) => {
       clearActionError();
       setRenameValue(displayName(path));
@@ -360,18 +382,20 @@ export function useCableMapActions(
       clearActionError();
       void api.duplicate(path).then(
         () => onChanged(),
-        (err: unknown) => showActionError(err instanceof ApiError ? err.message : "Could not duplicate that cable map."),
+        (err: unknown) => showActionError(err instanceof ApiError ? err.message : `Could not duplicate that ${cardKind.noun}.`),
       );
     },
     onDelete: (path: string) => {
       clearActionError();
       setDeletePath(path);
     },
-    onShare: (path: string) => {
-      clearActionError();
-      void downloadCableShareHtml(path).catch((err: unknown) => {
-        showActionError(err instanceof Error ? err.message : "Could not share that cable map.");
-      });
-    },
+    onShare: cardKind.share
+      ? (path: string) => {
+          clearActionError();
+          void cardKind.share?.(path).catch((err: unknown) => {
+            showActionError(err instanceof Error ? err.message : `Could not share that ${cardKind.noun}.`);
+          });
+        }
+      : undefined,
   };
 }

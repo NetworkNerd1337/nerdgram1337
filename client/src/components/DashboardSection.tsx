@@ -5,12 +5,15 @@ import type { PageSize } from "./ListPager";
 export const DASHBOARD_FOLDERS_OPEN_KEY = "nerdgram.dashboard.foldersOpen";
 export const DASHBOARD_DIAGRAMS_OPEN_KEY = "nerdgram.dashboard.diagramsOpen";
 export const DASHBOARD_CABLES_OPEN_KEY = "nerdgram.dashboard.cablesOpen";
+export const DASHBOARD_CIRCUITS_OPEN_KEY = "nerdgram.dashboard.circuitsOpen";
 export const DASHBOARD_VIEW_KEY = "nerdgram.dashboard.view";
 export const DASHBOARD_FOLDERS_PAGE_KEY = "nerdgram.dashboard.foldersPageSize";
 export const DASHBOARD_DIAGRAMS_PAGE_KEY = "nerdgram.dashboard.diagramsPageSize";
 export const DASHBOARD_CABLES_PAGE_KEY = "nerdgram.dashboard.cablesPageSize";
+export const DASHBOARD_CIRCUITS_PAGE_KEY = "nerdgram.dashboard.circuitsPageSize";
 export const DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY = "nerdgram.dashboard.searchDiagramsPageSize";
 export const DASHBOARD_SEARCH_CABLES_PAGE_KEY = "nerdgram.dashboard.searchCablesPageSize";
+export const DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY = "nerdgram.dashboard.searchCircuitsPageSize";
 
 export const DASHBOARD_PAGE_SIZES = [20, 50, 100, "all"] as const satisfies readonly PageSize[];
 export const DASHBOARD_DEFAULT_PAGE_SIZE = 20 satisfies PageSize;

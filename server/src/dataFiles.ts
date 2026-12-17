@@ -6,8 +6,8 @@ export type DataFileExtension = (typeof DATA_FILE_EXTENSIONS)[number];
 
 export function dataFileExtension(name: string): DataFileExtension | "" {
   const lower = name.toLowerCase();
-  // A cable map ends in .json but it is its own document, not diagram data.
-  if (lower.endsWith(".cablemap.json")) return "";
+  // A cable map or a circuit inventory ends in .json but it is its own document, not diagram data.
+  if (lower.endsWith(".cablemap.json") || lower.endsWith(".circuits.json")) return "";
   return DATA_FILE_EXTENSIONS.find((ext) => lower.endsWith(ext)) ?? "";
 }
 

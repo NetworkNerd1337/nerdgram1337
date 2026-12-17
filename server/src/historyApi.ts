@@ -1,6 +1,9 @@
 import { isCableMapPath } from "./cableMap/model.js";
 import { readCableMap } from "./cableMap/store.js";
 import { diffCableText } from "./cableMap/diff.js";
+import { diffCircuitText } from "./circuits/diff.js";
+import { isCircuitInventoryPath } from "./circuits/model.js";
+import { readCircuitInventory } from "./circuits/store.js";
 import { diffDiagrams, type DiagramDiff } from "./diagramDiff.js";
 import * as store from "./fsStore.js";
 import {
@@ -66,6 +69,11 @@ function requirePath(filePath: string): string {
 }
 
 async function historyFile(filePath: string): Promise<{ path: string; content: string; mtimeMs: number; size: number; hash: string }> {
+  if (isCircuitInventoryPath(filePath)) {
+    const inventory = await readCircuitInventory(filePath);
+    const content = `${JSON.stringify(inventory.document)}\n`;
+    return { path: inventory.path, content, mtimeMs: Date.now(), size: Buffer.byteLength(content), hash: inventory.hash };
+  }
   if (!isCableMapPath(filePath)) return store.readFile(filePath);
   const loaded = await readCableMap(filePath);
   const content = `${JSON.stringify(loaded.document)}\n`;
@@ -115,6 +123,13 @@ export async function diffHistory(filePath: string, fromRef: unknown, toRef: unk
   const toText = typeof toRef === "string" && toRef.trim() ? toRef.trim() : "current";
   if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim()) {
     throw httpFail(400, "path and from are required", "invalid");
+  }
+  if (isCircuitInventoryPath(String(filePath))) {
+    const loaded = await readCircuitInventory(String(filePath));
+    const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
+    const from = await resolveEndpoint(file, fromRef.trim());
+    const to = await resolveEndpoint(file, toText);
+    return { path: file.path, from: from.endpoint, to: to.endpoint, ...diffCircuitText(from.content, to.content) };
   }
   if (isCableMapPath(String(filePath))) {
     const loaded = await readCableMap(String(filePath));

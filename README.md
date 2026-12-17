@@ -104,10 +104,11 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab. A lock from another instance shows the open time with [Date and time format](docs/features.md#date-and-time-format). The server sends that time as an ISO timestamp.
 - **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
 - **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to…** sits next to Rename and Delete.
-- **[Select](docs/features.md#select).** Select folders, diagrams, and cable maps, then move, tag, or trash them together. **Select all** includes other pages. A toast offers **Undo**, and Ctrl+Z does the same.
+- **[Select](docs/features.md#select).** Select folders, diagrams, cable maps, and circuit inventories, then move, tag, or trash them together. **Select all** includes other pages. A toast offers **Undo**, and Ctrl+Z does the same.
 - **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
+- **[Circuit inventory](docs/features.md#circuit-inventories).** A `.circuits.json` list of carrier circuits, with sites, demarcs, contracts, and support contacts. It does not change `.mmd` files or cable maps.
 - **[Config explorer](docs/features.md#config-explorer).** Paste a Cisco, Arista EOS, or Junos configuration. The map stays in this browser, and passwords are hidden before they are drawn, copied, or exported.
-- **[Who's editing](docs/features.md#whos-editing).** Lists every diagram and cable map open in this library, including other instances on a shared folder.
+- **[Who's editing](docs/features.md#whos-editing).** Lists every diagram, cable map, and circuit inventory open in this library, including other instances on a shared folder.
 - **[Import](docs/features.md#files).** Lucid CSV or JSON and Visio `.vsdx` become Mermaid diagrams. CSV, JSON, CDP, LLDP, routing tables, ARP and MAC tables, and network JSON open in From data.
 - **[Trash and history](docs/features.md#trash-and-history).** Delete moves a diagram or a folder into the trash. Compare stays on screen, and those times follow [Date and time format](docs/features.md#date-and-time-format).
 - **[Titles, themes, and notes](docs/features.md#titles-themes-and-notes).** A diagram can start with [Mermaid's YAML front matter](https://mermaid.js.org/config/configuration.html). Cards show the file name, and a different title on a second line.

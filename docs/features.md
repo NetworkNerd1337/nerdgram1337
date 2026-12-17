@@ -92,6 +92,12 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Views](#views)
   - [Export](#export)
   - [Sharing and locks](#sharing-and-locks)
+- [Circuit inventories](#circuit-inventories)
+  - [Circuit inventory screen](#circuit-inventory-screen)
+  - [Circuit columns](#circuit-columns)
+  - [Circuit editor](#circuit-editor)
+  - [Import a circuit table](#import-a-circuit-table)
+  - [Circuit export](#circuit-export)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Check cache](#check-cache)
@@ -1006,6 +1012,50 @@ A cable map can store tags in its JSON as an optional `tags` list. A file that h
 **Bookmark** says whether the map was added or removed, and the sidebar updates without a reload. A map that is moved to the trash leaves Recent on the dashboard, Diagram health, Config explorer, Who's editing, and the diagram editor. In Mode B the open map takes the same kind of lock as a diagram. Who's editing lists it and opens the cable editor. A lost lock stops autosave and says another window took over. If the file changed while you were editing, autosave pauses because the file on disk is different. You can reload, save your schedule as a copy, reload and keep your edits as a copy, or overwrite. The copy keeps your edits. The original file is what reloads. Overwrite moves the previous file to the trash. A saved map does not ask you to leave when autosave has already written the edit. Leaving waits for a save that blur started, and asks only when that save did not land. Leaving always waits for the pending save to land.
 
 ![Cable map schedule for a synthetic IDF, with a duplicate-port warning.](images/cable-map.png)
+
+## Circuit inventories
+
+**Circuit inventory** is under **Tools**, after **Cable map**, and **Circuit inventory** is in the command palette. It lists carrier circuits: who provides them, where they land, what they cost, and when the contract ends. An inventory is a `.circuits.json` file in the library, next to diagrams and cable maps. You can keep as many as you like, for example one per region or one per carrier, in any folder. A `.mmd` file and a cable map are never rewritten, moved, or deleted by this tool. GitHub sync does not upload `.circuits.json` files.
+
+### Circuit inventory screen
+
+The screen works the same way as the cable map start screen. It offers **Start a circuit inventory**, **Import CSV**, and the inventories already in the library. Search matches the file name, the path, tags, circuit IDs, and carriers. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections with **Expand all** and **Collapse all**, and **Untagged** last all behave as they do for cable maps. Each card has a short preview with the circuit count and the first few circuits, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. Rename, move, and trash show a toast with **Undo**. A card can be dragged onto a folder in the left pane. A rename that types `.mmd` or `.cablemap.json` is refused.
+
+On the dashboard, inventories have their own collapsible **Circuit inventories** section after **Cable maps**, with the same cards, grid and list toggle, and page size choice. Dashboard search lists matching inventories under that heading, after Diagrams and Cable maps, and the card shows the circuit ID, carrier, tag, or name that matched. **Select** includes inventories, so they can be moved, tagged, or trashed with diagrams and cable maps, with **Undo**. A folder card and the sidebar count inventories (`2 diagrams · 1 circuit inventory`). Trash has a **Circuit inventories** filter, and a restore keeps the `.circuits.json` extension. Recent, Bookmarks, and Who's editing open an inventory in the circuit editor.
+
+### Circuit columns
+
+Every value is plain text, so nothing you type is rejected. These columns are available:
+
+| Group | Columns |
+| --- | --- |
+| Circuit | Circuit ID, Carrier, Account number, Service type, Bandwidth, Status |
+| A end | A site, A address, A demarc, A device, A port |
+| Z end | Z site, Z address, Z demarc, Z device, Z port |
+| Handoff | Handoff, VLAN, IP addressing |
+| Contract | Contract term, Contract start, Contract end, Install date, Monthly cost |
+| Support | Support contact, Support phone, Support email |
+| Other | Notes |
+
+A new inventory hides A and Z address, Z device, Z port, IP addressing, install date, support contact, and support email. **Columns** shows or hides any of them. Status suggests planned, ordered, installing, active, pending disconnect, and disconnected. Service type suggests DIA, Broadband, MPLS, Ethernet (EPL), Ethernet (EVPL), Wavelength, Dark fiber, SD-WAN underlay, LTE/5G, SIP trunk, and PRI. Every column also suggests the values already in that inventory. Dates use `YYYY-MM-DD`.
+
+### Circuit editor
+
+The open inventory uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to circuit inventories**, **More** (History and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. A line above the grid totals the circuits, the active circuits, the carriers, and the monthly cost. The monthly cost adds values that are plain numbers, with an optional currency sign or commas. Tags use the same tag box as diagrams and cable maps.
+
+The grid has **Add row**, **Copy** (the visible rows with a header row, ready to paste into a spreadsheet), **Duplicate**, **Delete**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group** by carrier, status, service type, or A site. A column heading sorts. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell and adds rows for the rest. **Bulk edit** sets the status, carrier, service type, bandwidth, term, contract end, or support contact and phone on the selected rows. A field left blank keeps what each row has.
+
+Warnings sit under the grid. Nothing blocks a save. They name a row with no circuit ID, a circuit ID on more than one row, a date that is not `YYYY-MM-DD`, a contract end before its start, a contract that has ended, and a contract that ends within 90 days. A disconnected circuit is not warned about its contract.
+
+Saving works the same way as a cable map: a new inventory is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. **Present** (F5) shows the grid read-only, with the totals line, zoom, Fit, and Title. A saved inventory is up to 8 MB and up to 20,000 circuits.
+
+### Import a circuit table
+
+**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. Headers are matched by column name, so `Circuit ID`, `Carrier`, and `Contract end` land in those columns. Common spellings such as `Provider`, `Speed`, `CID`, and `MRC` are matched too. A column that matches nothing is listed as skipped. Review shows the first rows and the count. **Continue** asks for the file name and folder, and nothing is written until you create it. Columns that the file filled are shown in the new inventory, even ones a new inventory would hide.
+
+### Circuit export
+
+**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. CSV has every column, in the order above, so it imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. The PDF is a white landscape table of the visible columns. It repeats the Circuit ID column when the columns continue on another page. **Share (HTML)** is one offline HTML file with the visible columns, the same as a cable map share. The card **Share** button downloads that same file.
 
 ## Topology view
 
