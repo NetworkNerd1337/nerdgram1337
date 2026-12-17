@@ -72,6 +72,18 @@ scripts/                version check, supply chain, changelog notes, smoke scri
 .github/workflows/      ci.yml on pull requests and pushes to main. release.yml and docker-publish.yml on tags only
 ```
 
+## How the pieces connect
+
+Read this before a change that crosses the browser API, `/api/v1`, the CLI, or MCP.
+
+- **One process.** `server/src/app.ts` builds one Express app. It serves the browser routes under `/api`, mounts `/api/v1` with `mountAutomationApi` from `v1.ts`, mounts `/mcp` with `mountMcp` from `mcp/http.ts`, and in production serves `client/dist`. The Host and origin checks and `createMutationGuard` run before the browser routes.
+- **One store.** Browser routes and `/api/v1` handlers both read and write through `server/src/fsStore.ts`. A store change reaches both.
+- **Two MCP backends.** Both implement `McpBackend` in `server/src/mcp/backend.ts`. `/mcp` uses `localBackend.ts`, which calls the store and lint code in-process. `nerdgram mcp` over stdio uses `httpBackend.ts`, which calls `/api/v1` on a running server with a token. A new MCP tool needs both backends, and usually a `V1_ROUTES` entry.
+- **The CLI is an API client.** `server/src/cli.ts` calls `/api/v1` with `fetch` and a token. It never opens the data folder. A CLI command needs a v1 route first.
+- **Write conflicts.** `evaluateWrite` in `server/src/storage.ts` decides each save from the hash and mtime the caller last saw. A hash mismatch is a conflict, an mtime drift with the same bytes is not, an existing file with no baseline is refused, and identical bytes are a no-op. Edit locks under `<data>/.meta/locks/` sit on top of this.
+- **Background work.** `bootBackgroundTasks` in `server/src/boot.ts` starts sync loops, the diagram lint scan, and the update checker after the server listens. All of it stays off while another instance holds the data folder. Under Vitest the lint scan and update checker stay off unless a test opts in, so tests never call GitHub.
+- **Client calls.** Every UI request to the server goes through `client/src/api.ts`.
+
 ## Setup and checks
 
 Use Node 22 or later and npm 10 or later. That is the CLI `engines` field. CI runs the same checks on Node 22 and Node 24. The image is pinned `node:24` bookworm-slim. Run commands from the repo root unless a line says otherwise.
