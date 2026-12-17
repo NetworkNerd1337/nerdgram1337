@@ -12,7 +12,7 @@ import {
 import { api } from "../api";
 import { DialogHeader } from "./DialogHeader";
 import { searchDiagrams } from "../lib/diagramSearch";
-import { cableGalleryCards } from "../lib/cableGallery";
+import { cableGalleryCards, circuitGalleryCards, userCircuitGalleryCards } from "../lib/cableGallery";
 import { syncTemplateCommands } from "../lib/templateCommands";
 import type { DiagramSearchHit } from "../types";
 import "../lib/builtinCommands";
@@ -64,11 +64,16 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
       typeof api.cableTemplates === "function"
         ? api.cableTemplates().catch(() => ({ templates: [] }))
         : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.cableTemplates>>["templates"] });
+    const savedCircuits =
+      typeof api.circuitTemplates === "function"
+        ? api.circuitTemplates().catch(() => ({ templates: [] }))
+        : Promise.resolve({ templates: [] as Awaited<ReturnType<typeof api.circuitTemplates>>["templates"] });
     void Promise.all([
       api.templates().catch(() => ({ templates: [] })),
       savedCables,
+      savedCircuits,
     ])
-      .then(([result, cable]) => {
+      .then(([result, cable, circuit]) => {
         if (cancelled) return;
         syncTemplateCommands([
           ...result.templates,
@@ -89,6 +94,15 @@ export function CommandPaletteRoot({ children }: { children: ReactNode }) {
             diagramType: "Cable map",
             tags: item.tags,
             kind: "cable" as const,
+          })),
+          ...[...circuitGalleryCards(), ...userCircuitGalleryCards(circuit.templates)].map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: item.description,
+            category: item.category,
+            diagramType: item.diagramType,
+            tags: item.tags,
+            kind: "circuit" as const,
           })),
         ]);
         setTemplateEpoch((value) => value + 1);

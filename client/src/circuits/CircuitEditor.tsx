@@ -6,6 +6,7 @@ import { Brand } from "../components/Brand";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
 import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { HeaderActions } from "../components/HeaderActions";
+import { Modal } from "../components/Modal";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { CableExportMenu, type CableExportId } from "../cable/CableExportMenu";
@@ -117,6 +118,14 @@ export function CircuitEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [templateDialog, setTemplateDialog] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
+  const [templateTags, setTemplateTags] = useState("");
+  const [templateClash, setTemplateClash] = useState("");
+  const [templateError, setTemplateError] = useState("");
+  const [templateSaving, setTemplateSaving] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [historyToken, setHistoryToken] = useState<string | null>(null);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
   const [conflict, setConflict] = useState("");
@@ -673,6 +682,42 @@ export function CircuitEditor({
     setHistoryOpen(true);
   };
 
+  const openCreateTemplate = () => {
+    if (!doc) return;
+    setTemplateName(visibleStem);
+    setTemplateDescription("");
+    setTemplateTags((doc.tags ?? []).join(", "));
+    setTemplateClash("");
+    setTemplateError("");
+    setTemplateDialog(true);
+  };
+
+  const saveAsTemplate = async (replace = false) => {
+    if (!doc || templateSaving) return;
+    setTemplateClash("");
+    setTemplateError("");
+    setTemplateSaving(true);
+    try {
+      await api.createCircuitTemplate({
+        name: templateName.trim() || visibleStem,
+        description: templateDescription,
+        tags: templateTags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        document: doc,
+        replace,
+      });
+      setTemplateDialog(false);
+      setTemplateNotice("Saved as a circuit inventory template.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setTemplateClash(err.message);
+      } else {
+        setTemplateError(err instanceof Error ? err.message : "Could not save the template.");
+      }
+    } finally {
+      setTemplateSaving(false);
+    }
+  };
+
   useCommandHost({
     route: "circuits",
     actions: {},
@@ -690,6 +735,7 @@ export function CircuitEditor({
         saved: Boolean(path),
         readOnly,
         onHistory: openHistory,
+        onCreateTemplate: openCreateTemplate,
         onPresent: () => startPresentation(() => setPresenting(true)),
         onRename: startRename,
         onBookmark: toggleBookmark,
@@ -707,7 +753,7 @@ export function CircuitEditor({
       <div className={`cable-editor-frame cable-editor circuit-editor${presenting ? " is-presenting" : ""}`}>
         <header className="editor-top">
           <div className="editor-top-title">
-            <Link to={exitHref} aria-label={parentPath(shownPath) ? "Back to folder" : "Back to circuit inventories"}>
+            <Link to={exitHref} aria-label={parentPath(shownPath) ? "Back to folder" : "Back to circuit inventory"}>
               <Brand compact />
             </Link>
             <EditorBreadcrumb
@@ -731,9 +777,10 @@ export function CircuitEditor({
             ) : null}
           </div>
           <div className="editor-top-actions">
-            <HeaderActions className="header-actions" docs="circuits" backHref={CIRCUITS_HOME} backLabel="Back to circuit inventories" />
+            <HeaderActions className="header-actions" docs="circuits" backHref={CIRCUITS_HOME} backLabel="Back to circuit inventory" />
             <EditorMoreMenu
               items={[
+                { id: "template", label: "Create as template", disabled: !doc, onSelect: openCreateTemplate },
                 { id: "history", label: "History", disabled: !doc, onSelect: openHistory },
                 { id: "bookmark", label: bookmarkOn ? "Remove bookmark" : "Bookmark", disabled: !doc, onSelect: toggleBookmark },
               ]}
@@ -788,6 +835,57 @@ export function CircuitEditor({
           <p className="status-banner" role="status">
             {notice}
           </p>
+        ) : null}
+        {templateNotice ? (
+          <div className="editor-banner" role="status">
+            <div>{templateNotice}</div>
+            <div className="editor-banner-actions">
+              <Link className="btn btn-primary" to="/templates?category=User%20created#template-user-created">
+                Open gallery
+              </Link>
+              <button type="button" className="btn btn-ghost" onClick={() => setTemplateNotice(null)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {templateDialog ? (
+          <Modal
+            title="Create as template"
+            confirmLabel={templateSaving ? "Saving…" : "Save template"}
+            onClose={() => setTemplateDialog(false)}
+            onConfirm={() => void saveAsTemplate(false)}
+          >
+            <p className="dialog-note">
+              This saves a copy of the circuit inventory as it is now. The original file is not changed.
+              The category is User created.
+            </p>
+            {templateError ? <div className="error-banner">{templateError}</div> : null}
+            {templateClash ? (
+              <div className="error-banner">
+                {templateClash}{" "}
+                <button type="button" className="btn btn-ghost" onClick={() => void saveAsTemplate(true)}>
+                  Replace
+                </button>
+              </div>
+            ) : null}
+            <label htmlFor="circuit-template-name">Name</label>
+            <input id="circuit-template-name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} />
+            <label htmlFor="circuit-template-description">Description</label>
+            <input
+              id="circuit-template-description"
+              value={templateDescription}
+              onChange={(event) => setTemplateDescription(event.target.value)}
+            />
+            <label htmlFor="circuit-template-tags">Tags</label>
+            <input
+              id="circuit-template-tags"
+              value={templateTags}
+              onChange={(event) => setTemplateTags(event.target.value)}
+              placeholder="branch, wan"
+            />
+            <p className="file-name-hint">Category: User created</p>
+          </Modal>
         ) : null}
         {doc ? (
           <div className="cable-views">

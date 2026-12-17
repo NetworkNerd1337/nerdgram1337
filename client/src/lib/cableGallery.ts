@@ -4,10 +4,17 @@ import {
   cableTemplateById,
   isCableTemplateId,
 } from "../../../server/src/cableMap/templates.ts";
+import {
+  CIRCUIT_TEMPLATE_CATEGORY,
+  CIRCUIT_TEMPLATES,
+  circuitTemplateById,
+  isCircuitTemplateId,
+} from "../../../server/src/circuits/templates.ts";
+import type { CircuitTemplateRecord } from "../api";
 import type { TemplateSummary } from "../types";
 
 export type GalleryTemplate = TemplateSummary & {
-  kind: "diagram" | "cable";
+  kind: "diagram" | "cable" | "circuit";
   preview: readonly string[];
   previewText?: string;
 };
@@ -32,8 +39,61 @@ export function cableGalleryCards(): GalleryTemplate[] {
   }));
 }
 
+export function circuitGalleryCards(): GalleryTemplate[] {
+  return CIRCUIT_TEMPLATES.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: CIRCUIT_TEMPLATE_CATEGORY,
+    theme: null,
+    diagramType: "Circuit inventory",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "builtin",
+    kind: "circuit",
+    preview: item.summary,
+    previewText: item.summary.join("\n"),
+  }));
+}
+
+/** Cards for circuit templates saved with Create as template. They sit in User created. */
+export function userCircuitGalleryCards(templates: readonly CircuitTemplateRecord[]): GalleryTemplate[] {
+  return templates.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: item.category,
+    theme: null,
+    diagramType: "Circuit inventory",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "user",
+    kind: "circuit",
+    preview: item.summary ?? [],
+    previewText: (item.summary ?? []).join("\n"),
+  }));
+}
+
+/** Gallery cards of different kinds can share an id, so a pick is kind and id. */
+export function galleryKey(template: Pick<GalleryTemplate, "id" | "kind">): string {
+  return `${template.kind}:${template.id}`;
+}
+
 export function diagramGalleryCards(templates: readonly TemplateSummary[]): GalleryTemplate[] {
   return templates.map((item) => ({ ...item, kind: "diagram", preview: [] }));
 }
 
-export { cableTemplateById, CABLE_TEMPLATE_CATEGORY, isCableTemplateId };
+export {
+  cableTemplateById,
+  CABLE_TEMPLATE_CATEGORY,
+  circuitTemplateById,
+  CIRCUIT_TEMPLATE_CATEGORY,
+  isCableTemplateId,
+  isCircuitTemplateId,
+};

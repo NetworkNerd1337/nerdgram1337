@@ -27,6 +27,17 @@ import type {
   VersionInfo,
 } from "./types";
 
+/** A circuit inventory template saved with Create as template. */
+export type CircuitTemplateRecord = {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: string;
+  summary: string[];
+  document: unknown;
+};
+
 export type ListenHostStatus = {
   saved: string;
   persisted: boolean;
@@ -690,6 +701,28 @@ export const api = {
     }),
   deleteCableTemplate: (id: string) =>
     request<void>(`/api/cable-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  circuitTemplates: () =>
+    request<{ templates: CircuitTemplateRecord[] }>("/api/circuit-templates"),
+  readCircuitTemplate: (id: string) =>
+    request<CircuitTemplateRecord>(`/api/circuit-templates/${encodeURIComponent(id)}`),
+  createCircuitTemplate: (body: {
+    name?: string;
+    description?: string;
+    tags?: string[];
+    document: CircuitInventoryDocument;
+    replace?: boolean;
+  }) =>
+    request<CircuitTemplateRecord>("/api/circuit-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  renameCircuitTemplate: (id: string, name: string) =>
+    request<CircuitTemplateRecord>(`/api/circuit-templates/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteCircuitTemplate: (id: string) =>
+    request<void>(`/api/circuit-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>

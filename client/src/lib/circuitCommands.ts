@@ -16,6 +16,7 @@ export type CircuitCommandHandlers = {
   saved: boolean;
   readOnly: boolean;
   onHistory: () => void;
+  onCreateTemplate: () => void;
   onPresent: () => void;
   onRename: () => void;
   onBookmark: () => void;
@@ -77,6 +78,15 @@ export function circuitEditorCommands(handlers: CircuitCommandHandlers): Palette
         run: () => handlers.onExport(id),
       }),
     ),
+    {
+      id: "circuits.createTemplate",
+      title: "Create as template",
+      section: "Editor",
+      keywords: ["template", "gallery", "starter"],
+      order: 241,
+      when: circuits,
+      run: () => handlers.onCreateTemplate(),
+    },
     {
       id: "circuits.addRow",
       title: "Add circuit",
