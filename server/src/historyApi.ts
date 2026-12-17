@@ -4,6 +4,9 @@ import { diffCableText } from "./cableMap/diff.js";
 import { diffCircuitText } from "./circuits/diff.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
 import { readCircuitInventory } from "./circuits/store.js";
+import { diffRunbookText } from "./runbooks/diff.js";
+import { isRunbookPath } from "./runbooks/model.js";
+import { readRunbook } from "./runbooks/store.js";
 import { diffDiagrams, type DiagramDiff } from "./diagramDiff.js";
 import * as store from "./fsStore.js";
 import {
@@ -69,6 +72,11 @@ function requirePath(filePath: string): string {
 }
 
 async function historyFile(filePath: string): Promise<{ path: string; content: string; mtimeMs: number; size: number; hash: string }> {
+  if (isRunbookPath(filePath)) {
+    const runbook = await readRunbook(filePath);
+    const content = `${JSON.stringify(runbook.document)}\n`;
+    return { path: runbook.path, content, mtimeMs: Date.now(), size: Buffer.byteLength(content), hash: runbook.hash };
+  }
   if (isCircuitInventoryPath(filePath)) {
     const inventory = await readCircuitInventory(filePath);
     const content = `${JSON.stringify(inventory.document)}\n`;
@@ -123,6 +131,13 @@ export async function diffHistory(filePath: string, fromRef: unknown, toRef: unk
   const toText = typeof toRef === "string" && toRef.trim() ? toRef.trim() : "current";
   if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim()) {
     throw httpFail(400, "path and from are required", "invalid");
+  }
+  if (isRunbookPath(String(filePath))) {
+    const loaded = await readRunbook(String(filePath));
+    const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
+    const from = await resolveEndpoint(file, fromRef.trim());
+    const to = await resolveEndpoint(file, toText);
+    return { path: file.path, from: from.endpoint, to: to.endpoint, ...diffRunbookText(from.content, to.content) };
   }
   if (isCircuitInventoryPath(String(filePath))) {
     const loaded = await readCircuitInventory(String(filePath));

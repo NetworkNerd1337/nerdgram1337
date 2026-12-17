@@ -41,6 +41,7 @@ vi.mock("../src/api", async () => {
       createFolder,
       listCableMaps,
       listCircuitInventories: async () => ({ inventories: [] }),
+      listRunbooks: async () => ({ runbooks: [] }),
     },
   };
 });

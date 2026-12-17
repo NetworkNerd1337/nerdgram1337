@@ -24,10 +24,26 @@ export type CircuitInventoryIndex = {
   tags?: string[];
 };
 
+export type RunbookIndex = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  steps: number;
+  changeNumber: string;
+  changeType: string;
+  state: string;
+  plannedStart: string;
+  tasks: string[];
+  targets: string[];
+  preview?: string;
+  tags?: string[];
+};
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
   const [circuitInventories, setCircuitInventories] = useState<CircuitInventoryIndex[]>([]);
+  const [runbooks, setRunbooks] = useState<RunbookIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -40,10 +56,20 @@ export function useWorkspace() {
     const circuitsPromise = api.listCircuitInventories
       ? api.listCircuitInventories().catch(() => ({ inventories: [] as CircuitInventoryIndex[] }))
       : Promise.resolve({ inventories: [] as CircuitInventoryIndex[] });
-    const [treeRes, bookRes, mapsRes, circuitsRes] = await Promise.all([api.tree(), api.bookmarks(), mapsPromise, circuitsPromise]);
+    const runbooksPromise = api.listRunbooks
+      ? api.listRunbooks().catch(() => ({ runbooks: [] as RunbookIndex[] }))
+      : Promise.resolve({ runbooks: [] as RunbookIndex[] });
+    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes] = await Promise.all([
+      api.tree(),
+      api.bookmarks(),
+      mapsPromise,
+      circuitsPromise,
+      runbooksPromise,
+    ]);
     setTree(treeRes.tree);
     setCableMaps(mapsRes.maps);
     setCircuitInventories(circuitsRes.inventories);
+    setRunbooks(runbooksRes.runbooks);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -100,6 +126,7 @@ export function useWorkspace() {
     tree,
     cableMaps,
     circuitInventories,
+    runbooks,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

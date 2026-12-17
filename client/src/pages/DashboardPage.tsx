@@ -22,7 +22,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
 import { ListPager, useListPager, type PageSize } from "../components/ListPager";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -70,7 +70,19 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
 import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
-import type { CableMapIndex, CircuitInventoryIndex } from "../hooks/useWorkspace";
+import type { CableMapIndex, CircuitInventoryIndex, RunbookIndex } from "../hooks/useWorkspace";
+import { NO_RUNBOOKS, RUNBOOKS_HOME, runbookEditHref, runbookPresentHref } from "../lib/runbookPaths";
+import {
+  isRunbookFile,
+  runbookCountsByFolder,
+  runbookMatchReason,
+  runbookRenameMessage,
+  runbookRenameTarget,
+  runbooksInFolder,
+  runbooksMatching,
+  sortRunbooks,
+} from "../lib/runbookLibrary";
+import { downloadRunbookShareHtml } from "../runbooks/shareRunbooks";
 import { NO_CIRCUIT_INVENTORIES, CIRCUITS_HOME, circuitInventoryEditHref, circuitInventoryPresentHref } from "../lib/circuitPaths";
 import {
   circuitCountsByFolder,
@@ -83,7 +95,7 @@ import {
   sortCircuitInventories,
 } from "../lib/circuitLibrary";
 import { downloadCircuitShareHtml } from "../lib/shareCircuits";
-import { circuitTemplatesHref } from "../lib/templateGallery";
+import { circuitTemplatesHref, runbookTemplatesHref } from "../lib/templateGallery";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -241,9 +253,10 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const circuitInventories = (loadedInventories ?? NO_CIRCUIT_INVENTORIES) as CircuitInventoryIndex[];
+  const runbooks = (loadedRunbooks ?? NO_RUNBOOKS) as RunbookIndex[];
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -270,6 +283,13 @@ export function DashboardPage() {
   const [circuitsOpen, setCircuitsOpen] = useState(() =>
     readFlag(browserStorage(), DASHBOARD_CIRCUITS_OPEN_KEY, true)
   );
+  const [runbooksOpen, setRunbooksOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_RUNBOOKS_OPEN_KEY, true)
+  );
+  const onRunbooksToggle = (next: boolean) => {
+    setRunbooksOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_RUNBOOKS_OPEN_KEY, next);
+  };
   const onCircuitsToggle = (next: boolean) => {
     setCircuitsOpen(next);
     writeFlag(browserStorage(), DASHBOARD_CIRCUITS_OPEN_KEY, next);
@@ -291,11 +311,13 @@ export function DashboardPage() {
     setDiagramsOpen(open);
     setCablesOpen(open);
     setCircuitsOpen(open);
+    setRunbooksOpen(open);
     const storage = browserStorage();
     writeFlag(storage, DASHBOARD_FOLDERS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_CABLES_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_CIRCUITS_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_RUNBOOKS_OPEN_KEY, open);
   };
   const [view, setView] = useState<DashboardView>(() => readDashboardView(browserStorage()));
   const chooseView = (next: DashboardView) => {
@@ -516,8 +538,9 @@ export function DashboardPage() {
         ...files.map((file) => ({ tags: metaByPath.get(file.path)?.tags ?? [] })),
         ...cableMapsInFolder(cableMaps, folder).map((map) => ({ tags: map.tags ?? [] })),
         ...circuitInventoriesInFolder(circuitInventories, folder).map((inventory) => ({ tags: inventory.tags ?? [] })),
+        ...runbooksInFolder(runbooks, folder).map((runbook) => ({ tags: runbook.tags ?? [] })),
       ]),
-    [cableMaps, circuitInventories, files, folder, metaByPath],
+    [cableMaps, circuitInventories, files, folder, metaByPath, runbooks],
   );
   const folderTagKey = folderTags.map((item) => item.tag).join("\0");
   useEffect(() => {
@@ -569,6 +592,9 @@ export function DashboardPage() {
     ? []
     : sortCircuitInventories(circuitInventoriesInFolder(circuitInventories, folder).filter(cableAllowsTag));
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const runbookQueryHits = query ? sortRunbooks(runbooksMatching(runbooks, query, namesOnly).filter(cableAllowsTag)) : [];
+  const runbookFolderHits = query ? [] : sortRunbooks(runbooksInFolder(runbooks, folder).filter(cableAllowsTag));
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
   const diagramSelectItems: SelectableItem[] = (query ? (searchFiltered ?? freshSearch?.hits ?? []) : shownFiles).map((item) => ({
     path: item.path,
@@ -582,11 +608,17 @@ export function DashboardPage() {
     path: inventory.path,
     kind: "circuits" as const,
   }));
+  const runbookSelectItems: SelectableItem[] = (query ? runbookQueryHits : runbookFolderHits).map((runbook) => ({
+    path: runbook.path,
+    kind: "runbooks" as const,
+  }));
   const visibleSelection = useMemo(() => {
     const paths = new Set<string>();
-    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems]) paths.add(item.path);
+    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems, ...runbookSelectItems]) {
+      paths.add(item.path);
+    }
     return paths;
-  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems]);
+  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems, runbookSelectItems]);
   useEffect(() => {
     setSelected((current) => {
       const next = keepVisible(current, visibleSelection);
@@ -652,6 +684,10 @@ export function DashboardPage() {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_CIRCUITS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_CIRCUITS_PAGE_KEY),
   });
+  const runbookPager = useListPager(runbookFolderHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_RUNBOOKS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_RUNBOOKS_PAGE_KEY),
+  });
   const searchPagerSource: readonly (DiagramSearchHit | number)[] = searchFiltered ?? searchPlaceholders;
   const searchDiagramPager = useListPager(searchPagerSource, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
@@ -664,6 +700,10 @@ export function DashboardPage() {
   const searchCircuitPager = useListPager(circuitQueryHits, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY),
+  });
+  const searchRunbookPager = useListPager(runbookQueryHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY),
   });
   const visibleSearch: DiagramSearchHit[] = freshSearch?.gathered
     ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
@@ -693,12 +733,14 @@ export function DashboardPage() {
     filePager.resetPage();
     cablePager.resetPage();
     circuitPager.resetPage();
-  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage]);
+    runbookPager.resetPage();
+  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage, runbookPager.resetPage]);
   useEffect(() => {
     searchDiagramPager.resetPage();
     searchCablePager.resetPage();
     searchCircuitPager.resetPage();
-  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage]);
+    searchRunbookPager.resetPage();
+  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage, searchRunbookPager.resetPage]);
 
   const searchPageSize = searchDiagramPager.pageSize;
   const searchServerPage = gatherSearch || searchPageSize === "all" ? 0 : searchDiagramPager.safePage;
@@ -812,6 +854,12 @@ export function DashboardPage() {
       },
       writeCircuitInventory: (path, document, options) =>
         api.writeCircuitInventory(path, { ...document } as Parameters<typeof api.writeCircuitInventory>[1], options),
+      readRunbook: async (path) => {
+        const file = await api.readRunbook(path);
+        return { hash: file.hash, document: file.document };
+      },
+      writeRunbook: (path, document, options) =>
+        api.writeRunbook(path, { ...document } as Parameters<typeof api.writeRunbook>[1], options),
     });
     const summary = undoSummary(results);
     if (summary) setStatus(summary);
@@ -883,13 +931,19 @@ export function DashboardPage() {
           const rejected = circuitRenameMessage(nameValue);
           if (rejected) throw new Error(rejected);
         }
+        if (!modal.isFolder && isRunbookFile(modal.path)) {
+          const rejected = runbookRenameMessage(nameValue);
+          if (rejected) throw new Error(rejected);
+        }
         const nextName = modal.isFolder
           ? nameValue.trim()
           : isCableMapFile(modal.path)
             ? cableRenameTarget(nameValue)
             : isCircuitInventoryFile(modal.path)
               ? circuitRenameTarget(nameValue)
-              : ensureMmd(nameValue);
+              : isRunbookFile(modal.path)
+                ? runbookRenameTarget(nameValue)
+                : ensureMmd(nameValue);
         if (!nextName) throw new Error("Name is required");
         const parent = modal.path.includes("/")
           ? modal.path.slice(0, modal.path.lastIndexOf("/"))
@@ -1173,6 +1227,13 @@ export function DashboardPage() {
     });
   };
 
+  const shareRunbooks = (itemPath: string) => {
+    clearActionError();
+    void downloadRunbookShareHtml(itemPath).catch((err: unknown) => {
+      showFailure(err instanceof Error ? err.message : "Could not share that change runbook.");
+    });
+  };
+
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
       showWarning(
@@ -1262,6 +1323,16 @@ export function DashboardPage() {
         if (next.length === 0) delete document.tags;
         else document.tags = next;
         const written = await api.writeCableMap(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
+      }
+      if (item.kind === "runbooks") {
+        const file = await api.readRunbook(item.path);
+        const previous = file.document.tags ?? [];
+        const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+        const document = { ...file.document };
+        if (next.length === 0) delete document.tags;
+        else document.tags = next;
+        const written = await api.writeRunbook(item.path, document, { expectedHash: file.hash });
         return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
       }
       if (item.kind === "circuits") {
@@ -1408,7 +1479,9 @@ export function DashboardPage() {
               ? "cable"
               : isCircuitInventoryFile(entry.path)
                 ? "circuits"
-                : "diagram",
+                : isRunbookFile(entry.path)
+                  ? "runbooks"
+                  : "diagram",
       }));
       void runBulkMove(toFolder, moving);
       return;
@@ -1529,8 +1602,9 @@ export function DashboardPage() {
     const paths = new Set(flattenFiles(tree).map((file) => file.path));
     for (const map of cableMaps) paths.add(map.path);
     for (const inventory of circuitInventories) paths.add(inventory.path);
+    for (const runbook of runbooks) paths.add(runbook.path);
     return paths;
-  }, [cableMaps, circuitInventories, tree]);
+  }, [cableMaps, circuitInventories, runbooks, tree]);
   useEffect(() => {
     if (loading) return;
     const pruned = pruneRecent(readRecent(browserStore()), knownPaths);
@@ -1632,6 +1706,7 @@ export function DashboardPage() {
         }}
         cableMaps={cableMaps}
         circuitInventories={circuitInventories}
+        runbooks={runbooks}
         attentionCount={problemCount}
         currentFolder={showTrash ? "__other__" : folder}
         search={search}
@@ -1673,6 +1748,7 @@ export function DashboardPage() {
         }}
         cableCounts={cableCounts}
         circuitCounts={circuitCounts}
+        runbookCounts={runbookCounts}
       />
       }
     >
@@ -1855,12 +1931,12 @@ export function DashboardPage() {
           <>
             <div className="section-title">
               {freshSearch
-                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length === 1 ? "" : "es"}`
+                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
             {searching && !freshSearch ? <p>Searching…</p> : null}
-            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 ? (
+            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 && runbookQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {diagramMatchCount > 0 ? (
@@ -2039,6 +2115,54 @@ export function DashboardPage() {
                 />
               </DashboardSection>
             ) : null}
+            {runbookQueryHits.length > 0 ? (
+              <DashboardSection
+                id="dashboard-runbooks-search"
+                title="Change runbooks"
+                count={runbookQueryHits.length}
+                storageKey={DASHBOARD_RUNBOOKS_OPEN_KEY}
+                scrollRef={searchRunbookPager.attachScroll}
+              >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={runbookQueryHits.length}
+                    checked={sectionAllSelected(selected, runbookSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, runbookSelectItems, !sectionAllSelected(current, runbookSelectItems)))
+                    }
+                  />
+                ) : null}
+                <RunbookCards
+                  runbooks={searchRunbookPager.items}
+                  query={query}
+                  namesOnly={namesOnly}
+                  view={view}
+                  favorited={(item) => favorites.includes(item)}
+                  dragPath={dragPath}
+                  onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                  onDragEnd={endDrag}
+                  onDragOver={rejectFileDrop}
+                  onDrop={dropOnFile}
+                  onFavorite={(item) => void toggleFavorite(item)}
+                  onPresent={(item) => startPresentation(() => navigate(runbookPresentHref(item)))}
+                  onRename={(item) => openRename(item, false)}
+                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                  onDuplicate={(item) => void duplicateItem(item)}
+                  onDelete={(item) => void handleDelete(item)}
+                  onShare={(item) => shareRunbooks(item)}
+                  onTag={toggleTag}
+                  selectFor={(item, name) =>
+                    selectProps("search-runbooks", runbookSelectItems, { path: item, kind: "runbooks" }, `Select change runbook ${name}`)
+                  }
+                />
+                <PagerBar
+                  pager={searchRunbookPager}
+                  count={runbookQueryHits.length}
+                  selectLabel="Search change runbooks per page"
+                  navLabel="Search change runbook pages"
+                />
+              </DashboardSection>
+            ) : null}
           </>
         ) : (
           <>
@@ -2046,7 +2170,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0}
               onClick={() => foldAll(true)}
             >
               Expand all
@@ -2054,7 +2178,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0}
               onClick={() => foldAll(false)}
             >
               Collapse all
@@ -2099,6 +2223,7 @@ export function DashboardPage() {
                         onDelete={() => void handleDelete(item.path)}
                         cableMaps={cableCounts.get(item.path) ?? 0}
                         circuitInventories={circuitCounts.get(item.path) ?? 0}
+                        runbooks={runbookCounts.get(item.path) ?? 0}
                         {...selectProps("folders", folderSelectItems, { path: item.path, kind: "folder" }, `Select folder ${item.name}`)}
                       />
                     );
@@ -2292,6 +2417,55 @@ export function DashboardPage() {
               circuitsOpen,
               onCircuitsToggle
             )}
+            {browseSection(
+              {
+                id: "dashboard-runbooks",
+                title: "Change runbooks",
+                count: runbookFolderHits.length,
+                storageKey: DASHBOARD_RUNBOOKS_OPEN_KEY,
+                scrollRef: runbookPager.attachScroll,
+              },
+              <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={runbookFolderHits.length}
+                  checked={sectionAllSelected(selected, runbookSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, runbookSelectItems, !sectionAllSelected(current, runbookSelectItems)))
+                  }
+                />
+              ) : null}
+              <RunbookCards
+                runbooks={runbookPager.items}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(runbookPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+                onShare={(item) => shareRunbooks(item)}
+                onTag={toggleTag}
+                selectFor={(item, name) =>
+                  selectProps("runbooks", runbookSelectItems, { path: item, kind: "runbooks" }, `Select change runbook ${name}`)
+                }
+              />
+              <PagerBar
+                pager={runbookPager}
+                count={runbookFolderHits.length}
+                selectLabel="Change runbooks per page"
+                navLabel="Change runbook pages"
+              />
+              </>,
+              runbooksOpen,
+              onRunbooksToggle
+            )}
           </>
         )}
         {!showTrash ? (
@@ -2325,6 +2499,8 @@ export function DashboardPage() {
                   ? cableMaps.find((map) => map.path === item.path)?.tags ?? []
                   : item.kind === "circuits"
                     ? circuitInventories.find((inventory) => inventory.path === item.path)?.tags ?? []
+                    : item.kind === "runbooks"
+                      ? runbooks.find((runbook) => runbook.path === item.path)?.tags ?? []
                     : metaByPath.get(item.path)?.tags ?? [];
               return [tags];
             }),
@@ -2871,6 +3047,7 @@ function FolderCard({
   onDelete,
   cableMaps = 0,
   circuitInventories = 0,
+  runbooks = 0,
   selected = false,
   showSelect = false,
   selectLabel,
@@ -2891,6 +3068,7 @@ function FolderCard({
   onDelete: () => void;
   cableMaps?: number;
   circuitInventories?: number;
+  runbooks?: number;
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
@@ -2943,7 +3121,7 @@ function FolderCard({
           <span className="folder-glyph" aria-hidden="true" />
           <span className="folder-card-name">{node.name}</span>
         </h3>
-        <p>{folderCountLabel(node, cableMaps, circuitInventories)}</p>
+        <p>{folderCountLabel(node, cableMaps, circuitInventories, runbooks)}</p>
       </button>
       <div className="card-body">
         <ItemActions
@@ -3196,6 +3374,128 @@ export function CircuitInventoryCards({
       <ListRow key={inventory.path} {...shared} />
     ) : (
       <DiagramCard key={inventory.path} {...shared} previewSvg={inventory.preview || CIRCUIT_PREVIEW} />
+    );
+  });
+  return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
+}
+
+const RUNBOOK_PREVIEW =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Change runbook</text></svg>`;
+
+export function RunbookCards({
+  runbooks,
+  view,
+  favorited,
+  dragPath,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+  onFavorite,
+  onPresent,
+  onRename,
+  onMove,
+  onDuplicate,
+  onDelete,
+  onShare,
+  onTag,
+  selectFor,
+  query = "",
+  namesOnly = false,
+}: {
+  runbooks: RunbookIndex[];
+  view: "grid" | "list";
+  query?: string;
+  namesOnly?: boolean;
+  favorited: (path: string) => boolean;
+  dragPath: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragPayload) => void;
+  onDrop: (event: DragPayload) => void;
+  onFavorite: (path: string) => void;
+  onPresent: (path: string) => void;
+  onRename: (path: string) => void;
+  onMove: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDelete: (path: string) => void;
+  onShare?: (path: string) => void;
+  onTag: (tag: string) => void;
+  selectFor?: (path: string, name: string) => {
+    selected: boolean;
+    showSelect: boolean;
+    selectLabel: string;
+    onToggleSelect: () => void;
+    onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
+  };
+}) {
+  if (runbooks.length === 0) {
+    return (
+      <div className="empty-state">
+        No change runbooks here yet. <Link to={`${RUNBOOKS_HOME}/new`}>Start a change runbook</Link> or browse change
+        runbook <Link to={runbookTemplatesHref()}>templates</Link>
+      </div>
+    );
+  }
+  const cards = runbooks.map((runbook) => {
+    const shared = {
+      path: runbook.path,
+      href: runbookEditHref(runbook.path),
+      meta: {
+        path: runbook.path,
+        // File name only, as on cable map cards.
+        title: null,
+        description: "",
+        notes: "",
+        tags: runbook.tags ?? [],
+        theme: null,
+        look: null,
+        layout: null,
+        malformed: false,
+        error: null,
+        errorLine: null,
+        cacheKey: `${runbook.path}:${runbook.mtimeMs}`,
+      },
+      onTag,
+      mtimeMs: runbook.mtimeMs,
+      favorited: favorited(runbook.path),
+      dragging: dragPath === runbook.path,
+      onDragStart: (event: DragEvent<HTMLElement>) => onDragStart(event, runbook.path),
+      onDragEnd,
+      onDragOver,
+      onDrop,
+      onFavorite: () => onFavorite(runbook.path),
+      onPresent: () => onPresent(runbook.path),
+      onRename: () => onRename(runbook.path),
+      onMove: () => onMove(runbook.path),
+      onDuplicate: () => onDuplicate(runbook.path),
+      onDelete: () => onDelete(runbook.path),
+      onShare: onShare ? () => onShare(runbook.path) : undefined,
+      ...(selectFor ? selectFor(runbook.path, runbook.name) : {}),
+      match: query.trim()
+        ? (() => {
+            const reason = runbookMatchReason(runbook, query, namesOnly);
+            if (!reason) return undefined;
+            return {
+              path: runbook.path,
+              name: runbook.name,
+              title: null,
+              rank: 0,
+              field: reason.field,
+              element: null,
+              label: reason.label,
+              line: null,
+              snippet: reason.snippet,
+              matchStart: reason.matchStart,
+              matchLength: reason.matchLength,
+            };
+          })()
+        : undefined,
+    };
+    return view === "list" ? (
+      <ListRow key={runbook.path} {...shared} />
+    ) : (
+      <DiagramCard key={runbook.path} {...shared} previewSvg={runbook.preview || RUNBOOK_PREVIEW} />
     );
   });
   return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;

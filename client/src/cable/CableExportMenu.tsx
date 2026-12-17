@@ -11,9 +11,10 @@ export type CableExportId =
   | "pdf"
   | "print"
   | "labels"
+  | "markdown"
   | "html";
 
-const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?: boolean }[] = [
+const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?: boolean; optIn?: boolean }[] = [
   { id: "csv", label: "CSV" },
   { id: "json", label: "JSON" },
   { id: "mermaid", label: "Mermaid" },
@@ -24,6 +25,8 @@ const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?
   { id: "pdf", label: "PDF" },
   { id: "print", label: "Print" },
   { id: "labels", label: "Labels" },
+  // Only a menu that lists it shows it. The change runbook editor does.
+  { id: "markdown", label: "Markdown (MOP)", optIn: true },
   { id: "html", label: "Share (HTML)" },
 ];
 
@@ -45,7 +48,7 @@ export function CableExportMenu({
   items?: readonly CableExportId[];
   onSelect: (id: CableExportId) => void;
 }) {
-  const shown = items ? ITEMS.filter((item) => items.includes(item.id)) : ITEMS;
+  const shown = items ? ITEMS.filter((item) => items.includes(item.id)) : ITEMS.filter((item) => !item.optIn);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);

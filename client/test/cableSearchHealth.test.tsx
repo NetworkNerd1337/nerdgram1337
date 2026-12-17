@@ -26,6 +26,7 @@ vi.mock("../src/api", async () => {
       bookmarks,
       listCableMaps,
       listCircuitInventories: async () => ({ inventories: [] }),
+      listRunbooks: async () => ({ runbooks: [] }),
       diagramLintSummary,
       editors,
     },

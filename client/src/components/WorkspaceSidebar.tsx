@@ -7,6 +7,8 @@ import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
+import { runbookCountsByFolder } from "../lib/runbookLibrary";
+import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import type { TreeNode } from "../types";
 import { Sidebar } from "./Sidebar";
@@ -27,15 +29,17 @@ function knownPathsFrom(tree: TreeNode[], maps: readonly { path: string }[]): Se
 /** The library sidebar for Settings, the Template gallery, and Syntax reference. */
 export function WorkspaceSidebar() {
   const navigate = useNavigate();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
+  const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
+  const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const knownPaths = useMemo(
-    () => knownPathsFrom(tree, [...cableMaps, ...circuitInventories]),
-    [cableMaps, circuitInventories, tree],
+    () => knownPathsFrom(tree, [...cableMaps, ...circuitInventories, ...runbooks]),
+    [cableMaps, circuitInventories, runbooks, tree],
   );
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
 
@@ -70,6 +74,8 @@ export function WorkspaceSidebar() {
       cableCounts={cableCounts}
       circuitInventories={circuitInventories}
       circuitCounts={circuitCounts}
+      runbooks={runbooks}
+      runbookCounts={runbookCounts}
       search=""
       onSearch={() => navigate("/")}
       onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

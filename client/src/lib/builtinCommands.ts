@@ -67,6 +67,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/circuits"),
   },
   {
+    id: "nav.changeRunbook",
+    title: "Change runbook",
+    section: "Go",
+    keywords: ["runbooks", "mop", "method of procedure", "change", "itsm", "rollback", "tools", "longitude"],
+    order: 32.7,
+    run: (ctx) => ctx.navigate("/tools/runbooks"),
+  },
+  {
     id: "nav.configExplorer",
     title: "Config explorer",
     section: "Go",

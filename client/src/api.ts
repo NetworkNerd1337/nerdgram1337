@@ -1,5 +1,6 @@
 import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
+import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
@@ -26,6 +27,33 @@ import type {
   DataDoctorReport,
   VersionInfo,
 } from "./types";
+
+/** A change runbook template saved with Create as template. */
+export type RunbookTemplateRecord = {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: string;
+  summary: string[];
+  document: unknown;
+};
+
+/** A change runbook on the library list. */
+export type RunbookListItem = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  steps: number;
+  changeNumber: string;
+  changeType: string;
+  state: string;
+  plannedStart: string;
+  tasks: string[];
+  targets: string[];
+  preview?: string;
+  tags?: string[];
+};
 
 /** A circuit inventory template saved with Create as template. */
 export type CircuitTemplateRecord = {
@@ -723,6 +751,28 @@ export const api = {
     }),
   deleteCircuitTemplate: (id: string) =>
     request<void>(`/api/circuit-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runbookTemplates: () =>
+    request<{ templates: RunbookTemplateRecord[] }>("/api/runbook-templates"),
+  readRunbookTemplate: (id: string) =>
+    request<RunbookTemplateRecord>(`/api/runbook-templates/${encodeURIComponent(id)}`),
+  createRunbookTemplate: (body: {
+    name?: string;
+    description?: string;
+    tags?: string[];
+    document: RunbookDocument;
+    replace?: boolean;
+  }) =>
+    request<RunbookTemplateRecord>("/api/runbook-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  renameRunbookTemplate: (id: string, name: string) =>
+    request<RunbookTemplateRecord>(`/api/runbook-templates/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteRunbookTemplate: (id: string) =>
+    request<void>(`/api/runbook-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>
@@ -1073,6 +1123,25 @@ export const api = {
     options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
   ) =>
     request<{ path: string; hash: string; mtimeMs: number }>("/api/circuits/file", {
+      method: "PUT",
+      keepalive: options.keepalive,
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
+    }),
+  listRunbooks: () => request<{ runbooks: RunbookListItem[] }>("/api/runbooks"),
+  readRunbook: (path: string) =>
+    request<{ path: string; hash: string; document: RunbookDocument }>(`/api/runbooks/file?path=${encodeURIComponent(path)}`),
+  writeRunbook: (
+    path: string,
+    document: RunbookDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/runbooks/file", {
       method: "PUT",
       keepalive: options.keepalive,
       body: JSON.stringify({

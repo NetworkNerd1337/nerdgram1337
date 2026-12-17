@@ -47,7 +47,7 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 2.7.5 | Chronometer | Released. Cable maps, plus the rest of the Octant line. |
 | 3.0.0 | Horizon | Released. CLI, API, and schema stability. 3.0.x is maintenance on this line. |
 | 3.1.0 | Latitude | In progress. Carrier circuit inventory. |
-| 3.1.5 | Longitude | Planned. Change runbooks for CAB review. |
+| 3.1.5 | Longitude | In progress. Change runbooks for CAB review. |
 | 3.2.0 | Equator | Planned. Rack elevations with power. |
 | 3.2.5 | Sextant | Planned. Fiber strands and splices inside Cable maps. |
 
@@ -151,7 +151,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.1.5 Longitude
 
-Planned. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
+In progress. The first version is on `main` under Unreleased in the changelog, and [Change runbooks](features.md#change-runbooks) describes it. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
 
 ### Change runbooks
 

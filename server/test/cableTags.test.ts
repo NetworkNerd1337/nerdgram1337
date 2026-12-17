@@ -70,6 +70,7 @@ describe("cable map tags", () => {
       diagrams: 2,
       cableMaps: 1,
       circuitInventories: 0,
+      runbooks: 0,
     });
   });
 });

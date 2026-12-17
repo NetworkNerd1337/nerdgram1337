@@ -17,6 +17,9 @@ import * as cableMaps from "./cableMap/store.js";
 import * as cableUserTemplates from "./cableMap/userTemplates.js";
 import * as circuitUserTemplates from "./circuits/userTemplates.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
+import { isRunbookPath } from "./runbooks/model.js";
+import * as runbooks from "./runbooks/store.js";
+import * as runbookUserTemplates from "./runbooks/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import {
   createDevCors,
@@ -1371,6 +1374,63 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/runbooks", async (_req, res) => {
+    try {
+      res.json({ runbooks: await runbooks.listRunbooks() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/runbooks/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await runbooks.readRunbook(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/runbooks/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await runbooks.writeRunbook(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/runbooks/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await runbooks.trashRunbook(
+        filePath,
+        typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      );
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {
       const name = String(req.body?.name || "Cable map");
@@ -1472,7 +1532,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
-      const result = isCircuitInventoryPath(filePath)
+      const result = isRunbookPath(filePath)
+        ? await runbooks.restoreRunbookRevision(filePath, id, token)
+        : isCircuitInventoryPath(filePath)
         ? await circuitInventories.restoreCircuitRevision(filePath, id, token)
         : isCableMapPath(filePath)
           ? await cableMaps.restoreCableRevision(filePath, id, token)
@@ -1491,11 +1553,21 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const absolute = resolveSafePath(requested);
     const relative = toRelativePath(absolute);
     const lower = relative.toLowerCase();
-    if (!lower.endsWith(".mmd") && !lower.endsWith(".cablemap.json") && !lower.endsWith(".circuits.json")) {
-      throw Object.assign(new Error("Only .mmd diagrams, .cablemap.json cable maps, and .circuits.json circuit inventories can be locked"), {
-        status: 400,
-        code: "invalid",
-      });
+    if (
+      !lower.endsWith(".mmd") &&
+      !lower.endsWith(".cablemap.json") &&
+      !lower.endsWith(".circuits.json") &&
+      !lower.endsWith(".runbook.json")
+    ) {
+      throw Object.assign(
+        new Error(
+          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, and .runbook.json change runbooks can be locked",
+        ),
+        {
+          status: 400,
+          code: "invalid",
+        },
+      );
     }
     return relative;
   }
@@ -1640,6 +1712,47 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.delete("/api/circuit-templates/:id", async (req, res) => {
     try {
       await circuitUserTemplates.deleteUserCircuitTemplate(String(req.params.id || ""));
+      res.status(204).end();
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/runbook-templates", async (_req, res) => {
+    try {
+      res.json({ templates: await runbookUserTemplates.listUserRunbookTemplates() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/runbook-templates/:id", async (req, res) => {
+    try {
+      res.json(await runbookUserTemplates.readUserRunbookTemplate(String(req.params.id || "")));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/runbook-templates", async (req, res) => {
+    try {
+      res.status(201).json(await runbookUserTemplates.createUserRunbookTemplate(req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/runbook-templates/:id/rename", async (req, res) => {
+    try {
+      res.json(await runbookUserTemplates.renameUserRunbookTemplate(String(req.params.id || ""), req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/runbook-templates/:id", async (req, res) => {
+    try {
+      await runbookUserTemplates.deleteUserRunbookTemplate(String(req.params.id || ""));
       res.status(204).end();
     } catch (err) {
       sendError(res, err);

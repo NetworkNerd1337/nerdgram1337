@@ -50,6 +50,10 @@ type SidebarProps = {
   circuitInventories?: readonly { path: string; preview?: string }[];
   /** Direct circuit inventories in each folder. */
   circuitCounts?: ReadonlyMap<string, number>;
+  /** Change runbooks in the library, so Recent can draw their card preview. */
+  runbooks?: readonly { path: string; preview?: string }[];
+  /** Direct change runbooks in each folder. */
+  runbookCounts?: ReadonlyMap<string, number>;
 };
 
 export function Sidebar({
@@ -82,12 +86,15 @@ export function Sidebar({
   cableCounts,
   circuitInventories,
   circuitCounts,
+  runbooks,
+  runbookCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
   const circuitsActive = pathname.startsWith("/tools/circuits");
+  const runbooksActive = pathname.startsWith("/tools/runbooks");
   const settingsActive = pathname === "/settings";
   const templatesActive = pathname === "/templates";
   const referenceActive = pathname === "/reference";
@@ -103,8 +110,11 @@ export function Sidebar({
     for (const inventory of circuitInventories ?? []) {
       if (inventory.preview) previews.set(inventory.path, inventory.preview);
     }
+    for (const runbook of runbooks ?? []) {
+      if (runbook.preview) previews.set(runbook.path, runbook.preview);
+    }
     return previews;
-  }, [cableMaps, circuitInventories]);
+  }, [cableMaps, circuitInventories, runbooks]);
   useEffect(() => {
     if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
       setRecentDialogOpen(false);
@@ -210,6 +220,9 @@ export function Sidebar({
           <Link className={`nav-link${circuitsActive ? " active" : ""}`} to="/tools/circuits">
             Circuit inventory
           </Link>
+          <Link className={`nav-link${runbooksActive ? " active" : ""}`} to="/tools/runbooks">
+            Change runbook
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
           </Link>
@@ -240,6 +253,7 @@ export function Sidebar({
         onFolderDrop={onFolderDrop}
         cableCounts={cableCounts}
         circuitCounts={circuitCounts}
+        runbookCounts={runbookCounts}
       />
 
       {recentDialogOpen && (

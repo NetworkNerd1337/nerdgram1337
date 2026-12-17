@@ -11,6 +11,7 @@ import { ensureDataRoot, resolveSafePath, toRelativePath } from "./paths.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
+import { isRunbookPath } from "./runbooks/model.js";
 import {
   assertSafeId,
   atomicWriteJson,
@@ -31,9 +32,9 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
-  /** Set for a cable map or a circuit inventory. Diagrams omit it so older clients stay the same. */
+  /** Set for a cable map, a circuit inventory, or a change runbook. Diagrams omit it so older clients stay the same. */
   kind?: LibraryDocumentKind;
-  /** Diagrams, cable maps, and circuit inventories inside a deleted folder. Omitted for files. */
+  /** Diagrams, cable maps, circuit inventories, and change runbooks inside a deleted folder. Omitted for files. */
   itemCount?: number;
 };
 
@@ -61,12 +62,13 @@ function manifestFile(id: string): string {
 }
 
 /** A library file that is its own document, not a diagram. */
-export type LibraryDocumentKind = "cablemap" | "circuits";
+export type LibraryDocumentKind = "cablemap" | "circuits" | "runbook";
 
 /** The document kind a trashed file had, from its manifest or its original name. Null for a diagram. */
 function documentKind(manifest: { kind?: LibraryDocumentKind; originalPath: string }): LibraryDocumentKind | null {
-  if (manifest.kind === "cablemap" || manifest.kind === "circuits") return manifest.kind;
+  if (manifest.kind === "cablemap" || manifest.kind === "circuits" || manifest.kind === "runbook") return manifest.kind;
   if (isCircuitInventoryPath(manifest.originalPath)) return "circuits";
+  if (isRunbookPath(manifest.originalPath)) return "runbook";
   if (isCableMapPath(manifest.originalPath)) return "cablemap";
   return null;
 }
@@ -75,6 +77,7 @@ function payloadFile(id: string, type: "file" | "folder", kind: LibraryDocumentK
   if (type === "folder") return path.join(itemDir(id), "payload");
   if (kind === "cablemap") return path.join(itemDir(id), "payload.cablemap.json");
   if (kind === "circuits") return path.join(itemDir(id), "payload.circuits.json");
+  if (kind === "runbook") return path.join(itemDir(id), "payload.runbook.json");
   return path.join(itemDir(id), "payload.mmd");
 }
 
@@ -168,7 +171,12 @@ export async function relativePathTaken(relativePath: string): Promise<boolean> 
 
 function isLibraryFile(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower.endsWith(".mmd") || lower.endsWith(".cablemap.json") || lower.endsWith(".circuits.json");
+  return (
+    lower.endsWith(".mmd") ||
+    lower.endsWith(".cablemap.json") ||
+    lower.endsWith(".circuits.json") ||
+    lower.endsWith(".runbook.json")
+  );
 }
 
 async function countLibraryFiles(dir: string): Promise<number | undefined> {
@@ -272,7 +280,15 @@ export async function moveToTrash(
 
   const type: "file" | "folder" = stat.isDirectory() ? "folder" : "file";
   const kind: LibraryDocumentKind | null =
-    type !== "file" ? null : isCircuitInventoryPath(normalized) ? "circuits" : isCableMapPath(normalized) ? "cablemap" : null;
+    type !== "file"
+      ? null
+      : isCircuitInventoryPath(normalized)
+        ? "circuits"
+        : isRunbookPath(normalized)
+          ? "runbook"
+          : isCableMapPath(normalized)
+            ? "cablemap"
+            : null;
   if (type === "file" && !normalized.toLowerCase().endsWith(".mmd") && !kind) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
@@ -354,6 +370,9 @@ export async function restoreTrashItem(
   }
   if (kind === "circuits" && !isCircuitInventoryPath(destination)) {
     throw httpFail(400, "Circuit inventories use the .circuits.json extension.", "invalid");
+  }
+  if (kind === "runbook" && !isRunbookPath(destination)) {
+    throw httpFail(400, "Change runbooks use the .runbook.json extension.", "invalid");
   }
   if (manifest.type === "file" && !kind && !destination.toLowerCase().endsWith(".mmd")) {
     throw httpFail(400, "Diagram files must use .mmd extension", "invalid");

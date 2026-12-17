@@ -10,7 +10,7 @@ export type UndoStep =
   | { op: "restore"; trashId: string; name: string }
   | { op: "move"; path: string; folder: string; name: string }
   | { op: "rename"; path: string; to: string; name: string }
-  | { op: "tags"; path: string; cable: boolean; circuits?: boolean; tags: string[]; name: string; hash?: string };
+  | { op: "tags"; path: string; cable: boolean; circuits?: boolean; runbooks?: boolean; tags: string[]; name: string; hash?: string };
 
 export type UndoResult = { name: string; ok: boolean; reason?: string };
 
@@ -29,6 +29,13 @@ export type UndoApi = {
   /** Needed only when a step puts back the tags of a circuit inventory. */
   readCircuitInventory?: (path: string) => Promise<{ hash: string; document: { tags?: string[] } }>;
   writeCircuitInventory?: (
+    path: string,
+    document: { tags?: string[] },
+    options: { expectedHash: string },
+  ) => Promise<unknown>;
+  /** Needed only when a step puts back the tags of a change runbook. */
+  readRunbook?: (path: string) => Promise<{ hash: string; document: { tags?: string[] } }>;
+  writeRunbook?: (
     path: string,
     document: { tags?: string[] },
     options: { expectedHash: string },
@@ -109,6 +116,7 @@ export function bulkUndoSteps(
         path: item.path,
         cable: item.kind === "cable",
         ...(item.kind === "circuits" ? { circuits: true } : {}),
+        ...(item.kind === "runbooks" ? { runbooks: true } : {}),
         tags: item.previousTags,
         name: displayName(item.path),
         hash: item.hash,
@@ -167,6 +175,16 @@ async function renameBack(api: UndoApi, step: Extract<UndoStep, { op: "rename" }
 }
 
 async function tagsBack(api: UndoApi, step: Extract<UndoStep, { op: "tags" }>): Promise<void> {
+  if (step.runbooks) {
+    if (!api.readRunbook || !api.writeRunbook) throw new Error("Change runbooks cannot be undone here.");
+    const file = await api.readRunbook(step.path);
+    if (step.hash && file.hash !== step.hash) throw new Error("It was edited since.");
+    const document = { ...file.document };
+    if (step.tags.length === 0) delete document.tags;
+    else document.tags = [...step.tags];
+    await api.writeRunbook(step.path, document, { expectedHash: file.hash });
+    return;
+  }
   if (step.circuits) {
     if (!api.readCircuitInventory || !api.writeCircuitInventory) throw new Error("Circuit inventories cannot be undone here.");
     const file = await api.readCircuitInventory(step.path);
