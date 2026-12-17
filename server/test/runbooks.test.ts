@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { dataFileExtension } from "../src/dataFiles.js";
 import { listWorkspaceTags } from "../src/tags.js";
-import { importStepTable, stepCsvRows, visibleStepRows } from "../src/runbooks/csv.js";
+import { importStepTable, runbookCsvRows, stepCsvRows, stepImportSummary, visibleStepRows } from "../src/runbooks/csv.js";
 import { diffRunbookText } from "../src/runbooks/diff.js";
 import { phaseOrder, runbookMarkdown } from "../src/runbooks/markdown.js";
 import { runbookPreviewSvg } from "../src/runbooks/preview.js";
@@ -35,6 +35,7 @@ import {
   STEP_COLUMNS,
   blankStep,
   emptyRunbook,
+  filledRecordGroups,
   isRunbookPath,
   normalizeRunbook,
   runbookFileName,
@@ -281,6 +282,66 @@ describe("change runbook CSV and Markdown", () => {
     expect(back.ignored).toEqual([]);
     expect(back.document.steps.map((step) => step.task)).toEqual(sample().steps.map((step) => step.task));
     expect(back.document.steps[1]!.details).toBe("boot system flash:new.bin\nwrite memory");
+  });
+
+  it("exports the whole runbook as one CSV: the change record, a blank row, then the steps", () => {
+    const rows = runbookCsvRows(sample());
+    expect(rows[0]).toEqual(["Change record"]);
+    expect(rows[1]).toEqual(["Group", "Field", "Value"]);
+    expect(rows[2]).toEqual(["Change record", "Change number", "CHG0001234"]);
+    // Every record field is listed, blank or not, in group order.
+    expect(rows.slice(2, 2 + RECORD_FIELD_SPECS.length).map((row) => row[1])).toEqual(RECORD_FIELD_SPECS.map((spec) => spec.label));
+    expect(rows.find((row) => row[1] === "Category")).toEqual(["Change record", "Category", ""]);
+    const blank = 2 + RECORD_FIELD_SPECS.length;
+    expect(rows[blank]).toEqual([]);
+    expect(rows[blank + 1]).toEqual(["Steps"]);
+    expect(rows.slice(blank + 2)).toEqual(stepCsvRows(sample()));
+  });
+
+  it("guards formulas and keeps line breaks in the whole-runbook CSV", async () => {
+    const { toCsv } = await import("../src/cableMap/csv.js");
+    const doc = withRecordField(sample(), "justification", "=HYPERLINK(1)");
+    const text = toCsv(runbookCsvRows(doc));
+    expect(text).toContain("Scope,Justification,'=HYPERLINK(1)");
+    expect(text).toContain('"Boot the previous image.\nReload."');
+    expect(text).toContain("\n\nSteps\n");
+  });
+
+  it("imports the whole-runbook CSV back with the record and the steps", async () => {
+    const { toCsv } = await import("../src/cableMap/csv.js");
+    const doc = withRecordField(sample(), "justification", "=HYPERLINK(1)");
+    const back = importStepTable(toCsv(runbookCsvRows(doc)), "Again");
+    expect(back.ignored).toEqual([]);
+    // Change number, type, state, risk, planned start and end, backout plan, and justification.
+    expect(back.recordFields).toBe(8);
+    expect(back.document.fields).toEqual(doc.fields);
+    expect(back.document.steps.map((step) => step.task)).toEqual(doc.steps.map((step) => step.task));
+    expect(back.document.steps[1]!.details).toBe("boot system flash:new.bin\nwrite memory");
+    expect(stepImportSummary(back.document.steps.length, back.recordFields)).toBe("4 steps and 8 change record fields will be in the new runbook.");
+  });
+
+  it("imports a record-only CSV, lists unknown record fields, and still reads a plain step table", () => {
+    const text = "Change record\nGroup,Field,Value\nChange record,Change number,CHG9\nExtra,Mystery field,x\n";
+    const recordOnly = importStepTable(text, "Record");
+    expect(recordOnly.recordFields).toBe(1);
+    expect(recordOnly.document.fields.changeNumber).toBe("CHG9");
+    expect(recordOnly.document.steps).toEqual([]);
+    expect(recordOnly.ignored).toEqual(["Change record: Mystery field"]);
+    const plain = importStepTable("Phase,Task\nPre-check,Save config\n", "Plain");
+    expect(plain.recordFields).toBe(0);
+    expect(plain.document.steps).toHaveLength(1);
+    expect(stepImportSummary(1, 0)).toBe("1 step will be in the new runbook.");
+  });
+
+  it("lists the record groups that have text, without blank fields", () => {
+    const groups = filledRecordGroups(sample());
+    expect(groups.map((group) => group.label)).toEqual(["Change record", "Risk and impact", "Schedule", "Plans"]);
+    expect(groups[0]!.rows).toEqual([
+      ["Change number", "CHG0001234"],
+      ["Change type", "Normal"],
+      ["State", "Draft"],
+    ]);
+    expect(filledRecordGroups(emptyRunbook()).map((group) => group.label)).toEqual(["Change record"]);
   });
 
   it("writes a method of procedure with the record first and one table per phase", () => {

@@ -220,6 +220,19 @@ export const RECORD_GROUPS: RecordGroup[] = [
 
 export const RECORD_FIELD_SPECS: RecordFieldSpec[] = RECORD_GROUPS.flatMap((group) => group.fields);
 
+/**
+ * The change record groups with text, in record order, as Field and Value rows.
+ * Blank fields and empty groups are left out, the same as the Markdown and Share exports.
+ */
+export function filledRecordGroups(doc: Pick<RunbookDocument, "fields">): { label: string; rows: [string, string][] }[] {
+  return RECORD_GROUPS.map((group) => ({
+    label: group.label,
+    rows: group.fields
+      .filter((spec) => doc.fields[spec.id].trim())
+      .map((spec) => [spec.label, doc.fields[spec.id].trim()] as [string, string]),
+  })).filter((group) => group.rows.length > 0);
+}
+
 export function recordFieldLabel(id: string): string {
   return RECORD_FIELD_SPECS.find((spec) => spec.id === id)?.label ?? id;
 }

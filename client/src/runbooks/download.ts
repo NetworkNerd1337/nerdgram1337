@@ -1,14 +1,16 @@
 import { toCsv } from "../../../server/src/cableMap/csv.ts";
-import { stepCsvRows } from "../../../server/src/runbooks/csv.ts";
+import { runbookCsvRows } from "../../../server/src/runbooks/csv.ts";
 import { runbookMarkdown } from "../../../server/src/runbooks/markdown.ts";
 import {
   DEFAULT_RUNBOOK_NAME,
   STEP_COLUMNS,
+  filledRecordGroups,
   stepLabel,
   stepNumbers,
   type RunbookDocument,
 } from "../../../server/src/runbooks/model.ts";
-import { downloadRowsPdf, downloadText } from "../cable/download";
+import { downloadRowsPdf, downloadText, type PdfRecordSection } from "../cable/download";
+import type { PrintSheetSection } from "../components/PrintSheet";
 
 function safeName(stem: string): string {
   return stem.trim().replace(/[<>:"/\\|?*]+/g, "-").replace(/\s+/g, " ") || "change-runbook";
@@ -16,7 +18,7 @@ function safeName(stem: string): string {
 
 export function runbookExportName(stem: string, kind: "csv" | "json" | "pdf" | "markdown"): string {
   const base = safeName(stem);
-  if (kind === "csv") return `${base}-steps.csv`;
+  if (kind === "csv") return `${base}-runbook.csv`;
   if (kind === "json") return `${base}.runbook.json`;
   if (kind === "markdown") return `${base}-mop.md`;
   return `${base}-mop.pdf`;
@@ -43,9 +45,14 @@ export function runbookPdfRows(doc: RunbookDocument): string[][] {
   ];
 }
 
-/** Every step column, so a CSV round-trips through Import CSV. */
+/** The change record section, then every step column, so a CSV round-trips through Import CSV. */
 export function downloadRunbookCsv(doc: RunbookDocument, stem = doc.name): void {
-  downloadText(runbookExportName(stem, "csv"), toCsv(stepCsvRows(doc)), "text/csv");
+  downloadText(runbookExportName(stem, "csv"), toCsv(runbookCsvRows(doc)), "text/csv");
+}
+
+/** The change record groups that have text, as PDF Field and Value sections. */
+export function runbookPdfRecord(doc: RunbookDocument): PdfRecordSection[] {
+  return filledRecordGroups(doc).map((group) => ({ heading: group.label, rows: group.rows }));
 }
 
 /** The whole runbook, change record included. */
@@ -58,11 +65,28 @@ export function downloadRunbookMarkdown(doc: RunbookDocument, stem = doc.name): 
   downloadText(runbookExportName(stem, "markdown"), runbookMarkdown(doc), "text/markdown");
 }
 
-/** The steps the grid shows, on landscape pages. */
+/** The change record on the first pages, then the steps the grid shows, on landscape pages. */
 export async function downloadRunbookPdf(doc: RunbookDocument, stem = doc.name): Promise<void> {
   await downloadRowsPdf(runbookPdfRows(doc), {
     title: runbookTitle(doc),
     fileName: runbookExportName(stem, "pdf"),
     emptyText: "No steps yet.",
+    record: runbookPdfRecord(doc),
+    recordEmptyText: "No change record fields are filled in.",
+    tableHeading: "Steps",
   });
+}
+
+/**
+ * What Print sends to the printer, whichever tab is open: each change record
+ * group with text as a Field and Value table, then the steps the grid shows,
+ * starting on a new page.
+ */
+export function runbookPrintSections(doc: RunbookDocument): PrintSheetSection[] {
+  const groups = filledRecordGroups(doc);
+  const record: PrintSheetSection[] =
+    groups.length > 0
+      ? groups.map((group) => ({ heading: group.label, layout: "fields", table: [["Field", "Value"], ...group.rows] }))
+      : [{ heading: "Change record", layout: "fields", table: [["Field", "Value"]], emptyText: "No change record fields are filled in." }];
+  return [...record, { heading: "Steps", table: runbookPdfRows(doc), pageStart: true, emptyText: "No steps yet." }];
 }

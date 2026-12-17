@@ -47,7 +47,15 @@ import { downloadRunbookShareDocument } from "./shareRunbooks";
 import { RunbookStepSummary, StepGrid } from "./StepGrid";
 import { RunbookRecord } from "./RunbookRecord";
 import { RunbookPresent } from "./RunbookPresent";
-import { downloadRunbookCsv, downloadRunbookJson, downloadRunbookMarkdown, downloadRunbookPdf } from "./download";
+import {
+  downloadRunbookCsv,
+  downloadRunbookJson,
+  downloadRunbookMarkdown,
+  downloadRunbookPdf,
+  runbookPrintSections,
+  runbookTitle,
+} from "./download";
+import { PrintSheet } from "../components/PrintSheet";
 
 type RunbookView = "record" | "steps";
 
@@ -107,6 +115,8 @@ export function RunbookEditor({
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
+  const [printing, setPrinting] = useState(false);
+  const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RunbookView>(() => (searchParams.get("view") === "steps" ? "steps" : "record"));
   const onViewKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = RUNBOOK_VIEWS.findIndex((item) => item.id === view);
@@ -690,7 +700,7 @@ export function RunbookEditor({
       void downloadRunbookPdf(doc, exportStem).catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Could not export the PDF.");
       });
-    } else if (id === "print") window.print();
+    } else if (id === "print") setPrinting(true);
     else if (id === "html") {
       try {
         downloadRunbookShareDocument({ ...doc, name: exportStem });
@@ -954,6 +964,14 @@ export function RunbookEditor({
               <StepGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} />
             )}
           </div>
+        ) : null}
+        {doc && printing ? (
+          <PrintSheet
+            title={runbookTitle({ ...doc, name: exportStem })}
+            subtitle="Method of procedure"
+            sections={runbookPrintSections(doc)}
+            onDone={endPrint}
+          />
         ) : null}
         {takeoverOpen ? <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} /> : null}
         {historyOpen && path ? (

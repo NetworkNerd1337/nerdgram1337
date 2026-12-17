@@ -1,5 +1,5 @@
 import { api } from "../api";
-import { visibleCircuitRows } from "../../../server/src/circuits/csv.ts";
+import { circuitRowsForColumns, visibleCircuitRows } from "../../../server/src/circuits/csv.ts";
 import { DEFAULT_INVENTORY_NAME, type CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
 import { saveShareFile, shareDownloadName } from "./shareDiagram";
@@ -13,7 +13,7 @@ function shareColors(): { background: string; foreground: string } {
 /** Offline HTML for a circuit inventory: one table with the columns the schedule shows. */
 export function circuitShareHtml(
   doc: CircuitInventoryDocument,
-  options?: { description?: string; background?: string; foreground?: string },
+  options?: { description?: string; background?: string; foreground?: string; columns?: readonly string[] },
 ): { html: string; filename: string } {
   const title = doc.name.trim() || DEFAULT_INVENTORY_NAME;
   const colors = options?.background
@@ -25,7 +25,9 @@ export function circuitShareHtml(
     svg: "",
     background: colors.background,
     foreground: colors.foreground,
-    sections: [{ heading: "Circuits", table: visibleCircuitRows(doc) }],
+    sections: [
+      { heading: "Circuits", table: options?.columns ? circuitRowsForColumns(doc, options.columns) : visibleCircuitRows(doc) },
+    ],
   });
   return { html, filename: shareDownloadName(title, "circuit-inventory") };
 }
@@ -37,8 +39,8 @@ export async function downloadCircuitShareHtml(path: string): Promise<void> {
   saveShareFile(shared.html, shared.filename);
 }
 
-/** Download the open inventory. The editor already has the document. */
-export function downloadCircuitShareDocument(doc: CircuitInventoryDocument): void {
-  const shared = circuitShareHtml(doc);
+/** Download the open inventory. The editor already has the document. Columns default to the visible ones. */
+export function downloadCircuitShareDocument(doc: CircuitInventoryDocument, columns?: readonly string[]): void {
+  const shared = circuitShareHtml(doc, columns ? { columns } : undefined);
   saveShareFile(shared.html, shared.filename);
 }

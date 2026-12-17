@@ -47,6 +47,10 @@ import { downloadCircuitShareDocument } from "../lib/shareCircuits";
 import { CircuitGrid, CircuitSummary } from "./CircuitGrid";
 import { CircuitPresent } from "./CircuitPresent";
 import { downloadCircuitCsv, downloadCircuitJson, downloadCircuitPdf } from "./download";
+import { ExportColumnsDialog } from "../components/ExportColumnsDialog";
+import { PrintSheet } from "../components/PrintSheet";
+import { circuitRowsForColumns } from "../../../server/src/circuits/csv.ts";
+import { CIRCUIT_COLUMNS, CIRCUIT_EXPORT_SUGGESTED } from "../../../server/src/circuits/model.ts";
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 
@@ -71,6 +75,20 @@ function copyDisplayName(name: string): string {
   if (!match) return `${trimmed} (copy)`;
   const next = match[2] ? Number(match[2]) + 1 : 2;
   return `${match[1]} (copy ${next})`;
+}
+
+type ColumnExportId = "csv" | "pdf" | "print" | "html";
+
+/** Exports that ask which columns to include, with the dialog's title and confirm button. */
+const COLUMN_EXPORTS: Record<ColumnExportId, { label: string; confirm: string }> = {
+  csv: { label: "CSV", confirm: "Export CSV" },
+  pdf: { label: "PDF", confirm: "Export PDF" },
+  print: { label: "Print", confirm: "Print" },
+  html: { label: "Share (HTML)", confirm: "Share" },
+};
+
+function isColumnExport(id: CableExportId): id is ColumnExportId {
+  return id in COLUMN_EXPORTS;
 }
 
 /**
@@ -99,6 +117,10 @@ export function CircuitEditor({
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
+  // The export waiting on the column dialog, and the columns of a print in progress.
+  const [columnExport, setColumnExport] = useState<ColumnExportId | null>(null);
+  const [printColumns, setPrintColumns] = useState<string[] | null>(null);
+  const endPrint = useCallback(() => setPrintColumns(null), []);
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [renamingFile, setRenamingFile] = useState(false);
@@ -659,18 +681,25 @@ export function CircuitEditor({
     );
   };
 
+  // JSON is the inventory file itself, so it is always whole. The other exports ask for columns first.
   const chooseExport = (id: CableExportId) => {
     if (!doc) return;
-    if (id === "csv") downloadCircuitCsv(doc, exportStem);
-    else if (id === "json") downloadCircuitJson(doc, exportStem);
+    if (id === "json") downloadCircuitJson(doc, exportStem);
+    else if (isColumnExport(id)) setColumnExport(id);
+  };
+
+  const runColumnExport = (id: ColumnExportId, columns: string[]) => {
+    setColumnExport(null);
+    if (!doc || columns.length === 0) return;
+    if (id === "csv") downloadCircuitCsv(doc, exportStem, columns);
     else if (id === "pdf") {
-      void downloadCircuitPdf(doc, exportStem).catch((err: unknown) => {
+      void downloadCircuitPdf(doc, exportStem, columns).catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Could not export the PDF.");
       });
-    } else if (id === "print") window.print();
-    else if (id === "html") {
+    } else if (id === "print") setPrintColumns(columns);
+    else {
       try {
-        downloadCircuitShareDocument({ ...doc, name: exportStem });
+        downloadCircuitShareDocument({ ...doc, name: exportStem }, columns);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not share that circuit inventory.");
       }
@@ -903,6 +932,23 @@ export function CircuitEditor({
           <div className={readOnly ? "cable-stage is-readonly" : "cable-stage"}>
             <CircuitGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} />
           </div>
+        ) : null}
+        {doc && columnExport ? (
+          <ExportColumnsDialog
+            exportLabel={COLUMN_EXPORTS[columnExport].label}
+            confirmLabel={COLUMN_EXPORTS[columnExport].confirm}
+            columns={CIRCUIT_COLUMNS}
+            suggested={CIRCUIT_EXPORT_SUGGESTED}
+            onClose={() => setColumnExport(null)}
+            onConfirm={(columns) => runColumnExport(columnExport, columns)}
+          />
+        ) : null}
+        {doc && printColumns ? (
+          <PrintSheet
+            title={exportStem}
+            sections={[{ heading: "Circuits", table: circuitRowsForColumns(doc, printColumns), emptyText: "No circuits yet." }]}
+            onDone={endPrint}
+          />
         ) : null}
         {takeoverOpen ? <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} /> : null}
         {historyOpen && path ? (

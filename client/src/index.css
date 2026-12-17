@@ -9600,5 +9600,157 @@ g.edgeLabel.is-traced {
   .cable-page,
   .cable-stage,
   .cable-table-scroll { background: white; color: black; overflow: visible; max-height: none; }
+  /* A print sheet replaces the whole page while it prints. */
+  body.is-printing-sheet { background: white !important; }
+  body.is-printing-sheet > *:not(.print-sheet) { display: none !important; }
+  body.is-printing-sheet .print-sheet { display: block; }
+}
+/* Export columns dialog: a side-by-side picker. Theme variables only. */
+.modal.export-columns-modal {
+  width: min(46rem, calc(100vw - 2rem));
+}
+.column-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--dialog-gap);
+  align-items: stretch;
+  margin-top: var(--dialog-gap);
+}
+.column-picker-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.column-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.column-picker-label {
+  font-weight: 600;
+}
+.column-picker-tally {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.column-picker-options {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.column-picker-options:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.column-picker-option {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+}
+.column-picker-option:hover {
+  background: var(--bg-muted);
+}
+.column-picker-option.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.column-picker-options:focus-visible .column-picker-option.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.column-picker-placeholder {
+  padding: 0.5rem;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.column-picker-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.column-picker-arrow {
+  min-width: 2.75rem;
+  font-family: var(--font-mono);
+  justify-content: center;
+}
+.column-picker-order {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.column-picker-empty {
+  margin: var(--dialog-gap) 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 10px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+.column-picker-count {
+  margin: var(--dialog-gap) 0 0;
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .column-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .column-picker-options {
+    height: 10rem;
+  }
+  .column-picker-controls {
+    flex-direction: row;
+    justify-content: center;
+  }
+  /* The lists stack, so the arrows point down to add and up to remove. */
+  .column-picker-arrow span {
+    display: inline-block;
+    transform: rotate(90deg);
+  }
+}
+/* A print-only document (PrintSheet). It is never shown on screen. */
+.print-sheet { display: none; }
+@media print {
+  .print-sheet {
+    background: white;
+    color: black;
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+  .print-sheet h1 { font-size: 15pt; margin: 0 0 0.25rem; }
+  .print-sheet h2 {
+    font-size: 11pt;
+    margin: 1rem 0 0.35rem;
+    padding-bottom: 0.15rem;
+    border-bottom: 1px solid #999;
+    break-after: avoid;
+  }
+  .print-sheet-subtitle { margin: 0 0 0.5rem; color: #333; }
+  .print-sheet table { width: 100%; border-collapse: collapse; }
+  .print-sheet th,
+  .print-sheet td {
+    border: 1px solid #bbb;
+    padding: 0.2rem 0.35rem;
+    text-align: left;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .print-sheet thead th { background: #eee; }
+  .print-sheet thead { display: table-header-group; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet-fields th { width: 26%; font-weight: 600; }
+  .print-sheet-section.is-page-start { break-before: page; }
 }
 

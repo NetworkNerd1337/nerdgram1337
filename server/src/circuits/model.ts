@@ -115,6 +115,22 @@ export const CIRCUIT_COLUMNS: { id: CircuitField; label: string }[] = [
   { id: "notes", label: "Notes" },
 ];
 
+/**
+ * Columns the export dialog chooses first: the ones most inventory exports are
+ * for. The user can add or remove any column before exporting.
+ */
+export const CIRCUIT_EXPORT_SUGGESTED: CircuitField[] = [
+  "circuitId",
+  "carrier",
+  "serviceType",
+  "bandwidth",
+  "status",
+  "aSite",
+  "zSite",
+  "contractEnd",
+  "mrc",
+];
+
 /** Columns a new inventory starts with hidden. Columns can show them again. */
 export const DEFAULT_HIDDEN_COLUMNS: CircuitField[] = [
   "aAddress",

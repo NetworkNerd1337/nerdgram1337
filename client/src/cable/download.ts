@@ -41,7 +41,7 @@ export function downloadCableJson(doc: CableMapDocument, stem = doc.name): void 
 const PDF_MIN_COLUMN = 48;
 
 /** Columns that have a value, split so each page stays wide enough to read. */
-export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 736): number[][] {
+export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 736, repeatColumn?: number): number[][] {
   const header = rows[0] ?? [];
   const body = rows.slice(1);
   const used = header.map((_, index) => index).filter((index) => body.some((row) => (row[index] ?? "").trim()));
@@ -49,7 +49,10 @@ export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 7
   const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
   const groups: number[][] = [];
   for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
-  const idAt = header.findIndex((label) => ["Cable ID", "Circuit ID", "Step"].includes(label.trim()));
+  const idAt =
+    repeatColumn !== undefined && repeatColumn >= 0 && repeatColumn < header.length
+      ? repeatColumn
+      : header.findIndex((label) => ["Cable ID", "Circuit ID", "Step"].includes(label.trim()));
   const withId =
     idAt < 0
       ? groups
@@ -83,18 +86,33 @@ export function rowsNeedPrint(rows: readonly (readonly string[])[]): boolean {
  * A landscape letter PDF of a table. The first row is the header. Wide tables
  * split into column groups, and each group repeats the Cable ID, Circuit ID, or Step column.
  */
-export async function downloadRowsPdf(
-  rows: readonly (readonly string[])[],
-  options: { title: string; fileName: string; emptyText: string; nonLatin?: boolean },
-): Promise<void> {
+export type PdfRecordSection = { heading: string; rows: readonly (readonly [string, string])[] };
+
+export type RowsPdfOptions = {
+  title: string;
+  fileName: string;
+  emptyText: string;
+  nonLatin?: boolean;
+  /** Field and Value sections painted first, on their own pages, before the table. */
+  record?: readonly PdfRecordSection[];
+  /** Text when record is given but has no sections. */
+  recordEmptyText?: string;
+  /** A heading over the table when record pages come first, such as "Steps". */
+  tableHeading?: string;
+  /** Column index repeated on every column group. Defaults to the Cable ID, Circuit ID, or Step column. */
+  repeatColumn?: number;
+};
+
+export async function downloadRowsPdf(rows: readonly (readonly string[])[], options: RowsPdfOptions): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 28;
   const usable = pageWidth - margin * 2;
-  const groups = pdfColumnGroups(rows, usable);
-  const nonLatin = options.nonLatin ?? rowsNeedPrint(rows);
+  const groups = pdfColumnGroups(rows, usable, options.repeatColumn);
+  const recordCells = (options.record ?? []).flatMap((section) => [[section.heading], ...section.rows.map((row) => [...row])]);
+  const nonLatin = options.nonLatin ?? (rowsNeedPrint(rows) || rowsNeedPrint(recordCells));
   let y = margin;
   const paintHeader = (indexes: number[]) => {
     const colW = usable / Math.max(1, indexes.length);
@@ -113,8 +131,75 @@ export async function downloadRowsPdf(
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
     pdf.setTextColor(0, 0, 0);
   };
+  const paintNote = () => {
+    pdf.setFontSize(8);
+    const note = pdf.splitTextToSize(
+      "This PDF uses a Latin font. Characters outside that set are shown as ?. Use Print, then print to PDF, to keep other scripts.",
+      usable,
+    );
+    pdf.text(note, margin, y);
+    y += note.length * 10 + 6;
+  };
+  const record = options.record;
+  if (record) {
+    // The record pages: a heading per section, then a Field and Value table whose long values wrap line by line across pages.
+    paintPage();
+    pdf.setFontSize(14);
+    pdf.text(latin(options.title), margin, y);
+    y += 20;
+    if (nonLatin) paintNote();
+    const labelW = Math.round(usable * 0.26);
+    const valueX = margin + labelW + 10;
+    const valueW = usable - labelW - 10;
+    const lineH = 11;
+    const bottom = pageHeight - margin;
+    const nextPage = () => {
+      pdf.addPage();
+      paintPage();
+      y = margin;
+    };
+    if (record.length === 0) {
+      pdf.setFontSize(9);
+      pdf.text(latin(options.recordEmptyText ?? "No fields are filled in."), margin, y);
+      y += lineH;
+    }
+    for (const section of record) {
+      if (y + 40 > bottom) nextPage();
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(11);
+      pdf.text(latin(section.heading), margin, y);
+      y += 6;
+      pdf.setDrawColor(160, 160, 160);
+      pdf.line(margin, y, margin + usable, y);
+      y += 12;
+      pdf.setFontSize(9);
+      for (const [label, value] of section.rows) {
+        pdf.setFont("helvetica", "bold");
+        const labelLines: string[] = pdf.splitTextToSize(latin(label), labelW);
+        pdf.setFont("helvetica", "normal");
+        const valueLines: string[] = pdf.splitTextToSize(latin(value.trim() ? value : " "), valueW);
+        if (y + lineH > bottom) nextPage();
+        const count = Math.max(labelLines.length, valueLines.length);
+        for (let line = 0; line < count; line += 1) {
+          if (y + lineH > bottom) nextPage();
+          if (labelLines[line]) {
+            pdf.setFont("helvetica", "bold");
+            pdf.text(labelLines[line]!, margin, y);
+          }
+          if (valueLines[line]) {
+            pdf.setFont("helvetica", "normal");
+            pdf.text(valueLines[line]!, valueX, y);
+          }
+          y += lineH;
+        }
+        y += 4;
+      }
+      pdf.setFont("helvetica", "normal");
+      y += 10;
+    }
+  }
   groups.forEach((indexes, groupIndex) => {
-    if (groupIndex > 0) {
+    if (groupIndex > 0 || record) {
       pdf.addPage();
       y = margin;
     }
@@ -122,19 +207,20 @@ export async function downloadRowsPdf(
     pdf.setFontSize(14);
     pdf.text(latin(options.title), margin, y);
     y += 16;
+    if (options.tableHeading) {
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(11);
+      pdf.text(latin(options.tableHeading), margin, y);
+      pdf.setFont("helvetica", "normal");
+      y += 14;
+    }
     if (groups.length > 1) {
       pdf.setFontSize(8);
       pdf.text(`Columns ${groupIndex + 1} of ${groups.length}`, margin, y);
       y += 12;
     }
-    if (nonLatin && groupIndex === 0) {
-      pdf.setFontSize(8);
-      const note = pdf.splitTextToSize(
-        "This PDF uses a Latin font. Characters outside that set are shown as ?. Use Print, then print to PDF, to keep other scripts.",
-        usable,
-      );
-      pdf.text(note, margin, y);
-      y += note.length * 10 + 6;
+    if (nonLatin && groupIndex === 0 && !record) {
+      paintNote();
     }
     const colW = paintHeader(indexes);
     pdf.setFontSize(7);

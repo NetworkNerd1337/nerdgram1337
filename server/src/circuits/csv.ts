@@ -17,6 +17,17 @@ export function circuitCsvRows(doc: CircuitInventoryDocument): string[][] {
   return [header, ...body];
 }
 
+/**
+ * A header row and one row per circuit for the given columns, in the order
+ * given. Unknown ids are skipped. Used by every export that lets the user pick columns.
+ */
+export function circuitRowsForColumns(doc: CircuitInventoryDocument, ids: readonly string[]): string[][] {
+  const columns = ids
+    .map((id) => CIRCUIT_COLUMNS.find((column) => column.id === id))
+    .filter((column): column is (typeof CIRCUIT_COLUMNS)[number] => Boolean(column));
+  return [columns.map((column) => column.label), ...doc.circuits.map((circuit) => columns.map((column) => circuit[column.id]))];
+}
+
 /** Only the columns the schedule shows, for print and PDF. */
 export function visibleCircuitRows(doc: CircuitInventoryDocument): string[][] {
   const hidden = new Set(doc.hiddenColumns);

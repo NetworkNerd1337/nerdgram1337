@@ -1,7 +1,7 @@
 import { api } from "../api";
 import { phaseOrder } from "../../../server/src/runbooks/markdown.ts";
 import {
-  RECORD_GROUPS,
+  filledRecordGroups,
   STEP_COLUMNS,
   stepNumbers,
   type RunbookDocument,
@@ -22,11 +22,8 @@ function shareColors(): { background: string; foreground: string } {
  */
 export function runbookShareSections(doc: RunbookDocument): ShareSection[] {
   const sections: ShareSection[] = [];
-  for (const group of RECORD_GROUPS) {
-    const rows = group.fields
-      .filter((spec) => doc.fields[spec.id].trim())
-      .map((spec) => [spec.label, doc.fields[spec.id].trim()]);
-    if (rows.length > 0) sections.push({ heading: group.label, table: [["Field", "Value"], ...rows] });
+  for (const group of filledRecordGroups(doc)) {
+    sections.push({ heading: group.label, table: [["Field", "Value"], ...group.rows.map((row) => [...row])] });
   }
   const hidden = new Set(doc.hiddenColumns);
   const columns = STEP_COLUMNS.filter((column) => column.id !== "phase" && !hidden.has(column.id));
