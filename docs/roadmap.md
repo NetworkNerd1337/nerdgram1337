@@ -49,7 +49,7 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 3.1.0 | Latitude | In progress. Carrier circuit inventory. |
 | 3.1.5 | Longitude | In progress. Change runbooks for CAB review. |
 | 3.2.0 | Equator | In progress. Rack elevations with power. |
-| 3.2.5 | Sextant | Planned. Fiber strands and splices inside Cable maps. |
+| 3.2.5 | Sextant | In progress. Fiber strands and splices inside Cable maps. |
 
 ## 2.5.0 Crossstaff
 
@@ -175,7 +175,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.5 Sextant
 
-Planned. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
+In progress. The first version is on `main` under Unreleased in the changelog, and [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
 
 ### Strands
 

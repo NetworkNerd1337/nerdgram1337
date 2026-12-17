@@ -6,6 +6,7 @@ import {
   type CableRun,
   type FiberTrunk,
 } from "../../../server/src/cableMap/model.ts";
+import { fiberDiffLines } from "../../../server/src/cableMap/fiber.ts";
 
 export type MergeKind = "add" | "remove" | "change" | "same";
 
@@ -54,7 +55,12 @@ function tagText(doc: CableMapDocument): string | null {
 }
 
 function trunkLine(trunk: FiberTrunk): string {
-  return [trunk.label, trunk.media, trunk.connector, String(trunk.strands), trunk.sourcePanel, trunk.destinationPanel].join(" | ");
+  const parts = [trunk.label, trunk.media, trunk.connector, String(trunk.strands), trunk.sourcePanel, trunk.destinationPanel];
+  // Sextant fields join the line only when one is set, so an older trunk reads the same.
+  const extras = [trunk.strandsPerTube ? `${trunk.strandsPerTube} per tube` : "", trunk.cableType, trunk.jacket, trunk.length, trunk.notes]
+    .map((part) => part ?? "")
+    .filter(Boolean);
+  return [...parts, ...extras].join(" | ");
 }
 
 function documentFields(fromDoc: CableMapDocument, toDoc: CableMapDocument): MergedField[] {
@@ -75,6 +81,16 @@ function documentFields(fromDoc: CableMapDocument, toDoc: CableMapDocument): Mer
     const left = fromTrunks.get(id);
     const right = toTrunks.get(id);
     fields.push(field(`trunk:${id}`, `Trunk ${id}`, left ? trunkLine(left) : null, right ? trunkLine(right) : null));
+  }
+  const fromFiber = fiberDiffLines(fromDoc);
+  const toFiber = fiberDiffLines(toDoc);
+  const fiberKeys = [...fromFiber.keys()];
+  for (const key of toFiber.keys()) if (!fromFiber.has(key)) fiberKeys.push(key);
+  for (const key of fiberKeys) {
+    const left = fromFiber.get(key);
+    const right = toFiber.get(key);
+    const label = (right ?? left)!.label;
+    fields.push(field(key, label.charAt(0).toUpperCase() + label.slice(1), left?.line ?? null, right?.line ?? null));
   }
   return fields.filter((item) => item.kind !== "same");
 }

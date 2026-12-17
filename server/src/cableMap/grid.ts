@@ -11,6 +11,7 @@ import {
   type CableWarning,
   type FiberTrunk,
 } from "./model.js";
+import { nextFiberId } from "./fiber.js";
 import { applyLabelPattern } from "./parse.js";
 
 export function nextRunId(doc: CableMapDocument): string {
@@ -302,7 +303,7 @@ export function addFiberTrunk(
   },
 ): CableMapDocument {
   const strands = Math.max(1, Math.min(288, Math.floor(input.strands) || 1));
-  const id = `trunk-${doc.trunks.length + 1}`;
+  const id = nextFiberId("trunk", doc.trunks.map((item) => item.id));
   const trunk: FiberTrunk = {
     id,
     label: input.label.trim() || id,

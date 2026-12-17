@@ -10,9 +10,11 @@ import { cssTransform, fitModeLabel, ZOOM_STEP } from "../lib/viewTransform";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView, type HierarchyHandle } from "./CableViews";
+import type { CableViewId } from "../lib/cableCommands";
+import { spliceScreenSvg, strandsScreenSvg } from "./fiberScreen";
 import { presentPictureTheme, viewTitle } from "./titles";
 
-type CableView = "grid" | "connection" | "trace" | "racks" | "hierarchy";
+type CableView = CableViewId;
 
 /** Read-only Present. Picture views use the diagram zoom, Fit, and Title controls. */
 export function CablePresent({
@@ -22,6 +24,7 @@ export function CablePresent({
   theme,
   traceQuery,
   onTrace,
+  fiberId = "",
   onExit,
 }: {
   doc: CableMapDocument;
@@ -30,6 +33,8 @@ export function CablePresent({
   theme: "light" | "dark";
   traceQuery: string;
   onTrace: (value: string) => void;
+  /** The fiber cable or splice point a fiber tab shows. */
+  fiberId?: string;
   onExit: () => void;
 }) {
   const picture = view !== "grid";
@@ -176,6 +181,12 @@ export function CablePresent({
             {view === "connection" ? <ConnectionView doc={doc} theme={presentPictureTheme(theme)} /> : null}
             {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={onTrace} /> : null}
             {view === "racks" ? <RackView doc={doc} /> : null}
+            {view === "strands" ? (
+              <div className="fiber-picture is-present" role="img" aria-label="Fiber strands" dangerouslySetInnerHTML={{ __html: strandsScreenSvg(doc, fiberId) }} />
+            ) : null}
+            {view === "splices" ? (
+              <div className="fiber-picture is-present" role="img" aria-label="Splice diagram" dangerouslySetInnerHTML={{ __html: spliceScreenSvg(doc, fiberId) }} />
+            ) : null}
           </div>
         ) : (
           <div className="cable-stage cable-present-grid">

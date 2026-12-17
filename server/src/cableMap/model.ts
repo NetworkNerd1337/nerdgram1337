@@ -1,6 +1,16 @@
 /**
  * Cable map documents. A map is a `.cablemap.json` file. It is not a diagram.
  */
+import {
+  readClosures,
+  readSplices,
+  readStrands,
+  readTrunkExtras,
+  type FiberSplice,
+  type FiberStrand,
+  type FiberTrunkExtras,
+  type SpliceClosure,
+} from "./fiberModel.js";
 
 export const CABLEMAP_EXT = ".cablemap.json";
 export const CABLEMAP_KIND = "nerdgram.cablemap";
@@ -51,9 +61,11 @@ export type FiberTrunk = {
   media: string;
   connector: string;
   strands: number;
+  /** The A end. A splice point whose label matches puts this cable in it. */
   sourcePanel: string;
+  /** The Z end. */
   destinationPanel: string;
-};
+} & FiberTrunkExtras;
 
 export type CableMapDocument = {
   kind: typeof CABLEMAP_KIND;
@@ -67,6 +79,12 @@ export type CableMapDocument = {
   trunks: FiberTrunk[];
   /** Omitted when the file has no tags, so older maps stay unchanged. */
   tags?: string[];
+  /** Strand status and assignment. Only strands with data have a record. Omitted when empty. */
+  strands?: FiberStrand[];
+  /** Splice closures and patch or termination panels. Omitted when empty. */
+  closures?: SpliceClosure[];
+  /** Strand-to-strand splices inside a splice point. Omitted when empty. */
+  splices?: FiberSplice[];
 };
 
 export type CableWarning = {
@@ -226,6 +244,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
       strands: Number.isFinite(strands) ? Math.max(1, Math.min(288, Math.floor(strands))) : 1,
       sourcePanel: text(row.sourcePanel),
       destinationPanel: text(row.destinationPanel),
+      ...readTrunkExtras(row),
     });
   }
   const hidden = Array.isArray(record.hiddenColumns)
@@ -233,6 +252,9 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     : [];
   const panelSize = Number(record.panelSize);
   const tags = readTags(record.tags);
+  const strands = readStrands(record.strands);
+  const closures = readClosures(record.closures);
+  const splices = readSplices(record.splices);
   return {
     kind: CABLEMAP_KIND,
     version: 1,
@@ -244,6 +266,9 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     runs,
     trunks,
     ...(tags ? { tags } : {}),
+    ...(strands ? { strands } : {}),
+    ...(closures ? { closures } : {}),
+    ...(splices ? { splices } : {}),
   };
 }
 
