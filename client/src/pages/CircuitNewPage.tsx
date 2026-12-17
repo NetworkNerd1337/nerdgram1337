@@ -14,11 +14,16 @@ import { CIRCUITS_HOME, circuitInventoryEditHref, nextFreeCircuitPath } from "..
 import {
   DEFAULT_INVENTORY_NAME,
   emptyCircuitInventory,
+  normalizeCircuitInventory,
   type CircuitInventoryDocument,
 } from "../../../server/src/circuits/model.ts";
+import { circuitTemplateById } from "../../../server/src/circuits/templates.ts";
 import { displayName, joinPath, parentPath } from "../lib/paths";
 
-/** State a caller can pass: a draft from Import CSV, and the folder to save it in. */
+/**
+ * State a caller can pass: a draft from Import CSV, and the folder to save it in.
+ * `?template=<id>` starts from a shipped or saved circuit inventory template instead.
+ */
 export type CircuitNewState = { circuitInventory?: CircuitInventoryDocument; folder?: string };
 
 export function CircuitNewPage() {
@@ -38,8 +43,30 @@ export function CircuitNewPage() {
   });
 
   const state = location.state as CircuitNewState | undefined;
-  const initial = state?.circuitInventory;
-  const folderFromQuery = new URLSearchParams(location.search).get("folder") ?? "";
+  const query = new URLSearchParams(location.search);
+  const folderFromQuery = query.get("folder") ?? "";
+  const templateId = query.get("template") ?? "";
+  const builtinTemplate = useMemo(() => (templateId ? circuitTemplateById(templateId) : null), [templateId]);
+  const [savedTemplate, setSavedTemplate] = useState<{ id: string; document: CircuitInventoryDocument | null } | null>(null);
+  useEffect(() => {
+    if (!templateId || builtinTemplate) return;
+    let dead = false;
+    void api.readCircuitTemplate(templateId).then(
+      (loaded) => {
+        if (!dead) setSavedTemplate({ id: templateId, document: normalizeCircuitInventory(loaded.document) });
+      },
+      () => {
+        if (!dead) setSavedTemplate({ id: templateId, document: null });
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [templateId, builtinTemplate]);
+  const fromTemplate = builtinTemplate ?? (savedTemplate?.id === templateId ? savedTemplate.document : null);
+  const templateMissing = Boolean(templateId) && !builtinTemplate && savedTemplate?.id === templateId && !savedTemplate.document;
+  const templateLoading = Boolean(templateId) && !builtinTemplate && savedTemplate?.id !== templateId;
+  const initial = state?.circuitInventory ?? fromTemplate ?? undefined;
 
   const [name, setName] = useState(initial?.name ?? DEFAULT_INVENTORY_NAME);
   const [folder, setFolder] = useState(state?.folder ?? folderFromQuery);
@@ -63,7 +90,7 @@ export function CircuitNewPage() {
   }, [suggestedName, nameTouched]);
 
   const handleCreate = async () => {
-    if (saving) return;
+    if (saving || templateLoading) return;
     setError(null);
     const issue = circuitRenameMessage(name);
     if (issue) {
@@ -105,8 +132,18 @@ export function CircuitNewPage() {
         <p className="entry-lead">
           Give the inventory a file name and choose a folder. It is written to disk as a circuit
           inventory file right away, and the editor opens on it.
-          {initial ? ` It starts with ${initial.circuits.length} imported circuit${initial.circuits.length === 1 ? "" : "s"}.` : ""}
+          {state?.circuitInventory
+            ? ` It starts with ${initial?.circuits.length ?? 0} imported circuit${initial?.circuits.length === 1 ? "" : "s"}.`
+            : fromTemplate
+              ? ` It starts from the ${fromTemplate.name} template, with ${fromTemplate.circuits.length} circuit${fromTemplate.circuits.length === 1 ? "" : "s"}.`
+              : ""}
         </p>
+        {templateLoading ? <p className="entry-lead">Loading template…</p> : null}
+        {templateMissing ? (
+          <div className="error-banner" role="alert">
+            That circuit inventory template was not found. Create starts an empty inventory.
+          </div>
+        ) : null}
         {error && <div className="error-banner" role="alert">{error}</div>}
         <Modal
           title="New circuit inventory"

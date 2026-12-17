@@ -16,9 +16,24 @@ import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { fileNameIssue } from "../lib/fileName";
 import { cableRenameMessage, cableRenameTarget } from "../lib/cableLibrary";
+import { circuitRenameMessage, circuitRenameTarget } from "../lib/circuitLibrary";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { joinPath } from "../lib/paths";
-import { cableGalleryCards, cableTemplateById, diagramGalleryCards, isCableTemplateId, type GalleryTemplate } from "../lib/cableGallery";
+import {
+  cableGalleryCards,
+  cableTemplateById,
+  circuitGalleryCards,
+  circuitTemplateById,
+  diagramGalleryCards,
+  galleryKey,
+  isCableTemplateId,
+  isCircuitTemplateId,
+  userCircuitGalleryCards,
+  type GalleryTemplate,
+} from "../lib/cableGallery";
 import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
+import { normalizeCircuitInventory } from "../../../server/src/circuits/model.ts";
+import type { CircuitTemplateRecord } from "../api";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
@@ -56,10 +71,10 @@ export function TemplatesPage() {
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [reloadKey, setReloadKey] = useState(0);
   const [sectionOpen, setSectionOpen] = useState<Record<string, boolean>>({});
-  const [renameTarget, setRenameTarget] = useState<(TemplateSummary & { kind?: "diagram" | "cable" }) | null>(null);
+  const [renameTarget, setRenameTarget] = useState<(TemplateSummary & { kind?: GalleryTemplate["kind"] }) | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<(TemplateSummary & { kind?: "diagram" | "cable" }) | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<(TemplateSummary & { kind?: GalleryTemplate["kind"] }) | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const savingRef = useRef(false);
   const requestedFolder = searchParams.get("folder") ?? "";
@@ -102,9 +117,16 @@ export function TemplatesPage() {
   }, [reloadKey]);
 
   const [userCables, setUserCables] = useState<TemplateSummary[]>([]);
+  const [userCircuits, setUserCircuits] = useState<CircuitTemplateRecord[]>([]);
   const gallery = useMemo(
-    () => [...diagramGalleryCards(templates), ...cableGalleryCards(), ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] }))],
-    [templates, userCables],
+    () => [
+      ...diagramGalleryCards(templates),
+      ...cableGalleryCards(),
+      ...circuitGalleryCards(),
+      ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] })),
+      ...userCircuitGalleryCards(userCircuits),
+    ],
+    [templates, userCables, userCircuits],
   );
   const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
   const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
@@ -115,9 +137,10 @@ export function TemplatesPage() {
   const filtering = Boolean(query.trim() || category || diagramType || tag);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
-  const picked = gallery.find((item) => item.id === pickedId) ?? null;
+  const picked = gallery.find((item) => galleryKey(item) === pickedId) ?? null;
   const selected = (picked ?? linked) as GalleryTemplate | null;
-  const cableUse = requestedUse.length > 0 && isCableTemplateId(requestedUse);
+  const selectedKey = picked ? galleryKey(picked) : linked ? `diagram:${linked.id}` : null;
+  const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse));
   const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
 
   const setCategory = (value: string) => {
@@ -159,7 +182,27 @@ export function TemplatesPage() {
   }, [reloadKey]);
 
   useEffect(() => {
+    let dead = false;
+    const load = typeof api.circuitTemplates === "function" ? api.circuitTemplates() : Promise.resolve({ templates: [] });
+    void load.then(
+      (result) => {
+        if (!dead) setUserCircuits(result.templates);
+      },
+      () => {
+        if (!dead) setUserCircuits([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
     if (!requestedUse) return;
+    if (isCircuitTemplateId(requestedUse)) {
+      navigate(`/tools/circuits/new?template=${encodeURIComponent(requestedUse)}`, { replace: true });
+      return;
+    }
     const builtin = isCableTemplateId(requestedUse) ? cableTemplateById(requestedUse) : null;
     if (builtin) {
       navigate("/tools/cables/new", { replace: true, state: { cableMap: builtin, cableTemplateId: requestedUse } });
@@ -243,15 +286,15 @@ export function TemplatesPage() {
       window.removeEventListener("wheel", release);
     };
   }, [loading]);
-  if (selected && namedFor !== selected.id) {
-    setNamedFor(selected.id);
+  if (selected && selectedKey && namedFor !== selectedKey) {
+    setNamedFor(selectedKey);
     setName(selected.title);
     setDialogError(null);
   }
 
-  const openUse = (template: TemplateSummary) => {
+  const openUse = (template: GalleryTemplate) => {
     setPreset({ id: "", style: null });
-    setPickedId(template.id);
+    setPickedId(galleryKey(template));
   };
 
   const openTemplate = (template: (typeof gallery)[number]) => {
@@ -278,7 +321,46 @@ export function TemplatesPage() {
     setSaving(true);
     setDialogError(null);
     try {
-      const presetStyle = selected.kind === "cable" ? null : preset.style;
+      const presetStyle = selected.kind === "cable" || selected.kind === "circuit" ? null : preset.style;
+      if (selected.kind === "circuit") {
+        const nameIssue = circuitRenameMessage(name);
+        if (nameIssue) {
+          setDialogError(nameIssue);
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        let doc = circuitTemplateById(selected.id);
+        if (!doc) {
+          try {
+            const loaded = await api.readCircuitTemplate(selected.id);
+            doc = normalizeCircuitInventory(loaded.document);
+          } catch {
+            doc = null;
+          }
+        }
+        if (!doc) {
+          setDialogError("Could not open that circuit inventory template.");
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        try {
+          const target = joinPath(folder, circuitRenameTarget(name));
+          const stem = name.trim().replace(/\.circuits\.json$/i, "");
+          await api.writeCircuitInventory(target, { ...doc, name: stem || doc.name });
+          navigate(circuitInventoryEditHref(target), { replace: true });
+        } catch (err) {
+          if (err instanceof Error && (err as { status?: number }).status === 409) {
+            setDialogError("A circuit inventory with that name already exists in this folder. Choose another name.");
+          } else {
+            setDialogError(err instanceof Error ? err.message : "Could not save that circuit inventory.");
+          }
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
       if (selected.kind === "cable") {
         const nameIssue = cableRenameMessage(name);
         if (nameIssue) {
@@ -341,7 +423,8 @@ export function TemplatesPage() {
         <p className="template-intro">
           Pick a starter. Use template on a diagram copies it into a folder you choose and opens
           that copy. A cable map template opens as an unsaved draft in the cable editor and does
-          not create a .mmd file. The original stays in the gallery.
+          not create a .mmd file. A circuit inventory template creates a new circuit inventory in
+          the folder you choose. The original stays in the gallery.
         </p>
         {error || unknownTemplate ? (
           <div className="error-banner">{error || "That template is not available."}</div>
@@ -484,14 +567,14 @@ export function TemplatesPage() {
                           </span>
                           <p>No templates here yet</p>
                           {section.category === "User created" ? (
-                            <p>Open a diagram and choose Create as template to add one here.</p>
+                            <p>Open a diagram, cable map, or circuit inventory and choose Create as template to add one here.</p>
                           ) : null}
                         </div>
                       ) : (
                         <div className="card-grid">
                           {section.templates.map((template) => (
-                            <article className="card template-card" key={template.id}>
-                              {template.kind === "cable" ? (
+                            <article className="card template-card" key={galleryKey(template)}>
+                              {template.kind !== "diagram" ? (
                                 <div className="card-thumb cable-template-preview">
                                   {template.preview[1] ? <p>{template.preview[1]}</p> : null}
                                 </div>
@@ -506,7 +589,7 @@ export function TemplatesPage() {
                                     : template.description}
                                 </p>
                                 <p className="template-meta">
-                                  {template.kind === "cable" ? (
+                                  {template.kind !== "diagram" ? (
                                     <>
                                       <span>{template.preview[0]}</span>
                                       {template.preview[2] ? (
@@ -537,14 +620,14 @@ export function TemplatesPage() {
                                   <button type="button" className="btn btn-primary" onClick={() => openTemplate(template)}>
                                     Use template
                                   </button>
-                                  {template.kind === "cable" ? null : (
+                                  {template.kind !== "diagram" ? null : (
                                     <Link className="btn btn-ghost" to={templatePresentHref(template.id)}>
                                       Present
                                     </Link>
                                   )}
                                   {template.origin === "user" ? (
                                     <>
-                                      {template.kind === "cable" ? (
+                                      {template.kind === "circuit" ? null : template.kind === "cable" ? (
                                         <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
                                           Edit
                                         </Link>
@@ -599,7 +682,9 @@ export function TemplatesPage() {
         ? "Creating…"
         : selected.kind === "cable"
           ? "Create Cable Map"
-          : "Create diagram"
+          : selected.kind === "circuit"
+            ? "Create circuit inventory"
+            : "Create diagram"
     }
           onClose={closeDialog}
           onConfirm={() => void create()}
@@ -607,7 +692,9 @@ export function TemplatesPage() {
           <p className="template-dialog-note">
             {selected.kind === "cable"
               ? "If a cable map with that name already exists in the folder, choose another name."
-              : "If that name is already in the folder, a number is added and the existing diagram is kept."}
+              : selected.kind === "circuit"
+                ? "If a circuit inventory with that name already exists in the folder, choose another name."
+                : "If that name is already in the folder, a number is added and the existing diagram is kept."}
           </p>
           {dialogError ? <div className="error-banner">{dialogError}</div> : null}
           <FileNameField
@@ -615,11 +702,11 @@ export function TemplatesPage() {
             value={name}
             autoFocus
             onChange={setName}
-            suffix={selected.kind === "cable" ? "" : ".mmd"}
+            suffix={selected.kind === "cable" || selected.kind === "circuit" ? "" : ".mmd"}
           />
           <div className="template-folder-label">Folder</div>
           <FolderPicker tree={tree} value={folder} onChange={setFolderChoice} />
-          {selected.kind === "cable" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
+          {selected.kind === "cable" || selected.kind === "circuit" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
         </Modal>
       ) : null}
       {renameTarget ? (
@@ -631,7 +718,9 @@ export function TemplatesPage() {
             const rename =
               renameTarget.kind === "cable"
                 ? api.renameCableTemplate(renameTarget.id, renameValue)
-                : api.renameTemplate(renameTarget.id, renameValue);
+                : renameTarget.kind === "circuit"
+                  ? api.renameCircuitTemplate(renameTarget.id, renameValue)
+                  : api.renameTemplate(renameTarget.id, renameValue);
             void rename.then(
               () => {
                 setRenameTarget(null);
@@ -655,7 +744,9 @@ export function TemplatesPage() {
             const remove =
               deleteTarget.kind === "cable"
                 ? api.deleteCableTemplate(deleteTarget.id)
-                : api.deleteTemplate(deleteTarget.id);
+                : deleteTarget.kind === "circuit"
+                  ? api.deleteCircuitTemplate(deleteTarget.id)
+                  : api.deleteTemplate(deleteTarget.id);
             void remove.then(
               () => {
                 setDeleteTarget(null);
@@ -669,7 +760,9 @@ export function TemplatesPage() {
           <p>
             {deleteTarget.kind === "cable"
               ? "Delete this cable map template? Cable maps already created from it stay where they are."
-              : "Delete this template? Diagrams already created from it stay where they are."}
+              : deleteTarget.kind === "circuit"
+                ? "Delete this circuit inventory template? Circuit inventories already created from it stay where they are."
+                : "Delete this template? Diagrams already created from it stay where they are."}
           </p>
         </Modal>
       ) : null}

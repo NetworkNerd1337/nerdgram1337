@@ -20,7 +20,7 @@ export type TemplateCommandSource = {
   category: string;
   diagramType: string;
   tags: readonly string[];
-  kind?: "diagram" | "cable";
+  kind?: "diagram" | "cable" | "circuit";
 };
 
 export function templatePaletteCommands(
@@ -36,11 +36,13 @@ export function templatePaletteCommands(
   };
   const use = templates.map(
     (template): PaletteCommand => ({
-      id: `template.use.${template.id}`,
+      id: template.kind === "circuit" ? `template.circuit.${template.id}` : `template.use.${template.id}`,
       title: `${
-        template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
-          ? "New cable map from template"
-          : "New from template"
+        template.kind === "circuit"
+          ? "New circuit inventory from template"
+          : template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
+            ? "New cable map from template"
+            : "New from template"
       }: ${template.title.trim() || template.id}`,
       section: "Templates",
       keywords: [
@@ -55,7 +57,11 @@ export function templatePaletteCommands(
       ].filter((part) => part.trim().length > 0),
       order: 17,
       run: (ctx: CommandContext) => {
-        ctx.navigate(`/templates?use=${encodeURIComponent(template.id)}`);
+        ctx.navigate(
+          template.kind === "circuit"
+            ? `/tools/circuits/new?template=${encodeURIComponent(template.id)}`
+            : `/templates?use=${encodeURIComponent(template.id)}`,
+        );
       },
     }),
   );

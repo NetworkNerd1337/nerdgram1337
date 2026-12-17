@@ -1,4 +1,5 @@
 import { CABLE_TEMPLATE_CATEGORY } from "../../../server/src/cableMap/templates.ts";
+import { CIRCUIT_TEMPLATE_CATEGORY } from "../../../server/src/circuits/templates.ts";
 import type { TreeNode } from "../types";
 
 export type TemplateCardFields = {
@@ -95,6 +96,11 @@ export function cableTemplatesHref(): string {
   return `/templates?category=${encodeURIComponent(CABLE_TEMPLATE_CATEGORY)}#${templateSectionId(CABLE_TEMPLATE_CATEGORY)}`;
 }
 
+/** Gallery address that lands on the Circuit inventories section after a reload. */
+export function circuitTemplatesHref(): string {
+  return `/templates?category=${encodeURIComponent(CIRCUIT_TEMPLATE_CATEGORY)}#${templateSectionId(CIRCUIT_TEMPLATE_CATEGORY)}`;
+}
+
 export function templateEditHref(id: string): string {
   return `/templates/edit/${encodeURIComponent(id)}`;
 }
@@ -109,6 +115,7 @@ export const TEMPLATE_CATEGORIES = [
   "Data Center",
   "Operations & Planning",
   CABLE_TEMPLATE_CATEGORY,
+  CIRCUIT_TEMPLATE_CATEGORY,
   "User created",
 ] as const;
 
