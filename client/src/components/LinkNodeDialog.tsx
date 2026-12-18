@@ -10,6 +10,7 @@ import {
 } from "../lib/linkLibraryTree";
 import { displayName } from "../lib/paths";
 import type { TreeNode } from "../types";
+import { DialogHeader } from "./DialogHeader";
 import { DocsLink } from "./DocsLink";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
@@ -100,7 +101,7 @@ export function LinkNodeDialog({
           if (!busy && nodeOk && chosen) onConfirm(nodeId.trim(), chosen);
         }}
       >
-        <h3 id="link-node-title">Link to diagram…</h3>
+        <DialogHeader title="Link to diagram" titleId="link-node-title" onClose={onClose} />
         <div className="modal-scroll">
           <p className="dialog-note" data-testid="link-library">
             Diagrams in this library{library ? <> · <code>{library}</code></> : null}
@@ -264,7 +265,7 @@ function LinkLibraryTree({
       </label>
       <div
         id={treeId}
-        className="link-library-tree"
+        className="folder-picker link-library-tree"
         role="tree"
         aria-label="Diagrams in this library"
         onKeyDown={onKey}
@@ -317,28 +318,36 @@ function TreeItem({
   onToggle: () => void;
   onChoose: () => void;
 }) {
+  const folder = row.kind === "folder";
   return (
-    <div role="presentation" style={{ paddingLeft: `${row.depth * 0.9}rem` }}>
+    <div role="presentation">
       <button
         ref={buttonRef}
         type="button"
         role="treeitem"
-        aria-expanded={row.kind === "folder" ? row.expanded : undefined}
+        aria-expanded={folder ? row.expanded : undefined}
         aria-current={row.current ? "true" : undefined}
         aria-selected={chosen}
         aria-disabled={row.current || undefined}
         tabIndex={active ? 0 : -1}
-        className={`link-tree-item${chosen ? " is-chosen" : ""}${row.current ? " is-current" : ""}`}
+        className={`picker-item link-tree-item${chosen ? " selected" : ""}${row.current ? " is-disabled" : ""}`}
+        style={{ paddingLeft: `${0.55 + row.depth * 0.85}rem` }}
+        title={row.current ? "A diagram cannot link to itself" : undefined}
         onFocus={onFocus}
         onClick={() => {
           onFocus();
-          if (row.kind === "folder") onToggle();
+          if (folder) onToggle();
           else onChoose();
         }}
       >
-        <span aria-hidden="true">{row.kind === "folder" ? (row.expanded ? "▾" : "▸") : " "}</span>
-        <span>{row.kind === "file" ? displayName(row.path) : row.name}</span>
-        {row.current ? <span className="dialog-note">This diagram</span> : null}
+        <span
+          className={folder ? "link-tree-chevron" : "link-tree-chevron-spacer"}
+          data-open={folder ? String(row.expanded) : undefined}
+          aria-hidden="true"
+        />
+        {folder ? <span className="folder-glyph" aria-hidden="true" /> : null}
+        <span className="link-tree-label">{row.kind === "file" ? displayName(row.path) : row.name}</span>
+        {row.current ? <span className="picker-reason">This diagram</span> : null}
       </button>
     </div>
   );

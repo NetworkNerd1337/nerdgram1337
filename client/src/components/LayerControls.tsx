@@ -152,7 +152,7 @@ export function LayerControls({
         ) : null}
         {onAddFromPlan ? (
           <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAddFromPlan}>
-            Add from IP plan…
+            Add from IP plan
           </button>
         ) : null}
       </div>

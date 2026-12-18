@@ -90,13 +90,13 @@ Browser default follows this browser. The others keep a fixed shape. A lock time
 
 ## How does a node open another diagram?
 
-**Link to diagram…** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. The picker says **Diagrams in this library**.
+**Link to diagram** in Diagram tools, or the same command in the command palette, inserts `click <nodeId> "<path>.mmd"`. The path is relative to the diagram you are editing and stays in this library. The picker says **Diagrams in this library**.
 
 A linked node shows a small link mark. Hovering it names the diagram it opens. Clicking it opens that diagram in this window, and the trail keeps Back and Forward. A link that leaves the library, uses an address, or names a file that is not there shows a quieter mark and a short note.
 
 Links stay in one library so the folder stays portable when it is shared, on one process ([Mode A](team-use.md#mode-a-one-instance-on-the-lan)) or across installs ([Mode B](team-use.md#mode-b-several-instances-on-one-library)). A click cannot open something outside that folder.
 
-**Links** in Diagram tools lists **Links to** and **Linked from**. Diagram health names a missing file and suggests **Link to diagram…** or **Repair links**. Renaming or moving asks before those links change, and skips a diagram that is open in an editor. The panel, the finding, and that confirmation follow Light, Dark, and Match system. See [Linked diagrams](features.md#linked-diagrams).
+**Links** in Diagram tools lists **Links to** and **Linked from**. Diagram health names a missing file and suggests **Link to diagram** or **Repair links**. Renaming or moving asks before those links change, and skips a diagram that is open in an editor. The panel, the finding, and that confirmation follow Light, Dark, and Match system. See [Linked diagrams](features.md#linked-diagrams).
 
 ## Is there a mobile app?
 

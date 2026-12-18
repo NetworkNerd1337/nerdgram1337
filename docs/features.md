@@ -273,7 +273,7 @@ Drag the divider between the code pane and the preview to give either side more 
 The toolbar sets the diagram theme, look, and layout, and it has the zoom percent, **Fit**, **Present**, and **Diagram tools**.
 
 - At a desktop width, 1280 pixels and wider, **Preview** and those controls stay on one row. **Present** is a play icon there, and its name is still Present. The **Theme**, **Look**, and **Layout** labels shrink before the row overflows, so **Theme** stays inside the preview pane. A narrower window can wrap that row.
-- **Diagram tools** lists **Layers**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. On a CDP or LLDP diagram it also lists **3-D view** and **2-D view**. **Trace path** opens over the canvas instead of pushing the diagram down.
+- **Diagram tools** lists **Layers**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. On a CDP or LLDP diagram it also lists **3-D view** and **2-D view**. **Trace path** opens over the canvas instead of pushing the diagram down.
 - **Diagram info**, **History**, **Create as template**, **Syntax reference**, and **Refresh from data** (when the diagram has a data file) are under **More** in the editor header. Editing a user-created template leaves out **History** and **Refresh from data**.
 - Those controls are not part of the pan. Text outside the preview, including the code pane, still selects as usual.
 
@@ -327,7 +327,7 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ### Turning layers on
 
-**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan…**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
 ### Layer picker
 
@@ -379,7 +379,7 @@ The dashboard, thumbnails, Present, and the exports draw the full diagram. The d
 
 ### Link a diagram to an IP plan
 
-**Add from IP plan…** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker while layers are on. It is one dialog with two steps, **Back** and **Next**.
+**Add from IP plan** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker while layers are on. It is one dialog with two steps, **Back** and **Next**.
 
 1. **Choose a plan.** Plans this diagram already links are listed first, under **Linked to this diagram**, then the other plans in the library. Each row shows the plan name, its folder, its site, and its VLAN and subnet counts. **Find a plan** matches the name, path, site, owner, tags, and VLAN and subnet names. The arrow keys move through the list, and a double-click opens the next step.
 2. **Choose VLANs and subnets.** The plan's VLANs and subnets are listed with their names, VLANs, and VRFs, each with a check box, **Select all**, and **Clear**. **Apply to** lists every node and link in the diagram. The node at the cursor is checked. **Add tags** writes the tags.
@@ -404,7 +404,7 @@ With layers on, the picker shows **IP plan:** with a link to each linked plan. T
 - A linked plan that is not in the library is named, with **Remove link**. Its VLANs and subnets cannot be read, so removing the link leaves the tags.
 - A VLAN or subnet tag that no linked plan defines is listed, with **Open plan**.
 
-**Unlink** takes a plan off the diagram. It appears after each plan on the **IP plan:** line, and on each row under **Linked to this diagram** in **Add from IP plan…**. The dialog's button works with layers off too. A confirmation names the plan and says how many VLAN and subnet values will be removed, on how many nodes and links. **Unlink plan** then:
+**Unlink** takes a plan off the diagram. It appears after each plan on the **IP plan:** line, and on each row under **Linked to this diagram** in **Add from IP plan**. The dialog's button works with layers off too. A confirmation names the plan and says how many VLAN and subnet values will be removed, on how many nodes and links. **Unlink plan** then:
 
 - Removes the plan's path from `nerdgram.ipPlans`. Removing the last plan removes the `ipPlans` key.
 - Removes every VLAN ID and subnet prefix the plan defines from every tag line. A VLAN range keeps the IDs the plan does not define. For example, `vlan:10-12` becomes `vlan:11,12` when the plan defines only 10. A tag line left with no tags is removed.
@@ -898,7 +898,7 @@ Findings are grouped by diagram.
 
 - A line link opens the editor on that line.
 - Groups collapse. **Expand all** and **Collapse all** use the same control as the folder tree.
-- A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram…** or **Repair links**.
+- A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram** or **Repair links**.
 - **Repair links** is there when a diagram link is broken.
 - Files that could not be read are listed in plain words.
 - Muted diagrams are named without repeating the warning text.
@@ -1375,7 +1375,7 @@ An allowed overlap stays visible. Both rows get a different background and borde
 
 ### Where is this used?
 
-**Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan…**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**.
+**Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**.
 
 Changing a VLAN ID or a prefix that a diagram uses opens a dialog that lists those diagrams. **Update diagrams** saves the plan, then rewrites the matching `vlan:` and `subnet:` tags in each one. A diagram that someone is editing, or that changed since it was read, is skipped and named. **Change plan only** leaves the diagrams as they are, and the diagram's layer picker then lists the old value as not in a linked plan.
 
@@ -1451,7 +1451,7 @@ The view does not add a neighbor cap of its own. The data file limit is still 4 
 
 ### Link to diagram
 
-A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. **Link to diagram…** in **Diagram tools**, and the same command in the command palette, picks a diagram from this library and inserts a path relative to the diagram you are editing. The finder uses the same search as the dashboard: file name, path, title, tags, description, notes, and the words in the diagram. The library is a folder tree under that box. Folders open and close, the current diagram is marked, and the tree scrolls on its own so the dialog stays on the screen.
+A node can open another diagram. The link is Mermaid's own `click` line, so the file stays valid Mermaid. **Link to diagram** in **Diagram tools**, and the same command in the command palette, picks a diagram from this library and inserts a path relative to the diagram you are editing. The finder uses the same search as the dashboard: file name, path, title, tags, description, notes, and the words in the diagram. The library is a folder tree under that box. Folders open and close, the current diagram is marked **This diagram**, and the tree scrolls on its own so the dialog stays on the screen. The tree uses the same rows and folder icons as the folder list in **Use template**.
 
 Arrow keys, Home, and End move through it, and Enter picks a diagram. Escape closes the picker. The link mark uses the same Light, Dark, and Match system colors as the rest of the app. A missing target stays a quieter dashed mark.
 
@@ -1495,7 +1495,7 @@ The sample pair is `WAN.mmd` and `Sites/Atlanta.mmd`. Click Atlanta on the overv
 
 ### Autocomplete and warnings
 
-On a `click` line, autocomplete offers the diagrams in the workspace, with the relative path first. A missing target is a warning in the problems list and on **Diagram health**, with a hint to use **Link to diagram…** or **Repair links** when the file was renamed. Clicking it shows that message on the current diagram instead of opening a blank page.
+On a `click` line, autocomplete offers the diagrams in the workspace, with the relative path first. A missing target is a warning in the problems list and on **Diagram health**, with a hint to use **Link to diagram** or **Repair links** when the file was renamed. Clicking it shows that message on the current diagram instead of opening a blank page.
 
 ### What is not a diagram link
 

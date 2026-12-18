@@ -628,7 +628,7 @@ function brokenClicks(clicks: readonly (Span & { target: string })[], paths: rea
     const message =
       resolved.ok === false
         ? "This link points outside this library, so NerdGram won't open it. Links work between diagrams in the same library."
-        : `${resolved.path.split("/").pop() || click.target} isn't in this library. Use Link to diagram… to pick a diagram in this library, or Repair links if the file was renamed.`;
+        : `${resolved.path.split("/").pop() || click.target} isn't in this library. Use Link to diagram to pick a diagram in this library, or Repair links if the file was renamed.`;
     const fixes: LintFix[] = [];
     if (resolved.ok) {
       fixes.push({ id: "repair-links", title: "Repair links", edits: [] });

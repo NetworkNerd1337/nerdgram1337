@@ -12,7 +12,7 @@ Network JSON skips the column map and asks for a Layer 3 or Layer 2 view instead
 
 Two shapes are accepted. A links table has a local device, a local port, a remote device, and a remote port. A node list has an id and a label, and an optional second file of edges with source, target, and label. JSON can carry both lists in one object (`nodes` and `edges`) or a `links` array. Optional columns are group, type, style class, and a child diagram path. A group becomes a Mermaid `subgraph`. A type or style class becomes a `classDef` and a `class` line. A child diagram path becomes a `click` line such as `click Atlanta "nerdgram:Sites/Atlanta.mmd"`. The path has to be a `.mmd` file inside the workspace.
 
-`javascript:` and a path that leaves the workspace are rejected, and the error names the row. **Link to diagram…** in the editor writes a path relative to the current diagram instead. See [Linked diagrams](features.md#linked-diagrams).
+`javascript:` and a path that leaves the workspace are rejected, and the error names the row. **Link to diagram** in the editor writes a path relative to the current diagram instead. See [Linked diagrams](features.md#linked-diagrams).
 
 Sample files are [docs/samples/campus-links.csv](samples/campus-links.csv) and [docs/samples/campus.json](samples/campus.json). The CSV is a links table. The JSON is nodes, edges, and a link from Atlanta to `Sites/Atlanta.mmd`. That JSON shape is [docs/schema/graph.schema.json](schema/graph.schema.json), served at `GET /api/v1/schema/graph.json`.
 
