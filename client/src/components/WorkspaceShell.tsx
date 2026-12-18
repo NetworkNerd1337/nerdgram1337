@@ -33,10 +33,11 @@ function useNarrowLayout(): boolean {
  * drops its main region into the 8px track.
  *
  * Library pages use this shell: the dashboard, the Tools pages, Settings,
- * the Template gallery, and Syntax reference.
+ * and the Template gallery.
  * Focused full-screen flows stay outside it and have no sidebar: the Mermaid
  * editor, the cable map editor, Present, template Present, Paste Mermaid
- * (`/new`), Generate, New cable map, and the topology view.
+ * (`/new`), Generate, New cable map, and the topology view. Syntax reference
+ * and the docs guide open in their own tab and stay outside it too.
  *
  * At the narrow breakpoint the sidebar leaves the page flow. Library in the
  * top bar opens it as a drawer. Desktop keeps the sidebar in the grid.

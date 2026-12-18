@@ -1731,7 +1731,7 @@ User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and searc
 
 ### Where the mirror lives
 
-NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits under **Workspace**, after **Template gallery**. The same link in the editor top bar, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was.
+NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits under **Workspace**, after **Template gallery**. The same link under **More** in the editor, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was. The reference tab shows only the Syntax Reference Library, with no workspace sidebar, so you can keep it open beside a diagram or on a second monitor. The NerdGram1337 name in its header is not a link, so the tab stays on the reference.
 
 - Bundled mirror: `reference/manifest.json` and `reference/pages/*.md`, checked into the repo and copied read-only into the image.
 - When `NERDGRAM_DATA_DIR` is set, a sync writes to `<data>/.meta/reference`. Reads use that copy when it has a manifest, and the bundled tree otherwise.
