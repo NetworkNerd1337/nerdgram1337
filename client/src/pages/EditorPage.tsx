@@ -21,6 +21,11 @@ import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
 import { useIpLabelSource } from "../hooks/useIpLabelSource";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
+import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
+import { LinkedDocDialog } from "../components/LinkedDocDialog";
+import { checkIdTags, idsOnlyIn, LINKED_KINDS, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
+import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
 import { checkPlanTags, normalizePlanPath, planNames as linkedPlanNames, planValues, removePlanTags, unlinkPlanInSource, valuesOnlyIn } from "../lib/ipPlanLink";
 import { confirmChoice } from "../lib/confirmChoice";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
@@ -331,6 +336,8 @@ export function EditorPage() {
   const [linkNodeOpen, setLinkNodeOpen] = useState(false);
   const [ipPlanLinkOpen, setIpPlanLinkOpen] = useState(false);
   const [ipPlanReload, setIpPlanReload] = useState(0);
+  const [docLinkOpen, setDocLinkOpen] = useState<LinkedDocKind | null>(null);
+  const [docReload, setDocReload] = useState(0);
   const [linksOpen, setLinksOpen] = useState(false);
   const [linkUpdate, setLinkUpdate] = useState<{ from: string; to: string; files: string[] } | null>(null);
   const [linkedFrom, setLinkedFrom] = useState<{ path: string; target: string; line: number }[]>([]);
@@ -1105,8 +1112,67 @@ export function EditorPage() {
   const info = useMemo(() => parseDiagram(code), [code]);
   const linkedPlanPaths = info.ipPlans;
   const linkedPlans = useLinkedIpPlans(linkedPlanPaths, ipPlanReload);
-  /** What the preview and exports draw: the file text plus any IP plan labels. */
-  const drawCode = useIpLabelSource(code, linkedPlans);
+  const linkedCables = useLinkedDocuments(info.cableMaps, api.readCableMap, docReload);
+  const linkedCircuits = useLinkedDocuments(info.circuitInventories, api.readCircuitInventory, docReload);
+  /** What the preview and exports draw: the file text plus any IP, cable, and circuit labels. */
+  const drawCode = useIpLabelSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
+  const cableCheck = useMemo(() => checkIdTags(code, "cable", linkedCables), [code, linkedCables]);
+  const circuitCheck = useMemo(() => checkIdTags(code, "circuit", linkedCircuits), [code, linkedCircuits]);
+  const docLists = useMemo(() => {
+    const list = (docs: readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument>[]) =>
+      docs.map((doc) => ({ path: doc.path, name: doc.status === "ready" ? doc.document.name : "" }));
+    return { cable: list(linkedCables), circuit: list(linkedCircuits) };
+  }, [linkedCables, linkedCircuits]);
+  const docsFor = (kind: LinkedDocKind): readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument>[] =>
+    kind === "cable" ? linkedCables : linkedCircuits;
+  /** Unlink waits until every linked document of that kind has loaded, so an ID another one shares is never taken out. */
+  const docUnlinkReady = (kind: LinkedDocKind) => docsFor(kind).every((doc) => doc.status !== "loading");
+  const requestDocUnlink = async (kind: LinkedDocKind, docPath: string) => {
+    const docs = docsFor(kind);
+    const wanted = normalizePlanPath(docPath);
+    const target = docs.find((doc) => normalizePlanPath(doc.path) === wanted);
+    if (!target || target.status === "loading" || !docUnlinkReady(kind)) return;
+    const others = docs.flatMap((doc) => (doc !== target && doc.status === "ready" ? [doc.document] : []));
+    const ids = target.status === "ready" ? idsOnlyIn(kind, target.document, others) : null;
+    const preview = ids ? removeIdTags(code, kind, ids) : null;
+    const noun = kind === "cable" ? "cable map" : "circuit inventory";
+    const idNoun = kind === "cable" ? "cable" : "circuit";
+    const name = target.status === "ready" && target.document.name.trim() ? target.document.name.trim() : displayName(target.path);
+    const lines: string[] = [];
+    if (!preview) {
+      lines.push(`${target.path} is not in this library, so its ${idNoun} IDs cannot be matched. Their tags stay in the diagram.`);
+    } else if (preview.removed > 0) {
+      lines.push(
+        `This also removes its ${idNoun} tags: ${preview.removed} ${preview.removed === 1 ? "tag" : "tags"} on ${preview.elements} ${preview.elements === 1 ? "link" : "links"}.`,
+      );
+    } else {
+      lines.push(`No link carries a ${idNoun} from this ${noun}.`);
+    }
+    lines.push("Layered views stay on.");
+    const ok = await confirmChoice({
+      title: `Unlink ${noun}`,
+      message: (
+        <>
+          Unlink <strong>{name}</strong> from this diagram? {lines.join(" ")}
+        </>
+      ),
+      confirmLabel: `Unlink ${noun}`,
+      danger: true,
+    });
+    if (!ok) return;
+    setCode((current) => {
+      const unlinked = unlinkDocumentInSource(current, kind, target.path);
+      return ids ? removeIdTags(unlinked, kind, ids).source : unlinked;
+    });
+  };
+  const docLines = (["cable", "circuit"] as const).map((kind) => ({
+    kind,
+    docs: docLists[kind],
+    check: kind === "cable" ? cableCheck : circuitCheck,
+    onAdd: readOnly || !loaded ? undefined : () => setDocLinkOpen(kind),
+    onUnlink: readOnly || !loaded ? undefined : (docPath: string) => void requestDocUnlink(kind, docPath),
+    unlinkReady: docUnlinkReady(kind),
+  }));
 
   useEffect(() => {
     if (!loaded || !autoUpdate) return;
@@ -1900,6 +1966,8 @@ export function EditorPage() {
                 onLink={() => setLinkNodeOpen(true)}
                 onLinks={() => setLinksOpen(true)}
                 onAddFromPlan={() => setIpPlanLinkOpen(true)}
+                onAddFromCableMap={() => setDocLinkOpen("cable")}
+                onAddFromCircuits={() => setDocLinkOpen("circuit")}
                 onSource={setCode}
                 showTopology={topologyEligible}
                 hasTopology={hasTopology}
@@ -1921,6 +1989,7 @@ export function EditorPage() {
             onAddFromPlan={readOnly || !loaded ? undefined : () => setIpPlanLinkOpen(true)}
             onUnlinkPlan={readOnly || !loaded ? undefined : (planPath) => void requestUnlink(planPath)}
             unlinkReady={unlinkReady}
+            linkedDocs={docLines}
           />
           </div>
           <DrillTrail
@@ -2085,6 +2154,28 @@ export function EditorPage() {
             setCode(next);
             setIpPlanLinkOpen(false);
             setIpPlanReload((current) => current + 1);
+          }}
+        />
+      ) : null}
+      {docLinkOpen ? (
+        <LinkedDocDialog
+          kind={docLinkOpen}
+          source={code}
+          linked={info[LINKED_KINDS[docLinkOpen].listKey]}
+          onUnlink={
+            readOnly || !docUnlinkReady(docLinkOpen)
+              ? undefined
+              : (docPath) => {
+                  const kind = docLinkOpen;
+                  setDocLinkOpen(null);
+                  void requestDocUnlink(kind, docPath);
+                }
+          }
+          onClose={() => setDocLinkOpen(null)}
+          onApply={(next) => {
+            setCode(next);
+            setDocLinkOpen(null);
+            setDocReload((current) => current + 1);
           }}
         />
       ) : null}

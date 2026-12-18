@@ -6,8 +6,9 @@
  * layer tags. These functions read and rewrite that text. They touch no disk.
  */
 import { mapLayerTags, parseElementTags, subnetTagPrefix, vlanIds } from "../diagramLayers.js";
-import { normalizeWorkspacePath, relocateDiagramPath } from "../diagramLinks.js";
-import { applyDiagramPatch, parseDiagram } from "../frontMatter.js";
+import { normalizeWorkspacePath } from "../diagramLinks.js";
+import { withLinkedDocumentRewrites } from "../linkedDocuments.js";
+import { parseDiagram } from "../frontMatter.js";
 import { canonicalPrefix } from "./address.js";
 import { readVlanId } from "./grid.js";
 import type { IpPlanDocument } from "./model.js";
@@ -173,31 +174,7 @@ export function retagDiagram(source: string, changes: readonly IpPlanRetag[]): {
 
 /**
  * Add `nerdgram.ipPlans` rewrites to the click-link rewrites of a rename or
- * move. A diagram in both lists gets one rewrite with both changes.
+ * move. It also rewrites the cable map and circuit inventory lists. See
+ * {@link withLinkedDocumentRewrites}.
  */
-export function withIpPlanRewrites(
-  sources: readonly DiagramSource[],
-  rewrites: readonly IpPlanLinkRewrite[],
-  from: string,
-  to: string,
-  isDirectory: boolean,
-): IpPlanLinkRewrite[] {
-  const byPath = new Map(rewrites.map((rewrite) => [rewrite.path, rewrite]));
-  const out = new Map<string, IpPlanLinkRewrite>(byPath);
-  for (const file of sources) {
-    const path = normalizeWorkspacePath(file.path);
-    const base = byPath.get(path)?.content ?? file.content;
-    const plans = linkedIpPlans(base);
-    if (plans.length === 0) continue;
-    const next = plans.map((plan) => relocateDiagramPath(plan, from, to, isDirectory));
-    if (next.every((plan, index) => plan === plans[index])) continue;
-    const patched = applyDiagramPatch(base, { ipPlans: next });
-    if (!patched.ok || patched.source === base) continue;
-    out.set(path, {
-      path,
-      nextPath: byPath.get(path)?.nextPath ?? relocateDiagramPath(path, from, to, isDirectory),
-      content: patched.source,
-    });
-  }
-  return [...out.values()].sort((a, b) => a.path.localeCompare(b.path));
-}
+export const withIpPlanRewrites = withLinkedDocumentRewrites;

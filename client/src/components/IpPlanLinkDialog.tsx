@@ -426,7 +426,7 @@ function PlanOption({
   );
 }
 
-function ChoiceList({
+export function ChoiceList({
   title,
   empty,
   items,

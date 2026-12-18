@@ -126,6 +126,14 @@ export type DiagramPatch = {
    * options store `true`. `null` or `false` removes the key.
    */
   ipLabels?: IpLabelOptions | false | null;
+  /** Library paths of linked cable maps, under `nerdgram.cableMaps`. `null` or an empty list removes the key. */
+  cableMaps?: string[] | null;
+  /** Cable labels on tagged links, under `nerdgram.cableLabels`. `true` stores the key. Anything else removes it. */
+  cableLabels?: boolean | null;
+  /** Library paths of linked circuit inventories, under `nerdgram.circuitInventories`. */
+  circuitInventories?: string[] | null;
+  /** Circuit labels on tagged links, under `nerdgram.circuitLabels`. `true` stores the key. */
+  circuitLabels?: boolean | null;
 };
 
 /** How IP plan labels draw. Stored as `nerdgram.ipLabels`. */
@@ -139,6 +147,13 @@ export type IpLabelOptions = {
 };
 
 export const DEFAULT_IP_LABELS: IpLabelOptions = { names: false, vrf: false, links: true };
+
+/** Linked document paths: trimmed, forward slashes, no leading slash, no duplicates. */
+function libraryPathList(paths: readonly string[] | null | undefined): string[] {
+  return (paths ?? [])
+    .map((path) => path.trim().replace(/\\/g, "/").replace(/^\/+/, ""))
+    .filter((path, index, all) => path && all.indexOf(path) === index);
+}
 
 function readIpLabels(value: unknown): IpLabelOptions | null {
   if (value === true) return { ...DEFAULT_IP_LABELS };
@@ -179,6 +194,14 @@ export type DiagramDocument = {
   ipPlans: string[];
   /** IP plan label options from `nerdgram.ipLabels`. Null when labels are off. */
   ipLabels: IpLabelOptions | null;
+  /** Library paths from `nerdgram.cableMaps`, in file order, without duplicates. */
+  cableMaps: string[];
+  /** True only when `nerdgram.cableLabels` is the boolean `true`. */
+  cableLabels: boolean;
+  /** Library paths from `nerdgram.circuitInventories`, in file order, without duplicates. */
+  circuitInventories: string[];
+  /** True only when `nerdgram.circuitLabels` is the boolean `true`. */
+  circuitLabels: boolean;
   elk: Record<string, Scalar>;
   /** Parsed `config` object. Empty when the header failed or was absent. */
   config: Record<string, unknown>;
@@ -437,6 +460,10 @@ function emptyDocument(): DiagramDocument {
     layers: false,
     ipPlans: [],
     ipLabels: null,
+    cableMaps: [],
+    cableLabels: false,
+    circuitInventories: [],
+    circuitLabels: false,
     elk: {},
     config: {},
     initConfig: {},
@@ -575,6 +602,10 @@ export function parseDiagram(source: string): DiagramDocument {
     layers: nerdgram.layers === true,
     ipPlans: asTags(nerdgram.ipPlans),
     ipLabels: readIpLabels(nerdgram.ipLabels),
+    cableMaps: asTags(nerdgram.cableMaps),
+    cableLabels: nerdgram.cableLabels === true,
+    circuitInventories: asTags(nerdgram.circuitInventories),
+    circuitLabels: nerdgram.circuitLabels === true,
     displayMode: asString(data.displayMode),
     ...config,
   };
@@ -768,12 +799,11 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
     if (patch.layers === true) setOrClear(doc, [NERDGRAM, "layers"], true);
     else if (doc.getIn([NERDGRAM, "layers"]) != null) setOrClear(doc, [NERDGRAM, "layers"], null);
   }
-  if ("ipPlans" in patch) {
-    const plans = (patch.ipPlans ?? [])
-      .map((plan) => plan.trim().replace(/\\/g, "/").replace(/^\/+/, ""))
-      .filter((plan, index, all) => plan && all.indexOf(plan) === index);
-    setOrClear(doc, [NERDGRAM, "ipPlans"], plans);
-  }
+  if ("ipPlans" in patch) setOrClear(doc, [NERDGRAM, "ipPlans"], libraryPathList(patch.ipPlans));
+  if ("cableMaps" in patch) setOrClear(doc, [NERDGRAM, "cableMaps"], libraryPathList(patch.cableMaps));
+  if ("circuitInventories" in patch) setOrClear(doc, [NERDGRAM, "circuitInventories"], libraryPathList(patch.circuitInventories));
+  if ("cableLabels" in patch) setOrClear(doc, [NERDGRAM, "cableLabels"], patch.cableLabels === true ? true : null);
+  if ("circuitLabels" in patch) setOrClear(doc, [NERDGRAM, "circuitLabels"], patch.circuitLabels === true ? true : null);
   if ("ipLabels" in patch) {
     const options = patch.ipLabels;
     if (!options) setOrClear(doc, [NERDGRAM, "ipLabels"], null);

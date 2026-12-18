@@ -1,41 +1,86 @@
-import { withIpLabels } from "../../../server/src/ipplans/diagramLabels.ts";
+import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
+import { withDiagramLabels } from "../../../server/src/diagramLabels.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import { api } from "../api";
 import { parseDiagram } from "./frontMatter";
 import type { LinkedPlanState } from "./ipPlanLink";
+import { readyDocuments, type LinkedDocState } from "./linkedDocs";
+
+/** Linked documents labels can read. A missing or loading document adds no names. */
+export type LabelDocStates = {
+  ipPlans?: readonly LinkedPlanState[];
+  cableMaps?: readonly LinkedDocState<CableMapDocument>[];
+  circuitInventories?: readonly LinkedDocState<CircuitInventoryDocument>[];
+};
+
+/** Linked document paths to load for labels, per kind. A kind whose labels are off loads nothing. */
+export type LabelDocPaths = { ipPlans: string[]; cableMaps: string[]; circuitInventories: string[] };
 
 /** Plans that have loaded. A missing or loading plan adds no names. */
 export function readyPlanDocuments(plans: readonly LinkedPlanState[]): IpPlanDocument[] {
-  return plans.flatMap((plan) => (plan.status === "ready" ? [plan.document] : []));
+  return readyDocuments(plans);
 }
 
 /**
- * The text to draw. With `nerdgram.ipLabels` on, tagged VLANs and subnets are
- * added as labels. The file text itself never changes.
+ * The text to draw. With `nerdgram.ipLabels`, `nerdgram.cableLabels`, or
+ * `nerdgram.circuitLabels` on, tagged values are added as labels. The file
+ * text itself never changes.
  */
-export function labeledSource(source: string, plans: readonly LinkedPlanState[]): string {
-  return withIpLabels(source, readyPlanDocuments(plans));
+export function labeledSource(source: string, docs: LabelDocStates): string {
+  return withDiagramLabels(source, {
+    ipPlans: readyDocuments(docs.ipPlans ?? []),
+    cableMaps: settled(docs.cableMaps ?? []),
+    circuitInventories: settled(docs.circuitInventories ?? []),
+  });
 }
 
-/** Plan paths to load for labels: none unless the diagram turns labels on. */
-export function ipLabelPlanPaths(source: string | null): string[] {
-  if (source == null) return [];
+/** Ready documents, or null while one is still loading, so an ID is not marked "not found" before its document arrives. */
+function settled<T>(docs: readonly LinkedDocState<T>[]): T[] | null {
+  return docs.some((doc) => doc.status === "loading") ? null : readyDocuments(docs);
+}
+
+const NO_PATHS: LabelDocPaths = { ipPlans: [], cableMaps: [], circuitInventories: [] };
+
+/** Document paths to load for labels: none for a kind whose labels are off. */
+export function labelDocumentPaths(source: string | null): LabelDocPaths {
+  if (source == null) return NO_PATHS;
   const parsed = parseDiagram(source);
-  return parsed.ipLabels ? parsed.ipPlans : [];
+  return {
+    ipPlans: parsed.ipLabels ? parsed.ipPlans : [],
+    cableMaps: parsed.cableLabels ? parsed.cableMaps : [],
+    circuitInventories: parsed.circuitLabels ? parsed.circuitInventories : [],
+  };
 }
 
-/** Reads the linked plans once and returns the text to draw. A plan that cannot be read adds no names. */
-export async function loadLabeledSource(source: string): Promise<string> {
-  const paths = ipLabelPlanPaths(source);
-  if (paths.length === 0) return source;
-  const plans = await Promise.all(
-    paths.map(async (path): Promise<LinkedPlanState> => {
+/** Plan paths to load for IP labels: none unless the diagram turns them on. */
+export function ipLabelPlanPaths(source: string | null): string[] {
+  return labelDocumentPaths(source).ipPlans;
+}
+
+async function readAll<T>(paths: readonly string[], read: (path: string) => Promise<{ document: T }>): Promise<LinkedDocState<T>[]> {
+  return Promise.all(
+    paths.map(async (path): Promise<LinkedDocState<T>> => {
       try {
-        return { path, status: "ready", document: (await api.readIpPlan(path)).document };
+        return { path, status: "ready", document: (await read(path)).document };
       } catch {
         return { path, status: "missing" };
       }
     }),
   );
-  return labeledSource(source, plans);
+}
+
+/** Reads the linked documents once and returns the text to draw. A document that cannot be read adds no names. */
+export async function loadLabeledSource(source: string): Promise<string> {
+  const paths = labelDocumentPaths(source);
+  if (paths.ipPlans.length + paths.cableMaps.length + paths.circuitInventories.length === 0) {
+    // Labels can be on with nothing linked: tags still give the IP values and the "not found" marks.
+    return labeledSource(source, {});
+  }
+  const [ipPlans, cableMaps, circuitInventories] = await Promise.all([
+    readAll(paths.ipPlans, api.readIpPlan),
+    readAll(paths.cableMaps, api.readCableMap),
+    readAll(paths.circuitInventories, api.readCircuitInventory),
+  ]);
+  return labeledSource(source, { ipPlans, cableMaps, circuitInventories });
 }

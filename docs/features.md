@@ -327,7 +327,7 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ### Turning layers on
 
-**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
 ### Layer picker
 
@@ -363,7 +363,7 @@ Deleting `layers: true` turns the picker off. Tag lines that remain stay as comm
 
 ### Tag syntax
 
-The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, `site:<name>`, and `subnet:<prefix>`, such as `subnet:10.20.10.0/24` or `subnet:2001:db8:10::/64`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
+The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, `site:<name>`, and `subnet:<prefix>`, such as `subnet:10.20.10.0/24` or `subnet:2001:db8:10::/64`. `cable:<ID>` and `circuit:<ID>` name a cable or a circuit for [cable labels](#link-a-diagram-to-a-cable-map) and [circuit labels](#link-a-diagram-to-a-circuit-inventory). They are not views, they do not lock layers, and no **Clear** button removes them. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
 
 ### Which elements a view shows
 
@@ -371,7 +371,7 @@ A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one
 
 ### Clear and the layers lock
 
-**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`. A line that has no tags left is dropped.
+**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`, `cable:`, and `circuit:`. A line that has no tags left is dropped.
 
 Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
@@ -470,6 +470,74 @@ nerdgram:
 **Add from IP plan** offers the same three choices as **Plan names**, **VRF**, and **Shared values on links**. Labels work on flowcharts. Other diagram kinds render as they are. Exports, **Present**, dashboard thumbnails, and renders through the [automation API](api.md) and [MCP](mcp.md) draw the labels too. The code in the editor and the saved file never contain the labels.
 
 Renaming or moving a plan rewrites `nerdgram.ipPlans` in the diagrams that link it, after the same confirmation as a renamed link target. Changing a VLAN ID or a prefix that a diagram uses offers to update those diagrams too. See [Where is this used?](#where-is-this-used).
+
+### Link a diagram to a cable map
+
+**Add from cable map** tags links with Cable IDs from a [cable map](#cable-maps) in the same library. With cable labels on, each tagged link shows its Cable ID, media, and length from the map. It is in **Diagram tools** on a flowchart, and on the **Cable map:** line of the layer picker while layers are on. It works like [Add from IP plan](#link-a-diagram-to-an-ip-plan), in two steps.
+
+1. **Choose a cable map.** Maps this diagram already links are listed first, then the other maps in the library. **Find a cable map** matches the name, path, Cable IDs, and tags.
+2. **Choose cables and links.** **Cables** lists each run that has a Cable ID, with its media, length, and ends, then each fiber trunk that has a label. **Apply to links** lists every link in the diagram. **Show cable labels on the diagram** starts on the first time a diagram links a cable map, and otherwise matches the diagram. **Add tags** writes the tags.
+
+Adding tags writes the map's path under `nerdgram.cableMaps`, turns layers on, and adds a `cable:` tag to each chosen link. White space and `%` in an ID are written as `%20` and `%25`, so `Patch 7` becomes `cable:Patch%207`. A Cable ID the link already has, in any case, is not added again.
+
+```text
+---
+nerdgram:
+  layers: true
+  cableLabels: true
+  cableMaps:
+    - Sites/HQ.cablemap.json
+---
+flowchart LR
+  hq[HQ] --> idf2[IDF 2]
+  %% nerdgram:tag hq>idf2#0 cable:B1-02-R3-P1-12
+```
+
+The preview draws this as if the code were:
+
+```text
+flowchart LR
+  hq[HQ] -->|"B1-02-R3-P1-12 · OS2 · 30 m"| idf2[IDF 2]
+```
+
+- A tag matches a run's Cable ID or a fiber trunk's label, case ignored. When two linked maps name the same ID, the first map in the list wins.
+- A field that is blank in the map is left out of the label.
+- A tag that no linked map defines shows the ID and `⚠ not in cable map`. While a linked map is still loading, the ID shows alone.
+- Labels draw only on links, in the same places as [IP labels](#ip-labels): the preview, exports, **Present**, dashboard thumbnails, and renders through the [automation API](api.md) and [MCP](mcp.md). The saved file keeps only the setting and the tags.
+
+With layers on, the picker shows **Cable map:** with a link to each linked map, **Unlink**, a **Cable labels** button that turns `nerdgram.cableLabels` on or off, and **Add from cable map**. Its checks list a linked map that is not in the library, with **Remove link**, and Cable IDs that no linked map defines, with **Open cable map**.
+
+**Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID in the map does not retag the diagram, so the old tag shows `⚠ not in cable map` until you tag the link again.
+
+### Link a diagram to a circuit inventory
+
+**Add from circuit inventory** tags WAN links with circuit IDs from a [circuit inventory](#circuit-inventories) in the same library. With circuit labels on, each tagged link shows the carrier, bandwidth, and circuit ID, and a warning when the term is ending. It is in **Diagram tools** on a flowchart, and on the **Circuit inventory:** line of the layer picker while layers are on. The two steps match [Add from cable map](#link-a-diagram-to-a-cable-map): choose an inventory, then choose circuits and links. **Find a circuit inventory** matches the name, path, circuit IDs, carriers, and tags. Each circuit row shows its carrier, bandwidth, service type, and sites.
+
+Adding tags writes the inventory's path under `nerdgram.circuitInventories`, turns layers on, and adds a `circuit:` tag to each chosen link. `nerdgram.circuitLabels: true` turns the labels on.
+
+```text
+---
+nerdgram:
+  layers: true
+  circuitLabels: true
+  circuitInventories:
+    - WAN/Circuits.circuits.json
+---
+flowchart LR
+  hq[HQ] --> br1[Branch 1]
+  %% nerdgram:tag hq>br1#0 circuit:EXA-100
+```
+
+The preview draws the link label `Example Fiber · 1 Gbps · EXA-100`. A second line warns about the term:
+
+- `⚠ ends 2027-01-15` when the circuit's contract end is within 90 days, the same window as the inventory's contract warning.
+- `⚠ ended 2026-11-30` when the contract end has passed.
+- No warning for a disconnected circuit, or one with no contract end.
+- A tag that no linked inventory defines shows the ID and `⚠ not in inventory`.
+
+The layer picker shows **Circuit inventory:** with **Unlink**, a **Circuit labels** button, and **Add from circuit inventory**. Its checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map).
+
+IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 
 ## Dashboard refresh
 

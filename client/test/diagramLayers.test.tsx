@@ -265,3 +265,74 @@ describe("layer controls plan unlink", () => {
     expect(asked).toEqual(["Sites/Campus.ipplan.json"]);
   });
 });
+
+describe("layer controls cable and circuit lines", () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+  });
+
+  const noChecks = { missing: [], unknown: [], contracts: [] };
+
+  function render(source: string, onSource: (next: string) => void, asked: string[] = []) {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <LayerControls
+            source={source}
+            path="Lab/One.mmd"
+            readOnly={false}
+            previewRef={{ current: null }}
+            svgMark=""
+            onSource={onSource}
+            linkedDocs={[
+              {
+                kind: "cable",
+                docs: [{ path: "Lab.cablemap.json", name: "Lab cables" }],
+                check: { missing: [], unknown: ["X-9"], contracts: [] },
+                onAdd: () => undefined,
+                onUnlink: (path) => asked.push(path),
+                unlinkReady: true,
+              },
+              {
+                kind: "circuit",
+                docs: [{ path: "Lab.circuits.json", name: "Lab circuits" }],
+                check: { ...noChecks, contracts: [{ id: "EXA-200", state: { kind: "ends", date: "2027-01-15", days: 28 } }] },
+                unlinkReady: false,
+                onUnlink: () => undefined,
+              },
+            ]}
+          />
+        </MemoryRouter>,
+      );
+    });
+    return host;
+  }
+
+  it("shows each linked kind with Unlink, a labels toggle, and its checks", () => {
+    const sources: string[] = [];
+    const asked: string[] = [];
+    render(withLayers("%% nerdgram:tag A>B#0 cable:X-9\n"), (next) => sources.push(next), asked);
+    expect(host?.querySelector('[data-testid="cable-link-line"]')?.textContent).toContain("Cable map: Lab cables");
+    expect(host?.querySelector('[data-testid="circuit-link-line"]')?.textContent).toContain("Circuit inventory: Lab circuits");
+    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
+    expect(asked).toEqual(["Lab.cablemap.json"]);
+    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab circuits"]')?.disabled).toBe(true);
+    expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Not in a linked cable map: X-9");
+    expect(host?.querySelector('[aria-label="Circuit inventory checks"]')?.textContent).toContain("the term ends 2027-01-15, in 28 days");
+    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Cable labels");
+    expect(toggle?.getAttribute("aria-pressed")).toBe("false");
+    act(() => toggle?.click());
+    expect(sources[0]).toContain("cableLabels: true");
+    expect(host?.textContent).toContain("Add from cable map");
+    expect(host?.textContent).not.toContain("Add from circuit inventory");
+  });
+});

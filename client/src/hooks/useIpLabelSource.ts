@@ -1,16 +1,23 @@
 import { useMemo } from "react";
-import { ipLabelPlanPaths, labeledSource } from "../lib/ipLabels";
-import type { LinkedPlanState } from "../lib/ipPlanLink";
+import { api } from "../api";
+import { labelDocumentPaths, labeledSource, type LabelDocStates } from "../lib/ipLabels";
+import { useLinkedDocuments } from "./useLinkedDocuments";
 import { useLinkedIpPlans } from "./useLinkedIpPlans";
 
-/** The text to draw, from plans the caller already loaded. */
-export function useIpLabelSource(source: string, plans: readonly LinkedPlanState[]): string {
-  return useMemo(() => labeledSource(source, plans), [source, plans]);
+/** The text to draw, from linked documents the caller already loaded. */
+export function useIpLabelSource(source: string, docs: LabelDocStates): string {
+  const { ipPlans, cableMaps, circuitInventories } = docs;
+  return useMemo(() => labeledSource(source, { ipPlans, cableMaps, circuitInventories }), [source, ipPlans, cableMaps, circuitInventories]);
 }
 
-/** Loads the diagram's linked plans when labels are on, and returns the text to draw. */
+/** Loads the documents the diagram's labels read, and returns the text to draw. */
 export function useIpLabelSourceLoaded(source: string | null): string | null {
-  const paths = useMemo(() => ipLabelPlanPaths(source), [source]);
-  const plans = useLinkedIpPlans(paths);
-  return useMemo(() => (source == null ? null : labeledSource(source, plans)), [source, plans]);
+  const paths = useMemo(() => labelDocumentPaths(source), [source]);
+  const ipPlans = useLinkedIpPlans(paths.ipPlans);
+  const cableMaps = useLinkedDocuments(paths.cableMaps, api.readCableMap);
+  const circuitInventories = useLinkedDocuments(paths.circuitInventories, api.readCircuitInventory);
+  return useMemo(
+    () => (source == null ? null : labeledSource(source, { ipPlans, cableMaps, circuitInventories })),
+    [source, ipPlans, cableMaps, circuitInventories],
+  );
 }
