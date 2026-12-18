@@ -27,15 +27,19 @@ export const DASHBOARD_SEARCH_IPPLANS_PAGE_KEY = "nerdgram.dashboard.searchIpPla
 export const DASHBOARD_PAGE_SIZES = [20, 50, 100, "all"] as const satisfies readonly PageSize[];
 export const DASHBOARD_DEFAULT_PAGE_SIZE = 20 satisfies PageSize;
 
-/** Missing, invalid, or unreadable storage stays on 20 per page. */
-export function readDashboardPageSize(storage: Pick<Storage, "getItem"> | null, key: string): PageSize {
+/** Missing, invalid, or unreadable storage stays on the fallback, 20 per page unless the caller says otherwise. */
+export function readDashboardPageSize(
+  storage: Pick<Storage, "getItem"> | null,
+  key: string,
+  fallback: PageSize = DASHBOARD_DEFAULT_PAGE_SIZE,
+): PageSize {
   try {
     const raw = storage?.getItem(key);
     if (raw === "20" || raw === "50" || raw === "100") return Number(raw) as PageSize;
     if (raw === "all") return "all";
-    return DASHBOARD_DEFAULT_PAGE_SIZE;
+    return fallback;
   } catch {
-    return DASHBOARD_DEFAULT_PAGE_SIZE;
+    return fallback;
   }
 }
 

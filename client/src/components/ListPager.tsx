@@ -123,6 +123,15 @@ export function useListPager<T>(
 
   const resetPage = useCallback(() => setPage(0), []);
 
+  /** Open the page that holds `index`. A row added, jumped to, or reached by the keyboard uses this. */
+  const showIndex = useCallback(
+    (index: number) => {
+      if (pageSize === "all" || index < 0) return;
+      setPage(Math.floor(index / pageSize));
+    },
+    [pageSize],
+  );
+
   const skipFirstScroll = useRef(true);
   useEffect(() => {
     if (skipFirstScroll.current) {
@@ -141,6 +150,7 @@ export function useListPager<T>(
     choosePageSize,
     goToPage,
     resetPage,
+    showIndex,
   };
 }
 

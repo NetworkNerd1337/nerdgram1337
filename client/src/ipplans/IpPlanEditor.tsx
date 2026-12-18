@@ -1373,6 +1373,7 @@ export function IpPlanEditor({
                 onChange={readOnly ? () => undefined : applyEdit}
                 onRevokeOverlap={readOnly ? undefined : setRevokePrompt}
                 onCellDraft={noteCell}
+                revealRowId={jump?.table === view ? jump.rowId : null}
               />
             )}
           </div>

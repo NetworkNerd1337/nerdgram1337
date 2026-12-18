@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { emptyCableMap, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { DashboardBanner } from "../components/DashboardBanner";
-import { DashboardSection, browserStorage } from "../components/DashboardSection";
+import { browserStorage } from "../components/DashboardSection";
+import { CABLE_START_PAGE_KEY, PagedDashboardSection } from "../components/SectionPager";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { TagCombobox } from "../components/TagCombobox";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
@@ -52,6 +53,7 @@ export function CableStart({
   const [view, setView] = useState<"grid" | "list">("grid");
   const [hiddenLoadError, setHiddenLoadError] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const pageResetKey = [query, namesOnly ? "names" : "all", ...tagFilter].join("\n");
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
   const cablePaths = useMemo(() => maps.map((map) => map.path), [maps]);
   const actions = useCableMapActions(tree, favorites, () => {
@@ -239,36 +241,42 @@ export function CableStart({
         ? sections.map((section, index) => {
         const id = sectionDomId(section, index);
         return (
-          <DashboardSection
+          <PagedDashboardSection
             key={cableSectionStorageKey(section)}
             id={id}
             title={section.title}
-            count={section.maps.length}
+            items={section.maps}
             storageKey={cableSectionStorageKey(section)}
+            pageSizeKey={CABLE_START_PAGE_KEY}
+            resetKey={pageResetKey}
+            selectLabel="Cable maps per page"
+            navLabel="Cable map pages"
             open={sectionOpen(section)}
             onToggle={(next) => setSectionOpen(section, next)}
           >
-            <CableMapCards
-              maps={section.maps}
-              query={query}
-              namesOnly={namesOnly}
-              view={view}
-              favorited={actions.favorited}
-              dragPath={actions.dragPath}
-              onDragStart={actions.onDragStart}
-              onDragEnd={actions.onDragEnd}
-              onDragOver={actions.onDragOver}
-              onDrop={actions.onDrop}
-              onFavorite={actions.onFavorite}
-              onPresent={actions.onPresent}
-              onRename={actions.onRename}
-              onMove={actions.onMove}
-              onDuplicate={actions.onDuplicate}
-              onDelete={actions.onDelete}
-              onShare={actions.onShare}
-              onTag={toggleTag}
-            />
-          </DashboardSection>
+            {(pageItems) => (
+              <CableMapCards
+                maps={pageItems}
+                query={query}
+                namesOnly={namesOnly}
+                view={view}
+                favorited={actions.favorited}
+                dragPath={actions.dragPath}
+                onDragStart={actions.onDragStart}
+                onDragEnd={actions.onDragEnd}
+                onDragOver={actions.onDragOver}
+                onDrop={actions.onDrop}
+                onFavorite={actions.onFavorite}
+                onPresent={actions.onPresent}
+                onRename={actions.onRename}
+                onMove={actions.onMove}
+                onDuplicate={actions.onDuplicate}
+                onDelete={actions.onDelete}
+                onShare={actions.onShare}
+                onTag={toggleTag}
+              />
+            )}
+          </PagedDashboardSection>
         );
       })
         : null}

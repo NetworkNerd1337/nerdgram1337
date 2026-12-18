@@ -28,6 +28,7 @@ import {
   type CircuitField,
   type CircuitInventoryDocument,
 } from "../../../server/src/circuits/model.ts";
+import { CIRCUIT_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
 /** Suggestions every inventory offers, before the values it already uses. */
 const COLUMN_CHOICES: Partial<Record<CircuitField, readonly string[]>> = {
@@ -94,6 +95,15 @@ export function CircuitGrid({
   const columns = visibleCircuitColumns(doc);
   const warnings = useMemo(() => validateInventory(doc), [doc]);
   const groups = useMemo(() => groupCircuits(filterCircuits(doc.circuits, filter), group), [doc.circuits, filter, group]);
+  const pageRows = useMemo(() => groups.flatMap((item) => item.circuits), [groups]);
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CIRCUIT_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
+  const rowsOf = (item: typeof doc) => item.circuits;
+  /** Save a change, then open the page that holds the added or moved row. */
+  const changeAndReveal = (next: typeof doc, id?: string) => {
+    onChange(next);
+    const shown = id ?? addedId(rowsOf(doc), rowsOf(next));
+    if (shown) rowPager.reveal(shown, undefined, { afterChange: true });
+  };
   const visibleIds = () => groups.flatMap((item) => item.circuits.map((circuit) => circuit.id));
 
   const toggleSelected = (id: string, on: boolean) => {
@@ -107,8 +117,7 @@ export function CircuitGrid({
     const nextCircuit = flat[row + rowDelta];
     const nextColumn = columns[columnIndex + colDelta];
     if (!nextCircuit || !nextColumn) return;
-    const target = document.querySelector<HTMLInputElement>(`[data-circuit-cell="${nextCircuit.id}:${nextColumn.id}"]`);
-    target?.focus();
+    rowPager.reveal(nextCircuit.id, `[data-circuit-cell="${nextCircuit.id}:${nextColumn.id}"]`);
     setFocus({ id: nextCircuit.id, column: nextColumn.id });
   };
 
@@ -127,7 +136,7 @@ export function CircuitGrid({
     <div className="cable-grid-wrap">
       {presenting ? null : (
         <div className="cable-toolbar" role="toolbar" aria-label="Inventory tools">
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addCircuit(doc))}>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addCircuit(doc))}>
             Add row
           </button>
           <button
@@ -145,7 +154,7 @@ export function CircuitGrid({
           >
             Copy
           </button>
-          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateCircuit(doc, focus.id))}>
+          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateCircuit(doc, focus.id))}>
             Duplicate
           </button>
           <button
@@ -219,7 +228,7 @@ export function CircuitGrid({
         <p className="empty-state">No circuits yet. Add a row, or paste rows from a spreadsheet into the first cell.</p>
       ) : null}
       {filtered ? <p className="empty-state">No circuits match that filter.</p> : null}
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className="cable-table circuit-table">
           <thead>
             <tr>
@@ -249,28 +258,39 @@ export function CircuitGrid({
             </tr>
           </thead>
           <tbody>
-            {groups.map((item) => (
-              <GroupRows
-                key={item.key || "all"}
-                groupKey={item.key}
-                columns={columns}
-                circuits={item.circuits}
-                selected={selected}
-                listId={listId}
-                doc={doc}
-                onToggle={toggleSelected}
-                onChange={onChange}
-                onFocus={setFocus}
-                onMove={moveFocus}
-                onPaste={onPaste}
-                onCellDraft={onCellDraft}
-                readOnly={locked}
-                presenting={presenting}
-              />
-            ))}
+            {groups.map((item) => {
+              const pageItems = item.circuits.filter((row) => rowPager.pageKeys.has(row.id));
+              return pageItems.length === 0 ? null : (
+                <GroupRows
+                  key={item.key || "all"}
+                  groupKey={item.key}
+                  columns={columns}
+                  circuits={pageItems}
+                  selected={selected}
+                  listId={listId}
+                  doc={doc}
+                  onToggle={toggleSelected}
+                  onChange={onChange}
+                  onFocus={setFocus}
+                  onMove={moveFocus}
+                  onPaste={onPaste}
+                  onCellDraft={onCellDraft}
+                  readOnly={locked}
+                  presenting={presenting}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={rowPager}
+        count={pageRows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel="Circuits per page"
+        navLabel="Circuit pages"
+      />
       {presenting
         ? null
         : columns.map((column) => (

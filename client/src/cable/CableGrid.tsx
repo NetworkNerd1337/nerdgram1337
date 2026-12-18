@@ -18,6 +18,7 @@ import {
 } from "../../../server/src/cableMap/grid.ts";
 import { visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { fieldValue } from "../../../server/src/cableMap/model.ts";
+import { CABLE_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
 type GroupBy = "none" | "room" | "rack" | "panel";
 
@@ -54,6 +55,15 @@ export function CableGrid({
   const columns = visibleColumns(doc);
   const warnings = useMemo(() => validateMap(doc), [doc]);
   const groups = useMemo(() => groupRuns(doc.runs.filter((run) => matches(run, filter)), group), [doc.runs, filter, group]);
+  const pageRows = useMemo(() => groups.flatMap((item) => item.runs), [groups]);
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CABLE_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
+  const rowsOf = (item: CableMapDocument) => item.runs;
+  /** Save a change, then open the page that holds the added or moved row. */
+  const changeAndReveal = (next: typeof doc, id?: string) => {
+    onChange(next);
+    const shown = id ?? addedId(rowsOf(doc), rowsOf(next));
+    if (shown) rowPager.reveal(shown, undefined, { afterChange: true });
+  };
 
   const toggleSelected = (id: string, on: boolean) => {
     setSelected((current) => (on ? [...new Set([...current, id])] : current.filter((item) => item !== id)));
@@ -66,8 +76,7 @@ export function CableGrid({
     const nextRun = flat[row + rowDelta];
     const nextColumn = columns[columnIndex + colDelta];
     if (!nextRun || !nextColumn) return;
-    const target = document.querySelector<HTMLInputElement>(`[data-cable-cell="${nextRun.id}:${nextColumn.id}"]`);
-    target?.focus();
+    rowPager.reveal(nextRun.id, `[data-cable-cell="${nextRun.id}:${nextColumn.id}"]`);
     setFocus({ id: nextRun.id, column: nextColumn.id });
   };
 
@@ -86,7 +95,7 @@ export function CableGrid({
     <div className="cable-grid-wrap">
       {presenting ? null : (
       <div className="cable-toolbar" role="toolbar" aria-label="Schedule tools">
-        <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addRun(doc))}>Add row</button>
+        <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addRun(doc))}>Add row</button>
         <button
           type="button"
           className="btn"
@@ -99,7 +108,7 @@ export function CableGrid({
         >
           Copy
         </button>
-        <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateRun(doc, focus.id))}>Duplicate</button>
+        <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateRun(doc, focus.id))}>Duplicate</button>
         <button type="button" className="btn" disabled={readOnly || selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
         <button type="button" className="btn" disabled={readOnly} onClick={() => {
           if (!focus) {
@@ -142,7 +151,7 @@ export function CableGrid({
       )}
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {doc.runs.length === 0 ? <p className="empty-state">No cable runs yet. Add a row, paste a spreadsheet, or generate from data.</p> : null}
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className="cable-table">
           <thead>
             <tr>
@@ -164,28 +173,39 @@ export function CableGrid({
             </tr>
           </thead>
           <tbody>
-            {groups.map((item) => (
-              <GroupRows
-                key={item.key || "all"}
-                groupKey={item.key}
-                columns={columns}
-                runs={item.runs}
-                selected={selected}
-                listId={listId}
-                doc={doc}
-                onToggle={toggleSelected}
-                onChange={onChange}
-                onFocus={setFocus}
-                onMove={moveFocus}
-                onPaste={onPaste}
-                onCellDraft={onCellDraft}
-                readOnly={locked}
-                presenting={presenting}
-              />
-            ))}
+            {groups.map((item) => {
+              const pageItems = item.runs.filter((row) => rowPager.pageKeys.has(row.id));
+              return pageItems.length === 0 ? null : (
+                <GroupRows
+                  key={item.key || "all"}
+                  groupKey={item.key}
+                  columns={columns}
+                  runs={pageItems}
+                  selected={selected}
+                  listId={listId}
+                  doc={doc}
+                  onToggle={toggleSelected}
+                  onChange={onChange}
+                  onFocus={setFocus}
+                  onMove={moveFocus}
+                  onPaste={onPaste}
+                  onCellDraft={onCellDraft}
+                  readOnly={locked}
+                  presenting={presenting}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={rowPager}
+        count={pageRows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel="Cable runs per page"
+        navLabel="Cable run pages"
+      />
       {columns.map((column) => (
         <datalist id={`${listId}-${column.id}`} key={column.id}>
           {suggestions(doc, column.id).map((value) => <option key={value} value={value} />)}

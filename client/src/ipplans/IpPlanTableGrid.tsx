@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -38,6 +39,7 @@ import {
   type IpPlanRow,
   type IpPlanTable,
 } from "../../../server/src/ipplans/model.ts";
+import { IPPLAN_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
 /** Columns that hold more than one line. */
 const MULTILINE: ReadonlySet<string> = new Set(["notes"]);
@@ -82,6 +84,7 @@ export function IpPlanTableGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  revealRowId,
 }: {
   doc: IpPlanDocument;
   table: IpPlanTable;
@@ -92,6 +95,8 @@ export function IpPlanTableGrid({
   /** Present hides the edit toolbar and the selection column. */
   presenting?: boolean;
   onCellDraft?: (table: IpPlanTable, rowId: string, columnId: string, value: string, committed: string) => void;
+  /** A row a warning or a prefix link points at. Its page opens so the editor can focus it. */
+  revealRowId?: string | null;
 }) {
   const spec = IPPLAN_TABLE_SPECS[table];
   const listId = useId();
@@ -120,6 +125,19 @@ export function IpPlanTableGrid({
     return ids;
   }, [doc, table]);
   const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
+  const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: IPPLAN_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
+  const rowsOf = (item: typeof doc) => tableRows(item, table);
+  const { reveal } = rowPager;
+  useEffect(() => {
+    if (revealRowId) reveal(revealRowId, `[data-ipplan-cell^="${table}:${revealRowId}:"]`);
+  }, [reveal, revealRowId, table]);
+  /** Save a change, then open the page that holds the added or moved row. */
+  const changeAndReveal = (next: typeof doc, id?: string) => {
+    onChange(next);
+    const shown = id ?? addedId(rowsOf(doc), rowsOf(next));
+    if (shown) rowPager.reveal(shown, undefined, { afterChange: true });
+  };
   const visibleIds = () => groups.flatMap((item) => item.rows.map((row) => row.id));
   const hasStatus = spec.fields.includes("status");
 
@@ -137,8 +155,7 @@ export function IpPlanTableGrid({
     const nextRow = flat[rowIndex + rowDelta];
     const nextColumn = columns[columnIndex + colDelta];
     if (!nextRow || !nextColumn) return;
-    const target = document.querySelector<HTMLElement>(`[data-ipplan-cell="${table}:${nextRow.id}:${nextColumn.id}"]`);
-    target?.focus();
+    rowPager.reveal(nextRow.id, `[data-ipplan-cell="${table}:${nextRow.id}:${nextColumn.id}"]`);
     setFocus({ id: nextRow.id, column: nextColumn.id });
   };
 
@@ -162,7 +179,7 @@ export function IpPlanTableGrid({
     <div className="cable-grid-wrap">
       {presenting ? null : (
         <div className="cable-toolbar" role="toolbar" aria-label={`${spec.label} tools`}>
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addRow(doc, table))}>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addRow(doc, table))}>
             Add {spec.noun}
           </button>
           <button
@@ -180,7 +197,7 @@ export function IpPlanTableGrid({
           >
             Copy
           </button>
-          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateRow(doc, table, focus.id))}>
+          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateRow(doc, table, focus.id))}>
             Duplicate
           </button>
           <button
@@ -199,7 +216,7 @@ export function IpPlanTableGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? `Clear the filter and grouping to move ${spec.nounPlural}.` : undefined}
-            onClick={() => onChange(moveRows(doc, table, targetIds(), "up"))}
+            onClick={() => changeAndReveal(moveRows(doc, table, targetIds(), "up"), targetIds()[0])}
           >
             Move up
           </button>
@@ -208,7 +225,7 @@ export function IpPlanTableGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? `Clear the filter and grouping to move ${spec.nounPlural}.` : undefined}
-            onClick={() => onChange(moveRows(doc, table, targetIds(), "down"))}
+            onClick={() => changeAndReveal(moveRows(doc, table, targetIds(), "down"), targetIds()[0])}
           >
             Move down
           </button>
@@ -270,7 +287,7 @@ export function IpPlanTableGrid({
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {rows.length === 0 ? <p className="empty-state">{EMPTY_TEXT[table]}</p> : null}
       {filtered ? <p className="empty-state">No {spec.nounPlural} match that filter.</p> : null}
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className={`cable-table rack-table ipplan-table ipplan-table-${table}`}>
           <thead>
             <tr>
@@ -305,35 +322,46 @@ export function IpPlanTableGrid({
             </tr>
           </thead>
           <tbody>
-            {groups.map((item) => (
-              <GroupRows
-                key={item.key || "all"}
-                groupKey={item.key}
-                table={table}
-                columns={columns}
-                rows={item.rows}
-                selected={selected}
-                listId={listId}
-                doc={doc}
-                showFacts={showFacts}
-                showOverlap={showOverlap}
-                extraColumns={extraColumns}
-                approved={approved}
-                unapproved={unapproved}
-                onRevokeOverlap={onRevokeOverlap}
-                onToggle={toggleSelected}
-                onChange={onChange}
-                onFocus={setFocus}
-                onMove={moveFocus}
-                onPaste={onPaste}
-                onCellDraft={onCellDraft}
-                readOnly={locked}
-                presenting={presenting}
-              />
-            ))}
+            {groups.map((item) => {
+              const pageItems = item.rows.filter((row) => rowPager.pageKeys.has(row.id));
+              return pageItems.length === 0 ? null : (
+                <GroupRows
+                  key={item.key || "all"}
+                  groupKey={item.key}
+                  table={table}
+                  columns={columns}
+                  rows={pageItems}
+                  selected={selected}
+                  listId={listId}
+                  doc={doc}
+                  showFacts={showFacts}
+                  showOverlap={showOverlap}
+                  extraColumns={extraColumns}
+                  approved={approved}
+                  unapproved={unapproved}
+                  onRevokeOverlap={onRevokeOverlap}
+                  onToggle={toggleSelected}
+                  onChange={onChange}
+                  onFocus={setFocus}
+                  onMove={moveFocus}
+                  onPaste={onPaste}
+                  onCellDraft={onCellDraft}
+                  readOnly={locked}
+                  presenting={presenting}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={rowPager}
+        count={pageRows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel={`${spec.label} per page`}
+        navLabel={`${spec.label} pages`}
+      />
       {presenting
         ? null
         : columns.map((column) => (

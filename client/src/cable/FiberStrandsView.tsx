@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
+import { FIBER_STRANDS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, useRowPager } from "../components/SectionPager";
 import { confirmChoice } from "../lib/confirmChoice";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import {
@@ -37,6 +38,13 @@ type NewCable = {
   zEnd: string;
   scheduleRows: boolean;
 };
+
+const strandKey = (row: { strand: number }) => String(row.strand);
+
+/** The strand rows of a fiber cable. None when the cable is gone. */
+function strandsOf(doc: CableMapDocument, cableId: string): ReturnType<typeof strandRows> {
+  return trunkById(doc, cableId) ? strandRows(doc, cableId) : [];
+}
 
 const BLANK_CABLE: NewCable = {
   label: "",
@@ -90,6 +98,9 @@ export function FiberStrandsView({
   useEffect(() => {
     if (tracing) traceRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [tracing]);
+
+  const strandList = strandsOf(doc, id);
+  const strandPager = useRowPager(strandList, strandKey, { storageKey: FIBER_STRANDS_PAGE_KEY, resetKey: id });
 
   const openAdd = () => {
     setDraft({ ...BLANK_CABLE, label: `FDR-${doc.trunks.length + 1}` });
@@ -214,7 +225,7 @@ export function FiberStrandsView({
     );
   }
 
-  const rows = strandRows(doc, trunk.id);
+  const rows = strandList;
   const unit = unitName(trunk);
   const trace = tracing ? traceStrand(doc, trunk.id, tracing) : null;
   const setTrunk = (field: Parameters<typeof updateTrunkField>[2]) => (value: string) => onChange(updateTrunkField(doc, trunk.id, field, value));
@@ -293,7 +304,7 @@ export function FiberStrandsView({
           {selected.length > 0 ? `${selected.length} of ${rows.length} strands selected` : `${rows.length} strands`}
         </span>
       </div>
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={strandPager.attachScroll}>
         <table className="cable-table fiber-table">
           <thead>
             <tr>
@@ -325,7 +336,7 @@ export function FiberStrandsView({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {strandPager.items.map((row) => {
               const name = `strand ${row.strand}`;
               return (
                 <tr key={row.strand} data-status={row.record.status || undefined} className={tracing === row.strand ? "is-traced" : undefined}>
@@ -402,6 +413,14 @@ export function FiberStrandsView({
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={strandPager}
+        count={rows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel="Strands per page"
+        navLabel="Strand pages"
+      />
       {trace ? (
         <div ref={traceRef}>
           <StrandTraceList trace={trace} title={`Trace of ${trunk.label || trunk.id} strand ${tracing}`} onClose={() => setTracing(0)} />

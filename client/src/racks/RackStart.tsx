@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { DashboardBanner } from "../components/DashboardBanner";
-import { DashboardSection, browserStorage } from "../components/DashboardSection";
+import { browserStorage } from "../components/DashboardSection";
+import { RACK_START_PAGE_KEY, PagedDashboardSection } from "../components/SectionPager";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { TagCombobox } from "../components/TagCombobox";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
@@ -62,6 +63,7 @@ export function RackStart({
   const [view, setView] = useState<"grid" | "list">("grid");
   const [hiddenLoadError, setHiddenLoadError] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const pageResetKey = [query, namesOnly ? "names" : "all", ...tagFilter].join("\n");
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
   const elevationPaths = useMemo(() => elevations.map((elevation) => elevation.path), [elevations]);
   const actions = useCableMapActions(
@@ -264,36 +266,42 @@ export function RackStart({
       {noMatches ? <p className="empty-state">No rack elevations match that search.</p> : null}
       {libraryReady
         ? sections.map((section, index) => (
-            <DashboardSection
+            <PagedDashboardSection
               key={racksSectionStorageKey(section)}
               id={sectionDomId(section, index)}
               title={section.title}
-              count={section.elevations.length}
+              items={section.elevations}
               storageKey={racksSectionStorageKey(section)}
+              pageSizeKey={RACK_START_PAGE_KEY}
+              resetKey={pageResetKey}
+              selectLabel="Rack elevations per page"
+              navLabel="Rack elevation pages"
               open={sectionOpen(section)}
               onToggle={(next) => setSectionOpen(section, next)}
             >
-              <RackCards
-                elevations={section.elevations}
-                query={query}
-                namesOnly={namesOnly}
-                view={view}
-                favorited={actions.favorited}
-                dragPath={actions.dragPath}
-                onDragStart={actions.onDragStart}
-                onDragEnd={actions.onDragEnd}
-                onDragOver={actions.onDragOver}
-                onDrop={actions.onDrop}
-                onFavorite={actions.onFavorite}
-                onPresent={actions.onPresent}
-                onRename={actions.onRename}
-                onMove={actions.onMove}
-                onDuplicate={actions.onDuplicate}
-                onDelete={actions.onDelete}
-                onShare={actions.onShare}
-                onTag={toggleTag}
-              />
-            </DashboardSection>
+              {(pageItems) => (
+                <RackCards
+                  elevations={pageItems}
+                  query={query}
+                  namesOnly={namesOnly}
+                  view={view}
+                  favorited={actions.favorited}
+                  dragPath={actions.dragPath}
+                  onDragStart={actions.onDragStart}
+                  onDragEnd={actions.onDragEnd}
+                  onDragOver={actions.onDragOver}
+                  onDrop={actions.onDrop}
+                  onFavorite={actions.onFavorite}
+                  onPresent={actions.onPresent}
+                  onRename={actions.onRename}
+                  onMove={actions.onMove}
+                  onDuplicate={actions.onDuplicate}
+                  onDelete={actions.onDelete}
+                  onShare={actions.onShare}
+                  onTag={toggleTag}
+                />
+              )}
+            </PagedDashboardSection>
           ))
         : null}
       {actions.dialogs}

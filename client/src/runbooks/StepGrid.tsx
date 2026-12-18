@@ -36,6 +36,7 @@ import {
   type RunbookStep,
   type StepField,
 } from "../../../server/src/runbooks/model.ts";
+import { RUNBOOK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
 /** Suggestions every runbook offers, before the values it already uses. */
 const COLUMN_CHOICES: Partial<Record<StepField, readonly string[]>> = {
@@ -99,6 +100,15 @@ export function StepGrid({
   const warnings = useMemo(() => validateRunbook(doc).filter((warning) => warning.stepId !== null), [doc]);
   const numbers = useMemo(() => stepNumbers(doc.steps), [doc.steps]);
   const groups = useMemo(() => groupSteps(filterSteps(doc.steps, filter), group), [doc.steps, filter, group]);
+  const pageRows = useMemo(() => groups.flatMap((item) => item.steps), [groups]);
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RUNBOOK_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
+  const rowsOf = (item: typeof doc) => item.steps;
+  /** Save a change, then open the page that holds the added or moved row. */
+  const changeAndReveal = (next: typeof doc, id?: string) => {
+    onChange(next);
+    const shown = id ?? addedId(rowsOf(doc), rowsOf(next));
+    if (shown) rowPager.reveal(shown, undefined, { afterChange: true });
+  };
   const visibleIds = () => groups.flatMap((item) => item.steps.map((step) => step.id));
 
   const toggleSelected = (id: string, on: boolean) => {
@@ -115,8 +125,7 @@ export function StepGrid({
     const nextStep = flat[row + rowDelta];
     const nextColumn = columns[columnIndex + colDelta];
     if (!nextStep || !nextColumn) return;
-    const target = document.querySelector<HTMLElement>(`[data-step-cell="${nextStep.id}:${nextColumn.id}"]`);
-    target?.focus();
+    rowPager.reveal(nextStep.id, `[data-step-cell="${nextStep.id}:${nextColumn.id}"]`);
     setFocus({ id: nextStep.id, column: nextColumn.id });
   };
 
@@ -138,7 +147,7 @@ export function StepGrid({
     <div className="cable-grid-wrap">
       {presenting ? null : (
         <div className="cable-toolbar" role="toolbar" aria-label="Step tools">
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addStep(doc))}>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addStep(doc))}>
             Add row
           </button>
           <button
@@ -160,7 +169,7 @@ export function StepGrid({
           >
             Copy
           </button>
-          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateStep(doc, focus.id))}>
+          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateStep(doc, focus.id))}>
             Duplicate
           </button>
           <button
@@ -179,7 +188,7 @@ export function StepGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? "Clear the filter and grouping to move steps." : undefined}
-            onClick={() => onChange(moveSteps(doc, targetIds(), "up"))}
+            onClick={() => changeAndReveal(moveSteps(doc, targetIds(), "up"), targetIds()[0])}
           >
             Move up
           </button>
@@ -188,7 +197,7 @@ export function StepGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? "Clear the filter and grouping to move steps." : undefined}
-            onClick={() => onChange(moveSteps(doc, targetIds(), "down"))}
+            onClick={() => changeAndReveal(moveSteps(doc, targetIds(), "down"), targetIds()[0])}
           >
             Move down
           </button>
@@ -252,7 +261,7 @@ export function StepGrid({
         <p className="empty-state">No steps yet. Add a row, or paste rows from a spreadsheet into the first cell.</p>
       ) : null}
       {filtered ? <p className="empty-state">No steps match that filter.</p> : null}
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className="cable-table runbook-table">
           <thead>
             <tr>
@@ -272,29 +281,40 @@ export function StepGrid({
             </tr>
           </thead>
           <tbody>
-            {groups.map((item) => (
-              <GroupRows
-                key={item.key || "all"}
-                groupKey={item.key}
-                columns={columns}
-                steps={item.steps}
-                numbers={numbers}
-                selected={selected}
-                listId={listId}
-                doc={doc}
-                onToggle={toggleSelected}
-                onChange={onChange}
-                onFocus={setFocus}
-                onMove={moveFocus}
-                onPaste={onPaste}
-                onCellDraft={onCellDraft}
-                readOnly={locked}
-                presenting={presenting}
-              />
-            ))}
+            {groups.map((item) => {
+              const pageItems = item.steps.filter((row) => rowPager.pageKeys.has(row.id));
+              return pageItems.length === 0 ? null : (
+                <GroupRows
+                  key={item.key || "all"}
+                  groupKey={item.key}
+                  columns={columns}
+                  steps={pageItems}
+                  numbers={numbers}
+                  selected={selected}
+                  listId={listId}
+                  doc={doc}
+                  onToggle={toggleSelected}
+                  onChange={onChange}
+                  onFocus={setFocus}
+                  onMove={moveFocus}
+                  onPaste={onPaste}
+                  onCellDraft={onCellDraft}
+                  readOnly={locked}
+                  presenting={presenting}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={rowPager}
+        count={pageRows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel="Steps per page"
+        navLabel="Step pages"
+      />
       {presenting
         ? null
         : columns.map((column) => (
