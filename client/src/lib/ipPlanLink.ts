@@ -183,6 +183,80 @@ export function unlinkPlanInSource(source: string, planPath: string): string {
   return next.ok ? next.source : source;
 }
 
+/** VLAN IDs and subnet prefixes (canonical) that a plan defines. */
+export type PlanValues = { vlans: ReadonlySet<number>; subnets: ReadonlySet<string> };
+
+export function planValues(plan: IpPlanDocument): PlanValues {
+  const choices = planChoices(plan);
+  return { vlans: new Set(choices.vlans.map((choice) => choice.id)), subnets: new Set(choices.subnets.map((choice) => choice.prefix)) };
+}
+
+/**
+ * The values unlinking `plan` takes out: everything it defines, less what a
+ * plan that stays linked also defines.
+ */
+export function valuesOnlyIn(plan: IpPlanDocument, others: readonly IpPlanDocument[]): PlanValues {
+  const own = planValues(plan);
+  const kept = others.map(planValues);
+  return {
+    vlans: new Set([...own.vlans].filter((id) => !kept.some((other) => other.vlans.has(id)))),
+    subnets: new Set([...own.subnets].filter((prefix) => !kept.some((other) => other.subnets.has(prefix)))),
+  };
+}
+
+/**
+ * Take `vlan:` and `subnet:` values out of every tag line. A VLAN token keeps
+ * the IDs not listed. A tag line left with no tokens is removed. Other tags,
+ * such as layers, stay. `removed` counts values taken out, `elements` the
+ * nodes and links that lost one.
+ */
+export function removePlanTags(source: string, values: PlanValues): { source: string; removed: number; elements: number } {
+  if (values.vlans.size === 0 && values.subnets.size === 0) return { source, removed: 0, elements: 0 };
+  const breakText = source.includes("\r\n") ? "\r\n" : "\n";
+  const lines = source.split(/\r?\n/);
+  const touched = new Set<string>();
+  let removed = 0;
+  const out: string[] = [];
+  for (const line of lines) {
+    const match = TAG_LINE.exec(line);
+    if (!match?.[2]) {
+      out.push(line);
+      continue;
+    }
+    const tokens = (match[3] ?? "").trim().split(/[ \t]+/).filter(Boolean);
+    const kept: string[] = [];
+    let changed = false;
+    for (const token of tokens) {
+      const ids = vlanIds(token);
+      if (ids) {
+        const rest = ids.filter((id) => !values.vlans.has(id));
+        if (rest.length === ids.length) {
+          kept.push(token);
+          continue;
+        }
+        removed += new Set(ids).size - new Set(rest).size;
+        changed = true;
+        if (rest.length > 0) kept.push(vlanTag(rest));
+        continue;
+      }
+      const key = subnetTagPrefix(token) ? subnetTagKey(token) : null;
+      if (key && values.subnets.has(key)) {
+        removed += 1;
+        changed = true;
+        continue;
+      }
+      kept.push(token);
+    }
+    if (!changed) {
+      out.push(line);
+      continue;
+    }
+    touched.add(refKey(match[2]));
+    if (kept.length > 0) out.push(`${match[1] ?? ""}%% nerdgram:tag ${match[2]} ${kept.join(" ")}`);
+  }
+  return { source: out.join(breakText), removed, elements: touched.size };
+}
+
 export type LinkedPlanState = { path: string; status: "loading" } | { path: string; status: "missing" } | { path: string; status: "ready"; document: IpPlanDocument };
 
 export type PlanTagCheck = {

@@ -4,6 +4,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { LayerControls } from "../src/components/LayerControls";
 import { layersPaletteCommand } from "../src/lib/layerPreview";
 import { applyDiagramPatch } from "../src/lib/frontMatter";
@@ -174,5 +175,77 @@ describe("layer preview classes", () => {
     markLayerPreview(host, facts, null);
     expect(host.querySelector(".is-dimmed")).toBeNull();
     expect(source).toBe(withLayers("%% nerdgram:tag A l3\n"));
+  });
+});
+
+describe("layer controls plan unlink", () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+  });
+
+  function render(props: Partial<Parameters<typeof LayerControls>[0]>) {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <LayerControls
+            source={withLayers("%% nerdgram:tag A vlan:10\n")}
+            path="Lab/One.mmd"
+            readOnly={false}
+            previewRef={{ current: null }}
+            svgMark=""
+            onSource={() => undefined}
+            plans={[{ path: "Sites/Campus.ipplan.json", name: "Campus" }]}
+            {...props}
+          />
+        </MemoryRouter>,
+      );
+    });
+    return host;
+  }
+
+  const unlinkButton = () => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Campus"]') ?? null;
+
+  it("offers Unlink for each linked plan while layers stay on", () => {
+    const asked: string[] = [];
+    render({ onUnlinkPlan: (path) => asked.push(path) });
+    expect(host?.querySelector(".layer-plans")?.textContent).toContain("Campus");
+    const button = unlinkButton();
+    expect(button?.disabled).toBe(false);
+    act(() => button?.click());
+    expect(asked).toEqual(["Sites/Campus.ipplan.json"]);
+  });
+
+  it("waits for the linked plans to load, and hides Unlink without a handler", () => {
+    render({ onUnlinkPlan: () => undefined, unlinkReady: false });
+    expect(unlinkButton()?.disabled).toBe(true);
+    act(() => root?.unmount());
+    host?.remove();
+    render({ onUnlinkPlan: () => undefined, readOnly: true });
+    expect(unlinkButton()?.disabled).toBe(true);
+    act(() => root?.unmount());
+    host?.remove();
+    render({});
+    expect(unlinkButton()).toBeNull();
+  });
+
+  it("keeps Remove link, not Unlink, for a plan that is not in the library", () => {
+    const asked: string[] = [];
+    render({
+      onUnlinkPlan: (path) => asked.push(path),
+      planCheck: { missing: ["Sites/Campus.ipplan.json"], unknownVlans: [], unknownSubnets: [] },
+    });
+    expect(unlinkButton()).toBeNull();
+    const remove = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Remove link");
+    act(() => remove?.click());
+    expect(asked).toEqual(["Sites/Campus.ipplan.json"]);
   });
 });

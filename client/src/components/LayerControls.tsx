@@ -34,6 +34,7 @@ export function LayerControls({
   planCheck,
   onAddFromPlan,
   onUnlinkPlan,
+  unlinkReady = true,
 }: {
   source: string;
   path: string;
@@ -49,7 +50,10 @@ export function LayerControls({
   planNames?: { vlans: Map<number, string>; subnets: Map<string, string> };
   planCheck?: PlanTagCheck;
   onAddFromPlan?: () => void;
+  /** Unlink a plan. The editor confirms and takes out the plan's VLAN and subnet tags. */
   onUnlinkPlan?: (path: string) => void;
+  /** False while a linked plan is still loading. */
+  unlinkReady?: boolean;
 }) {
   const vlanListId = useId();
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
@@ -120,14 +124,30 @@ export function LayerControls({
         {plans.length > 0 ? (
           <span className="layer-plans-list">
             IP plan{plans.length === 1 ? "" : "s"}:{" "}
-            {plans.map((plan, index) => (
-              <span key={plan.path}>
-                {index > 0 ? ", " : null}
-                <Link className="docs-link" to={ipPlanEditHref(plan.path)} title={plan.path}>
-                  {plan.name || displayName(plan.path)}
-                </Link>
-              </span>
-            ))}
+            {plans.map((plan, index) => {
+              const label = plan.name || displayName(plan.path);
+              const missing = planCheck?.missing.includes(plan.path) ?? false;
+              return (
+                <span key={plan.path} className="layer-plan">
+                  {index > 0 ? ", " : null}
+                  <Link className="docs-link" to={ipPlanEditHref(plan.path)} title={plan.path}>
+                    {label}
+                  </Link>
+                  {onUnlinkPlan && !missing ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost layer-plan-unlink"
+                      aria-label={`Unlink ${label}`}
+                      title={unlinkReady ? "Unlink this plan and remove its VLAN and subnet tags" : "Loading the linked plans…"}
+                      disabled={readOnly || !unlinkReady}
+                      onClick={() => onUnlinkPlan(plan.path)}
+                    >
+                      Unlink
+                    </button>
+                  ) : null}
+                </span>
+              );
+            })}
           </span>
         ) : null}
         {onAddFromPlan ? (

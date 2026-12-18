@@ -33,6 +33,7 @@ export function IpPlanLinkDialog({
   source,
   nodeId,
   linkedPlans,
+  onUnlink,
   onClose,
   onApply,
 }: {
@@ -40,6 +41,8 @@ export function IpPlanLinkDialog({
   /** Node at the cursor. Checked in step 2 when it is in the diagram. */
   nodeId: string;
   linkedPlans: readonly string[];
+  /** Unlink a linked plan. The editor closes this dialog and asks first. */
+  onUnlink?: (path: string) => void;
   onClose: () => void;
   onApply: (next: string, summary: string) => void;
 }) {
@@ -223,7 +226,19 @@ export function IpPlanLinkDialog({
                   {shownPlans.length === 0 ? <p className="dialog-note">No plans match.</p> : null}
                   {shownLinked.length > 0 ? <p className="ipplan-link-group">Linked to this diagram</p> : null}
                   {shownLinked.map((plan) => (
-                    <PlanOption key={plan.path} plan={plan} chosen={chosen === plan.path} linked onChoose={setChosen} onOpen={() => nextRef.current?.click()} />
+                    <div key={plan.path} className="ipplan-link-linked">
+                      <PlanOption plan={plan} chosen={chosen === plan.path} linked onChoose={setChosen} onOpen={() => nextRef.current?.click()} />
+                      {onUnlink ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost ipplan-link-unlink"
+                          aria-label={`Unlink ${plan.name || plan.path}`}
+                          onClick={() => onUnlink(plan.path)}
+                        >
+                          Unlink
+                        </button>
+                      ) : null}
+                    </div>
                   ))}
                   {shownLinked.length > 0 && shownOther.length > 0 ? <p className="ipplan-link-group">Other plans in this library</p> : null}
                   {shownOther.map((plan) => (

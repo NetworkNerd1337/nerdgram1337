@@ -401,8 +401,18 @@ flowchart LR
 
 With layers on, the picker shows **IP plan:** with a link to each linked plan. The picker also checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you.
 
-- A linked plan that is not in the library is named, with **Remove link**. Removing the link leaves the tags.
+- A linked plan that is not in the library is named, with **Remove link**. Its VLANs and subnets cannot be read, so removing the link leaves the tags.
 - A VLAN or subnet tag that no linked plan defines is listed, with **Open plan**.
+
+**Unlink** takes a plan off the diagram. It appears after each plan on the **IP plan:** line, and on each row under **Linked to this diagram** in **Add from IP plan…**. The dialog's button works with layers off too. A confirmation names the plan and says how many VLAN and subnet values will be removed, on how many nodes and links. **Unlink plan** then:
+
+- Removes the plan's path from `nerdgram.ipPlans`. Removing the last plan removes the `ipPlans` key.
+- Removes every VLAN ID and subnet prefix the plan defines from every tag line. A VLAN range keeps the IDs the plan does not define. For example, `vlan:10-12` becomes `vlan:11,12` when the plan defines only 10. A tag line left with no tags is removed.
+- Keeps layer tags such as `l2`, and values the plan does not define, such as a hand-typed `subnet:` tag.
+- Keeps a value that another plan still linked to the diagram also defines.
+- Leaves layered views on.
+
+**Unlink** waits until every linked plan has loaded, so a shared value is never removed by mistake. A read-only diagram has no **Unlink**.
 
 Renaming or moving a plan rewrites `nerdgram.ipPlans` in the diagrams that link it, after the same confirmation as a renamed link target. Changing a VLAN ID or a prefix that a diagram uses offers to update those diagrams too. See [Where is this used?](#where-is-this-used).
 
