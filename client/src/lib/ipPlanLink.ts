@@ -41,6 +41,21 @@ export function tagTargets(facts: AstFacts | null): TagTarget[] {
   return targets;
 }
 
+/**
+ * Links whose two ends are both picked nodes, and that are not picked
+ * themselves. Tagging them puts the values on the line between those nodes.
+ */
+export function linksBetween(targets: readonly TagTarget[], picked: ReadonlySet<string>): string[] {
+  const nodes = new Set(targets.filter((target) => target.kind === "node" && picked.has(target.ref)).map((target) => target.ref));
+  return targets
+    .filter((target) => {
+      if (target.kind !== "link" || picked.has(target.ref)) return false;
+      const match = /^(.*)>(.*)#\d+$/.exec(target.ref);
+      return match != null && nodes.has(match[1] ?? "") && nodes.has(match[2] ?? "");
+    })
+    .map((target) => target.ref);
+}
+
 /** The plan's VLANs and subnets, sorted, without blanks or duplicates. */
 export function planChoices(plan: IpPlanDocument): { vlans: PlanVlanChoice[]; subnets: PlanSubnetChoice[] } {
   const vlans: PlanVlanChoice[] = [];

@@ -11,7 +11,7 @@ import {
 } from "../../../server/src/diagramLayers.ts";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
-import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
+import { applyDiagramPatch, DEFAULT_IP_LABELS, diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
@@ -58,6 +58,7 @@ export function LayerControls({
   const vlanListId = useId();
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
   const layersOn = parseDiagram(source).layers === true;
+  const ipLabelsOn = parseDiagram(source).ipLabels != null;
   const lockMessage = layersOn ? layersLockMessage(source) : null;
   const tags = useMemo(() => parseElementTags(source), [source]);
   const catalog = useMemo(() => layerChoices(tags), [tags]);
@@ -149,6 +150,18 @@ export function LayerControls({
               );
             })}
           </span>
+        ) : null}
+        {plans.length > 0 && flowchart ? (
+          <button
+            type="button"
+            className={`btn btn-ghost${ipLabelsOn ? " is-active" : ""}`}
+            aria-pressed={ipLabelsOn}
+            title="Show tagged VLANs and subnets as labels on nodes and links"
+            disabled={readOnly}
+            onClick={() => onSource(applyDiagramPatch(source, { ipLabels: ipLabelsOn ? null : DEFAULT_IP_LABELS }).source)}
+          >
+            IP labels
+          </button>
         ) : null}
         {onAddFromPlan ? (
           <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAddFromPlan}>

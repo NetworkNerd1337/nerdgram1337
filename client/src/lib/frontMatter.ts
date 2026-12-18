@@ -13,6 +13,7 @@ export {
   parseDiagram,
   thumbnailCacheKey,
   DEFAULT_FONT_FAMILY,
+  DEFAULT_IP_LABELS,
   MERMAID_MAX_EDGES,
   MERMAID_MAX_TEXT_SIZE,
   ELK_NODE_PLACEMENTS,
@@ -29,6 +30,7 @@ export type {
   DiagramMeta,
   DiagramPatch,
   DiagramSearchFields,
+  IpLabelOptions,
   MigrateResult,
   Scalar,
 } from "../../../server/src/frontMatter.ts";

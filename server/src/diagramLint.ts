@@ -861,6 +861,95 @@ function scanFlowchartLine(line: string, lineStart: number, lineNo: number, mode
   }
 }
 
+/** A node in a flowchart statement. `from` and `to` cover the id. */
+export type FlowNode = {
+  id: string;
+  from: number;
+  to: number;
+  /** The shape written after the id, when there is one. */
+  shape: FlowShape | null;
+};
+
+/**
+ * A node shape such as `["Text"]` or `@{ label: "Text" }`. The label span sits
+ * between the delimiters. A metadata block with no quoted label has no span.
+ */
+export type FlowShape = {
+  meta: boolean;
+  labelFrom: number | null;
+  labelTo: number | null;
+};
+
+/** An arrow and any label written on it, such as `-->`, `-->|text|`, or `-- text -->`. */
+export type FlowArrow = { from: number; to: number; text: string };
+
+/** One flowchart statement: node groups split by arrows. A group holds more than one node when `&` joins them. */
+export type FlowStatement = { groups: FlowNode[][]; arrows: FlowArrow[] };
+
+/**
+ * The statements of a flowchart, with source offsets, for tools that rewrite
+ * node or link text. Null when the diagram is not a flowchart. Comment,
+ * class, click, style, and subgraph lines are skipped.
+ */
+export function flowchartStatements(source: string): FlowStatement[] | null {
+  const parsed = parseDiagram(source);
+  if (diagramKind(parsed.body) !== "flowchart") return null;
+  const start = bodyStart(source);
+  const statements: FlowStatement[] = [];
+  eachLine(source, start, start + parsed.body.length, (line, lineStart, lineNo) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("%%")) return;
+    if (/^(?:flowchart(?:-elk)?|graph|direction|style|linkStyle|classDef|class|click|subgraph|end)\b/i.test(trimmed)) return;
+    for (const statement of splitStatements(line)) {
+      const absolute = lineStart + statement.offset;
+      const pieces = splitArrows(statement.text);
+      const groups = pieces.map((piece) =>
+        readNodes(piece.text, absolute + piece.offset, lineNo, false)
+          .filter((hit) => !isInlineClassOrEdgeId(source, hit))
+          .map((hit): FlowNode => ({ id: hit.id, from: hit.from, to: hit.to, shape: flowShapeAt(source, hit.to) })),
+      );
+      const arrows: FlowArrow[] = [];
+      for (let index = 0; index < pieces.length - 1; index += 1) {
+        const left = pieces[index];
+        const right = pieces[index + 1];
+        if (!left || !right) continue;
+        const from = absolute + left.offset + left.text.length;
+        const to = absolute + right.offset;
+        arrows.push({ from, to, text: source.slice(from, to) });
+      }
+      statements.push({ groups, arrows });
+    }
+  });
+  return statements;
+}
+
+/** `A:::cls` names a class, and `e1@-->` names an edge. Neither is a node. */
+function isInlineClassOrEdgeId(source: string, hit: NodeHit): boolean {
+  if (source.slice(Math.max(0, hit.from - 3), hit.from) === ":::") return true;
+  return source[hit.to] === "@" && source[hit.to + 1] !== "{";
+}
+
+function flowShapeAt(source: string, index: number): FlowShape | null {
+  let cursor = index;
+  while (cursor < source.length && (source[cursor] === " " || source[cursor] === "\t")) cursor += 1;
+  if (source.startsWith("@{", cursor)) {
+    const end = source.indexOf("}", cursor + 2);
+    if (end === -1) return null;
+    const inner = source.slice(cursor + 2, end);
+    const labeled = /label\s*:\s*"([^"]*)"/.exec(inner);
+    if (!labeled || labeled.index == null) return { meta: true, labelFrom: null, labelTo: null };
+    const labelFrom = cursor + 2 + labeled.index + labeled[0].indexOf('"') + 1;
+    return { meta: true, labelFrom, labelTo: labelFrom + (labeled[1]?.length ?? 0) };
+  }
+  const shape = readShape(source, cursor);
+  if (!shape) return null;
+  const open = SHAPE_OPENERS.find((item) => source.startsWith(item, cursor)) ?? "";
+  const labelFrom = cursor + open.length;
+  return { meta: false, labelFrom, labelTo: labelFrom + shape.label.length };
+}
+
+const SHAPE_OPENERS = ["[[", "[(", "([", "((", "[/", "[\\", "{{", "[", "(", "{", ">"];
+
 /**
  * `subgraph ID`, `subgraph ID[Label]`, `subgraph ID["Label"]`, `subgraph ID [Label]`,
  * and `subgraph "Title only"`. A trailing `@{ ... }` metadata block is ignored.

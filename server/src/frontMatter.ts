@@ -121,7 +121,32 @@ export type DiagramPatch = {
    * `null` or an empty list removes the key.
    */
   ipPlans?: string[] | null;
+  /**
+   * IP plan labels on nodes and links, under `nerdgram.ipLabels`. Default
+   * options store `true`. `null` or `false` removes the key.
+   */
+  ipLabels?: IpLabelOptions | false | null;
 };
+
+/** How IP plan labels draw. Stored as `nerdgram.ipLabels`. */
+export type IpLabelOptions = {
+  /** Add VLAN and subnet names from the linked plans. */
+  names: boolean;
+  /** Put the VRF in front of each value. */
+  vrf: boolean;
+  /** Put values both ends share on the link between them. False keeps every value on its nodes. */
+  links: boolean;
+};
+
+export const DEFAULT_IP_LABELS: IpLabelOptions = { names: false, vrf: false, links: true };
+
+function readIpLabels(value: unknown): IpLabelOptions | null {
+  if (value === true) return { ...DEFAULT_IP_LABELS };
+  if (!isPlainObject(value)) return null;
+  const record = value as Record<string, unknown>;
+  const flag = (key: keyof IpLabelOptions) => (typeof record[key] === "boolean" ? (record[key] as boolean) : DEFAULT_IP_LABELS[key]);
+  return { names: flag("names"), vrf: flag("vrf"), links: flag("links") };
+}
 
 export type DiagramDocument = {
   hasFrontMatter: boolean;
@@ -152,6 +177,8 @@ export type DiagramDocument = {
   layers: boolean;
   /** Library paths from `nerdgram.ipPlans`, in file order, without duplicates. */
   ipPlans: string[];
+  /** IP plan label options from `nerdgram.ipLabels`. Null when labels are off. */
+  ipLabels: IpLabelOptions | null;
   elk: Record<string, Scalar>;
   /** Parsed `config` object. Empty when the header failed or was absent. */
   config: Record<string, unknown>;
@@ -409,6 +436,7 @@ function emptyDocument(): DiagramDocument {
     hubLayout: null,
     layers: false,
     ipPlans: [],
+    ipLabels: null,
     elk: {},
     config: {},
     initConfig: {},
@@ -546,6 +574,7 @@ export function parseDiagram(source: string): DiagramDocument {
     hubLayout: asString(nerdgram.hubLayout),
     layers: nerdgram.layers === true,
     ipPlans: asTags(nerdgram.ipPlans),
+    ipLabels: readIpLabels(nerdgram.ipLabels),
     displayMode: asString(data.displayMode),
     ...config,
   };
@@ -744,6 +773,14 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
       .map((plan) => plan.trim().replace(/\\/g, "/").replace(/^\/+/, ""))
       .filter((plan, index, all) => plan && all.indexOf(plan) === index);
     setOrClear(doc, [NERDGRAM, "ipPlans"], plans);
+  }
+  if ("ipLabels" in patch) {
+    const options = patch.ipLabels;
+    if (!options) setOrClear(doc, [NERDGRAM, "ipLabels"], null);
+    else {
+      const changed = (Object.keys(DEFAULT_IP_LABELS) as (keyof IpLabelOptions)[]).filter((key) => options[key] !== DEFAULT_IP_LABELS[key]);
+      setOrClear(doc, [NERDGRAM, "ipLabels"], changed.length === 0 ? true : Object.fromEntries(changed.map((key) => [key, options[key]])));
+    }
   }
   if ("theme" in patch) setOrClear(doc, ["config", "theme"], patch.theme?.trim() ?? null);
   if ("look" in patch) setOrClear(doc, ["config", "look"], patch.look?.trim() ?? null);

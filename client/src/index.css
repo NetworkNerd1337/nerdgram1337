@@ -10473,6 +10473,35 @@ g.edgeLabel.is-traced {
 .ipplan-link-chosen code {
   font-family: var(--font-mono);
 }
+.ipplan-link-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ipplan-link-label-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding-left: 1.6rem;
+}
+.ipplan-link-dialog label.ipplan-link-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ipplan-link-dialog .ipplan-link-check input[type="checkbox"] {
+  width: auto;
+  min-width: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
 .ipplan-link-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

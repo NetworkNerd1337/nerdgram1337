@@ -382,7 +382,7 @@ The dashboard, thumbnails, Present, and the exports draw the full diagram. The d
 **Add from IP plan** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker while layers are on. It is one dialog with two steps, **Back** and **Next**.
 
 1. **Choose a plan.** Plans this diagram already links are listed first, under **Linked to this diagram**, then the other plans in the library. Each row shows the plan name, its folder, its site, and its VLAN and subnet counts. **Find a plan** matches the name, path, site, owner, tags, and VLAN and subnet names. The arrow keys move through the list, and a double-click opens the next step.
-2. **Choose VLANs and subnets.** The plan's VLANs and subnets are listed with their names, VLANs, and VRFs, each with a check box, **Select all**, and **Clear**. **Apply to** lists every node and link in the diagram. The node at the cursor is checked. **Add tags** writes the tags.
+2. **Choose VLANs and subnets.** The plan's VLANs and subnets are listed with their names, VLANs, and VRFs, each with a check box, **Select all**, and **Clear**. **Apply to** lists every node and link in the diagram. The node at the cursor is checked. When two or more checked nodes have links between them, **Also tag the links between the chosen nodes** adds the same values to those links. It is off by default. **Show IP labels on the diagram** turns on [IP labels](#ip-labels). It starts on the first time a diagram links a plan, and otherwise matches the diagram. **Add tags** writes the tags.
 
 Adding tags writes the plan's library path under `nerdgram.ipPlans` in the front matter, turns layers on, and adds `vlan:` and `subnet:` tokens to the tag lines of the chosen nodes and links. VLAN IDs merge into one token, such as `vlan:10-12`, and a value the element already has is not added again. An element with no tag line gets a new line after the last one:
 
@@ -413,6 +413,61 @@ With layers on, the picker shows **IP plan:** with a link to each linked plan. T
 - Leaves layered views on.
 
 **Unlink** waits until every linked plan has loaded, so a shared value is never removed by mistake. A read-only diagram has no **Unlink**.
+
+#### IP labels
+
+IP labels show the tagged VLANs and subnets on the diagram as text. Turn them on with **IP labels** on the **IP plan:** line of the layer picker, or with **Show IP labels on the diagram** in **Add from IP plan**. The setting is `nerdgram.ipLabels` in the front matter:
+
+```text
+---
+nerdgram:
+  layers: true
+  ipLabels: true
+  ipPlans:
+    - Sites/Campus.ipplan.json
+---
+flowchart LR
+  core[Core] --> dist[Dist]
+  dist --> access[Access]
+  %% nerdgram:tag core vlan:10-12 subnet:10.0.0.0/31
+  %% nerdgram:tag dist vlan:10-12,50 subnet:10.0.0.0/31
+  %% nerdgram:tag access vlan:10-12
+```
+
+The preview draws this as if the code were:
+
+```text
+flowchart LR
+  core[Core] -->|"VLAN 10-12 · 10.0.0.0/31"| dist["Dist<br/>VLAN 50"]
+  dist -->|"VLAN 10-12"| access[Access]
+```
+
+The labels are drawn from the tags and the linked plans each time the diagram renders. The `.mmd` file keeps only the setting and the tags, so a label follows the plan when a name changes, and turning labels off leaves nothing behind. Node ids do not change, so layered views, find, and links still work.
+
+Where a value goes:
+
+- **Links.** A link shows its own tags. It also shows the VLANs that both of its ends carry, and the point-to-point subnets that both ends carry. A subnet is point-to-point when its purpose in the plan is Point-to-point or Transit, or when it is an IPv4 /30 or /31 or an IPv6 /127.
+- **Nodes.** A node shows the values that no labeled link next to it already shows. A LAN subnet that both ends of a link share, such as a /24, stays on the nodes, because it is not the link's own addressing. To put it on the link, tag the link.
+- VLAN IDs are grouped into ranges, such as `VLAN 10-12, 20`. A run of three or more IDs becomes a range.
+- A label has at most two lines. The rest are counted, such as `+3 more`.
+- A tag value that no linked plan defines is still shown.
+
+To change what labels show, write an object instead of `true`. Only the keys you change are needed:
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `names` | `false` | Adds the plan's name after each VLAN and subnet, such as `VLAN 10 Users`. |
+| `vrf` | `false` | Groups the values by VRF, such as `CORP: VLAN 10-12`. |
+| `links` | `true` | Moves shared values onto links. With `false`, every value stays on its node and only a link's own tags go on the link. |
+
+```text
+nerdgram:
+  ipLabels:
+    names: true
+    vrf: true
+```
+
+**Add from IP plan** offers the same three choices as **Plan names**, **VRF**, and **Shared values on links**. Labels work on flowcharts. Other diagram kinds render as they are. Exports, **Present**, dashboard thumbnails, and renders through the [automation API](api.md) and [MCP](mcp.md) draw the labels too. The code in the editor and the saved file never contain the labels.
 
 Renaming or moving a plan rewrites `nerdgram.ipPlans` in the diagrams that link it, after the same confirmation as a renamed link target. Changing a VLAN ID or a prefix that a diagram uses offers to update those diagrams too. See [Where is this used?](#where-is-this-used).
 

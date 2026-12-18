@@ -25,6 +25,7 @@ import {
   nodePointInDiagram,
   stepMatch,
 } from "../lib/nodeFind";
+import { useIpLabelSourceLoaded } from "../hooks/useIpLabelSource";
 import { useNodeMeta } from "../hooks/useNodeMeta";
 import {
   currentFullscreen,
@@ -229,8 +230,11 @@ export function PresentationView({
     setLinkMessage(null);
   }, [frame.path]);
 
+  /** The text to draw, with IP plan labels when the diagram turns them on. */
+  const drawSource = useIpLabelSourceLoaded(frame.source);
+
   useEffect(() => {
-    const currentSource = frame.source;
+    const currentSource = drawSource;
     if (currentSource == null) return;
     let alive = true;
     renderDrop.current = false;
@@ -273,7 +277,7 @@ export function PresentationView({
       window.clearTimeout(timer);
       setRenderOverlay(null);
     };
-  }, [frame.source]);
+  }, [drawSource]);
 
   useLayoutEffect(() => {
     const node = canvasRef.current?.querySelector("svg");
