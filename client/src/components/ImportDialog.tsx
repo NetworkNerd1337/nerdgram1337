@@ -298,7 +298,7 @@ export function ImportDialog({
                       }))
                     }
                   >
-                    <option value="">Choose…</option>
+                    <option value="">Choose an action</option>
                     <option value="rename">
                       Rename to {item.suggested ? displayName(item.suggested) : "a free name"}
                     </option>

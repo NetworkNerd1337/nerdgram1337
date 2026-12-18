@@ -286,7 +286,7 @@ describe("dashboard warning pill follows the editor mute toggle", () => {
       "Paste Mermaid",
       "Import",
       "Select",
-      "Replace across…",
+      "Replace across diagrams",
     ]);
     expect(document.querySelector(".toolbar-split")).toBeTruthy();
     expect(document.querySelector('.toolbar a[href="/new"]')?.className).toContain("btn-ghost");

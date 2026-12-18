@@ -33,7 +33,7 @@ describe("editor find bar", () => {
     expect(panel?.querySelector('input[name="search"]')).toBeTruthy();
     expect(panel?.querySelector('input[name="replace"]')).toBeTruthy();
     const button = panel?.querySelector<HTMLButtonElement>("[data-workspace-replace]");
-    expect(button?.textContent).toBe("Replace in all diagrams…");
+    expect(button?.textContent).toBe("Replace across diagrams");
     const search = panel?.querySelector<HTMLInputElement>('input[name="search"]');
     const replace = panel?.querySelector<HTMLInputElement>('input[name="replace"]');
     const word = panel?.querySelector<HTMLInputElement>('input[name="word"]');

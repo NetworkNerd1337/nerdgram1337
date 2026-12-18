@@ -1243,7 +1243,7 @@ export function DashboardPage() {
         return;
       }
       if (err instanceof ApiError && err.code === "collision") {
-        showWarning("That folder already has an item with this name. Use Move to… to keep both.");
+        showWarning("That folder already has an item with this name. Use Move to folder to keep both.");
         return;
       }
       showFailure(explainOrganizeError(err));
@@ -1890,7 +1890,7 @@ export function DashboardPage() {
           ) : null}
         </div>
         <p id="drag-help" className="sr-only">
-          Drag a diagram or folder onto a folder to move it. Move to… does the same thing from the
+          Drag a diagram or folder onto a folder to move it. Move to folder does the same thing from the
           keyboard. Trash is not a drop target.
         </p>
 
@@ -1935,7 +1935,7 @@ export function DashboardPage() {
                 Select
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => openWorkspaceReplace({ folder })}>
-                Replace across…
+                Replace across diagrams
               </button>
               <input
                 ref={fileInputRef}

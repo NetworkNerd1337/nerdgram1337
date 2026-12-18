@@ -103,7 +103,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Preview](docs/features.md#preview).** Drag the preview to pan, and use the wheel to zoom toward the pointer. **Fit** keeps a readable zoom on a very tall or wide diagram.
 - **[Editing](docs/features.md#editing).** Opening a diagram takes a lock for that browser tab. A lock from another instance shows the open time with [Date and time format](docs/features.md#date-and-time-format). The server sends that time as an ISO timestamp.
 - **[Layered views](docs/features.md#layered-views).** A flowchart can opt in to L1, L2, L3, VLAN, VRF, and site views. The preview dims in place.
-- **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to…** sits next to Rename and Delete.
+- **[Files](docs/features.md#files).** The sidebar is Workspace, then Tools, then Folders. Drag the edge to widen it, and **Move to folder** sits next to Rename and Delete.
 - **[Select](docs/features.md#select).** Select folders, diagrams, cable maps, and circuit inventories, then move, tag, or trash them together. **Select all** includes other pages. A toast offers **Undo**, and Ctrl+Z does the same.
 - **[Cable maps](docs/features.md#cable-maps).** A `.cablemap.json` schedule with its own views and export. It does not change `.mmd` files.
 - **[Fiber strands and splices](docs/features.md#fiber-strands-and-splices).** Fiber cables in a cable map show their tubes and strands in TIA-598 colors, with splice points, splice tables, and a strand trace through every splice.

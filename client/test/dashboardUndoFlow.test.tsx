@@ -236,7 +236,7 @@ describe("dashboard undo toast", () => {
   it("undoes a menu move, a drag move, and a rename", async () => {
     render();
     await flush();
-    clickLabel("Move to…", document.querySelector("[data-path='A00.mmd']"));
+    clickLabel("Move to folder", document.querySelector("[data-path='A00.mmd']"));
     await flush();
     act(() => document.querySelector<HTMLButtonElement>(".folder-picker [data-path='Examples']")?.click());
     clickLabel("Move here");

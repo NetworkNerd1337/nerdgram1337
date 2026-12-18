@@ -70,7 +70,7 @@ describe("cable map list rows", () => {
     expect(row?.textContent).toContain("Present");
     expect(row?.textContent).toContain("Share");
     expect(row?.textContent).toContain("Rename");
-    expect(row?.textContent).toContain("Move to…");
+    expect(row?.textContent).toContain("Move to folder");
     expect(row?.textContent).toContain("Duplicate");
     expect(row?.textContent).toContain("Delete");
 
