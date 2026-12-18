@@ -341,11 +341,13 @@ a.docs-link .docs-link-icon {
   overflow-wrap: anywhere;
 }
 
-.reference-top-left > a {
+.reference-top-left > a,
+.reference-top-left > .reference-brand {
   flex: none;
 }
 
-.reference-top-left > a .brand {
+.reference-top-left > a .brand,
+.reference-top-left > .reference-brand .brand {
   min-width: max-content;
   max-width: none;
 }
@@ -4400,7 +4402,9 @@ button.status-pill {
   flex-direction: column;
 }
 
-.app-shell > .reference-layout {
+/* Syntax reference opens in its own tab beside the editor, so it fills the
+   tab with no workspace sidebar. */
+.reference-standalone {
   min-width: 0;
   max-width: 100%;
 }
@@ -4850,8 +4854,7 @@ button.status-pill {
   }
 
   .health-page ~ .narrow-app-bar,
-  .editors-page ~ .narrow-app-bar,
-  .reference-layout ~ .narrow-app-bar {
+  .editors-page ~ .narrow-app-bar {
     display: none;
   }
 

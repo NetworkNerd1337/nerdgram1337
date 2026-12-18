@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Changed:** The [Syntax reference](docs/features.md#syntax-reference) tab shows only the Syntax Reference Library. The workspace sidebar and its library drawer are gone from that tab, and the NerdGram1337 name in its header is no longer a link, so the tab can stay open beside the editor without turning into a second dashboard.
 - **Added:** [IP and VLAN plans](docs/features.md#ip-and-vlan-plans), a new tool. A `.ipplan.json` plan lists subnets and VLANs with VRFs, gateways, DHCP scopes, reserved ranges, and the address blocks they come from. It works out masks and usable ranges for IPv4 and IPv6, checks the plan as you type, and shows block use by VRF. It has the same dashboard section, start screen, folders, tags, search, trash, history, locks, Present, templates, CSV import, and CSV, JSON, PDF, Print, and Share export as the other tools.
 - **Added:** Overlap protection for IP plans. Two subnets that overlap in one VRF need an approval with a note. An allowed overlap keeps a different background, border, and badge, and the server refuses a plan with an overlap nobody allowed.
 - **Added:** [Add from IP plan](docs/features.md#link-a-diagram-to-an-ip-plan) in Diagram tools and the layer picker. A two-step dialog picks a plan, then its VLANs and subnets and the nodes and links to tag. The diagram links the plan in `nerdgram.ipPlans`, and layered views gain `subnet:` tags, subnet views, and plan names.

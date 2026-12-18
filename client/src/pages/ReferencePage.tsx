@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
-import { Link } from "react-router-dom";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
 import { DocsLink } from "../components/DocsLink";
 import { HeaderActions } from "../components/HeaderActions";
-import { WorkspaceShell } from "../components/WorkspaceShell";
-import { WorkspaceSidebar } from "../components/WorkspaceSidebar";
-import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
@@ -30,8 +26,12 @@ function formatSyncedAt(iso: string | null): string {
   }
 }
 
+/**
+ * Every entry point opens the Syntax Reference Library in its own tab, so it can
+ * sit beside the editor. The tab shows only the reference: no workspace sidebar,
+ * no library drawer, and no brand link that would turn this tab into the dashboard.
+ */
 export function ReferencePage() {
-  const sidebar = useSidebarWidth();
   useDateTimeFormat();
   usePageTitle(pageTitle("Syntax reference"));
   const [pages, setPages] = useState<PageMeta[]>([]);
@@ -171,13 +171,12 @@ export function ReferencePage() {
   };
 
   return (
-    <WorkspaceShell docs="reference" width={sidebar} sidebar={<WorkspaceSidebar />}>
-    <div className="reference-layout">
+    <div className="reference-layout reference-standalone">
       <header className="reference-top">
         <div className="reference-top-left">
-          <Link to="/">
+          <div className="reference-brand">
             <Brand compact />
-          </Link>
+          </div>
           <h1>Syntax Reference Library</h1>
         </div>
         <HeaderActions className="reference-top-actions header-actions" docs="reference">
@@ -291,6 +290,5 @@ export function ReferencePage() {
         </section>
       </div>
     </div>
-    </WorkspaceShell>
   );
 }
