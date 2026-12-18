@@ -249,6 +249,11 @@ describe("tool documents in /api/v1", () => {
     const usage = await as(reader).get("/api/v1/ipplans/usage", { path: "Lab.ipplan.json" });
     expect(usage.status).toBe(200);
     expect(usage.body.vlans).toEqual({ [vlan]: ["Net.mmd"] });
+    const free = await as(reader).get("/api/v1/ipplans/next-free", { path: "Lab.ipplan.json", block: "198.51.100.0/24", length: "/26", count: "2" });
+    expect(free.status, JSON.stringify(free.body)).toBe(200);
+    expect(free.body.prefixes.map((item: { prefix: string }) => item.prefix)).toEqual(["198.51.100.0/26", "198.51.100.64/26"]);
+    expect((await as(reader).get("/api/v1/ipplans/next-free", { path: "Lab.ipplan.json", block: "198.51.100.0/24", length: "16" })).status).toBe(400);
+    expect((await as(reader).get("/api/v1/ipplans/next-free", { path: "Lab.ipplan.json", length: "24" })).status).toBe(400);
     const next = String(Number(vlan) + 1000);
     const denied = await as(reader).post("/api/v1/ipplans/retag", { path: "Lab.ipplan.json", changes: [{ kind: "vlan", from: vlan, to: next }] });
     expect(denied.status).toBe(403);

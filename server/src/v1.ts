@@ -14,6 +14,7 @@ import { buildOpenApiSpec, openApiPath, TOOL_OPERATIONS, V1_ROUTES, type ToolAct
 import * as toolDocuments from "./toolDocuments.js";
 import type { ToolKind } from "./toolKinds.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
+import { readNextFree } from "./ipplans/planTools.js";
 import {
   GRAPH_SCHEMA_FILE,
   NETWORK_SCHEMA_FILE,
@@ -627,6 +628,10 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   handlers.getIpPlanUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "ipplans");
     res.json(await readIpPlanUsage(target.path));
+  });
+  handlers.getIpPlanNextFree = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "ipplans");
+    res.json(await readNextFree(target.path, req.query));
   });
   handlers.retagIpPlanDiagrams = asyncHandler(async (req, res) => {
     if (!jsonObject(req, res)) return;

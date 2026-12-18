@@ -305,6 +305,14 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/ipplans/usage?path=${encodeURIComponent(filePath)}`);
       return result.json;
     },
+    async ipPlanNextFree(input) {
+      toolSegment(input.path, "ipplans");
+      const query = new URLSearchParams({ path: input.path, block: input.block, length: String(input.length) });
+      if (input.vrf) query.set("vrf", input.vrf);
+      if (input.count != null) query.set("count", String(input.count));
+      const result = await call("GET", `/api/v1/ipplans/next-free?${query.toString()}`);
+      return result.json;
+    },
     async ipPlanRetag(input) {
       toolSegment(input.path, "ipplans");
       const result = await call("POST", "/api/v1/ipplans/retag", { path: input.path, changes: input.changes });

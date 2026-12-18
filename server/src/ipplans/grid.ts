@@ -152,6 +152,19 @@ export function addRow(doc: IpPlanDocument, table: IpPlanTable): IpPlanDocument 
   return withTableRows(doc, table, [...rows, row]);
 }
 
+/** New subnet rows at the end of the table, one per prefix, in this VRF. Every other column starts blank and the status is Planned. */
+export function addSubnetRows(doc: IpPlanDocument, prefixes: readonly string[], vrf: string): IpPlanDocument {
+  let next = doc;
+  for (const prefix of prefixes) {
+    const row = blankRow("subnets", nextRowId(next, "subnets"));
+    row.prefix = prefix;
+    row.vrf = vrf.trim();
+    row.status = "Planned";
+    next = withTableRows(next, "subnets", [...next.subnets, row]);
+  }
+  return next;
+}
+
 /** A copy goes right below the source row. A subnet copy starts with no prefix, so it cannot overlap the source. */
 export function duplicateRow(doc: IpPlanDocument, table: IpPlanTable, id: string): IpPlanDocument {
   const rows = tableRows(doc, table);

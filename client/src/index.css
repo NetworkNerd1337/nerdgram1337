@@ -10634,3 +10634,73 @@ g.edgeLabel.is-traced {
 .layer-plan-checks code {
   font-family: var(--font-mono);
 }
+
+/* Next free subnet dialog */
+.ipplan-next-free-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ipplan-next-free-size legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.ipplan-next-free-size .cable-field {
+  flex-basis: 100%;
+}
+.ipplan-next-free label.cable-field {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+}
+.ipplan-next-free .cable-field input,
+.ipplan-next-free .cable-field select {
+  width: 100%;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+}
+.ipplan-next-free .ipplan-next-free-size .cable-field {
+  margin-bottom: 0;
+}
+.ipplan-next-free .ipplan-next-free-size {
+  margin-bottom: 0.9rem;
+}
+.ipplan-next-free label.ipplan-next-free-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.ipplan-next-free .ipplan-next-free-choice input[type="radio"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.ipplan-next-free-result {
+  min-height: 1.5rem;
+}
+.ipplan-next-free-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ipplan-next-free-list li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}

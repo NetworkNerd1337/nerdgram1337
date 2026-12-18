@@ -1496,6 +1496,21 @@ Two subnets overlap when they are in the same VRF and their ranges share an addr
 
 An allowed overlap stays visible. Both rows get a different background and border, and an **Overlap allowed** badge with the other prefix. **Revoke** removes the approval. An approval is for that pair of prefixes in that VRF only, so changing either prefix needs a new approval. The server refuses to save a plan with an overlap that is not allowed, so another browser, the API, or a restored revision cannot slip one in. Until it is resolved, the editor shows **Not saved** with **Allow overlap** and **Show the subnet**.
 
+### Next free subnet
+
+**Next free subnet** in the Subnets toolbar, or in the command palette, finds the lowest free prefixes of one size inside a block. Pick:
+
+| Field | What it does |
+| --- | --- |
+| Parent block | One of the plan's IPv4 or IPv6 allocations, or **Another prefix** to type a block such as `10.20.0.0/22` |
+| VRF | The VRF to search. **Global table** is a blank VRF. The toolbar starts with the VRF of the selected row |
+| Size | A **Prefix length** such as `/24`, or **Hosts**, the number of usable addresses you need. For IPv4, 1 host is a /32, 2 is a /31, and more add the network and broadcast addresses |
+| How many | 1 to 64 prefixes |
+
+The dialog lists each free prefix with its usable range and count, lowest first and aligned to its size. Every subnet in that VRF and family counts as taken, whatever its status, and an allowed overlap does not free space, so the result keeps the [overlap protection](#overlapping-subnets). A subnet with the same prefix as the block counts as the block itself. When fewer prefixes are free than you asked for, the dialog says how many are left. **Add subnet** adds one row per prefix with the VRF and the **Planned** status.
+
+The same search is `GET /api/v1/ipplans/next-free` in the [automation API](api.md) and `nerdgram_ipplan_next_free` in [MCP](mcp.md). Both only read the plan.
+
 ### Where is this used?
 
 **Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**.

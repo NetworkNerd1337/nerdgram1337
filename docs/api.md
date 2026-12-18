@@ -177,6 +177,7 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | POST | `/api/v1/ipplans/import` | `read-write` | Creates an IP and VLAN plan from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. An unapproved subnet overlap is **400** `overlap`. | body `path`, `text`, `name`, `force`, `overlapNote` |
 | GET | `/api/v1/ipplans/templates` | `read` | Lists built-in and saved IP and VLAN plan templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
 | GET | `/api/v1/ipplans/usage` | `read` | Lists the diagrams that link the plan, and for each VLAN ID and subnet the diagrams that tag it. | query `path` |
+| GET | `/api/v1/ipplans/next-free` | `read` | The lowest free prefixes of a size inside a block, in one VRF. Every subnet of the plan in that VRF counts as taken, so a result never overlaps one. **400** when the block does not parse or is smaller than the size. Does not write the plan. | query `path`, `block`, `length` (`24` or `/24`), optional `vrf` (omit for the global table), `count` (1 to 64) |
 | POST | `/api/v1/ipplans/retag` | `read-write` | Rewrites VLAN and subnet tags in every diagram that links the plan, after a VLAN ID or prefix changed. A locked diagram, or one that changed during the call, is skipped and listed. Each saved diagram keeps a revision. | body `path`, `changes` (`kind` `vlan` or `subnet`, `from`, `to`) |
 <!-- /v1-route-table -->
 
@@ -247,7 +248,7 @@ Cable maps (`.cablemap.json`), circuit inventories (`.circuits.json`), change ru
 | `POST /api/v1/{kind}/import` | Creates from CSV or tab-separated text |
 | `GET /api/v1/{kind}/templates` | Built-in and saved templates |
 
-Four routes belong to one tool: `GET /api/v1/cablemaps/trace`, `GET /api/v1/racks/elevation`, `GET /api/v1/ipplans/usage`, and `POST /api/v1/ipplans/retag`.
+Five routes belong to one tool: `GET /api/v1/cablemaps/trace`, `GET /api/v1/racks/elevation`, `GET /api/v1/ipplans/usage`, `GET /api/v1/ipplans/next-free`, and `POST /api/v1/ipplans/retag`.
 
 These routes use the same stores as the editors. A save keeps the previous file as a revision, respects an edit lock (**423**), and is refused over 8 MB (**413**). The JSON body limit on these writes is 9 MB, the same as the cable map editor. A document is normalized on save: unknown fields are dropped and missing fields get their defaults. An IP and VLAN plan with a subnet overlap that has no approval is **400** `overlap`, and the body lists `overlaps`. Saving identical bytes is a no-op, even with a stale `expectedHash`.
 

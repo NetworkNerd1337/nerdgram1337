@@ -7,10 +7,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Modal } from "../components/Modal";
+import { NextFreeSubnetDialog } from "./NextFreeSubnetDialog";
 import {
   COLUMN_CHOICES,
   IPPLAN_GROUP_CHOICES,
   addRow,
+  addSubnetRows,
   approvedOverlapRows,
   bulkEditRows,
   deleteRows,
@@ -85,6 +87,8 @@ export function IpPlanTableGrid({
   presenting = false,
   onCellDraft,
   revealRowId,
+  nextFreeRequest,
+  onNextFreeHandled,
 }: {
   doc: IpPlanDocument;
   table: IpPlanTable;
@@ -97,6 +101,9 @@ export function IpPlanTableGrid({
   onCellDraft?: (table: IpPlanTable, rowId: string, columnId: string, value: string, committed: string) => void;
   /** A row a warning or a prefix link points at. Its page opens so the editor can focus it. */
   revealRowId?: string | null;
+  /** Open Next free subnet with this block and VRF, such as from the usage map. */
+  nextFreeRequest?: { block?: string; vrf: string } | null;
+  onNextFreeHandled?: () => void;
 }) {
   const spec = IPPLAN_TABLE_SPECS[table];
   const listId = useId();
@@ -110,6 +117,12 @@ export function IpPlanTableGrid({
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPatch, setBulkPatch] = useState<Record<string, string>>({});
   const [hint, setHint] = useState("");
+  const [nextFree, setNextFree] = useState<{ block?: string; vrf: string } | null>(null);
+  useEffect(() => {
+    if (!nextFreeRequest || table !== "subnets" || readOnly) return;
+    setNextFree(nextFreeRequest);
+    onNextFreeHandled?.();
+  }, [nextFreeRequest, onNextFreeHandled, readOnly, table]);
   const rows = tableRows(doc, table);
   const columns = visibleTableColumns(doc, table);
   const warnings = useMemo(() => validateIpPlan(doc).filter((warning) => warning.table === table), [doc, table]);
@@ -182,6 +195,19 @@ export function IpPlanTableGrid({
           <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addRow(doc, table))}>
             Add {spec.noun}
           </button>
+          {table === "subnets" ? (
+            <button
+              type="button"
+              className="btn"
+              disabled={locked}
+              onClick={() => {
+                const row = focus ? doc.subnets.find((item) => item.id === focus.id) : undefined;
+                setNextFree({ vrf: row?.vrf ?? "" });
+              }}
+            >
+              Next free subnet
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn"
@@ -380,6 +406,19 @@ export function IpPlanTableGrid({
           </div>
         ) : null}
       </div>
+      {nextFree && !locked ? (
+        <NextFreeSubnetDialog
+          doc={doc}
+          initialBlock={nextFree.block}
+          initialVrf={nextFree.vrf}
+          onClose={() => setNextFree(null)}
+          onAdd={(prefixes, vrf) => {
+            const next = addSubnetRows(doc, prefixes, vrf);
+            changeAndReveal(next, next.subnets[doc.subnets.length]?.id);
+            setNextFree(null);
+          }}
+        />
+      ) : null}
       {columnsOpen ? (
         <Modal
           title={`${spec.label} columns`}
