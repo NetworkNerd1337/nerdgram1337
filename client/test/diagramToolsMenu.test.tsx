@@ -134,7 +134,7 @@ describe("Diagram tools menu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(item("Layers").getAttribute("aria-pressed")).toBe("false");
     expect(item("Suggest groups").getAttribute("data-testid")).toBe("suggest-groups");
-    expect(item("Link to diagram…").getAttribute("data-testid")).toBe("link-to-diagram");
+    expect(item("Link to diagram").getAttribute("data-testid")).toBe("link-to-diagram");
     expect(item("Links").getAttribute("data-testid")).toBe("diagram-links");
     expect(item("Trace path")).toBeTruthy();
     act(() => {
@@ -150,7 +150,7 @@ describe("Diagram tools menu", () => {
     expect(host?.querySelector('[role="menu"]')).toBeNull();
     openMenu();
     act(() => {
-      item("Link to diagram…").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      item("Link to diagram").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(links).toEqual([1]);
     expect(host?.querySelector('[role="menu"]')).toBeNull();
@@ -179,7 +179,7 @@ describe("Diagram tools menu", () => {
     act(() => {
       host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
-    expect(document.activeElement).toBe(item("Link to diagram…"));
+    expect(document.activeElement).toBe(item("Link to diagram"));
     act(() => {
       host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
@@ -224,7 +224,7 @@ describe("Diagram tools menu", () => {
     renderTools({ source: "sequenceDiagram\n  Alice->>Bob: Hi\n" });
     openMenu();
     expect(host?.textContent).toContain("Suggest groups");
-    expect(host?.textContent).toContain("Link to diagram…");
+    expect(host?.textContent).toContain("Link to diagram");
     expect(host?.textContent).not.toContain("Layers");
     expect(host?.textContent).not.toContain("Trace path");
   });

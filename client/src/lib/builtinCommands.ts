@@ -234,7 +234,7 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "editor.linkNode",
-    title: "Link to diagram…",
+    title: "Link to diagram",
     section: "Editor",
     keywords: ["click", "drill", "href", "link"],
     order: 125,

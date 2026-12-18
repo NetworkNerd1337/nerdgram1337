@@ -2117,8 +2117,10 @@ a.docs-link .docs-link-icon {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  /* As wide as the longest item, so no label wraps, and never wider than the window. */
+  width: max-content;
   min-width: 12rem;
-  max-width: min(18rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
   padding: 0.35rem;
   border-radius: 12px;
   background: var(--bg-elevated);
@@ -2540,26 +2542,16 @@ svg .node .nerdgram-link-badge.is-unavailable > path {
   margin: 0.35rem 0.75rem 0;
 }
 
-.link-library-tree {
-  max-height: min(16rem, 40vh);
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 0.25rem;
-  margin-top: 0.35rem;
+/*
+ * The Link to diagram tree wears the folder picker from Use template:
+ * .folder-picker on the box and .picker-item on each row. These rules add
+ * only what a tree of diagrams needs on top of that.
+ */
+.folder-picker.link-library-tree {
+  margin: 0.35rem 0 0;
 }
 
 .link-tree-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-  border-radius: 8px;
-  padding: 0.28rem 0.4rem;
   font: inherit;
 }
 
@@ -2567,13 +2559,41 @@ svg .node .nerdgram-link-badge.is-unavailable > path {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
-.link-tree-item:focus-visible,
-.link-tree-item.is-chosen {
+.link-tree-item:focus-visible {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-.link-tree-item.is-current {
+.link-tree-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-tree-chevron,
+.link-tree-chevron-spacer {
+  display: grid;
+  place-items: center;
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: 0 0 0.85rem;
   color: var(--ink-soft);
+}
+
+.picker-item.selected .link-tree-chevron {
+  color: inherit;
+}
+
+/* The same triangle as the library sidebar's folders. */
+.link-tree-chevron::before {
+  content: "";
+  border-style: solid;
+  border-width: 0.28rem 0 0.28rem 0.38rem;
+  border-color: transparent transparent transparent currentColor;
+  transform-origin: 35% 50%;
+  transition: transform 120ms ease;
+}
+
+.link-tree-chevron[data-open="true"]::before {
+  transform: rotate(90deg);
 }
 
 .affected-links,

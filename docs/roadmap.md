@@ -83,7 +83,7 @@ Released as v2.6.0.
 
 **Diagram links** (#399). A Mermaid `click` line with a path relative to the current diagram opens that file in this window. The trail keeps Back and Forward. The link mark says the diagram is in this library. A path that leaves the library, or a file that is not there, is a quieter mark and a short note. Links stay inside one library.
 
-**Link picker** (#400). **Link to diagram…** searches with the same finder as the dashboard and lists the library as a folder tree. Arrow keys, Home, and End move through it. Enter picks a diagram. Escape closes the picker. The link mark follows Light, Dark, and Match system.
+**Link picker** (#400). **Link to diagram** searches with the same finder as the dashboard and lists the library as a folder tree. Arrow keys, Home, and End move through it. Enter picks a diagram. Escape closes the picker. The link mark follows Light, Dark, and Match system.
 
 **Link awareness** (#401). **Links** lists **Links to** and **Linked from**, including when Diagram info is closed. Diagram health names a missing target and how to fix it. Renaming or moving asks first, lists the files that would change, and skips a diagram that is open in an editor.
 

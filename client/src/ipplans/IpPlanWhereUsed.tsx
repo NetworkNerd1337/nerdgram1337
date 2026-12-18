@@ -60,7 +60,7 @@ export function IpPlanWhereUsed({
         <div className="empty-state">
           <p>No diagram uses this plan yet.</p>
           <p>
-            Open a diagram and choose <strong>Diagram tools → Add from IP plan…</strong>. Pick this plan, then the VLANs and
+            Open a diagram and choose <strong>Diagram tools → Add from IP plan</strong>. Pick this plan, then the VLANs and
             subnets to add. The diagram links the plan, and the elements carry <code>vlan:</code> and <code>subnet:</code> layer
             tags, so they show here.
           </p>

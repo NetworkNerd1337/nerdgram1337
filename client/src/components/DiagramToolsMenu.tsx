@@ -159,7 +159,7 @@ export function DiagramToolsMenu({
                 onAddFromPlan();
               }}
             >
-              Add from IP plan…
+              Add from IP plan
             </button>
           ) : null}
           <button
@@ -174,7 +174,7 @@ export function DiagramToolsMenu({
               onLink();
             }}
           >
-            Link to diagram…
+            Link to diagram
           </button>
           <button
             type="button"
