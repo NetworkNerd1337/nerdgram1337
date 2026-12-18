@@ -4,6 +4,7 @@ import { diagramCardHealth } from "../lib/diagramCardHealth";
 import { FALLBACK_THEME, thumbnailCacheKey } from "../lib/frontMatter";
 import { renderMermaid } from "../lib/mermaidRender";
 import { sourceForThumbnail } from "../lib/thumbnailSource";
+import { loadLabeledSource } from "../lib/ipLabels";
 import { readFailureMessage } from "../lib/readError";
 import { unreadableMessage } from "../../../server/src/readError.ts";
 import { lookupThumbnailRecord, rememberThumbnail, scheduleThumbnail } from "../lib/thumbnailCache";
@@ -165,7 +166,7 @@ function ThumbnailBody({
           });
           return;
         }
-        const rendered = await renderMermaid(sourceForThumbnail(file.content), FALLBACK_THEME);
+        const rendered = await renderMermaid(await loadLabeledSource(sourceForThumbnail(file.content)), FALLBACK_THEME);
         if (cancelled) return;
         rememberThumbnail({
           path,

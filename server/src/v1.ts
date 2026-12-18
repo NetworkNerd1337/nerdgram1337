@@ -12,7 +12,7 @@ import { sendError } from "./httpError.js";
 import { buildOpenApiSpec, openApiPath, TOOL_OPERATIONS, V1_ROUTES, type ToolAction, type V1Route, type V1Scope } from "./openapi.js";
 import * as toolDocuments from "./toolDocuments.js";
 import type { ToolKind } from "./toolKinds.js";
-import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
+import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams, sourceWithIpLabels } from "./ipplans/usage.js";
 import {
   GRAPH_SCHEMA_FILE,
   NETWORK_SCHEMA_FILE,
@@ -745,7 +745,7 @@ async function sendRender(
     res.status(429).json({ error: "Too many render requests.", code: "rate_limited" });
     return;
   }
-  const source = input.source ?? (await store.readFile(input.path || "")).content;
+  const source = await sourceWithIpLabels(input.source ?? (await store.readFile(input.path || "")).content);
   const rendered = await renderDiagram({ source, format: input.format, background: input.background });
   res.setHeader("Content-Type", rendered.contentType);
   res.setHeader("X-Content-Type-Options", "nosniff");

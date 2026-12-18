@@ -12,7 +12,7 @@ import { httpFail } from "../storage.js";
 import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
 import * as toolDocuments from "../toolDocuments.js";
-import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
+import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams, sourceWithIpLabels } from "../ipplans/usage.js";
 
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
@@ -136,7 +136,7 @@ export function createLocalBackend(options: {
       if (!decision.ok) {
         throw httpFail(429, "Too many render requests.", "rate_limited", { retryAfterSec: decision.retryAfterSec });
       }
-      const source = input.source ?? (await store.readFile(input.path || "")).content;
+      const source = await sourceWithIpLabels(input.source ?? (await store.readFile(input.path || "")).content);
       const rendered = await renderDiagram({ source, format: input.format, background: input.background });
       if (input.format === "svg") return { format: "svg", svg: rendered.body.toString("utf8") };
       return { format: "png", png: rendered.body };

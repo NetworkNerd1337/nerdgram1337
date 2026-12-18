@@ -160,4 +160,80 @@ describe("Add from IP plan dialog", () => {
     expect(applied[0]?.next.match(/Sites\/Lab\.ipplan\.json/g)).toHaveLength(1);
     expect(applied[0]?.summary).toBe("Added 4 tags to 2 elements from Lab campus.");
   });
+
+  it("tags the links between the chosen nodes and turns IP labels on for a first link", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const applied: string[] = [];
+    const fresh = ["flowchart LR", "  core --> access", ""].join("\n");
+    await act(async () => {
+      root?.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(IpPlanLinkDialog, {
+            source: fresh,
+            nodeId: "core",
+            linkedPlans: [],
+            onClose: () => undefined,
+            onApply: (next: string) => applied.push(next),
+          }),
+        ),
+      );
+    });
+    await flush();
+    click([...host.querySelectorAll("[role='option']")].find((option) => option.textContent?.includes("Lab campus")));
+    click(button(host, "Next"));
+    await flush();
+
+    const box = (text: string) =>
+      [...host!.querySelectorAll<HTMLInputElement>("input[type='checkbox']")].find((entry) => entry.parentElement?.textContent?.includes(text));
+    expect(box("Also tag the link")).toBeUndefined();
+    click(box("VLAN 10"));
+    click(box("access"));
+    const between = box("Also tag the link between the chosen nodes");
+    expect(between?.checked).toBe(false);
+    click(between);
+    expect(box("Show IP labels on the diagram")?.checked).toBe(true);
+    click(box("Plan names"));
+    click(button(host, "Add tags"));
+
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toContain("  %% nerdgram:tag core>access#0 vlan:10");
+    expect(applied[0]).toMatch(/ipLabels:\n\s+names: true/);
+  });
+
+  it("leaves IP labels off for a diagram that links a plan without them", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const applied: string[] = [];
+    await act(async () => {
+      root?.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(IpPlanLinkDialog, {
+            source: SOURCE,
+            nodeId: "core",
+            linkedPlans: ["Sites/Lab.ipplan.json"],
+            onClose: () => undefined,
+            onApply: (next: string) => applied.push(next),
+          }),
+        ),
+      );
+    });
+    await flush();
+    click(button(host, "Next"));
+    await flush();
+    const labels = [...host.querySelectorAll<HTMLInputElement>("input[type='checkbox']")].find((entry) =>
+      entry.parentElement?.textContent?.includes("Show IP labels"),
+    );
+    expect(labels?.checked).toBe(false);
+    expect(host.textContent).not.toContain("Plan names");
+    click([...host.querySelectorAll<HTMLInputElement>("input[type='checkbox']")].find((entry) => entry.parentElement?.textContent?.includes("VLAN 10")));
+    click(button(host, "Add tags"));
+    expect(applied[0]).not.toContain("ipLabels");
+  });
 });

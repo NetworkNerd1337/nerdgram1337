@@ -6,12 +6,14 @@ import {
   addPlanTags,
   choiceMatchesQuery,
   linkPlanInSource,
+  linksBetween,
   orderPlansForDiagram,
   planChoices,
   planMatchesQuery,
   tagTargets,
   type TagTarget,
 } from "../lib/ipPlanLink";
+import { applyDiagramPatch, DEFAULT_IP_LABELS, parseDiagram, type IpLabelOptions } from "../lib/frontMatter";
 import { IPPLAN_NEW_HREF, ipPlanEditHref } from "../lib/ipPlanPaths";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
@@ -27,7 +29,8 @@ type Stage = "plan" | "values";
 /**
  * Add from IP plan. Step 1 picks a plan in this library. Step 2 picks its
  * VLANs and subnets and the nodes and links that get them. Applying links the
- * plan in `nerdgram.ipPlans`, turns layers on, and writes the tags.
+ * plan in `nerdgram.ipPlans`, turns layers on, and writes the tags. It can
+ * also tag the links between the chosen nodes and turn IP labels on.
  */
 export function IpPlanLinkDialog({
   source,
@@ -60,6 +63,12 @@ export function IpPlanLinkDialog({
   const [targets, setTargets] = useState<TagTarget[] | null>(null);
   const [targetQuery, setTargetQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [tagLinks, setTagLinks] = useState(false);
+  /** Labels start on for a first link, or as the diagram has them. */
+  const [labels, setLabels] = useState<IpLabelOptions | null>(() => {
+    const parsed = parseDiagram(source);
+    return parsed.ipLabels ?? (parsed.ipPlans.length === 0 ? DEFAULT_IP_LABELS : null);
+  });
   const nextRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -111,6 +120,8 @@ export function IpPlanLinkDialog({
   );
   const chosenItem = (plans ?? []).find((plan) => plan.path === chosen) ?? null;
   const ready = stage === "values" && opened != null && values.size > 0 && picked.size > 0;
+  const betweenLinks = useMemo(() => linksBetween(targets ?? [], picked), [targets, picked]);
+  const labelOption = (key: keyof IpLabelOptions, on: boolean) => setLabels((current) => ({ ...(current ?? DEFAULT_IP_LABELS), [key]: on }));
 
   const goNext = () => {
     if (!chosen) return;
@@ -136,9 +147,10 @@ export function IpPlanLinkDialog({
     if (!ready || !opened) return;
     const vlans = choices.vlans.filter((choice) => values.has(choice.key)).map((choice) => choice.id);
     const subnets = choices.subnets.filter((choice) => values.has(choice.key)).map((choice) => choice.prefix);
-    const refs = (targets ?? []).filter((target) => picked.has(target.ref)).map((target) => target.ref);
+    const chosenRefs = (targets ?? []).filter((target) => picked.has(target.ref)).map((target) => target.ref);
+    const refs = tagLinks ? [...chosenRefs, ...betweenLinks] : chosenRefs;
     const tagged = addPlanTags(source, refs, { vlans, subnets });
-    const next = linkPlanInSource(tagged.source, opened.path);
+    const next = applyDiagramPatch(linkPlanInSource(tagged.source, opened.path), { ipLabels: labels }).source;
     const elements = refs.length === 1 ? "1 element" : `${refs.length} elements`;
     const summary =
       tagged.added === 0
@@ -308,8 +320,42 @@ export function IpPlanLinkDialog({
                     onAll={(keys) => setPicked(new Set([...picked, ...keys]))}
                     onNone={(keys) => setPicked(new Set([...picked].filter((key) => !keys.includes(key))))}
                   />
+                  {betweenLinks.length > 0 ? (
+                    <label className="ipplan-link-check">
+                      <input type="checkbox" checked={tagLinks} onChange={(event) => setTagLinks(event.target.checked)} />
+                      Also tag the {betweenLinks.length === 1 ? "link" : `${betweenLinks.length} links`} between the chosen nodes
+                    </label>
+                  ) : null}
+                  <fieldset className="ipplan-link-labels">
+                    <legend className="visually-hidden">IP labels</legend>
+                    <label className="ipplan-link-check">
+                      <input
+                        type="checkbox"
+                        checked={labels != null}
+                        onChange={(event) => setLabels(event.target.checked ? DEFAULT_IP_LABELS : null)}
+                      />
+                      Show IP labels on the diagram
+                    </label>
+                    {labels ? (
+                      <div className="ipplan-link-label-options">
+                        <label className="ipplan-link-check">
+                          <input type="checkbox" checked={labels.names} onChange={(event) => labelOption("names", event.target.checked)} />
+                          Plan names
+                        </label>
+                        <label className="ipplan-link-check">
+                          <input type="checkbox" checked={labels.vrf} onChange={(event) => labelOption("vrf", event.target.checked)} />
+                          VRF
+                        </label>
+                        <label className="ipplan-link-check">
+                          <input type="checkbox" checked={labels.links} onChange={(event) => labelOption("links", event.target.checked)} />
+                          Shared values on links
+                        </label>
+                      </div>
+                    ) : null}
+                  </fieldset>
                   <p className="dialog-note">
                     Adding tags links this plan to the diagram and turns layered views on. Use the layer picker to show one VLAN or subnet.
+                    IP labels are drawn from the tags and the plan, and follow the plan when it changes.
                   </p>
                 </>
               )}

@@ -19,6 +19,7 @@ import { DrillTrail } from "../components/DrillTrail";
 import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
+import { useIpLabelSource } from "../hooks/useIpLabelSource";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
 import { checkPlanTags, normalizePlanPath, planNames as linkedPlanNames, planValues, removePlanTags, unlinkPlanInSource, valuesOnlyIn } from "../lib/ipPlanLink";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -776,16 +777,20 @@ export function EditorPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const runRender = useCallback(async (source: string) => {
+  /**
+   * Draws `draw`, the text with any IP plan labels. `source` is the file text,
+   * which keys the saved thumbnail.
+   */
+  const runRender = useCallback(async (source: string, draw: string = source) => {
     const generation = renderGen.current;
     renderCancel.current = false;
     try {
       const outcome = await renderGuarded({
-        nodeCount: countDiagramNodes(source),
+        nodeCount: countDiagramNodes(draw),
         showOverlay: setRenderOverlay,
         hideOverlay: () => setRenderOverlay(null),
         cancelled: () => renderCancel.current || generation !== renderGen.current,
-        run: () => renderMermaid(source, FALLBACK_THEME),
+        run: () => renderMermaid(draw, FALLBACK_THEME),
       });
       if (!mountedRef.current || generation !== renderGen.current || renderCancel.current || !outcome.ok) return;
       const { svg } = outcome.value;
@@ -801,17 +806,6 @@ export function EditorPage() {
       setPreviewStale(Boolean(renderedRef.current?.svg));
     }
   }, []);
-
-  useEffect(() => {
-    if (!loaded || !autoUpdate) return;
-    if (renderTimer.current) window.clearTimeout(renderTimer.current);
-    renderTimer.current = window.setTimeout(() => {
-      void runRender(code);
-    }, 280);
-    return () => {
-      if (renderTimer.current) window.clearTimeout(renderTimer.current);
-    };
-  }, [code, autoUpdate, loaded, runRender]);
 
   useEffect(() => {
     let cancelled = false;
@@ -980,13 +974,13 @@ export function EditorPage() {
     renderCancel.current = false;
     try {
       const outcome = await renderGuarded({
-        nodeCount: countDiagramNodes(code),
+        nodeCount: countDiagramNodes(drawCode),
         showOverlay: setRenderOverlay,
         hideOverlay: () => setRenderOverlay(null),
         cancelled: () => renderCancel.current,
         run: () =>
           exportDiagram(svg, diagramHeading(parsed.title, templateId ? templateTitle : filePath), format, {
-            source: code,
+            source: drawCode,
             description: parsed.description,
             fallbackTheme: FALLBACK_THEME,
             theme: parsed.theme,
@@ -1111,6 +1105,19 @@ export function EditorPage() {
   const info = useMemo(() => parseDiagram(code), [code]);
   const linkedPlanPaths = info.ipPlans;
   const linkedPlans = useLinkedIpPlans(linkedPlanPaths, ipPlanReload);
+  /** What the preview and exports draw: the file text plus any IP plan labels. */
+  const drawCode = useIpLabelSource(code, linkedPlans);
+
+  useEffect(() => {
+    if (!loaded || !autoUpdate) return;
+    if (renderTimer.current) window.clearTimeout(renderTimer.current);
+    renderTimer.current = window.setTimeout(() => {
+      void runRender(code, drawCode);
+    }, 280);
+    return () => {
+      if (renderTimer.current) window.clearTimeout(renderTimer.current);
+    };
+  }, [code, drawCode, autoUpdate, loaded, runRender]);
   const linkedPlanList = useMemo(
     () => linkedPlans.map((plan) => ({ path: plan.path, name: plan.status === "ready" ? plan.document.name : "" })),
     [linkedPlans],
@@ -1788,7 +1795,7 @@ export function EditorPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => void runRender(code)}
+                onClick={() => void runRender(code, drawCode)}
               >
                 Update preview
               </button>

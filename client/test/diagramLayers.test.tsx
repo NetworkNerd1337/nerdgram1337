@@ -237,6 +237,22 @@ describe("layer controls plan unlink", () => {
     expect(unlinkButton()).toBeNull();
   });
 
+  it("turns IP labels on and off in the file from the plan line", () => {
+    const sources: string[] = [];
+    render({ onSource: (next) => sources.push(next) });
+    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "IP labels");
+    expect(toggle?.getAttribute("aria-pressed")).toBe("false");
+    act(() => toggle?.click());
+    expect(sources[0]).toContain("ipLabels: true");
+    act(() => root?.unmount());
+    host?.remove();
+    render({ source: sources[0] ?? "", onSource: (next) => sources.push(next) });
+    const on = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "IP labels");
+    expect(on?.getAttribute("aria-pressed")).toBe("true");
+    act(() => on?.click());
+    expect(sources[1]).not.toContain("ipLabels");
+  });
+
   it("keeps Remove link, not Unlink, for a plan that is not in the library", () => {
     const asked: string[] = [];
     render({

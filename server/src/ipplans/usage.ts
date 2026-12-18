@@ -4,7 +4,9 @@ import { httpFail } from "../storage.js";
 import { warnUnreadable, type UnreadableDiagram } from "../readError.js";
 import { canonicalPrefix } from "./address.js";
 import { readVlanId } from "./grid.js";
-import { diagramLinksPlan, ipPlanUsage, retagDiagram, type IpPlanRetag, type IpPlanUsage } from "./links.js";
+import { applyIpLabels, ipLabelOptions } from "./diagramLabels.js";
+import { diagramLinksPlan, ipPlanUsage, linkedIpPlans, retagDiagram, type IpPlanRetag, type IpPlanUsage } from "./links.js";
+import type { IpPlanDocument } from "./model.js";
 import { readIpPlan } from "./store.js";
 
 const MAX_CHANGES = 500;
@@ -82,4 +84,23 @@ export async function retagIpPlanDiagrams(
     }
   }
   return { updated, skippedLocked, skippedChanged };
+}
+
+/**
+ * The source a server render draws: the diagram with its IP labels written in
+ * when it sets `nerdgram.ipLabels`. A linked plan that cannot be read adds no
+ * names or VRFs, and its tag values still show.
+ */
+export async function sourceWithIpLabels(source: string): Promise<string> {
+  const options = ipLabelOptions(source);
+  if (!options) return source;
+  const plans: IpPlanDocument[] = [];
+  for (const planPath of linkedIpPlans(source)) {
+    try {
+      plans.push((await readIpPlan(planPath)).document);
+    } catch {
+      // A missing or unreadable plan is reported by the editor's plan checks, not by a render.
+    }
+  }
+  return applyIpLabels(source, plans, options);
 }
