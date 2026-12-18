@@ -10,6 +10,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Added:** Overlap protection for IP plans. Two subnets that overlap in one VRF need an approval with a note. An allowed overlap keeps a different background, border, and badge, and the server refuses a plan with an overlap nobody allowed.
 - **Added:** [Add from IP plan…](docs/features.md#link-a-diagram-to-an-ip-plan) in Diagram tools and the layer picker. A two-step dialog picks a plan, then its VLANs and subnets and the nodes and links to tag. The diagram links the plan in `nerdgram.ipPlans`, and layered views gain `subnet:` tags, subnet views, and plan names.
 - **Added:** **Where used** in each IP plan lists the diagrams and elements that carry its VLANs and subnets. Changing a used VLAN ID or prefix offers to update those diagrams, and renaming a plan keeps diagram links working.
+- **Changed:** The tool start screens and tool tables now use the dashboard's [page controls](docs/features.md#dashboard). Cable map, circuit inventory, change runbook, rack elevation, and IP plan start screens page each tag section at 20. The cable schedule, circuit, step, rack, IP plan, fiber strand, and splice tables page at 50 rows, with **20**, **50**, **100**, and **All**. Adding, duplicating, or moving a row opens its page. Paste, Fill down, Copy, and selection still cover every row the filter keeps.
 
 ## 3.2.5 "Sextant" - 2026-12-17
 

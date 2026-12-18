@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
+import { FIBER_SPLICES_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, rowIdOf, useRowPager } from "../components/SectionPager";
 import { confirmChoice } from "../lib/confirmChoice";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import {
@@ -28,6 +29,11 @@ import {
 import { FiberSelect, FiberSwatch, FiberText } from "./FiberField";
 import { FiberWarnings, StrandTraceList } from "./FiberStrandsView";
 import { activeSplicePoint, spliceScreenSvg } from "./fiberScreen";
+
+/** The splices in a splice point, in tray and slot order. None when the splice point is gone. */
+function sortedSplices(doc: CableMapDocument, closureId: string): FiberSplice[] {
+  return closureById(doc, closureId) ? splicesInClosure(doc, closureId).toSorted(compareSplices) : [];
+}
 
 function compareSplices(left: FiberSplice, right: FiberSplice): number {
   return (
@@ -75,6 +81,9 @@ export function FiberSplicesView({
   useEffect(() => {
     if (tracing) traceRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [tracing]);
+
+  const spliceList = sortedSplices(doc, id);
+  const splicePager = useRowPager(spliceList, rowIdOf, { storageKey: FIBER_SPLICES_PAGE_KEY, resetKey: id });
 
   const add = () => {
     const result = addClosure(doc, { label: `SC-${(doc.closures?.length ?? 0) + 1}` });
@@ -128,7 +137,7 @@ export function FiberSplicesView({
       )
       .map((trunk) => trunk.id),
   );
-  const splices = [...splicesInClosure(doc, closure.id)].sort(compareSplices);
+  const splices = spliceList;
   const choices = cables.length > 0 ? cables : doc.trunks;
   const setClosure = (field: ClosureField) => (value: string) => onChange(updateClosureField(doc, closure.id, field, value));
   const setSplice = (spliceId: string, field: SpliceField) => (value: string) => onChange(updateSpliceField(doc, spliceId, field, value));
@@ -224,6 +233,7 @@ export function FiberSplicesView({
           onClick={() => {
             const result = addSplice(doc, closure.id);
             onChange(result.doc);
+            splicePager.reveal(result.id, undefined, { afterChange: true });
           }}
         >
           Add splice
@@ -254,7 +264,7 @@ export function FiberSplicesView({
       {splices.length === 0 ? (
         <p className="empty-state">No splices yet. Add a splice, or splice a block of strands straight through.</p>
       ) : (
-        <div className="cable-table-scroll">
+        <div className="cable-table-scroll" ref={splicePager.attachScroll}>
           <table className="cable-table fiber-table">
             <thead>
               <tr>
@@ -285,8 +295,8 @@ export function FiberSplicesView({
               </tr>
             </thead>
             <tbody>
-              {splices.map((splice, index) => {
-                const name = `splice ${index + 1}`;
+              {splicePager.items.map((splice, index) => {
+                const name = `splice ${splicePager.start + index + 1}`;
                 const from = trunkById(doc, splice.fromTrunk);
                 const to = trunkById(doc, splice.toTrunk);
                 const fromColor = from && splice.fromStrand && splice.fromStrand <= from.strands ? strandPosition(from, splice.fromStrand) : null;
@@ -415,6 +425,14 @@ export function FiberSplicesView({
           </table>
         </div>
       )}
+      <PagerBar
+        pager={splicePager}
+        count={splices.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel="Splices per page"
+        navLabel="Splice pages"
+      />
       {trace && tracing ? (
         <div ref={traceRef}>
           <StrandTraceList

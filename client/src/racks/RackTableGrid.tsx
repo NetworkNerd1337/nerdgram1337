@@ -35,6 +35,7 @@ import {
   type RackTable,
   type RackTableRow,
 } from "../../../server/src/racks/model.ts";
+import { RACK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
 /** Columns that hold more than one line. */
 const MULTILINE: ReadonlySet<string> = new Set(["notes"]);
@@ -107,6 +108,15 @@ export function RackTableGrid({
   const columns = visibleTableColumns(doc, table);
   const warnings = useMemo(() => validateRackElevation(doc).filter((warning) => warning.table === table), [doc, table]);
   const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
+  const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RACK_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
+  const rowsOf = (item: typeof doc) => tableRows(item, table);
+  /** Save a change, then open the page that holds the added or moved row. */
+  const changeAndReveal = (next: typeof doc, id?: string) => {
+    onChange(next);
+    const shown = id ?? addedId(rowsOf(doc), rowsOf(next));
+    if (shown) rowPager.reveal(shown, undefined, { afterChange: true });
+  };
   const visibleIds = () => groups.flatMap((item) => item.rows.map((row) => row.id));
   const hasStatus = spec.fields.includes("status");
 
@@ -124,8 +134,7 @@ export function RackTableGrid({
     const nextRow = flat[rowIndex + rowDelta];
     const nextColumn = columns[columnIndex + colDelta];
     if (!nextRow || !nextColumn) return;
-    const target = document.querySelector<HTMLElement>(`[data-rack-cell="${table}:${nextRow.id}:${nextColumn.id}"]`);
-    target?.focus();
+    rowPager.reveal(nextRow.id, `[data-rack-cell="${table}:${nextRow.id}:${nextColumn.id}"]`);
     setFocus({ id: nextRow.id, column: nextColumn.id });
   };
 
@@ -147,7 +156,7 @@ export function RackTableGrid({
     <div className="cable-grid-wrap">
       {presenting ? null : (
         <div className="cable-toolbar" role="toolbar" aria-label={`${spec.label} tools`}>
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onChange(addRow(doc, table))}>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addRow(doc, table))}>
             Add {spec.noun}
           </button>
           <button
@@ -165,7 +174,7 @@ export function RackTableGrid({
           >
             Copy
           </button>
-          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && onChange(duplicateRow(doc, table, focus.id))}>
+          <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateRow(doc, table, focus.id))}>
             Duplicate
           </button>
           <button
@@ -184,7 +193,7 @@ export function RackTableGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? `Clear the filter and grouping to move ${spec.nounPlural}.` : undefined}
-            onClick={() => onChange(moveRows(doc, table, targetIds(), "up"))}
+            onClick={() => changeAndReveal(moveRows(doc, table, targetIds(), "up"), targetIds()[0])}
           >
             Move up
           </button>
@@ -193,7 +202,7 @@ export function RackTableGrid({
             className="btn"
             disabled={moveDisabled}
             title={group !== "none" || filter.trim() ? `Clear the filter and grouping to move ${spec.nounPlural}.` : undefined}
-            onClick={() => onChange(moveRows(doc, table, targetIds(), "down"))}
+            onClick={() => changeAndReveal(moveRows(doc, table, targetIds(), "down"), targetIds()[0])}
           >
             Move down
           </button>
@@ -255,7 +264,7 @@ export function RackTableGrid({
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {rows.length === 0 ? <p className="empty-state">{EMPTY_TEXT[table]}</p> : null}
       {filtered ? <p className="empty-state">No {spec.nounPlural} match that filter.</p> : null}
-      <div className="cable-table-scroll">
+      <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className={`cable-table rack-table rack-table-${table}`}>
           <thead>
             <tr>
@@ -277,30 +286,41 @@ export function RackTableGrid({
             </tr>
           </thead>
           <tbody>
-            {groups.map((item) => (
-              <GroupRows
-                key={item.key || "all"}
-                groupKey={item.key}
-                table={table}
-                columns={columns}
-                rows={item.rows}
-                selected={selected}
-                listId={listId}
-                doc={doc}
-                showUnits={showUnits}
-                onToggle={toggleSelected}
-                onChange={onChange}
-                onFocus={setFocus}
-                onMove={moveFocus}
-                onPaste={onPaste}
-                onCellDraft={onCellDraft}
-                readOnly={locked}
-                presenting={presenting}
-              />
-            ))}
+            {groups.map((item) => {
+              const pageItems = item.rows.filter((row) => rowPager.pageKeys.has(row.id));
+              return pageItems.length === 0 ? null : (
+                <GroupRows
+                  key={item.key || "all"}
+                  groupKey={item.key}
+                  table={table}
+                  columns={columns}
+                  rows={pageItems}
+                  selected={selected}
+                  listId={listId}
+                  doc={doc}
+                  showUnits={showUnits}
+                  onToggle={toggleSelected}
+                  onChange={onChange}
+                  onFocus={setFocus}
+                  onMove={moveFocus}
+                  onPaste={onPaste}
+                  onCellDraft={onCellDraft}
+                  readOnly={locked}
+                  presenting={presenting}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <PagerBar
+        pager={rowPager}
+        count={pageRows.length}
+        defaultSize={TABLE_DEFAULT_PAGE_SIZE}
+        className="table-pager"
+        selectLabel={`${spec.label} per page`}
+        navLabel={`${spec.label} pages`}
+      />
       {presenting
         ? null
         : columns.map((column) => (

@@ -22,8 +22,9 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_IPPLANS_OPEN_KEY, DASHBOARD_IPPLANS_PAGE_KEY, DASHBOARD_SEARCH_IPPLANS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
-import { ListPager, useListPager, type PageSize } from "../components/ListPager";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_IPPLANS_OPEN_KEY, DASHBOARD_IPPLANS_PAGE_KEY, DASHBOARD_SEARCH_IPPLANS_PAGE_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { useListPager, type PageSize } from "../components/ListPager";
+import { PagerBar } from "../components/SectionPager";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
@@ -227,39 +228,6 @@ function browseSection(
     >
       {body}
     </DashboardSection>
-  );
-}
-
-function PagerBar({
-  pager,
-  count,
-  selectLabel,
-  navLabel,
-}: {
-  pager: ReturnType<typeof useListPager<unknown>>;
-  count: number;
-  selectLabel: string;
-  navLabel: string;
-}) {
-  if (count === 0 || (!pager.showNav && pager.pageSize === DASHBOARD_DEFAULT_PAGE_SIZE)) return null;
-  return (
-    <ListPager
-      className="dashboard-pager"
-      sizes={DASHBOARD_PAGE_SIZES}
-      hideIdleStatus
-      count={count}
-      pageSize={pager.pageSize}
-      safePage={pager.safePage}
-      pageCount={pager.pageCount}
-      showNav={pager.showNav}
-      start={pager.start}
-      rangeEnd={pager.rangeEnd}
-      pendingFocus={pager.pendingFocus}
-      onPageSize={pager.choosePageSize}
-      onPage={pager.goToPage}
-      selectLabel={selectLabel}
-      navLabel={navLabel}
-    />
   );
 }
 
