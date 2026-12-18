@@ -16,8 +16,11 @@ import {
   planChoices,
   planMatchesQuery,
   planNames,
+  planValues,
+  removePlanTags,
   tagTargets,
   unlinkPlanInSource,
+  valuesOnlyIn,
   type LinkedPlanState,
 } from "../src/lib/ipPlanLink";
 import { libraryEditHref } from "../src/lib/circuitPaths";
@@ -177,6 +180,55 @@ describe("Add from IP plan", () => {
     const unlinked = unlinkPlanInSource(linked, "Sites/Campus.ipplan.json");
     expect(parseDiagram(unlinked).ipPlans).toEqual([]);
     expect(unlinked).toContain("%% nerdgram:tag access vlan:20");
+  });
+
+  it("unlinking takes out every VLAN and subnet the plan added and keeps everything else", () => {
+    const source = [
+      "---",
+      "nerdgram:",
+      "  layers: true",
+      "  ipPlans:",
+      "    - Sites/Campus.ipplan.json",
+      "---",
+      "flowchart LR",
+      "  core --> access",
+      "  core --> access",
+      "  access --> host",
+      "  %% nerdgram:tag core l2 vlan:10-12,20 subnet:192.0.2.0/24 subnet:2001:db8:10::/64",
+      "  %% nerdgram:tag access vlan:10 subnet:198.51.100.0/24",
+      "  %% nerdgram:tag core>access#0 vlan:20",
+      "  %% nerdgram:tag host l3",
+      "",
+    ].join("\n");
+    const values = planValues(plan());
+    const result = removePlanTags(unlinkPlanInSource(source, "Sites/Campus.ipplan.json"), values);
+    const parsed = parseDiagram(result.source);
+    expect(parsed.ipPlans).toEqual([]);
+    expect(parsed.layers).toBe(true);
+    expect(result.source).not.toContain("ipPlans");
+    // VLAN 11 and 12 are not in the plan, so the range keeps them. Layer tags and hand-typed values stay.
+    expect(result.source).toContain("  %% nerdgram:tag core l2 vlan:11,12\n");
+    expect(result.source).toContain("  %% nerdgram:tag access subnet:198.51.100.0/24\n");
+    expect(result.source).not.toContain("core>access#0");
+    expect(result.source).toContain("  %% nerdgram:tag host l3\n");
+    // Nothing the plan defines is left on any node or link.
+    const tags = parseElementTags(result.source);
+    const left = [...tags.nodes.values(), ...tags.links.values()].flat();
+    expect(left.some((tag) => /vlan:(10|20)\b/.test(tag) || tag.includes("192.0.2.0/24") || tag.toLowerCase().includes("2001:db8:10::/64"))).toBe(false);
+    expect(result.removed).toBe(6);
+    expect(result.elements).toBe(3);
+  });
+
+  it("keeps values another linked plan still defines, and leaves the source alone when nothing matches", () => {
+    const other = emptyIpPlan("Branch");
+    other.vlans = [{ ...(blankRow("vlans", "o1") as IpPlanVlan), vlanId: "20", name: "Voice" }];
+    const only = valuesOnlyIn(plan(), [other]);
+    expect([...only.vlans]).toEqual([10]);
+    expect([...only.subnets].sort()).toEqual(["192.0.2.0/24", "2001:db8:10::/64"]);
+    const source = "flowchart LR\n  a --> b\n  %% nerdgram:tag a vlan:10,20\n";
+    expect(removePlanTags(source, only).source).toBe("flowchart LR\n  a --> b\n  %% nerdgram:tag a vlan:20\n");
+    const untouched = "flowchart LR\r\n  a --> b\r\n  %% nerdgram:tag a vlan:30\r\n";
+    expect(removePlanTags(untouched, only)).toEqual({ source: untouched, removed: 0, elements: 0 });
   });
 
   it("checks tags against linked plans and names values for the picker", () => {

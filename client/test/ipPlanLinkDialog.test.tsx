@@ -68,6 +68,35 @@ describe("Add from IP plan dialog", () => {
     host = null;
   });
 
+  it("offers Unlink on the plans this diagram links", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const unlinked: string[] = [];
+    await act(async () => {
+      root?.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(IpPlanLinkDialog, {
+            source: SOURCE,
+            nodeId: "core",
+            linkedPlans: ["Sites/Lab.ipplan.json"],
+            onUnlink: (path: string) => unlinked.push(path),
+            onClose: () => undefined,
+            onApply: () => undefined,
+          }),
+        ),
+      );
+    });
+    await flush();
+    const unlinkButtons = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((entry) => entry.textContent?.trim() === "Unlink");
+    expect(unlinkButtons).toHaveLength(1);
+    expect(unlinkButtons[0]?.getAttribute("aria-label")).toBe("Unlink Lab campus");
+    click(unlinkButtons[0]);
+    expect(unlinked).toEqual(["Sites/Lab.ipplan.json"]);
+  });
+
   it("picks a plan, goes back and forward, and adds the chosen tags", async () => {
     host = document.createElement("div");
     document.body.appendChild(host);

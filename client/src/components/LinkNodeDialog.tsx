@@ -90,7 +90,7 @@ export function LinkNodeDialog({
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
-        className="modal wide"
+        className="modal wide link-node-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="link-node-title"

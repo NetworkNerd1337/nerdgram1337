@@ -20,7 +20,8 @@ import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
-import { checkPlanTags, planNames as linkedPlanNames, unlinkPlanInSource } from "../lib/ipPlanLink";
+import { checkPlanTags, normalizePlanPath, planNames as linkedPlanNames, planValues, removePlanTags, unlinkPlanInSource, valuesOnlyIn } from "../lib/ipPlanLink";
+import { confirmChoice } from "../lib/confirmChoice";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { RefreshDiffDialog, type RefreshDiff } from "../components/RefreshDiffDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
@@ -1116,6 +1117,49 @@ export function EditorPage() {
   );
   const linkedNames = useMemo(() => linkedPlanNames(linkedPlans), [linkedPlans]);
   const planCheck = useMemo(() => checkPlanTags(code, linkedPlans), [code, linkedPlans]);
+  /** Unlink waits until every linked plan has loaded, so a value another plan shares is never taken out. */
+  const unlinkReady = linkedPlans.every((plan) => plan.status !== "loading");
+  const requestUnlink = async (planPath: string) => {
+    const wanted = normalizePlanPath(planPath);
+    const target = linkedPlans.find((plan) => normalizePlanPath(plan.path) === wanted);
+    if (!target || target.status === "loading" || !unlinkReady) return;
+    const others = linkedPlans.flatMap((plan) => (plan !== target && plan.status === "ready" ? [plan.document] : []));
+    const values = target.status === "ready" ? valuesOnlyIn(target.document, others) : null;
+    const preview = values ? removePlanTags(code, values) : null;
+    const name = target.status === "ready" && target.document.name.trim() ? target.document.name.trim() : displayName(target.path);
+    let shared = 0;
+    if (target.status === "ready" && values) {
+      const own = planValues(target.document);
+      shared = own.vlans.size - values.vlans.size + (own.subnets.size - values.subnets.size);
+    }
+    const lines: string[] = [];
+    if (!preview) {
+      lines.push(`${target.path} is not in this library, so its VLANs and subnets cannot be matched. Their tags stay in the diagram.`);
+    } else if (preview.removed > 0) {
+      lines.push(
+        `This also removes the plan's VLAN and subnet tags: ${preview.removed} ${preview.removed === 1 ? "value" : "values"} on ${preview.elements} ${preview.elements === 1 ? "node or link" : "nodes and links"}.`,
+      );
+    } else {
+      lines.push("No node or link carries a VLAN or subnet from this plan.");
+    }
+    if (shared > 0) lines.push(`${shared === 1 ? "A value" : `${shared} values`} that another linked plan also defines ${shared === 1 ? "stays" : "stay"}.`);
+    lines.push("Layered views stay on.");
+    const ok = await confirmChoice({
+      title: "Unlink IP plan",
+      message: (
+        <>
+          Unlink <strong>{name}</strong> from this diagram? {lines.join(" ")}
+        </>
+      ),
+      confirmLabel: "Unlink plan",
+      danger: true,
+    });
+    if (!ok) return;
+    setCode((current) => {
+      const unlinked = unlinkPlanInSource(current, target.path);
+      return values ? removePlanTags(unlinked, values).source : unlinked;
+    });
+  };
   const previewSurface = useMemo(() => {
     const theme = info.malformed ? FALLBACK_THEME : (info.theme ?? FALLBACK_THEME);
     const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
@@ -1868,7 +1912,8 @@ export function EditorPage() {
             planNames={linkedNames}
             planCheck={planCheck}
             onAddFromPlan={readOnly || !loaded ? undefined : () => setIpPlanLinkOpen(true)}
-            onUnlinkPlan={readOnly ? undefined : (planPath) => setCode(unlinkPlanInSource(code, planPath))}
+            onUnlinkPlan={readOnly || !loaded ? undefined : (planPath) => void requestUnlink(planPath)}
+            unlinkReady={unlinkReady}
           />
           </div>
           <DrillTrail
@@ -2020,6 +2065,14 @@ export function EditorPage() {
           source={code}
           nodeId={nodeIdAtCursor(code)}
           linkedPlans={linkedPlanPaths}
+          onUnlink={
+            readOnly || !unlinkReady
+              ? undefined
+              : (planPath) => {
+                  setIpPlanLinkOpen(false);
+                  void requestUnlink(planPath);
+                }
+          }
           onClose={() => setIpPlanLinkOpen(false)}
           onApply={(next) => {
             setCode(next);

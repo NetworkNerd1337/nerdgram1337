@@ -10387,6 +10387,24 @@ g.edgeLabel.is-traced {
 .modal.wide p.ipplan-link-group {
   margin: 0.35rem 0.45rem 0.1rem;
 }
+.ipplan-link-linked {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ipplan-link-linked .ipplan-link-plan {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ipplan-link-linked .ipplan-link-unlink {
+  flex: none;
+  margin-right: 0.25rem;
+}
+/* The footer keeps the standard dialog gap from the scrolling list above it. */
+.link-node-dialog > .modal-actions,
+.ipplan-link-dialog > .modal-actions {
+  margin-top: var(--dialog-gap);
+}
 .ipplan-link-plan {
   display: grid;
   gap: 0.15rem;
@@ -10531,6 +10549,15 @@ g.edgeLabel.is-traced {
   gap: 0.35rem;
   color: var(--ink-soft);
   font-size: 0.85rem;
+}
+.layer-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.layer-plans .btn.layer-plan-unlink {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
 }
 .layer-plan-checks {
   flex-basis: 100%;
