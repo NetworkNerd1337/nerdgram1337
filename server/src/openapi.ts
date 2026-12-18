@@ -60,15 +60,16 @@ export const TOOL_OPERATIONS: Readonly<Record<string, { kind: ToolKind; action: 
 function toolRoutes(item: ToolRouteKind): V1Route[] {
   const base = `/${item.kind}`;
   const { tag, one } = item;
+  const aOne = `${/^[aeiouAEIOU]|^IP\b/.test(one) ? "an" : "a"} ${one}`;
   return [
     { method: "get", path: base, scope: "read", operationId: `list${item.ops}`, summary: `List every ${one} with its counts and search fields. q filters, folder keeps one folder and its subfolders.`, tag },
     { method: "get", path: `${base}/content`, scope: "read", operationId: `get${item.op}`, summary: `Read one ${one}: path, hash, and the normalized document.`, tag },
-    { method: "post", path: base, scope: "write", operationId: `create${item.op}`, summary: `Create a ${one} from a document or a template id. Fails if the path already exists.`, tag },
-    { method: "put", path: base, scope: "write", operationId: `update${item.op}`, summary: `Create or replace a ${one}. Replacing needs expectedHash or force.`, tag },
-    { method: "delete", path: base, scope: "write", operationId: `delete${item.op}`, summary: `Move a ${one} to the trash.`, tag },
+    { method: "post", path: base, scope: "write", operationId: `create${item.op}`, summary: `Create ${aOne} from a document or a template id. Fails if the path already exists.`, tag },
+    { method: "put", path: base, scope: "write", operationId: `update${item.op}`, summary: `Create or replace ${aOne}. Replacing needs expectedHash or force.`, tag },
+    { method: "delete", path: base, scope: "write", operationId: `delete${item.op}`, summary: `Move ${aOne} to the trash.`, tag },
     { method: "get", path: `${base}/check`, scope: "read", operationId: `check${item.op}`, summary: `The warnings the ${one} editor shows.`, tag },
     { method: "get", path: `${base}/csv`, scope: "read", operationId: `export${item.op}Csv`, summary: `The ${one} as the editor's CSV export.`, tag },
-    { method: "post", path: `${base}/import`, scope: "write", operationId: `import${item.op}`, summary: `Create a ${one} from CSV or tab-separated text with the editor's importer.`, tag },
+    { method: "post", path: `${base}/import`, scope: "write", operationId: `import${item.op}`, summary: `Create ${aOne} from CSV or tab-separated text with the editor's importer.`, tag },
     { method: "get", path: `${base}/templates`, scope: "read", operationId: `list${item.op}Templates`, summary: `Built-in and saved ${one} templates. Pass an id as template to create.`, tag },
   ];
 }
@@ -190,7 +191,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/rename",
     scope: "write",
     operationId: "renameDiagram",
-    summary: "Rename a diagram or folder and update click links.",
+    summary: "Rename a diagram, a tool document, or a folder and update click links.",
     tag: "Diagrams",
   },
   {
@@ -198,7 +199,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/move",
     scope: "write",
     operationId: "moveDiagram",
-    summary: "Move a diagram or folder, update click links, and move a sibling data file with it.",
+    summary: "Move a diagram, a tool document, or a folder, update click links, and move a sibling data file with it.",
     tag: "Diagrams",
   },
   {
@@ -206,7 +207,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/duplicate",
     scope: "write",
     operationId: "duplicateDiagram",
-    summary: "Duplicate a diagram or folder. Optional to names the copy. copyData is required when a sibling data file exists.",
+    summary: "Duplicate a diagram, a tool document, or a folder. Optional to names the copy. copyData is required when a sibling data file exists.",
     tag: "Diagrams",
   },
   {
@@ -214,7 +215,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams",
     scope: "write",
     operationId: "deleteDiagram",
-    summary: "Move a diagram or folder to the trash. deleteData chooses whether a sibling data file goes too. A file another diagram still uses is kept, and the response names that diagram.",
+    summary: "Move a diagram, a tool document, or a folder to the trash. deleteData chooses whether a sibling data file goes too. A file another diagram still uses is kept, and the response names that diagram.",
     tag: "Diagrams",
   },
   {
@@ -361,7 +362,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history",
     scope: "read",
     operationId: "listHistory",
-    summary: "List revisions for one diagram, including baseline name and note.",
+    summary: "List revisions for one diagram or tool document, including baseline name and note.",
     tag: "History",
   },
   {
@@ -369,7 +370,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history/diff",
     scope: "read",
     operationId: "diffHistory",
-    summary: "Diff two revisions, or a revision and the current diagram. Does not modify the file.",
+    summary: "Diff two revisions, or a revision and the current file, for a diagram or a tool document. Does not modify the file.",
     tag: "History",
   },
   {
@@ -377,7 +378,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history/baseline",
     scope: "write",
     operationId: "createBaseline",
-    summary: "Name a revision, or save the current diagram as a named baseline.",
+    summary: "Name a revision, or save the current diagram or tool document as a named baseline.",
     tag: "History",
   },
   {
@@ -570,10 +571,14 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
           view: { type: "string", enum: ["l3", "l2", "layered"], description: "Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. layered draws both and writes element tags. groupBy and vlan are not used with layered." },
           includeDown: { type: "boolean", description: "Network data. Include shutdown or down interfaces. Defaults to false." },
           vlan: { type: "integer", description: "Layer 2 network view. Draw only links that carry this VLAN id." },
-          shape: { type: "string" },
+          shape: {
+            type: "string",
+            enum: ["auto", "links", "nodes", "edges", "graph"],
+            description: "CSV and generic JSON. links is one row per link, nodes one row per device, edges one row per connection, and graph is nodes plus edgesText. auto, the default, reads the headers.",
+          },
           direction: { type: "string", enum: ["TD", "TB", "LR", "RL", "BT"] },
-          mapping: { type: "object" },
-          grouping: { type: "boolean" },
+          mapping: { type: "object", description: "CSV and generic JSON. Column for each field, such as {\"source\":\"Local\",\"target\":\"Remote\"}. Omitted fields are matched from the headers." },
+          grouping: { type: "boolean", description: "CSV and generic JSON. Put nodes in subgraphs by their mapped group column. Defaults to true." },
           groupBy: {
             type: "string",
             enum: ["platform", "capability", "vrf", "site", "role"],
@@ -586,9 +591,18 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
             enum: ["ports", "port-counts", "vlan-counts"],
             description: "Routing tables and ARP/MAC tables. Place hosts on switchports, or draw a count per port or per VLAN. ARP without a MAC table does not infer links.",
           },
-          title: { type: "string" },
-          edgesText: { type: "string" },
-          storeData: { type: "boolean" },
+          title: { type: "string", description: "Diagram title. Defaults to the file name." },
+          description: { type: "string", description: "Diagram description. Defaults to Generated from the data file path." },
+          edgesText: { type: "string", description: "Second file for shape graph: the edges table, as CSV or JSON text." },
+          edgesFormat: { type: "string", enum: ["auto", "csv", "json"], description: "Format of edgesText. auto, the default, detects it." },
+          edgesMapping: { type: "object", description: "Column for each edge field in edgesText, like mapping." },
+          storeData: { type: "boolean", description: "Generate and upsert. Write the data file next to the diagram. Defaults to true." },
+          dataName: { type: "string", description: "Generate and upsert. Workspace path for the stored data file. Defaults to the diagram name with the data extension. A taken name gets a number." },
+          sourceFile: { type: "string", description: "File name recorded in nerdgram.source when the data is not stored. Defaults to a name for the format." },
+          edgesFile: { type: "string", description: "Edges file name recorded in nerdgram.source when the data is not stored." },
+          split: { type: "boolean", description: "Generate only. Write an overview plus one child diagram per name in the data's diagram column. A problem in that plan is 400 with errors. Defaults to false." },
+          acceptProposal: { type: "boolean", description: "Generate with split. Accept the proposed split when the data has no diagram column and a device has 50 or more neighbors." },
+          childName: { type: "string", description: "Generate with split and acceptProposal. Name of the proposed child diagram." },
         },
         ["text"],
       );
@@ -625,8 +639,10 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
           description: "The generic graph document encoded in text when the stored format is json. Send that JSON in text.",
           allOf: [{ $ref: "#/components/schemas/GraphDocument" }],
         },
+        edgesText: { type: "string", description: "Replacement edges table for a graph diagram. Omitted reads the edges file named in the front matter." },
+        diagramText: { type: "string", description: "Diagram source to refresh, such as unsaved editor text. Omitted reads the saved .mmd file." },
         save: { type: "boolean", description: "Write the refreshed diagram. Defaults to false." },
-        writeData: { type: "boolean" },
+        writeData: { type: "boolean", description: "Also write text and edgesText over the stored data files. Defaults to false." },
       }, ["path"]);
     case "createBaseline":
       return jsonBody("Name a revision, or omit id to save the current diagram as a new named baseline. The diagram file is not modified.", {

@@ -100,7 +100,7 @@ const formatSchema = z
 
 const generateFields = {
   path: z.string().describe(`Diagram path to create. ${PATH_RULES}`),
-  data: z.string().describe("The raw CSV, JSON, CDP, LLDP, or network JSON text. Paste command output here. This is not a file path."),
+  data: z.string().describe("The raw CSV, JSON, CDP, LLDP, routing table, ARP and MAC, or network JSON text. Paste command output here. This is not a file path."),
   format: formatSchema,
   view: z.enum(["l3", "l2", "layered"]).optional().describe("Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. layered draws both and tags nodes and links. groupBy and vlan are not used with layered. Ignored for other formats."),
   includeDown: z.boolean().optional().describe("Draw shutdown and down interfaces. Off by default."),
@@ -349,7 +349,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Rename a diagram",
     annotations: writeHints,
-    description: `Rename a diagram, tool document, or folder. A tool document keeps its extension, and renaming an IP and VLAN plan updates the diagrams that link it. Click links that point at it are updated unless updateLinks is false. A sibling CSV, JSON, network JSON, CDP, or LLDP file moves with a diagram, and nerdgram.source is updated. ${PATH_RULES}`,
+    description: `Rename a diagram, tool document, or folder. A tool document keeps its extension, and renaming an IP and VLAN plan updates the diagrams that link it. Click links that point at it are updated unless updateLinks is false. A sibling CSV, JSON, network JSON, CDP, LLDP, routing table, or ARP and MAC file moves with a diagram, and nerdgram.source is updated. ${PATH_RULES}`,
     inputSchema: {
       from: z.string().describe("Current path."),
       to: z.string().describe("New path."),
@@ -434,7 +434,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Generate a diagram",
     annotations: writeHints,
-    description: `Create a diagram from data. Fails when the path already exists. Use nerdgram_upsert to update an existing generated diagram. data is raw CSV, JSON, CDP, LLDP, routing table, or network JSON text, not a file path. ${PATH_RULES} ${SAVE_RULES}`,
+    description: `Create a diagram from data. Fails when the path already exists. Use nerdgram_upsert to update an existing generated diagram. data is raw CSV, JSON, CDP, LLDP, routing table, ARP and MAC, or network JSON text, not a file path. ${PATH_RULES} ${SAVE_RULES}`,
     inputSchema: generateFields,
     run: (backend, args) => toolCall(() => backend.generate(asGenerate(args))),
   },
@@ -456,7 +456,7 @@ const TOOLS: ToolDef[] = [
       "Replace the generated block of an existing diagram and save it, so the previous text is a revision. data is the new raw text. Omit data to reread the stored data file. format and view are already in the diagram and are not arguments. A device or link left out of the new data drops off the diagram. Notes outside the generated markers stay.",
     inputSchema: {
       path: z.string().describe("Generated diagram to refresh."),
-      data: z.string().optional().describe("Replacement raw CSV, JSON, CDP, LLDP, or network JSON. Omit to use the stored data file."),
+      data: z.string().optional().describe("Replacement raw text in the diagram's stored format. Omit to use the stored data file."),
       edgesText: z.string().optional().describe("Replacement edges table, when the diagram has one."),
     },
     run: (backend, args) => toolCall(() => backend.refresh(asRefresh(args))),
