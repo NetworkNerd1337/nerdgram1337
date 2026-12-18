@@ -361,7 +361,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
                       event.target.value = "";
                     }}
                   >
-                    <option value="">Move…</option>
+                    <option value="">Move to folder</option>
                     <option value="__root__">Top level</option>
                     {bookmarkFolderChoices(state.folders, folder.id).map((choice) => (
                       <option key={choice.id} value={choice.id}>
@@ -725,7 +725,7 @@ function BookmarkRow({
             event.target.value = "";
           }}
         >
-          <option value="">Move…</option>
+          <option value="">Move to folder</option>
           <option value="__root__">Top level</option>
           {choices.map((folder) => (
             <option key={folder.id} value={folder.id}>

@@ -107,7 +107,7 @@ export function FontFamilyField({
               {preset.label}
             </option>
           ))}
-          <option value="custom">Custom…</option>
+          <option value="custom">Custom</option>
         </select>
       </label>
       {mode === "custom" ? (

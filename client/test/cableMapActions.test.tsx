@@ -151,7 +151,7 @@ describe("cable map action notices", () => {
     });
     expect(document.querySelector(".toast")).toBeNull();
 
-    clickNamed("Move to…", host);
+    clickNamed("Move to folder", host);
     const rootChoice = document.querySelector<HTMLButtonElement>("[role='radio'][data-path='']");
     act(() => {
       rootChoice?.dispatchEvent(new MouseEvent("click", { bubbles: true }));

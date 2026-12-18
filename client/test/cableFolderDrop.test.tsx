@@ -131,7 +131,7 @@ describe("cable map drop onto a folder", () => {
     expect(move).not.toHaveBeenCalled();
     const banner = document.querySelector(".error-banner");
     expect(banner?.textContent).toContain(
-      "alpha.cablemap.json is already in that folder. Use Move to… to keep both.",
+      "alpha.cablemap.json is already in that folder. Use Move to folder to keep both.",
     );
     expect(banner?.querySelector("[aria-label='Dismiss message']")).not.toBeNull();
     expect(document.querySelector(".toast")).toBeNull();
@@ -154,7 +154,7 @@ describe("cable map drop onto a folder", () => {
     expect(move).not.toHaveBeenCalled();
     const banner = document.querySelector(".error-banner");
     expect(banner?.textContent).toContain(
-      "alpha.cablemap.json is already in that folder. Use Move to… to keep both.",
+      "alpha.cablemap.json is already in that folder. Use Move to folder to keep both.",
     );
     expect(banner?.querySelector("[aria-label='Dismiss message']")).not.toBeNull();
     expect(document.querySelector(".toast")).toBeNull();

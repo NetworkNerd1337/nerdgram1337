@@ -75,7 +75,7 @@ export function dropMoveState(
     const name = basename(item.path);
     return {
       ok: false,
-      reason: `${name} is already in that folder. Use Move to… to keep both.`,
+      reason: `${name} is already in that folder. Use Move to folder to keep both.`,
     };
   }
   return { ok: true };

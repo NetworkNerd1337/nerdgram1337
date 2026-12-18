@@ -209,7 +209,7 @@ describe("cable map start screen", () => {
     });
     expect(document.querySelector("[role='dialog']")).toBeNull();
 
-    const move = [...document.querySelectorAll("button")].find((button) => button.textContent === "Move to…");
+    const move = [...document.querySelectorAll("button")].find((button) => button.textContent === "Move to folder");
     act(() => {
       move?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });

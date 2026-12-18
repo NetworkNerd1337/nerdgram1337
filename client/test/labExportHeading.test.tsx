@@ -121,7 +121,7 @@ describe("editor Export menu", () => {
     const note = host?.querySelector(".export-menu-note");
     expect(note?.textContent).toContain("Available for diagrams built from network data.");
     const link = note?.querySelector("a");
-    expect(link?.textContent).toBe("Generate from data…");
+    expect(link?.textContent).toBe("Generate from data");
     expect(link?.getAttribute("href")).toBe("/generate");
     act(() => {
       link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));

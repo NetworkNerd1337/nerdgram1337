@@ -47,7 +47,7 @@ export function ItemActions({
         onClick={onMove}
         aria-label={`Move ${label} to another folder`}
       >
-        Move to…
+        Move to folder
       </button>
       <button type="button" className="btn btn-ghost" onClick={onDuplicate} aria-label={`Duplicate ${label}`}>
         Duplicate

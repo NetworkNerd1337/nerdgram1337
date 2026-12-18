@@ -118,7 +118,7 @@ export type MovePlan = {
   withFolder?: boolean;
 };
 
-/** Plan a bulk move. A name that is taken uses the same copy name as Move to…. */
+/** Plan a bulk move. A name that is taken uses the same copy name as Move to folder. */
 export function planBulkMove(
   items: readonly SelectableItem[],
   toFolder: string,

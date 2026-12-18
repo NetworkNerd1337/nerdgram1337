@@ -134,7 +134,7 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "nav.replaceAcross",
-    title: "Replace across diagrams…",
+    title: "Replace across diagrams",
     section: "Navigate",
     keywords: ["find", "replace", "rename", "workspace", "regex"],
     order: 55,

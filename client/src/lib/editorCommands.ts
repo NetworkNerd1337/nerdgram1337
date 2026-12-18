@@ -55,7 +55,7 @@ const workspaceReplaceLink = ViewPlugin.fromClass(
       button.type = "button";
       button.className = "cm-workspace-replace";
       button.dataset.workspaceReplace = "true";
-      button.textContent = "Replace in all diagrams…";
+      button.textContent = "Replace across diagrams";
       button.addEventListener("mousedown", (event) => event.preventDefault());
       button.addEventListener("click", (event) => {
         event.preventDefault();

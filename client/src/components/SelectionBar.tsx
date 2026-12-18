@@ -29,10 +29,10 @@ export function SelectionBar({
       </p>
       <div className="selection-actions">
         <button type="button" className="btn btn-ghost" onClick={onMove}>
-          Move…
+          Move to folder
         </button>
         <button type="button" className="btn btn-ghost" onClick={onTag}>
-          Tag…
+          Tag
         </button>
         <button type="button" className="btn btn-danger" onClick={onTrash}>
           Move to trash
