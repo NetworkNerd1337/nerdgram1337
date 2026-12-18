@@ -1,4 +1,5 @@
 import type { RenderFormat } from "../renderDiagram.js";
+import type { ToolKind } from "../toolKinds.js";
 
 export type GenerateArgs = {
   path: string;
@@ -29,6 +30,14 @@ export type RenderArgs = {
   background?: string;
 };
 
+export type DocumentListArgs = { kind: ToolKind; q?: string; folder?: string; limit?: number; cursor?: string };
+
+export type DocumentCreateArgs = { path: string; document?: unknown; template?: string; name?: string };
+
+export type DocumentImportArgs = { path: string; text: string; name?: string; format?: string; overlapNote?: string; force?: boolean };
+
+export type RackElevationArgs = { path: string; face?: string; row?: string; rack?: string; background?: string };
+
 export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; png: Buffer };
 
 /**
@@ -58,4 +67,18 @@ export type McpBackend = {
   replaceApply(input: unknown): Promise<unknown>;
   baseline(input: { path: string; name?: string; note?: string; id?: string }): Promise<unknown>;
   diagramPaths(): Promise<string[]>;
+  /** Tool documents: cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. The kind comes from the path extension. */
+  documents(input: DocumentListArgs): Promise<unknown>;
+  documentGet(path: string): Promise<unknown>;
+  documentCreate(input: DocumentCreateArgs): Promise<unknown>;
+  /** No expectedHash replaces whatever is there, as nerdgram_put does for a diagram. */
+  documentPut(input: { path: string; document: unknown; expectedHash?: string }): Promise<unknown>;
+  documentCheck(path: string): Promise<unknown>;
+  documentCsv(path: string): Promise<{ path: string; csv: string }>;
+  documentImport(input: DocumentImportArgs): Promise<unknown>;
+  documentTemplates(kind: ToolKind): Promise<unknown>;
+  rackElevation(input: RackElevationArgs): Promise<string>;
+  cableTrace(input: { path: string; cable: string }): Promise<unknown>;
+  ipPlanUsage(path: string): Promise<unknown>;
+  ipPlanRetag(input: { path: string; changes: unknown }): Promise<unknown>;
 };

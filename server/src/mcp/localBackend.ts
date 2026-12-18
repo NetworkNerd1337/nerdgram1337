@@ -11,6 +11,8 @@ import { readListPageValues, slicePage, type ListPage } from "../pageQuery.js";
 import { httpFail } from "../storage.js";
 import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
+import * as toolDocuments from "../toolDocuments.js";
+import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
 
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
@@ -233,6 +235,52 @@ export function createLocalBackend(options: {
     },
     async diagramPaths() {
       return walkFiles(await store.buildTree()).map((file) => file.path);
+    },
+    async documents(input) {
+      const items = await toolDocuments.listToolDocuments(input.kind, { q: input.q, folder: input.folder });
+      const parsed = optionalPage(input);
+      if (!parsed) return { kind: input.kind, documents: items };
+      const paged = slicePage(items, parsed, (item) => String(item.path));
+      return { kind: input.kind, documents: paged.items, nextCursor: paged.nextCursor, total: paged.total };
+    },
+    documentGet(filePath) {
+      return toolDocuments.readToolDocument(filePath);
+    },
+    documentCreate(input) {
+      return toolDocuments.createToolDocument(input);
+    },
+    documentPut(input) {
+      return toolDocuments.putToolDocument({
+        path: input.path,
+        document: input.document,
+        expectedHash: input.expectedHash,
+        force: input.expectedHash == null,
+      });
+    },
+    documentCheck(filePath) {
+      return toolDocuments.checkToolDocument(filePath);
+    },
+    async documentCsv(filePath) {
+      const exported = await toolDocuments.toolDocumentCsv(filePath);
+      return { path: exported.path, csv: exported.csv };
+    },
+    documentImport(input) {
+      return toolDocuments.importToolDocument(input);
+    },
+    async documentTemplates(kind) {
+      return { kind, templates: await toolDocuments.listToolTemplates(kind) };
+    },
+    rackElevation(input) {
+      return toolDocuments.rackElevationPicture(input.path, input);
+    },
+    cableTrace(input) {
+      return toolDocuments.traceCableMap(input.path, input.cable);
+    },
+    ipPlanUsage(filePath) {
+      return readIpPlanUsage(toolDocuments.requireToolPath(filePath, "ipplans").path);
+    },
+    ipPlanRetag(input) {
+      return retagIpPlanDiagrams(toolDocuments.requireToolPath(input.path, "ipplans").path, parseRetagChanges(input.changes));
     },
   };
 }

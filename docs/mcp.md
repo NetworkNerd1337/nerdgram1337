@@ -11,6 +11,7 @@ An MCP client can list, read, lint, render, create, and update diagrams through 
 - [Tokens](#tokens)
 - [NetClaw](#netclaw)
 - [Tools](#tools)
+- [Tool documents](#tool-documents)
 - [Resources and prompts](#resources-and-prompts)
 - [Use cases](#use-cases)
 - [What does not work](#what-does-not-work)
@@ -19,7 +20,7 @@ An MCP client can list, read, lint, render, create, and update diagrams through 
 
 ## What it is
 
-`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on the same port as the app, normally `8787`. It calls the same diagram services as [`/api/v1`](api.md). It does not keep a second copy of the files, and it does not call the browser routes under `/api`.
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on the same port as the app, normally `8787`. It calls the same diagram and tool document services as [`/api/v1`](api.md). It does not keep a second copy of the files, and it does not call the browser routes under `/api`.
 
 Writes go through the same save path as the API. A change keeps a revision, respects an editor lock, and repairs click links on rename and move. A lock blocks save, rename, move, and trash. `nerdgram_baseline` still saves, names, and removes a baseline while another client holds the lock, and it does not change the `.mmd` file. The MCP server does not write a `.mmd` file on its own.
 
@@ -86,7 +87,7 @@ docker exec nerdgram1337 nerdgram token create --name ci --scope read-write
 
 The server stores a SHA-256 hash in `<data>/.meta/api-tokens.json` and does not store the token again for MCP. Revoke and rotate are [Revoke or rotate a token](#6-revoke-or-rotate-a-token).
 
-A **read** token can list, search, get, export, lint, render, read history, and diff. A **read-write** token can also create, overwrite, rename, move, duplicate, trash, generate, refresh, replace, and save a baseline. `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused.
+A **read** token can list, search, get, export, lint, render, read history, and diff. For tool documents it can also list, read, check, export CSV, list templates, draw a rack elevation, trace a cable, and read IP plan use. A **read-write** token can also create, overwrite, rename, move, duplicate, trash, generate, refresh, replace, and save a baseline, and create, replace, import, and retag tool documents. `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused.
 
 Use a read-write token when the client should create and update diagrams. Use a read token when it should only look.
 
@@ -123,7 +124,7 @@ Personal allows every tool and runs them without asking. To keep create and upda
 }
 ```
 
-`netclaw mcp permissions` edits the same grants. A key with a colon is ignored. `nerdgram/nerdgram_put` is also marked destructive, so add it to `ToolOverrides` when an overwrite should ask first.
+`netclaw mcp permissions` edits the same grants. A key with a colon is ignored. `nerdgram/nerdgram_put` and `nerdgram/nerdgram_document_put` are also marked destructive, so add them to `ToolOverrides` when an overwrite should ask first.
 
 Prompts from this server show up as skills named `mcp__nerdgram__diagram_from_lldp` and `mcp__nerdgram__lint_and_fix`. `netclaw skill list` needs the daemon running to show them.
 
@@ -133,7 +134,7 @@ Every tool name starts with `nerdgram_`. A path is a workspace path such as `Sit
 
 Lint with `nerdgram_lint` before `nerdgram_create` or `nerdgram_put`. `content` is Mermaid source. `nerdgram_create` fails when the path exists. `nerdgram_put` overwrites. Pass `expectedHash` from `nerdgram_get`. A hash that does not match is a conflict and the file is left as it was. Omitting `expectedHash` overwrites the current file. The previous text is a revision.
 
-`nerdgram_generate`, `nerdgram_upsert`, and `nerdgram_refresh` take raw data in `data`. That is CSV, JSON, Cisco CDP, LLDP, or network JSON text, not a path on the client's disk. `format` is `csv`, `json`, `cdp`, `lldp`, `route`, `arpmac`, or `network`. `route` is Cisco `show ip route` text. `arpmac` is `show ip arp` or `show arp` plus `show mac address-table`. `hosts` is `ports`, `port-counts`, or `vlan-counts` for `route` and `arpmac`. `view` is `l3`, `l2`, or `layered` and is required for `network`. `layered` draws both layers and writes element tags. `groupBy` `none` is accepted with `layered`.
+`nerdgram_generate`, `nerdgram_upsert`, and `nerdgram_refresh` take raw data in `data`. That is CSV, JSON, Cisco CDP, LLDP, routing table, ARP and MAC, or network JSON text, not a path on the client's disk. `format` is `csv`, `json`, `cdp`, `lldp`, `route`, `arpmac`, or `network`. `route` is Cisco `show ip route` text. `arpmac` is `show ip arp` or `show arp` plus `show mac address-table`. `hosts` is `ports`, `port-counts`, or `vlan-counts` for `route` and `arpmac`. `view` is `l3`, `l2`, or `layered` and is required for `network`. `layered` draws both layers and writes element tags. `groupBy` `none` is accepted with `layered`.
 
 Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Upsert creates the diagram or updates the generated block and the data file beside it. Notes outside the generated markers stay. Refresh uses the format and view already stored in the diagram. It does not take a new view.
 
@@ -141,7 +142,7 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 
 `nerdgram_duplicate` copies to `Name (copy)` when `to` is omitted, then `Name (copy 2)`. `to` is an optional workspace path for the copy. A path that already exists is a conflict and nothing is written.
 
-`nerdgram_replace_preview` writes nothing. `nerdgram_replace_apply` saves each selected diagram, so the previous text is a revision. `nerdgram_trash` moves a diagram to the trash.
+`nerdgram_replace_preview` writes nothing. `nerdgram_replace_apply` saves each selected diagram, so the previous text is a revision. `nerdgram_trash` moves a diagram, a tool document, or a folder to the trash.
 
 `nerdgram_list`, `nerdgram_search`, and `nerdgram_history` accept optional `limit` and `cursor`. Omit both and list and history return the full list. Omit both and search returns the same capped list as before, at most 40 hits. Pass `limit` to page every search match. `total` is then the full match count, and `nextCursor` is null on the last page. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`. `nerdgram_history` lists revisions. Each one includes `instanceName`, the configured instance name that saved it, or null when none was set. A diagram keeps the last 100 unnamed revisions, and up to 100 named baselines.
 
@@ -168,10 +169,83 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 | `nerdgram_replace_preview` | read | `readOnlyHint` |
 | `nerdgram_replace_apply` | read-write | `destructiveHint` |
 | `nerdgram_baseline` | read-write | |
+| `nerdgram_documents` | read | `readOnlyHint` |
+| `nerdgram_document_get` | read | `readOnlyHint` |
+| `nerdgram_document_check` | read | `readOnlyHint` |
+| `nerdgram_document_csv` | read | `readOnlyHint` |
+| `nerdgram_document_templates` | read | `readOnlyHint` |
+| `nerdgram_rack_elevation` | read | `readOnlyHint` |
+| `nerdgram_cable_trace` | read | `readOnlyHint` |
+| `nerdgram_ipplan_usage` | read | `readOnlyHint` |
+| `nerdgram_document_create` | read-write | |
+| `nerdgram_document_put` | read-write | `destructiveHint` |
+| `nerdgram_document_import` | read-write | |
+| `nerdgram_ipplan_retag` | read-write | |
 
-`readOnlyHint` means the tool does not change a diagram. `destructiveHint` means a client should be able to ask before it runs. The other write tools are not marked destructive. `idempotentHint` is true on the read tools and on `nerdgram_replace_preview`. Calling those again does not change a diagram. It is false on the write tools. `openWorldHint` is false on every tool. None of them call out to the network.
+`readOnlyHint` means the tool does not change a diagram or a tool document. `destructiveHint` means a client should be able to ask before it runs. The other write tools are not marked destructive. `idempotentHint` is true on the read tools and on `nerdgram_replace_preview`. Calling those again does not change a diagram. It is false on the write tools. `openWorldHint` is false on every tool. None of them call out to the network.
 
-Exporters, translators, and baseline rename or delete are not tools.
+Exporters, translators, baseline rename or delete, and saved template create or delete are not tools. Use `/api/v1` or the browser for those.
+
+These are the arguments of the diagram tools. A name in **bold** is required. The tool document tools are in [Tool documents](#tool-documents).
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `nerdgram_list` | `path` (empty is the root), `limit`, `cursor` | `folders` and `files` in that folder, plus `total` and `nextCursor` when paged |
+| `nerdgram_search` | **`q`**, `names`, `contents` (default true), `regex`, `limit`, `cursor` | `hits` and `truncated`, plus `total` and `nextCursor` when paged |
+| `nerdgram_get` | **`path`** | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size` |
+| `nerdgram_export` | `path` (omit for the whole workspace) | `files`: every diagram under the folder, with its source |
+| `nerdgram_lint` | `path` or `source`, not both. Omit both to lint the workspace | `diagnostics` for one diagram. For the workspace, `diagrams`, `unreadable`, `muted`, `checked`, and `relinted` |
+| `nerdgram_render` | `path` or `source`, **`format`** (`svg` or `png`), `background` (a hex color) | `{format, svg}`, or `{format, path, uri}` and a resource link for PNG |
+| `nerdgram_history` | **`path`**, `limit`, `cursor` | `revisions`, `retention`, `baselineCap`, and `baselineCount` |
+| `nerdgram_diff` | **`path`**, **`from`**, **`to`** (a revision id, a baseline name, or `current`) | `summary`, `counts`, `nodes`, `edges`, `clicks`, `subgraphs`, `text`, and `markdown`. The file is not changed |
+| `nerdgram_create` | **`path`**, **`content`** | `path`, `hash`, `mtimeMs`, `size`, and `revisionId` |
+| `nerdgram_put` | **`path`**, **`content`**, `expectedHash` | `path`, `hash`, `mtimeMs`, `size`, and `revisionId` |
+| `nerdgram_mkdir` | **`path`** | `path` of the new folder |
+| `nerdgram_rename` | **`from`**, **`to`**, `updateLinks` (default true) | The new `path`, the diagrams whose links were `updated`, `skippedLocked`, and `dataFiles` |
+| `nerdgram_move` | **`from`**, `toFolder` (empty is the root), `updateLinks` (default true) | The new `path`, `updated`, `skippedLocked`, and the `dataFiles` that moved |
+| `nerdgram_duplicate` | **`path`**, `to`, `copyData` (required when a sibling data file exists) | The copy's `path`, its `type`, and `dataFiles` |
+| `nerdgram_trash` | **`path`**, `deleteData` (required when a sibling data file exists), `confirmLinks` (default true) | `path` and `trashed` |
+| `nerdgram_generate` | **`path`**, **`data`**, **`format`**, `view`, `includeDown`, `vlan`, `direction`, `groupBy`, `localDevice`, `hosts`, `title`, `edgesText`, `storeData` (default true) | `path`, `dataPath`, `mermaid`, `counts`, and `warnings` |
+| `nerdgram_upsert` | The same as `nerdgram_generate` | The same as generate, and `created` true or false |
+| `nerdgram_refresh` | **`path`**, `data` (omit to reread the stored file), `edgesText` | `path`, `mermaid`, the `diff`, `counts`, `warnings`, `saved`, and the new `hash` |
+| `nerdgram_replace_preview` | **`find`**, **`replace`**, `matchCase`, `wholeWord`, `regex`, `includeFrontMatter`, `scope` (`folder`, `recursive`, `paths`) | `files`, each with `path`, `hash`, and `matches`, and `totals` |
+| `nerdgram_replace_apply` | The preview arguments and **`files`** (`path`, `hash`, `skipMatchIds`) | `changed`, `skipped`, `errors`, `totals`, and `operationId` |
+| `nerdgram_baseline` | **`path`**, `name` (required without `id`), `note`, `id` (an existing revision) | The revision: `id`, `name`, `note`, `namedAt`, and `hash` |
+
+`nerdgram_lint` with neither `path` nor `source` checks every diagram in the workspace, the same as `GET /api/v1/lint`. `nerdgram_generate` and `nerdgram_upsert` do not take `mapping`, `shape`, `split`, or `dataName`. CSV and JSON columns are matched from the headers. Use `/api/v1/generate` for those fields.
+
+There is no undo tool for a replace. Send the `operationId` from `nerdgram_replace_apply` as `id` to `POST /api/v1/replace/undo`, or use **Undo** in the browser.
+
+## Tool documents
+
+Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have their own tools. The extension sets the kind: `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, or `.ipplan.json`. The `nerdgram_document_*` tools work out the kind from `path`, so one tool covers all five. `nerdgram_documents` and `nerdgram_document_templates` take `kind` instead: `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. A `.mmd` path is refused. Use the diagram tools for those.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `nerdgram_documents` | `kind`, optional `q`, `folder`, `limit`, `cursor` | `documents` with `path`, `name`, counts, and search fields. No contents. |
+| `nerdgram_document_get` | `path` | `kind`, `path`, `hash`, and `document` |
+| `nerdgram_document_check` | `path` | `warnings`, the same list the editor shows |
+| `nerdgram_document_csv` | `path` | `path` and `csv`, the editor's CSV export |
+| `nerdgram_document_templates` | `kind` | `templates`, each with `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`) |
+| `nerdgram_rack_elevation` | `path`, optional `face`, `row`, `rack`, `background` | `{path, format, svg}` |
+| `nerdgram_cable_trace` | `path`, `cable` | `steps` through the patch panels, and `warning` |
+| `nerdgram_ipplan_usage` | `path` | Linked `diagrams`, and `vlans` and `subnets` with the diagrams that tag each one |
+| `nerdgram_document_create` | `path`, `document` or `template`, optional `name` | `kind`, `path`, `hash`, `mtimeMs` |
+| `nerdgram_document_put` | `path`, `document`, optional `expectedHash` | `kind`, `path`, `hash`, `mtimeMs` |
+| `nerdgram_document_import` | `path`, `text`, optional `name`, `format`, `overlapNote`, `force` | `kind`, `path`, `hash`, `mtimeMs`, `ignored`, `warnings` |
+| `nerdgram_ipplan_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged` |
+
+`nerdgram_document_create` fails when the path exists. With `template`, the copy is named after the file unless `name` is set. `nerdgram_document_put` works like `nerdgram_put`. Pass `expectedHash` from `nerdgram_document_get`. A hash that does not match is a conflict and nothing is written. Omitting it replaces the current file. To change one field, read the document, edit it, and send the whole document back.
+
+`document` is the JSON the editor saves. Read one first to see its shape. Unknown fields are dropped and missing fields get defaults. A save keeps the previous file as a revision, respects an edit lock, and is refused over 8 MB. An IP and VLAN plan with a subnet overlap that has no approval is refused with `code` `overlap`.
+
+`nerdgram_document_import` reads CSV or tab-separated text with a header row, the same way the editor's Import does. `text` is the table itself, not a file path. `ignored` lists header cells that matched no column. It fails when the path exists unless `force` is true. `format` is for cable maps: `csv` (a cable schedule, the default) or `netbox`. `overlapNote` is for IP and VLAN plans. It approves every overlap in the imported table with that note.
+
+`nerdgram_ipplan_usage` shows which diagrams tag a VLAN or subnet before you change it. After a VLAN ID or prefix changes in the plan, `nerdgram_ipplan_retag` rewrites those tags. Each change is `{"kind":"vlan","from":10,"to":110}` or `{"kind":"subnet","from":"10.20.10.0/24","to":"10.20.110.0/24"}`. A locked diagram, or one that changed during the call, is skipped and listed.
+
+`nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_history`, `nerdgram_diff`, and `nerdgram_baseline` also take a tool document path. A tool document keeps its extension when renamed. Renaming or moving an IP and VLAN plan updates the diagrams that link it. `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, and the diagram resources still cover diagrams only.
+
+The same routes for scripts are in [Tool documents](api.md#tool-documents).
 
 ## Resources and prompts
 
@@ -193,7 +267,7 @@ Three layers:
 
 ## Compatibility and deprecation
 
-Supported protocol versions are `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`. `serverInfo.version` is the app version. The tool contract is `1`, in `nerdgram://contract` and in the server instructions. The 21 tool names and their argument names are that contract.
+Supported protocol versions are `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`. `serverInfo.version` is the app version. The tool contract is `1`, in `nerdgram://contract` and in the server instructions. The 33 tool names and their argument names are that contract.
 
 A breaking change is a renamed or removed tool, a removed or newly required argument, or a removed result field. A new tool, a new optional argument, and a new result field are not breaking. Extra arguments such as `_rationale` are ignored. A deprecated tool keeps its name for one minor release, starts its description with `Deprecated.`, and an alias tool stays registered for that window. Prompt aliases `text` and `local_device` follow that window.
 
@@ -329,9 +403,9 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`.
+Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_ipplan_usage`.
 
-Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
+Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 
 Create a read token with `--scope read`, or choose **Read** on the settings page. Create a read-write token with `--scope read-write`.
 

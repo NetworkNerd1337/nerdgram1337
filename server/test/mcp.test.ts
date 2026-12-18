@@ -12,6 +12,8 @@ import { createApp } from "../src/app.js";
 import { MCP_TOOL_CATALOG, READ_TOOL_NAMES, WRITE_TOOL_NAMES } from "../src/mcp/server.js";
 import { closeRenderer } from "../src/renderDiagram.js";
 import { makeTempDataDir } from "./helpers.js";
+import { RACKS_TEMPLATES } from "../src/racks/templates.js";
+import { IPPLAN_TEMPLATES } from "../src/ipplans/templates.js";
 
 const HOST = "127.0.0.1:8787";
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -505,6 +507,22 @@ describe("MCP server", () => {
         files: [{ path: target!.path, hash: target!.hash }],
       });
       await call("nerdgram_trash", { path: "East.mmd" });
+      await call("nerdgram_document_templates", { kind: "racks" });
+      await call("nerdgram_document_create", { path: "Sites/Hall.racks.json", template: RACKS_TEMPLATES[0]!.id });
+      const rack = JSON.parse(textOf(await call("nerdgram_document_get", { path: "Sites/Hall.racks.json" }))) as {
+        hash: string;
+        document: Record<string, unknown>;
+      };
+      await call("nerdgram_document_put", { path: "Sites/Hall.racks.json", document: { ...rack.document, name: "Hall B" }, expectedHash: rack.hash });
+      await call("nerdgram_documents", { kind: "racks", q: "hall" });
+      await call("nerdgram_document_check", { path: "Sites/Hall.racks.json" });
+      await call("nerdgram_document_csv", { path: "Sites/Hall.racks.json" });
+      await call("nerdgram_rack_elevation", { path: "Sites/Hall.racks.json" });
+      await call("nerdgram_document_import", { path: "Sites/Campus.cablemap.json", text: "Cable ID,Source panel,Destination panel\nC-1,FPP1,FPP2\n" });
+      await call("nerdgram_cable_trace", { path: "Sites/Campus.cablemap.json", cable: "C-1" });
+      await call("nerdgram_document_create", { path: "Sites/Lab.ipplan.json", template: IPPLAN_TEMPLATES[0]!.id });
+      await call("nerdgram_ipplan_usage", { path: "Sites/Lab.ipplan.json" });
+      await call("nerdgram_ipplan_retag", { path: "Sites/Lab.ipplan.json", changes: [{ kind: "vlan", from: 10, to: 110 }] });
       expect([...called].sort()).toEqual([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES].sort());
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).toBe(next);
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).not.toContain(rationale);

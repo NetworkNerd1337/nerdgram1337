@@ -8,6 +8,7 @@ import type { TokenScope } from "../tokens.js";
 import type { GenerateArgs, McpBackend, RefreshArgs } from "./backend.js";
 import { toolCall, toolFailure, writeRenderPng } from "./result.js";
 import { REVISION_RETENTION } from "../storage.js";
+import { CABLE_IMPORT_FORMATS, TOOL_KINDS, type ToolKind } from "../toolKinds.js";
 
 /**
  * The server checkout resolves `server/package.json`. The packed CLI bundle
@@ -33,6 +34,20 @@ function packageVersion(): string {
 
 const PATH_RULES =
   "path is a workspace path such as Sites/Campus.mmd. It stays inside the data directory. A hidden path, .meta, a null byte, or a path that escapes the data directory is rejected. A diagram file ends in .mmd.";
+
+const DOCUMENT_RULES =
+  "Tool documents sit in the same library folders as diagrams. The extension sets the kind: .cablemap.json is a cable map, .circuits.json a circuit inventory, .runbook.json a change runbook, .racks.json a rack elevation, and .ipplan.json an IP and VLAN plan. The nerdgram_document tools take the kind from the path. nerdgram_rename, nerdgram_move, nerdgram_duplicate, nerdgram_trash, nerdgram_history, nerdgram_diff, and nerdgram_baseline also work on these files.";
+
+const DOCUMENT_SAVE_RULES =
+  "document is the JSON the editor saves. Read one with nerdgram_document_get to see the shape. Unknown fields are dropped and missing fields get defaults. Saves respect editor locks, keep the previous file as a revision, and are refused over 8 MB. An IP and VLAN plan with a subnet overlap that has no approval is refused with code overlap.";
+
+const kindSchema = z
+  .enum(TOOL_KINDS)
+  .describe("cablemaps, circuits, runbooks, racks, or ipplans.");
+
+const documentPath = z
+  .string()
+  .describe("Workspace path ending in .cablemap.json, .circuits.json, .runbook.json, .racks.json, or .ipplan.json.");
 
 const MERMAID_RULES =
   "content is Mermaid source. A flowchart is the usual diagram. YAML front matter, when present, sits between --- lines at the top. nerdgram_lint reports an error when no diagram type is detected, and a warning when the file is empty. nerdgram_create and nerdgram_put refuse both. A flowchart that does not parse can still be saved, and lint reports that parse error.";
@@ -85,7 +100,7 @@ const formatSchema = z
 
 const generateFields = {
   path: z.string().describe(`Diagram path to create. ${PATH_RULES}`),
-  data: z.string().describe("The raw CSV, JSON, CDP, LLDP, or network JSON text. Paste command output here. This is not a file path."),
+  data: z.string().describe("The raw CSV, JSON, CDP, LLDP, routing table, ARP and MAC, or network JSON text. Paste command output here. This is not a file path."),
   format: formatSchema,
   view: z.enum(["l3", "l2", "layered"]).optional().describe("Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. layered draws both and tags nodes and links. groupBy and vlan are not used with layered. Ignored for other formats."),
   includeDown: z.boolean().optional().describe("Draw shutdown and down interfaces. Off by default."),
@@ -265,7 +280,7 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "List revisions",
     annotations: readHints,
-    description: `List revisions for one diagram, including baseline name, note, and instanceName. instanceName is null when that save had no instance name. The file is not modified. ${PATH_RULES}`,
+    description: `List revisions for one diagram or tool document, including baseline name, note, and instanceName. instanceName is null when that save had no instance name. The file is not modified. ${PATH_RULES}`,
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
@@ -279,7 +294,7 @@ const TOOLS: ToolDef[] = [
     title: "Diff revisions",
     annotations: readHints,
     description:
-      "Diff two revisions, or a revision and the current diagram. from and to are a revision id, a baseline name, or current. The file is not modified.",
+      "Diff two revisions, or a revision and the current file, for a diagram or a tool document. from and to are a revision id, a baseline name, or current. The file is not modified.",
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       from: z.string().describe("Revision id, baseline name, or current."),
@@ -334,7 +349,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Rename a diagram",
     annotations: writeHints,
-    description: `Rename a diagram or folder. Click links that point at it are updated unless updateLinks is false. A sibling CSV, JSON, network JSON, CDP, or LLDP file moves with a diagram, and nerdgram.source is updated. ${PATH_RULES}`,
+    description: `Rename a diagram, tool document, or folder. A tool document keeps its extension, and renaming an IP and VLAN plan updates the diagrams that link it. Click links that point at it are updated unless updateLinks is false. A sibling CSV, JSON, network JSON, CDP, LLDP, routing table, or ARP and MAC file moves with a diagram, and nerdgram.source is updated. ${PATH_RULES}`,
     inputSchema: {
       from: z.string().describe("Current path."),
       to: z.string().describe("New path."),
@@ -354,7 +369,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Move a diagram",
     annotations: writeHints,
-    description: `Move a diagram or folder into toFolder. An empty toFolder is the workspace root. Click links are updated unless updateLinks is false. A sibling data file moves with the diagram. Moving into the folder the item is already in is a conflict. ${PATH_RULES}`,
+    description: `Move a diagram, tool document, or folder into toFolder. An empty toFolder is the workspace root. Click links are updated unless updateLinks is false. A sibling data file moves with the diagram. Moving into the folder the item is already in is a conflict. ${PATH_RULES}`,
     inputSchema: {
       from: z.string().describe("Path to move."),
       toFolder: z.string().optional().describe("Destination folder. Empty is the workspace root."),
@@ -375,7 +390,7 @@ const TOOLS: ToolDef[] = [
     title: "Duplicate a diagram",
     annotations: writeHints,
     description:
-      "Duplicate a diagram or folder. The copy does not keep history. Omit to and the copy is Name (copy), then Name (copy 2), beside the original. to is an optional workspace path for the copy. A path that already exists is a conflict and nothing is written. When a sibling data file exists, copyData is required: true copies the data file, false keeps both diagrams on the original file. Omitting it is a conflict that names the file.",
+      "Duplicate a diagram, tool document, or folder. The copy does not keep history. Omit to and the copy is Name (copy), then Name (copy 2), beside the original. to is an optional workspace path for the copy. A path that already exists is a conflict and nothing is written. When a sibling data file exists, copyData is required: true copies the data file, false keeps both diagrams on the original file. Omitting it is a conflict that names the file.",
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       to: z
@@ -399,7 +414,7 @@ const TOOLS: ToolDef[] = [
     title: "Move to trash",
     annotations: destructiveHints,
     description:
-      "Move a diagram or folder to the trash. This is destructive. When a sibling data file exists, deleteData is required: true trashes that file too, false leaves it. A data file another diagram still uses is kept, and the result names that diagram. confirmLinks defaults to true.",
+      "Move a diagram, tool document, or folder to the trash. This is destructive. When a sibling data file exists, deleteData is required: true trashes that file too, false leaves it. A data file another diagram still uses is kept, and the result names that diagram. confirmLinks defaults to true.",
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       deleteData: z.boolean().optional().describe("Required when a sibling data file exists."),
@@ -419,7 +434,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Generate a diagram",
     annotations: writeHints,
-    description: `Create a diagram from data. Fails when the path already exists. Use nerdgram_upsert to update an existing generated diagram. data is raw CSV, JSON, CDP, LLDP, routing table, or network JSON text, not a file path. ${PATH_RULES} ${SAVE_RULES}`,
+    description: `Create a diagram from data. Fails when the path already exists. Use nerdgram_upsert to update an existing generated diagram. data is raw CSV, JSON, CDP, LLDP, routing table, ARP and MAC, or network JSON text, not a file path. ${PATH_RULES} ${SAVE_RULES}`,
     inputSchema: generateFields,
     run: (backend, args) => toolCall(() => backend.generate(asGenerate(args))),
   },
@@ -441,7 +456,7 @@ const TOOLS: ToolDef[] = [
       "Replace the generated block of an existing diagram and save it, so the previous text is a revision. data is the new raw text. Omit data to reread the stored data file. format and view are already in the diagram and are not arguments. A device or link left out of the new data drops off the diagram. Notes outside the generated markers stay.",
     inputSchema: {
       path: z.string().describe("Generated diagram to refresh."),
-      data: z.string().optional().describe("Replacement raw CSV, JSON, CDP, LLDP, or network JSON. Omit to use the stored data file."),
+      data: z.string().optional().describe("Replacement raw text in the diagram's stored format. Omit to use the stored data file."),
       edgesText: z.string().optional().describe("Replacement edges table, when the diagram has one."),
     },
     run: (backend, args) => toolCall(() => backend.refresh(asRefresh(args))),
@@ -483,7 +498,7 @@ const TOOLS: ToolDef[] = [
     title: "Save a baseline",
     annotations: writeHints,
     description:
-      `Name the current diagram as a baseline, or name an existing revision when id is set. Names are kept when the ${REVISION_RETENTION}-revision limit drops older saves. This does not change the .mmd file, and it still works while another editor holds the lock. This does not rename or delete a baseline.`,
+      `Name the current diagram or tool document as a baseline, or name an existing revision when id is set. Names are kept when the ${REVISION_RETENTION}-revision limit drops older saves. This does not change the file, and it still works while another editor holds the lock. This does not rename or delete a baseline.`,
     inputSchema: {
       path: z.string().describe(PATH_RULES),
       name: z.string().optional().describe("Baseline name. Required when id is omitted."),
@@ -499,6 +514,206 @@ const TOOLS: ToolDef[] = [
           id: typeof args.id === "string" ? args.id : undefined,
         }),
       ),
+  },
+  {
+    name: "nerdgram_documents",
+    scope: "read",
+    title: "List tool documents",
+    annotations: readHints,
+    description: `List every document of one kind with its counts and search fields, not its contents. q keeps documents whose path, name, tags, or listed values contain the text. folder keeps one folder and its subfolders. ${DOCUMENT_RULES}`,
+    inputSchema: {
+      kind: kindSchema,
+      q: z.string().optional().describe("Filter text. Case is ignored."),
+      folder: z.string().optional().describe("Folder to keep, with its subfolders. Omit for every folder."),
+      limit: z.number().int().optional().describe("Optional page size from 1 to 500. Omit it for the full list."),
+      cursor: z.string().optional().describe("Opaque cursor from nextCursor. Requires limit."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.documents({
+          kind: args.kind as ToolKind,
+          q: typeof args.q === "string" ? args.q : undefined,
+          folder: typeof args.folder === "string" ? args.folder : undefined,
+          ...pageArgs(args),
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_document_get",
+    scope: "read",
+    title: "Read a tool document",
+    annotations: readHints,
+    description: `Read one cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The result has kind, path, hash, and the document. Pass hash as expectedHash to nerdgram_document_put. ${DOCUMENT_RULES}`,
+    inputSchema: { path: documentPath },
+    run: (backend, args) => toolCall(() => backend.documentGet(String(args.path))),
+  },
+  {
+    name: "nerdgram_document_check",
+    scope: "read",
+    title: "Check a tool document",
+    annotations: readHints,
+    description:
+      "The warnings the editor shows for one tool document, such as a cable with no ends, a circuit contract that has ended, a runbook step with no owner, a rack device that overlaps another, or a subnet outside the plan's blocks. An empty list means nothing to fix. The file is not changed.",
+    inputSchema: { path: documentPath },
+    run: (backend, args) => toolCall(() => backend.documentCheck(String(args.path))),
+  },
+  {
+    name: "nerdgram_document_csv",
+    scope: "read",
+    title: "Export a tool document as CSV",
+    annotations: readHints,
+    description: "The same CSV the editor's CSV export writes, as {path, csv}. nerdgram_document_import reads this format back.",
+    inputSchema: { path: documentPath },
+    run: (backend, args) => toolCall(() => backend.documentCsv(String(args.path))),
+  },
+  {
+    name: "nerdgram_document_templates",
+    scope: "read",
+    title: "List tool templates",
+    annotations: readHints,
+    description:
+      "Built-in templates and templates saved with Create as template, for one kind. Each has id, title, description, tags, summary, and source (builtin or saved). Pass an id as template to nerdgram_document_create.",
+    inputSchema: { kind: kindSchema },
+    run: (backend, args) => toolCall(() => backend.documentTemplates(args.kind as ToolKind)),
+  },
+  {
+    name: "nerdgram_rack_elevation",
+    scope: "read",
+    title: "Draw a rack elevation",
+    annotations: readHints,
+    description:
+      "The rack elevation picture as SVG, the same drawing the editor exports. The result is {path, format, svg}. face is front (the default), rear, or both. row or rack draws one row or one rack. background is a hex color. Omit it for a transparent page.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      face: z.enum(["front", "rear", "both"]).optional().describe("Defaults to front."),
+      row: z.string().optional().describe("Only this row, by name."),
+      rack: z.string().optional().describe("Only this rack, by id."),
+      background: z.string().optional().describe("Hex color, such as #ffffff."),
+    },
+    run: (backend, args) =>
+      toolCall(async () => ({
+        path: String(args.path),
+        format: "svg",
+        svg: await backend.rackElevation({
+          path: String(args.path),
+          face: typeof args.face === "string" ? args.face : undefined,
+          row: typeof args.row === "string" ? args.row : undefined,
+          rack: typeof args.rack === "string" ? args.rack : undefined,
+          background: typeof args.background === "string" ? args.background : undefined,
+        }),
+      })),
+  },
+  {
+    name: "nerdgram_cable_trace",
+    scope: "read",
+    title: "Trace a cable",
+    annotations: readHints,
+    description:
+      "Follow one cable or port through the patch panels in a cable map. cable is a cable ID, a run id, or text from one end, such as a panel and port. steps lists each hop. warning explains a trace that stops early.",
+    inputSchema: {
+      path: z.string().describe("Cable map path ending in .cablemap.json."),
+      cable: z.string().describe("Cable ID, run id, or end text."),
+    },
+    run: (backend, args) => toolCall(() => backend.cableTrace({ path: String(args.path), cable: String(args.cable) })),
+  },
+  {
+    name: "nerdgram_ipplan_usage",
+    scope: "read",
+    title: "Where an IP plan is used",
+    annotations: readHints,
+    description:
+      "The diagrams that link an IP and VLAN plan in nerdgram.ipPlans, and for each VLAN ID and subnet the diagrams that tag it. Use it before changing or deleting a VLAN or a prefix.",
+    inputSchema: { path: z.string().describe("IP and VLAN plan path ending in .ipplan.json.") },
+    run: (backend, args) => toolCall(() => backend.ipPlanUsage(String(args.path))),
+  },
+  {
+    name: "nerdgram_document_create",
+    scope: "write",
+    title: "Create a tool document",
+    annotations: writeHints,
+    description: `Create a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. Send document, or template with an id from nerdgram_document_templates. A template copy is named after the file unless name is set. Fails when the path already exists. ${DOCUMENT_SAVE_RULES}`,
+    inputSchema: {
+      path: documentPath,
+      document: z.record(z.string(), z.unknown()).optional().describe("The document JSON."),
+      template: z.string().optional().describe("Template id. Send this or document, not both."),
+      name: z.string().optional().describe("Document name. Defaults to the file name without its extension for a template."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.documentCreate({
+          path: String(args.path),
+          ...(args.document != null ? { document: args.document } : {}),
+          ...(typeof args.template === "string" ? { template: args.template } : {}),
+          ...(typeof args.name === "string" ? { name: args.name } : {}),
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_document_put",
+    scope: "write",
+    title: "Overwrite a tool document",
+    annotations: destructiveHints,
+    description: `Create or replace a tool document. Pass expectedHash from nerdgram_document_get. A hash that does not match the file on disk is a conflict and nothing is written. Omitting expectedHash replaces whatever is there. Change one field by reading the document, editing it, and sending the whole document back. ${DOCUMENT_SAVE_RULES}`,
+    inputSchema: {
+      path: documentPath,
+      document: z.record(z.string(), z.unknown()).describe("The whole document JSON."),
+      expectedHash: z.string().optional().describe("Hash from nerdgram_document_get. A mismatch is a conflict."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.documentPut({
+          path: String(args.path),
+          document: args.document,
+          expectedHash: typeof args.expectedHash === "string" ? args.expectedHash : undefined,
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_document_import",
+    scope: "write",
+    title: "Import a table",
+    annotations: writeHints,
+    description: `Create a tool document from CSV or tab-separated text with a header row, using the editor's importer. text is the table itself, not a file path. The result lists header cells that matched no column under ignored. Fails when the path exists unless force is true. format is for cable maps: csv (a cable schedule, the default) or netbox. overlapNote is for IP and VLAN plans: it approves every overlap in the imported subnets with that note. ${DOCUMENT_SAVE_RULES}`,
+    inputSchema: {
+      path: documentPath,
+      text: z.string().describe("The CSV or tab-separated table."),
+      name: z.string().optional().describe("Document name. Defaults to the file name without its extension."),
+      format: z.enum(CABLE_IMPORT_FORMATS).optional().describe("Cable maps only."),
+      overlapNote: z.string().optional().describe("IP and VLAN plans only. Approve imported overlaps with this note."),
+      force: z.boolean().optional().describe("Replace an existing file. The previous file is kept as a revision."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.documentImport({
+          path: String(args.path),
+          text: String(args.text ?? ""),
+          ...(typeof args.name === "string" ? { name: args.name } : {}),
+          ...(typeof args.format === "string" ? { format: args.format } : {}),
+          ...(typeof args.overlapNote === "string" ? { overlapNote: args.overlapNote } : {}),
+          ...(typeof args.force === "boolean" ? { force: args.force } : {}),
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_ipplan_retag",
+    scope: "write",
+    title: "Retag diagrams for an IP plan",
+    annotations: writeHints,
+    description:
+      "After a VLAN ID or a subnet prefix changes in an IP and VLAN plan, rewrite the matching tags in every diagram that links the plan, as the editor offers to. Each change is {kind: vlan, from, to} with integer IDs, or {kind: subnet, from, to} with prefixes. A locked diagram, or one that changed during the call, is skipped and listed.",
+    inputSchema: {
+      path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
+      changes: z
+        .array(
+          z.object({
+            kind: z.enum(["vlan", "subnet"]),
+            from: z.union([z.number().int(), z.string()]),
+            to: z.union([z.number().int(), z.string()]),
+          }),
+        )
+        .describe("VLAN or subnet changes."),
+    },
+    run: (backend, args) => toolCall(() => backend.ipPlanRetag({ path: String(args.path), changes: args.changes })),
   },
 ];
 
@@ -548,7 +763,7 @@ export function createNerdgramMcpServer(options: {
   const server = new McpServer(
     { name: "nerdgram", version: packageVersion() },
     {
-      instructions: `${PATH_RULES} ${MERMAID_RULES} ${SAVE_RULES} Tool contract ${MCP_TOOL_CONTRACT_VERSION}.`,
+      instructions: `${PATH_RULES} ${MERMAID_RULES} ${SAVE_RULES} ${DOCUMENT_RULES} Tool contract ${MCP_TOOL_CONTRACT_VERSION}.`,
     },
   );
 

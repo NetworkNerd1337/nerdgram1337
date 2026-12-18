@@ -4,6 +4,7 @@ import { graphOpenApiSchemas, networkOpenApiSchemas } from "./publishedSchemas.j
 import { loadedTranslatorIds } from "./translators/registry.js";
 import { loadedExporterIds } from "./exporters/registry.js";
 import { REVISION_RETENTION } from "./storage.js";
+import { CABLE_IMPORT_FORMAT_TEXT, CABLE_IMPORT_FORMATS, toolKindExtension, type ToolKind } from "./toolKinds.js";
 
 const require = createRequire(import.meta.url);
 const serverPackage = require("../package.json") as { version: string };
@@ -20,6 +21,93 @@ export type V1Route = {
   summary: string;
   tag: string;
 };
+
+type ToolRouteKind = {
+  kind: ToolKind;
+  tag: string;
+  /** Singular for summaries: "cable map". */
+  one: string;
+  /** Operation id stems: CableMap and CableMaps. */
+  op: string;
+  ops: string;
+};
+
+const TOOL_ROUTE_KINDS: readonly ToolRouteKind[] = [
+  { kind: "cablemaps", tag: "Cable maps", one: "cable map", op: "CableMap", ops: "CableMaps" },
+  { kind: "circuits", tag: "Circuit inventories", one: "circuit inventory", op: "CircuitInventory", ops: "CircuitInventories" },
+  { kind: "runbooks", tag: "Change runbooks", one: "change runbook", op: "Runbook", ops: "Runbooks" },
+  { kind: "racks", tag: "Rack elevations", one: "rack elevation", op: "RackElevation", ops: "RackElevations" },
+  { kind: "ipplans", tag: "IP and VLAN plans", one: "IP and VLAN plan", op: "IpPlan", ops: "IpPlans" },
+];
+
+export type ToolAction = "list" | "get" | "create" | "update" | "delete" | "check" | "csv" | "import" | "templates";
+
+/** operationId to the tool kind and action it serves. Handlers and request shapes look up these. */
+export const TOOL_OPERATIONS: Readonly<Record<string, { kind: ToolKind; action: ToolAction }>> = Object.fromEntries(
+  TOOL_ROUTE_KINDS.flatMap((item) => [
+    [`list${item.ops}`, { kind: item.kind, action: "list" }],
+    [`get${item.op}`, { kind: item.kind, action: "get" }],
+    [`create${item.op}`, { kind: item.kind, action: "create" }],
+    [`update${item.op}`, { kind: item.kind, action: "update" }],
+    [`delete${item.op}`, { kind: item.kind, action: "delete" }],
+    [`check${item.op}`, { kind: item.kind, action: "check" }],
+    [`export${item.op}Csv`, { kind: item.kind, action: "csv" }],
+    [`import${item.op}`, { kind: item.kind, action: "import" }],
+    [`list${item.op}Templates`, { kind: item.kind, action: "templates" }],
+  ]),
+);
+
+function toolRoutes(item: ToolRouteKind): V1Route[] {
+  const base = `/${item.kind}`;
+  const { tag, one } = item;
+  const aOne = `${/^[aeiouAEIOU]|^IP\b/.test(one) ? "an" : "a"} ${one}`;
+  return [
+    { method: "get", path: base, scope: "read", operationId: `list${item.ops}`, summary: `List every ${one} with its counts and search fields. q filters, folder keeps one folder and its subfolders.`, tag },
+    { method: "get", path: `${base}/content`, scope: "read", operationId: `get${item.op}`, summary: `Read one ${one}: path, hash, and the normalized document.`, tag },
+    { method: "post", path: base, scope: "write", operationId: `create${item.op}`, summary: `Create ${aOne} from a document or a template id. Fails if the path already exists.`, tag },
+    { method: "put", path: base, scope: "write", operationId: `update${item.op}`, summary: `Create or replace ${aOne}. Replacing needs expectedHash or force.`, tag },
+    { method: "delete", path: base, scope: "write", operationId: `delete${item.op}`, summary: `Move ${aOne} to the trash.`, tag },
+    { method: "get", path: `${base}/check`, scope: "read", operationId: `check${item.op}`, summary: `The warnings the ${one} editor shows.`, tag },
+    { method: "get", path: `${base}/csv`, scope: "read", operationId: `export${item.op}Csv`, summary: `The ${one} as the editor's CSV export.`, tag },
+    { method: "post", path: `${base}/import`, scope: "write", operationId: `import${item.op}`, summary: `Create ${aOne} from CSV or tab-separated text with the editor's importer.`, tag },
+    { method: "get", path: `${base}/templates`, scope: "read", operationId: `list${item.op}Templates`, summary: `Built-in and saved ${one} templates. Pass an id as template to create.`, tag },
+  ];
+}
+
+const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
+  {
+    method: "get",
+    path: "/cablemaps/trace",
+    scope: "read",
+    operationId: "traceCableMap",
+    summary: "Follow one cable or port through the patch panels in a cable map.",
+    tag: "Cable maps",
+  },
+  {
+    method: "get",
+    path: "/racks/elevation",
+    scope: "read",
+    operationId: "getRackElevationSvg",
+    summary: "The rack elevation picture as SVG.",
+    tag: "Rack elevations",
+  },
+  {
+    method: "get",
+    path: "/ipplans/usage",
+    scope: "read",
+    operationId: "getIpPlanUsage",
+    summary: "The diagrams that link an IP and VLAN plan, and which of its VLANs and subnets they tag.",
+    tag: "IP and VLAN plans",
+  },
+  {
+    method: "post",
+    path: "/ipplans/retag",
+    scope: "write",
+    operationId: "retagIpPlanDiagrams",
+    summary: "Rewrite VLAN and subnet tags in the diagrams that link a plan, after a VLAN ID or prefix changed.",
+    tag: "IP and VLAN plans",
+  },
+];
 
 /**
  * Source of truth for `/api/v1` routes and the OpenAPI document.
@@ -103,7 +191,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/rename",
     scope: "write",
     operationId: "renameDiagram",
-    summary: "Rename a diagram or folder and update click links.",
+    summary: "Rename a diagram, a tool document, or a folder and update click links.",
     tag: "Diagrams",
   },
   {
@@ -111,7 +199,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/move",
     scope: "write",
     operationId: "moveDiagram",
-    summary: "Move a diagram or folder, update click links, and move a sibling data file with it.",
+    summary: "Move a diagram, a tool document, or a folder, update click links, and move a sibling data file with it.",
     tag: "Diagrams",
   },
   {
@@ -119,7 +207,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/duplicate",
     scope: "write",
     operationId: "duplicateDiagram",
-    summary: "Duplicate a diagram or folder. Optional to names the copy. copyData is required when a sibling data file exists.",
+    summary: "Duplicate a diagram, a tool document, or a folder. Optional to names the copy. copyData is required when a sibling data file exists.",
     tag: "Diagrams",
   },
   {
@@ -127,7 +215,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams",
     scope: "write",
     operationId: "deleteDiagram",
-    summary: "Move a diagram or folder to the trash. deleteData chooses whether a sibling data file goes too. A file another diagram still uses is kept, and the response names that diagram.",
+    summary: "Move a diagram, a tool document, or a folder to the trash. deleteData chooses whether a sibling data file goes too. A file another diagram still uses is kept, and the response names that diagram.",
     tag: "Diagrams",
   },
   {
@@ -274,7 +362,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history",
     scope: "read",
     operationId: "listHistory",
-    summary: "List revisions for one diagram, including baseline name and note.",
+    summary: "List revisions for one diagram or tool document, including baseline name and note.",
     tag: "History",
   },
   {
@@ -282,7 +370,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history/diff",
     scope: "read",
     operationId: "diffHistory",
-    summary: "Diff two revisions, or a revision and the current diagram. Does not modify the file.",
+    summary: "Diff two revisions, or a revision and the current file, for a diagram or a tool document. Does not modify the file.",
     tag: "History",
   },
   {
@@ -290,7 +378,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/history/baseline",
     scope: "write",
     operationId: "createBaseline",
-    summary: "Name a revision, or save the current diagram as a named baseline.",
+    summary: "Name a revision, or save the current diagram or tool document as a named baseline.",
     tag: "History",
   },
   {
@@ -333,6 +421,8 @@ export const V1_ROUTES: readonly V1Route[] = [
     summary: "Undo one replace operation. Files edited since the replace are skipped.",
     tag: "Replace",
   },
+  ...TOOL_ROUTE_KINDS.flatMap((item) => toolRoutes(item)),
+  ...TOOL_EXTRA_ROUTES,
 ];
 
 export function openApiPath(route: V1Route): string {
@@ -481,10 +571,14 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
           view: { type: "string", enum: ["l3", "l2", "layered"], description: "Required when format is network. l3 is subnets. l2 is VLANs, trunks, and LAGs. layered draws both and writes element tags. groupBy and vlan are not used with layered." },
           includeDown: { type: "boolean", description: "Network data. Include shutdown or down interfaces. Defaults to false." },
           vlan: { type: "integer", description: "Layer 2 network view. Draw only links that carry this VLAN id." },
-          shape: { type: "string" },
+          shape: {
+            type: "string",
+            enum: ["auto", "links", "nodes", "edges", "graph"],
+            description: "CSV and generic JSON. links is one row per link, nodes one row per device, edges one row per connection, and graph is nodes plus edgesText. auto, the default, reads the headers.",
+          },
           direction: { type: "string", enum: ["TD", "TB", "LR", "RL", "BT"] },
-          mapping: { type: "object" },
-          grouping: { type: "boolean" },
+          mapping: { type: "object", description: "CSV and generic JSON. Column for each field, such as {\"source\":\"Local\",\"target\":\"Remote\"}. Omitted fields are matched from the headers." },
+          grouping: { type: "boolean", description: "CSV and generic JSON. Put nodes in subgraphs by their mapped group column. Defaults to true." },
           groupBy: {
             type: "string",
             enum: ["platform", "capability", "vrf", "site", "role"],
@@ -497,9 +591,18 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
             enum: ["ports", "port-counts", "vlan-counts"],
             description: "Routing tables and ARP/MAC tables. Place hosts on switchports, or draw a count per port or per VLAN. ARP without a MAC table does not infer links.",
           },
-          title: { type: "string" },
-          edgesText: { type: "string" },
-          storeData: { type: "boolean" },
+          title: { type: "string", description: "Diagram title. Defaults to the file name." },
+          description: { type: "string", description: "Diagram description. Defaults to Generated from the data file path." },
+          edgesText: { type: "string", description: "Second file for shape graph: the edges table, as CSV or JSON text." },
+          edgesFormat: { type: "string", enum: ["auto", "csv", "json"], description: "Format of edgesText. auto, the default, detects it." },
+          edgesMapping: { type: "object", description: "Column for each edge field in edgesText, like mapping." },
+          storeData: { type: "boolean", description: "Generate and upsert. Write the data file next to the diagram. Defaults to true." },
+          dataName: { type: "string", description: "Generate and upsert. Workspace path for the stored data file. Defaults to the diagram name with the data extension. A taken name gets a number." },
+          sourceFile: { type: "string", description: "File name recorded in nerdgram.source when the data is not stored. Defaults to a name for the format." },
+          edgesFile: { type: "string", description: "Edges file name recorded in nerdgram.source when the data is not stored." },
+          split: { type: "boolean", description: "Generate only. Write an overview plus one child diagram per name in the data's diagram column. A problem in that plan is 400 with errors. Defaults to false." },
+          acceptProposal: { type: "boolean", description: "Generate with split. Accept the proposed split when the data has no diagram column and a device has 50 or more neighbors." },
+          childName: { type: "string", description: "Generate with split and acceptProposal. Name of the proposed child diagram." },
         },
         ["text"],
       );
@@ -536,8 +639,10 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
           description: "The generic graph document encoded in text when the stored format is json. Send that JSON in text.",
           allOf: [{ $ref: "#/components/schemas/GraphDocument" }],
         },
+        edgesText: { type: "string", description: "Replacement edges table for a graph diagram. Omitted reads the edges file named in the front matter." },
+        diagramText: { type: "string", description: "Diagram source to refresh, such as unsaved editor text. Omitted reads the saved .mmd file." },
         save: { type: "boolean", description: "Write the refreshed diagram. Defaults to false." },
-        writeData: { type: "boolean" },
+        writeData: { type: "boolean", description: "Also write text and edgesText over the stored data files. Defaults to false." },
       }, ["path"]);
     case "createBaseline":
       return jsonBody("Name a revision, or omit id to save the current diagram as a new named baseline. The diagram file is not modified.", {
@@ -629,8 +734,101 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         },
         [],
       );
+    case "retagIpPlanDiagrams":
+      return jsonBody("Rewrite tags in every diagram that links this plan. A locked diagram, or one that changed while the call ran, is skipped and listed.", {
+        path: { type: "string", description: "IP and VLAN plan path ending in .ipplan.json." },
+        changes: {
+          type: "array",
+          description: "Each change is a VLAN ID (kind vlan, from and to are integers) or a subnet (kind subnet, from and to are prefixes).",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["vlan", "subnet"] },
+              from: { oneOf: [{ type: "integer" }, { type: "string" }] },
+              to: { oneOf: [{ type: "integer" }, { type: "string" }] },
+            },
+            required: ["kind", "from", "to"],
+          },
+        },
+      }, ["path", "changes"]);
+    default:
+      return toolOperationBody(operationId);
+  }
+}
+
+function toolPathField(kind: ToolKind): Record<string, unknown> {
+  return { type: "string", description: `Workspace path ending in ${toolKindExtension(kind)}.` };
+}
+
+const TOOL_DOCUMENT_FIELD = {
+  type: "object",
+  additionalProperties: true,
+  description: "The document JSON, the same shape the editor saves. GET the content route for an example. Unknown fields are dropped and missing fields get their defaults.",
+};
+
+function toolOperationBody(operationId: string): Record<string, unknown> | undefined {
+  const tool = TOOL_OPERATIONS[operationId];
+  if (!tool) return undefined;
+  const pathField = toolPathField(tool.kind);
+  const overlap = tool.kind === "ipplans" ? " An unapproved subnet overlap is 400 with code overlap and the overlapping prefixes." : "";
+  switch (tool.action) {
+    case "create":
+      return jsonBody(`Send document, or template with a template id. The file is not overwritten.${overlap}`, {
+        path: pathField,
+        document: TOOL_DOCUMENT_FIELD,
+        template: { type: "string", description: "Built-in or saved template id from the templates route. The copy is named after the file unless name is set." },
+        name: { type: "string", description: "Document name. Defaults to the file name without its extension when template is used." },
+      }, ["path"]);
+    case "update":
+      return jsonBody(`Replacing an existing file needs expectedHash from the content route, or force. A hash that does not match is 409 conflict. An existing file with neither is 409 exists. The previous file is kept as a revision.${overlap}`, {
+        path: pathField,
+        document: TOOL_DOCUMENT_FIELD,
+        expectedHash: { type: "string" },
+        force: { type: "boolean", description: "Replace whatever is there. The previous file goes to the trash and is kept as a revision." },
+      }, ["path", "document"]);
+    case "delete":
+      return jsonBody("Optional when path is a query parameter.", { path: pathField }, [], undefined, false);
+    case "import": {
+      const fields: Record<string, unknown> = {
+        path: pathField,
+        text: { type: "string", description: "CSV or tab-separated text with a header row, as the editor's Import reads it. At most 8 MB." },
+        name: { type: "string", description: "Document name. Defaults to the file name without its extension." },
+        force: { type: "boolean", description: "Replace an existing file. Without it an existing path is 409 exists." },
+      };
+      if (tool.kind === "cablemaps") {
+        fields.format = { type: "string", enum: [...CABLE_IMPORT_FORMATS], description: CABLE_IMPORT_FORMAT_TEXT };
+      }
+      if (tool.kind === "ipplans") {
+        fields.overlapNote = { type: "string", description: "Approve every overlap in the imported subnets with this note. Without it an overlap is 400 overlap." };
+      }
+      return jsonBody(`Build the document with the editor's importer and create it.${overlap}`, fields, ["path", "text"]);
+    }
     default:
       return undefined;
+  }
+}
+
+function toolOperationParameters(operationId: string): Record<string, unknown>[] {
+  const tool = TOOL_OPERATIONS[operationId];
+  if (!tool) return [];
+  const pathParam = { ...pathQuery, required: true, description: `Workspace path ending in ${toolKindExtension(tool.kind)}.` };
+  switch (tool.action) {
+    case "list":
+      return [
+        { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Keep documents whose path, name, tags, or listed values contain this text. Case is ignored." },
+        { name: "folder", in: "query", required: false, schema: { type: "string" }, description: "Keep documents in this folder and its subfolders. Empty is every folder." },
+        ...pageQuery,
+      ];
+    case "get":
+    case "check":
+    case "csv":
+      return [pathParam];
+    case "delete":
+      return [{ ...pathParam, required: false, description: "Path, if not sent in the JSON body." }];
+    case "templates":
+      return [...pageQuery];
+    default:
+      return [];
   }
 }
 
@@ -718,8 +916,23 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
           description: "Revision id, baseline name, or current. Omitted means current.",
         },
       ];
+    case "traceCableMap":
+      return [
+        { ...pathQuery, required: true, description: "Cable map path ending in .cablemap.json." },
+        { name: "cable", in: "query", required: true, schema: { type: "string" }, description: "A cable ID, run id, or text from one end, such as a panel and port." },
+      ];
+    case "getRackElevationSvg":
+      return [
+        { ...pathQuery, required: true, description: "Rack elevation path ending in .racks.json." },
+        { name: "face", in: "query", required: false, schema: { type: "string", enum: ["front", "rear", "both"] }, description: "Defaults to front." },
+        { name: "row", in: "query", required: false, schema: { type: "string" }, description: "Only this row, by name." },
+        { name: "rack", in: "query", required: false, schema: { type: "string" }, description: "Only this rack, by id." },
+        { name: "background", in: "query", required: false, schema: { type: "string" }, description: "Hex color, such as #ffffff. Omit for a transparent page." },
+      ];
+    case "getIpPlanUsage":
+      return [{ ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." }];
     default:
-      return [];
+      return toolOperationParameters(operationId);
   }
 }
 
@@ -729,8 +942,13 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     const specPath = openApiPath(route);
     const item = paths[specPath] ?? {};
     const successSchema = RESPONSE_SCHEMAS[route.operationId] ?? { type: "object" };
+    const tool = TOOL_OPERATIONS[route.operationId];
     const responses: Record<string, unknown> = {
-      "200": route.operationId.startsWith("render")
+      "200": tool?.action === "csv"
+        ? { description: "CSV text, the same file the editor exports.", content: { "text/csv": { schema: { type: "string" } } } }
+        : route.operationId === "getRackElevationSvg"
+        ? { description: "SVG text.", content: { "image/svg+xml": { schema: { type: "string" } } } }
+        : route.operationId.startsWith("render")
         ? {
             description: "SVG or PNG bytes.",
             content: {
@@ -771,6 +989,19 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         successSchema,
         route.operationId === "upsertDiagram" ? "Created the generated diagram." : "Created.",
       );
+    }
+    if (tool?.action === "create" || tool?.action === "import") {
+      responses["201"] = jsonSuccess(successSchema, "Created.");
+    }
+    if (tool && (tool.action === "create" || tool.action === "update" || tool.action === "import")) {
+      responses["409"] = {
+        description: "exists when the path is taken, or conflict when expectedHash does not match the file.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+      };
+      responses["413"] = {
+        description: "The document is larger than the editor allows.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+      };
     }
     if (route.scope !== "public") {
       responses["401"] = { description: "Missing, unknown, or revoked token.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
@@ -836,6 +1067,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       { name: "Exporters" },
       { name: "History" },
       { name: "Replace" },
+      ...TOOL_ROUTE_KINDS.map((item) => ({ name: item.tag })),
     ],
     components: {
       securitySchemes: {

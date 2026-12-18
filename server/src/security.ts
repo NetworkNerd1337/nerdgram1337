@@ -3,6 +3,8 @@ import { renderForbiddenHostPage, wantsForbiddenHostPage } from "./forbiddenHost
 import net from "node:net";
 import cors from "cors";
 
+const V1_TOOL_DELETE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans)$/;
+
 export type RuntimeMode = "development" | "production";
 
 /** Vite's dev server port. Not a fallback range — see NERDGRAM_CORS_ORIGINS. */
@@ -445,9 +447,10 @@ export function createMutationGuard(options: {
     // Lucid and Visio import sends the file bytes. Origin checks above still apply.
     const contentType = singleHeader(req.headers["content-type"]);
     const mcpDelete = req.path === "/mcp" && req.method.toUpperCase() === "DELETE";
+    // DELETE with only ?path= has no body. Tool documents under /api/v1 follow the diagram route.
     const deleteDiagram =
       req.method.toUpperCase() === "DELETE" &&
-      (req.path === "/api/v1/diagrams" || req.path === "/api/diagrams");
+      (req.path === "/api/v1/diagrams" || req.path === "/api/diagrams" || V1_TOOL_DELETE.test(req.path));
     const foreignFile = req.path === "/api/import/foreign" && req.method.toUpperCase() === "POST";
     if (foreignFile) {
       if (!isOctetStream(contentType)) {
