@@ -21,6 +21,8 @@ import { runbookCountsByFolder } from "../lib/runbookLibrary";
 import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
+import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
@@ -61,10 +63,11 @@ export function CableMapPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
+  const { tree, cableMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, favorites, saveBookmarks, loading, error, revision, refreshQuiet } = useWorkspace();
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
+  const ipPlans = loadedIpPlans ?? NO_IPPLANS;
   const { attentionCount } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
@@ -82,13 +85,15 @@ export function CableMapPage() {
     for (const inventory of circuitInventories) paths.add(inventory.path);
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
+    for (const plan of ipPlans) paths.add(plan.path);
     return paths;
-  }, [cableMaps, circuitInventories, rackElevations, runbooks, diagrams]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, diagrams]);
 
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
+  const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
@@ -101,8 +106,9 @@ export function CableMapPage() {
       new Set(circuitInventories.map((inventory) => inventory.path)),
       new Set(runbooks.map((runbook) => runbook.path)),
       new Set(rackElevations.map((elevation) => elevation.path)),
+      new Set(ipPlans.map((plan) => plan.path)),
     );
-  }, [cableMaps, circuitInventories, rackElevations, runbooks, diagrams, loading, recentCleared, recentRevision]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, diagrams, loading, recentCleared, recentRevision]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -306,6 +312,8 @@ export function CableMapPage() {
           rackElevations={rackElevations}
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
+          ipPlans={ipPlans}
+          ipPlanCounts={ipPlanCounts}
           dropHighlight={folderDrag?.dropHighlight ?? null}
           onFolderDragOver={folderDrag?.onFolderDragOver}
           onFolderDragLeave={folderDrag?.onFolderDragLeave}

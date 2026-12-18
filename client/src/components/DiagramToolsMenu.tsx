@@ -4,7 +4,7 @@ import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { toggleLayers } from "../lib/layerPreview";
 import { TracePathPanel } from "./TracePathPanel";
 
-/** Layers, Link to diagram, Suggest groups, and Trace path. The same menu pattern as More. */
+/** Layers, Add from IP plan, Link to diagram, Suggest groups, and Trace path. The same menu pattern as More. */
 export function DiagramToolsMenu({
   source,
   path,
@@ -16,6 +16,7 @@ export function DiagramToolsMenu({
   onSuggest,
   onLink,
   onLinks,
+  onAddFromPlan,
   showTopology = false,
   hasTopology = false,
   onTopology,
@@ -31,6 +32,8 @@ export function DiagramToolsMenu({
   onSuggest: () => void;
   onLink: () => void;
   onLinks: () => void;
+  /** Opens Add from IP plan. Shown for flowcharts. */
+  onAddFromPlan?: () => void;
   showTopology?: boolean;
   hasTopology?: boolean;
   onTopology?: (view: "3d" | "2d") => void;
@@ -140,6 +143,23 @@ export function DiagramToolsMenu({
               }}
             >
               Layers
+            </button>
+          ) : null}
+          {flowchart && onAddFromPlan ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="add-from-ip-plan"
+              disabled={readOnly || !loaded}
+              title="Tag nodes and links with VLANs and subnets from an IP and VLAN plan"
+              onClick={() => {
+                if (readOnly || !loaded) return;
+                close(false);
+                onAddFromPlan();
+              }}
+            >
+              Add from IP plan…
             </button>
           ) : null}
           <button

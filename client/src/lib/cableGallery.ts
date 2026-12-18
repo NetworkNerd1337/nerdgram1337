@@ -22,11 +22,17 @@ import {
   isRacksTemplateId,
   racksTemplateById,
 } from "../../../server/src/racks/templates.ts";
-import type { CircuitTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
+import {
+  IPPLAN_TEMPLATE_CATEGORY,
+  IPPLAN_TEMPLATES,
+  isIpPlanTemplateId,
+  ipPlanTemplateById,
+} from "../../../server/src/ipplans/templates.ts";
+import type { CircuitTemplateRecord, IpPlanTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
 import type { TemplateSummary } from "../types";
 
 export type GalleryTemplate = TemplateSummary & {
-  kind: "diagram" | "cable" | "circuit" | "runbook" | "racks";
+  kind: "diagram" | "cable" | "circuit" | "runbook" | "racks" | "ipplan";
   preview: readonly string[];
   previewText?: string;
 };
@@ -153,6 +159,47 @@ export function racksGalleryCards(): GalleryTemplate[] {
   }));
 }
 
+export function ipPlanGalleryCards(): GalleryTemplate[] {
+  return IPPLAN_TEMPLATES.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: IPPLAN_TEMPLATE_CATEGORY,
+    theme: null,
+    diagramType: "IP and VLAN plan",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "builtin",
+    kind: "ipplan",
+    preview: [...item.summary],
+    previewText: item.summary.join("\n"),
+  }));
+}
+
+/** Cards for IP and VLAN plan templates saved with Create as template. They sit in User created. */
+export function userIpPlanGalleryCards(templates: readonly IpPlanTemplateRecord[]): GalleryTemplate[] {
+  return templates.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    tags: [...item.tags],
+    category: item.category,
+    theme: null,
+    diagramType: "IP and VLAN plan",
+    cacheKey: item.id,
+    malformed: false,
+    error: null,
+    source: "",
+    origin: "user",
+    kind: "ipplan",
+    preview: item.summary ?? [],
+    previewText: (item.summary ?? []).join("\n"),
+  }));
+}
+
 /** Cards for rack elevation templates saved with Create as template. They sit in User created. */
 export function userRacksGalleryCards(templates: readonly RacksTemplateRecord[]): GalleryTemplate[] {
   return templates.map((item) => ({
@@ -196,4 +243,7 @@ export {
   isRacksTemplateId,
   racksTemplateById,
   RACKS_TEMPLATE_CATEGORY,
+  isIpPlanTemplateId,
+  ipPlanTemplateById,
+  IPPLAN_TEMPLATE_CATEGORY,
 };

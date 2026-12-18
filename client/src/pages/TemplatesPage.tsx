@@ -22,6 +22,8 @@ import { runbookRenameMessage, runbookRenameTarget } from "../lib/runbookLibrary
 import { runbookEditHref } from "../lib/runbookPaths";
 import { racksRenameMessage, racksRenameTarget } from "../lib/rackLibrary";
 import { racksEditHref } from "../lib/rackPaths";
+import { ipPlanRenameMessage, ipPlanRenameTarget } from "../lib/ipPlanLibrary";
+import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { joinPath } from "../lib/paths";
 import {
   cableGalleryCards,
@@ -29,6 +31,10 @@ import {
   circuitGalleryCards,
   runbookGalleryCards,
   racksGalleryCards,
+  ipPlanGalleryCards,
+  ipPlanTemplateById,
+  isIpPlanTemplateId,
+  userIpPlanGalleryCards,
   racksTemplateById,
   isRacksTemplateId,
   runbookTemplateById,
@@ -47,7 +53,8 @@ import { normalizeDocument } from "../../../server/src/cableMap/model.ts";
 import { normalizeCircuitInventory } from "../../../server/src/circuits/model.ts";
 import { normalizeRunbook } from "../../../server/src/runbooks/model.ts";
 import { normalizeRackElevation } from "../../../server/src/racks/model.ts";
-import type { CircuitTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
+import { normalizeIpPlan } from "../../../server/src/ipplans/model.ts";
+import type { CircuitTemplateRecord, IpPlanTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
 import {
   TEMPLATE_CATEGORIES,
   folderInTree,
@@ -134,6 +141,7 @@ export function TemplatesPage() {
   const [userCircuits, setUserCircuits] = useState<CircuitTemplateRecord[]>([]);
   const [userRunbooks, setUserRunbooks] = useState<RunbookTemplateRecord[]>([]);
   const [userRacks, setUserRacks] = useState<RacksTemplateRecord[]>([]);
+  const [userIpPlans, setUserIpPlans] = useState<IpPlanTemplateRecord[]>([]);
   const gallery = useMemo(
     () => [
       ...diagramGalleryCards(templates),
@@ -141,12 +149,14 @@ export function TemplatesPage() {
       ...circuitGalleryCards(),
       ...runbookGalleryCards(),
       ...racksGalleryCards(),
+      ...ipPlanGalleryCards(),
       ...userCables.map((item) => ({ ...item, kind: "cable" as const, preview: [] })),
       ...userCircuitGalleryCards(userCircuits),
       ...userRunbookGalleryCards(userRunbooks),
       ...userRacksGalleryCards(userRacks),
+      ...userIpPlanGalleryCards(userIpPlans),
     ],
-    [templates, userCables, userCircuits, userRunbooks, userRacks],
+    [templates, userCables, userCircuits, userRunbooks, userRacks, userIpPlans],
   );
   const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
   const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
@@ -160,7 +170,7 @@ export function TemplatesPage() {
   const picked = gallery.find((item) => galleryKey(item) === pickedId) ?? null;
   const selected = (picked ?? linked) as GalleryTemplate | null;
   const selectedKey = picked ? galleryKey(picked) : linked ? `diagram:${linked.id}` : null;
-  const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse) || isRunbookTemplateId(requestedUse) || isRacksTemplateId(requestedUse));
+  const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse) || isRunbookTemplateId(requestedUse) || isRacksTemplateId(requestedUse) || isIpPlanTemplateId(requestedUse));
   const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
 
   const setCategory = (value: string) => {
@@ -250,7 +260,27 @@ export function TemplatesPage() {
   }, [reloadKey]);
 
   useEffect(() => {
+    let dead = false;
+    const load = typeof api.ipPlanTemplates === "function" ? api.ipPlanTemplates() : Promise.resolve({ templates: [] });
+    void load.then(
+      (result) => {
+        if (!dead) setUserIpPlans(result.templates);
+      },
+      () => {
+        if (!dead) setUserIpPlans([]);
+      },
+    );
+    return () => {
+      dead = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
     if (!requestedUse) return;
+    if (isIpPlanTemplateId(requestedUse)) {
+      navigate(`/tools/ipplans/new?template=${encodeURIComponent(requestedUse)}`, { replace: true });
+      return;
+    }
     if (isRacksTemplateId(requestedUse)) {
       navigate(`/tools/racks/new?template=${encodeURIComponent(requestedUse)}`, { replace: true });
       return;
@@ -381,7 +411,46 @@ export function TemplatesPage() {
     setSaving(true);
     setDialogError(null);
     try {
-      const presetStyle = selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? null : preset.style;
+      const presetStyle = selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" || selected.kind === "ipplan" ? null : preset.style;
+      if (selected.kind === "ipplan") {
+        const nameIssue = ipPlanRenameMessage(name);
+        if (nameIssue) {
+          setDialogError(nameIssue);
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        let doc = ipPlanTemplateById(selected.id);
+        if (!doc) {
+          try {
+            const loaded = await api.readIpPlanTemplate(selected.id);
+            doc = normalizeIpPlan(loaded.document);
+          } catch {
+            doc = null;
+          }
+        }
+        if (!doc) {
+          setDialogError("Could not open that IP and VLAN plan template.");
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        try {
+          const target = joinPath(folder, ipPlanRenameTarget(name));
+          const stem = name.trim().replace(/\.ipplan\.json$/i, "");
+          await api.writeIpPlan(target, { ...doc, name: stem || doc.name });
+          navigate(ipPlanEditHref(target), { replace: true });
+        } catch (err) {
+          if (err instanceof Error && (err as { status?: number }).status === 409) {
+            setDialogError("An IP and VLAN plan with that name already exists in this folder. Choose another name.");
+          } else {
+            setDialogError(err instanceof Error ? err.message : "Could not save that IP and VLAN plan.");
+          }
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
       if (selected.kind === "racks") {
         const nameIssue = racksRenameMessage(name);
         if (nameIssue) {
@@ -561,8 +630,8 @@ export function TemplatesPage() {
         <p className="template-intro">
           Pick a starter. Use template on a diagram copies it into a folder you choose and opens
           that copy. A cable map template opens as an unsaved draft in the cable editor and does
-          not create a .mmd file. A circuit inventory, change runbook, or rack elevation template creates a
-          new file of that kind in the folder you choose. The original stays in the gallery.
+          not create a .mmd file. A circuit inventory, change runbook, rack elevation, or IP and VLAN plan
+          template creates a new file of that kind in the folder you choose. The original stays in the gallery.
         </p>
         {error || unknownTemplate ? (
           <div className="error-banner">{error || "That template is not available."}</div>
@@ -705,7 +774,7 @@ export function TemplatesPage() {
                           </span>
                           <p>No templates here yet</p>
                           {section.category === "User created" ? (
-                            <p>Open a diagram, cable map, circuit inventory, change runbook, or rack elevation and choose Create as template to add one here.</p>
+                            <p>Open a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan and choose Create as template to add one here.</p>
                           ) : null}
                         </div>
                       ) : (
@@ -765,7 +834,7 @@ export function TemplatesPage() {
                                   )}
                                   {template.origin === "user" ? (
                                     <>
-                                      {template.kind === "circuit" || template.kind === "runbook" || template.kind === "racks" ? null : template.kind === "cable" ? (
+                                      {template.kind === "circuit" || template.kind === "runbook" || template.kind === "racks" || template.kind === "ipplan" ? null : template.kind === "cable" ? (
                                         <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
                                           Edit
                                         </Link>
@@ -826,7 +895,9 @@ export function TemplatesPage() {
               ? "Create change runbook"
               : selected.kind === "racks"
                 ? "Create rack elevation"
-                : "Create diagram"
+                : selected.kind === "ipplan"
+                  ? "Create IP and VLAN plan"
+                  : "Create diagram"
     }
           onClose={closeDialog}
           onConfirm={() => void create()}
@@ -840,6 +911,8 @@ export function TemplatesPage() {
                   ? "If a change runbook with that name already exists in the folder, choose another name."
                   : selected.kind === "racks"
                     ? "If a rack elevation with that name already exists in the folder, choose another name."
+                  : selected.kind === "ipplan"
+                    ? "If an IP and VLAN plan with that name already exists in the folder, choose another name."
                   : "If that name is already in the folder, a number is added and the existing diagram is kept."}
           </p>
           {dialogError ? <div className="error-banner">{dialogError}</div> : null}
@@ -848,11 +921,11 @@ export function TemplatesPage() {
             value={name}
             autoFocus
             onChange={setName}
-            suffix={selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? "" : ".mmd"}
+            suffix={selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" || selected.kind === "ipplan" ? "" : ".mmd"}
           />
           <div className="template-folder-label">Folder</div>
           <FolderPicker tree={tree} value={folder} onChange={setFolderChoice} />
-          {selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
+          {selected.kind === "cable" || selected.kind === "circuit" || selected.kind === "runbook" || selected.kind === "racks" || selected.kind === "ipplan" ? null : <StylePresetChoice mode="template" onChange={setPreset} />}
         </Modal>
       ) : null}
       {renameTarget ? (
@@ -870,6 +943,8 @@ export function TemplatesPage() {
                     ? api.renameRunbookTemplate(renameTarget.id, renameValue)
                     : renameTarget.kind === "racks"
                       ? api.renameRacksTemplate(renameTarget.id, renameValue)
+                    : renameTarget.kind === "ipplan"
+                      ? api.renameIpPlanTemplate(renameTarget.id, renameValue)
                     : api.renameTemplate(renameTarget.id, renameValue);
             void rename.then(
               () => {
@@ -900,6 +975,8 @@ export function TemplatesPage() {
                     ? api.deleteRunbookTemplate(deleteTarget.id)
                     : deleteTarget.kind === "racks"
                       ? api.deleteRacksTemplate(deleteTarget.id)
+                    : deleteTarget.kind === "ipplan"
+                      ? api.deleteIpPlanTemplate(deleteTarget.id)
                     : api.deleteTemplate(deleteTarget.id);
             void remove.then(
               () => {
@@ -920,6 +997,8 @@ export function TemplatesPage() {
                   ? "Delete this change runbook template? Change runbooks already created from it stay where they are."
                   : deleteTarget.kind === "racks"
                     ? "Delete this rack elevation template? Rack elevations already created from it stay where they are."
+                  : deleteTarget.kind === "ipplan"
+                    ? "Delete this IP and VLAN plan template? IP and VLAN plans already created from it stay where they are."
                   : "Delete this template? Diagrams already created from it stay where they are."}
           </p>
         </Modal>

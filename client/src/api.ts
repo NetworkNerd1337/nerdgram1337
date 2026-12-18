@@ -2,6 +2,8 @@ import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { RackElevationDocument } from "../../server/src/racks/model.ts";
+import type { IpPlanDocument } from "../../server/src/ipplans/model.ts";
+import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
@@ -52,6 +54,32 @@ export type RunbookListItem = {
   plannedStart: string;
   tasks: string[];
   targets: string[];
+  preview?: string;
+  tags?: string[];
+};
+
+/** An IP and VLAN plan template saved with Create as template. */
+export type IpPlanTemplateRecord = {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: string;
+  summary: string[];
+  document: unknown;
+};
+
+/** An IP and VLAN plan on the library list. */
+export type IpPlanListItem = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  subnets: number;
+  vlans: number;
+  site: string;
+  owner: string;
+  subnetNames: string[];
+  vlanNames: string[];
   preview?: string;
   tags?: string[];
 };
@@ -824,6 +852,28 @@ export const api = {
     }),
   deleteRacksTemplate: (id: string) =>
     request<void>(`/api/racks-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  ipPlanTemplates: () =>
+    request<{ templates: IpPlanTemplateRecord[] }>("/api/ipplans-templates"),
+  readIpPlanTemplate: (id: string) =>
+    request<IpPlanTemplateRecord>(`/api/ipplans-templates/${encodeURIComponent(id)}`),
+  createIpPlanTemplate: (body: {
+    name?: string;
+    description?: string;
+    tags?: string[];
+    document: IpPlanDocument;
+    replace?: boolean;
+  }) =>
+    request<IpPlanTemplateRecord>("/api/ipplans-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  renameIpPlanTemplate: (id: string, name: string) =>
+    request<IpPlanTemplateRecord>(`/api/ipplans-templates/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  deleteIpPlanTemplate: (id: string) =>
+    request<void>(`/api/ipplans-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createTemplate: (body: { content?: string; path?: string; name?: string; description?: string; tags?: string[]; replace?: boolean }) =>
     request<TemplateSummary>("/api/templates", { method: "POST", body: JSON.stringify(body) }),
   saveTemplate: (id: string, content: string) =>
@@ -1221,5 +1271,32 @@ export const api = {
         force: options.force,
         lockToken: options.lockToken ?? undefined,
       }),
+    }),
+  listIpPlans: () => request<{ plans: IpPlanListItem[] }>("/api/ipplans"),
+  readIpPlan: (path: string) =>
+    request<{ path: string; hash: string; document: IpPlanDocument }>(`/api/ipplans/file?path=${encodeURIComponent(path)}`),
+  writeIpPlan: (
+    path: string,
+    document: IpPlanDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/ipplans/file", {
+      method: "PUT",
+      keepalive: options.keepalive,
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
+    }),
+  /** Diagrams that link the plan, and the elements that carry its VLANs and subnets. */
+  ipPlanUsage: (path: string) => request<IpPlanUsage>(`/api/ipplans/usage?path=${encodeURIComponent(path)}`),
+  /** Rewrite VLAN and subnet tags in the diagrams that link the plan. */
+  retagIpPlan: (path: string, changes: IpPlanRetag[]) =>
+    request<{ updated: string[]; skippedLocked: string[]; skippedChanged: string[] }>("/api/ipplans/retag", {
+      method: "POST",
+      body: JSON.stringify({ path, changes }),
     }),
 };

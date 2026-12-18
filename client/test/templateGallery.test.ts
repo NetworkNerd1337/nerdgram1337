@@ -93,6 +93,7 @@ describe("template gallery filters", () => {
       "Circuit inventories",
       "Change runbooks",
       "Rack elevations",
+      "IP and VLAN plans",
       "User created",
       "Lab",
       "Starter",

@@ -35,8 +35,8 @@ export type TrashItem = {
   type: "file" | "folder";
   deletedAt: string;
   favorites: string[];
-  kind?: "cablemap" | "circuits" | "runbook" | "racks";
-  /** Diagrams, cable maps, circuit inventories, change runbooks, and rack elevations inside a deleted folder. Omitted for files. */
+  kind?: "cablemap" | "circuits" | "runbook" | "racks" | "ipplan";
+  /** Diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans inside a deleted folder. Omitted for files. */
   itemCount?: number;
 };
 

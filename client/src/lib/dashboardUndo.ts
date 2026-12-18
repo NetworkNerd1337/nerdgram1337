@@ -10,7 +10,7 @@ export type UndoStep =
   | { op: "restore"; trashId: string; name: string }
   | { op: "move"; path: string; folder: string; name: string }
   | { op: "rename"; path: string; to: string; name: string }
-  | { op: "tags"; path: string; cable: boolean; circuits?: boolean; runbooks?: boolean; racks?: boolean; tags: string[]; name: string; hash?: string };
+  | { op: "tags"; path: string; cable: boolean; circuits?: boolean; runbooks?: boolean; racks?: boolean; ipplans?: boolean; tags: string[]; name: string; hash?: string };
 
 export type UndoResult = { name: string; ok: boolean; reason?: string };
 
@@ -29,6 +29,13 @@ export type UndoApi = {
   /** Needed only when a step puts back the tags of a circuit inventory. */
   readCircuitInventory?: (path: string) => Promise<{ hash: string; document: { tags?: string[] } }>;
   writeCircuitInventory?: (
+    path: string,
+    document: { tags?: string[] },
+    options: { expectedHash: string },
+  ) => Promise<unknown>;
+  /** Needed only when a step puts back the tags of an IP and VLAN plan. */
+  readIpPlan?: (path: string) => Promise<{ hash: string; document: { tags?: string[] } }>;
+  writeIpPlan?: (
     path: string,
     document: { tags?: string[] },
     options: { expectedHash: string },
@@ -125,6 +132,7 @@ export function bulkUndoSteps(
         ...(item.kind === "circuits" ? { circuits: true } : {}),
         ...(item.kind === "runbooks" ? { runbooks: true } : {}),
         ...(item.kind === "racks" ? { racks: true } : {}),
+        ...(item.kind === "ipplans" ? { ipplans: true } : {}),
         tags: item.previousTags,
         name: displayName(item.path),
         hash: item.hash,
@@ -183,6 +191,16 @@ async function renameBack(api: UndoApi, step: Extract<UndoStep, { op: "rename" }
 }
 
 async function tagsBack(api: UndoApi, step: Extract<UndoStep, { op: "tags" }>): Promise<void> {
+  if (step.ipplans) {
+    if (!api.readIpPlan || !api.writeIpPlan) throw new Error("IP and VLAN plans cannot be undone here.");
+    const file = await api.readIpPlan(step.path);
+    if (step.hash && file.hash !== step.hash) throw new Error("It was edited since.");
+    const document = { ...file.document };
+    if (step.tags.length === 0) delete document.tags;
+    else document.tags = [...step.tags];
+    await api.writeIpPlan(step.path, document, { expectedHash: file.hash });
+    return;
+  }
   if (step.racks) {
     if (!api.readRackElevation || !api.writeRackElevation) throw new Error("Rack elevations cannot be undone here.");
     const file = await api.readRackElevation(step.path);

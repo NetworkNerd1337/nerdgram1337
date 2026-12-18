@@ -20,7 +20,7 @@ export type TemplateCommandSource = {
   category: string;
   diagramType: string;
   tags: readonly string[];
-  kind?: "diagram" | "cable" | "circuit" | "runbook" | "racks";
+  kind?: "diagram" | "cable" | "circuit" | "runbook" | "racks" | "ipplan";
 };
 
 export function templatePaletteCommands(
@@ -43,7 +43,9 @@ export function templatePaletteCommands(
             ? `template.runbook.${template.id}`
             : template.kind === "racks"
               ? `template.racks.${template.id}`
-              : `template.use.${template.id}`,
+              : template.kind === "ipplan"
+                ? `template.ipplan.${template.id}`
+                : `template.use.${template.id}`,
       title: `${
         template.kind === "circuit"
           ? "New circuit inventory from template"
@@ -51,6 +53,8 @@ export function templatePaletteCommands(
             ? "New change runbook from template"
             : template.kind === "racks"
             ? "New rack elevation from template"
+            : template.kind === "ipplan"
+            ? "New IP and VLAN plan from template"
             : template.kind === "cable" || template.diagramType === "Cable map" || template.category === "Cable maps"
             ? "New cable map from template"
             : "New from template"
@@ -75,7 +79,9 @@ export function templatePaletteCommands(
               ? `/tools/runbooks/new?template=${encodeURIComponent(template.id)}`
               : template.kind === "racks"
                 ? `/tools/racks/new?template=${encodeURIComponent(template.id)}`
-                : `/templates?use=${encodeURIComponent(template.id)}`,
+                : template.kind === "ipplan"
+                  ? `/tools/ipplans/new?template=${encodeURIComponent(template.id)}`
+                  : `/templates?use=${encodeURIComponent(template.id)}`,
         );
       },
     }),

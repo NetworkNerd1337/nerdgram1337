@@ -34,6 +34,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Tag syntax](#tag-syntax)
   - [Which elements a view shows](#which-elements-a-view-shows)
   - [Clear and the layers lock](#clear-and-the-layers-lock)
+  - [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan)
 - [Dashboard refresh](#dashboard-refresh)
 - [Files](#files)
   - [Sidebar navigation](#sidebar-navigation)
@@ -111,6 +112,15 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Import a rack table](#import-a-rack-table)
   - [Rack elevation export](#rack-elevation-export)
   - [Rack elevation templates](#rack-elevation-templates)
+- [IP and VLAN plans](#ip-and-vlan-plans)
+  - [IP and VLAN plan screen](#ip-and-vlan-plan-screen)
+  - [Plan, subnets, and VLANs](#plan-subnets-and-vlans)
+  - [Overlapping subnets](#overlapping-subnets)
+  - [Where is this used?](#where-is-this-used)
+  - [IP and VLAN plan editor](#ip-and-vlan-plan-editor)
+  - [Import a subnet table](#import-a-subnet-table)
+  - [IP and VLAN plan export](#ip-and-vlan-plan-export)
+  - [IP and VLAN plan templates](#ip-and-vlan-plan-templates)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Check cache](#check-cache)
@@ -309,11 +319,11 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ### Turning layers on
 
-**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan…**, **Link to diagram…**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
 ### Layer picker
 
-With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF and site found in the tags. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. If the saved view no longer has a matching tag, the picker returns to **All** and the dimming clears. The choice is stored in this browser, one per diagram path.
+With layers on, the **Layer** picker lists **All**, **L1**, **L2**, **L3**, a VLAN number from 1 to 4094, and each VRF, site, and subnet found in the tags. The VLAN box suggests the VLANs that are tagged. When the diagram links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), the suggestions and the subnet buttons show the names from the plan. **All** is the default. A view with no tagged element is disabled. With no tag lines at all, the picker shows **All** and a short hint that links to this section. Choosing a view dims the other nodes and links in place. The layout does not move, and nothing is hidden. **All**, or turning layers off, clears the dimming. If the saved view no longer has a matching tag, the picker returns to **All** and the dimming clears. The choice is stored in this browser, one per diagram path.
 
 It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own choice. A save, an external edit, or **Refresh from data** re-renders and applies the saved choice again.
 
@@ -345,7 +355,7 @@ Deleting `layers: true` turns the picker off. Tag lines that remain stay as comm
 
 ### Tag syntax
 
-The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, and `site:<name>`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
+The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, `site:<name>`, and `subnet:<prefix>`, such as `subnet:10.20.10.0/24` or `subnet:2001:db8:10::/64`. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
 
 ### Which elements a view shows
 
@@ -353,11 +363,40 @@ A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one
 
 ### Clear and the layers lock
 
-**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`. A line that has no tags left is dropped.
+**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`. A line that has no tags left is dropped.
 
 Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
 The dashboard, thumbnails, Present, and the exports draw the full diagram. The dashboard tag filter and `nerdgram.tags` are unchanged. A diagram generated with a layered view rewrites its tag lines on **Refresh from data**, so a view you cleared can come back and lock the toggle again.
+
+### Link a diagram to an IP plan
+
+**Add from IP plan…** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker while layers are on. It is one dialog with two steps, **Back** and **Next**.
+
+1. **Choose a plan.** Plans this diagram already links are listed first, under **Linked to this diagram**, then the other plans in the library. Each row shows the plan name, its folder, its site, and its VLAN and subnet counts. **Find a plan** matches the name, path, site, owner, tags, and VLAN and subnet names. The arrow keys move through the list, and a double-click opens the next step.
+2. **Choose VLANs and subnets.** The plan's VLANs and subnets are listed with their names, VLANs, and VRFs, each with a check box, **Select all**, and **Clear**. **Apply to** lists every node and link in the diagram. The node at the cursor is checked. **Add tags** writes the tags.
+
+Adding tags writes the plan's library path under `nerdgram.ipPlans` in the front matter, turns layers on, and adds `vlan:` and `subnet:` tokens to the tag lines of the chosen nodes and links. VLAN IDs merge into one token, such as `vlan:10-12`, and a value the element already has is not added again. An element with no tag line gets a new line after the last one:
+
+```text
+---
+nerdgram:
+  layers: true
+  ipPlans:
+    - Sites/Campus.ipplan.json
+---
+flowchart LR
+  core --> access
+  %% nerdgram:tag core vlan:10,20 subnet:10.20.10.0/24
+  %% nerdgram:tag core>access#0 vlan:10
+```
+
+With layers on, the picker shows **IP plan:** with a link to each linked plan. The picker also checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you.
+
+- A linked plan that is not in the library is named, with **Remove link**. Removing the link leaves the tags.
+- A VLAN or subnet tag that no linked plan defines is listed, with **Open plan**.
+
+Renaming or moving a plan rewrites `nerdgram.ipPlans` in the diagrams that link it, after the same confirmation as a renamed link target. Changing a VLAN ID or a prefix that a diagram uses offers to update those diagrams too. See [Where is this used?](#where-is-this-used).
 
 ## Dashboard refresh
 
@@ -1275,6 +1314,70 @@ Saving works the same way as a cable map: a new rack elevation is written to dis
 The Template gallery has a **Rack elevations** section after **Change runbooks**. It ships five starters: Branch network rack, Core network pair, Compute row, Colocation cage, and MDF and IDF closets. Each one has racks, devices at their units, A and B PDUs, and power connections, and opens with no warnings. Every name and address in them is synthetic.
 
 **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New rack elevation from template:**. Saved rack elevation templates are `<data>/.templates/racks/<id>.json`. `GET` and `POST /api/racks-templates`, `GET` and `DELETE /api/racks-templates/:id`, and `POST /api/racks-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+
+## IP and VLAN plans
+
+**IP and VLAN plan** is under **Tools**, after **Rack elevation**, and **IP and VLAN plans** is in the command palette. A plan records a site's VLANs and subnets: prefixes, gateways, DHCP scopes, reserved ranges, VRFs, and the address blocks they come from. It works out masks and usable ranges, checks the plan as you type, and shows which diagrams use each VLAN and subnet. A plan is a `.ipplan.json` file in the library, next to diagrams and the other tools. Keep one plan for the whole network, one per site folder, or both. A diagram, cable map, circuit inventory, change runbook, and rack elevation are never rewritten, moved, or deleted by this tool, except for the diagram tag updates you confirm, described in [Where is this used?](#where-is-this-used). GitHub sync does not upload `.ipplan.json` files. Nothing here scans, pings, or reads a device. Every value is typed, pasted, or imported.
+
+### IP and VLAN plan screen
+
+The screen works the same way as the other tool start screens. It offers **Start an IP and VLAN plan**, **Import CSV**, and the plans already in the library. Search matches the file name, the path, tags, the site and owner, and subnet and VLAN names. **Names only** limits that search to the file name and path. **Grid** and **List**, **Auto-refresh**, **Filter by tag**, the collapsible tag sections, and **Untagged** last behave as they do for cable maps. Each card has a small picture of the plan with the name, the site, and the subnet and VLAN counts, then **Bookmark**, **Present**, **Share**, **Rename**, **Move to…**, **Duplicate**, and **Delete**. A card can be dragged onto a folder in the left pane. A rename that types another tool's extension is refused.
+
+On the dashboard, plans have their own collapsible **IP and VLAN plans** section after **Rack elevations**, with the same cards, grid and list toggle, and page size choice. Dashboard search, **Select**, tags, trash, **Undo**, folder counts (`2 diagrams · 1 IP plan`), Recent, Bookmarks, and Who's editing include them. Trash has an **IP and VLAN plans** filter.
+
+### Plan, subnets, and VLANs
+
+The editor has five tabs: **Overview**, **Subnets**, **VLANs**, **Plan**, and **Where used**. **Plan** has folding groups:
+
+| Group | Fields |
+| --- | --- |
+| Plan | Site, Location or address, Owner or team |
+| Allocations | IPv4 allocations, IPv6 allocations |
+| Services | Domain name, DNS servers, NTP servers, DHCP servers or relay targets |
+| Notes | Notes |
+
+**Subnets** and **VLANs** are grids with the same toolbar as the other tools, including **Columns**, **Filter**, **Group**, **Fill down**, **Bulk edit**, and spreadsheet paste.
+
+| Grid | Columns |
+| --- | --- |
+| Subnets | Prefix, Name, VLAN, VRF, Gateway, DHCP start, DHCP end, DHCP server or relay, Reserved ranges, Purpose, Location, Status, Notes |
+| VLANs | VLAN ID, Name, Purpose, VRF, Status, Notes |
+
+The Subnets grid also shows **Mask**, **Usable**, and **Usable range**, worked out from the prefix, for IPv4 and IPv6. Changing a VLAN ID in the VLANs grid changes it on the subnets that use it. **Duplicate** on a subnet leaves the copy's prefix blank, so it does not overlap the original.
+
+**Overview** shows the totals, the checks, and each VRF's address blocks with how much of each block is in subnets and the subnets nested by prefix. Choosing a check or a prefix opens its row.
+
+The checks name a missing or bad prefix, a prefix with host bits set, a VLAN that is not a number from 1 to 4094, listed twice, or missing from the VLANs table, a subnet outside the plan's allocations, a DHCP scope with no start or end, in the wrong order, or covering the gateway or a reserved range, and a reserved range that is not an address or a range or is outside its subnet. These checks never block a save.
+
+### Overlapping subnets
+
+Two subnets overlap when they are in the same VRF and their ranges share an address. A blank VRF is the global table, and VRF names ignore case. An edit that makes a new overlap opens **Allow overlap?**, which names the subnets and has a **Note** field. **Allow overlap** keeps the edit and records the approval with the date and the note. **Cancel** throws the edit away.
+
+An allowed overlap stays visible. Both rows get a different background and border, and an **Overlap allowed** badge with the other prefix. **Revoke** removes the approval. An approval is for that pair of prefixes in that VRF only, so changing either prefix needs a new approval. The server refuses to save a plan with an overlap that is not allowed, so another browser, the API, or a restored revision cannot slip one in. Until it is resolved, the editor shows **Not saved** with **Allow overlap** and **Show the subnet**.
+
+### Where is this used?
+
+**Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan…**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**.
+
+Changing a VLAN ID or a prefix that a diagram uses opens a dialog that lists those diagrams. **Update diagrams** saves the plan, then rewrites the matching `vlan:` and `subnet:` tags in each one. A diagram that someone is editing, or that changed since it was read, is skipped and named. **Change plan only** leaves the diagrams as they are, and the diagram's layer picker then lists the old value as not in a linked plan.
+
+Renaming or moving a plan rewrites `nerdgram.ipPlans` in each diagram that links it, after the same confirmation as a renamed link target.
+
+### IP and VLAN plan editor
+
+The open plan uses the same full-bleed editor as the other tools: the folder breadcrumb, the status pill, **Back to IP and VLAN plan**, **More** (Create as template, History, and Bookmark), and **Export**. Saving, the lock, **Take over**, the conflict dialog, **History**, and **Compare** behave the same way. **Present** (F5) shows the plan read-only. A saved plan is up to 8 MB.
+
+### Import a subnet table
+
+**Import CSV** reads a CSV or tab-separated table with a header row. A plain table is read as subnets when it has a prefix column, and as VLANs when it has a VLAN ID column and no prefix column. Headers are matched by column name and common spellings. A subnet that names a VLAN the file does not list adds that VLAN. A CSV exported from a plan fills the plan fields, subnets, and VLANs. Review shows the counts and any overlaps before anything is written.
+
+### IP and VLAN plan export
+
+**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. **CSV** is the whole plan in one file, with **Plan**, **Subnets**, and **VLANs** sections, and the subnet facts as extra read-only columns. It imports back with **Import CSV**. **PDF** and **Print** put the plan record, then each table, on white pages. **Share (HTML)** is one offline HTML file. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+
+### IP and VLAN plan templates
+
+The Template gallery has an **IP and VLAN plans** section after **Rack elevations**. It ships four starters: Small office, Branch office, Campus building, and Data center pod. Every address in them is from a private or documentation range. **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). Saved plan templates are `<data>/.templates/ipplans/<id>.json`, served by `/api/ipplans-templates`. They are browser routes, not part of `/api/v1`.
 
 ## Topology view
 

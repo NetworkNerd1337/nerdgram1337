@@ -72,6 +72,7 @@ describe("cable map tags", () => {
       circuitInventories: 0,
       runbooks: 0,
       rackElevations: 0,
+      ipPlans: 0,
     });
   });
 });

@@ -1,0 +1,97 @@
+import { toCsv } from "../../../server/src/cableMap/csv.ts";
+import { approvalRows, ipPlanCsvRows, visibleTableRows } from "../../../server/src/ipplans/csv.ts";
+import {
+  DEFAULT_IPPLAN_NAME,
+  IPPLAN_TABLES,
+  IPPLAN_TABLE_SPECS,
+  filledPlanGroups,
+  planPlace,
+  type IpPlanDocument,
+  type IpPlanTable,
+} from "../../../server/src/ipplans/model.ts";
+import { downloadText, paintRowsPdf, type PdfRecordSection } from "../cable/download";
+import type { PrintSheetSection } from "../components/PrintSheet";
+
+function safeName(stem: string): string {
+  return stem.trim().replace(/[<>:"/\\|?*]+/g, "-").replace(/\s+/g, " ") || "ip-plan";
+}
+
+export function ipPlanExportName(stem: string, kind: "csv" | "json" | "pdf"): string {
+  const base = safeName(stem);
+  if (kind === "csv") return `${base}-ip-plan.csv`;
+  if (kind === "json") return `${base}.ipplan.json`;
+  return `${base}-ip-plan.pdf`;
+}
+
+/** The title on the PDF, Print, and Share: the document name. */
+export function ipPlanTitle(doc: IpPlanDocument): string {
+  return doc.name.trim() || DEFAULT_IPPLAN_NAME;
+}
+
+/** The site and owner line under the title. */
+export function ipPlanSubtitle(doc: IpPlanDocument): string {
+  return planPlace(doc);
+}
+
+/** The plan fields, then each table, so a CSV round-trips through Import CSV. */
+export function downloadIpPlanCsv(doc: IpPlanDocument, stem = doc.name): void {
+  downloadText(ipPlanExportName(stem, "csv"), toCsv(ipPlanCsvRows(doc)), "text/csv");
+}
+
+/** The whole document, plan fields and overlap approvals included. */
+export function downloadIpPlanJson(doc: IpPlanDocument, stem = doc.name): void {
+  downloadText(ipPlanExportName(stem, "json"), `${JSON.stringify(doc, null, 2)}\n`, "application/json");
+}
+
+/** The plan groups that have text, as PDF Field and Value sections. */
+export function ipPlanPdfRecord(doc: IpPlanDocument): PdfRecordSection[] {
+  return filledPlanGroups(doc).map((group) => ({ heading: group.label, rows: group.rows }));
+}
+
+const TABLE_EMPTY: Record<IpPlanTable, string> = {
+  subnets: "No subnets yet.",
+  vlans: "No VLANs yet.",
+};
+
+/** The PDF: the plan record, the Subnets and VLANs tables, then the allowed overlaps. */
+export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): Promise<void> {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
+  const title = ipPlanTitle(doc);
+  const record = ipPlanPdfRecord(doc);
+  IPPLAN_TABLES.forEach((table, index) => {
+    paintRowsPdf(pdf, visibleTableRows(doc, table), {
+      title,
+      emptyText: TABLE_EMPTY[table],
+      tableHeading: IPPLAN_TABLE_SPECS[table].label,
+      continued: index > 0,
+      ...(index === 0 ? { record, recordEmptyText: "No plan fields are filled in." } : {}),
+    });
+  });
+  const approvals = approvalRows(doc);
+  if (approvals.length > 0) {
+    paintRowsPdf(pdf, approvals, { title, emptyText: "", tableHeading: "Allowed overlaps", continued: true });
+  }
+  pdf.save(ipPlanExportName(stem, "pdf"));
+}
+
+/**
+ * What Print sends to the printer, whichever tab is open: the plan record,
+ * then Subnets, VLANs, and any allowed overlaps, each on a new page.
+ */
+export function ipPlanPrintSections(doc: IpPlanDocument): PrintSheetSection[] {
+  const groups = filledPlanGroups(doc);
+  const record: PrintSheetSection[] =
+    groups.length > 0
+      ? groups.map((group) => ({ heading: group.label, layout: "fields", table: [["Field", "Value"], ...group.rows] }))
+      : [{ heading: "Plan", layout: "fields", table: [["Field", "Value"]], emptyText: "No plan fields are filled in." }];
+  const tables: PrintSheetSection[] = IPPLAN_TABLES.map((table) => ({
+    heading: IPPLAN_TABLE_SPECS[table].label,
+    table: visibleTableRows(doc, table),
+    pageStart: true,
+    emptyText: TABLE_EMPTY[table],
+  }));
+  const approvals = approvalRows(doc);
+  const allowed: PrintSheetSection[] = approvals.length > 0 ? [{ heading: "Allowed overlaps", table: approvals, pageStart: true }] : [];
+  return [...record, ...tables, ...allowed];
+}

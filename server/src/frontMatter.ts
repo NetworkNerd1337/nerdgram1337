@@ -116,6 +116,11 @@ export type DiagramPatch = {
   hubLayout?: string | null;
   /** Opt-in layered views. `true` stores the key. Any other value removes it. */
   layers?: boolean | null;
+  /**
+   * Library paths of linked IP and VLAN plans. Stored under `nerdgram.ipPlans`.
+   * `null` or an empty list removes the key.
+   */
+  ipPlans?: string[] | null;
 };
 
 export type DiagramDocument = {
@@ -145,6 +150,8 @@ export type DiagramDocument = {
   hubLayout: string | null;
   /** True only when `nerdgram.layers` is the boolean `true`. */
   layers: boolean;
+  /** Library paths from `nerdgram.ipPlans`, in file order, without duplicates. */
+  ipPlans: string[];
   elk: Record<string, Scalar>;
   /** Parsed `config` object. Empty when the header failed or was absent. */
   config: Record<string, unknown>;
@@ -401,6 +408,7 @@ function emptyDocument(): DiagramDocument {
     flowchartCurve: null,
     hubLayout: null,
     layers: false,
+    ipPlans: [],
     elk: {},
     config: {},
     initConfig: {},
@@ -537,6 +545,7 @@ export function parseDiagram(source: string): DiagramDocument {
     category: (asString(nerdgram.category) ?? "").trim(),
     hubLayout: asString(nerdgram.hubLayout),
     layers: nerdgram.layers === true,
+    ipPlans: asTags(nerdgram.ipPlans),
     displayMode: asString(data.displayMode),
     ...config,
   };
@@ -729,6 +738,12 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
   if ("layers" in patch) {
     if (patch.layers === true) setOrClear(doc, [NERDGRAM, "layers"], true);
     else if (doc.getIn([NERDGRAM, "layers"]) != null) setOrClear(doc, [NERDGRAM, "layers"], null);
+  }
+  if ("ipPlans" in patch) {
+    const plans = (patch.ipPlans ?? [])
+      .map((plan) => plan.trim().replace(/\\/g, "/").replace(/^\/+/, ""))
+      .filter((plan, index, all) => plan && all.indexOf(plan) === index);
+    setOrClear(doc, [NERDGRAM, "ipPlans"], plans);
   }
   if ("theme" in patch) setOrClear(doc, ["config", "theme"], patch.theme?.trim() ?? null);
   if ("look" in patch) setOrClear(doc, ["config", "look"], patch.look?.trim() ?? null);

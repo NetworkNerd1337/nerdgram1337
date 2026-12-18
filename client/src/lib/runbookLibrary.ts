@@ -130,6 +130,7 @@ export function runbookRenameMessage(name: string): string | null {
   if (/\.cablemap\.json$/i.test(stem)) return "Change runbooks are not cable maps.";
   if (/\.circuits\.json$/i.test(stem)) return "Change runbooks are not circuit inventories.";
   if (/\.racks\.json$/i.test(stem)) return "Change runbooks are not rack elevations.";
+  if (/\.ipplan\.json$/i.test(stem)) return "Change runbooks are not IP and VLAN plans.";
   if (/[\\/]/.test(stem)) return "Type a file name, not a folder path.";
   if (!stem || stem === "." || stem === "..") return "Name is required";
   return null;

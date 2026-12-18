@@ -2,6 +2,7 @@ import { CABLE_TEMPLATE_CATEGORY } from "../../../server/src/cableMap/templates.
 import { CIRCUIT_TEMPLATE_CATEGORY } from "../../../server/src/circuits/templates.ts";
 import { RUNBOOK_TEMPLATE_CATEGORY } from "../../../server/src/runbooks/templates.ts";
 import { RACKS_TEMPLATE_CATEGORY } from "../../../server/src/racks/templates.ts";
+import { IPPLAN_TEMPLATE_CATEGORY } from "../../../server/src/ipplans/templates.ts";
 import type { TreeNode } from "../types";
 
 export type TemplateCardFields = {
@@ -113,6 +114,11 @@ export function racksTemplatesHref(): string {
   return `/templates?category=${encodeURIComponent(RACKS_TEMPLATE_CATEGORY)}#${templateSectionId(RACKS_TEMPLATE_CATEGORY)}`;
 }
 
+/** Gallery address that lands on the IP and VLAN plans section after a reload. */
+export function ipPlanTemplatesHref(): string {
+  return `/templates?category=${encodeURIComponent(IPPLAN_TEMPLATE_CATEGORY)}#${templateSectionId(IPPLAN_TEMPLATE_CATEGORY)}`;
+}
+
 export function templateEditHref(id: string): string {
   return `/templates/edit/${encodeURIComponent(id)}`;
 }
@@ -130,6 +136,7 @@ export const TEMPLATE_CATEGORIES = [
   CIRCUIT_TEMPLATE_CATEGORY,
   RUNBOOK_TEMPLATE_CATEGORY,
   RACKS_TEMPLATE_CATEGORY,
+  IPPLAN_TEMPLATE_CATEGORY,
   "User created",
 ] as const;
 

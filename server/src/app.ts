@@ -23,6 +23,10 @@ import * as runbookUserTemplates from "./runbooks/userTemplates.js";
 import { isRacksPath } from "./racks/model.js";
 import * as rackElevations from "./racks/store.js";
 import * as racksUserTemplates from "./racks/userTemplates.js";
+import { isIpPlanPath } from "./ipplans/model.js";
+import * as ipPlans from "./ipplans/store.js";
+import * as ipPlanUsage from "./ipplans/usage.js";
+import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import {
   createDevCors,
@@ -1491,6 +1495,87 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/ipplans", async (_req, res) => {
+    try {
+      res.json({ plans: await ipPlans.listIpPlans() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/ipplans/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await ipPlans.readIpPlan(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/ipplans/file", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const expectedHash = typeof req.body?.expectedHash === "string" ? req.body.expectedHash : undefined;
+      const saved = await ipPlans.writeIpPlan(filePath, req.body?.document, {
+        expectedHash,
+        force: req.body?.force === true,
+        lockToken: typeof req.body?.lockToken === "string" ? req.body.lockToken : null,
+      });
+      res.json(saved);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/ipplans/file", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const item = await ipPlans.trashIpPlan(filePath, typeof req.body?.lockToken === "string" ? req.body.lockToken : null);
+      res.json(item);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/ipplans/usage", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await ipPlanUsage.readIpPlanUsage(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/ipplans/retag", async (req, res) => {
+    try {
+      const filePath = String(req.body?.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const changes = ipPlanUsage.parseRetagChanges(req.body?.changes);
+      res.json(await ipPlanUsage.retagIpPlanDiagrams(filePath, changes));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {
       const name = String(req.body?.name || "Cable map");
@@ -1592,7 +1677,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
-      const result = isRacksPath(filePath)
+      const result = isIpPlanPath(filePath)
+        ? await ipPlans.restoreIpPlanRevision(filePath, id, token)
+        : isRacksPath(filePath)
         ? await rackElevations.restoreRackElevationRevision(filePath, id, token)
         : isRunbookPath(filePath)
         ? await runbooks.restoreRunbookRevision(filePath, id, token)
@@ -1620,11 +1707,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       !lower.endsWith(".cablemap.json") &&
       !lower.endsWith(".circuits.json") &&
       !lower.endsWith(".runbook.json") &&
-      !lower.endsWith(".racks.json")
+      !lower.endsWith(".racks.json") &&
+      !lower.endsWith(".ipplan.json")
     ) {
       throw Object.assign(
         new Error(
-          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, .runbook.json change runbooks, and .racks.json rack elevations can be locked",
+          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, .runbook.json change runbooks, .racks.json rack elevations, and .ipplan.json IP and VLAN plans can be locked",
         ),
         {
           status: 400,
@@ -1857,6 +1945,47 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.delete("/api/racks-templates/:id", async (req, res) => {
     try {
       await racksUserTemplates.deleteUserRacksTemplate(String(req.params.id || ""));
+      res.status(204).end();
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/ipplans-templates", async (_req, res) => {
+    try {
+      res.json({ templates: await ipPlanUserTemplates.listUserIpPlanTemplates() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/ipplans-templates/:id", async (req, res) => {
+    try {
+      res.json(await ipPlanUserTemplates.readUserIpPlanTemplate(String(req.params.id || "")));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/ipplans-templates", async (req, res) => {
+    try {
+      res.status(201).json(await ipPlanUserTemplates.createUserIpPlanTemplate(req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/ipplans-templates/:id/rename", async (req, res) => {
+    try {
+      res.json(await ipPlanUserTemplates.renameUserIpPlanTemplate(String(req.params.id || ""), req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/ipplans-templates/:id", async (req, res) => {
+    try {
+      await ipPlanUserTemplates.deleteUserIpPlanTemplate(String(req.params.id || ""));
       res.status(204).end();
     } catch (err) {
       sendError(res, err);

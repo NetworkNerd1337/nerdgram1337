@@ -18,6 +18,9 @@ import { ExportFormatMenu } from "../components/LabExportGroup";
 import { DrillTrail } from "../components/DrillTrail";
 import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
+import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
+import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
+import { checkPlanTags, planNames as linkedPlanNames, unlinkPlanInSource } from "../lib/ipPlanLink";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { RefreshDiffDialog, type RefreshDiff } from "../components/RefreshDiffDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
@@ -324,6 +327,8 @@ export function EditorPage() {
     rowErrors: { row?: number; path?: string; message: string }[];
   } | null>(null);
   const [linkNodeOpen, setLinkNodeOpen] = useState(false);
+  const [ipPlanLinkOpen, setIpPlanLinkOpen] = useState(false);
+  const [ipPlanReload, setIpPlanReload] = useState(0);
   const [linksOpen, setLinksOpen] = useState(false);
   const [linkUpdate, setLinkUpdate] = useState<{ from: string; to: string; files: string[] } | null>(null);
   const [linkedFrom, setLinkedFrom] = useState<{ path: string; target: string; line: number }[]>([]);
@@ -1103,6 +1108,14 @@ export function EditorPage() {
 
   const readOnly = access !== "edit";
   const info = useMemo(() => parseDiagram(code), [code]);
+  const linkedPlanPaths = info.ipPlans;
+  const linkedPlans = useLinkedIpPlans(linkedPlanPaths, ipPlanReload);
+  const linkedPlanList = useMemo(
+    () => linkedPlans.map((plan) => ({ path: plan.path, name: plan.status === "ready" ? plan.document.name : "" })),
+    [linkedPlans],
+  );
+  const linkedNames = useMemo(() => linkedPlanNames(linkedPlans), [linkedPlans]);
+  const planCheck = useMemo(() => checkPlanTags(code, linkedPlans), [code, linkedPlans]);
   const previewSurface = useMemo(() => {
     const theme = info.malformed ? FALLBACK_THEME : (info.theme ?? FALLBACK_THEME);
     const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
@@ -1835,6 +1848,7 @@ export function EditorPage() {
                 onSuggest={() => setGroupsOpen(true)}
                 onLink={() => setLinkNodeOpen(true)}
                 onLinks={() => setLinksOpen(true)}
+                onAddFromPlan={() => setIpPlanLinkOpen(true)}
                 onSource={setCode}
                 showTopology={topologyEligible}
                 hasTopology={hasTopology}
@@ -1850,6 +1864,11 @@ export function EditorPage() {
               svgMark={svgHtml ?? ""}
             onSource={setCode}
             showToggle={false}
+            plans={linkedPlanList}
+            planNames={linkedNames}
+            planCheck={planCheck}
+            onAddFromPlan={readOnly || !loaded ? undefined : () => setIpPlanLinkOpen(true)}
+            onUnlinkPlan={readOnly ? undefined : (planPath) => setCode(unlinkPlanInSource(code, planPath))}
           />
           </div>
           <DrillTrail
@@ -1993,6 +2012,19 @@ export function EditorPage() {
             })().catch((err: unknown) => {
               setLoadError(err instanceof Error ? err.message : "Could not rename the file");
             });
+          }}
+        />
+      ) : null}
+      {ipPlanLinkOpen ? (
+        <IpPlanLinkDialog
+          source={code}
+          nodeId={nodeIdAtCursor(code)}
+          linkedPlans={linkedPlanPaths}
+          onClose={() => setIpPlanLinkOpen(false)}
+          onApply={(next) => {
+            setCode(next);
+            setIpPlanLinkOpen(false);
+            setIpPlanReload((current) => current + 1);
           }}
         />
       ) : null}

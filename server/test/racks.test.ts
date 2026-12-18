@@ -504,6 +504,7 @@ describe("rack elevation files", () => {
       circuitInventories: 0,
       runbooks: 0,
       rackElevations: 1,
+      ipPlans: 0,
     });
   });
 

@@ -3,6 +3,7 @@ import { isCableMapPath } from "../../../server/src/cableMap/model.ts";
 import { isCircuitInventoryPath } from "../../../server/src/circuits/model.ts";
 import { isRunbookPath } from "../../../server/src/runbooks/model.ts";
 import { isRacksPath } from "../../../server/src/racks/model.ts";
+import { isIpPlanPath } from "../../../server/src/ipplans/model.ts";
 import { joinPath, displayName } from "./paths.ts";
 
 /** Stable empty list so a missing index does not change every render. */
@@ -25,9 +26,10 @@ export function circuitInventoryPresentHref(filePath: string): string {
   return `/tools/circuits/edit/${filePath}?present=1`;
 }
 
-/** Where a library file opens: the rack, runbook, circuit, cable, or diagram editor. */
+/** Where a library file opens: the IP plan, rack, runbook, circuit, cable, or diagram editor. */
 export function libraryEditHref(filePath: string): string {
   if (isRacksPath(filePath)) return `/tools/racks/edit/${filePath}`;
+  if (isIpPlanPath(filePath)) return `/tools/ipplans/edit/${filePath}`;
   if (isRunbookPath(filePath)) return `/tools/runbooks/edit/${filePath}`;
   if (isCircuitInventoryPath(filePath)) return circuitInventoryEditHref(filePath);
   if (isCableMapPath(filePath)) return `/tools/cables/edit/${filePath}`;
