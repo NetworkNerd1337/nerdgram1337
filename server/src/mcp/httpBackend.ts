@@ -1,6 +1,15 @@
 import { httpFail } from "../storage.js";
 import { trimTrailingSlashes } from "../trim.js";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
+import { TOOL_KIND_INFO, toolExtensionsText, toolKindOfPath, type ToolKind } from "../toolKinds.js";
+
+/** The /api/v1 segment for a tool document path. A path with no tool extension is refused before any call. */
+function toolSegment(filePath: string, wanted?: ToolKind): ToolKind {
+  const kind = toolKindOfPath(filePath);
+  if (!kind) throw httpFail(400, `path must end in ${toolExtensionsText()}. Use the diagram tools for .mmd files.`, "invalid");
+  if (wanted && kind !== wanted) throw httpFail(400, `A ${TOOL_KIND_INFO[wanted].label} path ends in ${TOOL_KIND_INFO[wanted].ext}.`, "invalid");
+  return kind;
+}
 
 type TreeNode = { type?: string; path?: string; children?: TreeNode[] };
 
@@ -225,6 +234,80 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
         ...(input.note != null ? { note: input.note } : {}),
         ...(input.id != null ? { id: input.id } : {}),
       });
+      return result.json;
+    },
+    async documents(input) {
+      const query = new URLSearchParams();
+      if (input.q) query.set("q", input.q);
+      if (input.folder) query.set("folder", input.folder);
+      if (input.limit != null) query.set("limit", String(input.limit));
+      if (input.cursor) query.set("cursor", input.cursor);
+      const suffix = query.toString();
+      const result = await call("GET", `/api/v1/${input.kind}${suffix ? `?${suffix}` : ""}`);
+      return result.json;
+    },
+    async documentGet(filePath) {
+      const kind = toolSegment(filePath);
+      const result = await call("GET", `/api/v1/${kind}/content?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async documentCreate(input) {
+      const kind = toolSegment(input.path);
+      const result = await call("POST", `/api/v1/${kind}`, input);
+      return result.json;
+    },
+    async documentPut(input) {
+      const kind = toolSegment(input.path);
+      const result = await call("PUT", `/api/v1/${kind}`, {
+        path: input.path,
+        document: input.document,
+        ...(input.expectedHash != null ? { expectedHash: input.expectedHash } : { force: true }),
+      });
+      return result.json;
+    },
+    async documentCheck(filePath) {
+      const kind = toolSegment(filePath);
+      const result = await call("GET", `/api/v1/${kind}/check?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async documentCsv(filePath) {
+      const kind = toolSegment(filePath);
+      const result = await call("GET", `/api/v1/${kind}/csv?path=${encodeURIComponent(filePath)}`);
+      return { path: filePath, csv: result.bytes.toString("utf8") };
+    },
+    async documentImport(input) {
+      const kind = toolSegment(input.path);
+      const result = await call("POST", `/api/v1/${kind}/import`, input);
+      return result.json;
+    },
+    async documentTemplates(kind) {
+      const result = await call("GET", `/api/v1/${kind}/templates`);
+      return result.json;
+    },
+    async rackElevation(input) {
+      toolSegment(input.path, "racks");
+      const query = new URLSearchParams({ path: input.path });
+      for (const key of ["face", "row", "rack", "background"] as const) {
+        const value = input[key];
+        if (value != null) query.set(key, value);
+      }
+      const result = await call("GET", `/api/v1/racks/elevation?${query.toString()}`);
+      return result.bytes.toString("utf8");
+    },
+    async cableTrace(input) {
+      toolSegment(input.path, "cablemaps");
+      const query = new URLSearchParams({ path: input.path, cable: input.cable });
+      const result = await call("GET", `/api/v1/cablemaps/trace?${query.toString()}`);
+      return result.json;
+    },
+    async ipPlanUsage(filePath) {
+      toolSegment(filePath, "ipplans");
+      const result = await call("GET", `/api/v1/ipplans/usage?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async ipPlanRetag(input) {
+      toolSegment(input.path, "ipplans");
+      const result = await call("POST", "/api/v1/ipplans/retag", { path: input.path, changes: input.changes });
       return result.json;
     },
     async diagramPaths() {

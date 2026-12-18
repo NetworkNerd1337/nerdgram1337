@@ -230,6 +230,55 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram replace` | `POST /api/v1/replace/preview` |
 | `nerdgram replace --yes` | `POST /api/v1/replace/apply` |
 | `nerdgram replace --undo` | `POST /api/v1/replace/undo` |
+| none | `GET /api/v1/cablemaps` |
+| none | `GET /api/v1/cablemaps/content` |
+| none | `POST /api/v1/cablemaps` |
+| none | `PUT /api/v1/cablemaps` |
+| none | `DELETE /api/v1/cablemaps` |
+| none | `GET /api/v1/cablemaps/check` |
+| none | `GET /api/v1/cablemaps/csv` |
+| none | `POST /api/v1/cablemaps/import` |
+| none | `GET /api/v1/cablemaps/templates` |
+| none | `GET /api/v1/cablemaps/trace` |
+| none | `GET /api/v1/circuits` |
+| none | `GET /api/v1/circuits/content` |
+| none | `POST /api/v1/circuits` |
+| none | `PUT /api/v1/circuits` |
+| none | `DELETE /api/v1/circuits` |
+| none | `GET /api/v1/circuits/check` |
+| none | `GET /api/v1/circuits/csv` |
+| none | `POST /api/v1/circuits/import` |
+| none | `GET /api/v1/circuits/templates` |
+| none | `GET /api/v1/runbooks` |
+| none | `GET /api/v1/runbooks/content` |
+| none | `POST /api/v1/runbooks` |
+| none | `PUT /api/v1/runbooks` |
+| none | `DELETE /api/v1/runbooks` |
+| none | `GET /api/v1/runbooks/check` |
+| none | `GET /api/v1/runbooks/csv` |
+| none | `POST /api/v1/runbooks/import` |
+| none | `GET /api/v1/runbooks/templates` |
+| none | `GET /api/v1/racks` |
+| none | `GET /api/v1/racks/content` |
+| none | `POST /api/v1/racks` |
+| none | `PUT /api/v1/racks` |
+| none | `DELETE /api/v1/racks` |
+| none | `GET /api/v1/racks/check` |
+| none | `GET /api/v1/racks/csv` |
+| none | `POST /api/v1/racks/import` |
+| none | `GET /api/v1/racks/templates` |
+| none | `GET /api/v1/racks/elevation` |
+| none | `GET /api/v1/ipplans` |
+| none | `GET /api/v1/ipplans/content` |
+| none | `POST /api/v1/ipplans` |
+| none | `PUT /api/v1/ipplans` |
+| none | `DELETE /api/v1/ipplans` |
+| none | `GET /api/v1/ipplans/check` |
+| none | `GET /api/v1/ipplans/csv` |
+| none | `POST /api/v1/ipplans/import` |
+| none | `GET /api/v1/ipplans/templates` |
+| none | `GET /api/v1/ipplans/usage` |
+| none | `POST /api/v1/ipplans/retag` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |
 | `nerdgram sync` | loopback sign-in. `GET /api/sync/status` is not limited to loopback. |
@@ -237,7 +286,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram doctor` | none |
 <!-- /cli-route-map -->
 
-`nerdgram put` sends `force: true`, so it is the overwrite route, not `POST /api/v1/diagrams`. That POST creates a file and fails when the path exists. There is no `nerdgram` command for it, for folders, for linting unsaved source, for `GET /api/v1/render`, for generate preview, for listing history, or for renaming or deleting a baseline. Those are in the endpoint table in [Automation API](api.md).
+`nerdgram put` sends `force: true`, so it is the overwrite route, not `POST /api/v1/diagrams`. That POST creates a file and fails when the path exists. There is no `nerdgram` command for it, for folders, for linting unsaved source, for `GET /api/v1/render`, for generate preview, for listing history, or for renaming or deleting a baseline. Those are in the endpoint table in [Automation API](api.md). Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have no `nerdgram` command yet. Script them with the routes in [Tool documents](api.md#tool-documents), or use the MCP tools in [MCP server](mcp.md#tool-documents).
 
 ## MCP
 

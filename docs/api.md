@@ -12,6 +12,7 @@
 - [Schemas](#schemas)
 - [Status codes](#status-codes)
 - [Endpoints](#endpoints)
+- [Tool documents](#tool-documents)
 - [Generate and refresh](#generate-and-refresh)
 - [One call builds the whole diagram](#one-call-builds-the-whole-diagram)
 
@@ -29,7 +30,7 @@ On Node.js, revoke a token on that same page. In Docker, revoke it with `docker 
 
 ## Scopes
 
-A token is `read` or `read-write`. Read can list, search, fetch source, export, lint, render, preview link repairs, list translators, and convert an export. Read-write can also create, update, rename, move, duplicate, trash, generate, refresh, apply link repairs, and upsert a converted document. A read token that tries to write gets **403**. A missing, wrong, or revoked token gets **401**.
+A token is `read` or `read-write`. Read can list, search, fetch source, export, lint, render, preview link repairs, list translators, and convert an export. Read-write can also create, update, rename, move, duplicate, trash, generate, refresh, apply link repairs, and upsert a converted document. The same scopes apply to cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans: a read token can list, read, check, export CSV, and list templates, and a read-write token can also create, replace, import, trash, and retag. A read token that tries to write gets **403**. A missing, wrong, or revoked token gets **401**.
 
 ## MCP
 
@@ -45,7 +46,7 @@ The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `
 
 The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
 
-Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=` does not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=` and the tool document deletes, such as `DELETE /api/v1/runbooks?path=`, do not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
 
@@ -61,7 +62,7 @@ A **400** is a malformed request or content that fails validation. Generate and 
 
 **401** is a missing, unknown, or revoked token, on every route except the OpenAPI document and the two schema routes. **403** is a read token calling a read-write route, a `Host` that is not allowed, or an `Origin` that is not allowed.
 
-**409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write that changes the diagram: save, rename, move, trash, and restore. Creating, renaming, and removing a baseline are not locked, and they do not change the `.mmd` file.
+**409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write that changes the diagram or tool document: save, rename, move, trash, and restore. Creating, renaming, and removing a baseline are not locked, and they do not change the `.mmd` file.
 
 The JSON `lock` object includes `instanceName`, `hostname`, `acquiredAt`, `heartbeatAt`, and `sameInstance`. `acquiredAt` and `heartbeatAt` are ISO timestamps. When another instance holds the diagram, `error` names that instance and does not include a clock time. `nerdgram` prints that same sentence. The editor formats `acquiredAt` with [Date and time format](features.md#date-and-time-format). A lock on this computer still says the diagram is open in another window. **429** is the render limit, with `Retry-After`. **400** is a rejected body or query. The table below is every route. The purpose is the success response.
 
@@ -69,7 +70,7 @@ The fields are the main query parameters or JSON body.
 
 ## Endpoints
 
-Cable maps are browser routes, not `/api/v1`. `GET /api/cablemaps` lists `.cablemap.json` files. `GET /api/cablemaps/file` reads one (`path`). `PUT /api/cablemaps/file` writes one (`path`, `document`, optional `expectedHash`, optional `force`). The body is compact JSON. This route accepts up to 8 MB. A larger map is **413** `too_large`. Other JSON routes stay at 5 MB. A new name that already exists is **409** `exists` with `suggestedPath`, and that call does not replace the file. `force` moves the previous file to the trash, then writes. A stale `expectedHash` is **409** `conflict`.
+The browser editor uses the routes in this paragraph and the two after it. Scripts use the token routes in [Tool documents](#tool-documents). `GET /api/cablemaps` lists `.cablemap.json` files. `GET /api/cablemaps/file` reads one (`path`). `PUT /api/cablemaps/file` writes one (`path`, `document`, optional `expectedHash`, optional `force`). The body is compact JSON. This route accepts up to 8 MB. A larger map is **413** `too_large`. Other JSON routes stay at 5 MB. A new name that already exists is **409** `exists` with `suggestedPath`, and that call does not replace the file. `force` moves the previous file to the trash, then writes. A stale `expectedHash` is **409** `conflict`.
 
 `GET /api/trash` returns `{ items }`. Each item has `id`, `originalPath`, `name`, `type` (`file` or `folder`), `deletedAt`, and `favorites`. A cable map also has `kind: "cablemap"`. A folder may include `itemCount`, the number of `.mmd` and `.cablemap.json` files inside it. Files omit `itemCount`. Older clients can ignore the field. `POST /api/trash/restore` with `{ id }` puts the item back at `originalPath`, creating any missing parent folders. `DELETE /api/trash/item?id=` deletes one item permanently. `POST /api/trash/empty` deletes every item.
 
@@ -128,6 +129,55 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | POST | `/api/v1/replace/preview` | `read` | Previews a find and replace. Nothing is written. | body `find`, `replace`, `matchCase`, `wholeWord`, `regex`, `includeFrontMatter`, `scope` |
 | POST | `/api/v1/replace/apply` | `read-write` | Applies a previewed replace. Each saved diagram becomes a revision first. | body `find`, `replace`, `files` (`path`, `hash`, `skipMatchIds`) |
 | POST | `/api/v1/replace/undo` | `read-write` | Undoes one replace. Files edited since that replace are skipped. | body `id` |
+| GET | `/api/v1/cablemaps` | `read` | Lists every cable map with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/cablemaps/content` | `read` | Reads one cable map: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.cablemap.json`. | query `path` (required) |
+| POST | `/api/v1/cablemaps` | `read-write` | Creates a cable map from `document`, or from a `template` id. A template copy is named after the file unless `name` is set. **409** `exists` when the path is taken. **404** for an unknown template. **201** on success. | body `path`, `document` or `template`, `name` |
+| PUT | `/api/v1/cablemaps` | `read-write` | Creates or replaces a cable map. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/cablemaps` | `read-write` | Moves a cable map to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/cablemaps/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/cablemaps/csv` | `read` | Returns the editor's CSV export as `text/csv`. The import route reads it back. | query `path` (required) |
+| POST | `/api/v1/cablemaps/import` | `read-write` | Creates a cable map from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. | body `path`, `text`, `name`, `force`, `format` (`csv` or `netbox`) |
+| GET | `/api/v1/cablemaps/templates` | `read` | Lists built-in and saved cable map templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
+| GET | `/api/v1/cablemaps/trace` | `read` | Follows one cable or port through the patch panels. `steps` lists each hop. `warning` explains a trace that stops early. | query `path`, `cable` (a cable ID, run id, or end text) |
+| GET | `/api/v1/circuits` | `read` | Lists every circuit inventory with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/circuits/content` | `read` | Reads one circuit inventory: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.circuits.json`. | query `path` (required) |
+| POST | `/api/v1/circuits` | `read-write` | Creates a circuit inventory from `document`, or from a `template` id. A template copy is named after the file unless `name` is set. **409** `exists` when the path is taken. **404** for an unknown template. **201** on success. | body `path`, `document` or `template`, `name` |
+| PUT | `/api/v1/circuits` | `read-write` | Creates or replaces a circuit inventory. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/circuits` | `read-write` | Moves a circuit inventory to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/circuits/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/circuits/csv` | `read` | Returns the editor's CSV export as `text/csv`. The import route reads it back. | query `path` (required) |
+| POST | `/api/v1/circuits/import` | `read-write` | Creates a circuit inventory from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. | body `path`, `text`, `name`, `force` |
+| GET | `/api/v1/circuits/templates` | `read` | Lists built-in and saved circuit inventory templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
+| GET | `/api/v1/runbooks` | `read` | Lists every change runbook with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/runbooks/content` | `read` | Reads one change runbook: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.runbook.json`. | query `path` (required) |
+| POST | `/api/v1/runbooks` | `read-write` | Creates a change runbook from `document`, or from a `template` id. A template copy is named after the file unless `name` is set. **409** `exists` when the path is taken. **404** for an unknown template. **201** on success. | body `path`, `document` or `template`, `name` |
+| PUT | `/api/v1/runbooks` | `read-write` | Creates or replaces a change runbook. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/runbooks` | `read-write` | Moves a change runbook to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/runbooks/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/runbooks/csv` | `read` | Returns the editor's CSV export as `text/csv`. The import route reads it back. | query `path` (required) |
+| POST | `/api/v1/runbooks/import` | `read-write` | Creates a change runbook from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. | body `path`, `text`, `name`, `force` |
+| GET | `/api/v1/runbooks/templates` | `read` | Lists built-in and saved change runbook templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
+| GET | `/api/v1/racks` | `read` | Lists every rack elevation with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/racks/content` | `read` | Reads one rack elevation: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.racks.json`. | query `path` (required) |
+| POST | `/api/v1/racks` | `read-write` | Creates a rack elevation from `document`, or from a `template` id. A template copy is named after the file unless `name` is set. **409** `exists` when the path is taken. **404** for an unknown template. **201** on success. | body `path`, `document` or `template`, `name` |
+| PUT | `/api/v1/racks` | `read-write` | Creates or replaces a rack elevation. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/racks` | `read-write` | Moves a rack elevation to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/racks/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/racks/csv` | `read` | Returns the editor's CSV export as `text/csv`. The import route reads it back. | query `path` (required) |
+| POST | `/api/v1/racks/import` | `read-write` | Creates a rack elevation from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. | body `path`, `text`, `name`, `force` |
+| GET | `/api/v1/racks/templates` | `read` | Lists built-in and saved rack elevation templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
+| GET | `/api/v1/racks/elevation` | `read` | Returns the rack elevation picture as `image/svg+xml`, the same drawing the editor exports. | query `path`, `face` (`front`, `rear`, or `both`), `row`, `rack`, `background` (hex) |
+| GET | `/api/v1/ipplans` | `read` | Lists every IP and VLAN plan with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/ipplans/content` | `read` | Reads one IP and VLAN plan: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.ipplan.json`. | query `path` (required) |
+| POST | `/api/v1/ipplans` | `read-write` | Creates a IP and VLAN plan from `document`, or from a `template` id. A template copy is named after the file unless `name` is set. **409** `exists` when the path is taken. **404** for an unknown template. **201** on success. An unapproved subnet overlap is **400** `overlap`. | body `path`, `document` or `template`, `name` |
+| PUT | `/api/v1/ipplans` | `read-write` | Creates or replaces a IP and VLAN plan. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. An unapproved subnet overlap is **400** `overlap`. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/ipplans` | `read-write` | Moves a IP and VLAN plan to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/ipplans/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/ipplans/csv` | `read` | Returns the editor's CSV export as `text/csv`. The import route reads it back. | query `path` (required) |
+| POST | `/api/v1/ipplans/import` | `read-write` | Creates a IP and VLAN plan from CSV or tab-separated text with a header row, using the editor's importer. `ignored` lists header cells that matched no column. **409** `exists` unless `force` is true. **201** on success. An unapproved subnet overlap is **400** `overlap`. | body `path`, `text`, `name`, `force`, `overlapNote` |
+| GET | `/api/v1/ipplans/templates` | `read` | Lists built-in and saved IP and VLAN plan templates. Each has `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`). | optional query `limit`, `cursor` |
+| GET | `/api/v1/ipplans/usage` | `read` | Lists the diagrams that link the plan, and for each VLAN ID and subnet the diagrams that tag it. | query `path` |
+| POST | `/api/v1/ipplans/retag` | `read-write` | Rewrites VLAN and subnet tags in every diagram that links the plan, after a VLAN ID or prefix changed. A locked diagram, or one that changed during the call, is skipped and listed. Each saved diagram keeps a revision. | body `path`, `changes` (`kind` `vlan` or `subnet`, `from`, `to`) |
 <!-- /v1-route-table -->
 
 `nerdgram` calls these routes as listed in [docs/cli.md](cli.md#command-to-route-map). Routes with no command are API-only: create (as opposed to overwrite), folders, lint of unsaved source, GET render, generate preview, history list, baseline rename or delete, the translator list, and convert. `nerdgram convert` does the same mapping on this computer and does not call the API.
@@ -180,6 +230,71 @@ Lint reuses the same checks as the editor:
 curl -fsS "http://127.0.0.1:8787/api/v1/lint?path=Welcome.mmd" \
   -H "Authorization: Bearer ng_your_token"
 ```
+
+## Tool documents
+
+Cable maps (`.cablemap.json`), circuit inventories (`.circuits.json`), change runbooks (`.runbook.json`), rack elevations (`.racks.json`), and IP and VLAN plans (`.ipplan.json`) each have the same nine routes. `{kind}` is `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. Every route is in the [endpoint table](#endpoints).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/v1/{kind}` | Lists documents, with `q` and `folder` filters |
+| `GET /api/v1/{kind}/content` | Reads one document and its `hash` |
+| `POST /api/v1/{kind}` | Creates from `document` or a `template` id |
+| `PUT /api/v1/{kind}` | Creates or replaces, with `expectedHash` or `force` |
+| `DELETE /api/v1/{kind}` | Moves to the trash |
+| `GET /api/v1/{kind}/check` | The editor's warnings |
+| `GET /api/v1/{kind}/csv` | The editor's CSV export |
+| `POST /api/v1/{kind}/import` | Creates from CSV or tab-separated text |
+| `GET /api/v1/{kind}/templates` | Built-in and saved templates |
+
+Four routes belong to one tool: `GET /api/v1/cablemaps/trace`, `GET /api/v1/racks/elevation`, `GET /api/v1/ipplans/usage`, and `POST /api/v1/ipplans/retag`.
+
+These routes use the same stores as the editors. A save keeps the previous file as a revision, respects an edit lock (**423**), and is refused over 8 MB (**413**). The JSON body limit on these writes is 9 MB, the same as the cable map editor. A document is normalized on save: unknown fields are dropped and missing fields get their defaults. An IP and VLAN plan with a subnet overlap that has no approval is **400** `overlap`, and the body lists `overlaps`. Saving identical bytes is a no-op, even with a stale `expectedHash`.
+
+Rename, move, duplicate, trash, and history already take any library file. `POST /api/v1/diagrams/rename`, `POST /api/v1/diagrams/move`, `POST /api/v1/diagrams/duplicate`, `DELETE /api/v1/diagrams`, `GET /api/v1/history`, `GET /api/v1/history/diff`, and the baseline routes accept a tool document path. Renaming or moving an IP and VLAN plan updates the diagrams that link it. `GET /api/v1/diagrams`, `GET /api/v1/search`, and `GET /api/v1/export` still list diagrams only. Contract 1 does not change their responses.
+
+To change one field, read the document, edit it, and send the whole document back with the hash you read:
+
+```bash
+TOKEN=ng_your_token
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:8787/api/v1/runbooks/content?path=Changes/Core%20upgrade.runbook.json" > runbook.json
+```
+
+```bash
+jq '{path: .path, expectedHash: .hash, document: (.document | .name = "Core upgrade (approved)")}' runbook.json |
+  curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data-binary @- http://127.0.0.1:8787/api/v1/runbooks
+```
+
+Create a rack elevation from a built-in template, then fetch its picture:
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/api/v1/racks/templates
+```
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"path":"Sites/Hall A.racks.json","template":"<id from the list>"}' \
+  http://127.0.0.1:8787/api/v1/racks
+```
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:8787/api/v1/racks/elevation?path=Sites/Hall%20A.racks.json&face=both&background=%23ffffff" > hall-a.svg
+```
+
+Import a circuit inventory from a spreadsheet saved as CSV. The header names the columns the way the editor's Import does. `ignored` lists header cells that matched nothing:
+
+```bash
+jq -Rs '{path: "WAN/Carriers.circuits.json", text: .}' carriers.csv |
+  curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data-binary @- http://127.0.0.1:8787/api/v1/circuits/import
+```
+
+Cable map import reads a cable schedule (`format` `csv`, the default) or a NetBox cable export (`format` `netbox`). IP and VLAN plan import refuses overlapping subnets unless `overlapNote` is set. That note approves each overlap in the imported table, the way the editor's approval does. `GET /api/v1/ipplans/usage` before a VLAN or prefix change shows which diagrams tag it. `POST /api/v1/ipplans/retag` then rewrites those tags, with `changes` such as `[{"kind":"vlan","from":10,"to":110}]`.
+
+The MCP tools for these documents are in [MCP server](mcp.md#tool-documents).
 
 ## Generate and refresh
 

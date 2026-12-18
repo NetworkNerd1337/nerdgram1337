@@ -39,6 +39,18 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_replace_preview: ["find", "replace", "matchCase", "wholeWord", "regex", "includeFrontMatter", "scope"],
   nerdgram_replace_apply: ["find", "replace", "matchCase", "wholeWord", "regex", "includeFrontMatter", "scope", "files"],
   nerdgram_baseline: ["path", "name", "note", "id"],
+  nerdgram_documents: ["kind", "q", "folder", "limit", "cursor"],
+  nerdgram_document_get: ["path"],
+  nerdgram_document_check: ["path"],
+  nerdgram_document_csv: ["path"],
+  nerdgram_document_templates: ["kind"],
+  nerdgram_rack_elevation: ["path", "face", "row", "rack", "background"],
+  nerdgram_cable_trace: ["path", "cable"],
+  nerdgram_ipplan_usage: ["path"],
+  nerdgram_document_create: ["path", "document", "template", "name"],
+  nerdgram_document_put: ["path", "document", "expectedHash"],
+  nerdgram_document_import: ["path", "text", "name", "format", "overlapNote", "force"],
+  nerdgram_ipplan_retag: ["path", "changes"],
 };
 
 function app() {

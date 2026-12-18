@@ -1,0 +1,280 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { buildOpenApiSpec, TOOL_OPERATIONS } from "../src/openapi.js";
+import { CABLE_TEMPLATES } from "../src/cableMap/templates.js";
+import { CIRCUIT_TEMPLATES } from "../src/circuits/templates.js";
+import { RUNBOOK_TEMPLATES } from "../src/runbooks/templates.js";
+import { RACKS_TEMPLATES } from "../src/racks/templates.js";
+import { IPPLAN_TEMPLATES, ipPlanTemplateById } from "../src/ipplans/templates.js";
+import { TOOL_KINDS, toolKindExtension, type ToolKind } from "../src/toolKinds.js";
+import { makeTempDataDir } from "./helpers.js";
+
+const HOST = "127.0.0.1:8787";
+
+const FIRST_TEMPLATE: Record<ToolKind, string> = {
+  cablemaps: CABLE_TEMPLATES[0]!.id,
+  circuits: CIRCUIT_TEMPLATES[0]!.id,
+  runbooks: RUNBOOK_TEMPLATES[0]!.id,
+  racks: RACKS_TEMPLATES[0]!.id,
+  ipplans: IPPLAN_TEMPLATES[0]!.id,
+};
+
+function app() {
+  return createApp({ mode: "production", port: 8787, bindHosts: ["127.0.0.1", "::1"] });
+}
+
+async function issueToken(server: ReturnType<typeof app>, scope: "read" | "read-write"): Promise<string> {
+  const created = await request(server).post("/api/tokens").set("Host", HOST).set("Content-Type", "application/json").send({ name: scope, scope });
+  expect(created.status).toBe(201);
+  return created.body.token as string;
+}
+
+describe("tool documents in /api/v1", () => {
+  let dir = "";
+  let cleanup = async () => {};
+  let server: ReturnType<typeof app>;
+  let writer = "";
+  let reader = "";
+
+  beforeEach(async () => {
+    const temp = await makeTempDataDir();
+    dir = temp.dir;
+    cleanup = temp.cleanup;
+    server = app();
+    writer = await issueToken(server, "read-write");
+    reader = await issueToken(server, "read");
+  });
+
+  afterEach(async () => {
+    await cleanup();
+  });
+
+  function as(token: string) {
+    const auth = (call: request.Test) => call.set("Host", HOST).set("Authorization", `Bearer ${token}`);
+    return {
+      get: (url: string, query: Record<string, string> = {}) => auth(request(server).get(url).query(query)),
+      post: (url: string, body: unknown) => auth(request(server).post(url)).set("Content-Type", "application/json").send(body as object),
+      put: (url: string, body: unknown) => auth(request(server).put(url)).set("Content-Type", "application/json").send(body as object),
+      delete: (url: string, query: Record<string, string>) => auth(request(server).delete(url).query(query)),
+    };
+  }
+
+  it.each(TOOL_KINDS)("creates, lists, reads, checks, exports, replaces, and trashes %s", async (kind) => {
+    const api = as(writer);
+    const filePath = `Lab/North${toolKindExtension(kind)}`;
+
+    const templates = await api.get(`/api/v1/${kind}/templates`);
+    expect(templates.status).toBe(200);
+    expect(templates.body.templates.length).toBeGreaterThan(0);
+    expect(templates.body.templates[0]).toMatchObject({ id: FIRST_TEMPLATE[kind], source: "builtin" });
+
+    const created = await api.post(`/api/v1/${kind}`, { path: filePath, template: FIRST_TEMPLATE[kind] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).toMatchObject({ kind, path: filePath });
+    expect(typeof created.body.hash).toBe("string");
+
+    const again = await api.post(`/api/v1/${kind}`, { path: filePath, template: FIRST_TEMPLATE[kind] });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("exists");
+
+    const listed = await as(reader).get(`/api/v1/${kind}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.kind).toBe(kind);
+    expect(listed.body.documents).toHaveLength(1);
+    expect(listed.body.documents[0]).toMatchObject({ kind, path: filePath, name: "North" });
+    expect(listed.body.documents[0].preview).toBeUndefined();
+    expect((await as(reader).get(`/api/v1/${kind}`, { q: "north" })).body.documents).toHaveLength(1);
+    expect((await as(reader).get(`/api/v1/${kind}`, { q: "no such text anywhere" })).body.documents).toHaveLength(0);
+    expect((await as(reader).get(`/api/v1/${kind}`, { folder: "Lab" })).body.documents).toHaveLength(1);
+    expect((await as(reader).get(`/api/v1/${kind}`, { folder: "Elsewhere" })).body.documents).toHaveLength(0);
+    const paged = await as(reader).get(`/api/v1/${kind}`, { limit: "1" });
+    expect(paged.body).toMatchObject({ total: 1, nextCursor: null });
+
+    const read = await as(reader).get(`/api/v1/${kind}/content`, { path: filePath });
+    expect(read.status).toBe(200);
+    expect(read.body).toMatchObject({ kind, path: filePath, hash: created.body.hash });
+    expect(read.body.document.name).toBe("North");
+
+    const checked = await as(reader).get(`/api/v1/${kind}/check`, { path: filePath });
+    expect(checked.status).toBe(200);
+    expect(Array.isArray(checked.body.warnings)).toBe(true);
+
+    const csv = await as(reader).get(`/api/v1/${kind}/csv`, { path: filePath });
+    expect(csv.status).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.text.split("\n").length).toBeGreaterThan(1);
+
+    const renamed = { ...read.body.document, name: "North hall" };
+    const stale = await api.put(`/api/v1/${kind}`, { path: filePath, document: renamed, expectedHash: "0".repeat(64) });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe("conflict");
+    const blind = await api.put(`/api/v1/${kind}`, { path: filePath, document: renamed });
+    expect(blind.status).toBe(409);
+    expect(blind.body.code).toBe("exists");
+    const updated = await api.put(`/api/v1/${kind}`, { path: filePath, document: renamed, expectedHash: read.body.hash });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+    expect(updated.body.hash).not.toBe(read.body.hash);
+    const reread = await as(reader).get(`/api/v1/${kind}/content`, { path: filePath });
+    expect(reread.body.document.name).toBe("North hall");
+
+    const history = await as(reader).get("/api/v1/history", { path: filePath });
+    expect(history.status).toBe(200);
+    expect(history.body.revisions.length).toBeGreaterThan(0);
+    const oldest = history.body.revisions[history.body.revisions.length - 1].id;
+    const diff = await as(reader).get("/api/v1/history/diff", { path: filePath, from: oldest });
+    expect(diff.status, JSON.stringify(diff.body)).toBe(200);
+    const baseline = await api.post("/api/v1/history/baseline", { path: filePath, name: "Before cutover" });
+    expect(baseline.status, JSON.stringify(baseline.body)).toBe(201);
+    expect(baseline.body.name).toBe("Before cutover");
+    const unchanged = await as(reader).get(`/api/v1/${kind}/content`, { path: filePath });
+    expect(unchanged.body.hash).toBe(reread.body.hash);
+
+    const denied = await as(reader).put(`/api/v1/${kind}`, { path: filePath, document: renamed, force: true });
+    expect(denied.status).toBe(403);
+
+    const trashed = await api.delete(`/api/v1/${kind}`, { path: filePath });
+    expect(trashed.status).toBe(200);
+    expect(trashed.body).toMatchObject({ kind, path: filePath, trashed: true });
+    await expect(fs.stat(path.join(dir, filePath))).rejects.toThrow();
+    expect((await as(reader).get(`/api/v1/${kind}/content`, { path: filePath })).status).toBe(404);
+  });
+
+  it("refuses a path with the wrong extension, an unknown template, and both document and template", async () => {
+    const api = as(writer);
+    const wrong = await as(reader).get("/api/v1/racks/content", { path: "Lab/North.ipplan.json" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error).toContain(".racks.json");
+    const diagram = await api.post("/api/v1/runbooks", { path: "Lab/North.mmd", document: {} });
+    expect(diagram.status).toBe(400);
+    const unknown = await api.post("/api/v1/runbooks", { path: "Lab/Plan.runbook.json", template: "not-a-template" });
+    expect(unknown.status).toBe(404);
+    const both = await api.post("/api/v1/runbooks", { path: "Lab/Plan.runbook.json", template: FIRST_TEMPLATE.runbooks, document: {} });
+    expect(both.status).toBe(400);
+    const escaped = await api.post("/api/v1/circuits", { path: "../Outside.circuits.json", template: FIRST_TEMPLATE.circuits });
+    expect(escaped.status).toBe(400);
+  });
+
+  it("creates from a posted document and keeps a name that was set", async () => {
+    const api = as(writer);
+    const plan = ipPlanTemplateById(FIRST_TEMPLATE.ipplans)!;
+    const created = await api.post("/api/v1/ipplans", { path: "Plans/Site.ipplan.json", document: plan, name: "Site A" });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const read = await as(reader).get("/api/v1/ipplans/content", { path: "Plans/Site.ipplan.json" });
+    expect(read.body.document.name).toBe("Site A");
+    expect(read.body.document.vlans.length).toBe(plan.vlans.length);
+  });
+
+  it("imports CSV with each tool's importer", async () => {
+    const api = as(writer);
+    const circuits = await api.post("/api/v1/circuits/import", {
+      path: "WAN.circuits.json",
+      text: "Circuit ID,Carrier,Bandwidth,Colour\nCKT-1,Example Telecom,1 Gbps,blue\nCKT-2,Sample Fiber Co,500 Mbps,red\n",
+    });
+    expect(circuits.status, JSON.stringify(circuits.body)).toBe(201);
+    expect(circuits.body.ignored).toEqual(["Colour"]);
+    const read = await as(reader).get("/api/v1/circuits/content", { path: "WAN.circuits.json" });
+    expect(read.body.document.name).toBe("WAN");
+    expect(read.body.document.circuits.map((row: { circuitId: string }) => row.circuitId)).toEqual(["CKT-1", "CKT-2"]);
+    const repeat = await api.post("/api/v1/circuits/import", { path: "WAN.circuits.json", text: "Circuit ID\nCKT-3\n" });
+    expect(repeat.status).toBe(409);
+    const replaced = await api.post("/api/v1/circuits/import", { path: "WAN.circuits.json", text: "Circuit ID\nCKT-3\n", force: true });
+    expect(replaced.status).toBe(201);
+
+    const exported = await as(reader).get("/api/v1/circuits/csv", { path: "WAN.circuits.json" });
+    const roundTrip = await api.post("/api/v1/circuits/import", { path: "Copy.circuits.json", text: exported.text });
+    expect(roundTrip.status).toBe(201);
+    expect((await as(reader).get("/api/v1/circuits/content", { path: "Copy.circuits.json" })).body.document.circuits).toHaveLength(1);
+
+    const cables = await api.post("/api/v1/cablemaps/import", {
+      path: "Riser.cablemap.json",
+      text: "Cable ID,Source panel,Source port,Destination panel,Destination port\nC-1,FPP1,1,FPP2,1\n",
+    });
+    expect(cables.status, JSON.stringify(cables.body)).toBe(201);
+    expect((await as(reader).get("/api/v1/cablemaps/content", { path: "Riser.cablemap.json" })).body.document.runs).toHaveLength(1);
+    const badFormat = await api.post("/api/v1/cablemaps/import", { path: "X.cablemap.json", text: "a,b\n1,2\n", format: "xml" });
+    expect(badFormat.status).toBe(400);
+    const misplaced = await api.post("/api/v1/runbooks/import", { path: "X.runbook.json", text: "Step\nOne\n", format: "csv" });
+    expect(misplaced.status).toBe(400);
+
+    const overlapping = "Prefix,Name\n10.20.0.0/16,Site\n10.20.10.0/24,Users\n";
+    const refused = await api.post("/api/v1/ipplans/import", { path: "Lab.ipplan.json", text: overlapping });
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe("overlap");
+    await expect(fs.stat(path.join(dir, "Lab.ipplan.json"))).rejects.toThrow();
+    const approved = await api.post("/api/v1/ipplans/import", { path: "Lab.ipplan.json", text: overlapping, overlapNote: "Users sits inside the site block" });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(201);
+    const plan = await as(reader).get("/api/v1/ipplans/content", { path: "Lab.ipplan.json" });
+    expect(plan.body.document.overlapApprovals).toHaveLength(1);
+    expect(plan.body.document.overlapApprovals[0].note).toBe("Users sits inside the site block");
+  });
+
+  it("draws a rack elevation, traces a cable, and reports and retags IP plan use", async () => {
+    const api = as(writer);
+    await api.post("/api/v1/racks", { path: "Hall.racks.json", template: FIRST_TEMPLATE.racks });
+    const svg = await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", face: "both", background: "#ffffff" });
+    expect(svg.status).toBe(200);
+    expect(svg.headers["content-type"]).toContain("image/svg+xml");
+    const svgText = svg.text || String(svg.body);
+    expect(svgText).toContain("<svg");
+    expect(svgText).toContain("Hall");
+    expect((await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", face: "side" })).status).toBe(400);
+    expect((await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", background: "red;" })).status).toBe(400);
+
+    await api.post("/api/v1/cablemaps", { path: "Campus.cablemap.json", template: FIRST_TEMPLATE.cablemaps });
+    const cables = await as(reader).get("/api/v1/cablemaps/content", { path: "Campus.cablemap.json" });
+    const first = cables.body.document.runs[0] as { label: string };
+    const trace = await as(reader).get("/api/v1/cablemaps/trace", { path: "Campus.cablemap.json", cable: first.label });
+    expect(trace.status).toBe(200);
+    expect(trace.body.steps.length).toBeGreaterThan(0);
+    expect((await as(reader).get("/api/v1/cablemaps/trace", { path: "Campus.cablemap.json" })).status).toBe(400);
+
+    await api.post("/api/v1/ipplans", { path: "Lab.ipplan.json", template: FIRST_TEMPLATE.ipplans });
+    const plan = (await as(reader).get("/api/v1/ipplans/content", { path: "Lab.ipplan.json" })).body.document as {
+      vlans: { vlanId: string }[];
+    };
+    const vlan = plan.vlans[0]!.vlanId;
+    const diagram = `---\nnerdgram:\n  layers: true\n  ipPlans:\n    - Lab.ipplan.json\n---\nflowchart LR\n  a --> b\n  %% nerdgram:tag a vlan:${vlan}\n`;
+    expect((await api.put("/api/v1/diagrams", { path: "Net.mmd", content: diagram, force: true })).status).toBe(200);
+    const usage = await as(reader).get("/api/v1/ipplans/usage", { path: "Lab.ipplan.json" });
+    expect(usage.status).toBe(200);
+    expect(usage.body.vlans).toEqual({ [vlan]: ["Net.mmd"] });
+    const next = String(Number(vlan) + 1000);
+    const denied = await as(reader).post("/api/v1/ipplans/retag", { path: "Lab.ipplan.json", changes: [{ kind: "vlan", from: vlan, to: next }] });
+    expect(denied.status).toBe(403);
+    const retagged = await api.post("/api/v1/ipplans/retag", { path: "Lab.ipplan.json", changes: [{ kind: "vlan", from: Number(vlan), to: Number(next) }] });
+    expect(retagged.status, JSON.stringify(retagged.body)).toBe(200);
+    expect(retagged.body.updated).toEqual(["Net.mmd"]);
+    expect(await fs.readFile(path.join(dir, "Net.mmd"), "utf8")).toContain(`vlan:${next}`);
+  });
+
+  it("respects an editor lock on a tool document", async () => {
+    const api = as(writer);
+    const created = await api.post("/api/v1/runbooks", { path: "Change.runbook.json", template: FIRST_TEMPLATE.runbooks });
+    const locked = await request(server)
+      .post("/api/lock")
+      .set("Host", HOST)
+      .set("Content-Type", "application/json")
+      .send({ path: "Change.runbook.json", sessionId: "tab-other" });
+    expect(locked.status).toBe(200);
+    const read = await as(reader).get("/api/v1/runbooks/content", { path: "Change.runbook.json" });
+    const blocked = await api.put("/api/v1/runbooks", { path: "Change.runbook.json", document: { ...read.body.document, name: "Other" }, expectedHash: created.body.hash });
+    expect(blocked.status).toBe(423);
+    expect((await api.delete("/api/v1/runbooks", { path: "Change.runbook.json" })).status).toBe(423);
+  });
+
+  it("describes every tool route in the OpenAPI document", () => {
+    const spec = buildOpenApiSpec() as { paths: Record<string, Record<string, { operationId: string; responses: Record<string, { content?: Record<string, unknown> }>; requestBody?: unknown }>>; tags: { name: string }[] };
+    const ids = new Set(Object.values(spec.paths).flatMap((methods) => Object.values(methods).map((operation) => operation.operationId)));
+    for (const operationId of [...Object.keys(TOOL_OPERATIONS), "traceCableMap", "getRackElevationSvg", "getIpPlanUsage", "retagIpPlanDiagrams"]) {
+      expect(ids.has(operationId), operationId).toBe(true);
+    }
+    expect(spec.paths["/api/v1/runbooks/csv"]!.get!.responses["200"]!.content).toHaveProperty("text/csv");
+    expect(spec.paths["/api/v1/racks/elevation"]!.get!.responses["200"]!.content).toHaveProperty("image/svg+xml");
+    expect(spec.paths["/api/v1/ipplans"]!.post!.responses).toHaveProperty("201");
+    expect(spec.paths["/api/v1/ipplans"]!.post!.requestBody).toBeTruthy();
+    expect(spec.tags.map((tag) => tag.name)).toEqual(expect.arrayContaining(["Cable maps", "Circuit inventories", "Change runbooks", "Rack elevations", "IP and VLAN plans"]));
+  });
+});

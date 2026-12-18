@@ -9,7 +9,10 @@ import fs from "node:fs/promises";
 import { resolveSafePath } from "./paths.js";
 import * as store from "./fsStore.js";
 import { sendError } from "./httpError.js";
-import { buildOpenApiSpec, openApiPath, V1_ROUTES, type V1Route, type V1Scope } from "./openapi.js";
+import { buildOpenApiSpec, openApiPath, TOOL_OPERATIONS, V1_ROUTES, type ToolAction, type V1Route, type V1Scope } from "./openapi.js";
+import * as toolDocuments from "./toolDocuments.js";
+import type { ToolKind } from "./toolKinds.js";
+import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
 import {
   GRAPH_SCHEMA_FILE,
   NETWORK_SCHEMA_FILE,
@@ -600,6 +603,34 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     }),
   };
 
+  for (const [operationId, tool] of Object.entries(TOOL_OPERATIONS)) {
+    handlers[operationId] = toolHandler(tool.kind, tool.action);
+  }
+  handlers.traceCableMap = asyncHandler(async (req, res) => {
+    res.json(await toolDocuments.traceCableMap(req.query.path, req.query.cable));
+  });
+  handlers.getRackElevationSvg = asyncHandler(async (req, res) => {
+    const svg = await toolDocuments.rackElevationPicture(req.query.path, {
+      face: req.query.face,
+      row: req.query.row,
+      rack: req.query.rack,
+      background: req.query.background,
+    });
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(svg);
+  });
+  handlers.getIpPlanUsage = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "ipplans");
+    res.json(await readIpPlanUsage(target.path));
+  });
+  handlers.retagIpPlanDiagrams = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    const target = toolDocuments.requireToolPath(req.body.path, "ipplans");
+    res.json(await retagIpPlanDiagrams(target.path, parseRetagChanges(req.body.changes)));
+  });
+
   const router = Router();
   for (const route of V1_ROUTES) {
     const handler = handlers[route.operationId];
@@ -607,6 +638,95 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     router[route.method](route.path, requireScope(route.scope), handler);
   }
   app.use("/api/v1", router);
+}
+
+function toolHandler(kind: ToolKind, action: ToolAction): RequestHandler {
+  switch (action) {
+    case "list":
+      return asyncHandler(async (req, res) => {
+        const items = await toolDocuments.listToolDocuments(kind, {
+          q: optionalString(req.query.q, "q"),
+          folder: optionalString(req.query.folder, "folder"),
+        });
+        const page = readListPage(req.query as Record<string, unknown>);
+        if (!page) {
+          res.json({ kind, documents: items });
+          return;
+        }
+        const paged = slicePage(items, page, (item) => String(item.path));
+        res.json({ kind, documents: paged.items, nextCursor: paged.nextCursor, total: paged.total });
+      });
+    case "get":
+      return asyncHandler(async (req, res) => {
+        res.json(await toolDocuments.readToolDocument(req.query.path, kind));
+      });
+    case "create":
+      return asyncHandler(async (req, res) => {
+        if (!jsonObject(req, res)) return;
+        const created = await toolDocuments.createToolDocument(
+          { path: req.body.path, document: req.body.document, template: req.body.template, name: req.body.name },
+          kind,
+        );
+        res.status(201).json(created);
+      });
+    case "update":
+      return asyncHandler(async (req, res) => {
+        if (!jsonObject(req, res)) return;
+        res.json(
+          await toolDocuments.putToolDocument(
+            { path: req.body.path, document: req.body.document, expectedHash: req.body.expectedHash, force: req.body.force },
+            kind,
+          ),
+        );
+      });
+    case "delete":
+      return asyncHandler(async (req, res) => {
+        if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body))) {
+          res.status(400).json({ error: "JSON object required", code: "invalid" });
+          return;
+        }
+        res.json(await toolDocuments.trashToolDocument(req.query.path || req.body?.path, kind));
+      });
+    case "check":
+      return asyncHandler(async (req, res) => {
+        res.json(await toolDocuments.checkToolDocument(req.query.path, kind));
+      });
+    case "csv":
+      return asyncHandler(async (req, res) => {
+        const exported = await toolDocuments.toolDocumentCsv(req.query.path, kind);
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "no-store");
+        res.send(exported.csv);
+      });
+    case "import":
+      return asyncHandler(async (req, res) => {
+        if (!jsonObject(req, res)) return;
+        const imported = await toolDocuments.importToolDocument(
+          {
+            path: req.body.path,
+            text: req.body.text,
+            name: req.body.name,
+            format: req.body.format,
+            overlapNote: req.body.overlapNote,
+            force: req.body.force,
+          },
+          kind,
+        );
+        res.status(201).json(imported);
+      });
+    case "templates":
+      return asyncHandler(async (req, res) => {
+        const templates = await toolDocuments.listToolTemplates(kind);
+        const page = readListPage(req.query as Record<string, unknown>);
+        if (!page) {
+          res.json({ kind, templates });
+          return;
+        }
+        const paged = slicePage(templates, page, (item) => `${item.source}:${item.id}`);
+        res.json({ kind, templates: paged.items, nextCursor: paged.nextCursor, total: paged.total });
+      });
+  }
 }
 
 async function sendRender(

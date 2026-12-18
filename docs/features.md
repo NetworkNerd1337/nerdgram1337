@@ -1194,7 +1194,7 @@ The Template gallery has a **Circuit inventories** section after **Cable maps**.
 
 In the circuit editor, **More** → **Create as template** (also in the command palette) opens the same **Create as template** dialog as a cable map: Name, Description, and Tags, and the category is always User created. It saves a copy of the inventory as it is now. The file is not changed. A name already used by a circuit template shows the clash with **Replace**. After it saves, the editor shows **Saved as a circuit inventory template.** with **Open gallery** and **Dismiss**. The saved template is a card in **User created** with **Use template**, **Rename**, and **Delete**. Delete asks first and does not change inventories already created from it. To change a saved template, use it, edit the inventory, and save it again with **Create as template** and **Replace**.
 
-Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the saved cable map templates. `GET` and `POST /api/circuit-templates`, `GET` and `DELETE /api/circuit-templates/:id`, and `POST /api/circuit-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the saved cable map templates. `GET` and `POST /api/circuit-templates`, `GET` and `DELETE /api/circuit-templates/:id`, and `POST /api/circuit-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes. `GET /api/v1/circuits/templates` lists the built-in and saved templates, and `POST /api/v1/circuits` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
 ## Change runbooks
 
@@ -1256,7 +1256,7 @@ Saving works the same way as a cable map: a new runbook is written to disk right
 
 The Template gallery has a **Change runbooks** section after **Circuit inventories**. It ships five starters: Router OS upgrade, Firewall rule change, Carrier circuit cutover, Access switch replacement, and BGP peer turn-up. Each one fills the record, including the test, backout, and communication plans, and has steps in every phase. The change number and dates are blank, so the only warning on a new runbook is the change number. Every host, address, and team name in them is synthetic.
 
-**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New change runbook from template:**. Saved runbook templates are `<data>/.templates/runbooks/<id>.json`. `GET` and `POST /api/runbook-templates`, `GET` and `DELETE /api/runbook-templates/:id`, and `POST /api/runbook-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New change runbook from template:**. Saved runbook templates are `<data>/.templates/runbooks/<id>.json`. `GET` and `POST /api/runbook-templates`, `GET` and `DELETE /api/runbook-templates/:id`, and `POST /api/runbook-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes. `GET /api/v1/runbooks/templates` lists the built-in and saved templates, and `POST /api/v1/runbooks` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
 ## Rack elevations
 
@@ -1331,7 +1331,7 @@ Saving works the same way as a cable map: a new rack elevation is written to dis
 
 The Template gallery has a **Rack elevations** section after **Change runbooks**. It ships five starters: Branch network rack, Core network pair, Compute row, Colocation cage, and MDF and IDF closets. Each one has racks, devices at their units, A and B PDUs, and power connections, and opens with no warnings. Every name and address in them is synthetic.
 
-**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New rack elevation from template:**. Saved rack elevation templates are `<data>/.templates/racks/<id>.json`. `GET` and `POST /api/racks-templates`, `GET` and `DELETE /api/racks-templates/:id`, and `POST /api/racks-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes, not part of `/api/v1`.
+**Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New rack elevation from template:**. Saved rack elevation templates are `<data>/.templates/racks/<id>.json`. `GET` and `POST /api/racks-templates`, `GET` and `DELETE /api/racks-templates/:id`, and `POST /api/racks-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes. `GET /api/v1/racks/templates` lists the built-in and saved templates, and `POST /api/v1/racks` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
 ## IP and VLAN plans
 
@@ -1395,7 +1395,7 @@ The open plan uses the same full-bleed editor as the other tools: the folder bre
 
 ### IP and VLAN plan templates
 
-The Template gallery has an **IP and VLAN plans** section after **Rack elevations**. It ships four starters: Small office, Branch office, Campus building, and Data center pod. Every address in them is from a private or documentation range. **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). Saved plan templates are `<data>/.templates/ipplans/<id>.json`, served by `/api/ipplans-templates`. They are browser routes, not part of `/api/v1`.
+The Template gallery has an **IP and VLAN plans** section after **Rack elevations**. It ships four starters: Small office, Branch office, Campus building, and Data center pod. Every address in them is from a private or documentation range. **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). Saved plan templates are `<data>/.templates/ipplans/<id>.json`, served by `/api/ipplans-templates`. They are browser routes. `GET /api/v1/ipplans/templates` lists the built-in and saved templates, and `POST /api/v1/ipplans` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
 ## Topology view
 
