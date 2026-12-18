@@ -4,6 +4,8 @@ import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { isRacksPath } from "./racks/model.js";
+import { isIpPlanPath } from "./ipplans/model.js";
+import { withIpPlanRewrites } from "./ipplans/links.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -93,8 +95,14 @@ function isDiagramFile(name: string): boolean {
   return name.toLowerCase().endsWith(DIAGRAM_EXT);
 }
 
-/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. Rack elevations stay .racks.json. */
+/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. Rack elevations stay .racks.json. IP and VLAN plans stay .ipplan.json. */
 export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
+  if (isIpPlanPath(fromPath)) {
+    if (!isIpPlanPath(toPath)) return "IP and VLAN plans use the .ipplan.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.ipplan\.json$/i.test(base)) return "IP and VLAN plans are not .mmd files.";
+    return null;
+  }
   if (isRacksPath(fromPath)) {
     if (!isRacksPath(toPath)) return "Rack elevations use the .racks.json extension.";
     const base = toPath.split("/").pop() ?? "";
@@ -604,7 +612,14 @@ export async function renameItem(
   }
 
   const sources = await readDiagramSources();
-  const rewrites = planLinkRewrites(sources, fromRel, toRel, fromStat.isDirectory());
+  // Click links and `nerdgram.ipPlans` links share one confirmation and one write per diagram.
+  const rewrites = withIpPlanRewrites(
+    sources,
+    planLinkRewrites(sources, fromRel, toRel, fromStat.isDirectory()),
+    fromRel,
+    toRel,
+    fromStat.isDirectory(),
+  );
   if (rewrites.length > 0 && !options.updateLinks) {
     throw httpFail(409, "Other diagrams link here. Confirm to update those links.", "links", {
       files: rewrites.map((item) => item.path),
@@ -774,8 +789,9 @@ export async function duplicateItem(
     }
   }
 
-  // A cable map, a circuit inventory, a change runbook, or a rack elevation is its own document: copy the bytes, with no companion data.
-  const ownDocument = isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel) || isRacksPath(fromRel);
+  // A cable map, a circuit inventory, a change runbook, a rack elevation, or an IP and VLAN plan is its own document: copy the bytes, with no companion data.
+  const ownDocument =
+    isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel) || isRacksPath(fromRel) || isIpPlanPath(fromRel);
   if (!stat.isFile() || (!isDiagramFile(fromRel) && !ownDocument)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
@@ -961,7 +977,7 @@ export async function deleteItem(relativePath: string, options: DeleteOptions = 
   return { path: rel, trashed: true, dataKept: kept, message: dataKeptMessage(kept) };
 }
 
-async function readDiagramSourcesWithHash(unreadable?: UnreadableDiagram[]): Promise<{ path: string; content: string; hash: string }[]> {
+export async function readDiagramSourcesWithHash(unreadable?: UnreadableDiagram[]): Promise<{ path: string; content: string; hash: string }[]> {
   const files = flattenFiles(await buildTree());
   const sources: { path: string; content: string; hash: string }[] = [];
   for (const file of files) {

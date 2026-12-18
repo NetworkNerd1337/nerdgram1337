@@ -10,6 +10,9 @@ import { readRunbook } from "./runbooks/store.js";
 import { diffRackElevationText } from "./racks/diff.js";
 import { isRacksPath } from "./racks/model.js";
 import { readRackElevation } from "./racks/store.js";
+import { diffIpPlanText } from "./ipplans/diff.js";
+import { isIpPlanPath } from "./ipplans/model.js";
+import { readIpPlan } from "./ipplans/store.js";
 import { diffDiagrams, type DiagramDiff } from "./diagramDiff.js";
 import * as store from "./fsStore.js";
 import {
@@ -75,6 +78,11 @@ function requirePath(filePath: string): string {
 }
 
 async function historyFile(filePath: string): Promise<{ path: string; content: string; mtimeMs: number; size: number; hash: string }> {
+  if (isIpPlanPath(filePath)) {
+    const loaded = await readIpPlan(filePath);
+    const content = `${JSON.stringify(loaded.document)}\n`;
+    return { path: loaded.path, content, mtimeMs: Date.now(), size: Buffer.byteLength(content), hash: loaded.hash };
+  }
   if (isRacksPath(filePath)) {
     const loaded = await readRackElevation(filePath);
     const content = `${JSON.stringify(loaded.document)}\n`;
@@ -139,6 +147,13 @@ export async function diffHistory(filePath: string, fromRef: unknown, toRef: unk
   const toText = typeof toRef === "string" && toRef.trim() ? toRef.trim() : "current";
   if (!String(filePath || "").trim() || typeof fromRef !== "string" || !fromRef.trim()) {
     throw httpFail(400, "path and from are required", "invalid");
+  }
+  if (isIpPlanPath(String(filePath))) {
+    const loaded = await readIpPlan(String(filePath));
+    const file = { path: loaded.path, content: `${JSON.stringify(loaded.document)}\n` };
+    const from = await resolveEndpoint(file, fromRef.trim());
+    const to = await resolveEndpoint(file, toText);
+    return { path: file.path, from: from.endpoint, to: to.endpoint, ...diffIpPlanText(from.content, to.content) };
   }
   if (isRacksPath(String(filePath))) {
     const loaded = await readRackElevation(String(filePath));

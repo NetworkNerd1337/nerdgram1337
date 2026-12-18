@@ -534,6 +534,7 @@ describe("change runbook files", () => {
       circuitInventories: 0,
       runbooks: 1,
       rackElevations: 0,
+      ipPlans: 0,
     });
   });
 });

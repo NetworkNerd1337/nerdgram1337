@@ -224,6 +224,7 @@ function requireRunbook(relativePath: string): string {
   if (/\.cablemap\.json$/i.test(normalized)) throw httpFail(400, "Change runbooks are not cable maps.", "invalid");
   if (/\.circuits\.json$/i.test(normalized)) throw httpFail(400, "Change runbooks are not circuit inventories.", "invalid");
   if (/\.racks\.json$/i.test(normalized)) throw httpFail(400, "Change runbooks are not rack elevations.", "invalid");
+  if (/\.ipplan\.json$/i.test(normalized)) throw httpFail(400, "Change runbooks are not IP and VLAN plans.", "invalid");
   const withExt = isRunbookPath(normalized) ? normalized : `${normalized}${RUNBOOK_EXT}`;
   if (!isRunbookPath(withExt)) throw httpFail(400, "Change runbooks use the .runbook.json extension.", "invalid");
   return withExt;

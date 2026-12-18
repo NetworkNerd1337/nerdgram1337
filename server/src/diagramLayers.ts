@@ -17,7 +17,8 @@ export type LayerChoice =
   | { kind: "layer"; id: "l1" | "l2" | "l3" }
   | { kind: "vlan"; id: number }
   | { kind: "vrf"; name: string }
-  | { kind: "site"; name: string };
+  | { kind: "site"; name: string }
+  | { kind: "subnet"; prefix: string };
 
 export type LayerCatalog = {
   /** At least one well-formed tag line. */
@@ -28,6 +29,8 @@ export type LayerCatalog = {
   vlans: number[];
   vrfs: string[];
   sites: string[];
+  /** Subnet prefixes from `subnet:<prefix>` tags, in source order. */
+  subnets: string[];
   free: boolean;
 };
 
@@ -36,7 +39,9 @@ export type ShownLayer = {
   edges: { from: string; to: string; n: number }[];
 };
 
-export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "free" | "all";
+export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "all";
+
+type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free";
 
 const ID = /^[A-Za-z_][\w-]*$/;
 const TAG_LINE = /^(\s*)%%[ \t]+nerdgram:tag[ \t]+(\S+)((?:[ \t]+\S+)*)[ \t]*$/;
@@ -82,11 +87,13 @@ export function layerChoices(tags: ElementTags): LayerCatalog {
     vlans: [],
     vrfs: [],
     sites: [],
+    subnets: [],
     free: false,
   };
   const vlans = new Set<number>();
   const vrfs: string[] = [];
   const sites: string[] = [];
+  const subnets: string[] = [];
   for (const list of [...tags.nodes.values(), ...tags.links.values()]) {
     for (const tag of list) {
       const kind = tagKind(tag);
@@ -101,12 +108,16 @@ export function layerChoices(tags: ElementTags): LayerCatalog {
       } else if (kind === "site") {
         const name = tag.slice("site:".length);
         if (!sites.includes(name)) sites.push(name);
+      } else if (kind === "subnet") {
+        const prefix = subnetTagPrefix(tag);
+        if (prefix && !subnets.includes(prefix)) subnets.push(prefix);
       } else catalog.free = true;
     }
   }
   catalog.vlans = [...vlans].sort((a, b) => a - b);
   catalog.vrfs = vrfs;
   catalog.sites = sites;
+  catalog.subnets = subnets;
   return catalog;
 }
 
@@ -119,6 +130,7 @@ export function blockingViewNames(tags: ElementTags): string[] {
   if (catalog.vlans.length > 0) names.push("VLAN");
   if (catalog.vrfs.length > 0) names.push("VRF");
   if (catalog.sites.length > 0) names.push("site");
+  if (catalog.subnets.length > 0) names.push("subnet");
   if (catalog.free) names.push("free tags");
   return names;
 }
@@ -189,11 +201,51 @@ export function clearLayerTags(source: string, kind: ClearKind): { source: strin
   return { source: out, removed };
 }
 
+/**
+ * Rewrite tags one at a time. `map` returns the new tag, the same tag to keep
+ * it, or null to drop it. A line that keeps no tags is dropped. Every line
+ * that does not change stays byte-for-byte.
+ */
+export function mapLayerTags(source: string, map: (tag: string) => string | null): { source: string; changed: number } {
+  let changed = 0;
+  let out = "";
+  let index = 0;
+  while (index < source.length) {
+    let end = index;
+    while (end < source.length && source[end] !== "\n" && source[end] !== "\r") end += 1;
+    const line = source.slice(index, end);
+    let breakText = "";
+    if (source.startsWith("\r\n", end)) breakText = "\r\n";
+    else if (source[end] === "\n" || source[end] === "\r") breakText = source[end] ?? "";
+    const match = TAG_LINE.exec(line);
+    const tags = match?.[2] && parseRef(match[2]) ? (match[3] ?? "").trim().split(/[ \t]+/).filter(Boolean) : [];
+    if (!match?.[2] || tags.length === 0) {
+      out += line + breakText;
+    } else {
+      const next: string[] = [];
+      let lineChanged = 0;
+      for (const tag of tags) {
+        const mapped = map(tag);
+        if (mapped !== tag) lineChanged += 1;
+        if (mapped && !/\s/.test(mapped) && !next.includes(mapped)) next.push(mapped);
+      }
+      if (lineChanged === 0) out += line + breakText;
+      else {
+        changed += lineChanged;
+        if (next.length > 0) out += `${match[1] ?? ""}%% nerdgram:tag ${match[2]} ${next.join(" ")}${breakText}`;
+      }
+    }
+    index = end + breakText.length;
+  }
+  return { source: out, changed };
+}
+
 export function choiceId(choice: LayerChoice): string {
   if (choice.kind === "all") return "all";
   if (choice.kind === "layer") return choice.id;
   if (choice.kind === "vlan") return `vlan:${choice.id}`;
   if (choice.kind === "vrf") return `vrf:${choice.name}`;
+  if (choice.kind === "subnet") return `subnet:${choice.prefix}`;
   return `site:${choice.name}`;
 }
 
@@ -206,6 +258,8 @@ export function parseChoiceId(value: string): LayerChoice {
   }
   if (value.startsWith("vrf:") && value.length > "vrf:".length) return { kind: "vrf", name: value.slice(4) };
   if (value.startsWith("site:") && value.length > "site:".length) return { kind: "site", name: value.slice(5) };
+  const prefix = subnetTagPrefix(value);
+  if (prefix) return { kind: "subnet", prefix };
   return { kind: "all" };
 }
 
@@ -247,15 +301,16 @@ function tagCleared(tag: string, kind: ClearKind): boolean {
   return found === kind;
 }
 
-function isLayerKind(kind: "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "free"): boolean {
+function isLayerKind(kind: TagKind): boolean {
   return kind === "l1" || kind === "l2" || kind === "l3";
 }
 
-function tagKind(tag: string): "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "free" {
+function tagKind(tag: string): TagKind {
   if (tag === "l1" || tag === "l2" || tag === "l3") return tag;
   if (vlanIds(tag)) return "vlan";
   if (namedTag(tag, "vrf")) return "vrf";
   if (namedTag(tag, "site")) return "site";
+  if (subnetTagPrefix(tag)) return "subnet";
   return "free";
 }
 
@@ -264,16 +319,30 @@ function tagMatches(tag: string, choice: LayerChoice): boolean {
   if (choice.kind === "vlan") return (vlanIds(tag) ?? []).includes(choice.id);
   if (choice.kind === "vrf") return tag === `vrf:${choice.name}`;
   if (choice.kind === "site") return tag === `site:${choice.name}`;
+  if (choice.kind === "subnet") return subnetTagPrefix(tag)?.toLowerCase() === choice.prefix.toLowerCase();
   return false;
 }
 
-function choiceKind(choice: Exclude<LayerChoice, { kind: "all" }>): "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" {
+function choiceKind(choice: Exclude<LayerChoice, { kind: "all" }>): Exclude<TagKind, "free"> {
   if (choice.kind === "layer") return choice.id;
   return choice.kind;
 }
 
 function namedTag(tag: string, prefix: "vrf" | "site"): boolean {
   return tag.startsWith(`${prefix}:`) && tag.length > prefix.length + 1 && !/\s/.test(tag);
+}
+
+/**
+ * The prefix in a `subnet:<prefix>` tag, such as `subnet:10.20.10.0/24` or
+ * `subnet:2001:db8:10::/64`. Null when the token is not a subnet tag. This is
+ * a shape check only. The IP plan decides whether the prefix is valid.
+ */
+export function subnetTagPrefix(tag: string): string | null {
+  const match = /^subnet:([0-9A-Fa-f.:]+\/\d{1,3})$/.exec(tag);
+  if (!match?.[1]) return null;
+  const prefix = match[1];
+  if (!prefix.includes(".") && !prefix.includes(":")) return null;
+  return prefix;
 }
 
 /** VLAN ids and ranges such as `10,20,30-40`. Null when the token is not a VLAN tag. */

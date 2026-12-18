@@ -230,6 +230,7 @@ function requireRacks(relativePath: string): string {
   if (/\.cablemap\.json$/i.test(normalized)) throw httpFail(400, "Rack elevations are not cable maps.", "invalid");
   if (/\.circuits\.json$/i.test(normalized)) throw httpFail(400, "Rack elevations are not circuit inventories.", "invalid");
   if (/\.runbook\.json$/i.test(normalized)) throw httpFail(400, "Rack elevations are not change runbooks.", "invalid");
+  if (/\.ipplan\.json$/i.test(normalized)) throw httpFail(400, "Rack elevations are not IP and VLAN plans.", "invalid");
   const withExt = isRacksPath(normalized) ? normalized : `${normalized}${RACKS_EXT}`;
   if (!isRacksPath(withExt)) throw httpFail(400, "Rack elevations use the .racks.json extension.", "invalid");
   return withExt;

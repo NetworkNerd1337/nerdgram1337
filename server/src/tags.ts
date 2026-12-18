@@ -2,6 +2,7 @@ import { listCableMaps } from "./cableMap/store.js";
 import { listCircuitInventories } from "./circuits/store.js";
 import { listRunbooks } from "./runbooks/store.js";
 import { listRackElevations } from "./racks/store.js";
+import { listIpPlans } from "./ipplans/store.js";
 import { parseDiagram } from "./frontMatter.js";
 import { buildTree, readFile, skippedUnreadable, type TreeNode } from "./fsStore.js";
 import type { UnreadableDiagram } from "./readError.js";
@@ -22,6 +23,7 @@ export type WorkspaceTag = {
   circuitInventories: number;
   runbooks: number;
   rackElevations: number;
+  ipPlans: number;
 };
 
 let cache: { key: string; tags: WorkspaceTag[] } | null = null;
@@ -48,28 +50,30 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
   const inventories = await listCircuitInventories();
   const runbooks = await listRunbooks();
   const rackDocs = await listRackElevations();
+  const ipPlanDocs = await listIpPlans();
   const key = [
     ...files.map((file) => `${file.path}\0${file.mtimeMs ?? 0}`),
     ...maps.map((map) => `cable:${map.path}\0${map.mtimeMs}`),
     ...inventories.map((inventory) => `circuits:${inventory.path}\0${inventory.mtimeMs}`),
     ...runbooks.map((runbook) => `runbook:${runbook.path}\0${runbook.mtimeMs}`),
     ...rackDocs.map((item) => `racks:${item.path}\0${item.mtimeMs}`),
+    ...ipPlanDocs.map((item) => `ipplan:${item.path}\0${item.mtimeMs}`),
   ].join("\n");
   if (cache?.key === key) return { tags: cache.tags, unreadable: [] };
   const unreadable: UnreadableDiagram[] = [];
   const counts = new Map<
     string,
-    { diagrams: number; cableMaps: number; circuitInventories: number; runbooks: number; rackElevations: number }
+    { diagrams: number; cableMaps: number; circuitInventories: number; runbooks: number; rackElevations: number; ipPlans: number }
   >();
   const addTag = (
     tag: string,
     seen: Set<string>,
-    kind: "diagrams" | "cableMaps" | "circuitInventories" | "runbooks" | "rackElevations",
+    kind: "diagrams" | "cableMaps" | "circuitInventories" | "runbooks" | "rackElevations" | "ipPlans",
   ) => {
     const text = tag.trim();
     if (!text || seen.has(text)) return;
     seen.add(text);
-    const current = counts.get(text) ?? { diagrams: 0, cableMaps: 0, circuitInventories: 0, runbooks: 0, rackElevations: 0 };
+    const current = counts.get(text) ?? { diagrams: 0, cableMaps: 0, circuitInventories: 0, runbooks: 0, rackElevations: 0, ipPlans: 0 };
     current[kind] += 1;
     counts.set(text, current);
   };
@@ -102,10 +106,14 @@ export async function listWorkspaceTags(): Promise<{ tags: WorkspaceTag[]; unrea
     const seen = new Set<string>();
     for (const tag of item.tags) addTag(tag, seen, "rackElevations");
   }
+  for (const item of ipPlanDocs) {
+    const seen = new Set<string>();
+    for (const tag of item.tags) addTag(tag, seen, "ipPlans");
+  }
   const tags = [...counts.entries()]
     .map(([tag, parts]) => ({
       tag,
-      count: parts.diagrams + parts.cableMaps + parts.circuitInventories + parts.runbooks + parts.rackElevations,
+      count: parts.diagrams + parts.cableMaps + parts.circuitInventories + parts.runbooks + parts.rackElevations + parts.ipPlans,
       ...parts,
     }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, undefined, { sensitivity: "base" }));

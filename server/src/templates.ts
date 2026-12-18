@@ -47,7 +47,7 @@ const FILE_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}\.mmd$/;
 
 /**
  * Gallery sections, in display order. User created is always last.
- * Cable maps, Circuit inventories, Change runbooks, and Rack elevations are filled by their
+ * Cable maps, Circuit inventories, Change runbooks, Rack elevations, and IP and VLAN plans are filled by their
  * own template catalogs, not by `.mmd` files.
  */
 export const TEMPLATE_CATEGORIES = [
@@ -62,6 +62,7 @@ export const TEMPLATE_CATEGORIES = [
   "Circuit inventories",
   "Change runbooks",
   "Rack elevations",
+  "IP and VLAN plans",
   "User created",
 ] as const;
 

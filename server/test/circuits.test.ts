@@ -457,6 +457,7 @@ describe("circuit inventory files", () => {
       circuitInventories: 1,
       runbooks: 0,
       rackElevations: 0,
+      ipPlans: 0,
     });
   });
 });
