@@ -23,6 +23,7 @@ export type IpPlanCommandHandlers = {
   onExport: (id: CableExportId) => void;
   onAddSubnet: () => void;
   onAddVlan: () => void;
+  onNextFreeSubnet: () => void;
 };
 
 function ipplans(ctx: CommandContext): boolean {
@@ -87,6 +88,15 @@ export function ipPlanEditorCommands(handlers: IpPlanCommandHandlers): PaletteCo
       order: 240,
       when: (ctx) => ipplans(ctx) && !ctx.readOnly,
       run: () => handlers.onAddSubnet(),
+    },
+    {
+      id: "ipplans.nextFreeSubnet",
+      title: "Next free subnet",
+      section: "Editor",
+      keywords: ["free", "available", "allocate", "prefix", "cidr", "subnet"],
+      order: 240.25,
+      when: (ctx) => ipplans(ctx) && !ctx.readOnly,
+      run: () => handlers.onNextFreeSubnet(),
     },
     {
       id: "ipplans.addVlan",

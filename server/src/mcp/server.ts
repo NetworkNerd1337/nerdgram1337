@@ -627,6 +627,31 @@ const TOOLS: ToolDef[] = [
     run: (backend, args) => toolCall(() => backend.ipPlanUsage(String(args.path))),
   },
   {
+    name: "nerdgram_ipplan_next_free",
+    scope: "read",
+    title: "Next free subnet in an IP plan",
+    annotations: readHints,
+    description:
+      "The lowest free prefixes of one size inside a block of an IP and VLAN plan, in one VRF. Every subnet of the plan in that VRF counts as taken, so a result never overlaps one. It does not write the plan: add the rows with nerdgram_document_put.",
+    inputSchema: {
+      path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
+      block: z.string().describe("Parent block in CIDR, such as 10.20.0.0/16."),
+      length: z.number().int().min(0).max(128).describe("Prefix length of each new subnet, such as 24."),
+      vrf: z.string().optional().describe("VRF name. Omit for the global table."),
+      count: z.number().int().min(1).max(64).optional().describe("How many prefixes. Defaults to 1."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.ipPlanNextFree({
+          path: String(args.path),
+          block: String(args.block),
+          length: Number(args.length),
+          vrf: typeof args.vrf === "string" ? args.vrf : undefined,
+          count: typeof args.count === "number" ? args.count : undefined,
+        }),
+      ),
+  },
+  {
     name: "nerdgram_document_create",
     scope: "write",
     title: "Create a tool document",

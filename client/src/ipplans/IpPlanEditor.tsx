@@ -225,6 +225,9 @@ export function IpPlanEditor({
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [historyToken, setHistoryToken] = useState<string | null>(null);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
+  /** Opens Next free subnet on the Subnets tab, from the palette or the usage map. */
+  const [nextFreeRequest, setNextFreeRequest] = useState<{ block?: string; vrf: string } | null>(null);
+  const clearNextFreeRequest = useCallback(() => setNextFreeRequest(null), []);
   const [conflict, setConflict] = useState("");
   const [nameClash, setNameClash] = useState("");
   const [copyName, setCopyName] = useState("");
@@ -1048,6 +1051,11 @@ export function IpPlanEditor({
           applyEdit(addRow(doc, "subnets"));
           setView("subnets");
         },
+        onNextFreeSubnet: () => {
+          if (!doc || readOnly) return;
+          setNextFreeRequest({ vrf: "" });
+          setView("subnets");
+        },
         onAddVlan: () => {
           if (!doc || readOnly) return;
           applyEdit(addRow(doc, "vlans"));
@@ -1374,6 +1382,8 @@ export function IpPlanEditor({
                 onRevokeOverlap={readOnly ? undefined : setRevokePrompt}
                 onCellDraft={noteCell}
                 revealRowId={jump?.table === view ? jump.rowId : null}
+                nextFreeRequest={view === "subnets" ? nextFreeRequest : null}
+                onNextFreeHandled={clearNextFreeRequest}
               />
             )}
           </div>

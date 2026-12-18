@@ -80,5 +80,6 @@ export type McpBackend = {
   rackElevation(input: RackElevationArgs): Promise<string>;
   cableTrace(input: { path: string; cable: string }): Promise<unknown>;
   ipPlanUsage(path: string): Promise<unknown>;
+  ipPlanNextFree(input: { path: string; block: string; length: number; vrf?: string; count?: number }): Promise<unknown>;
   ipPlanRetag(input: { path: string; changes: unknown }): Promise<unknown>;
 };

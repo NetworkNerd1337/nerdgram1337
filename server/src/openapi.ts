@@ -100,6 +100,14 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     tag: "IP and VLAN plans",
   },
   {
+    method: "get",
+    path: "/ipplans/next-free",
+    scope: "read",
+    operationId: "getIpPlanNextFree",
+    summary: "The lowest free prefixes of a size inside a block of an IP and VLAN plan, in one VRF.",
+    tag: "IP and VLAN plans",
+  },
+  {
     method: "post",
     path: "/ipplans/retag",
     scope: "write",
@@ -931,6 +939,14 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       ];
     case "getIpPlanUsage":
       return [{ ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." }];
+    case "getIpPlanNextFree":
+      return [
+        { ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." },
+        { name: "block", in: "query", required: true, schema: { type: "string" }, description: "Parent block in CIDR, such as 10.20.0.0/16." },
+        { name: "length", in: "query", required: true, schema: { type: "string" }, description: "Prefix length of each new subnet, such as 24 or /24." },
+        { name: "vrf", in: "query", required: false, schema: { type: "string" }, description: "VRF name. Omit for the global table." },
+        { name: "count", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 64 }, description: "How many prefixes. Defaults to 1." },
+      ];
     default:
       return toolOperationParameters(operationId);
   }
