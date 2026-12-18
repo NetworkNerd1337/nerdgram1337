@@ -41,7 +41,7 @@ export type ShownLayer = {
 
 export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "all";
 
-type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free";
+type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "cable" | "circuit" | "free";
 
 const ID = /^[A-Za-z_][\w-]*$/;
 const TAG_LINE = /^(\s*)%%[ \t]+nerdgram:tag[ \t]+(\S+)((?:[ \t]+\S+)*)[ \t]*$/;
@@ -111,7 +111,7 @@ export function layerChoices(tags: ElementTags): LayerCatalog {
       } else if (kind === "subnet") {
         const prefix = subnetTagPrefix(tag);
         if (prefix && !subnets.includes(prefix)) subnets.push(prefix);
-      } else catalog.free = true;
+      } else if (kind === "free") catalog.free = true;
     }
   }
   catalog.vlans = [...vlans].sort((a, b) => a - b);
@@ -297,6 +297,8 @@ function rewriteTagLine(line: string, kind: ClearKind): { line: string | null; r
 
 function tagCleared(tag: string, kind: ClearKind): boolean {
   const found = tagKind(tag);
+  // Cable and circuit tags name a document row, not a view, so clearing layers keeps them.
+  if (found === "cable" || found === "circuit") return false;
   if (kind === "all") return found !== "l1";
   return found === kind;
 }
@@ -311,6 +313,8 @@ function tagKind(tag: string): TagKind {
   if (namedTag(tag, "vrf")) return "vrf";
   if (namedTag(tag, "site")) return "site";
   if (subnetTagPrefix(tag)) return "subnet";
+  if (cableTagId(tag) != null) return "cable";
+  if (circuitTagId(tag) != null) return "circuit";
   return "free";
 }
 
@@ -380,4 +384,43 @@ function numberEdges(edges: readonly { from: string; to: string }[]): { from: st
     seen.set(pair, n + 1);
     return { from: edge.from, to: edge.to, n };
   });
+}
+
+/**
+ * Encode a document ID for a tag token. Tag tokens end at white space, so
+ * white space and `%` are written as `%XX`. Every other character stays.
+ */
+export function encodeTagValue(value: string): string {
+  return value.trim().replace(/[%\s]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+}
+
+/** Undo {@link encodeTagValue}. A `%` that does not start two hex digits stays as it is. */
+export function decodeTagValue(value: string): string {
+  return value.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+/** `cable:<Cable ID>` for a cable map run or trunk. */
+export function cableTag(id: string): string {
+  return `cable:${encodeTagValue(id)}`;
+}
+
+/** `circuit:<Circuit ID>` for a circuit inventory row. */
+export function circuitTag(id: string): string {
+  return `circuit:${encodeTagValue(id)}`;
+}
+
+/** The Cable ID in a `cable:` tag, decoded. Null when the token is not a cable tag. */
+export function cableTagId(tag: string): string | null {
+  return prefixedTagValue(tag, "cable:");
+}
+
+/** The circuit ID in a `circuit:` tag, decoded. Null when the token is not a circuit tag. */
+export function circuitTagId(tag: string): string | null {
+  return prefixedTagValue(tag, "circuit:");
+}
+
+function prefixedTagValue(tag: string, prefix: string): string | null {
+  if (!tag.startsWith(prefix) || /\s/.test(tag)) return null;
+  const value = decodeTagValue(tag.slice(prefix.length)).trim();
+  return value ? value : null;
 }

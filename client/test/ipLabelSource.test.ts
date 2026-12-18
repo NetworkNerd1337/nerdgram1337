@@ -28,8 +28,8 @@ const SOURCE = `${HEAD}flowchart LR\n  A --> B\n  %% nerdgram:tag A vlan:10\n`;
 
 describe("IP labels in the client", () => {
   it("draws names from ready plans only and never changes the file text", () => {
-    expect(labeledSource(SOURCE, [{ path: "Lab.ipplan.json", status: "ready", document: plan }])).toContain('A["A<br/>VLAN 10 Users"]');
-    expect(labeledSource(SOURCE, [{ path: "Lab.ipplan.json", status: "loading" }])).toContain('A["A<br/>VLAN 10"]');
+    expect(labeledSource(SOURCE, { ipPlans: [{ path: "Lab.ipplan.json", status: "ready", document: plan }] })).toContain('A["A<br/>VLAN 10 Users"]');
+    expect(labeledSource(SOURCE, { ipPlans: [{ path: "Lab.ipplan.json", status: "loading" }] })).toContain('A["A<br/>VLAN 10"]');
   });
 
   it("loads plans for thumbnails only when labels are on, and skips a plan it cannot read", async () => {

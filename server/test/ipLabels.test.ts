@@ -9,7 +9,7 @@ import {
   withIpLabels,
 } from "../src/ipplans/diagramLabels.js";
 import { writeIpPlan } from "../src/ipplans/store.js";
-import { sourceWithIpLabels } from "../src/ipplans/usage.js";
+import { sourceWithDiagramLabels } from "../src/diagramLabelSource.js";
 import { makeTempDataDir } from "./helpers.js";
 import { blankRow, emptyIpPlan, type IpPlanDocument, type IpPlanSubnet, type IpPlanVlan } from "../src/ipplans/model.js";
 
@@ -221,8 +221,8 @@ describe("server renders", () => {
     await writeIpPlan("Plans/Lab.ipplan.json", plan());
     const head = "---\nnerdgram:\n  ipLabels:\n    names: true\n  ipPlans:\n    - Plans/Lab.ipplan.json\n    - Plans/Gone.ipplan.json\n---\n";
     const source = `${head}flowchart LR\n  A\n  %% nerdgram:tag A vlan:10\n`;
-    expect(await sourceWithIpLabels(source)).toContain('A["A<br/>VLAN 10 Users"]');
+    expect(await sourceWithDiagramLabels(source)).toContain('A["A<br/>VLAN 10 Users"]');
     const off = source.replace("  ipLabels:\n    names: true\n", "");
-    expect(await sourceWithIpLabels(off)).toBe(off);
+    expect(await sourceWithDiagramLabels(off)).toBe(off);
   });
 });

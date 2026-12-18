@@ -17,6 +17,9 @@ import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
 import { subnetNameKey, type PlanTagCheck } from "../lib/ipPlanLink";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
+import { cableMapEditHref } from "../lib/cablePaths";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
 import { displayName } from "../lib/paths";
 
 const DOCS = "/docs/docs/features.md#layered-views";
@@ -35,6 +38,7 @@ export function LayerControls({
   onAddFromPlan,
   onUnlinkPlan,
   unlinkReady = true,
+  linkedDocs = [],
 }: {
   source: string;
   path: string;
@@ -54,6 +58,8 @@ export function LayerControls({
   onUnlinkPlan?: (path: string) => void;
   /** False while a linked plan is still loading. */
   unlinkReady?: boolean;
+  /** Linked cable maps and circuit inventories, one line per kind. */
+  linkedDocs?: LinkedDocLineProps[];
 }) {
   const vlanListId = useId();
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
@@ -297,6 +303,9 @@ export function LayerControls({
       )}
       {planLine}
       {planWarnings}
+      {linkedDocs.map((line) => (
+        <LinkedDocLine key={line.kind} {...line} source={source} readOnly={readOnly} flowchart={flowchart} onSource={onSource} />
+      ))}
       {confirm ? (
         <div className="layer-confirm" role="alertdialog" aria-label="Clear layer tags">
           <p>
@@ -328,6 +337,152 @@ export function LayerControls({
       {toggle}
       {picker}
     </div>
+  );
+}
+
+/** What the editor passes for one kind of linked document. */
+export type LinkedDocLineProps = {
+  kind: LinkedDocKind;
+  docs: { path: string; name: string }[];
+  check: IdTagCheck;
+  onAdd?: () => void;
+  /** Unlink a document. The editor confirms and takes out the IDs only it defines. */
+  onUnlink?: (path: string) => void;
+  /** False while a linked document is still loading. */
+  unlinkReady: boolean;
+};
+
+const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; labels: string; labelsTitle: string; add: string; unlinkTitle: string; checks: string; unknown: string; open: string; href: (path: string) => string }> = {
+  cable: {
+    one: "Cable map",
+    many: "Cable maps",
+    labels: "Cable labels",
+    labelsTitle: "Show the Cable ID, media, and length on tagged links",
+    add: "Add from cable map",
+    unlinkTitle: "Unlink this cable map and remove the cable tags only it defines",
+    checks: "Cable map checks",
+    unknown: "Not in a linked cable map",
+    open: "Open cable map",
+    href: cableMapEditHref,
+  },
+  circuit: {
+    one: "Circuit inventory",
+    many: "Circuit inventories",
+    labels: "Circuit labels",
+    labelsTitle: "Show the carrier, bandwidth, and circuit ID on tagged links",
+    add: "Add from circuit inventory",
+    unlinkTitle: "Unlink this inventory and remove the circuit tags only it defines",
+    checks: "Circuit inventory checks",
+    unknown: "Not in a linked inventory",
+    open: "Open inventory",
+    href: circuitInventoryEditHref,
+  },
+};
+
+function LinkedDocLine({
+  kind,
+  docs,
+  check,
+  onAdd,
+  onUnlink,
+  unlinkReady,
+  source,
+  readOnly,
+  flowchart,
+  onSource,
+}: LinkedDocLineProps & { source: string; readOnly: boolean; flowchart: boolean; onSource: (source: string) => void }) {
+  const text = LINE_TEXT[kind];
+  const labelsOn = parseDiagram(source)[LINKED_KINDS[kind].labelsKey];
+  if (docs.length === 0 && !onAdd) return null;
+  const hasChecks = check.missing.length > 0 || check.unknown.length > 0 || check.contracts.length > 0;
+  return (
+    <>
+      <div className="layer-plans" data-testid={`${kind}-link-line`}>
+        {docs.length > 0 ? (
+          <span className="layer-plans-list">
+            {docs.length === 1 ? text.one : text.many}:{" "}
+            {docs.map((doc, index) => {
+              const label = doc.name || displayName(doc.path);
+              const missing = check.missing.includes(doc.path);
+              return (
+                <span key={doc.path} className="layer-plan">
+                  {index > 0 ? ", " : null}
+                  <Link className="docs-link" to={text.href(doc.path)} title={doc.path}>
+                    {label}
+                  </Link>
+                  {onUnlink && !missing ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost layer-plan-unlink"
+                      aria-label={`Unlink ${label}`}
+                      title={unlinkReady ? text.unlinkTitle : "Loading the linked documents…"}
+                      disabled={readOnly || !unlinkReady}
+                      onClick={() => onUnlink(doc.path)}
+                    >
+                      Unlink
+                    </button>
+                  ) : null}
+                </span>
+              );
+            })}
+          </span>
+        ) : null}
+        {docs.length > 0 && flowchart ? (
+          <button
+            type="button"
+            className={`btn btn-ghost${labelsOn ? " is-active" : ""}`}
+            aria-pressed={labelsOn}
+            title={text.labelsTitle}
+            disabled={readOnly}
+            onClick={() => onSource(setLabelsInSource(source, kind, !labelsOn))}
+          >
+            {text.labels}
+          </button>
+        ) : null}
+        {onAdd ? (
+          <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAdd}>
+            {text.add}
+          </button>
+        ) : null}
+      </div>
+      {hasChecks ? (
+        <ul className="layer-plan-checks" aria-label={text.checks}>
+          {check.missing.map((missing) => (
+            <li key={`missing:${missing}`}>
+              <span>
+                The linked {text.one.toLowerCase()} <code>{missing}</code> is not in this library.
+              </span>
+              {onUnlink ? (
+                <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={() => onUnlink(missing)}>
+                  Remove link
+                </button>
+              ) : null}
+            </li>
+          ))}
+          {check.unknown.length > 0 ? (
+            <li>
+              <span>
+                {text.unknown}: {check.unknown.join(", ")}
+              </span>
+              {docs[0] ? (
+                <Link className="btn btn-ghost" to={text.href(docs[0].path)}>
+                  {text.open}
+                </Link>
+              ) : null}
+            </li>
+          ) : null}
+          {check.contracts.map(({ id, state }) => (
+            <li key={`contract:${id}`}>
+              <span>
+                {state.kind === "ended"
+                  ? `Circuit ${id}: the term ended ${state.date}.`
+                  : `Circuit ${id}: the term ends ${state.date}, in ${state.days} ${state.days === 1 ? "day" : "days"}.`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
 

@@ -13,6 +13,7 @@ import { subnetTagKey, vlanTag } from "../../../server/src/ipplans/links.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import type { IpPlanListItem } from "../api";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter";
+import type { LinkedDocState } from "./linkedDocs";
 import { displayName } from "./paths";
 
 const TAG_LINE = /^(\s*)%%[ \t]+nerdgram:tag[ \t]+(\S+)((?:[ \t]+\S+)*)[ \t]*$/;
@@ -130,6 +131,31 @@ export function addPlanTags(
   values: { vlans: readonly number[]; subnets: readonly string[] },
 ): { source: string; added: number } {
   if (refs.length === 0 || (values.vlans.length === 0 && values.subnets.length === 0)) return { source, added: 0 };
+  return addTagTokens(source, refs, (current) => {
+    const haveVlans = new Set(current.flatMap((tag) => vlanIds(tag) ?? []));
+    const haveSubnets = new Set(current.map((tag) => (subnetTagPrefix(tag) ? subnetTagKey(tag) : null)).filter(Boolean));
+    const newVlans = values.vlans.filter((id) => !haveVlans.has(id));
+    const newSubnets = values.subnets.filter((prefix) => !haveSubnets.has(canonicalPrefix(prefix) ?? prefix.toLowerCase()));
+    return {
+      tokens: [...(newVlans.length > 0 ? [vlanTag(newVlans)] : []), ...newSubnets.map((prefix) => `subnet:${prefix}`)],
+      added: newVlans.length + newSubnets.length,
+    };
+  });
+}
+
+/**
+ * Add tag tokens to nodes and links. `tokensFor` gets the tags a target
+ * already carries and returns the tokens to add and how many values they
+ * count as. A target that already has a tag line gets them on its first
+ * line. A target with no line gets a new line after the last tag line, or at
+ * the end. Every other line stays byte-for-byte.
+ */
+export function addTagTokens(
+  source: string,
+  refs: readonly string[],
+  tokensFor: (current: readonly string[]) => { tokens: string[]; added: number },
+): { source: string; added: number } {
+  if (refs.length === 0) return { source, added: 0 };
   const breakText = source.includes("\r\n") ? "\r\n" : "\n";
   const lines = source.split(/\r?\n/);
   const existing = parseElementTags(source);
@@ -146,22 +172,18 @@ export function addPlanTags(
   for (const ref of refs) {
     const key = refKey(ref);
     const current = (ref.includes(">") ? existing.links.get(key) : existing.nodes.get(key)) ?? [];
-    const haveVlans = new Set(current.flatMap((tag) => vlanIds(tag) ?? []));
-    const haveSubnets = new Set(current.map((tag) => (subnetTagPrefix(tag) ? subnetTagKey(tag) : null)).filter(Boolean));
-    const newVlans = values.vlans.filter((id) => !haveVlans.has(id));
-    const newSubnets = values.subnets.filter((prefix) => !haveSubnets.has(canonicalPrefix(prefix) ?? prefix.toLowerCase()));
-    const tokens = [...(newVlans.length > 0 ? [vlanTag(newVlans)] : []), ...newSubnets.map((prefix) => `subnet:${prefix}`)];
-    if (tokens.length === 0) continue;
-    added += newVlans.length + newSubnets.length;
+    const next = tokensFor(current);
+    if (next.tokens.length === 0) continue;
+    added += next.added;
     const lineIndex = lines.findIndex((line) => {
       const match = TAG_LINE.exec(line);
       return match?.[2] != null && refKey(match[2]) === key && (match[3] ?? "").trim() !== "";
     });
     if (lineIndex >= 0) {
       const line = lines[lineIndex] ?? "";
-      lines[lineIndex] = `${line.replace(/[ \t]+$/, "")} ${tokens.join(" ")}`;
+      lines[lineIndex] = `${line.replace(/[ \t]+$/, "")} ${next.tokens.join(" ")}`;
     } else {
-      fresh.push(`${ref} ${tokens.join(" ")}`);
+      fresh.push(`${ref} ${next.tokens.join(" ")}`);
     }
   }
   if (fresh.length > 0) {
@@ -272,7 +294,7 @@ export function removePlanTags(source: string, values: PlanValues): { source: st
   return { source: out.join(breakText), removed, elements: touched.size };
 }
 
-export type LinkedPlanState = { path: string; status: "loading" } | { path: string; status: "missing" } | { path: string; status: "ready"; document: IpPlanDocument };
+export type LinkedPlanState = LinkedDocState<IpPlanDocument>;
 
 export type PlanTagCheck = {
   /** Linked plans that are not in the library. */
@@ -332,7 +354,7 @@ export function subnetNameKey(prefix: string): string {
   return canonicalPrefix(prefix) ?? prefix.toLowerCase();
 }
 
-function refKey(ref: string): string {
+export function refKey(ref: string): string {
   if (!ref.includes(">")) return ref;
   return /#\d+$/.test(ref) ? ref : `${ref}#0`;
 }

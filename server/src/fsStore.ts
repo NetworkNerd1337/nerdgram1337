@@ -5,7 +5,7 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { isRacksPath } from "./racks/model.js";
 import { isIpPlanPath } from "./ipplans/model.js";
-import { withIpPlanRewrites } from "./ipplans/links.js";
+import { withLinkedDocumentRewrites } from "./linkedDocuments.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
 import { reportUnreadable, warnUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -612,8 +612,8 @@ export async function renameItem(
   }
 
   const sources = await readDiagramSources();
-  // Click links and `nerdgram.ipPlans` links share one confirmation and one write per diagram.
-  const rewrites = withIpPlanRewrites(
+  // Click links and linked plans, cable maps, and circuit inventories share one confirmation and one write per diagram.
+  const rewrites = withLinkedDocumentRewrites(
     sources,
     planLinkRewrites(sources, fromRel, toRel, fromStat.isDirectory()),
     fromRel,

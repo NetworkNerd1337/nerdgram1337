@@ -17,6 +17,8 @@ export function DiagramToolsMenu({
   onLink,
   onLinks,
   onAddFromPlan,
+  onAddFromCableMap,
+  onAddFromCircuits,
   showTopology = false,
   hasTopology = false,
   onTopology,
@@ -34,6 +36,10 @@ export function DiagramToolsMenu({
   onLinks: () => void;
   /** Opens Add from IP plan. Shown for flowcharts. */
   onAddFromPlan?: () => void;
+  /** Opens Add from cable map. Shown for flowcharts. */
+  onAddFromCableMap?: () => void;
+  /** Opens Add from circuit inventory. Shown for flowcharts. */
+  onAddFromCircuits?: () => void;
   showTopology?: boolean;
   hasTopology?: boolean;
   onTopology?: (view: "3d" | "2d") => void;
@@ -160,6 +166,40 @@ export function DiagramToolsMenu({
               }}
             >
               Add from IP plan
+            </button>
+          ) : null}
+          {flowchart && onAddFromCableMap ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="add-from-cable-map"
+              disabled={readOnly || !loaded}
+              title="Tag links with Cable IDs from a cable map"
+              onClick={() => {
+                if (readOnly || !loaded) return;
+                close(false);
+                onAddFromCableMap();
+              }}
+            >
+              Add from cable map
+            </button>
+          ) : null}
+          {flowchart && onAddFromCircuits ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="add-from-circuit-inventory"
+              disabled={readOnly || !loaded}
+              title="Tag WAN links with circuit IDs from a circuit inventory"
+              onClick={() => {
+                if (readOnly || !loaded) return;
+                close(false);
+                onAddFromCircuits();
+              }}
+            >
+              Add from circuit inventory
             </button>
           ) : null}
           <button
