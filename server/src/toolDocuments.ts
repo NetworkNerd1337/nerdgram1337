@@ -410,14 +410,27 @@ export async function rackElevationPicture(
   for (const key of ["row", "rack", "background"] as const) {
     if (options[key] != null && typeof options[key] !== "string") throw httpFail(400, `${key} must be a string`, "invalid");
   }
-  const background = typeof options.background === "string" ? options.background.trim() : "";
-  if (background && !/^#[0-9a-fA-F]{3,8}$/.test(background)) throw httpFail(400, "background must be a hex color, such as #ffffff", "invalid");
+  // face and background are written into the SVG, so neither is passed through from the
+  // request: face is one of the constants and background is rebuilt from its parsed number.
+  const face = FACES.find((choice) => choice === options.face) ?? "front";
   return rackElevationSvg(read.document as Parameters<typeof rackElevationSvg>[0], {
-    face: (options.face as ElevationFace | undefined) ?? "front",
+    face,
     row: typeof options.row === "string" ? options.row : undefined,
     rackId: typeof options.rack === "string" ? options.rack : undefined,
-    background: background || null,
+    background: hexColor(options.background),
   });
+}
+
+/** A #rgb to #rrggbbaa color rebuilt from its digits, or null when none was sent. */
+function hexColor(value: unknown): string | null {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return null;
+  const match = /^#([0-9a-fA-F]{3,8})$/.exec(raw);
+  if (!match || match[1].length === 5 || match[1].length === 7) {
+    throw httpFail(400, "background must be a hex color, such as #ffffff", "invalid");
+  }
+  const digits = match[1].length;
+  return `#${Number.parseInt(match[1], 16).toString(16).padStart(digits, "0")}`;
 }
 
 /** Follow one cable or port through the patch panels in a cable map. */

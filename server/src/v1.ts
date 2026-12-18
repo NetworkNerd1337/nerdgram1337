@@ -619,6 +619,8 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "no-store");
+    // The picture is opened directly in a browser at times. No script runs in it.
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
     res.send(svg);
   });
   handlers.getIpPlanUsage = asyncHandler(async (req, res) => {

@@ -214,14 +214,22 @@ describe("tool documents in /api/v1", () => {
   it("draws a rack elevation, traces a cable, and reports and retags IP plan use", async () => {
     const api = as(writer);
     await api.post("/api/v1/racks", { path: "Hall.racks.json", template: FIRST_TEMPLATE.racks });
-    const svg = await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", face: "both", background: "#ffffff" });
+    const svg = await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", face: "both", background: "#0A1b2C" });
     expect(svg.status).toBe(200);
     expect(svg.headers["content-type"]).toContain("image/svg+xml");
+    expect(svg.headers["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'");
+    expect(svg.headers["x-content-type-options"]).toBe("nosniff");
     const svgText = svg.text || String(svg.body);
     expect(svgText).toContain("<svg");
     expect(svgText).toContain("Hall");
+    expect(svgText).toContain("#0a1b2c");
     expect((await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", face: "side" })).status).toBe(400);
     expect((await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", background: "red;" })).status).toBe(400);
+    for (const background of ['#fff"><script>alert(1)</script>', "#12345", "#ffffff;", "fff"]) {
+      const refused = await as(reader).get("/api/v1/racks/elevation", { path: "Hall.racks.json", background });
+      expect(refused.status, background).toBe(400);
+      expect(JSON.stringify(refused.body)).not.toContain("<script");
+    }
 
     await api.post("/api/v1/cablemaps", { path: "Campus.cablemap.json", template: FIRST_TEMPLATE.cablemaps });
     const cables = await as(reader).get("/api/v1/cablemaps/content", { path: "Campus.cablemap.json" });
