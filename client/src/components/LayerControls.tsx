@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   choiceId,
   clearLayerTags,
@@ -14,6 +15,9 @@ import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
+import { subnetNameKey, type PlanTagCheck } from "../lib/ipPlanLink";
+import { ipPlanEditHref } from "../lib/ipPlanPaths";
+import { displayName } from "../lib/paths";
 
 const DOCS = "/docs/docs/features.md#layered-views";
 
@@ -25,6 +29,11 @@ export function LayerControls({
   svgMark,
   onSource,
   showToggle = true,
+  plans = [],
+  planNames,
+  planCheck,
+  onAddFromPlan,
+  onUnlinkPlan,
 }: {
   source: string;
   path: string;
@@ -34,7 +43,15 @@ export function LayerControls({
   onSource: (source: string) => void;
   /** When false, the preview header menu owns the Layers entry. The picker still shows. */
   showToggle?: boolean;
+  /** Linked IP and VLAN plans, by library path, with a display name. */
+  plans?: { path: string; name: string }[];
+  /** Names from the linked plans, for VLAN and subnet views. */
+  planNames?: { vlans: Map<number, string>; subnets: Map<string, string> };
+  planCheck?: PlanTagCheck;
+  onAddFromPlan?: () => void;
+  onUnlinkPlan?: (path: string) => void;
 }) {
+  const vlanListId = useId();
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
   const layersOn = parseDiagram(source).layers === true;
   const lockMessage = layersOn ? layersLockMessage(source) : null;
@@ -95,6 +112,61 @@ export function LayerControls({
 
   const vlanId = Number(vlanText);
   const vlanKnown = Number.isInteger(vlanId) && catalog.vlans.includes(vlanId);
+  const vlanName = vlanKnown ? planNames?.vlans.get(vlanId) : undefined;
+  const unknownCount = (planCheck?.unknownVlans.length ?? 0) + (planCheck?.unknownSubnets.length ?? 0);
+  const planLine =
+    plans.length > 0 || onAddFromPlan ? (
+      <div className="layer-plans">
+        {plans.length > 0 ? (
+          <span className="layer-plans-list">
+            IP plan{plans.length === 1 ? "" : "s"}:{" "}
+            {plans.map((plan, index) => (
+              <span key={plan.path}>
+                {index > 0 ? ", " : null}
+                <Link className="docs-link" to={ipPlanEditHref(plan.path)} title={plan.path}>
+                  {plan.name || displayName(plan.path)}
+                </Link>
+              </span>
+            ))}
+          </span>
+        ) : null}
+        {onAddFromPlan ? (
+          <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAddFromPlan}>
+            Add from IP plan…
+          </button>
+        ) : null}
+      </div>
+    ) : null;
+  const planWarnings =
+    planCheck && (planCheck.missing.length > 0 || unknownCount > 0) ? (
+      <ul className="layer-plan-checks" aria-label="IP plan checks">
+        {planCheck.missing.map((missing) => (
+          <li key={`missing:${missing}`}>
+            <span>
+              The linked plan <code>{missing}</code> is not in this library.
+            </span>
+            {onUnlinkPlan ? (
+              <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={() => onUnlinkPlan(missing)}>
+                Remove link
+              </button>
+            ) : null}
+          </li>
+        ))}
+        {unknownCount > 0 ? (
+          <li>
+            <span>
+              Not in a linked plan:{" "}
+              {[...(planCheck.unknownVlans.map((id) => `VLAN ${id}`)), ...planCheck.unknownSubnets].join(", ")}
+            </span>
+            {plans[0] ? (
+              <Link className="btn btn-ghost" to={ipPlanEditHref(plans[0].path)}>
+                Open plan
+              </Link>
+            ) : null}
+          </li>
+        ) : null}
+      </ul>
+    ) : null;
   const clearKind = clearKindFor(activeChoice);
   const toggle = showToggle ? (
     <button
@@ -125,15 +197,26 @@ export function LayerControls({
             <input
               aria-label="VLAN number"
               inputMode="numeric"
+              list={catalog.vlans.length > 0 ? vlanListId : undefined}
+              title={vlanName}
               value={vlanText}
               onChange={(event) => setVlanText(event.target.value.replace(/[^\d]/g, "").slice(0, 4))}
             />
           </label>
+          {catalog.vlans.length > 0 ? (
+            <datalist id={vlanListId}>
+              {catalog.vlans.map((id) => (
+                <option key={id} value={String(id)}>
+                  {planNames?.vlans.get(id) ?? `VLAN ${id}`}
+                </option>
+              ))}
+            </datalist>
+          ) : null}
           <button
             type="button"
             className="btn btn-ghost"
             disabled={!vlanKnown}
-            title={vlanKnown ? undefined : "Nothing is tagged for that VLAN."}
+            title={vlanKnown ? (vlanName ? `VLAN ${vlanId} · ${vlanName}` : undefined) : "Nothing is tagged for that VLAN."}
             onClick={() => {
               if (!vlanKnown) return;
               select({ kind: "vlan", id: vlanId });
@@ -146,6 +229,17 @@ export function LayerControls({
           ))}
           {catalog.sites.map((name) => (
             <ViewButton key={`site:${name}`} current={activeChoice} choice={{ kind: "site", name }} label={`Site ${name}`} enabled onSelect={select} />
+          ))}
+          {catalog.subnets.map((prefix) => (
+            <ViewButton
+              key={`subnet:${prefix}`}
+              current={activeChoice}
+              choice={{ kind: "subnet", prefix }}
+              label={prefix}
+              title={planNames?.subnets.get(subnetNameKey(prefix)) ? `Subnet ${prefix} · ${planNames.subnets.get(subnetNameKey(prefix))}` : `Subnet ${prefix}`}
+              enabled
+              onSelect={select}
+            />
           ))}
           <button type="button" className="btn btn-ghost" disabled={!clearKind} onClick={() => askClear(path, source, clearKind, setPending)}>
             Clear view
@@ -168,6 +262,8 @@ export function LayerControls({
           </p>
         </>
       )}
+      {planLine}
+      {planWarnings}
       {confirm ? (
         <div className="layer-confirm" role="alertdialog" aria-label="Clear layer tags">
           <p>
@@ -206,12 +302,14 @@ function ViewButton({
   current,
   choice,
   label,
+  title,
   enabled = true,
   onSelect,
 }: {
   current: LayerChoice;
   choice: LayerChoice;
   label: string;
+  title?: string;
   enabled?: boolean;
   onSelect: (choice: LayerChoice) => void;
 }) {
@@ -222,7 +320,7 @@ function ViewButton({
       className={`btn btn-ghost${active ? " is-active" : ""}`}
       aria-pressed={active}
       disabled={!enabled}
-      title={enabled ? undefined : `Nothing is tagged for ${label}.`}
+      title={enabled ? title : `Nothing is tagged for ${label}.`}
       onClick={() => {
         if (enabled) onSelect(choice);
       }}
@@ -254,5 +352,6 @@ function kindLabel(kind: ClearKind): string {
   if (kind === "vlan") return "VLAN";
   if (kind === "vrf") return "VRF";
   if (kind === "site") return "site";
+  if (kind === "subnet") return "subnet";
   return "free tags";
 }

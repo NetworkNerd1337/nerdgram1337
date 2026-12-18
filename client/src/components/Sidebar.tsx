@@ -58,6 +58,10 @@ type SidebarProps = {
   rackElevations?: readonly { path: string; preview?: string }[];
   /** Direct rack elevations in each folder. */
   rackCounts?: ReadonlyMap<string, number>;
+  /** IP and VLAN plans in the library, so Recent can draw their card preview. */
+  ipPlans?: readonly { path: string; preview?: string }[];
+  /** Direct IP and VLAN plans in each folder. */
+  ipPlanCounts?: ReadonlyMap<string, number>;
 };
 
 export function Sidebar({
@@ -94,6 +98,8 @@ export function Sidebar({
   runbookCounts,
   rackElevations,
   rackCounts,
+  ipPlans,
+  ipPlanCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   const editingActive = pathname === "/editing";
@@ -102,6 +108,7 @@ export function Sidebar({
   const circuitsActive = pathname.startsWith("/tools/circuits");
   const runbooksActive = pathname.startsWith("/tools/runbooks");
   const racksActive = pathname.startsWith("/tools/racks");
+  const ipPlansActive = pathname.startsWith("/tools/ipplans");
   const settingsActive = pathname === "/settings";
   const templatesActive = pathname === "/templates";
   const referenceActive = pathname === "/reference";
@@ -123,8 +130,11 @@ export function Sidebar({
     for (const elevation of rackElevations ?? []) {
       if (elevation.preview) previews.set(elevation.path, elevation.preview);
     }
+    for (const plan of ipPlans ?? []) {
+      if (plan.preview) previews.set(plan.path, plan.preview);
+    }
     return previews;
-  }, [cableMaps, circuitInventories, rackElevations, runbooks]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks]);
   useEffect(() => {
     if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
       setRecentDialogOpen(false);
@@ -236,6 +246,9 @@ export function Sidebar({
           <Link className={`nav-link${racksActive ? " active" : ""}`} to="/tools/racks">
             Rack elevation
           </Link>
+          <Link className={`nav-link${ipPlansActive ? " active" : ""}`} to="/tools/ipplans">
+            IP and VLAN plan
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
           </Link>
@@ -268,6 +281,7 @@ export function Sidebar({
         circuitCounts={circuitCounts}
         runbookCounts={runbookCounts}
         rackCounts={rackCounts}
+        ipPlanCounts={ipPlanCounts}
       />
 
       {recentDialogOpen && (

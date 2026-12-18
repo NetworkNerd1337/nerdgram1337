@@ -57,12 +57,27 @@ export type RacksIndex = {
   tags?: string[];
 };
 
+export type IpPlanIndex = {
+  path: string;
+  name: string;
+  mtimeMs: number;
+  subnets: number;
+  vlans: number;
+  site: string;
+  owner: string;
+  subnetNames: string[];
+  vlanNames: string[];
+  preview?: string;
+  tags?: string[];
+};
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
   const [circuitInventories, setCircuitInventories] = useState<CircuitInventoryIndex[]>([]);
   const [runbooks, setRunbooks] = useState<RunbookIndex[]>([]);
   const [rackElevations, setRackElevations] = useState<RacksIndex[]>([]);
+  const [ipPlans, setIpPlans] = useState<IpPlanIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -81,19 +96,24 @@ export function useWorkspace() {
     const racksPromise = api.listRackElevations
       ? api.listRackElevations().catch(() => ({ elevations: [] as RacksIndex[] }))
       : Promise.resolve({ elevations: [] as RacksIndex[] });
-    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes, racksRes] = await Promise.all([
+    const ipPlansPromise = api.listIpPlans
+      ? api.listIpPlans().catch(() => ({ plans: [] as IpPlanIndex[] }))
+      : Promise.resolve({ plans: [] as IpPlanIndex[] });
+    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes, racksRes, ipPlansRes] = await Promise.all([
       api.tree(),
       api.bookmarks(),
       mapsPromise,
       circuitsPromise,
       runbooksPromise,
       racksPromise,
+      ipPlansPromise,
     ]);
     setTree(treeRes.tree);
     setCableMaps(mapsRes.maps);
     setCircuitInventories(circuitsRes.inventories);
     setRunbooks(runbooksRes.runbooks);
     setRackElevations(racksRes.elevations);
+    setIpPlans(ipPlansRes.plans);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -152,6 +172,7 @@ export function useWorkspace() {
     circuitInventories,
     runbooks,
     rackElevations,
+    ipPlans,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

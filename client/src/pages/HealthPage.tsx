@@ -15,6 +15,8 @@ import { runbookCountsByFolder } from "../lib/runbookLibrary";
 import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
+import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
@@ -42,15 +44,17 @@ export function HealthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
+  const ipPlans = loadedIpPlans ?? NO_IPPLANS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
+  const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -132,8 +136,9 @@ export function HealthPage() {
     for (const inventory of circuitInventories) paths.add(inventory.path);
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
+    for (const plan of ipPlans) paths.add(plan.path);
     return paths;
-  }, [cableMaps, circuitInventories, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -226,6 +231,8 @@ export function HealthPage() {
           rackElevations={rackElevations}
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
+          ipPlans={ipPlans}
+          ipPlanCounts={ipPlanCounts}
           healthActive
           search=""
           onSearch={() => navigate("/")}

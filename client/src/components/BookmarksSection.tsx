@@ -28,6 +28,7 @@ import { isCableMapPath } from "../lib/cablePaths";
 import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { isRunbookPath } from "../lib/runbookPaths";
 import { isRacksPath } from "../lib/rackPaths";
+import { isIpPlanPath } from "../lib/ipPlanPaths";
 import { ITEM_DRAG_TYPE, readDragItem } from "../lib/drag";
 import { displayName } from "../lib/paths";
 
@@ -475,7 +476,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
           {state.items.length === 0 && state.folders.length === 0 ? (
             dialog ? (
               <div className="empty-state dialog-empty-state">
-                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, or rack elevation to see it here.
+                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan to see it here.
               </div>
             ) : (
               <p className="sidebar-hint">Bookmarked items appear here.</p>
@@ -586,12 +587,22 @@ function ItemMark({
   circuits = false,
   runbook = false,
   racks = false,
+  ipplan = false,
 }: {
   cable: boolean;
   circuits?: boolean;
   runbook?: boolean;
   racks?: boolean;
+  ipplan?: boolean;
 }) {
+  if (ipplan) {
+    return (
+      <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <rect x="2" y="2.5" width="12" height="11" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M2 6.2h12M6 6.2v7.3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      </svg>
+    );
+  }
   if (racks) {
     return (
       <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -682,13 +693,13 @@ function BookmarkRow({
       {insert ? <span className="bookmark-insert" aria-hidden="true" /> : null}
       {missing ? (
         <span className="sidebar-row-label is-missing" title={`${tip} (missing)`}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} /> : null}
           {name}
           <span className="sidebar-missing"> Missing</span>
         </span>
       ) : (
         <Link className="sidebar-row-label" to={libraryEditHref(path)} title={tip}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} /> : null}
           {name}
         </Link>
       )}

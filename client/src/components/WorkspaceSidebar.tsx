@@ -11,6 +11,8 @@ import { runbookCountsByFolder } from "../lib/runbookLibrary";
 import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
+import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import type { TreeNode } from "../types";
 import { Sidebar } from "./Sidebar";
@@ -31,7 +33,7 @@ function knownPathsFrom(tree: TreeNode[], maps: readonly { path: string }[]): Se
 /** The library sidebar for Settings, the Template gallery, and Syntax reference. */
 export function WorkspaceSidebar() {
   const navigate = useNavigate();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
@@ -41,9 +43,11 @@ export function WorkspaceSidebar() {
   const rackElevations = loadedRacks ?? NO_RACKS;
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
+  const ipPlans = loadedIpPlans ?? NO_IPPLANS;
+  const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const knownPaths = useMemo(
-    () => knownPathsFrom(tree, [...cableMaps, ...circuitInventories, ...runbooks, ...rackElevations]),
-    [cableMaps, circuitInventories, rackElevations, runbooks, tree],
+    () => knownPathsFrom(tree, [...cableMaps, ...circuitInventories, ...runbooks, ...rackElevations, ...ipPlans]),
+    [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree],
   );
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
 
@@ -82,6 +86,8 @@ export function WorkspaceSidebar() {
       rackElevations={rackElevations}
       runbookCounts={runbookCounts}
       rackCounts={rackCounts}
+      ipPlans={ipPlans}
+      ipPlanCounts={ipPlanCounts}
       search=""
       onSearch={() => navigate("/")}
       onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

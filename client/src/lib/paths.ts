@@ -23,7 +23,7 @@ export function ensureMmd(name: string): string {
 }
 
 export function displayName(filePath: string): string {
-  return basename(filePath).replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.mmd$/i, "");
+  return basename(filePath).replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.ipplan\.json$/i, "").replace(/\.mmd$/i, "");
 }
 
 /** Read-only presentation route. Mirrors `/edit/<path>` and does not open the editor. */

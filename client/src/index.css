@@ -10065,3 +10065,493 @@ g.edgeLabel.is-traced {
   .print-sheet-figure svg { display: block; width: 100%; height: auto; max-height: 9.5in; }
 }
 
+
+/* IP and VLAN plans: the overview, the subnet facts, overlap marks, where used, and the prompts.
+   An allowed overlap keeps an accent border and tint on its row in every theme; an overlap that
+   still needs approval uses the warning colors. */
+.ipplan-mono {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.ipplan-table td.ipplan-fact-col,
+.ipplan-table th.ipplan-fact-col {
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.ipplan-table th.ipplan-fact-col {
+  font-family: inherit;
+  font-size: inherit;
+}
+.ipplan-table tr.ipplan-row-overlap-approved > td,
+.ipplan-table tr.ipplan-row-overlap-approved > th {
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-elevated));
+}
+.ipplan-table tr.ipplan-row-overlap-approved > :first-child {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.ipplan-table tr.ipplan-row-overlap > td,
+.ipplan-table tr.ipplan-row-overlap > th {
+  background: var(--banner-warn-bg);
+}
+.ipplan-table tr.ipplan-row-overlap > :first-child {
+  box-shadow: inset 4px 0 0 var(--banner-warn-line);
+}
+.ipplan-overlap-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0.4rem 0.1rem 0;
+  white-space: nowrap;
+}
+.ipplan-overlap-cell .btn {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+.ipplan-overlap-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ipplan-field-hint {
+  margin: 0.25rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-overlap-review,
+.ipplan-used-change {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: var(--dialog-gap);
+  padding: var(--dialog-gap);
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 8px;
+  background: var(--banner-warn-bg);
+  color: var(--ink);
+}
+.ipplan-used-change {
+  border-color: var(--line);
+  background: var(--bg-elevated);
+}
+.ipplan-used-title {
+  margin: 0;
+  font-weight: 600;
+}
+.ipplan-overlap-list {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.ipplan-overlap-dialog input,
+.ipplan-overlap-review input[type="text"],
+.ipplan-overlap-review input:not([type]) {
+  width: 100%;
+}
+.ipplan-overlap-banner .ipplan-overlap-list {
+  margin: 0;
+}
+.ipplan-link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ipplan-link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ipplan-link-button.ipplan-mono {
+  font-family: var(--font-mono);
+}
+.ipplan-overview,
+.ipplan-where-used {
+  display: grid;
+  gap: var(--dialog-gap);
+  max-width: 72rem;
+}
+.ipplan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--dialog-gap);
+  margin: 0;
+}
+.ipplan-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  padding: 0.6rem 0.85rem;
+}
+.ipplan-card[data-tone="warn"] {
+  border-color: var(--banner-warn-line);
+  background: var(--banner-warn-bg);
+}
+.ipplan-card dt {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+.ipplan-card dd {
+  margin: 0.15rem 0 0;
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+.ipplan-warnings {
+  margin-top: 0;
+}
+.ipplan-warnings-title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+.ipplan-warnings ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.ipplan-warnings .ipplan-link-button {
+  color: var(--ink);
+}
+.ipplan-vrf {
+  display: grid;
+  gap: var(--dialog-gap);
+}
+.ipplan-block {
+  display: grid;
+  gap: 0.4rem;
+}
+.ipplan-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+}
+.ipplan-block-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+.ipplan-block-use {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-meter {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.ipplan-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.ipplan-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.ipplan-tree .ipplan-tree {
+  margin-top: 0.25rem;
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--line);
+}
+.ipplan-tree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.15rem 0;
+}
+.ipplan-tree-detail {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+.ipplan-where-used > .cable-toolbar {
+  margin: 0;
+  justify-content: space-between;
+  align-items: center;
+}
+.ipplan-use-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.ipplan-use-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.ipplan-use-count {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-use-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.ipplan-use-diagram {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+.ipplan-use-diagram-title {
+  margin: 0;
+  font-weight: 600;
+}
+.ipplan-where-used .empty-state p {
+  margin: 0 0 0.5rem;
+}
+.is-presenting .ipplan-cards {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+/* Add from IP plan dialog and the layer picker's plan line. Theme variables only. */
+.ipplan-link-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0 0 var(--dialog-gap);
+  padding: 0;
+  flex: none;
+}
+.ipplan-link-steps li {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-link-steps li.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.ipplan-link-steps li.is-done {
+  color: var(--ink);
+}
+.ipplan-link-dialog .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-gap);
+  padding-right: 0.15rem;
+}
+.ipplan-link-dialog .modal-scroll > p,
+.ipplan-link-dialog .modal-scroll > label {
+  margin: 0;
+}
+.ipplan-link-dialog label {
+  display: grid;
+  gap: 0.3rem;
+}
+.ipplan-link-plans {
+  max-height: min(18rem, 42vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.3rem;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.ipplan-link-group {
+  margin: 0.35rem 0.45rem 0.1rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.modal.wide p.ipplan-link-group {
+  margin: 0.35rem 0.45rem 0.1rem;
+}
+.ipplan-link-plan {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+.ipplan-link-plan:hover {
+  background: var(--bg-muted);
+}
+.ipplan-link-plan:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ipplan-link-plan.is-chosen {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ipplan-link-plan-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+.ipplan-link-plan-meta {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-link-badge {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.ipplan-link-chosen code {
+  font-family: var(--font-mono);
+}
+.ipplan-link-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dialog-gap);
+}
+.ipplan-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.ipplan-link-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.ipplan-link-list-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.ipplan-link-tally {
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+.ipplan-link-list-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+.ipplan-link-options {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.ipplan-link-dialog label.ipplan-link-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ipplan-link-option:hover {
+  background: var(--bg-muted);
+}
+.ipplan-link-option.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ipplan-link-dialog .ipplan-link-option input[type="checkbox"] {
+  width: auto;
+  min-width: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  align-self: center;
+}
+.ipplan-link-key {
+  font-weight: 600;
+}
+.ipplan-link-key.is-mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.ipplan-link-detail {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.modal.wide p.ipplan-link-none,
+.ipplan-link-none {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.ipplan-link-dialog .modal-actions .ipplan-link-back {
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  .ipplan-link-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.layer-plans {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.layer-plan-checks {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  display: grid;
+  gap: 0.3rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 10px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+  font-size: 0.85rem;
+}
+.layer-plan-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.layer-plan-checks code {
+  font-family: var(--font-mono);
+}

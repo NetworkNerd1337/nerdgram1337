@@ -83,6 +83,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/racks"),
   },
   {
+    id: "nav.ipPlans",
+    title: "IP and VLAN plans",
+    section: "Go",
+    keywords: ["ipam", "ip", "subnet", "subnets", "vlan", "vlans", "prefix", "cidr", "dhcp", "gateway", "vrf", "address plan", "tools"],
+    order: 32.9,
+    run: (ctx) => ctx.navigate("/tools/ipplans"),
+  },
+  {
     id: "nav.configExplorer",
     title: "Config explorer",
     section: "Go",

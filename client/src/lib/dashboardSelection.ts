@@ -2,7 +2,7 @@ import { basename } from "./paths";
 import { destinationPath, moveBlockReason, nextAvailablePath } from "./organize";
 
 /** One dashboard row that can be selected. Cable maps are files, not folders. */
-export type SelectKind = "folder" | "diagram" | "cable" | "circuits" | "runbooks" | "racks";
+export type SelectKind = "folder" | "diagram" | "cable" | "circuits" | "runbooks" | "racks" | "ipplans";
 
 export type SelectableItem = {
   path: string;
@@ -81,18 +81,20 @@ export function selectionCounts(selected: readonly SelectableItem[]) {
   let circuits = 0;
   let runbooks = 0;
   let racks = 0;
+  let ipplans = 0;
   for (const item of selected) {
     if (item.kind === "folder") folders += 1;
     else if (item.kind === "cable") cables += 1;
     else if (item.kind === "circuits") circuits += 1;
     else if (item.kind === "runbooks") runbooks += 1;
     else if (item.kind === "racks") racks += 1;
+    else if (item.kind === "ipplans") ipplans += 1;
     else diagrams += 1;
   }
-  return { total: selected.length, folders, diagrams, cables, circuits, runbooks, racks };
+  return { total: selected.length, folders, diagrams, cables, circuits, runbooks, racks, ipplans };
 }
 
-export function selectionBreakdown(counts: { folders: number; diagrams: number; cables: number; circuits?: number; runbooks?: number; racks?: number }): string {
+export function selectionBreakdown(counts: { folders: number; diagrams: number; cables: number; circuits?: number; runbooks?: number; racks?: number; ipplans?: number }): string {
   const parts: string[] = [];
   if (counts.folders) parts.push(`${counts.folders} folder${counts.folders === 1 ? "" : "s"}`);
   if (counts.diagrams) parts.push(`${counts.diagrams} diagram${counts.diagrams === 1 ? "" : "s"}`);
@@ -100,6 +102,7 @@ export function selectionBreakdown(counts: { folders: number; diagrams: number; 
   if (counts.circuits) parts.push(`${counts.circuits} circuit ${counts.circuits === 1 ? "inventory" : "inventories"}`);
   if (counts.runbooks) parts.push(`${counts.runbooks} change ${counts.runbooks === 1 ? "runbook" : "runbooks"}`);
   if (counts.racks) parts.push(`${counts.racks} rack ${counts.racks === 1 ? "elevation" : "elevations"}`);
+  if (counts.ipplans) parts.push(`${counts.ipplans} IP ${counts.ipplans === 1 ? "plan" : "plans"}`);
   return parts.join(", ");
 }
 

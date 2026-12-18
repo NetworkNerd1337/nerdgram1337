@@ -19,6 +19,8 @@ import { runbookCountsByFolder } from "../lib/runbookLibrary";
 import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
+import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
@@ -42,16 +44,18 @@ export function ConfigExplorerPage() {
   usePageTitle(pageTitle("Config explorer"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
+  const ipPlans = loadedIpPlans ?? NO_IPPLANS;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
+  const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const { resolved } = useAppearance();
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
   const [paste, setPaste] = useState("");
@@ -93,8 +97,9 @@ export function ConfigExplorerPage() {
     for (const inventory of circuitInventories) paths.add(inventory.path);
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
+    for (const plan of ipPlans) paths.add(plan.path);
     return paths;
-  }, [cableMaps, circuitInventories, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -174,6 +179,8 @@ export function ConfigExplorerPage() {
           rackElevations={rackElevations}
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
+          ipPlans={ipPlans}
+          ipPlanCounts={ipPlanCounts}
           search=""
           onSearch={() => navigate("/")}
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

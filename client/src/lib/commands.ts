@@ -16,7 +16,7 @@
  * Mod-l stays with the browser address bar. Mod-k opens this palette.
  */
 
-export type CommandRoute = "dashboard" | "editor" | "cable" | "circuits" | "runbooks" | "racks" | "new" | "reference" | "other";
+export type CommandRoute = "dashboard" | "editor" | "cable" | "circuits" | "runbooks" | "racks" | "ipplans" | "new" | "reference" | "other";
 
 export type WorkspaceItem = {
   path: string;

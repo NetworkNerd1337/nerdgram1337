@@ -5,6 +5,7 @@ import { isCableMapPath } from "../lib/cablePaths";
 import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { isRunbookPath } from "../lib/runbookPaths";
 import { isRacksPath } from "../lib/rackPaths";
+import { isIpPlanPath } from "../lib/ipPlanPaths";
 import { displayName } from "../lib/paths";
 import { formatDateTime } from "../lib/formatTime";
 import type { RecentEntry } from "../lib/recent";
@@ -15,7 +16,7 @@ import { sanitizeSvg } from "../cable/sanitizeSvg";
 
 type RecentDialogProps = {
   recent: RecentEntry[];
-  /** Cable map, circuit inventory, change runbook, or rack elevation path to the same preview SVG the dashboard card draws. */
+  /** Cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan path to the same preview SVG the dashboard card draws. */
   cablePreviews?: ReadonlyMap<string, string>;
   onClear: () => void;
   onRemove: (path: string) => void;
@@ -55,6 +56,8 @@ const RUNBOOK_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Change runbook</text></svg>';
 const RACKS_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Rack elevation</text></svg>';
+const IPPLAN_PREVIEW =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">IP and VLAN plan</text></svg>';
 
 type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
 
@@ -163,11 +166,12 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
               const isCircuits = isCircuitInventoryPath(item.path);
               const isRunbook = isRunbookPath(item.path);
               const isRacks = isRacksPath(item.path);
-              // Circuit inventories, change runbooks, and rack elevations draw their own preview, the same way a cable map does.
-              const isCable = isCableMapPath(item.path) || isCircuits || isRunbook || isRacks;
+              const isIpPlan = isIpPlanPath(item.path);
+              // Circuit inventories, change runbooks, rack elevations, and IP plans draw their own preview, the same way a cable map does.
+              const isCable = isCableMapPath(item.path) || isCircuits || isRunbook || isRacks || isIpPlan;
               const meta = thumbs.get(item.path);
               const cablePreview = isCable
-                ? cablePreviews?.get(item.path) || (isRacks ? RACKS_PREVIEW : isRunbook ? RUNBOOK_PREVIEW : isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
+                ? cablePreviews?.get(item.path) || (isIpPlan ? IPPLAN_PREVIEW : isRacks ? RACKS_PREVIEW : isRunbook ? RUNBOOK_PREVIEW : isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
                 : "";
               return (
                 <li key={item.path} className="recent-row" role="gridcell">

@@ -18,7 +18,7 @@ type RevisionDiffProps = {
   revisions: RevisionSummary[];
   initialFrom: string;
   initialTo: string;
-  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation";
+  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan";
   onClose: () => void;
   /** Closes the whole dialog. Shown as Close beside Back to history, in the same footer row. */
   onDismiss?: () => void;
@@ -59,7 +59,7 @@ function endpointText(endpoint: HistoryDiff["from"]): string {
 
 function fileStem(path: string, subject: string): string {
   const name = path.split("/").pop() || subject;
-  return name.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.mmd$/i, "") || subject;
+  return name.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.ipplan\.json$/i, "").replace(/\.mmd$/i, "") || subject;
 }
 
 function ColumnHeading({

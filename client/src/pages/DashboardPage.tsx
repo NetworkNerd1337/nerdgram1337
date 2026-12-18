@@ -22,7 +22,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_IPPLANS_OPEN_KEY, DASHBOARD_IPPLANS_PAGE_KEY, DASHBOARD_SEARCH_IPPLANS_PAGE_KEY, DASHBOARD_DEFAULT_PAGE_SIZE, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_PAGE_SIZES, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
 import { ListPager, useListPager, type PageSize } from "../components/ListPager";
 import { ImportButton } from "../components/ImportButton";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -70,7 +70,7 @@ import { useWorkspace } from "../hooks/useWorkspace";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
 import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
-import type { CableMapIndex, CircuitInventoryIndex, RacksIndex, RunbookIndex } from "../hooks/useWorkspace";
+import type { CableMapIndex, CircuitInventoryIndex, IpPlanIndex, RacksIndex, RunbookIndex } from "../hooks/useWorkspace";
 import { NO_RUNBOOKS, RUNBOOKS_HOME, runbookEditHref, runbookPresentHref } from "../lib/runbookPaths";
 import {
   isRunbookFile,
@@ -95,6 +95,18 @@ import {
   sortRackElevations,
 } from "../lib/rackLibrary";
 import { downloadRacksShareHtml } from "../racks/shareRacks";
+import { IPPLAN_HOME, NO_IPPLANS, ipPlanEditHref, ipPlanPresentHref } from "../lib/ipPlanPaths";
+import {
+  ipPlanCountsByFolder,
+  ipPlanMatchReason,
+  ipPlanRenameMessage,
+  ipPlanRenameTarget,
+  ipPlansInFolder,
+  ipPlansMatching,
+  isIpPlanFile,
+  sortIpPlans,
+} from "../lib/ipPlanLibrary";
+import { downloadIpPlanShareHtml } from "../ipplans/shareIpPlan";
 import { NO_CIRCUIT_INVENTORIES, CIRCUITS_HOME, circuitInventoryEditHref, circuitInventoryPresentHref } from "../lib/circuitPaths";
 import {
   circuitCountsByFolder,
@@ -107,7 +119,7 @@ import {
   sortCircuitInventories,
 } from "../lib/circuitLibrary";
 import { downloadCircuitShareHtml } from "../lib/shareCircuits";
-import { circuitTemplatesHref, racksTemplatesHref, runbookTemplatesHref } from "../lib/templateGallery";
+import { circuitTemplatesHref, ipPlanTemplatesHref, racksTemplatesHref, runbookTemplatesHref } from "../lib/templateGallery";
 import {
   classifyDrag,
   filesFromDataTransfer,
@@ -265,11 +277,12 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const circuitInventories = (loadedInventories ?? NO_CIRCUIT_INVENTORIES) as CircuitInventoryIndex[];
   const runbooks = (loadedRunbooks ?? NO_RUNBOOKS) as RunbookIndex[];
   const rackElevations = (loadedRacks ?? NO_RACKS) as RacksIndex[];
+  const ipPlans = (loadedIpPlans ?? NO_IPPLANS) as IpPlanIndex[];
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -306,6 +319,13 @@ export function DashboardPage() {
     setRacksOpen(next);
     writeFlag(browserStorage(), DASHBOARD_RACKS_OPEN_KEY, next);
   };
+  const [ipPlansOpen, setIpPlansOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_IPPLANS_OPEN_KEY, true)
+  );
+  const onIpPlansToggle = (next: boolean) => {
+    setIpPlansOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_IPPLANS_OPEN_KEY, next);
+  };
   const onRunbooksToggle = (next: boolean) => {
     setRunbooksOpen(next);
     writeFlag(browserStorage(), DASHBOARD_RUNBOOKS_OPEN_KEY, next);
@@ -333,6 +353,7 @@ export function DashboardPage() {
     setCircuitsOpen(open);
     setRunbooksOpen(open);
     setRacksOpen(open);
+    setIpPlansOpen(open);
     const storage = browserStorage();
     writeFlag(storage, DASHBOARD_FOLDERS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
@@ -340,6 +361,7 @@ export function DashboardPage() {
     writeFlag(storage, DASHBOARD_CIRCUITS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_RUNBOOKS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_RACKS_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_IPPLANS_OPEN_KEY, open);
   };
   const [view, setView] = useState<DashboardView>(() => readDashboardView(browserStorage()));
   const chooseView = (next: DashboardView) => {
@@ -562,8 +584,9 @@ export function DashboardPage() {
         ...circuitInventoriesInFolder(circuitInventories, folder).map((inventory) => ({ tags: inventory.tags ?? [] })),
         ...runbooksInFolder(runbooks, folder).map((runbook) => ({ tags: runbook.tags ?? [] })),
         ...racksInFolder(rackElevations, folder).map((elevation) => ({ tags: elevation.tags ?? [] })),
+        ...ipPlansInFolder(ipPlans, folder).map((plan) => ({ tags: plan.tags ?? [] })),
       ]),
-    [cableMaps, circuitInventories, files, folder, metaByPath, rackElevations, runbooks],
+    [cableMaps, circuitInventories, files, folder, ipPlans, metaByPath, rackElevations, runbooks],
   );
   const folderTagKey = folderTags.map((item) => item.tag).join("\0");
   useEffect(() => {
@@ -621,6 +644,9 @@ export function DashboardPage() {
   const rackQueryHits = query ? sortRackElevations(racksMatching(rackElevations, query, namesOnly).filter(cableAllowsTag)) : [];
   const rackFolderHits = query ? [] : sortRackElevations(racksInFolder(rackElevations, folder).filter(cableAllowsTag));
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
+  const ipPlanQueryHits = query ? sortIpPlans(ipPlansMatching(ipPlans, query, namesOnly).filter(cableAllowsTag)) : [];
+  const ipPlanFolderHits = query ? [] : sortIpPlans(ipPlansInFolder(ipPlans, folder).filter(cableAllowsTag));
+  const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
   const diagramSelectItems: SelectableItem[] = (query ? (searchFiltered ?? freshSearch?.hits ?? []) : shownFiles).map((item) => ({
     path: item.path,
@@ -642,13 +668,17 @@ export function DashboardPage() {
     path: elevation.path,
     kind: "racks" as const,
   }));
+  const ipPlanSelectItems: SelectableItem[] = (query ? ipPlanQueryHits : ipPlanFolderHits).map((plan) => ({
+    path: plan.path,
+    kind: "ipplans" as const,
+  }));
   const visibleSelection = useMemo(() => {
     const paths = new Set<string>();
-    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems, ...runbookSelectItems, ...rackSelectItems]) {
+    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems, ...runbookSelectItems, ...rackSelectItems, ...ipPlanSelectItems]) {
       paths.add(item.path);
     }
     return paths;
-  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems, runbookSelectItems, rackSelectItems]);
+  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems, runbookSelectItems, rackSelectItems, ipPlanSelectItems]);
   useEffect(() => {
     setSelected((current) => {
       const next = keepVisible(current, visibleSelection);
@@ -722,6 +752,10 @@ export function DashboardPage() {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_RACKS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_RACKS_PAGE_KEY),
   });
+  const ipPlanPager = useListPager(ipPlanFolderHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_IPPLANS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_IPPLANS_PAGE_KEY),
+  });
   const searchPagerSource: readonly (DiagramSearchHit | number)[] = searchFiltered ?? searchPlaceholders;
   const searchDiagramPager = useListPager(searchPagerSource, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
@@ -742,6 +776,10 @@ export function DashboardPage() {
   const searchRackPager = useListPager(rackQueryHits, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_RACKS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_SEARCH_RACKS_PAGE_KEY),
+  });
+  const searchIpPlanPager = useListPager(ipPlanQueryHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_IPPLANS_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_IPPLANS_PAGE_KEY),
   });
   const visibleSearch: DiagramSearchHit[] = freshSearch?.gathered
     ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
@@ -773,14 +811,16 @@ export function DashboardPage() {
     circuitPager.resetPage();
     runbookPager.resetPage();
     rackPager.resetPage();
-  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage, runbookPager.resetPage, rackPager.resetPage]);
+    ipPlanPager.resetPage();
+  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage, runbookPager.resetPage, rackPager.resetPage, ipPlanPager.resetPage]);
   useEffect(() => {
     searchDiagramPager.resetPage();
     searchCablePager.resetPage();
     searchCircuitPager.resetPage();
     searchRunbookPager.resetPage();
     searchRackPager.resetPage();
-  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage, searchRunbookPager.resetPage, searchRackPager.resetPage]);
+    searchIpPlanPager.resetPage();
+  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage, searchRunbookPager.resetPage, searchRackPager.resetPage, searchIpPlanPager.resetPage]);
 
   const searchPageSize = searchDiagramPager.pageSize;
   const searchServerPage = gatherSearch || searchPageSize === "all" ? 0 : searchDiagramPager.safePage;
@@ -906,6 +946,12 @@ export function DashboardPage() {
       },
       writeRackElevation: (path, document, options) =>
         api.writeRackElevation(path, { ...document } as Parameters<typeof api.writeRackElevation>[1], options),
+      readIpPlan: async (path) => {
+        const file = await api.readIpPlan(path);
+        return { hash: file.hash, document: file.document };
+      },
+      writeIpPlan: (path, document, options) =>
+        api.writeIpPlan(path, { ...document } as Parameters<typeof api.writeIpPlan>[1], options),
     });
     const summary = undoSummary(results);
     if (summary) setStatus(summary);
@@ -985,6 +1031,10 @@ export function DashboardPage() {
           const rejected = racksRenameMessage(nameValue);
           if (rejected) throw new Error(rejected);
         }
+        if (!modal.isFolder && isIpPlanFile(modal.path)) {
+          const rejected = ipPlanRenameMessage(nameValue);
+          if (rejected) throw new Error(rejected);
+        }
         const nextName = modal.isFolder
           ? nameValue.trim()
           : isCableMapFile(modal.path)
@@ -995,7 +1045,9 @@ export function DashboardPage() {
                 ? runbookRenameTarget(nameValue)
                 : isRacksFile(modal.path)
                   ? racksRenameTarget(nameValue)
-                  : ensureMmd(nameValue);
+                  : isIpPlanFile(modal.path)
+                    ? ipPlanRenameTarget(nameValue)
+                    : ensureMmd(nameValue);
         if (!nextName) throw new Error("Name is required");
         const parent = modal.path.includes("/")
           ? modal.path.slice(0, modal.path.lastIndexOf("/"))
@@ -1293,6 +1345,13 @@ export function DashboardPage() {
     });
   };
 
+  const shareIpPlan = (itemPath: string) => {
+    clearActionError();
+    void downloadIpPlanShareHtml(itemPath).catch((err: unknown) => {
+      showFailure(err instanceof Error ? err.message : "Could not share that IP and VLAN plan.");
+    });
+  };
+
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
     if (picked.length === 0) {
       showWarning(
@@ -1382,6 +1441,16 @@ export function DashboardPage() {
         if (next.length === 0) delete document.tags;
         else document.tags = next;
         const written = await api.writeCableMap(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
+      }
+      if (item.kind === "ipplans") {
+        const file = await api.readIpPlan(item.path);
+        const previous = file.document.tags ?? [];
+        const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+        const document = { ...file.document };
+        if (next.length === 0) delete document.tags;
+        else document.tags = next;
+        const written = await api.writeIpPlan(item.path, document, { expectedHash: file.hash });
         return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
       }
       if (item.kind === "racks") {
@@ -1552,7 +1621,9 @@ export function DashboardPage() {
                   ? "runbooks"
                   : isRacksFile(entry.path)
                     ? "racks"
-                    : "diagram",
+                    : isIpPlanFile(entry.path)
+                      ? "ipplans"
+                      : "diagram",
       }));
       void runBulkMove(toFolder, moving);
       return;
@@ -1675,8 +1746,9 @@ export function DashboardPage() {
     for (const inventory of circuitInventories) paths.add(inventory.path);
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
+    for (const plan of ipPlans) paths.add(plan.path);
     return paths;
-  }, [cableMaps, circuitInventories, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
   useEffect(() => {
     if (loading) return;
     const pruned = pruneRecent(readRecent(browserStore()), knownPaths);
@@ -1780,6 +1852,7 @@ export function DashboardPage() {
         circuitInventories={circuitInventories}
         runbooks={runbooks}
         rackElevations={rackElevations}
+        ipPlans={ipPlans}
         attentionCount={problemCount}
         currentFolder={showTrash ? "__other__" : folder}
         search={search}
@@ -1823,6 +1896,7 @@ export function DashboardPage() {
         circuitCounts={circuitCounts}
         runbookCounts={runbookCounts}
         rackCounts={rackCounts}
+        ipPlanCounts={ipPlanCounts}
       />
       }
     >
@@ -2005,12 +2079,12 @@ export function DashboardPage() {
           <>
             <div className="section-title">
               {freshSearch
-                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length === 1 ? "" : "es"}`
+                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
             {searching && !freshSearch ? <p>Searching…</p> : null}
-            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 && runbookQueryHits.length === 0 && rackQueryHits.length === 0 ? (
+            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 && runbookQueryHits.length === 0 && rackQueryHits.length === 0 && ipPlanQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {diagramMatchCount > 0 ? (
@@ -2285,6 +2359,54 @@ export function DashboardPage() {
                 />
               </DashboardSection>
             ) : null}
+            {ipPlanQueryHits.length > 0 ? (
+              <DashboardSection
+                id="dashboard-ipplans-search"
+                title="IP and VLAN plans"
+                count={ipPlanQueryHits.length}
+                storageKey={DASHBOARD_IPPLANS_OPEN_KEY}
+                scrollRef={searchIpPlanPager.attachScroll}
+              >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={ipPlanQueryHits.length}
+                    checked={sectionAllSelected(selected, ipPlanSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, ipPlanSelectItems, !sectionAllSelected(current, ipPlanSelectItems)))
+                    }
+                  />
+                ) : null}
+                <IpPlanCards
+                  plans={searchIpPlanPager.items}
+                  query={query}
+                  namesOnly={namesOnly}
+                  view={view}
+                  favorited={(item) => favorites.includes(item)}
+                  dragPath={dragPath}
+                  onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                  onDragEnd={endDrag}
+                  onDragOver={rejectFileDrop}
+                  onDrop={dropOnFile}
+                  onFavorite={(item) => void toggleFavorite(item)}
+                  onPresent={(item) => startPresentation(() => navigate(ipPlanPresentHref(item)))}
+                  onRename={(item) => openRename(item, false)}
+                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                  onDuplicate={(item) => void duplicateItem(item)}
+                  onDelete={(item) => void handleDelete(item)}
+                  onShare={(item) => shareIpPlan(item)}
+                  onTag={toggleTag}
+                  selectFor={(item, name) =>
+                    selectProps("search-ipplans", ipPlanSelectItems, { path: item, kind: "ipplans" }, `Select IP and VLAN plan ${name}`)
+                  }
+                />
+                <PagerBar
+                  pager={searchIpPlanPager}
+                  count={ipPlanQueryHits.length}
+                  selectLabel="Search IP and VLAN plans per page"
+                  navLabel="Search IP and VLAN plan pages"
+                />
+              </DashboardSection>
+            ) : null}
           </>
         ) : (
           <>
@@ -2292,7 +2414,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0}
               onClick={() => foldAll(true)}
             >
               Expand all
@@ -2300,7 +2422,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0}
               onClick={() => foldAll(false)}
             >
               Collapse all
@@ -2347,6 +2469,7 @@ export function DashboardPage() {
                         circuitInventories={circuitCounts.get(item.path) ?? 0}
                         runbooks={runbookCounts.get(item.path) ?? 0}
                         rackElevations={rackCounts.get(item.path) ?? 0}
+                        ipPlans={ipPlanCounts.get(item.path) ?? 0}
                         {...selectProps("folders", folderSelectItems, { path: item.path, kind: "folder" }, `Select folder ${item.name}`)}
                       />
                     );
@@ -2638,6 +2761,55 @@ export function DashboardPage() {
               racksOpen,
               onRacksToggle
             )}
+            {browseSection(
+              {
+                id: "dashboard-ipplans",
+                title: "IP and VLAN plans",
+                count: ipPlanFolderHits.length,
+                storageKey: DASHBOARD_IPPLANS_OPEN_KEY,
+                scrollRef: ipPlanPager.attachScroll,
+              },
+              <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={ipPlanFolderHits.length}
+                  checked={sectionAllSelected(selected, ipPlanSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, ipPlanSelectItems, !sectionAllSelected(current, ipPlanSelectItems)))
+                  }
+                />
+              ) : null}
+              <IpPlanCards
+                plans={ipPlanPager.items}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(ipPlanPresentHref(item)))}
+                onRename={(item) => openRename(item, false)}
+                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
+                onDuplicate={(item) => void duplicateItem(item)}
+                onDelete={(item) => void handleDelete(item)}
+                onShare={(item) => shareIpPlan(item)}
+                onTag={toggleTag}
+                selectFor={(item, name) =>
+                  selectProps("ipplans", ipPlanSelectItems, { path: item, kind: "ipplans" }, `Select IP and VLAN plan ${name}`)
+                }
+              />
+              <PagerBar
+                pager={ipPlanPager}
+                count={ipPlanFolderHits.length}
+                selectLabel="IP and VLAN plans per page"
+                navLabel="IP and VLAN plan pages"
+              />
+              </>,
+              ipPlansOpen,
+              onIpPlansToggle
+            )}
           </>
         )}
         {!showTrash ? (
@@ -2675,6 +2847,8 @@ export function DashboardPage() {
                       ? runbooks.find((runbook) => runbook.path === item.path)?.tags ?? []
                     : item.kind === "racks"
                       ? rackElevations.find((elevation) => elevation.path === item.path)?.tags ?? []
+                    : item.kind === "ipplans"
+                      ? ipPlans.find((plan) => plan.path === item.path)?.tags ?? []
                     : metaByPath.get(item.path)?.tags ?? [];
               return [tags];
             }),
@@ -3223,6 +3397,7 @@ function FolderCard({
   circuitInventories = 0,
   runbooks = 0,
   rackElevations = 0,
+  ipPlans = 0,
   selected = false,
   showSelect = false,
   selectLabel,
@@ -3245,6 +3420,7 @@ function FolderCard({
   circuitInventories?: number;
   runbooks?: number;
   rackElevations?: number;
+  ipPlans?: number;
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
@@ -3297,7 +3473,7 @@ function FolderCard({
           <span className="folder-glyph" aria-hidden="true" />
           <span className="folder-card-name">{node.name}</span>
         </h3>
-        <p>{folderCountLabel(node, cableMaps, circuitInventories, runbooks, rackElevations)}</p>
+        <p>{folderCountLabel(node, cableMaps, circuitInventories, runbooks, rackElevations, ipPlans)}</p>
       </button>
       <div className="card-body">
         <ItemActions
@@ -3794,6 +3970,128 @@ export function RackCards({
       <ListRow key={elevation.path} {...shared} />
     ) : (
       <DiagramCard key={elevation.path} {...shared} previewSvg={elevation.preview || RACKS_PREVIEW} />
+    );
+  });
+  return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
+}
+
+const IPPLAN_PREVIEW =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">IP and VLAN plan</text></svg>`;
+
+export function IpPlanCards({
+  plans,
+  view,
+  favorited,
+  dragPath,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+  onFavorite,
+  onPresent,
+  onRename,
+  onMove,
+  onDuplicate,
+  onDelete,
+  onShare,
+  onTag,
+  selectFor,
+  query = "",
+  namesOnly = false,
+}: {
+  plans: IpPlanIndex[];
+  view: "grid" | "list";
+  query?: string;
+  namesOnly?: boolean;
+  favorited: (path: string) => boolean;
+  dragPath: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragPayload) => void;
+  onDrop: (event: DragPayload) => void;
+  onFavorite: (path: string) => void;
+  onPresent: (path: string) => void;
+  onRename: (path: string) => void;
+  onMove: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDelete: (path: string) => void;
+  onShare?: (path: string) => void;
+  onTag: (tag: string) => void;
+  selectFor?: (path: string, name: string) => {
+    selected: boolean;
+    showSelect: boolean;
+    selectLabel: string;
+    onToggleSelect: () => void;
+    onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
+  };
+}) {
+  if (plans.length === 0) {
+    return (
+      <div className="empty-state">
+        No IP and VLAN plans here yet. <Link to={`${IPPLAN_HOME}/new`}>Start an IP and VLAN plan</Link> or browse IP and VLAN
+        plan <Link to={ipPlanTemplatesHref()}>templates</Link>
+      </div>
+    );
+  }
+  const cards = plans.map((plan) => {
+    const shared = {
+      path: plan.path,
+      href: ipPlanEditHref(plan.path),
+      meta: {
+        path: plan.path,
+        // File name only, as on cable map cards.
+        title: null,
+        description: "",
+        notes: "",
+        tags: plan.tags ?? [],
+        theme: null,
+        look: null,
+        layout: null,
+        malformed: false,
+        error: null,
+        errorLine: null,
+        cacheKey: `${plan.path}:${plan.mtimeMs}`,
+      },
+      onTag,
+      mtimeMs: plan.mtimeMs,
+      favorited: favorited(plan.path),
+      dragging: dragPath === plan.path,
+      onDragStart: (event: DragEvent<HTMLElement>) => onDragStart(event, plan.path),
+      onDragEnd,
+      onDragOver,
+      onDrop,
+      onFavorite: () => onFavorite(plan.path),
+      onPresent: () => onPresent(plan.path),
+      onRename: () => onRename(plan.path),
+      onMove: () => onMove(plan.path),
+      onDuplicate: () => onDuplicate(plan.path),
+      onDelete: () => onDelete(plan.path),
+      onShare: onShare ? () => onShare(plan.path) : undefined,
+      ...(selectFor ? selectFor(plan.path, plan.name) : {}),
+      match: query.trim()
+        ? (() => {
+            const reason = ipPlanMatchReason(plan, query, namesOnly);
+            if (!reason) return undefined;
+            return {
+              path: plan.path,
+              name: plan.name,
+              title: null,
+              rank: 0,
+              field: reason.field,
+              element: null,
+              label: reason.label,
+              line: null,
+              snippet: reason.snippet,
+              matchStart: reason.matchStart,
+              matchLength: reason.matchLength,
+            };
+          })()
+        : undefined,
+    };
+    return view === "list" ? (
+      <ListRow key={plan.path} {...shared} />
+    ) : (
+      <DiagramCard key={plan.path} {...shared} previewSvg={plan.preview || IPPLAN_PREVIEW} />
     );
   });
   return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;

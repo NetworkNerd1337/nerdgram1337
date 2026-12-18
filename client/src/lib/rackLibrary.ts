@@ -132,6 +132,7 @@ export function racksRenameMessage(name: string): string | null {
   if (/\.cablemap\.json$/i.test(stem)) return "Rack elevations are not cable maps.";
   if (/\.circuits\.json$/i.test(stem)) return "Rack elevations are not circuit inventories.";
   if (/\.runbook\.json$/i.test(stem)) return "Rack elevations are not change runbooks.";
+  if (/\.ipplan\.json$/i.test(stem)) return "Rack elevations are not IP and VLAN plans.";
   if (/[\\/]/.test(stem)) return "Type a file name, not a folder path.";
   if (!stem || stem === "." || stem === "..") return "Name is required";
   return null;

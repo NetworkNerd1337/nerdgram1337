@@ -1,5 +1,6 @@
 import {
   applyLayer,
+  choiceId,
   parseChoiceId,
   parseElementTags,
   type LayerCatalog,
@@ -22,7 +23,7 @@ export function layersPaletteCommand(input: {
     id: "editor.toggleLayers",
     title: "Toggle layers",
     section: "Editor",
-    keywords: ["layer", "l1", "l2", "l3", "vlan", "vrf", "site"],
+    keywords: ["layer", "l1", "l2", "l3", "vlan", "vrf", "site", "subnet"],
     order: 126,
     detail: input.lockMessage ?? undefined,
     when: (ctx: CommandContext) => ctx.route === "editor",
@@ -60,7 +61,7 @@ export function writeLayerChoice(path: string, choice: LayerChoice): void {
   } catch {
     stored = {};
   }
-  stored[path] = choice.kind === "all" ? "all" : choice.kind === "layer" ? choice.id : choice.kind === "vlan" ? `vlan:${choice.id}` : choice.kind === "vrf" ? `vrf:${choice.name}` : `site:${choice.name}`;
+  stored[path] = choiceId(choice);
   localStorage.setItem(STORAGE, JSON.stringify(stored));
 }
 
@@ -96,6 +97,7 @@ export function choiceAvailable(choice: LayerChoice, catalog: LayerCatalog): boo
   }
   if (choice.kind === "vlan") return catalog.vlans.includes(choice.id);
   if (choice.kind === "vrf") return catalog.vrfs.includes(choice.name);
+  if (choice.kind === "subnet") return catalog.subnets.some((prefix) => prefix.toLowerCase() === choice.prefix.toLowerCase());
   return catalog.sites.includes(choice.name);
 }
 

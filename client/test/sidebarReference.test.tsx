@@ -60,7 +60,7 @@ describe("sidebar syntax reference", () => {
     const order = [...(space?.querySelectorAll(".nav-link, .sidebar-block-title") ?? [])].map((item) =>
       item.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(order.slice(0, 16)).toEqual([
+    expect(order.slice(0, 17)).toEqual([
       "Workspace",
       "Dashboard",
       "Recent",
@@ -74,6 +74,7 @@ describe("sidebar syntax reference", () => {
       "Circuit inventory",
       "Change runbook",
       "Rack elevation",
+      "IP and VLAN plan",
       "Config explorer",
       "Diagram health",
       "Who's editing",
