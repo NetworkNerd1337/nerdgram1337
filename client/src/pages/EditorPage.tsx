@@ -91,8 +91,10 @@ import {
 import { useNodeMeta } from "../hooks/useNodeMeta";
 import { extractNodeIds } from "../lib/mermaidCompletions";
 import { applyLintFix } from "../lib/lintActions";
-import type { ReportedDiagnostic } from "../lib/mermaidLint";
+import { withLinkedProblems, type ReportedDiagnostic } from "../lib/mermaidLint";
 import { setWarningsMuted, warningsMuted } from "../../../server/src/warningMute.ts";
+import { linkedDataDiagnostics, linkedUse } from "../../../server/src/linkedDataLint.ts";
+import { useLintRules } from "../hooks/useLintRules";
 import {
   lockStatusNote,
   releaseEditorLock,
@@ -1294,6 +1296,13 @@ export function EditorPage() {
   );
   const linkedNames = useMemo(() => linkedPlanNames(linkedPlans), [linkedPlans]);
   const planCheck = useMemo(() => checkPlanTags(code, linkedPlans), [code, linkedPlans]);
+  const lintRules = useLintRules();
+  /** Linked-data warnings for the problems list, the same ones Diagram health lists. */
+  const linkedProblems = useMemo(
+    () => linkedDataDiagnostics(linkedUse(code), { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits }, { rules: lintRules }),
+    [code, linkedPlans, linkedCables, linkedCircuits, lintRules],
+  );
+  const problems = useMemo(() => (diagnostics == null ? null : withLinkedProblems(code, diagnostics, linkedProblems)), [code, diagnostics, linkedProblems]);
   /** Unlink waits until every linked plan has loaded, so a value another plan shares is never taken out. */
   const unlinkReady = linkedPlans.every((plan) => plan.status !== "loading");
   const requestUnlink = async (planPath: string) => {
@@ -1973,8 +1982,8 @@ export function EditorPage() {
             />
           </div>
           <ProblemsPanel
-            diagnostics={diagnostics ?? []}
-            pending={diagnostics == null}
+            diagnostics={problems ?? []}
+            pending={problems == null}
             readOnly={readOnly}
             warningsMuted={warningsMuted(code)}
             onToggleWarnings={() => toggleDiagramWarnings(code, !warningsMuted(code), setCode)}

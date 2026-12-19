@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** [Linked-data checks](docs/features.md#linked-data-checks) run across the library. A diagram that links an IP plan, cable map, or circuit inventory gets a warning for a linked file that is not in the library, a cable or circuit ID that no linked document defines, a circuit term that is ending or has ended, and a VLAN or subnet that no linked plan defines. Diagram health lists them, the sidebar and card badges count them, the editor's problems list shows them, and **Mute warnings** mutes them. `nerdgram lint` through a server, `/api/v1/lint`, and the MCP lint tool report them, with rule IDs that start with `linked-`. The check is run again when a linked document changes, and circuit terms when the day changes. They never block a save.
 
 ## 3.2.10 "Sextant" - 2026-12-19
 

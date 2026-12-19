@@ -80,3 +80,13 @@ function codeMirrorAction(fix: LintFix): Action {
     },
   };
 }
+
+/**
+ * The code pane's checks plus the linked-data warnings the editor works out
+ * from the documents it already loaded, in source order. A diagram that mutes
+ * warnings drops those too.
+ */
+export function withLinkedProblems(code: string, items: readonly ReportedDiagnostic[], linked: readonly LintDiagnostic[]): ReportedDiagnostic[] {
+  if (linked.length === 0) return [...items];
+  return omitMutedWarnings(code, [...items, ...linked]).sort((a, b) => a.from - b.from || a.line - b.line);
+}

@@ -226,7 +226,7 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "Lint Mermaid",
     annotations: readHints,
-    description: `Lint Mermaid before saving. Pass path to lint a saved diagram, or source to lint text that is not saved. Do not send both. Omit both to lint the workspace. Warnings are omitted when the file contains %% nerdgram: warnings=muted. Errors stay. ${MERMAID_RULES}`,
+    description: `Lint Mermaid before saving. Pass path to lint a saved diagram, or source to lint text that is not saved. Do not send both. Omit both to lint the workspace. Warnings are omitted when the file contains %% nerdgram: warnings=muted. Errors stay. A diagram that links an IP plan, cable map, or circuit inventory also gets linked-data warnings, whose ruleId starts with linked-. ${MERMAID_RULES}`,
     inputSchema: {
       path: z.string().optional().describe("Saved diagram to lint."),
       source: z.string().optional().describe("Mermaid source that is not necessarily saved."),

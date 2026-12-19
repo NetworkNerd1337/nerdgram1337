@@ -10,30 +10,21 @@
 import { cableIndex } from "../../../server/src/cableMap/diagramLabels.ts";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { endpointText } from "../../../server/src/cableMap/model.ts";
-import { circuitIndex, contractState, type ContractState } from "../../../server/src/circuits/diagramLabels.ts";
+import { circuitIndex } from "../../../server/src/circuits/diagramLabels.ts";
 import { todayDay } from "../../../server/src/circuits/grid.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
-import { cableTag, cableTagId, circuitTag, circuitTagId, parseElementTags } from "../../../server/src/diagramLayers.ts";
+import { cableTag, cableTagId, circuitTag, circuitTagId } from "../../../server/src/diagramLayers.ts";
+import { checkIdTagUse, linkedUse, readyDocuments, type IdTagCheck, type LinkedDocState } from "../../../server/src/linkedDataLint.ts";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter";
 import { addTagTokens, normalizePlanPath, refKey } from "./ipPlanLink";
 
 /** A linked document as the editor sees it: loading, not in the library, or read. */
-export type LinkedDocState<T> = { path: string; status: "loading" } | { path: string; status: "missing" } | { path: string; status: "ready"; document: T };
+export type { LinkedDocState, IdTagCheck };
 
 export type LinkedDocKind = "cable" | "circuit";
 
 /** One cable or circuit the chooser can tag a link with. `key` is the lower-case ID. */
 export type IdChoice = { key: string; id: string; detail: string };
-
-/** Linked documents, ID tags, and their check results. */
-export type IdTagCheck = {
-  /** Linked documents that are not in the library. */
-  missing: string[];
-  /** IDs tagged on links that no linked document defines, as written. */
-  unknown: string[];
-  /** Circuits whose contract ends soon or has ended. Always empty for cables. */
-  contracts: { id: string; state: ContractState }[];
-};
 
 type KindSpec = {
   listKey: "cableMaps" | "circuitInventories";
@@ -47,9 +38,7 @@ export const LINKED_KINDS: Record<LinkedDocKind, KindSpec> = {
   circuit: { listKey: "circuitInventories", labelsKey: "circuitLabels", tag: circuitTag, tagId: circuitTagId },
 };
 
-export function readyDocuments<T>(docs: readonly LinkedDocState<T>[]): T[] {
-  return docs.flatMap((doc) => (doc.status === "ready" ? [doc.document] : []));
-}
+export { readyDocuments };
 
 /** Runs with a Cable ID, then fiber trunks with a label. One row per ID, case ignored. */
 export function cableChoices(map: CableMapDocument): IdChoice[] {
@@ -183,7 +172,8 @@ export function removeIdTags(source: string, kind: LinkedDocKind, ids: ReadonlyS
 /**
  * Compare the diagram's `cable:` or `circuit:` tags with its linked documents.
  * Unknown IDs and contract warnings are only reported once every linked
- * document has loaded, and only when at least one is linked and read.
+ * document has loaded, and only when at least one is linked and read. The
+ * library check runs the same code on the server.
  */
 export function checkIdTags<T extends CableMapDocument | CircuitInventoryDocument>(
   source: string,
@@ -191,28 +181,5 @@ export function checkIdTags<T extends CableMapDocument | CircuitInventoryDocumen
   docs: readonly LinkedDocState<T>[],
   today = todayDay(),
 ): IdTagCheck {
-  const spec = LINKED_KINDS[kind];
-  const missing = docs.filter((doc) => doc.status === "missing").map((doc) => doc.path);
-  const ready = readyDocuments(docs);
-  if (ready.length === 0 || docs.some((doc) => doc.status === "loading")) return { missing, unknown: [], contracts: [] };
-  const known = new Set(ready.flatMap((doc) => [...documentIds(kind, doc)]));
-  const circuits = kind === "circuit" ? circuitIndex(ready as CircuitInventoryDocument[]) : null;
-  const unknown: string[] = [];
-  const contracts: { id: string; state: ContractState }[] = [];
-  const seen = new Set<string>();
-  for (const list of parseElementTags(source).links.values()) {
-    for (const tag of list) {
-      const id = spec.tagId(tag);
-      if (!id || seen.has(id.toLowerCase())) continue;
-      seen.add(id.toLowerCase());
-      if (!known.has(id.toLowerCase())) {
-        unknown.push(id);
-        continue;
-      }
-      const circuit = circuits?.get(id.toLowerCase());
-      const state = circuit ? contractState(circuit, today) : null;
-      if (circuit && state) contracts.push({ id: circuit.circuitId.trim(), state });
-    }
-  }
-  return { missing, unknown, contracts };
+  return checkIdTagUse(linkedUse(source), kind, docs, today);
 }

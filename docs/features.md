@@ -133,6 +133,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Checks while you type](#checks-while-you-type)
   - [Quick fixes](#quick-fixes)
   - [Warning rules](#warning-rules)
+  - [Linked-data checks](#linked-data-checks)
   - [Cards and badges](#cards-and-badges)
 - [Linked diagrams](#linked-diagrams)
   - [Link to diagram](#link-to-diagram)
@@ -454,7 +455,7 @@ With layers on, the lens row ends with one button for every linked document. It 
 
 On a read-only diagram the panel only shows what is linked. **Link a document**, **Unlink**, and **Write labels into file** are not shown. The labels buttons and **Remove tags** are shown but turned off. The links that open each document still work.
 
-The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The **IP plan** section of the panel lists:
+The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The same checks are warnings in the problems list under the code and in [Diagram health](#linked-data-checks). The **IP plan** section of the panel lists:
 
 - A linked plan that is not in the library is named, with **Remove link**. Its VLANs and subnets cannot be read, so removing the link leaves the tags.
 - A VLAN or subnet tag that no linked plan defines is listed, with **Open plan**.
@@ -1123,7 +1124,7 @@ Findings are grouped by diagram.
 
 The check keeps a memory cache. A second pass over an unchanged library does not re-read or re-parse the files. Editing one diagram parses that diagram again. Renaming or deleting a diagram updates broken-link findings from the click targets already parsed. An edit made outside the app, in a file manager or `git pull`, is seen on the next full check, and on the check that runs when the server starts, because the file's size or modification time changed. The cache is discarded when the process stops. It is not written under `.meta`. `GET /api/diagram-lint` returns `checked`, `relinted`, `durationMs`, and `cachedAt`.
 
-`relinted` is how many files were parsed on that pass. `GET /api/diagram-lint/summary` is what the dashboard reads. When diagrams were saved, renamed, moved, or deleted in NerdGram, that request re-parses only those files and patches the last result. It does not parse the rest of the library.
+`relinted` is how many files were parsed on that pass. A diagram that links an IP plan, cable map, or circuit inventory is checked against it again when that document is saved, renamed, moved, trashed, or changed outside the app, without parsing the diagram again. The cache notices from the document's size and modification time. Circuit term warnings are worked out again when the day changes, so a result from an earlier day never hides one. `GET /api/diagram-lint/summary` is what the dashboard reads. When diagrams were saved, renamed, moved, or deleted in NerdGram, that request re-parses only those files and patches the last result. It does not parse the rest of the library.
 
 ### Problem-count badge
 
@@ -1180,6 +1181,23 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | Invalid dates | A Gantt date does not match the diagram's `dateFormat`, or is not a real calendar date. Durations such as `3d`, and `excludes weekends`, are left alone. A `dateFormat` this check does not understand is left alone. |
 | Duplicate siblings | A mindmap repeats a label under the same parent, or a timeline repeats an event in one period. The same label under a different parent, or the same event in a different period, is left alone. |
 | Empty nodes | A mindmap node or a timeline event has no text. An icon line (`::icon(...)`) is not a node. |
+| Missing linked documents | An IP plan, cable map, or circuit inventory that the diagram links is not in the library, or the path is not that kind of document. See [Linked-data checks](#linked-data-checks). |
+| Unknown cables | A link carries a `cable:` tag that no linked cable map defines. |
+| Unknown circuits | A link carries a `circuit:` tag that no linked circuit inventory defines. |
+| Circuit terms | A tagged circuit's term ends within its inventory's warning window (90 days), or has ended. A disconnected circuit is left alone. |
+| Unknown VLANs | A `vlan:` tag names a VLAN that no linked IP plan defines. |
+| Unknown subnets | A `subnet:` tag names a prefix that no linked IP plan defines. |
+
+### Linked-data checks
+
+A diagram that links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), a [cable map](#link-a-diagram-to-a-cable-map), or a [circuit inventory](#link-a-diagram-to-a-circuit-inventory) is checked against those documents, the same checks the [linked data panel](#linked-data-panel) shows. They are the last six rows of the table above. Each one is a warning on the line that carries the value: the tag line for a tag, and the front matter line for a linked file. They never block a save.
+
+- **Diagram health**, its sidebar badge, and the dashboard card badges count them, so a diagram nobody opens still shows an expired circuit or a cable that was taken out of the map.
+- In the editor they are rows in the problems list under the code, as well as checks in the linked data panel. [Mute warnings](#mute-warnings) mutes them with the diagram's other warnings. They have no gutter mark in the code.
+- `nerdgram lint` through a server, `GET /api/v1/lint`, `POST /api/v1/lint`, `POST /api/lint`, and the MCP `nerdgram_lint` tool report them. A `.mmd` file on disk that `nerdgram lint` checks without a server has no library to read, so it skips them.
+- A diagram that links nothing gets none of them, even when it has `vlan:`, `subnet:`, `cable:`, or `circuit:` tags.
+- Unknown IDs and values are only reported once every linked document of that kind has been read. A linked file that cannot be read for another reason, such as a permission error, holds those checks back rather than calling every ID unknown.
+- The **Check rules** switches turn each rule off in this browser's editor, like any other rule.
 
 ### Cards and badges
 

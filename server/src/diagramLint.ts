@@ -102,6 +102,36 @@ export const LINT_RULES = [
     label: "Empty nodes",
     description: "A mindmap node or a timeline event has no text.",
   },
+  {
+    id: "linked-missing-document",
+    label: "Missing linked documents",
+    description: "An IP plan, cable map, or circuit inventory the diagram links is not in the library.",
+  },
+  {
+    id: "linked-unknown-cable",
+    label: "Unknown cables",
+    description: "A link carries a cable: tag that no linked cable map defines.",
+  },
+  {
+    id: "linked-unknown-circuit",
+    label: "Unknown circuits",
+    description: "A link carries a circuit: tag that no linked circuit inventory defines.",
+  },
+  {
+    id: "linked-circuit-term",
+    label: "Circuit terms",
+    description: "A tagged circuit's term ends within its inventory's warning window, or has ended.",
+  },
+  {
+    id: "linked-unknown-vlan",
+    label: "Unknown VLANs",
+    description: "A vlan: tag names a VLAN that no linked IP plan defines.",
+  },
+  {
+    id: "linked-unknown-subnet",
+    label: "Unknown subnets",
+    description: "A subnet: tag names a prefix that no linked IP plan defines.",
+  },
 ] as const;
 
 export type LintRuleId = (typeof LINT_RULES)[number]["id"];

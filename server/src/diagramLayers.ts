@@ -286,6 +286,56 @@ function parseTagLine(line: string): { ref: { kind: "node"; id: string } | { kin
   return { ref, tags };
 }
 
+/** One tag token on a `%% nerdgram:tag` line, with where it sits in the source. */
+export type TagTokenSpan = {
+  kind: "node" | "link";
+  tag: string;
+  from: number;
+  to: number;
+  /** 1-based. */
+  line: number;
+  /** 1-based. */
+  column: number;
+};
+
+/**
+ * Every tag token in source order, from the same lines {@link parseElementTags}
+ * reads. Checks use it to point at the line that carries a value.
+ */
+export function tagTokenSpans(source: string): TagTokenSpan[] {
+  const spans: TagTokenSpan[] = [];
+  const pattern = /([^\r\n]*)(\r\n|\n|\r)?/g;
+  let offset = 0;
+  let lineNumber = 0;
+  for (const match of source.matchAll(pattern)) {
+    const text = match[1] ?? "";
+    const ending = match[2] ?? "";
+    if (text.length === 0 && ending.length === 0) break;
+    lineNumber += 1;
+    const parsed = parseTagLine(text);
+    const lineMatch = parsed ? TAG_LINE.exec(text) : null;
+    if (parsed && lineMatch) {
+      const tokens = lineMatch[3] ?? "";
+      const trailing = /[ \t]*$/.exec(text)?.[0].length ?? 0;
+      const tokensStart = text.length - trailing - tokens.length;
+      const tokenPattern = /\S+/g;
+      for (const token of tokens.matchAll(tokenPattern)) {
+        const start = tokensStart + (token.index ?? 0);
+        spans.push({
+          kind: parsed.ref.kind,
+          tag: token[0],
+          from: offset + start,
+          to: offset + start + token[0].length,
+          line: lineNumber,
+          column: start + 1,
+        });
+      }
+    }
+    offset += text.length + ending.length;
+  }
+  return spans;
+}
+
 function parseRef(token: string): { kind: "node"; id: string } | { kind: "link"; from: string; to: string; n: number } | null {
   if (token.includes(">")) {
     const match = /^([A-Za-z_][\w-]*)>([A-Za-z_][\w-]*)(?:#(\d+))?$/.exec(token);
