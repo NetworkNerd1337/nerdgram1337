@@ -9920,6 +9920,23 @@ g.edgeLabel.is-traced {
   text-align: center;
   color: var(--ink-soft);
 }
+/* Tool Present in light Appearance: a softer palette than the editor's white, for projectors
+   and large screens. Ink stays 7:1 or better and secondary text 4.5:1 or better on every
+   surface. Dark Appearance, the editors, diagram Present, and Print do not change. */
+@media screen {
+  html[data-theme="light"] .tool-present-host,
+  html[data-theme="light"] .cable-present {
+    --bg: #e9ede9;
+    --bg-elevated: #f7f8f4;
+    --bg-muted: #e1e7e2;
+    --bg-sidebar: #f2f4ef;
+    --line: #cdd6cf;
+    --ink: #26302b;
+    --ink-soft: #55625a;
+    --accent: #2b6886;
+    --field-line: #737f78;
+  }
+}
 /* Tool Present follows Appearance: the floating controls take the theme's surface, not white. */
 .cable-present .presentation-bar,
 .cable-present .presentation-title,

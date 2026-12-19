@@ -1039,7 +1039,7 @@ Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled as local font files. A pa
 
 A diagram's theme, look, and layout stay in the file. Diagram **Present** uses that diagram theme on its own light control bar, the same as before.
 
-**Present** for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they are light. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
+**Present** for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they use a softer palette than the editor, made for projectors and large screens: a sage-gray page, off-white tables, cards, and panels in place of pure white, and slightly softer text and lines. Body text keeps at least 7:1 contrast and secondary text at least 4.5:1. The editors and diagram Present keep their usual colors. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
 
 ## Date and time format
 
