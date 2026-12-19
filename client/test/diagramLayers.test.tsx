@@ -128,9 +128,10 @@ describe("layer controls", () => {
   it("keeps a finer view inside the lens until the next lens pick", () => {
     render(withLayers("%% nerdgram:tag A l2 site:HQ\n"));
     act(() => host?.querySelector<HTMLButtonElement>('[data-lens="switching"]')?.click());
-    const site = [...(host?.querySelectorAll<HTMLButtonElement>(".layer-views button") ?? [])].find((button) => button.textContent === "Site HQ");
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="view-picker"]')?.click());
+    const site = [...(host?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((option) => option.textContent?.includes("Site HQ"));
     act(() => site?.click());
-    expect(site?.getAttribute("aria-pressed")).toBe("true");
+    expect(host?.querySelector('[data-testid="view-picker"]')?.getAttribute("aria-label")).toBe("View: Site HQ");
     expect(host?.querySelector('[data-lens="switching"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(localStorage.getItem("nerdgram.layerView")).toContain('"Lab/One.mmd":"site:HQ"');
     act(() => host?.querySelector<HTMLButtonElement>('[data-lens="switching"]')?.click());

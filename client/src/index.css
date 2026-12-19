@@ -3484,23 +3484,6 @@ body.is-col-resizing * {
   align-items: center;
 }
 
-.layer-vlan {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-}
-
-.layer-vlan input {
-  width: 4.5rem;
-  background: var(--bg-elevated);
-  color: var(--ink);
-  border: 1px solid var(--field-line);
-  border-radius: 8px;
-  padding: 0.25rem 0.4rem;
-}
-
 .layer-hint {
   margin: 0;
   color: var(--ink-soft);
@@ -3513,8 +3496,7 @@ body.is-col-resizing * {
   flex-direction: column;
   align-items: stretch;
 }
-.lens-row,
-.layer-views {
+.lens-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3598,7 +3580,7 @@ body.is-col-resizing * {
 }
 .lens-hint {
   flex: 1 1 0;
-  min-width: 6rem;
+  min-width: 2.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--ink-soft);
@@ -3614,9 +3596,134 @@ body.is-col-resizing * {
 .lens-row > .linked-data {
   margin-left: auto;
 }
-.layer-views .btn {
+/* A narrow preview drops the Lens title and the label hint first, so the lens row stays on one line. */
+.layer-picker {
+  container-type: inline-size;
+}
+@container (max-width: 58rem) {
+  .lens-row > .lens-title,
+  .lens-row > .lens-hint {
+    display: none;
+  }
+}
+
+/* View picker: one button and a searchable list of VLAN, subnet, VRF, and site views. */
+.view-picker {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.view-picker-button {
+  max-width: 18rem;
+  overflow: hidden;
   padding: 0.15rem 0.6rem;
   font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.view-picker-prefix {
+  color: var(--ink-soft);
+}
+.view-picker-button.is-active .view-picker-prefix {
+  color: inherit;
+}
+.view-picker-panel {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: min(26rem, 60vh);
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+.view-picker-search {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+}
+.view-picker-list,
+.view-picker-group-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.view-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0;
+  overflow: auto;
+}
+.view-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.view-picker-group-title {
+  padding: 0.2rem 0.45rem 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.view-picker-option {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  padding: 0.3rem 0.45rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.view-picker-option.is-active {
+  background: var(--accent-soft);
+}
+.view-picker-check {
+  flex: none;
+  width: 0.9rem;
+  color: var(--accent);
+}
+.view-picker-label {
+  flex: none;
+  font-weight: 600;
+}
+.view-picker-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+.view-picker-count {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+.view-picker-more {
+  align-self: flex-start;
+  margin-left: 1.35rem;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.8rem;
+}
+.view-picker-empty {
+  padding: 0.3rem 0.45rem;
+  color: var(--ink-soft);
 }
 
 .node.is-dimmed,
