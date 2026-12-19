@@ -56,8 +56,8 @@ export function MoveDialog({
   useEffect(() => {
     const root = pickerRef.current;
     if (!root) return;
-    const selected = root.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]:not([aria-disabled="true"])');
-    const first = root.querySelector<HTMLElement>('[role="radio"]:not([aria-disabled="true"])');
+    const selected = root.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]:not([aria-disabled="true"])');
+    const first = root.querySelector<HTMLElement>('[role="treeitem"]:not([aria-disabled="true"])');
     (selected ?? first)?.focus();
   }, []);
   const blocked = moveBlockReason(itemPath, isFolder, folder);
@@ -173,7 +173,7 @@ export function MoveDialog({
         <h3 id="move-dialog-title">Move “{label}”</h3>
         <div className="modal-scroll">
         <p id="move-dialog-help">
-          Choose a folder. Arrow keys move through the list.
+          Choose a folder. Arrow keys move through the folders, Right opens a folder, and Left closes it.
           {dragHint ? " You can also drag this item onto a folder." : ""} Trash is not a destination.
         </p>
         <FolderPicker

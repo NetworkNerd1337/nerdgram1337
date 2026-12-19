@@ -123,7 +123,7 @@ describe("cable export dialog", () => {
     expect(dialog!.textContent).toContain("The connection view is saved as a new Mermaid diagram.");
     const nameInput = dialog!.querySelector<HTMLInputElement>("label input");
     expect(nameInput?.value).toBe("RackA.mmd");
-    const sites = [...dialog!.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.dataset?.path === "Sites");
+    const sites = [...dialog!.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((radio) => radio.dataset?.path === "Sites");
     expect(sites?.classList.contains("selected")).toBe(true);
     expect(document.body.textContent).not.toContain("That name is already in that folder.");
 
@@ -159,7 +159,7 @@ describe("cable export dialog", () => {
 
     // Root holds RackA.mmd, so switching to the workspace root clashes.
     await act(async () => {
-      const rootChoice = [...dialog!.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+      const rootChoice = [...dialog!.querySelectorAll<HTMLElement>('[role="treeitem"]')].find(
         (radio) => radio.dataset?.path === "",
       );
       expect(rootChoice).toBeTruthy();
@@ -170,7 +170,7 @@ describe("cable export dialog", () => {
     // Switch back to Sites — RackA.mmd is not there, so the clash clears.
     dialog = document.querySelector(".modal")!;
     await act(async () => {
-      const sitesChoice = [...dialog.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+      const sitesChoice = [...dialog.querySelectorAll<HTMLElement>('[role="treeitem"]')].find(
         (radio) => radio.dataset?.path === "Sites",
       );
       expect(sitesChoice).toBeTruthy();
