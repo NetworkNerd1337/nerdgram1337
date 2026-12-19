@@ -421,6 +421,49 @@ describe("MCP server", () => {
     }
   }, 30_000);
 
+  it("reads and edits tags and linked documents through nerdgram mcp over stdio", async () => {
+    const server = app();
+    const token = await issueToken(server, "read-write");
+    const running = await listen(server);
+    const client = new Client({ name: "stdio-tags", version: "1.0.0" });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ["--import", "tsx", "src/cli.ts", "mcp"],
+      cwd: serverRoot,
+      env: childEnv({ NERDGRAM_URL: `http://127.0.0.1:${running.port}`, NERDGRAM_TOKEN: token }),
+      stderr: "pipe",
+    });
+    try {
+      await client.connect(transport);
+      const json = async (name: string, args: Record<string, unknown>) => {
+        const result = await client.callTool({ name, arguments: args });
+        expect(result.isError, `${name} ${textOf(result)}`).not.toBe(true);
+        return JSON.parse(textOf(result)) as Record<string, unknown>;
+      };
+      await json("nerdgram_create", { path: "Wan.mmd", content: SOURCE });
+      await json("nerdgram_document_import", { path: "Wan.circuits.json", text: "Circuit ID,Carrier\nEXA-7,Example Fiber\n" });
+      const linked = await json("nerdgram_link_document", { path: "Wan.mmd", document: "Wan.circuits.json" });
+      expect(linked.linked).toMatchObject({ circuitInventories: ["Wan.circuits.json"] });
+      const read = await json("nerdgram_tags", { path: "Wan.mmd" });
+      expect((read.elements as { ref: string }[]).map((element) => element.ref)).toEqual(["A", "B", "A>B#0"]);
+      const edited = await json("nerdgram_tags_update", { path: "Wan.mmd", expectedHash: read.hash, changes: [{ ref: "A>B", add: ["circuit:EXA-7"] }] });
+      expect(edited).toMatchObject({ added: 1, elements: [{ ref: "A>B", tags: ["circuit:EXA-7"] }] });
+      const stale = await client.callTool({ name: "nerdgram_tags_update", arguments: { path: "Wan.mmd", expectedHash: read.hash, changes: [{ ref: "A", add: ["l1"] }] } });
+      expect(stale.isError).toBe(true);
+      expect(textOf(stale)).toContain("conflict");
+      const inspected = await json("nerdgram_inspect", { path: "Wan.mmd", ref: "A>B" });
+      expect(inspected.entries).toEqual([expect.objectContaining({ kind: "wan", tag: "circuit:EXA-7", known: true, path: "Wan.circuits.json" })]);
+      const unlinked = await json("nerdgram_unlink_document", { path: "Wan.mmd", document: "Wan.circuits.json" });
+      expect(unlinked.linked).toMatchObject({ circuitInventories: [] });
+      const text = await fs.readFile(path.join(dir, "Wan.mmd"), "utf8");
+      expect(text).toContain("%% nerdgram:tag A>B circuit:EXA-7");
+      expect(text).not.toContain("circuitInventories");
+    } finally {
+      await client.close().catch(() => undefined);
+      await running.close();
+    }
+  }, 30_000);
+
   it("duplicates to a chosen path and refuses a path that exists", async () => {
     const server = app();
     const token = await issueToken(server, "read-write");
@@ -543,6 +586,13 @@ describe("MCP server", () => {
       await call("nerdgram_ipplan_next_free", { path: "Sites/Lab.ipplan.json", block: "198.51.100.0/24", length: 25 });
       await call("nerdgram_ipplan_config", { path: "Sites/Lab.ipplan.json", vendor: "eos" });
       await call("nerdgram_ipplan_retag", { path: "Sites/Lab.ipplan.json", changes: [{ kind: "vlan", from: 10, to: 110 }] });
+      await call("nerdgram_create", { path: "Sites/Tagged.mmd", content: SOURCE });
+      await call("nerdgram_link_document", { path: "Sites/Tagged.mmd", document: "Sites/Campus.cablemap.json" });
+      const tags = JSON.parse(textOf(await call("nerdgram_tags", { path: "Sites/Tagged.mmd" }))) as { hash: string };
+      await call("nerdgram_tags_update", { path: "Sites/Tagged.mmd", changes: [{ ref: "A>B", add: ["cable:C-2"] }], expectedHash: tags.hash });
+      await call("nerdgram_inspect", { path: "Sites/Tagged.mmd", ref: "A>B" });
+      await call("nerdgram_unlink_document", { path: "Sites/Tagged.mmd", document: "Sites/Campus.cablemap.json" });
+      expect(await fs.readFile(path.join(dir, "Sites", "Tagged.mmd"), "utf8")).toContain("%% nerdgram:tag A>B cable:C-2");
       expect([...called].sort()).toEqual([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES].sort());
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).toBe(next);
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).not.toContain(rationale);

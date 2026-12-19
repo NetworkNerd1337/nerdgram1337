@@ -14,6 +14,14 @@ import { sendError } from "./httpError.js";
 import { buildOpenApiSpec, openApiPath, TOOL_OPERATIONS, V1_ROUTES, type ToolAction, type V1Route, type V1Scope } from "./openapi.js";
 import * as toolDocuments from "./toolDocuments.js";
 import type { ToolKind } from "./toolKinds.js";
+import {
+  inspectDiagramElement,
+  linkDiagramDocument,
+  parseTagChanges,
+  readDiagramTags,
+  unlinkDiagramDocument,
+  updateDiagramTags,
+} from "./diagramTagsStore.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
@@ -634,6 +642,28 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     // The picture is opened directly in a browser at times. No script runs in it.
     res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
     res.send(svg);
+  });
+  handlers.getDiagramTags = asyncHandler(async (req, res) => {
+    res.json(await readDiagramTags(req.query.path));
+  });
+  handlers.updateDiagramTags = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    res.json(await updateDiagramTags(req.body.path, parseTagChanges(req.body.changes), req.body.expectedHash));
+  });
+  handlers.inspectDiagramElement = asyncHandler(async (req, res) => {
+    res.json(await inspectDiagramElement(req.query.path, req.query.ref));
+  });
+  handlers.linkDiagramDocument = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    res.json(await linkDiagramDocument(req.body.path, req.body.document, req.body.expectedHash));
+  });
+  handlers.unlinkDiagramDocument = asyncHandler(async (req, res) => {
+    if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body))) {
+      res.status(400).json({ error: "JSON object required", code: "invalid" });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    res.json(await unlinkDiagramDocument(req.query.path ?? body.path, req.query.document ?? body.document, body.expectedHash));
   });
   handlers.getIpPlanUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "ipplans");

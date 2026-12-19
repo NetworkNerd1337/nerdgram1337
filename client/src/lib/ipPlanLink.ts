@@ -5,15 +5,15 @@
  * `vlan:<id>` and `subnet:<prefix>` layer tags. These helpers read and write
  * that text for the editor. They make no requests.
  */
-import { parseElementTags, subnetTagPrefix, vlanIds } from "../../../server/src/diagramLayers.ts";
+import { subnetTagPrefix, vlanIds } from "../../../server/src/diagramLayers.ts";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { canonicalPrefix } from "../../../server/src/ipplans/address.ts";
 import { readVlanId } from "../../../server/src/ipplans/grid.ts";
 import { subnetTagKey, vlanTag } from "../../../server/src/ipplans/links.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
+import { addTagTokens, linkDocumentInSource, linkedPath, refKey, unlinkDocumentInSource } from "../../../server/src/diagramTags.ts";
 import { checkPlanTagUse, linkedUse, type PlanTagCheck } from "../../../server/src/linkedDataLint.ts";
 import type { IpPlanListItem } from "../api";
-import { applyDiagramPatch, parseDiagram } from "./frontMatter";
 import type { LinkedDocState } from "./linkedDocs";
 import { displayName } from "./paths";
 
@@ -117,7 +117,7 @@ export function choiceMatchesQuery(choice: { key: string; detail: string }, quer
 }
 
 export function normalizePlanPath(path: string): string {
-  return path.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+  return linkedPath(path);
 }
 
 /**
@@ -145,80 +145,19 @@ export function addPlanTags(
 }
 
 /**
- * Add tag tokens to nodes and links. `tokensFor` gets the tags a target
- * already carries and returns the tokens to add and how many values they
- * count as. A target that already has a tag line gets them on its first
- * line. A target with no line gets a new line after the last tag line, or at
- * the end. Every other line stays byte-for-byte.
+ * Add tag tokens to nodes and links. The shared module in
+ * `server/src/diagramTags.ts` writes the lines, so the API makes the same edit.
  */
-export function addTagTokens(
-  source: string,
-  refs: readonly string[],
-  tokensFor: (current: readonly string[]) => { tokens: string[]; added: number },
-): { source: string; added: number } {
-  if (refs.length === 0) return { source, added: 0 };
-  const breakText = source.includes("\r\n") ? "\r\n" : "\n";
-  const lines = source.split(/\r?\n/);
-  const existing = parseElementTags(source);
-  let added = 0;
-  let lastTagLine = -1;
-  let indent: string | null = null;
-  lines.forEach((line, index) => {
-    const match = TAG_LINE.exec(line);
-    if (!match) return;
-    lastTagLine = index;
-    if (indent == null) indent = match[1] ?? "";
-  });
-  const fresh: string[] = [];
-  for (const ref of refs) {
-    const key = refKey(ref);
-    const current = (ref.includes(">") ? existing.links.get(key) : existing.nodes.get(key)) ?? [];
-    const next = tokensFor(current);
-    if (next.tokens.length === 0) continue;
-    added += next.added;
-    const lineIndex = lines.findIndex((line) => {
-      const match = TAG_LINE.exec(line);
-      return match?.[2] != null && refKey(match[2]) === key && (match[3] ?? "").trim() !== "";
-    });
-    if (lineIndex >= 0) {
-      const line = lines[lineIndex] ?? "";
-      lines[lineIndex] = `${line.replace(/[ \t]+$/, "")} ${next.tokens.join(" ")}`;
-    } else {
-      fresh.push(`${ref} ${next.tokens.join(" ")}`);
-    }
-  }
-  if (fresh.length > 0) {
-    const lead: string = indent ?? guessIndent(lines);
-    const block = fresh.map((text) => `${lead}%% nerdgram:tag ${text}`);
-    if (lastTagLine >= 0) lines.splice(lastTagLine + 1, 0, ...block);
-    else {
-      let end = lines.length;
-      while (end > 0 && (lines[end - 1] ?? "").trim() === "") end -= 1;
-      lines.splice(end, 0, ...block);
-    }
-  }
-  return { source: lines.join(breakText), added };
-}
+export { addTagTokens, refKey };
 
 /** Link the plan and turn layers on, in one front matter write. */
 export function linkPlanInSource(source: string, planPath: string): string {
-  const parsed = parseDiagram(source);
-  const wanted = normalizePlanPath(planPath);
-  const plans = parsed.ipPlans.map(normalizePlanPath);
-  const patch: { ipPlans?: string[]; layers?: boolean } = {};
-  if (!plans.includes(wanted)) patch.ipPlans = [...plans, wanted];
-  if (parsed.layers !== true) patch.layers = true;
-  if (Object.keys(patch).length === 0) return source;
-  const next = applyDiagramPatch(source, patch);
-  return next.ok ? next.source : source;
+  return linkDocumentInSource(source, "ipPlans", planPath);
 }
 
 /** Drop one plan from `nerdgram.ipPlans`. The tags stay. The last plan also takes `ipLabels` with it. */
 export function unlinkPlanInSource(source: string, planPath: string): string {
-  const wanted = normalizePlanPath(planPath);
-  const plans = parseDiagram(source).ipPlans.map(normalizePlanPath).filter((path) => path !== wanted);
-  const next = applyDiagramPatch(source, plans.length > 0 ? { ipPlans: plans } : { ipPlans: null, ipLabels: null });
-  return next.ok ? next.source : source;
+  return unlinkDocumentInSource(source, "ipPlans", planPath);
 }
 
 /** VLAN IDs and subnet prefixes (canonical) that a plan defines. */
@@ -324,20 +263,6 @@ export function planNames(plans: readonly LinkedPlanState[]): { vlans: Map<numbe
 /** The canonical key of a subnet layer prefix, for name lookups. */
 export function subnetNameKey(prefix: string): string {
   return canonicalPrefix(prefix) ?? prefix.toLowerCase();
-}
-
-export function refKey(ref: string): string {
-  if (!ref.includes(">")) return ref;
-  return /#\d+$/.test(ref) ? ref : `${ref}#0`;
-}
-
-function guessIndent(lines: readonly string[]): string {
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = lines[index] ?? "";
-    if (line.trim() === "" || line.trim() === "---") continue;
-    return /^\s+/.exec(line)?.[0] ?? "";
-  }
-  return "";
 }
 
 /**

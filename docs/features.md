@@ -391,6 +391,8 @@ With layers on, clicking a node or a link in the preview opens the **inspector**
 
 A read-only diagram shows the inspector without the chip buttons, **Add tag**, and **Add from**. The inspector is not in the file, Present, or the exports.
 
+Scripts and agents get the same view and the same edits without the editor. `GET /api/v1/diagrams/inspect` returns what the inspector shows for one element. `GET` and `PATCH /api/v1/diagrams/tags` read and edit the tags as the chips do, and `POST` and `DELETE /api/v1/diagrams/links` link and unlink a document as the Link dialogs do. The CLI is `nerdgram tags`, and the MCP tools are `nerdgram_tags`, `nerdgram_tags_update`, `nerdgram_inspect`, `nerdgram_link_document`, and `nerdgram_unlink_document`. See [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
+
 ### Tag lines
 
 Tags are comment lines in the diagram body:

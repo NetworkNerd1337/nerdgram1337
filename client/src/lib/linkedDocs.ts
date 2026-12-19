@@ -19,8 +19,9 @@ import { cableTag, cableTagId, circuitTag, circuitTagId, deviceTag, deviceTagId 
 import { checkDeviceTagUse, checkIdTagUse, linkedUse, readyDocuments, type IdTagCheck, type LinkedDocState } from "../../../server/src/linkedDataLint.ts";
 import { deviceIndex, deviceUnits } from "../../../server/src/racks/diagramDevices.ts";
 import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
-import { applyDiagramPatch, parseDiagram } from "./frontMatter";
-import { addTagTokens, normalizePlanPath, refKey } from "./ipPlanLink";
+import { linkDocumentInSource as linkInSource, unlinkDocumentInSource as unlinkInSource } from "../../../server/src/diagramTags.ts";
+import { applyDiagramPatch } from "./frontMatter";
+import { addTagTokens, refKey } from "./ipPlanLink";
 
 /** A linked document as the editor sees it: loading, not in the library, or read. */
 export type { LinkedDocState, IdTagCheck };
@@ -131,28 +132,14 @@ export function idsOnlyIn<T extends LinkedDocument>(kind: LinkedDocKind, documen
   return new Set([...documentIds(kind, document)].filter((id) => !kept.some((set) => set.has(id))));
 }
 
-/** Link the document and turn layers on, in one front matter write. */
+/** Link the document and turn layers on, in one front matter write. The API makes the same edit. */
 export function linkDocumentInSource(source: string, kind: LinkedDocKind, path: string): string {
-  const spec = LINKED_KINDS[kind];
-  const parsed = parseDiagram(source);
-  const wanted = normalizePlanPath(path);
-  const linked = parsed[spec.listKey].map(normalizePlanPath);
-  const patch: { cableMaps?: string[]; circuitInventories?: string[]; rackElevations?: string[]; layers?: boolean } = {};
-  if (!linked.includes(wanted)) patch[spec.listKey] = [...linked, wanted];
-  if (parsed.layers !== true) patch.layers = true;
-  if (Object.keys(patch).length === 0) return source;
-  const next = applyDiagramPatch(source, patch);
-  return next.ok ? next.source : source;
+  return linkInSource(source, LINKED_KINDS[kind].listKey, path);
 }
 
 /** Drop one document from its front matter list. The tags stay. The last document of a kind also turns its labels off. */
 export function unlinkDocumentInSource(source: string, kind: LinkedDocKind, path: string): string {
-  const spec = LINKED_KINDS[kind];
-  const wanted = normalizePlanPath(path);
-  const linked = parseDiagram(source)[spec.listKey].map(normalizePlanPath).filter((item) => item !== wanted);
-  const cleared = spec.labelsKey ? { [spec.listKey]: null, [spec.labelsKey]: null } : { [spec.listKey]: null };
-  const next = applyDiagramPatch(source, linked.length > 0 ? { [spec.listKey]: linked } : cleared);
-  return next.ok ? next.source : source;
+  return unlinkInSource(source, LINKED_KINDS[kind].listKey, path);
 }
 
 /** Turn a label kind on or off. */

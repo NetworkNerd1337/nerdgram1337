@@ -4,7 +4,8 @@
  */
 import { parseElementTags } from "../../../server/src/diagramLayers.ts";
 import type { PathDocument } from "../../../server/src/diagramInspect.ts";
-import { addTagTokens, refKey, type TagTarget } from "./ipPlanLink";
+import { addElementTags, removeElementTag } from "../../../server/src/diagramTags.ts";
+import { refKey, type TagTarget } from "./ipPlanLink";
 import type { LinkedDocState } from "./linkedDocs";
 import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 
@@ -73,41 +74,8 @@ export function parseTagInput(value: string): string[] {
   return [...new Set(value.split(/\s+/).filter(Boolean))];
 }
 
-/** Add tags to one element. A tag it already carries is skipped. */
-export function addElementTags(source: string, ref: string, tags: readonly string[]): { source: string; added: number } {
-  if (tags.length === 0) return { source, added: 0 };
-  return addTagTokens(source, [ref], (current) => {
-    const tokens = tags.filter((tag) => !current.includes(tag));
-    return { tokens, added: tokens.length };
-  });
-}
-
-/**
- * Take one tag off one element, from every tag line for it. A line left with
- * no tags is removed. Every other line stays byte-for-byte.
- */
-export function removeElementTag(source: string, ref: string, tag: string): { source: string; removed: number } {
-  const key = refKey(ref);
-  const breakText = source.includes("\r\n") ? "\r\n" : "\n";
-  const out: string[] = [];
-  let removed = 0;
-  for (const line of source.split(/\r?\n/)) {
-    const match = TAG_LINE.exec(line);
-    if (!match?.[2] || refKey(match[2]) !== key) {
-      out.push(line);
-      continue;
-    }
-    const tokens = (match[3] ?? "").trim().split(/[ \t]+/).filter(Boolean);
-    const kept = tokens.filter((token) => token !== tag);
-    if (kept.length === tokens.length) {
-      out.push(line);
-      continue;
-    }
-    removed += tokens.length - kept.length;
-    if (kept.length > 0) out.push(`${match[1] ?? ""}%% nerdgram:tag ${match[2]} ${kept.join(" ")}`);
-  }
-  return { source: removed > 0 ? out.join(breakText) : source, removed };
-}
+/** Add tags to one element, and take one off. The API and MCP make the same edits. */
+export { addElementTags, removeElementTag };
 
 /** Character range of the element's first tag line, for Show in code. Null when it has none. */
 export function tagLineRange(source: string, ref: string): { from: number; to: number } | null {

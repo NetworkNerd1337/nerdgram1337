@@ -340,6 +340,39 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("POST", `/api/v1/${segment}/retag`, { path: input.path, changes: input.changes });
       return result.json;
     },
+    async diagramTags(filePath) {
+      const result = await call("GET", `/api/v1/diagrams/tags?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async diagramTagsUpdate(input) {
+      const result = await call("PATCH", "/api/v1/diagrams/tags", {
+        path: input.path,
+        changes: input.changes,
+        ...(input.expectedHash ? { expectedHash: input.expectedHash } : {}),
+      });
+      return result.json;
+    },
+    async diagramInspect(input) {
+      const query = new URLSearchParams({ path: input.path, ref: input.ref });
+      const result = await call("GET", `/api/v1/diagrams/inspect?${query.toString()}`);
+      return result.json;
+    },
+    async diagramLink(input) {
+      const result = await call("POST", "/api/v1/diagrams/links", {
+        path: input.path,
+        document: input.document,
+        ...(input.expectedHash ? { expectedHash: input.expectedHash } : {}),
+      });
+      return result.json;
+    },
+    async diagramUnlink(input) {
+      const result = await call("DELETE", "/api/v1/diagrams/links", {
+        path: input.path,
+        document: input.document,
+        ...(input.expectedHash ? { expectedHash: input.expectedHash } : {}),
+      });
+      return result.json;
+    },
     async diagramPaths() {
       const result = await call("GET", "/api/v1/diagrams?path=");
       const body = result.json as { folders?: TreeNode[]; files?: TreeNode[] };
