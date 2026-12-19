@@ -9,13 +9,14 @@ import { resolveSafePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import { moveToTrash } from "./trash.js";
 import { toCsv } from "./cableMap/csv.js";
-import { emptyCableMap } from "./cableMap/model.js";
+import { emptyCableMap, type CableMapDocument } from "./cableMap/model.js";
 import { documentCsvRows, parseNetbox, parseScheduleCsv } from "./cableMap/parse.js";
 import { listCableMaps, readCableMap, writeCableMap } from "./cableMap/store.js";
 import { CABLE_TEMPLATES, cableTemplateById } from "./cableMap/templates.js";
 import { listUserCableTemplates, readUserCableTemplate } from "./cableMap/userTemplates.js";
 import { validateMap } from "./cableMap/grid.js";
 import { validateFiber } from "./cableMap/fiber.js";
+import { cableRackWarnings, type LinkedElevation } from "./cableMap/rackCheck.js";
 import { traceCable } from "./cableMap/views.js";
 import { circuitCsvRows, importCircuitTable } from "./circuits/csv.js";
 import { listCircuitInventories, readCircuitInventory, writeCircuitInventory } from "./circuits/store.js";
@@ -106,11 +107,12 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listCableMaps,
     read: readCableMap,
     write: writeCableMap,
-    warnings: (document) => {
+    warnings: async (document) => {
       const doc = document as Parameters<typeof validateMap>[0];
       return [
         ...validateMap(doc),
         ...validateFiber(doc).map((warning) => ({ fiberId: warning.id, message: warning.message })),
+        ...(await linkedRackWarnings(doc)),
       ];
     },
     csvRows: (document) => documentCsvRows(document),
@@ -205,6 +207,25 @@ async function linkedRackDevices(document: IpPlanDocument): Promise<Set<string> 
     }
   }
   return racks.length > 0 ? rackDeviceNames(racks) : null;
+}
+
+/**
+ * A cable map's runs checked against the rack elevations it links, as the
+ * schedule shows them. A link that cannot be read is a warning of its own.
+ */
+async function linkedRackWarnings(document: CableMapDocument): Promise<{ runId: string; message: string }[]> {
+  const links = document.rackElevations ?? [];
+  if (links.length === 0) return [];
+  const elevations: LinkedElevation[] = [];
+  const missing: { runId: string; message: string }[] = [];
+  for (const link of links) {
+    try {
+      elevations.push({ path: link, document: (await readRackElevation(link)).document });
+    } catch {
+      missing.push({ runId: "", message: `Linked rack elevation ${link} could not be read.` });
+    }
+  }
+  return [...missing, ...cableRackWarnings(document, elevations)];
 }
 
 /** The kind of a path, which must end in that kind's extension when a kind is given. */

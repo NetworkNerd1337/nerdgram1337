@@ -1394,6 +1394,18 @@ Both tabs list warnings below the table: an unknown splice point or cable, a str
 
 On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture in the app theme. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
 
+### Check a schedule against rack elevations
+
+**Rack elevations**, in the schedule toolbar after **Columns**, links the map to `.racks.json` files in the library, up to 50. The button shows the count, such as **Rack elevations (2)**. Linking only reads those files. Neither the map nor the rack elevation is changed by the check. Once a rack elevation is linked, the schedule warns about:
+
+- a rack at the A end or Z end that no linked rack elevation lists, such as **C-2: rack R9 at the A end is not in the linked rack elevations.**
+- an RU where the linked rack has no device or patch panel, such as **C-2: R1 U20 at the Z end has no device or patch panel in the linked rack elevations.**
+- a linked file that cannot be read, such as **Linked rack elevation Racks/Hall.racks.json could not be read.**
+
+Racks match by name, with case ignored. Building, floor, and room narrow the match only when both the cable end and the rack elevation fill them in. An RU can be written `12`, `U12`, or `RU 12`. A device covers every unit of its height, and a rack numbered top to bottom is read by its own rail labels. An end with no rack is not checked, and an end with a rack and no RU checks the rack only. The warnings sit with the schedule's own and never block a save.
+
+Renaming or moving a linked rack elevation, or a folder that holds one, asks first, as a renamed diagram link target does, then rewrites the link in each cable map, the same way it does for [IP and VLAN plans](#hosts). A map with no rack links is saved exactly as before. The `/api/v1/cablemaps` routes and the MCP document tools read and write `rackElevations` with the rest of the document, and `GET /api/v1/cablemaps/check` adds the rack warnings. See [Tool documents](api.md#tool-documents).
+
 ### Where a cable map is used
 
 **Where used**, after the view tabs, opens a panel above the current view. It lists the diagrams that link this map, each Cable ID with the diagrams whose nodes or links carry it in a `cable:` tag, and each diagram's tagged elements. A fiber trunk's label counts as a Cable ID. A diagram that links the map but tags none of its IDs is listed under **Linked, no tagged elements**. A diagram links a map with **Add from cable map**, described in [Link a diagram to a cable map](#link-a-diagram-to-a-cable-map). The panel reloads when the map opens, after each save, and with **Refresh**. It reads diagrams only.
@@ -1646,6 +1658,10 @@ The Template gallery has a **Rack elevations** section after **Change runbooks**
 ### Diagrams that link a rack elevation
 
 A diagram links a rack elevation with **Add from rack elevation**, and tags its nodes with device names. See [Link a diagram to a rack elevation](#link-a-diagram-to-a-rack-elevation). Renaming or moving an elevation rewrites `nerdgram.rackElevations` in each diagram that links it, after the same confirmation as a renamed link target. The elevation itself is not changed by a link or a tag.
+
+### Cable maps that link a rack elevation
+
+**Where used**, after the view tabs, opens a panel above the current view. It lists the cable maps that link this rack elevation with **Rack elevations** on their Schedule tab, each with **Open in cable map**. Under **Patch panels**, each device whose role is **Patch panel** shows its rack, its RU, how many distinct ports the linked cable maps land on it, those ports, and each map with its own count. A cable end lands on a panel when it names the same rack and either the panel's name or an RU the panel covers. Ports compare with case ignored. A cable map that does not link this rack elevation is not counted. **Refresh** reads the library again. With no link, the panel explains how to add one. See [Check a schedule against rack elevations](#check-a-schedule-against-rack-elevations).
 
 ## IP and VLAN plans
 

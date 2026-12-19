@@ -11,6 +11,7 @@ import {
   type FiberTrunkExtras,
   type SpliceClosure,
 } from "./fiberModel.js";
+import { readRackLinks } from "../ipplans/model.js";
 
 export const CABLEMAP_EXT = ".cablemap.json";
 export const CABLEMAP_KIND = "nerdgram.cablemap";
@@ -83,6 +84,8 @@ export type CableMapDocument = {
   strands?: FiberStrand[];
   /** Splice closures and patch or termination panels. Omitted when empty. */
   closures?: SpliceClosure[];
+  /** Rack elevations whose racks and units the schedule is checked against. Library paths. Omitted when empty. */
+  rackElevations?: string[];
   /** Strand-to-strand splices inside a splice point. Omitted when empty. */
   splices?: FiberSplice[];
 };
@@ -255,6 +258,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
   const strands = readStrands(record.strands);
   const closures = readClosures(record.closures);
   const splices = readSplices(record.splices);
+  const rackElevations = readRackLinks(record.rackElevations);
   return {
     kind: CABLEMAP_KIND,
     version: 1,
@@ -269,6 +273,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     ...(strands ? { strands } : {}),
     ...(closures ? { closures } : {}),
     ...(splices ? { splices } : {}),
+    ...(rackElevations.length > 0 ? { rackElevations } : {}),
   };
 }
 

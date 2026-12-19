@@ -49,6 +49,7 @@ import { downloadRacksShareDocument } from "./shareRacks";
 import { RackTableGrid } from "./RackTableGrid";
 import { RackSite } from "./RackSite";
 import { RackPresent } from "./RackPresent";
+import { RackCableWhereUsed } from "./RackCableWhereUsed";
 import { RackElevationView, RackSummaryLine, RackTotalsTable } from "./RackElevationView";
 import {
   DEFAULT_ELEVATION_VIEW,
@@ -129,6 +130,7 @@ export function RackEditor({
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
+  const [usageOpen, setUsageOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RackView>(() => viewFromParam(searchParams.get("view")));
@@ -973,6 +975,15 @@ export function RackEditor({
               ))}
             </div>
             <RackSummaryLine doc={doc} />
+            <button
+              type="button"
+              className={usageOpen ? "btn is-selected" : "btn"}
+              aria-expanded={usageOpen}
+              aria-controls="rack-where-used"
+              onClick={() => setUsageOpen((open) => !open)}
+            >
+              Where used
+            </button>
             <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>
               Present
             </button>
@@ -980,6 +991,11 @@ export function RackEditor({
         ) : readError ? null : (
           <p className="reference-hint">Opening rack elevation…</p>
         )}
+        {doc && usageOpen && !presenting ? (
+          <div id="rack-where-used" className="linked-use-wrap">
+            <RackCableWhereUsed path={path} />
+          </div>
+        ) : null}
         {doc && presenting ? (
           <RackPresent doc={doc} title={visibleStem} view={elevationView} onExit={() => setPresenting(false)} />
         ) : doc ? (

@@ -46,11 +46,17 @@ export function IpPlanRackLinksDialog({
   missing,
   onClose,
   onApply,
+  owner = "plan",
+  note = "Host device names are checked against the devices in these rack elevations, and each host links to the rack that lists its device. Linking reads the files; it does not change them.",
 }: {
   linked: readonly string[];
   missing: readonly string[];
   onClose: () => void;
   onApply: (paths: string[]) => void;
+  /** What links the rack elevations, for the limit line. */
+  owner?: "plan" | "cable map";
+  /** What the links are used for. */
+  note?: string;
 }) {
   const [items, setItems] = useState<RacksListItem[] | null>(null);
   const [error, setError] = useState("");
@@ -86,10 +92,7 @@ export function IpPlanRackLinksDialog({
   const toggle = (item: string, on: boolean) => setChosen((current) => (on ? [...current, item] : current.filter((value) => value !== item)));
   return (
     <Modal title="Rack elevations" confirmLabel="Apply" onClose={onClose} onConfirm={() => onApply(chosen)}>
-      <p className="dialog-note">
-        Host device names are checked against the devices in these rack elevations, and each host links to the rack that lists its
-        device. Linking reads the files; it does not change them.
-      </p>
+      <p className="dialog-note">{note}</p>
       {missing.length > 0 ? (
         <p className="cable-note" role="status">
           {missing.length === 1 ? `${missing[0]} could not be read.` : `${missing.length} linked rack elevations could not be read.`}
@@ -118,7 +121,7 @@ export function IpPlanRackLinksDialog({
           );
         })}
       </div>
-      {full ? <p className="cable-hint">A plan links at most {MAX_RACK_LINKS} rack elevations.</p> : null}
+      {full ? <p className="cable-hint">A {owner} links at most {MAX_RACK_LINKS} rack elevations.</p> : null}
     </Modal>
   );
 }

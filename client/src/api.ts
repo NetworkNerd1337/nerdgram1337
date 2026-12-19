@@ -2,6 +2,7 @@ import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { RackElevationDocument } from "../../server/src/racks/model.ts";
+import type { RackCableUse } from "../../server/src/cableMap/rackCheck.ts";
 import type { IpPlanDocument } from "../../server/src/ipplans/model.ts";
 import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts";
 import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
@@ -1255,6 +1256,7 @@ export const api = {
       }),
     }),
   listRackElevations: () => request<{ elevations: RacksListItem[] }>("/api/racks"),
+  readRackCableUse: (path: string) => request<RackCableUse>(`/api/racks/cablemaps?path=${encodeURIComponent(path)}`),
   readRackElevation: (path: string) =>
     request<{ path: string; hash: string; document: RackElevationDocument }>(`/api/racks/file?path=${encodeURIComponent(path)}`),
   writeRackElevation: (

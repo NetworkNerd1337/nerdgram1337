@@ -623,9 +623,12 @@ export async function renameItem(
   // IP and VLAN plans that link a rack elevation being renamed share the same confirmation.
   const rackLinks = await import("./ipplans/rackLinks.js");
   const planRewrites = await rackLinks.planRackRewrites(fromRel, toRel, fromStat.isDirectory());
-  if (rewrites.length + planRewrites.length > 0 && !options.updateLinks) {
+  // Cable maps that link a rack elevation being renamed share it too.
+  const cableRackLinks = await import("./cableMap/rackLinks.js");
+  const mapRewrites = await cableRackLinks.cableMapRackRewrites(fromRel, toRel, fromStat.isDirectory());
+  if (rewrites.length + planRewrites.length + mapRewrites.length > 0 && !options.updateLinks) {
     throw httpFail(409, "Other diagrams link here. Confirm to update those links.", "links", {
-      files: [...rewrites.map((item) => item.path), ...planRewrites.map((item) => item.path)],
+      files: [...rewrites.map((item) => item.path), ...planRewrites.map((item) => item.path), ...mapRewrites.map((item) => item.path)],
     });
   }
   const skippedLocked: string[] = [];
@@ -648,6 +651,16 @@ export async function renameItem(
       continue;
     }
     livePlanRewrites.push(rewrite);
+  }
+  const liveMapRewrites = [];
+  for (const rewrite of mapRewrites) {
+    const inside =
+      rewrite.path === fromRel || (fromStat.isDirectory() && rewrite.path.startsWith(`${fromRel}/`));
+    if (!inside && (await isPathLocked(rewrite.path, false))) {
+      skippedLocked.push(rewrite.path);
+      continue;
+    }
+    liveMapRewrites.push(rewrite);
   }
 
   const holder =
@@ -685,6 +698,7 @@ export async function renameItem(
     await writeFile(dest, content, { force: true });
   }
   updated.push(...(await rackLinks.applyPlanRackRewrites(livePlanRewrites)));
+  updated.push(...(await cableRackLinks.applyCableMapRackRewrites(liveMapRewrites)));
   return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 
