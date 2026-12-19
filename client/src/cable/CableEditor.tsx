@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Keyboard
 import { PrintSheet } from "../components/PrintSheet";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
@@ -141,6 +142,10 @@ export function CableEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const escalateToRunbook = useEscalateToRunbook(path, (message) => {
+    setHistoryOpen(false);
+    setError(message);
+  });
   const [historyToken, setHistoryToken] = useState<string | null>(null);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
   const [conflict, setConflict] = useState("");
@@ -1263,6 +1268,7 @@ export function CableEditor({
             lockToken={historyToken}
             canRestore={!readOnly}
             subject="cable map"
+            onEscalate={templateId ? undefined : escalateToRunbook}
             onClose={() => setHistoryOpen(false)}
             onRestored={(file) => {
               const parsed = normalizeDocument(JSON.parse(file.content));

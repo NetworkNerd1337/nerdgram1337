@@ -170,7 +170,7 @@ function diffFiber(fromDoc: CableMapDocument, toDoc: CableMapDocument): { summar
   return { summary, rows };
 }
 
-const TRUNK_FIELDS: {
+export const TRUNK_FIELDS: {
   key: "label" | "media" | "connector" | "strands" | "sourcePanel" | "destinationPanel" | "strandsPerTube" | "cableType" | "jacket" | "length" | "notes";
   label: string;
 }[] = [

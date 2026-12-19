@@ -12,7 +12,10 @@ import { PaletteContext } from "../src/components/commandPaletteContext";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { RunbookNewPage, type RunbookNewState } from "../src/pages/RunbookNewPage";
 import { diagramDiffRunbook } from "../src/lib/diffRunbook";
+import { toolDiffRunbook } from "../src/lib/toolDiffRunbook";
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
+import { diffCircuitText } from "../../server/src/circuits/diff.ts";
+import { blankCircuit, emptyCircuitInventory } from "../../server/src/circuits/model.ts";
 
 vi.mock("../src/api", async () => {
   const actual = await vi.importActual<typeof import("../src/api")>("../src/api");
@@ -149,12 +152,16 @@ function button(label: string, scope: ParentNode = document): HTMLButtonElement 
   return [...scope.querySelectorAll("button")].find((item) => item.textContent === label);
 }
 
-async function openCompare(subject?: "diagram" | "cable map", onEscalate?: (runbook: RunbookDocument) => void) {
+async function openCompare(
+  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook",
+  onEscalate?: (runbook: RunbookDocument) => void,
+  path = "Sites/Core.mmd",
+) {
   const host = mount();
   await act(async () => {
     root?.render(
       <HistoryDialog
-        path="Sites/Core.mmd"
+        path={path}
         lockToken={null}
         canRestore
         subject={subject}
@@ -224,12 +231,58 @@ describe("escalate a diagram comparison to a change runbook", () => {
     expect(button("Escalate to change runbook", host)).toBeUndefined();
   });
 
-  it("is only for diagram history", async () => {
+  it("is not offered for change runbook history or without a handler", async () => {
     vi.mocked(api.historyDiff).mockResolvedValue(comparison("flowchart LR\n", "flowchart LR\n  core1 --> dist3\n") as never);
-    const cable = await openCompare("cable map", vi.fn());
-    expect(button("Escalate to change runbook", cable)).toBeUndefined();
+    const runbookHistory = await openCompare("change runbook", vi.fn());
+    expect(button("Escalate to change runbook", runbookHistory)).toBeUndefined();
     const noHandler = await openCompare("diagram", undefined);
     expect(button("Escalate to change runbook", noHandler)).toBeUndefined();
+  });
+});
+
+function toolComparison(fromSource: string, toSource: string) {
+  const diff = diffCircuitText(fromSource, toSource);
+  return {
+    ...diff,
+    path: "Sites/WAN.circuits.json",
+    from: { ref: "rev-1", id: "rev-1", name: "Pre-change", label: "Pre-change", createdAt: revision.createdAt },
+    to: { ref: "current", id: null, name: null, label: "Current", createdAt: "2026-11-21T15:00:00.000Z" },
+  };
+}
+
+describe("escalate a tool comparison to a change runbook", () => {
+  const base = emptyCircuitInventory("WAN");
+  const before = JSON.stringify({ ...base, circuits: [{ ...blankCircuit("c1"), circuitId: "WAN-100", bandwidth: "100M" }] });
+  const after = JSON.stringify({ ...base, circuits: [{ ...blankCircuit("c1"), circuitId: "WAN-100", bandwidth: "1G" }] });
+
+  it("offers Escalate to change runbook in circuit inventory history", async () => {
+    vi.mocked(api.historyDiff).mockResolvedValue(toolComparison(before, after) as never);
+    const onEscalate = vi.fn();
+    const host = await openCompare("circuit inventory", onEscalate, "Sites/WAN.circuits.json");
+    const actions = [...host.querySelectorAll(".diff-footer .modal-actions button")].map((item) => item.textContent);
+    expect(actions).toEqual(["Escalate to change runbook", "Back to history", "Close"]);
+    await act(async () => {
+      button("Escalate to change runbook", host)?.click();
+    });
+    expect(onEscalate).toHaveBeenCalledTimes(1);
+    const runbook = onEscalate.mock.calls[0]?.[0] as RunbookDocument;
+    expect(runbook.name).toBe("WAN change");
+    expect(runbook.fields.configurationItems).toBe("WAN-100");
+    expect(runbook.steps.map((step) => `${step.phase}: ${step.task}`)).toEqual([
+      "Implementation: Change circuit WAN-100",
+      "Validation: Check the circuit inventory shows the change",
+      "Rollback: Restore the previous circuit inventory version",
+    ]);
+    expect(api.saveBaseline).not.toHaveBeenCalled();
+    expect(api.restoreRevision).not.toHaveBeenCalled();
+    expect(api.writeRunbook).not.toHaveBeenCalled();
+  });
+
+  it("hides the button when the tool versions are the same", async () => {
+    vi.mocked(api.historyDiff).mockResolvedValue(toolComparison(before, before) as never);
+    const host = await openCompare("circuit inventory", vi.fn(), "Sites/WAN.circuits.json");
+    expect(host.querySelector(".diff-summary")).not.toBeNull();
+    expect(button("Escalate to change runbook", host)).toBeUndefined();
   });
 });
 
@@ -281,6 +334,18 @@ describe("save an escalated change runbook", () => {
     expect((written as RunbookDocument).fields.shortDescription).toBe("Update Core");
     expect((written as RunbookDocument).steps).toHaveLength(3);
     expect(document.getElementById("where")?.textContent).toBe("/tools/runbooks/edit/Sites/Core change.runbook.json");
+  });
+
+  it("names the tool document it came from", async () => {
+    const base = emptyCircuitInventory("WAN");
+    const before = JSON.stringify({ ...base, circuits: [{ ...blankCircuit("c1"), circuitId: "WAN-100" }] });
+    const after = JSON.stringify({ ...base, circuits: [] });
+    const runbook = toolDiffRunbook("circuit inventory", toolComparison(before, after), (endpoint) => endpoint.label);
+    await openNewPage({ runbook, folder: "Sites", escalatedFrom: "Sites/WAN.circuits.json" });
+    expect(document.body.textContent).toContain(
+      "It starts from the difference between two versions of WAN, with 3 steps. The circuit inventory is not changed.",
+    );
+    expect((document.getElementById("runbook-new-name") as HTMLInputElement).value).toBe("WAN change");
   });
 
   it("picks a free name and reports a clash in the dialog", async () => {

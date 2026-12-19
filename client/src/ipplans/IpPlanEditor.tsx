@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
@@ -224,6 +225,10 @@ export function IpPlanEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const escalateToRunbook = useEscalateToRunbook(path, (message) => {
+    setHistoryOpen(false);
+    setError(message);
+  });
   const [templateDialog, setTemplateDialog] = useState(false);
   const [templateName, setTemplateName] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
@@ -1457,6 +1462,7 @@ export function IpPlanEditor({
               lockToken={historyToken}
               canRestore={!readOnly}
               subject="IP and VLAN plan"
+              onEscalate={escalateToRunbook}
               onClose={() => setHistoryOpen(false)}
               onRestored={(file) => {
                 let parsed: IpPlanDocument | null = null;

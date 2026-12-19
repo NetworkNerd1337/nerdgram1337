@@ -17,7 +17,7 @@ type HistoryDialogProps = {
   subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan";
   onClose: () => void;
   onRestored: (file: FileWriteResult & { content: string }) => void;
-  /** Diagram history only: Compare offers Escalate to change runbook when this is set. */
+  /** Compare offers Escalate to change runbook when this is set. Change runbook history never does. */
   onEscalate?: (runbook: RunbookDocument) => void;
 };
 
@@ -241,7 +241,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             subject={subject}
             onClose={() => setCompare(null)}
             onDismiss={onClose}
-            onEscalate={subject === "diagram" ? onEscalate : undefined}
+            onEscalate={subject === "change runbook" ? undefined : onEscalate}
           />
         ) : (
           <>
