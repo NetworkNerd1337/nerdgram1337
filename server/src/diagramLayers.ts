@@ -39,7 +39,12 @@ export type ShownLayer = {
   edges: { from: string; to: string; n: number }[];
 };
 
-export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "all";
+/**
+ * What a tag removal takes out. A tag kind, `ip` for the VLAN and subnet tags
+ * an IP plan adds, `all` for every tag that keeps layers on (everything but
+ * `l1`, `cable:`, and `circuit:`), or `every` for every tag.
+ */
+export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "cable" | "circuit" | "ip" | "all" | "every";
 
 type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "cable" | "circuit" | "free";
 
@@ -140,7 +145,7 @@ export function layersLockMessage(source: string): string | null {
   if (names.length === 0) return null;
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   const verb = names.length === 1 ? "has" : "have";
-  return `Layers can't be turned off while ${list} ${verb} content. Clear them first.`;
+  return `Layers can't be turned off while ${list} ${verb} content. Remove those tags first with Remove tags.`;
 }
 
 export function applyLayer(
@@ -176,7 +181,7 @@ export function applyLayer(
 }
 
 /**
- * Remove one kind of tag, or every tag except `l1`.
+ * Remove the tags `kind` names (see `ClearKind`).
  * A line that keeps no tags is dropped. Every other line stays byte-for-byte.
  */
 export function clearLayerTags(source: string, kind: ClearKind): { source: string; removed: number } {
@@ -297,9 +302,10 @@ function rewriteTagLine(line: string, kind: ClearKind): { line: string | null; r
 
 function tagCleared(tag: string, kind: ClearKind): boolean {
   const found = tagKind(tag);
-  // Cable and circuit tags name a document row, not a view, so clearing layers keeps them.
-  if (found === "cable" || found === "circuit") return false;
-  if (kind === "all") return found !== "l1";
+  if (kind === "every") return true;
+  if (kind === "ip") return found === "vlan" || found === "subnet";
+  // Cable and circuit tags name a document row, not a view, so they never keep layers on.
+  if (kind === "all") return found !== "l1" && found !== "cable" && found !== "circuit";
   return found === kind;
 }
 

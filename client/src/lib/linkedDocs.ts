@@ -119,12 +119,12 @@ export function linkDocumentInSource(source: string, kind: LinkedDocKind, path: 
   return next.ok ? next.source : source;
 }
 
-/** Drop one document from its front matter list. The tags stay. */
+/** Drop one document from its front matter list. The tags stay. The last document of a kind also turns its labels off. */
 export function unlinkDocumentInSource(source: string, kind: LinkedDocKind, path: string): string {
   const spec = LINKED_KINDS[kind];
   const wanted = normalizePlanPath(path);
   const linked = parseDiagram(source)[spec.listKey].map(normalizePlanPath).filter((item) => item !== wanted);
-  const next = applyDiagramPatch(source, { [spec.listKey]: linked.length > 0 ? linked : null });
+  const next = applyDiagramPatch(source, linked.length > 0 ? { [spec.listKey]: linked } : { [spec.listKey]: null, [spec.labelsKey]: null });
   return next.ok ? next.source : source;
 }
 

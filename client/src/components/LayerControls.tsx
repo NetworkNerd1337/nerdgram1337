@@ -20,7 +20,8 @@ import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
-import { LinkedDataBar, type LinkedGroup } from "./LinkedDataBar";
+import { LinkedDataBar, MenuButton, type LinkedGroup, type MenuItem } from "./LinkedDataBar";
+import { confirmChoice } from "../lib/confirmChoice";
 
 const DOCS = "/docs/docs/features.md#layered-views";
 
@@ -68,12 +69,11 @@ export function LayerControls({
   const lockMessage = layersOn ? layersLockMessage(source) : null;
   const tags = useMemo(() => parseElementTags(source), [source]);
   const catalog = useMemo(() => layerChoices(tags), [tags]);
+  const tagCounts = useMemo(() => countTags(source), [source]);
   const storedChoice = readLayerChoice(path);
   const [override, setOverride] = useState<{ path: string; choice: LayerChoice } | null>(null);
   const choice = override?.path === path ? override.choice : storedChoice;
   const activeChoice = choiceAvailable(choice, catalog) ? choice : { kind: "all" as const };
-  const [pending, setPending] = useState<{ path: string; kind: ClearKind; label: string; removed: number } | null>(null);
-  const confirm = pending?.path === path ? pending : null;
   const [vlanText, setVlanText] = useState("");
 
   useEffect(() => {
@@ -125,6 +125,10 @@ export function LayerControls({
   const vlanKnown = Number.isInteger(vlanId) && catalog.vlans.includes(vlanId);
   const vlanName = vlanKnown ? planNames?.vlans.get(vlanId) : undefined;
   const unknownCount = (planCheck?.unknownVlans.length ?? 0) + (planCheck?.unknownSubnets.length ?? 0);
+  const removeFor = (kind: ClearKind, label: string): LinkedGroup["remove"] => {
+    const count = tagCounts.get(kind) ?? 0;
+    return count > 0 ? { label: `${label} (${count})`, onRemove: () => void removeTags(kind) } : undefined;
+  };
   const groups: LinkedGroup[] = [
     {
       id: "ip",
@@ -147,6 +151,7 @@ export function LayerControls({
         : null,
       onAdd: onAddFromPlan,
       addLabel: "Add from IP plan",
+      remove: removeFor("ip", "Remove VLAN and subnet tags"),
       checks:
         planCheck && unknownCount > 0
           ? [
@@ -163,9 +168,39 @@ export function LayerControls({
           : [],
       checksLabel: "IP plan checks",
     },
-    ...linkedDocs.map((line) => linkedGroup(line, source, flowchart, onSource)),
+    ...linkedDocs.map((line) => ({ ...linkedGroup(line, source, flowchart, onSource), remove: removeFor(line.kind, `Remove ${line.kind} tags`) })),
   ];
   const clearKind = clearKindFor(activeChoice);
+  const removeTags = async (kind: ClearKind) => {
+    const count = tagCounts.get(kind) ?? 0;
+    if (readOnly || count === 0) return;
+    const what = REMOVE_TEXT[kind];
+    const ok = await confirmChoice({
+      title: "Remove tags",
+      message: (
+        <>
+          Remove {count} {count === 1 ? what.one : what.many} from this diagram? {what.note} A tag line left with no tags is removed. Nodes and links stay.
+        </>
+      ),
+      confirmLabel: "Remove tags",
+      danger: true,
+    });
+    if (!ok) return;
+    onSource(clearLayerTags(source, kind).source);
+    if (kind === "all" || kind === "every" || kind === clearKind || (kind === "ip" && (clearKind === "vlan" || clearKind === "subnet"))) {
+      select({ kind: "all" });
+    }
+  };
+  const kindItems = TAG_KINDS.filter((kind) => (tagCounts.get(kind) ?? 0) > 0);
+  const removeItems: MenuItem[] = [
+    ...kindItems.map((kind) => ({ key: kind, label: `${REMOVE_TEXT[kind].label} (${tagCounts.get(kind)})`, onSelect: () => void removeTags(kind) })),
+    ...(lockMessage && kindItems.length > 1
+      ? [{ key: "all", label: `Tags that keep Layers on (${tagCounts.get("all")})`, onSelect: () => void removeTags("all"), separatorBefore: true }]
+      : []),
+    ...(kindItems.length > 1
+      ? [{ key: "every", label: `Every tag (${tagCounts.get("every")})`, onSelect: () => void removeTags("every"), separatorBefore: !lockMessage }]
+      : []),
+  ];
   const toggle = showToggle ? (
     <button
       type="button"
@@ -239,17 +274,17 @@ export function LayerControls({
               onSelect={select}
             />
           ))}
-          <button type="button" className="btn btn-ghost" disabled={!clearKind} onClick={() => askClear(path, source, clearKind, setPending)}>
-            Clear view
-          </button>
-          {catalog.free ? (
-            <button type="button" className="btn btn-ghost" onClick={() => askClear(path, source, "free", setPending)}>
-              Clear free tags
-            </button>
+          {removeItems.length > 0 ? (
+            <MenuButton
+              label="Remove tags"
+              title="Remove tags of one kind, or every tag, from this diagram"
+              className="btn btn-ghost layer-remove"
+              testId="layer-remove-tags"
+              menuLabel="Remove tags"
+              disabled={readOnly}
+              items={removeItems}
+            />
           ) : null}
-          <button type="button" className="btn btn-ghost" onClick={() => askClear(path, source, "all", setPending)}>
-            Clear all layers
-          </button>
         </>
       ) : (
         <>
@@ -261,27 +296,6 @@ export function LayerControls({
         </>
       )}
       <LinkedDataBar groups={groups} readOnly={readOnly} />
-      {confirm ? (
-        <div className="layer-confirm" role="alertdialog" aria-label="Clear layer tags">
-          <p>
-            Remove {confirm.removed} {confirm.removed === 1 ? "tag" : "tags"} from {confirm.label}?
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              onSource(clearLayerTags(source, confirm.kind).source);
-              if (confirm.kind === "all" || (clearKind && confirm.kind === clearKind)) select({ kind: "all" });
-              setPending(null);
-            }}
-          >
-            Remove
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setPending(null)}>
-            Cancel
-          </button>
-        </div>
-      ) : null}
     </div>
   ) : null;
 
@@ -427,22 +441,33 @@ function clearKindFor(choice: LayerChoice): ClearKind | null {
   return choice.kind;
 }
 
-function askClear(
-  path: string,
-  source: string,
-  kind: ClearKind | null,
-  setPending: (pending: { path: string; kind: ClearKind; label: string; removed: number } | null) => void,
-): void {
-  if (!kind) return;
-  const cleared = clearLayerTags(source, kind);
-  setPending({ path, kind, label: kind === "all" ? "every layer except L1" : kindLabel(kind), removed: cleared.removed });
-}
+/** The tag kinds Remove tags lists, in order. Each shows only when the diagram has one. */
+const TAG_KINDS: ClearKind[] = ["l1", "l2", "l3", "vlan", "vrf", "site", "subnet", "free", "cable", "circuit"];
 
-function kindLabel(kind: ClearKind): string {
-  if (kind === "l1" || kind === "l2" || kind === "l3") return kind.toUpperCase();
-  if (kind === "vlan") return "VLAN";
-  if (kind === "vrf") return "VRF";
-  if (kind === "site") return "site";
-  if (kind === "subnet") return "subnet";
-  return "free tags";
+const REMOVE_TEXT: Record<ClearKind, { label: string; one: string; many: string; note: string }> = {
+  l1: { label: "L1 tags", one: "L1 tag", many: "L1 tags", note: "" },
+  l2: { label: "L2 tags", one: "L2 tag", many: "L2 tags", note: "" },
+  l3: { label: "L3 tags", one: "L3 tag", many: "L3 tags", note: "" },
+  vlan: { label: "VLAN tags", one: "VLAN tag", many: "VLAN tags", note: "" },
+  vrf: { label: "VRF tags", one: "VRF tag", many: "VRF tags", note: "" },
+  site: { label: "Site tags", one: "site tag", many: "site tags", note: "" },
+  subnet: { label: "Subnet tags", one: "subnet tag", many: "subnet tags", note: "" },
+  free: { label: "Free tags", one: "free tag", many: "free tags", note: "" },
+  cable: { label: "Cable tags", one: "cable tag", many: "cable tags", note: "Linked cable maps stay linked." },
+  circuit: { label: "Circuit tags", one: "circuit tag", many: "circuit tags", note: "Linked circuit inventories stay linked." },
+  ip: { label: "VLAN and subnet tags", one: "VLAN or subnet tag", many: "VLAN and subnet tags", note: "These are the values added from IP plans. Linked plans stay linked." },
+  all: {
+    label: "Tags that keep Layers on",
+    one: "tag that keeps Layers on",
+    many: "tags that keep Layers on",
+    note: "That is every tag except L1, cable, and circuit tags, so Layers can be turned off.",
+  },
+  every: { label: "Every tag", one: "tag", many: "tags", note: "That is every tag on every node and link." },
+};
+
+/** How many tags each removal would take out. */
+function countTags(source: string): Map<ClearKind, number> {
+  const counts = new Map<ClearKind, number>();
+  for (const kind of [...TAG_KINDS, "ip", "all", "every"] as ClearKind[]) counts.set(kind, clearLayerTags(source, kind).removed);
+  return counts;
 }

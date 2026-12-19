@@ -105,6 +105,22 @@ describe("linked data bar", () => {
     expect(unlinked).toEqual(["Lab/North.cablemap.json"]);
   });
 
+  it("offers removing the kind's tags from its panel, and disables it while read-only", () => {
+    let removed = 0;
+    render([group({ remove: { label: "Remove cable tags (2)", onRemove: () => (removed += 1) } })]);
+    act(() => chip()?.click());
+    const item = [...(host?.querySelectorAll<HTMLButtonElement>(".linked-panel button") ?? [])].find((button) => button.textContent === "Remove cable tags (2)");
+    act(() => item?.click());
+    expect(removed).toBe(1);
+    expect(host?.querySelector(".linked-panel")).toBeNull();
+    act(() => root?.unmount());
+    host?.remove();
+    render([group({ remove: { label: "Remove cable tags (2)", onRemove: () => undefined } })], true);
+    act(() => chip()?.click());
+    const disabled = [...(host?.querySelectorAll<HTMLButtonElement>(".linked-panel button") ?? [])].find((button) => button.textContent === "Remove cable tags (2)");
+    expect(disabled?.disabled).toBe(true);
+  });
+
   it("closes the panel on Escape and returns focus to the chip, and on a click outside", () => {
     render([group()]);
     act(() => chip()?.click());
@@ -176,7 +192,7 @@ describe("linked data bar add from", () => {
       group({ id: "none", docs: [], addLabel: "Hidden without a handler" }),
     ]);
     const button = host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button');
-    expect(button?.textContent).toContain("Add from…");
+    expect(button?.textContent).toBe("Add from▾");
     act(() => button?.click());
     const items = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].map((item) => item.textContent);
     expect(items).toEqual(["Add from IP plan", "Add from circuit inventory"]);

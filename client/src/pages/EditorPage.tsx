@@ -1156,6 +1156,7 @@ export function EditorPage() {
     } else {
       lines.push(`No link carries a ${idNoun} from this ${noun}.`);
     }
+    if (docs.length === 1 && parseDiagram(code)[LINKED_KINDS[kind].labelsKey] === true) lines.push(`It is the last linked ${noun}, so ${idNoun} labels turn off.`);
     lines.push("Layered views stay on.");
     const ok = await confirmChoice({
       title: `Unlink ${noun}`,
@@ -1265,6 +1266,7 @@ export function EditorPage() {
       lines.push("No node or link carries a VLAN or subnet from this plan.");
     }
     if (shared > 0) lines.push(`${shared === 1 ? "A value" : `${shared} values`} that another linked plan also defines ${shared === 1 ? "stays" : "stay"}.`);
+    if (linkedPlans.length === 1 && parseDiagram(code).ipLabels != null) lines.push("It is the last linked plan, so IP labels turn off.");
     lines.push("Layered views stay on.");
     const ok = await confirmChoice({
       title: "Unlink IP plan",

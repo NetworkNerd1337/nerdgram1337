@@ -212,11 +212,11 @@ export function linkPlanInSource(source: string, planPath: string): string {
   return next.ok ? next.source : source;
 }
 
-/** Drop one plan from `nerdgram.ipPlans`. The tags stay. */
+/** Drop one plan from `nerdgram.ipPlans`. The tags stay. The last plan also takes `ipLabels` with it. */
 export function unlinkPlanInSource(source: string, planPath: string): string {
   const wanted = normalizePlanPath(planPath);
   const plans = parseDiagram(source).ipPlans.map(normalizePlanPath).filter((path) => path !== wanted);
-  const next = applyDiagramPatch(source, { ipPlans: plans.length > 0 ? plans : null });
+  const next = applyDiagramPatch(source, plans.length > 0 ? { ipPlans: plans } : { ipPlans: null, ipLabels: null });
   return next.ok ? next.source : source;
 }
 
