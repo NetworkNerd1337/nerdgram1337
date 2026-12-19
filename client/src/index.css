@@ -3586,7 +3586,8 @@ body.is-col-resizing * {
   background: var(--ink-soft);
 }
 .lens-dot-physical,
-.lens-dot-cable {
+.lens-dot-cable,
+.lens-dot-rack {
   background: var(--topo-firewall);
 }
 .lens-dot-switching,

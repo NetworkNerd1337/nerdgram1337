@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blankRun, emptyCableMap, type CableMapDocument } from "../../server/src/cableMap/model.ts";
 import { isoDay } from "../../server/src/circuits/grid.ts";
 import { blankCircuit, emptyCircuitInventory, type CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
+import { blankRow, emptyRackElevation, type RackDevice, type RackElevationDocument } from "../../server/src/racks/model.ts";
 import { parseDiagram } from "../src/lib/frontMatter";
 import { labeledSource } from "../src/lib/ipLabels";
 import {
@@ -9,6 +10,7 @@ import {
   cableChoices,
   checkIdTags,
   circuitChoices,
+  deviceChoices,
   idsOnlyIn,
   linkDocumentInSource,
   removeIdTags,
@@ -132,5 +134,52 @@ describe("cable and circuit links in the editor", () => {
     expect(loading).not.toContain("⚠");
     const missing = labeledSource(source, { cableMaps: [{ path: "Lab.cablemap.json", status: "missing" }] });
     expect(missing).toContain("B1-02-R3-P1-12 ⚠ not in cable map");
+  });
+});
+
+/** Synthetic elevation. Names are made up. */
+function racks(): RackElevationDocument {
+  const doc = emptyRackElevation("Lab racks");
+  const device = (id: string, fields: Partial<RackDevice>) => ({ ...(blankRow("devices", id) as RackDevice), ...fields });
+  doc.devices = [
+    device("d1", { name: "core sw 01", rack: "R01", position: "40", heightU: "2", role: "Switch", manufacturer: "Example", model: "X9000" }),
+    device("d2", { name: "Core SW 01", rack: "R02", position: "1" }),
+    device("d3", { name: "", rack: "R01", position: "3" }),
+  ];
+  return doc;
+}
+
+describe("rack elevation links in the editor", () => {
+  const SOURCE = "flowchart LR\n  core --> edge\n";
+
+  it("lists named devices once, with the rack, units, role, and model", () => {
+    expect(deviceChoices(racks())).toEqual([{ key: "core sw 01", id: "core sw 01", detail: "Rack R01 U40–U41 · Switch · Example X9000" }]);
+  });
+
+  it("links an elevation with no labels key, tags nodes, and unlinks it", () => {
+    const linked = linkDocumentInSource(SOURCE, "rack", "Sites/Lab.racks.json");
+    expect(parseDiagram(linked).rackElevations).toEqual(["Sites/Lab.racks.json"]);
+    expect(parseDiagram(linked).layers).toBe(true);
+    expect(setLabelsInSource(linked, "rack", true)).toBe(linked);
+    const tagged = addIdTags(linked, "rack", ["core"], ["core sw 01"]);
+    expect(tagged.added).toBe(1);
+    expect(tagged.source).toContain("%% nerdgram:tag core device:core%20sw%2001");
+    expect(addIdTags(tagged.source, "rack", ["core"], ["CORE SW 01"]).added).toBe(0);
+    const unlinked = unlinkDocumentInSource(tagged.source, "rack", "Sites/Lab.racks.json");
+    expect(parseDiagram(unlinked).rackElevations).toEqual([]);
+    expect(unlinked).toContain("device:core%20sw%2001");
+    const ids = idsOnlyIn("rack", racks(), []);
+    expect([...ids]).toEqual(["core sw 01"]);
+    expect(removeIdTags(unlinked, "rack", ids)).toMatchObject({ removed: 1, elements: 1 });
+  });
+
+  it("reports unknown devices once the elevation has loaded", () => {
+    const source = `${linkDocumentInSource(SOURCE, "rack", "Lab.racks.json")}  %% nerdgram:tag core device:core%20sw%2001\n  %% nerdgram:tag edge device:edge-9\n`;
+    expect(checkIdTags(source, "rack", [{ path: "Lab.racks.json", status: "loading" }])).toEqual({ missing: [], unknown: [], contracts: [] });
+    expect(checkIdTags(source, "rack", [{ path: "Lab.racks.json", status: "ready", document: racks() }])).toEqual({
+      missing: [],
+      unknown: ["edge-9"],
+      contracts: [],
+    });
   });
 });

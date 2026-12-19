@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router-dom";
 import { blankRun, emptyCableMap } from "../../server/src/cableMap/model.ts";
 import type { InspectDocuments } from "../../server/src/diagramInspect.ts";
 import { blankRow, emptyIpPlan, type IpPlanVlan } from "../../server/src/ipplans/model.ts";
+import { blankRow as blankRackRow, emptyRackElevation, type RackDevice } from "../../server/src/racks/model.ts";
 import { InspectorPanel } from "../src/components/InspectorPanel";
 import type { MenuItem } from "../src/components/LinkedDataBar";
 import type { TagTarget } from "../src/lib/ipPlanLink";
@@ -19,6 +20,7 @@ const SOURCE = [
   "  core[Core switch] --> idf1[IDF 1]",
   "  %% nerdgram:tag core>idf1#0 l1 cable:B1-07 vlan:10",
   "  %% nerdgram:tag idf1 site:HQ",
+  "  %% nerdgram:tag core device:core-sw-01",
   "",
 ].join("\n");
 
@@ -34,7 +36,13 @@ function documents(): InspectDocuments {
   plan.vlans = [{ ...(blankRow("vlans", "v1") as IpPlanVlan), vlanId: "10", name: "Users" }];
   const map = emptyCableMap("Lab cables");
   map.runs = [{ ...blankRun("r1"), label: "B1-07", media: "OM4", length: "40 m" }];
-  return { ipPlans: [{ path: "Lab/Plan.ipplan.json", document: plan }], cableMaps: [{ path: "Lab/Cables.cablemap.json", document: map }] };
+  const racks = emptyRackElevation("Lab racks");
+  racks.devices = [{ ...(blankRackRow("devices", "d1") as RackDevice), name: "core-sw-01", rack: "R01", position: "40", heightU: "2", face: "Front", status: "Active" }];
+  return {
+    ipPlans: [{ path: "Lab/Plan.ipplan.json", document: plan }],
+    cableMaps: [{ path: "Lab/Cables.cablemap.json", document: map }],
+    rackElevations: [{ path: "Lab/Racks.racks.json", document: racks }],
+  };
 }
 
 describe("inspector panel", () => {
@@ -80,6 +88,16 @@ describe("inspector panel", () => {
   const button = (name: string) =>
     [...(host?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((item) => item.getAttribute("aria-label") === name || item.textContent === name);
 
+  it("shows a tagged device in Physical and opens its rack elevation", () => {
+    render({ target: TARGETS[0]! });
+    expect(section("physical")?.textContent).toContain("Device core-sw-01");
+    expect(section("physical")?.textContent).toContain("Rack R01 · U40–U41 · Front face");
+    expect(section("physical")?.textContent).toContain("Status: Active");
+    const link = section("physical")?.querySelector("a");
+    expect(link?.textContent).toBe("Open in rack elevation");
+    expect(link?.getAttribute("href")).toBe("/tools/racks/edit/Lab/Racks.racks.json");
+  });
+
   it("names the link and its tag key", () => {
     render();
     expect(panel()?.querySelector(".inspector-title")?.textContent).toBe("Core switch → IDF 1");
@@ -101,7 +119,7 @@ describe("inspector panel", () => {
   it("says node for a node, and lists its tags as chips", () => {
     render({ target: TARGETS[1]! });
     expect(panel()?.querySelector(".inspector-title")?.textContent).toBe("IDF 1");
-    expect(section("physical")?.textContent).toContain("No cable on this node.");
+    expect(section("physical")?.textContent).toContain("No cable or device on this node.");
     expect([...(host?.querySelectorAll(".inspector-chip code") ?? [])].map((chip) => chip.textContent)).toEqual(["site:HQ"]);
   });
 

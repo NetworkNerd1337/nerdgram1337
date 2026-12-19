@@ -21,14 +21,14 @@ export function useIpLabelSource(source: string, docs: LabelDocStates, show?: La
 
 /** Hover text for tagged nodes and links, from linked documents the caller already loaded. */
 export function useDiagramTitles(source: string | null, docs: LabelDocStates): DiagramTitles | null {
-  const { ipPlans, cableMaps, circuitInventories } = docs;
+  const { ipPlans, cableMaps, circuitInventories, rackElevations } = docs;
   return useMemo(
-    () => (source == null ? null : titlesFor(source, { ipPlans, cableMaps, circuitInventories })),
-    [source, ipPlans, cableMaps, circuitInventories],
+    () => (source == null ? null : titlesFor(source, { ipPlans, cableMaps, circuitInventories, rackElevations })),
+    [source, ipPlans, cableMaps, circuitInventories, rackElevations],
   );
 }
 
-const NO_LINKS = { ipPlans: [] as string[], cableMaps: [] as string[], circuitInventories: [] as string[] };
+const NO_LINKS = { ipPlans: [] as string[], cableMaps: [] as string[], circuitInventories: [] as string[], rackElevations: [] as string[] };
 
 /**
  * Loads every document the diagram links, and returns the text to draw (with
@@ -39,10 +39,11 @@ export function useLabeledDiagram(source: string | null): { draw: string | null;
   const ipPlans = useLinkedIpPlans(paths.ipPlans);
   const cableMaps = useLinkedDocuments(paths.cableMaps, api.readCableMap);
   const circuitInventories = useLinkedDocuments(paths.circuitInventories, api.readCircuitInventory);
+  const rackElevations = useLinkedDocuments(paths.rackElevations, api.readRackElevation);
   const draw = useMemo(
     () => (source == null ? null : labeledSource(source, { ipPlans, cableMaps, circuitInventories })),
     [source, ipPlans, cableMaps, circuitInventories],
   );
-  const titles = useDiagramTitles(source, { ipPlans, cableMaps, circuitInventories });
+  const titles = useDiagramTitles(source, { ipPlans, cableMaps, circuitInventories, rackElevations });
   return { draw, titles };
 }

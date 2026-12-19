@@ -213,6 +213,19 @@ describe("layer controls", () => {
     expect(text).not.toContain("cable:");
   });
 
+  it("lists device tags as their own kind and keeps the toggle unlocked", async () => {
+    let text = withLayers("%% nerdgram:tag A device:core-01\n");
+    render(text, (next) => {
+      text = next;
+    });
+    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Layers");
+    expect(toggle?.hasAttribute("aria-disabled")).toBe(false);
+    expect(menuLabels()).toEqual(["Device tags (1)"]);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
+    await removeVia("Device tags (1)");
+    expect(text).not.toContain("device:");
+  });
+
   it("asks in the styled dialog, and Cancel leaves the file alone", async () => {
     let text = withLayers("%% nerdgram:tag A l2\n");
     const before = text;
@@ -404,7 +417,7 @@ describe("layer controls cable and circuit chips", () => {
 
   const noChecks = { missing: [], unknown: [], contracts: [] };
 
-  function render(source: string, onSource: (next: string) => void, asked: string[] = []) {
+  function render(source: string, onSource: (next: string) => void, asked: string[] = [], withRacks = false) {
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -434,6 +447,18 @@ describe("layer controls cable and circuit chips", () => {
                 unlinkReady: false,
                 onUnlink: () => undefined,
               },
+              ...(withRacks
+                ? [
+                    {
+                      kind: "rack" as const,
+                      docs: [{ path: "Lab.racks.json", name: "Lab racks" }],
+                      check: { ...noChecks, unknown: ["ghost-01"] },
+                      onAdd: () => undefined,
+                      onUnlink: (path: string) => asked.push(path),
+                      unlinkReady: true,
+                    },
+                  ]
+                : []),
             ]}
           />
         </MemoryRouter>,
@@ -468,5 +493,20 @@ describe("layer controls cable and circuit chips", () => {
     act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
     expect(asked).toEqual(["Lab.cablemap.json"]);
     expect(host?.querySelector(".linked-data-panel")).toBeNull();
+  });
+
+  it("shows a linked rack elevation with its device checks, no labels toggle, and Unlink", () => {
+    const asked: string[] = [];
+    render(withLayers("%% nerdgram:tag A device:core-01\n  %% nerdgram:tag B device:ghost-01\n"), () => undefined, asked, true);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button')?.click());
+    expect(host?.querySelector('[data-testid="rack-link-section"]')?.textContent).toContain("2 devices tagged.");
+    expect(host?.querySelector('[aria-label="Rack elevation checks"]')?.textContent).toContain("Not in a linked rack elevation: ghost-01");
+    expect(host?.querySelector('button[aria-label="Rack labels"]')).toBeNull();
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.click());
+    const items = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].map((item) => item.textContent);
+    expect(items).toEqual(["Add from cable map", "Add from rack elevation"]);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.click());
+    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab racks"]')?.click());
+    expect(asked).toEqual(["Lab.racks.json"]);
   });
 });

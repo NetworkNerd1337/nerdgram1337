@@ -612,7 +612,7 @@ export async function renameItem(
   }
 
   const sources = await readDiagramSources();
-  // Click links and linked plans, cable maps, and circuit inventories share one confirmation and one write per diagram.
+  // Click links and linked plans, cable maps, circuit inventories, and rack elevations share one confirmation and one write per diagram.
   const rewrites = withLinkedDocumentRewrites(
     sources,
     planLinkRewrites(sources, fromRel, toRel, fromStat.isDirectory()),

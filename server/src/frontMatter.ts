@@ -134,6 +134,8 @@ export type DiagramPatch = {
   circuitInventories?: string[] | null;
   /** Circuit labels on tagged links, under `nerdgram.circuitLabels`. `true` stores the key. */
   circuitLabels?: boolean | null;
+  /** Library paths of linked rack elevations, under `nerdgram.rackElevations`. */
+  rackElevations?: string[] | null;
 };
 
 /** How IP plan labels draw. Stored as `nerdgram.ipLabels`. */
@@ -202,6 +204,8 @@ export type DiagramDocument = {
   circuitInventories: string[];
   /** True only when `nerdgram.circuitLabels` is the boolean `true`. */
   circuitLabels: boolean;
+  /** Library paths from `nerdgram.rackElevations`, in file order, without duplicates. */
+  rackElevations: string[];
   elk: Record<string, Scalar>;
   /** Parsed `config` object. Empty when the header failed or was absent. */
   config: Record<string, unknown>;
@@ -464,6 +468,7 @@ function emptyDocument(): DiagramDocument {
     cableLabels: false,
     circuitInventories: [],
     circuitLabels: false,
+    rackElevations: [],
     elk: {},
     config: {},
     initConfig: {},
@@ -606,6 +611,7 @@ export function parseDiagram(source: string): DiagramDocument {
     cableLabels: nerdgram.cableLabels === true,
     circuitInventories: asTags(nerdgram.circuitInventories),
     circuitLabels: nerdgram.circuitLabels === true,
+    rackElevations: asTags(nerdgram.rackElevations),
     displayMode: asString(data.displayMode),
     ...config,
   };
@@ -802,6 +808,7 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
   if ("ipPlans" in patch) setOrClear(doc, [NERDGRAM, "ipPlans"], libraryPathList(patch.ipPlans));
   if ("cableMaps" in patch) setOrClear(doc, [NERDGRAM, "cableMaps"], libraryPathList(patch.cableMaps));
   if ("circuitInventories" in patch) setOrClear(doc, [NERDGRAM, "circuitInventories"], libraryPathList(patch.circuitInventories));
+  if ("rackElevations" in patch) setOrClear(doc, [NERDGRAM, "rackElevations"], libraryPathList(patch.rackElevations));
   if ("cableLabels" in patch) setOrClear(doc, [NERDGRAM, "cableLabels"], patch.cableLabels === true ? true : null);
   if ("circuitLabels" in patch) setOrClear(doc, [NERDGRAM, "circuitLabels"], patch.circuitLabels === true ? true : null);
   if ("ipLabels" in patch) {
