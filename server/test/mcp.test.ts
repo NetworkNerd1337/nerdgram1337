@@ -523,6 +523,7 @@ describe("MCP server", () => {
       await call("nerdgram_document_create", { path: "Sites/Lab.ipplan.json", template: IPPLAN_TEMPLATES[0]!.id });
       await call("nerdgram_ipplan_usage", { path: "Sites/Lab.ipplan.json" });
       await call("nerdgram_ipplan_next_free", { path: "Sites/Lab.ipplan.json", block: "198.51.100.0/24", length: 25 });
+      await call("nerdgram_ipplan_config", { path: "Sites/Lab.ipplan.json", vendor: "eos" });
       await call("nerdgram_ipplan_retag", { path: "Sites/Lab.ipplan.json", changes: [{ kind: "vlan", from: 10, to: 110 }] });
       expect([...called].sort()).toEqual([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES].sort());
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).toBe(next);

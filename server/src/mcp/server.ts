@@ -652,6 +652,31 @@ const TOOLS: ToolDef[] = [
       ),
   },
   {
+    name: "nerdgram_ipplan_config",
+    scope: "read",
+    title: "Config snippets from an IP plan",
+    annotations: readHints,
+    description:
+      "VLAN, gateway interface (SVI or IRB), and DHCP relay config for Cisco IOS or IOS XE, Arista EOS, or Juniper Junos, written from an IP and VLAN plan. No secret is written: values the plan does not know are CHANGE_ME. Returns the text and notes about skipped rows. NerdGram never connects to a device.",
+    inputSchema: {
+      path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
+      vendor: z.enum(["ios", "eos", "junos"]).describe("ios, eos, or junos."),
+      vrf: z.string().optional().describe("Keep one VRF. An empty string keeps the global table. Omit for every VRF."),
+      includeDeprecated: z.boolean().optional().describe("Also write rows whose status is Deprecated. Defaults to false."),
+      sections: z.array(z.enum(["vlans", "interfaces", "dhcp"])).min(1).optional().describe("Parts to write. Defaults to all three."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.ipPlanConfig({
+          path: String(args.path),
+          vendor: String(args.vendor),
+          vrf: typeof args.vrf === "string" ? args.vrf : undefined,
+          includeDeprecated: args.includeDeprecated === true,
+          sections: Array.isArray(args.sections) ? args.sections.map(String) : undefined,
+        }),
+      ),
+  },
+  {
     name: "nerdgram_document_create",
     scope: "write",
     title: "Create a tool document",

@@ -313,6 +313,15 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/ipplans/next-free?${query.toString()}`);
       return result.json;
     },
+    async ipPlanConfig(input) {
+      toolSegment(input.path, "ipplans");
+      const query = new URLSearchParams({ path: input.path, vendor: input.vendor });
+      if (input.vrf !== undefined) query.set("vrf", input.vrf);
+      if (input.includeDeprecated) query.set("includeDeprecated", "true");
+      if (input.sections) query.set("sections", input.sections.join(","));
+      const result = await call("GET", `/api/v1/ipplans/config?${query.toString()}`);
+      return result.json;
+    },
     async ipPlanRetag(input) {
       toolSegment(input.path, "ipplans");
       const result = await call("POST", "/api/v1/ipplans/retag", { path: input.path, changes: input.changes });

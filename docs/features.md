@@ -1468,7 +1468,7 @@ On the dashboard, plans have their own collapsible **IP and VLAN plans** section
 
 ### Plan, subnets, and VLANs
 
-The editor has five tabs: **Overview**, **Subnets**, **VLANs**, **Plan**, and **Where used**. **Plan** has folding groups:
+The editor has six tabs: **Overview**, **Subnets**, **VLANs**, **Plan**, **Config snippets**, and **Where used**. **Plan** has folding groups:
 
 | Group | Fields |
 | --- | --- |
@@ -1530,6 +1530,26 @@ The same search is `GET /api/v1/ipplans/next-free` in the [automation API](api.m
   - the free space as the fewest CIDR prefixes, largest first, with up to 16 shown and then **+N more**
 
 Every subnet in the VRF counts as used, whatever its status, the same as Next free subnet. Present shows the map when **Map** is chosen, and Print adds a **Block usage** page for each map.
+
+### Config snippets
+
+**Config snippets**, a tab in the plan editor and a command in the palette, writes VLAN, gateway interface, and DHCP relay config from the plan for **Cisco IOS / IOS XE**, **Arista EOS**, or **Juniper Junos**. Choose the vendor in **Vendor**, and the choice stays in this browser. The text is read-only, with **Copy**, **Download** (`<plan>-<vendor>.txt`), and **Print**. NerdGram never connects to a device.
+
+| Control | What it does |
+| --- | --- |
+| VRF | **All VRFs**, the **Global table**, or one VRF |
+| VLANs | Writes each VLAN with its name. Spaces become `_`, other characters a device name cannot hold are left out, and a blank name becomes `VLAN<id>` |
+| Gateway interfaces | Writes an SVI (`interface Vlan<id>`) for IOS and EOS, or `irb.<id>` for Junos, for each subnet with a VLAN and a gateway: description, VRF, address and mask (IPv4) or prefix (IPv6), and `no shutdown` on IOS and EOS. Two subnets on one VLAN share one interface, and a second IPv4 subnet is `secondary` |
+| DHCP relay | IOS and EOS use `ip helper-address` (EOS adds `vrf`), and `ipv6 dhcp relay destination` for IPv6. Junos uses `forwarding-options dhcp-relay` server groups and groups, inside the routing instance when the subnet has a VRF |
+| Leave out Deprecated rows | On by default |
+
+The relay targets come from the subnet's **DHCP server or relay** column. A subnet with a DHCP scope and no server of its own uses the plan's **DHCP servers or relay targets**, and only the addresses of its own IP family. A subnet with no scope and no server gets no relay.
+
+**No secret is written.** A value the plan does not know is `CHANGE_ME`, the same placeholder as the [design exports](exports.md): the route distinguisher and VRF target of a VRF, and a relay target when a subnet has a DHCP scope and nobody named a server. The text opens with a comment that says so. Names and descriptions are one line with no quotes, so plan text cannot add a command.
+
+A subnet is skipped, with a note under the text, when it has no VLAN, no gateway, a prefix that does not parse, or a gateway outside its prefix. Other notes name a VLAN missing from the VLANs table, a VLAN listed twice, and a server that is not an address. Port and access config, routing protocols, ACLs, and NX-OS are out of scope.
+
+The same text is `GET /api/v1/ipplans/config` in the [automation API](api.md) and `nerdgram_ipplan_config` in [MCP](mcp.md).
 
 ### Where is this used?
 

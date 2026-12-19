@@ -13,7 +13,7 @@ import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
 import * as toolDocuments from "../toolDocuments.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
-import { readNextFree } from "../ipplans/planTools.js";
+import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { sourceWithDiagramLabels } from "../diagramLabelSource.js";
 
 const MAX_EXPORT_FILES = 500;
@@ -283,6 +283,9 @@ export function createLocalBackend(options: {
     },
     ipPlanNextFree(input) {
       return readNextFree(toolDocuments.requireToolPath(input.path, "ipplans").path, input);
+    },
+    ipPlanConfig(input) {
+      return readIpPlanConfig(toolDocuments.requireToolPath(input.path, "ipplans").path, input);
     },
     ipPlanRetag(input) {
       return retagIpPlanDiagrams(toolDocuments.requireToolPath(input.path, "ipplans").path, parseRetagChanges(input.changes));
