@@ -60,6 +60,7 @@ import { viewTitle } from "./titles";
 import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv, downloadSchedulePdf, downloadText, gridSvg, inlineExportColors, labelsAsSvgText, omitPageBackground, rackSvg, rasterFileName, svgToPngPages } from "./download";
 import { downloadCableShareDocument } from "../lib/shareCable";
 import { FiberStrandsView } from "./FiberStrandsView";
+import { useCircuitDirectory } from "../hooks/useCircuitDirectory";
 import { FiberSplicesView } from "./FiberSplicesView";
 import { activeFiberCable, activeSplicePoint } from "./fiberScreen";
 import { downloadFiberCsv, downloadFiberPdf, downloadFiberRaster, downloadFiberSvg, fiberExportSvg, fiberPrintSections, type FiberKind } from "./fiberDownload";
@@ -114,7 +115,12 @@ export function CableEditor({
   const [savedJson, setSavedJson] = useState(() => (filePath ? "" : JSON.stringify(draft ?? emptyCableMap("Cable map"))));
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
-  const [view, setView] = useState<ViewId>("grid");
+  /** Open in cable map from a circuit inventory names a fiber cable: open on its strands. */
+  const [fiberFromNav] = useState(() => {
+    const state = location.state as { fiberCable?: unknown } | null;
+    return typeof state?.fiberCable === "string" ? state.fiberCable : "";
+  });
+  const [view, setView] = useState<ViewId>(fiberFromNav ? "strands" : "grid");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
@@ -153,7 +159,8 @@ export function CableEditor({
   const [copyName, setCopyName] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
-  const [fiberCable, setFiberCable] = useState("");
+  const [fiberCable, setFiberCable] = useState(fiberFromNav);
+  const circuitDirectory = useCircuitDirectory(view === "strands");
   const [splicePoint, setSplicePoint] = useState("");
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
@@ -1043,7 +1050,14 @@ export function CableEditor({
       {view === "racks" ? <RackView doc={doc} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
       {view === "strands" ? (
-        <FiberStrandsView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} cableId={fiberCable} onCable={setFiberCable} />
+        <FiberStrandsView
+          doc={doc}
+          readOnly={readOnly}
+          onChange={readOnly ? () => undefined : applyEdit}
+          cableId={fiberCable}
+          onCable={setFiberCable}
+          circuits={circuitDirectory}
+        />
       ) : null}
       {view === "splices" ? (
         <FiberSplicesView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} closureId={splicePoint} onClosure={setSplicePoint} />

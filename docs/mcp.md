@@ -236,7 +236,7 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 | `nerdgram_rack_elevation` | `path`, optional `face`, `row`, `rack`, `background` | `{path, format, svg}` |
 | `nerdgram_cable_trace` | `path`, `cable` | `steps` through the patch panels, and `warning` |
 | `nerdgram_cablemap_usage` | `path` | Linked `diagrams` with their tagged `elements`, and `ids`: each Cable ID with the diagrams that tag it |
-| `nerdgram_circuit_usage` | `path` | Linked `diagrams` with their tagged `elements`, and `ids`: each circuit ID with the diagrams that tag it |
+| `nerdgram_circuit_usage` | `path` | Linked `diagrams` with their tagged `elements`, `ids`: each circuit ID with the diagrams that tag it, and `strands`: the fiber strands in the library's cable maps that carry one of its circuit IDs |
 | `nerdgram_ipplan_usage` | `path` | Linked `diagrams`, and `vlans` and `subnets` with the diagrams that tag each one |
 | `nerdgram_ipplan_next_free` | `path`, `block`, `length`, optional `vrf`, `count` | `block`, `vrf`, `length`, `prefixes` (each with `prefix`, `firstUsable`, `lastUsable`, `usable`), and `message` when fewer are free |
 | `nerdgram_ipplan_config` | `path`, `vendor` (`ios`, `eos`, or `junos`), optional `vrf` (empty string for the global table), `includeDeprecated`, `sections` | `vendor`, `text`, and `notes` about skipped rows. Unknown values are `CHANGE_ME`, and no secret is written |

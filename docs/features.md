@@ -1379,6 +1379,7 @@ The view tabs are a tab list: arrow keys move between them, and the view is a ta
 
 - **Picture.** Tubes and strands are drawn in TIA-598 colors: blue, orange, green, brown, slate, white, red, black, yellow, violet, rose, and aqua. Strands 13 to 24 in a tube carry a black tracer, and black carries a yellow one. Each strand is numbered. A solid ring is lit, a dashed ring is reserved, a dotted ring is spare, and a cross is damaged. A diamond marks a strand assigned to a circuit. The fiber colors are a fixed standard palette. Lines and labels use the theme.
 - **Strand table.** Strand, tube color, fiber color, status (lit, dark, spare, reserved, or damaged), circuit, service, A end, Z end, wavelength, loss in dB, and notes. **Patched as** lists schedule rows that use the strand. **Spliced at** lists the splice points that join it. **Bulk edit** sets status, circuit, service, or wavelength on the selected strands.
+- **Circuits.** The Circuit cell and **Bulk edit** suggest the circuit IDs from every [circuit inventory](#circuit-inventories) in the library. You can still type any text, and a circuit that no inventory lists yet still saves. A strand whose circuit an inventory lists shows **Open in circuit inventory** under the cell. When the same ID is in more than one inventory, the link opens the first by path. The list is read when the tab opens and again when the window regains focus.
 - **Trace.** **Trace** on a strand follows it through every splice, from the A end to the Z end, with each splice's loss and the total.
 - **Delete fiber cable** asks first. It removes the cable's strand details and splices. Schedule rows that name it stay.
 
@@ -1389,7 +1390,7 @@ The view tabs are a tab list: arrow keys move between them, and the view is a ta
 - **Splice diagram** draws the splices by cable pair. Express splices are dashed.
 - **Delete splice point** asks first and removes its splices.
 
-Both tabs list warnings below the table: an unknown splice point or cable, a strand past a cable's count, a strand spliced to itself, a strand spliced more than twice, and a strand spliced twice in one splice point. Save is still allowed.
+Both tabs list warnings below the table: an unknown splice point or cable, a strand past a cable's count, a strand spliced to itself, a strand spliced more than twice, and a strand spliced twice in one splice point. **Fiber strands** also warns about a strand whose circuit is not in any circuit inventory, such as **Strand 2 of FDR-1 carries LOCAL-9, which is not in any circuit inventory.** IDs match with case and outer spaces ignored. That check is off while the library has no circuit inventory. Save is still allowed.
 
 On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture in the app theme. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
 
@@ -1464,6 +1465,8 @@ Saving works the same way as a cable map: a new inventory is written to disk rig
 ### Where a circuit inventory is used
 
 **Where used**, before **Present**, opens a panel above the grid. It lists the diagrams that link this inventory, each circuit ID with the diagrams whose nodes or links carry it in a `circuit:` tag, and each diagram's tagged elements. A diagram links an inventory with **Add from circuit inventory**, described in [Link a diagram to a circuit inventory](#link-a-diagram-to-a-circuit-inventory). The panel reloads when the inventory opens, after each save, and with **Refresh**. It reads diagrams only.
+
+**Fiber strands**, at the end of the panel, lists the strands in every cable map in the library whose Circuit is one of this inventory's circuit IDs, with case ignored: the circuit ID, cable map, fiber cable, strand, and status. **Open in cable map** opens that map on the **Fiber strands** tab with that fiber cable chosen. A cable map that cannot be read is skipped. When no strand carries one of its circuits, the section says how to set one. A circuit ID change does not rewrite strand circuits.
 
 Changing a circuit ID that a diagram uses opens the same dialog as a cable map: **Update diagrams** saves the inventory, then rewrites the matching `circuit:` tags, skipping and naming a diagram that someone is editing or that changed since it was read. **Change only this document** leaves the diagrams as they are. A blank ID, a change of case alone, and a deleted row do not ask.
 

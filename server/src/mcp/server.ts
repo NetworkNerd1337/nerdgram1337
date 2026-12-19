@@ -797,7 +797,7 @@ const TOOLS: ToolDef[] = [
     title: "Where a circuit inventory is used",
     annotations: readHints,
     description:
-      "The diagrams that link a circuit inventory in nerdgram.circuitInventories, and for each circuit ID the diagrams and elements whose circuit: tags name it. Use it before changing or deleting a circuit ID.",
+      "The diagrams that link a circuit inventory in nerdgram.circuitInventories, and for each circuit ID the diagrams and elements whose circuit: tags name it. strands lists the fiber strands in the library's cable maps that carry one of its circuit IDs. Use it before changing or deleting a circuit ID.",
     inputSchema: { path: z.string().describe("Circuit inventory path ending in .circuits.json.") },
     run: (backend, args) => toolCall(() => backend.linkedIdUsage("circuit", String(args.path))),
   },
