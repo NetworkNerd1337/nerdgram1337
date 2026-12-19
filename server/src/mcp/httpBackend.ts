@@ -114,8 +114,9 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/search?${query.toString()}`);
       return result.json;
     },
-    async get(filePath) {
-      const result = await call("GET", `/api/v1/diagrams/content?path=${encodeURIComponent(filePath)}`);
+    async get(filePath, options) {
+      const bake = options?.bakeLabels ? "&labels=bake" : "";
+      const result = await call("GET", `/api/v1/diagrams/content?path=${encodeURIComponent(filePath)}${bake}`);
       return result.json;
     },
     async exportFolder(folder) {

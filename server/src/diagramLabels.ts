@@ -12,7 +12,7 @@ import { planCableLabels } from "./cableMap/diagramLabels.js";
 import { planCircuitLabels } from "./circuits/diagramLabels.js";
 import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { flowchartStatements } from "./diagramLint.js";
-import { parseDiagram } from "./frontMatter.js";
+import { applyDiagramPatch, parseDiagram } from "./frontMatter.js";
 import { planIpLabels } from "./ipplans/diagramLabels.js";
 import type { IpPlanDocument } from "./ipplans/model.js";
 import { applyLabelPlan, mergeLabelPlans, type LabelPlan } from "./labelEdits.js";
@@ -47,4 +47,25 @@ export function withDiagramLabels(source: string, documents: LabelDocuments): st
   if (parsed.cableLabels) plans.push(planCableLabels(source, documents.cableMaps === undefined ? [] : documents.cableMaps));
   if (parsed.circuitLabels) plans.push(planCircuitLabels(source, documents.circuitInventories === undefined ? [] : documents.circuitInventories, documents.today));
   return applyLabelPlan(source, mergeLabelPlans(plans));
+}
+
+/** The result of writing labels into the file text. */
+export type BakedLabels =
+  | { ok: true; source: string; changed: boolean }
+  | { ok: false; error: string; source: string };
+
+/**
+ * Write the labels a diagram turns on into its text for good, for a file
+ * shared outside NerdGram. The label settings (`ipLabels`, `cableLabels`,
+ * `circuitLabels`) are removed so the labels are not added twice. Links to
+ * documents, layered views, and tags stay. A diagram with no label setting
+ * comes back unchanged.
+ */
+export function bakeDiagramLabels(source: string, documents: LabelDocuments): BakedLabels {
+  const kinds = labelKinds(source);
+  if (!kinds.ip && !kinds.cable && !kinds.circuit) return { ok: true, source, changed: false };
+  const labeled = withDiagramLabels(source, documents);
+  const patched = applyDiagramPatch(labeled, { ipLabels: null, cableLabels: null, circuitLabels: null });
+  if (!patched.ok) return { ok: false, error: patched.error, source };
+  return { ok: true, source: patched.source, changed: patched.source !== source };
 }

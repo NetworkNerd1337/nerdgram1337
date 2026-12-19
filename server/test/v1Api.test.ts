@@ -272,6 +272,20 @@ describe("automation API", () => {
     const wan = await request(server).get("/api/v1/diagrams/content").set(auth).query({ path: "WAN.mmd" });
     expect(wan.body.content).toContain("nerdgram:Sites/City.mmd");
 
+    const labeled = "---\nnerdgram:\n  ipLabels: true\n---\nflowchart LR\n  A --> B\n  %% nerdgram:tag A vlan:10\n";
+    const labeledSaved = await request(server).post("/api/v1/diagrams").set(auth).send({ path: "Labeled.mmd", content: labeled });
+    expect(labeledSaved.status).toBe(201);
+    const baked = await request(server).get("/api/v1/diagrams/content").set(auth).query({ path: "Labeled.mmd", labels: "bake" });
+    expect(baked.status).toBe(200);
+    expect(baked.body.labels).toBe("baked");
+    expect(baked.body.content).toContain('A["A<br/>VLAN 10"]');
+    expect(baked.body.content).not.toContain("ipLabels");
+    expect(baked.body.hash).toBe(labeledSaved.body.hash);
+    expect(await fs.readFile(path.join(dir, "Labeled.mmd"), "utf8")).toBe(labeled);
+    const badLabels = await request(server).get("/api/v1/diagrams/content").set(auth).query({ path: "Labeled.mmd", labels: "yes" });
+    expect(badLabels.status).toBe(400);
+    expect(badLabels.body.code).toBe("invalid");
+
     const sameFolder = await request(server)
       .post("/api/v1/diagrams/move")
       .set(auth)

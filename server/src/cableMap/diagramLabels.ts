@@ -10,7 +10,7 @@
  */
 import { cableTagId, parseElementTags } from "../diagramLayers.js";
 import { emptyLabelPlan, type LabelPlan } from "../labelEdits.js";
-import type { CableMapDocument } from "./model.js";
+import type { CableMapDocument, CableRun, FiberTrunk } from "./model.js";
 
 export const CABLE_NOT_FOUND = "⚠ not in cable map";
 
@@ -21,6 +21,9 @@ export type CableInfo = {
   kind: "run" | "trunk";
   media: string;
   length: string;
+  /** The run or trunk itself, for hover text. */
+  run?: CableRun;
+  trunk?: FiberTrunk;
 };
 
 /** Cable IDs the maps define, keyed by lower-case ID. The first map that names an ID wins. */
@@ -31,8 +34,8 @@ export function cableIndex(maps: readonly CableMapDocument[]): Map<string, Cable
     if (key && !index.has(key)) index.set(key, info);
   };
   for (const map of maps) {
-    for (const run of map.runs) add({ id: run.label.trim(), kind: "run", media: run.media.trim(), length: run.length.trim() });
-    for (const trunk of map.trunks) add({ id: trunk.label.trim(), kind: "trunk", media: trunk.media.trim(), length: (trunk.length ?? "").trim() });
+    for (const run of map.runs) add({ id: run.label.trim(), kind: "run", media: run.media.trim(), length: run.length.trim(), run });
+    for (const trunk of map.trunks) add({ id: trunk.label.trim(), kind: "trunk", media: trunk.media.trim(), length: (trunk.length ?? "").trim(), trunk });
   }
   return index;
 }

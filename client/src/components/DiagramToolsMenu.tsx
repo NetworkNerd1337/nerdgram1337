@@ -19,6 +19,8 @@ export function DiagramToolsMenu({
   onAddFromPlan,
   onAddFromCableMap,
   onAddFromCircuits,
+  onWriteLabels,
+  writeLabelsReady = true,
   showTopology = false,
   hasTopology = false,
   onTopology,
@@ -40,6 +42,10 @@ export function DiagramToolsMenu({
   onAddFromCableMap?: () => void;
   /** Opens Add from circuit inventory. Shown for flowcharts. */
   onAddFromCircuits?: () => void;
+  /** Writes the labels the diagram turns on into its text. Shown only while a label setting is on. */
+  onWriteLabels?: () => void;
+  /** False while a linked document is still loading. */
+  writeLabelsReady?: boolean;
   showTopology?: boolean;
   hasTopology?: boolean;
   onTopology?: (view: "3d" | "2d") => void;
@@ -200,6 +206,27 @@ export function DiagramToolsMenu({
               }}
             >
               Add from circuit inventory
+            </button>
+          ) : null}
+          {flowchart && onWriteLabels ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="write-labels"
+              disabled={readOnly || !loaded || !writeLabelsReady}
+              title={
+                writeLabelsReady
+                  ? "Write the IP, cable, and circuit labels into the file text, for a file shared outside NerdGram"
+                  : "Linked documents are still loading"
+              }
+              onClick={() => {
+                if (readOnly || !loaded || !writeLabelsReady) return;
+                close(true);
+                onWriteLabels();
+              }}
+            >
+              Write labels into file
             </button>
           ) : null}
           <button

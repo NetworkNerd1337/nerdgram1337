@@ -1,6 +1,7 @@
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
 import { withDiagramLabels } from "../../../server/src/diagramLabels.ts";
+import { diagramTitles, type DiagramTitles } from "../../../server/src/diagramTitles.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import { api } from "../api";
 import { parseDiagram } from "./frontMatter";
@@ -30,6 +31,18 @@ export function readyPlanDocuments(plans: readonly LinkedPlanState[]): IpPlanDoc
 export function labeledSource(source: string, docs: LabelDocStates): string {
   return withDiagramLabels(source, {
     ipPlans: readyDocuments(docs.ipPlans ?? []),
+    cableMaps: settled(docs.cableMaps ?? []),
+    circuitInventories: settled(docs.circuitInventories ?? []),
+  });
+}
+
+/**
+ * Hover text for tagged nodes and links, from every linked document that has
+ * loaded. A kind with a document still loading adds nothing yet.
+ */
+export function titlesFor(source: string, docs: LabelDocStates): DiagramTitles {
+  return diagramTitles(source, {
+    ipPlans: settled(docs.ipPlans ?? []),
     cableMaps: settled(docs.cableMaps ?? []),
     circuitInventories: settled(docs.circuitInventories ?? []),
   });

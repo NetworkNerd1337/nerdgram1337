@@ -37,6 +37,7 @@ type Parsed = {
 
 const BOOL_FLAGS = new Set([
   "json",
+  "bake-labels",
   "server",
   "strict",
   "help",
@@ -76,7 +77,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   cluster: ["accept", "output"],
   list: ["limit", "cursor"],
   search: ["limit", "cursor", "all"],
-  get: ["output"],
+  get: ["output", "bake-labels"],
   put: [],
   export: ["output", "map"],
   lint: ["strict", "source"],
@@ -132,7 +133,7 @@ Usage
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder] [--limit n] [--cursor token]
   nerdgram search <query> [--limit n] [--cursor token] [--all]
-  nerdgram get <path> [-o file]
+  nerdgram get <path> [-o file] [--bake-labels]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
   nerdgram export <folder> -o dir/
@@ -882,7 +883,8 @@ async function getCommand(parsed: Parsed, io: Io): Promise<void> {
   const itemPath = parsed.positionals[0];
   if (!itemPath) throw new CliError("get needs a workspace path.");
   const { base, token } = configOf(parsed.flags, io.env);
-  const result = await callApi(base, requireToken(token), "GET", `/api/v1/diagrams/content?path=${encodeURIComponent(itemPath)}`);
+  const bake = parsed.flags.get("bake-labels") === true ? "&labels=bake" : "";
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/diagrams/content?path=${encodeURIComponent(itemPath)}${bake}`);
   const body = result.json as { path: string; content: string; hash: string; mtimeMs: number };
   const output = flagString(parsed.flags, "output");
   if (output) {

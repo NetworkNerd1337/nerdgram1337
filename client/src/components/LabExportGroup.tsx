@@ -26,12 +26,15 @@ export function ExportFormatMenu({
   onImage,
   onLab,
   onOpenGenerate,
+  onMermaidLabels,
 }: {
   exporters: readonly LabExporter[];
   enabled: boolean;
   onImage: (format: ExportFormat, transparent?: boolean) => void;
   onLab: (id: string) => void;
   onOpenGenerate?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  /** Downloads the Mermaid text with its labels written in. Shown only while a label setting is on. */
+  onMermaidLabels?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -127,6 +130,21 @@ export function ExportFormatMenu({
               {item.label}
             </button>
           ))}
+          {onMermaidLabels ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="export-mermaid-labels"
+              title="The Mermaid text with its IP, cable, and circuit labels written in, for a viewer outside NerdGram"
+              onClick={() => {
+                close(false);
+                onMermaidLabels();
+              }}
+            >
+              Mermaid with labels (.mmd)
+            </button>
+          ) : null}
           {showLabs ? (
             <>
               <p className="export-menu-heading" role="presentation">

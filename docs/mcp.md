@@ -194,7 +194,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | --- | --- | --- |
 | `nerdgram_list` | `path` (empty is the root), `limit`, `cursor` | `folders` and `files` in that folder, plus `total` and `nextCursor` when paged |
 | `nerdgram_search` | **`q`**, `names`, `contents` (default true), `regex`, `limit`, `cursor` | `hits` and `truncated`, plus `total` and `nextCursor` when paged |
-| `nerdgram_get` | **`path`** | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size` |
+| `nerdgram_get` | **`path`**, `bakeLabels` | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size`. With `bakeLabels: true`, `content` has the diagram's IP, cable, and circuit labels written in and the label settings removed, and `labels` is `baked`. The file is not changed |
 | `nerdgram_export` | `path` (omit for the whole workspace) | `files`: every diagram under the folder, with its source |
 | `nerdgram_lint` | `path` or `source`, not both. Omit both to lint the workspace | `diagnostics` for one diagram. For the workspace, `diagrams`, `unreadable`, `muted`, `checked`, and `relinted` |
 | `nerdgram_render` | `path` or `source`, **`format`** (`svg` or `png`), `background` (a hex color) | `{format, svg}`, or `{format, path, uri}` and a resource link for PNG |

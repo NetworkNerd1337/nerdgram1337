@@ -183,7 +183,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/diagrams/content",
     scope: "read",
     operationId: "getDiagram",
-    summary: "Read one diagram's source and metadata.",
+    summary: "Read one diagram's source and metadata. labels=bake writes its labels into the returned source.",
     tag: "Diagrams",
   },
   {
@@ -874,7 +874,16 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
     case "lintWorkspace":
       return [pathQuery];
     case "getDiagram":
-      return [{ ...pathQuery, required: true }];
+      return [
+        { ...pathQuery, required: true },
+        {
+          name: "labels",
+          in: "query",
+          required: false,
+          schema: { type: "string", enum: ["bake"] },
+          description: "bake returns content with the diagram's IP, cable, and circuit labels written in and the label settings removed. The file is not changed.",
+        },
+      ];
     case "searchDiagrams":
       return [
         { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Search text. Omitted is an empty query." },

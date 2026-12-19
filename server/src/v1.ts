@@ -1,7 +1,7 @@
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { importDiagramData } from "./diagramData.js";
-import { sourceWithDiagramLabels } from "./diagramLabelSource.js";
+import { sourceWithBakedLabels, sourceWithDiagramLabels } from "./diagramLabelSource.js";
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
@@ -240,7 +240,14 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       res.json(result);
     }),
     getDiagram: asyncHandler(async (req, res) => {
-      res.json(await store.readFile(readPath(req.query.path)));
+      const labels = req.query.labels;
+      if (labels !== undefined && labels !== "bake") throw httpFail(400, "labels must be bake", "invalid");
+      const file = await store.readFile(readPath(req.query.path));
+      if (labels !== "bake") {
+        res.json(file);
+        return;
+      }
+      res.json({ ...file, content: await sourceWithBakedLabels(file.content), labels: "baked" });
     }),
     createDiagram: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;

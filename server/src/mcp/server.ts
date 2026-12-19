@@ -205,9 +205,12 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "Read a diagram",
     annotations: readHints,
-    description: `Read one diagram. The result includes the Mermaid source and the content hash. Pass that hash as expectedHash to nerdgram_put. ${PATH_RULES}`,
-    inputSchema: { path: z.string().describe(PATH_RULES) },
-    run: (backend, args) => toolCall(() => backend.get(String(args.path))),
+    description: `Read one diagram. The result includes the Mermaid source and the content hash. Pass that hash as expectedHash to nerdgram_put. Set bakeLabels to get the source with its IP, cable, and circuit labels written in and the label settings removed; the file is not changed. ${PATH_RULES}`,
+    inputSchema: {
+      path: z.string().describe(PATH_RULES),
+      bakeLabels: z.boolean().optional().describe("Write the diagram's labels into the returned source. The file is not changed."),
+    },
+    run: (backend, args) => toolCall(() => backend.get(String(args.path), { bakeLabels: args.bakeLabels === true })),
   },
   {
     name: "nerdgram_export",
