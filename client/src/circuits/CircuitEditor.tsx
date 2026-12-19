@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
@@ -144,6 +145,10 @@ export function CircuitEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const escalateToRunbook = useEscalateToRunbook(path, (message) => {
+    setHistoryOpen(false);
+    setError(message);
+  });
   const [templateDialog, setTemplateDialog] = useState(false);
   const [templateName, setTemplateName] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
@@ -1069,6 +1074,7 @@ export function CircuitEditor({
               lockToken={historyToken}
               canRestore={!readOnly}
               subject="circuit inventory"
+              onEscalate={escalateToRunbook}
               onClose={() => setHistoryOpen(false)}
               onRestored={(file) => {
                 let parsed: CircuitInventoryDocument | null = null;

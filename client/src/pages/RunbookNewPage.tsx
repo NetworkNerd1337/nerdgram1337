@@ -19,10 +19,11 @@ import {
 } from "../../../server/src/runbooks/model.ts";
 import { runbookTemplateById } from "../../../server/src/runbooks/templates.ts";
 import { displayName, joinPath, parentPath } from "../lib/paths";
+import { escalationSubject } from "../lib/toolDiffRunbook";
 
 /**
  * State a caller can pass: a draft from Import CSV, and the folder to save it in.
- * `escalatedFrom` is the diagram path when the draft came from a version comparison.
+ * `escalatedFrom` is the diagram or tool document path when the draft came from a version comparison.
  * `?template=<id>` starts from a shipped or saved change runbook template instead.
  */
 export type RunbookNewState = { runbook?: RunbookDocument; folder?: string; escalatedFrom?: string };
@@ -134,7 +135,7 @@ export function RunbookNewPage() {
           Give the runbook a file name and choose a folder. It is written to disk as a change
           runbook file right away, and the editor opens on it.
           {state?.runbook && state.escalatedFrom
-            ? ` It starts from the difference between two versions of ${displayName(state.escalatedFrom)}, with ${initial?.steps.length ?? 0} step${initial?.steps.length === 1 ? "" : "s"}. The diagram is not changed.`
+            ? ` It starts from the difference between two versions of ${displayName(state.escalatedFrom)}, with ${initial?.steps.length ?? 0} step${initial?.steps.length === 1 ? "" : "s"}. The ${escalationSubject(state.escalatedFrom)} is not changed.`
             : state?.runbook
             ? ` It starts with ${initial?.steps.length ?? 0} imported step${initial?.steps.length === 1 ? "" : "s"}.`
             : fromTemplate

@@ -11,6 +11,7 @@ import { PresentationView } from "./PresentationView";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { formatDateTime } from "../lib/formatTime";
 import { diagramDiffRunbook, diffHasChanges } from "../lib/diffRunbook";
+import { isToolSubject, toolDiffHasChanges, toolDiffRunbook } from "../lib/toolDiffRunbook";
 import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 
 type RevisionDiffProps = {
@@ -23,8 +24,8 @@ type RevisionDiffProps = {
   /** Closes the whole dialog. Shown as Close beside Back to history, in the same footer row. */
   onDismiss?: () => void;
   /**
-   * Diagram history only. Turns the difference on screen into a new change runbook.
-   * The caller chooses where to save it. The diagram is not changed.
+   * Diagram and tool history. Turns the difference on screen into a new change runbook.
+   * The caller chooses where to save it. The document is not changed.
    */
   onEscalate?: (runbook: RunbookDocument) => void;
 };
@@ -132,11 +133,19 @@ export function RevisionDiff({ path, revisions, initialFrom, initialTo, subject 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   const cableMap = subject === "cable map" || diff?.diagramType === "cable map";
-  const canEscalate = Boolean(onEscalate) && subject === "diagram" && !cableMap && diff !== null && !busy && diffHasChanges(diff);
+  const differs =
+    diff === null
+      ? false
+      : subject === "diagram" && !cableMap
+        ? diffHasChanges(diff)
+        : isToolSubject(subject)
+          ? toolDiffHasChanges(subject, diff)
+          : false;
+  const canEscalate = Boolean(onEscalate) && !busy && differs;
 
   const escalate = () => {
     if (!diff || !onEscalate) return;
-    onEscalate(diagramDiffRunbook(diff, endpointText));
+    onEscalate(isToolSubject(subject) ? toolDiffRunbook(subject, diff, endpointText) : diagramDiffRunbook(diff, endpointText));
   };
 
   const copySummary = async () => {
