@@ -24,7 +24,7 @@ export function BulkMoveDialog({
   useCloseOnEscape(onClose);
   useEffect(() => {
     const root = pickerRef.current;
-    const first = root?.querySelector<HTMLElement>('[role="radio"]:not([aria-disabled="true"])');
+    const first = root?.querySelector<HTMLElement>('[role="treeitem"]:not([aria-disabled="true"])');
     first?.focus();
   }, []);
   const disabledReason = (path: string) => {

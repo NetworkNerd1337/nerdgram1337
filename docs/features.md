@@ -49,6 +49,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Diagram health count](#diagram-health-count)
   - [Select](#select)
   - [Move to](#move-to)
+  - [Folder chooser](#folder-chooser)
   - [Duplicate](#duplicate)
   - [Rename, move, and data files](#rename-move-and-data-files)
   - [Import](#import)
@@ -696,11 +697,21 @@ A toast appears at the bottom of the window after a trash, a move (including a d
 
 ### Move to
 
-**Move to folder** is on every diagram and folder, next to Rename and Delete. It opens a folder list, including the workspace root. Arrow keys move through that list. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
+**Move to folder** is on every diagram and folder, next to Rename and Delete. It opens the folder chooser. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root. Trash is not a drop target.
 
 While that drag is in progress, holding the pointer near the top or bottom of the window scrolls the page. The closer the pointer is to the edge, the faster it scrolls. The top edge sits below the sticky bar, using the same offset as a page change. The sidebar folder tree scrolls the same way when that list is taller than its box, so a folder that is out of view can still be a drop target. Letting go, pressing Escape, or moving the pointer away from the edge stops the scroll. A browser that asks for less motion scrolls more slowly, at one speed. The Bookmarks pop-up keeps its own edge scroll.
 
 A move that would land in the item's current folder, or put a folder inside itself or one of its subfolders, is refused. Dragging onto a diagram does nothing. If the destination already has that name, the drag is refused and nothing is overwritten. Move to folder offers **Move as Name (copy)** (then **Name (copy 2)**, and so on). Bookmarks and revision history follow the file or folder.
+
+### Folder chooser
+
+Every place that asks for a folder uses the same chooser: **Move to folder**, moving several selected items, **Import diagrams**, **Use template**, the new diagram page, **Generate from data**, the new pages for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans, and **Export as Mermaid** in a cable map. It is a collapsible tree, the same as in [Link to diagram](#link-to-diagram).
+
+- **Workspace root** is the first row and can always be chosen.
+- It opens with the top-level folders showing, and with the path down to the chosen folder already open. A chooser that starts in a nested folder, such as the current folder in **Move to folder**, shows that folder without opening anything.
+- A folder with subfolders has a chevron. Click the chevron to open or close it. Click the folder's name to choose it.
+- Up and Down move through the rows and choose each folder they reach. Right opens a folder, or steps into one that is open. Left closes a folder, or steps to its parent. Home and End go to the first and last rows.
+- A folder the chooser refuses, such as moving a folder into itself, stays in the tree, dimmed, with the reason. It can still be opened, and it is never chosen.
 
 ### Duplicate
 
@@ -1963,7 +1974,7 @@ Each card shows a preview, the name, a short description, a category, and the di
 
 ### Use template
 
-**Use template** on a diagram asks for a **File name** and a folder. The folder list is the same picker used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
+**Use template** on a diagram asks for a **File name** and a folder. The folder is picked in the [folder chooser](#folder-chooser), the same one used when you move a diagram. The app writes a new `.mmd` file and opens that copy in the editor. If the name is already there, the new file is `Name 2.mmd`, then `Name 3.mmd`. The existing file is left as it is. Editing the copy does not change the template.
 
 **Use template** on a cable map asks for a **File name** and a folder in the same `Use <title>` dialog as a diagram, then opens `/tools/cables/new` with that template, writing the `.cablemap.json` file right away. Nothing is written until you confirm the name and folder. The command palette entry **New cable map from template:** does the same thing. In the cable editor, **Commands** lists History, Present cable map, Rename file, Bookmark, the exports, Print, each view, Add row, and Create as template. **Create as template** saves a copy in the User created category. After it saves, the editor shows a confirmation banner — **Saved as a cable map template.** with an **Open gallery** link to `/templates` and a **Dismiss** button — so you can confirm it went to User created and open the gallery from there. The original file is not changed. Edit, Rename, and Delete on that card change the cable template. Edit opens it in the cable editor, marked Editing template, and Back returns to the User created gallery. Rename applies immediately and says so. A refused name clears that note, and Escape clears the error. The unsaved-draft line is not shown after Save. Save writes the template. A name with no letter or number stays in the dialog. The palette uses the same names and groups as the diagram editor: Present diagram, Export as, Editor, Preview, and Export. The schedule does not offer JPG or a transparent PNG. Present ignores Ctrl+K, the same way a diagram does. Diagram entries still open the file-name dialog.
 

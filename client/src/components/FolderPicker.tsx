@@ -1,4 +1,5 @@
-import { forwardRef, type KeyboardEvent } from "react";
+import { forwardRef, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { folderAncestors, moveFolderTree, visibleFolderRows, type FolderRow } from "../lib/folderPickerTree";
 import type { TreeNode } from "../types";
 
 type FolderPickerProps = {
@@ -8,132 +9,142 @@ type FolderPickerProps = {
   disabledReason?: (path: string) => string | null;
 };
 
+const TREE_KEYS = new Set(["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/**
+ * The destination folder chooser: a collapsible tree like Link to diagram.
+ * Workspace root is first. Top-level folders show, plus the path down to the chosen folder.
+ */
 export const FolderPicker = forwardRef<HTMLDivElement, FolderPickerProps>(function FolderPicker(
   { tree, value, onChange, disabledReason },
   ref,
 ) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(folderAncestors(value)));
+  const [revealed, setRevealed] = useState(value);
+  // A new choice from outside, such as a folder picked on the page, opens the path down to it.
+  if (revealed !== value) {
+    setRevealed(value);
+    const missing = folderAncestors(value).filter((path) => !expanded.has(path));
+    if (missing.length > 0) setExpanded(new Set([...expanded, ...missing]));
+  }
+  const rows = useMemo(() => visibleFolderRows(tree, expanded), [tree, expanded]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const activeIndex = (() => {
+    const focused = activePath === null ? -1 : rows.findIndex((row) => row.path === activePath);
+    if (focused >= 0) return focused;
+    const chosen = rows.findIndex((row) => row.path === value);
+    return chosen >= 0 ? chosen : 0;
+  })();
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocus = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const path = pendingFocus.current;
+    if (path === null) return;
+    pendingFocus.current = null;
+    buttons.current.get(path)?.focus();
+  });
+
+  const toggle = (path: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") {
-      return;
-    }
-    const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([aria-disabled="true"])'),
-    );
-    if (buttons.length === 0) return;
+    if (!TREE_KEYS.has(event.key)) return;
     event.preventDefault();
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    let next = current;
-    if (event.key === "ArrowDown") next = current < 0 ? 0 : (current + 1) % buttons.length;
-    else if (event.key === "ArrowUp") next = current <= 0 ? buttons.length - 1 : current - 1;
-    else if (event.key === "Home") next = 0;
-    else next = buttons.length - 1;
-    const button = buttons[next];
-    if (!button) return;
-    button.focus();
-    onChange(button.dataset.path ?? "");
+    const moved = moveFolderTree(rows, activeIndex, event.key, expanded);
+    setExpanded(moved.expanded);
+    const target = rows[moved.index];
+    if (!target) return;
+    setActivePath(target.path);
+    pendingFocus.current = target.path;
+    // Moving to another folder chooses it, as the radio list did. A refused folder takes focus only.
+    if (moved.index !== activeIndex && !disabledReason?.(target.path)) onChange(target.path);
   };
 
   return (
-    <div
-      ref={ref}
-      className="folder-picker"
-      role="radiogroup"
-      aria-label="Destination folder"
-      onKeyDown={onKeyDown}
-    >
-      <FolderChoice
-        path=""
-        label="Workspace root"
-        depth={0}
-        selected={value === ""}
-        reason={disabledReason?.("") ?? null}
-        onChange={onChange}
-      />
-      <FolderChoices
-        nodes={tree}
-        depth={0}
-        value={value}
-        disabledReason={disabledReason}
-        onChange={onChange}
-      />
+    <div ref={ref} className="folder-picker folder-tree" role="tree" aria-label="Destination folder" onKeyDown={onKeyDown}>
+      {rows.map((row, index) => (
+        <FolderTreeItem
+          key={row.path || "/"}
+          row={row}
+          active={index === activeIndex}
+          selected={row.path === value}
+          reason={disabledReason?.(row.path) ?? null}
+          buttonRef={(element) => {
+            if (element) buttons.current.set(row.path, element);
+            else buttons.current.delete(row.path);
+          }}
+          onFocus={() => setActivePath(row.path)}
+          onToggle={() => toggle(row.path)}
+          onChoose={() => onChange(row.path)}
+        />
+      ))}
     </div>
   );
 });
 
-function FolderChoices({
-  nodes,
-  depth,
-  value,
-  disabledReason,
-  onChange,
-}: {
-  nodes: TreeNode[];
-  depth: number;
-  value: string;
-  disabledReason?: (path: string) => string | null;
-  onChange: (path: string) => void;
-}) {
-  const folders = nodes.filter((node) => node.type === "folder");
-  return (
-    <>
-      {folders.map((folder) => (
-        <div key={folder.path}>
-          <FolderChoice
-            path={folder.path}
-            label={folder.name}
-            depth={depth + 1}
-            selected={value === folder.path}
-            reason={disabledReason?.(folder.path) ?? null}
-            onChange={onChange}
-          />
-          {folder.children && folder.children.length > 0 ? (
-            <FolderChoices
-              nodes={folder.children}
-              depth={depth + 1}
-              value={value}
-              disabledReason={disabledReason}
-              onChange={onChange}
-            />
-          ) : null}
-        </div>
-      ))}
-    </>
-  );
-}
-
-function FolderChoice({
-  path,
-  label,
-  depth,
+function FolderTreeItem({
+  row,
+  active,
   selected,
   reason,
-  onChange,
+  buttonRef,
+  onFocus,
+  onToggle,
+  onChoose,
 }: {
-  path: string;
-  label: string;
-  depth: number;
+  row: FolderRow;
+  active: boolean;
   selected: boolean;
   reason: string | null;
-  onChange: (path: string) => void;
+  buttonRef: (element: HTMLButtonElement | null) => void;
+  onFocus: () => void;
+  onToggle: () => void;
+  onChoose: () => void;
 }) {
+  const onClick = (event: MouseEvent<HTMLButtonElement>) => {
+    onFocus();
+    // The chevron opens and closes. The rest of the row chooses the folder.
+    if (row.hasChildren && (event.target as HTMLElement).closest(".link-tree-chevron")) {
+      onToggle();
+      return;
+    }
+    if (!reason) onChoose();
+  };
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      data-path={path}
-      className={`picker-item${selected ? " selected" : ""}${reason ? " is-disabled" : ""}`}
-      style={{ paddingLeft: `${0.55 + depth * 0.85}rem` }}
-      aria-disabled={reason ? true : undefined}
-      title={reason ?? undefined}
-      onClick={() => {
-        if (reason) return;
-        onChange(path);
-      }}
-    >
-      <span className="folder-glyph" aria-hidden="true" />
-      <span>{label}</span>
-      {reason ? <span className="picker-reason">{reason}</span> : null}
-    </button>
+    <div role="presentation">
+      <button
+        ref={buttonRef}
+        type="button"
+        role="treeitem"
+        aria-level={row.depth + 1}
+        aria-expanded={row.hasChildren ? row.expanded : undefined}
+        aria-selected={selected}
+        aria-disabled={reason ? true : undefined}
+        tabIndex={active ? 0 : -1}
+        data-path={row.path}
+        className={`picker-item link-tree-item${selected ? " selected" : ""}${reason ? " is-disabled" : ""}`}
+        style={{ paddingLeft: `${0.55 + row.depth * 0.85}rem` }}
+        title={reason ?? undefined}
+        onFocus={onFocus}
+        onClick={onClick}
+      >
+        <span
+          className={row.hasChildren ? "link-tree-chevron" : "link-tree-chevron-spacer"}
+          data-open={row.hasChildren ? String(row.expanded) : undefined}
+          aria-hidden="true"
+          title={row.hasChildren ? (row.expanded ? "Close folder" : "Open folder") : undefined}
+        />
+        <span className="folder-glyph" aria-hidden="true" />
+        <span className="link-tree-label">{row.name}</span>
+        {reason ? <span className="picker-reason">{reason}</span> : null}
+      </button>
+    </div>
   );
 }
