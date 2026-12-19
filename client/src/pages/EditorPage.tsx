@@ -28,7 +28,17 @@ import { LinkedDocDialog } from "../components/LinkedDocDialog";
 import { checkIdTags, idsOnlyIn, LINKED_KINDS, readyDocuments, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
-import { checkPlanTags, normalizePlanPath, planNames as linkedPlanNames, planValues, removePlanTags, unlinkPlanInSource, valuesOnlyIn } from "../lib/ipPlanLink";
+import {
+  checkPlanTags,
+  normalizePlanPath,
+  planNames as linkedPlanNames,
+  planValues,
+  removePlanTags,
+  tagTargets,
+  unlinkPlanInSource,
+  valuesOnlyIn,
+  type TagTarget,
+} from "../lib/ipPlanLink";
 import { confirmChoice } from "../lib/confirmChoice";
 import { bakeDiagramLabels } from "../../../server/src/diagramLabels.ts";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
@@ -55,6 +65,9 @@ import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLin
 import { NodeFindBar } from "../components/NodeFindBar";
 import { DiagramToolsMenu } from "../components/DiagramToolsMenu";
 import { LayerControls } from "../components/LayerControls";
+import { InspectorPanel } from "../components/InspectorPanel";
+import { hitTarget, markInspected, previewElements, readyPathDocuments, tagLineRange } from "../lib/inspector";
+import { readAstFacts } from "../lib/mermaidFacts";
 import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { previewNode } from "../lib/previewMarks";
@@ -116,7 +129,7 @@ import {
   thumbnailCacheKey,
   type DiagramPatch,
 } from "../lib/frontMatter";
-import { renderMermaid } from "../lib/mermaidRender";
+import { inspectMermaid, renderMermaid } from "../lib/mermaidRender";
 import { labeledSource } from "../lib/ipLabels";
 import { layerChoices, parseElementTags } from "../../../server/src/diagramLayers.ts";
 import { previewCanvasSurface, previewGridInk } from "../lib/svgBackground";
@@ -1148,6 +1161,22 @@ export function EditorPage() {
     [code, drawCode, lensShow, linkedPlans, linkedCables, linkedCircuits],
   );
   const previewFull = previewDraw === drawCode;
+  /** The node or link the inspector shows. Only a flowchart with layers on gets one. */
+  const [inspected, setInspected] = useState<{ path: string; target: TagTarget; targets: TagTarget[] } | null>(null);
+  const inspection = lensLayersOn && inspected?.path === filePath ? inspected : null;
+  const inspectDocs = useMemo(
+    () => ({
+      ipPlans: readyPathDocuments(linkedPlans),
+      cableMaps: readyPathDocuments(linkedCables),
+      circuitInventories: readyPathDocuments(linkedCircuits),
+    }),
+    [linkedPlans, linkedCables, linkedCircuits],
+  );
+  const closeInspector = useCallback(() => setInspected(null), []);
+  useEffect(() => {
+    const root = previewCanvasRef.current;
+    if (root) markInspected(root, inspection?.target ?? null);
+  }, [inspection, svgHtml]);
   /** Hover text for tagged nodes and links. It needs no label setting and never changes the file. */
   const svgTitles = useDiagramTitles(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
   useEffect(() => {
@@ -1374,10 +1403,38 @@ export function EditorPage() {
     navigate(`/edit/${path}${qs ? `?${qs}` : ""}`, { state: { drill: next } });
   };
 
+  /** Open the inspector on the node or link a preview click landed on, or close it on the empty canvas. */
+  const inspectClick = (clicked: EventTarget | null) => {
+    const root = previewCanvasRef.current;
+    if (!lensLayersOn || !root) return;
+    const source = code;
+    const path = filePath;
+    void inspectMermaid(source)
+      .then((result) => {
+        if (latestCodeRef.current !== source) return;
+        const targets = tagTargets(result.ok ? readAstFacts(result.diagram) : null);
+        const hit = hitTarget(root, clicked, targets);
+        setInspected(hit ? { path, target: hit, targets } : null);
+      })
+      .catch(() => undefined);
+  };
+  const showInspectedInCode = () => {
+    if (!inspection) return;
+    const range = tagLineRange(latestCodeRef.current, inspection.target.ref);
+    if (range) {
+      revealEditorRange(range.from, range.to);
+      return;
+    }
+    const root = previewCanvasRef.current;
+    const element = root ? previewElements(root, inspection.target)[0] : undefined;
+    const hit = element ? sourceLocationForElement(latestCodeRef.current, anchorsFromElement(element)) : null;
+    if (hit) revealEditorLine(hit.line, hit.column);
+  };
   const followPreviewClick = (event: { target: EventTarget | null; preventDefault: () => void }) => {
     if (previewGestures.dragged()) return;
     const raw = clickTargetOnElement(code, event.target);
     if (!raw) {
+      inspectClick(event.target);
       const hit = sourceLocationForElement(code, anchorsFromElement(event.target));
       if (!hit) return;
       revealEditorLine(hit.line, hit.column);
@@ -2128,6 +2185,24 @@ export function EditorPage() {
                 className="preview-canvas"
                 style={preview.canvasStyle}
                 dangerouslySetInnerHTML={{ __html: svgHtml }}
+              />
+            ) : null}
+            {inspection && svgHtml ? (
+              <InspectorPanel
+                key={inspection.target.ref}
+                target={inspection.target}
+                targets={inspection.targets}
+                source={code}
+                readOnly={readOnly || !loaded}
+                documents={inspectDocs}
+                addFrom={[
+                  { key: "plan", label: "Add from IP plan", onSelect: () => setIpPlanLinkOpen(true) },
+                  { key: "cable", label: "Add from cable map", onSelect: () => setDocLinkOpen("cable") },
+                  { key: "circuit", label: "Add from circuit inventory", onSelect: () => setDocLinkOpen("circuit") },
+                ]}
+                onSource={setCode}
+                onShowInCode={showInspectedInCode}
+                onClose={closeInspector}
               />
             ) : null}
             {cancelledPreviewNotice(Boolean(svgHtml), renderError) ? (

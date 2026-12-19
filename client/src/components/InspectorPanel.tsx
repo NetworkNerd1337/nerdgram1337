@@ -1,0 +1,199 @@
+import { useEffect, useId, useState } from "react";
+import { Link } from "react-router-dom";
+import { INSPECT_KINDS, inspectTags, type InspectDocuments, type InspectEntry, type InspectKind } from "../../../server/src/diagramInspect.ts";
+import type { TagTarget } from "../lib/ipPlanLink";
+import { addElementTags, elementTags, inspectorHeading, parseTagInput, removeElementTag, tagSuggestionsFor } from "../lib/inspector";
+import { ipPlanEditHref } from "../lib/ipPlanPaths";
+import { cableMapEditHref } from "../lib/cablePaths";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import { MenuButton, type MenuItem } from "./LinkedDataBar";
+
+type SectionText = { title: string; lens: string; empty: (noun: string) => string; open: string; href: (path: string) => string };
+
+const SECTION_TEXT: Record<InspectKind, SectionText> = {
+  physical: { title: "Physical", lens: "physical", empty: (noun) => `No cable on this ${noun}.`, open: "Open in cable map", href: cableMapEditHref },
+  switching: { title: "Switching", lens: "switching", empty: (noun) => `No VLAN on this ${noun}.`, open: "Open in IP plan", href: ipPlanEditHref },
+  routing: { title: "Routing", lens: "routing", empty: (noun) => `No subnet or VRF on this ${noun}.`, open: "Open in IP plan", href: ipPlanEditHref },
+  wan: { title: "WAN", lens: "wan", empty: (noun) => `No circuit on this ${noun}.`, open: "Open in circuit inventory", href: circuitInventoryEditHref },
+};
+
+/**
+ * Everything linked to one node or link: what the linked documents say about
+ * its tags, grouped by lens, and its tags as chips to remove or add. Tag edits
+ * change the source through `onSource`, so they save and undo like typing.
+ */
+export function InspectorPanel({
+  target,
+  targets,
+  source,
+  readOnly,
+  documents,
+  addFrom,
+  onSource,
+  onShowInCode,
+  onClose,
+}: {
+  target: TagTarget;
+  targets: readonly TagTarget[];
+  source: string;
+  readOnly: boolean;
+  documents: InspectDocuments;
+  addFrom: MenuItem[];
+  onSource: (next: string) => void;
+  onShowInCode: () => void;
+  onClose: () => void;
+}) {
+  const headingId = useId();
+  const listId = useId();
+  const [draft, setDraft] = useState("");
+  const tags = elementTags(source, target);
+  const entries = inspectTags(tags, documents);
+  const suggestions = tagSuggestionsFor(source, tags);
+  const noun = target.kind === "node" ? "node" : "link";
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("[role='dialog'][aria-modal='true'], dialog[open]")) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const addDraft = () => {
+    const next = parseTagInput(draft);
+    if (next.length === 0) return;
+    const result = addElementTags(source, target.ref, next);
+    if (result.added > 0) onSource(result.source);
+    setDraft("");
+  };
+
+  const byKind = (kind: InspectKind) => entries.filter((entry) => entry.kind === kind);
+
+  return (
+    <aside
+      className="inspector-panel"
+      role="complementary"
+      aria-labelledby={headingId}
+      data-testid="inspector"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <header className="inspector-head">
+        <div className="inspector-head-text">
+          <h2 id={headingId} className="inspector-title">
+            {inspectorHeading(target, targets)}
+          </h2>
+          <code className="inspector-ref">{target.ref}</code>
+        </div>
+        <button type="button" className="banner-dismiss inspector-close" aria-label="Close inspector" onClick={onClose}>
+          ×
+        </button>
+      </header>
+
+      <div className="inspector-body">
+        {INSPECT_KINDS.map((kind) => (
+          <InspectorSection key={kind} kind={kind} entries={byKind(kind)} noun={noun} />
+        ))}
+
+        <section className="inspector-section inspector-tags" aria-label="Tags">
+          <h3 className="inspector-section-title">Tags</h3>
+          {tags.length === 0 ? <p className="inspector-empty">No tags on this {noun}.</p> : null}
+          <ul className="inspector-chips">
+            {tags.map((tag) => (
+              <li key={tag} className="inspector-chip">
+                <code>{tag}</code>
+                {readOnly ? null : (
+                  <button
+                    type="button"
+                    className="inspector-chip-remove"
+                    aria-label={`Remove tag ${tag}`}
+                    title={`Remove tag ${tag}`}
+                    onClick={() => {
+                      const result = removeElementTag(source, target.ref, tag);
+                      if (result.removed > 0) onSource(result.source);
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {readOnly ? null : (
+            <form
+              className="inspector-add"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addDraft();
+              }}
+            >
+              <input
+                type="text"
+                aria-label="New tag"
+                placeholder="Add a tag, such as l2 or vlan:10"
+                list={listId}
+                value={draft}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <datalist id={listId}>
+                {suggestions.map((tag) => (
+                  <option key={tag} value={tag} />
+                ))}
+              </datalist>
+              <button type="submit" className="btn btn-ghost" disabled={parseTagInput(draft).length === 0}>
+                Add tag
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+
+      <footer className="inspector-actions">
+        <button type="button" className="btn btn-ghost" onClick={onShowInCode}>
+          Show in code
+        </button>
+        {readOnly || addFrom.length === 0 ? null : (
+          <MenuButton label="Add from" className="btn btn-ghost" testId="inspector-add-from" menuLabel="Add from" items={addFrom} />
+        )}
+      </footer>
+    </aside>
+  );
+}
+
+function InspectorSection({ kind, entries, noun }: { kind: InspectKind; entries: InspectEntry[]; noun: string }) {
+  const text = SECTION_TEXT[kind];
+  const paths = [...new Set(entries.flatMap((entry) => (entry.path ? [entry.path] : [])))];
+  return (
+    <section className="inspector-section" aria-label={text.title} data-testid={`inspector-${kind}`}>
+      <h3 className="inspector-section-title">
+        <span className={`lens-dot lens-dot-${text.lens}`} aria-hidden="true" />
+        {text.title}
+      </h3>
+      {entries.length === 0 ? <p className="inspector-empty">{text.empty(noun)}</p> : null}
+      {entries.map((entry, index) => (
+        <div key={`${entry.tag}:${index}`} className={`inspector-entry${entry.known ? "" : " is-unknown"}`}>
+          <strong className="inspector-entry-head">
+            {entry.known ? null : <span aria-hidden="true">⚠ </span>}
+            {entry.lines[0]}
+          </strong>
+          {entry.lines.slice(1).map((line, lineIndex) => (
+            <span key={lineIndex} className="inspector-entry-line">
+              {line}
+            </span>
+          ))}
+        </div>
+      ))}
+      {paths.map((path) => (
+        <Link key={path} className="docs-link inspector-open" to={text.href(path)} title={path}>
+          {text.open}
+          {paths.length > 1 ? ` · ${path.split("/").pop()}` : ""}
+        </Link>
+      ))}
+    </section>
+  );
+}
