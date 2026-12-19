@@ -268,6 +268,46 @@ export const V1_ROUTES: readonly V1Route[] = [
   },
   {
     method: "get",
+    path: "/diagrams/tags",
+    scope: "read",
+    operationId: "getDiagramTags",
+    summary: "Every node and link of a diagram with its tags, and the IP plans, cable maps, circuit inventories, and rack elevations it links.",
+    tag: "Diagrams",
+  },
+  {
+    method: "patch",
+    path: "/diagrams/tags",
+    scope: "write",
+    operationId: "updateDiagramTags",
+    summary: "Add or remove tags on nodes and links, with the same edits as the editor's inspector chips.",
+    tag: "Diagrams",
+  },
+  {
+    method: "get",
+    path: "/diagrams/inspect",
+    scope: "read",
+    operationId: "inspectDiagramElement",
+    summary: "What the editor's inspector shows for one node or link: its tags, and what each linked document says about them.",
+    tag: "Diagrams",
+  },
+  {
+    method: "post",
+    path: "/diagrams/links",
+    scope: "write",
+    operationId: "linkDiagramDocument",
+    summary: "Link an IP and VLAN plan, cable map, circuit inventory, or rack elevation to a diagram, and turn layers on.",
+    tag: "Diagrams",
+  },
+  {
+    method: "delete",
+    path: "/diagrams/links",
+    scope: "write",
+    operationId: "unlinkDiagramDocument",
+    summary: "Unlink a document from a diagram. Its tags stay. The last document of a kind also turns that kind's labels off.",
+    tag: "Diagrams",
+  },
+  {
+    method: "get",
     path: "/folders",
     scope: "read",
     operationId: "listFolders",
@@ -542,6 +582,39 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         expectedHash: { type: "string" },
         expectedMtimeMs: { type: "number" },
       }, ["path", "content"]);
+    case "updateDiagramTags":
+      return jsonBody("Tag edits. In each change, remove runs before add. A tag the element already carries is not added twice. A line left with no tags is removed.", {
+        path: { type: "string", description: "Workspace path ending in .mmd." },
+        changes: {
+          type: "array",
+          description: "At most 500. Each ref must be drawn by the diagram or already carry a tag line.",
+          items: {
+            type: "object",
+            properties: {
+              ref: { type: "string", description: "A node id, or a link as from>to or from>to#n (n counts links between that pair from 0)." },
+              add: { type: "array", items: { type: "string" }, description: "Tags to add, such as l2, vlan:10, subnet:10.20.0.0/24, cable:B1-02, circuit:WAN-1, device:core-1, or site:hq." },
+              remove: { type: "array", items: { type: "string" }, description: "Tags to take off, matched exactly." },
+            },
+            required: ["ref"],
+          },
+        },
+        expectedHash: { type: "string", description: "Hash from the tags or content route. A mismatch is 409 conflict and nothing is written." },
+      }, ["path", "changes"]);
+    case "linkDiagramDocument":
+    case "unlinkDiagramDocument":
+      return jsonBody(
+        operationId === "linkDiagramDocument"
+          ? "Link a document. It must be in the library. The front matter list comes from the extension, and nerdgram.layers is turned on."
+          : "Unlink a document. Unlinking a document the diagram does not link changes nothing. path and document may be query parameters instead, with no JSON body.",
+        {
+          path: { type: "string", description: "Diagram path ending in .mmd." },
+          document: { type: "string", description: "Path ending in .ipplan.json, .cablemap.json, .circuits.json, or .racks.json." },
+          expectedHash: { type: "string", description: "Hash from the tags or content route. A mismatch is 409 conflict and nothing is written." },
+        },
+        operationId === "linkDiagramDocument" ? ["path", "document"] : [],
+        undefined,
+        operationId === "linkDiagramDocument",
+      );
     case "renameDiagram":
       return jsonBody("Rename.", {
         from: { type: "string" },
@@ -953,6 +1026,11 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       ];
     case "deleteDiagram":
       return [{ ...pathQuery, required: false, description: "Path, if not sent in the JSON body." }];
+    case "unlinkDiagramDocument":
+      return [
+        { ...pathQuery, required: false, description: "Diagram path, if not sent in the JSON body." },
+        { name: "document", in: "query", required: false, schema: { type: "string" }, description: "Document path, if not sent in the JSON body." },
+      ];
     case "listHistory":
       return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }, ...pageQuery];
     case "listTranslators":
@@ -1006,6 +1084,13 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
         { name: "row", in: "query", required: false, schema: { type: "string" }, description: "Only this row, by name." },
         { name: "rack", in: "query", required: false, schema: { type: "string" }, description: "Only this rack, by id." },
         { name: "background", in: "query", required: false, schema: { type: "string" }, description: "Hex color, such as #ffffff. Omit for a transparent page." },
+      ];
+    case "getDiagramTags":
+      return [{ ...pathQuery, required: true, description: "Diagram path ending in .mmd." }];
+    case "inspectDiagramElement":
+      return [
+        { ...pathQuery, required: true, description: "Diagram path ending in .mmd." },
+        { name: "ref", in: "query", required: true, schema: { type: "string" }, description: "A node id, or a link as from>to or from>to#n." },
       ];
     case "getIpPlanUsage":
       return [{ ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." }];

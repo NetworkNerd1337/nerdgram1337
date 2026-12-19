@@ -97,6 +97,12 @@ nerdgram refresh Campus.mmd
 nerdgram diff Campus.mmd --from "Baseline - pre-change" --to current --format md
 nerdgram diff Campus.mmd --from "Baseline - pre-change" --format svg -o campus-diff.svg
 nerdgram baseline Campus.mmd --name "Baseline - pre-change"
+nerdgram tags Campus.mmd
+nerdgram tags add Campus.mmd "core>idf1" cable:B1-07 l1
+nerdgram tags remove Campus.mmd core l2
+nerdgram tags inspect Campus.mmd "core>idf1"
+nerdgram tags link Campus.mmd Sites/Campus.cablemap.json
+nerdgram tags unlink Campus.mmd Sites/Campus.cablemap.json
 nerdgram replace CORE-SW1 ATL-CORE-01 --folder Sites/ATL
 nerdgram replace CORE-SW1 ATL-CORE-01 --yes
 nerdgram replace CORE-SW1 ATL-CORE-01 --regex --yes
@@ -132,6 +138,8 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 `nerdgram list [folder] [--limit n] [--cursor token]` lists one folder. `nerdgram search <query> [--limit n] [--cursor token] [--all]` searches. Omit `limit`, `cursor`, and `all` and the result is the same capped list as before: at most 40 hits. `--limit` is a whole number from 1 to 500 and pages every match. `--cursor` is the previous page's `nextCursor` and is only valid with `--limit`. `--all` follows `nextCursor` until the last page and prints every match. It uses `--limit` as the page size, or 100 when `--limit` is omitted. A bad `limit` or `cursor` is rejected. `NERDGRAM_URL` and `--url` choose the server, the same as the other commands.
 
 `nerdgram baseline <path> --name "…" [--note "…"] [--id <revision>]` saves the current diagram as a named baseline. `--id` names an existing revision instead of snapshotting the current file. Each diagram keeps the last 100 unnamed revisions. A name is kept when that limit drops older saves. Named baselines stop at 100, or at `NERDGRAM_BASELINE_CAP` when that is a whole number from 1 to 1000. Anything else stays at 100. The command needs a read-write token. Removing a name is `DELETE /api/v1/history/baseline`.
+
+`nerdgram tags <path> [--all]` prints the documents a diagram links and each tagged node and link with its tags. `--all` also prints the elements with no tags. A link is `from>to#n`, where `n` counts the links between that pair from 0. Quote a link ref in the shell, because `>` redirects. `nerdgram tags add <path> <ref> <tag>...` and `nerdgram tags remove <path> <ref> <tag>...` edit the tag lines as the editor's inspector chips do. `nerdgram tags inspect <path> <ref>` prints what the inspector shows for that element: its tags, and each VLAN, subnet, VRF, cable, circuit, or rack device with the lines from the linked document that defines it. `nerdgram tags link <path> <document>` links an IP and VLAN plan, cable map, circuit inventory, or rack elevation and turns layers on. `nerdgram tags unlink <path> <document>` unlinks it, and the tags stay. Listing and inspect need a read token. The other four need a read-write token, and they are refused while the diagram is open in an editor. The routes are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
@@ -195,6 +203,11 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/schema/graph.json` |
 | none | `GET /api/v1/whoami` |
 | none | `GET /api/v1/folders` |
+| `nerdgram tags <path>` | `GET /api/v1/diagrams/tags` |
+| `nerdgram tags add`, `nerdgram tags remove` | `PATCH /api/v1/diagrams/tags` |
+| `nerdgram tags inspect` | `GET /api/v1/diagrams/inspect` |
+| `nerdgram tags link` | `POST /api/v1/diagrams/links` |
+| `nerdgram tags unlink` | `DELETE /api/v1/diagrams/links` |
 | `nerdgram list` | `GET /api/v1/diagrams` |
 | `nerdgram search` | `GET /api/v1/search` |
 | `nerdgram get` | `GET /api/v1/diagrams/content` |

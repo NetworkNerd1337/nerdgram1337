@@ -12,6 +12,7 @@ An MCP client can list, read, lint, render, create, and update diagrams through 
 - [NetClaw](#netclaw)
 - [Tools](#tools)
 - [Tool documents](#tool-documents)
+- [Diagram tags and linked documents](#diagram-tags-and-linked-documents)
 - [Resources and prompts](#resources-and-prompts)
 - [Use cases](#use-cases)
 - [What does not work](#what-does-not-work)
@@ -187,6 +188,11 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 | `nerdgram_ipplan_retag` | read-write | |
 | `nerdgram_cablemap_retag` | read-write | |
 | `nerdgram_circuit_retag` | read-write | |
+| `nerdgram_tags` | read | `readOnlyHint` |
+| `nerdgram_inspect` | read | `readOnlyHint` |
+| `nerdgram_tags_update` | read-write | `destructiveHint` |
+| `nerdgram_link_document` | read-write | |
+| `nerdgram_unlink_document` | read-write | `destructiveHint` |
 
 `readOnlyHint` means the tool does not change a diagram or a tool document. `destructiveHint` means a client should be able to ask before it runs. The other write tools are not marked destructive. `idempotentHint` is true on the read tools and on `nerdgram_replace_preview`. Calling those again does not change a diagram. It is false on the write tools. `openWorldHint` is false on every tool. None of them call out to the network.
 
@@ -260,6 +266,22 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_history`, `nerdgram_diff`, and `nerdgram_baseline` also take a tool document path. A tool document keeps its extension when renamed. Renaming or moving an IP and VLAN plan updates the diagrams that link it. `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, and the diagram resources still cover diagrams only.
 
 The same routes for scripts are in [Tool documents](api.md#tool-documents).
+
+## Diagram tags and linked documents
+
+These tools read and edit a diagram's `%% nerdgram:tag` lines and the documents it links, with the same edits as the editor's [inspector](features.md#inspector) and Link dialogs. An agent does not need to parse or rewrite the Mermaid source.
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `nerdgram_tags` | `path` | `hash`, `layers`, `linked` (`ipPlans`, `cableMaps`, `circuitInventories`, `rackElevations`), and `elements`: each node, then each link, with `ref`, `kind`, `label`, `tags`, and `found` |
+| `nerdgram_tags_update` | `path`, `changes`, optional `expectedHash` | `added`, `removed`, the changed `elements`, the new `hash`, and `revisionId`, or `unchanged: true` |
+| `nerdgram_inspect` | `path`, `ref` | `tags`, `entries` (each with `kind`, `tag`, `lines`, `known`, and the `path` of the document that defines it), `linked`, and `unavailable` |
+| `nerdgram_link_document` | `path`, `document`, optional `expectedHash` | `document`, `source` (the front matter list), `linked`, `hash`, or `unchanged: true` |
+| `nerdgram_unlink_document` | `path`, `document`, optional `expectedHash` | `document`, `source`, `linked`, `hash`, or `unchanged: true` |
+
+A node `ref` is its Mermaid id. A link `ref` is `from>to#n`, where `n` counts links between that pair from 0, and `from>to` means `#0`. Read refs from `nerdgram_tags` first. Each change is `{"ref":"core>idf1","add":["cable:B1-07"],"remove":["l2"]}`, and `remove` runs before `add`. A tag has no spaces. A ref the diagram does not draw or tag is refused. `document` ends in `.ipplan.json`, `.cablemap.json`, `.circuits.json`, or `.racks.json`, and linking turns layers on. Unlinking keeps the tags. A write to a diagram open in an editor is refused as locked, and a stale `expectedHash` is a conflict. In both cases nothing is written.
+
+The same routes for scripts are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
 ## Resources and prompts
 
@@ -417,9 +439,9 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`.
+Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_tags`, `nerdgram_inspect`.
 
-Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`, `nerdgram_cablemap_retag`, `nerdgram_circuit_retag`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
+Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`, `nerdgram_cablemap_retag`, `nerdgram_circuit_retag`, `nerdgram_tags_update`, `nerdgram_link_document`, `nerdgram_unlink_document`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 
 Create a read token with `--scope read`, or choose **Read** on the settings page. Create a read-write token with `--scope read-write`.
 

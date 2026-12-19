@@ -86,4 +86,11 @@ export type McpBackend = {
   /** Where a cable map's Cable IDs or a circuit inventory's circuit IDs are used. */
   linkedIdUsage(kind: "cable" | "circuit", path: string): Promise<unknown>;
   linkedIdRetag(kind: "cable" | "circuit", input: { path: string; changes: unknown }): Promise<unknown>;
+  /** Every node and link of a diagram with its tags, and the documents it links. */
+  diagramTags(path: string): Promise<unknown>;
+  diagramTagsUpdate(input: { path: string; changes: unknown; expectedHash?: string }): Promise<unknown>;
+  /** What the editor's inspector shows for one node or link. */
+  diagramInspect(input: { path: string; ref: string }): Promise<unknown>;
+  diagramLink(input: { path: string; document: string; expectedHash?: string }): Promise<unknown>;
+  diagramUnlink(input: { path: string; document: string; expectedHash?: string }): Promise<unknown>;
 };

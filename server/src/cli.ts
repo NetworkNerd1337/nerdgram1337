@@ -91,6 +91,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   refresh: ["data", "path", "view"],
   diff: ["from", "to", "format", "output"],
   baseline: ["name", "note", "id"],
+  tags: ["all"],
   replace: ["undo", "folder", "regex", "whole-word", "match-case", "front-matter", "no-recursive", "dry-run", "yes"],
   template: ["name", "replace"],
   token: ["name", "scope"],
@@ -118,6 +119,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   refresh: 1,
   diff: 1,
   baseline: 1,
+  tags: 64,
   replace: 2,
   template: 3,
   token: 2,
@@ -160,6 +162,10 @@ Usage
   nerdgram refresh <path> [--data data.csv]
   nerdgram diff <path> --from <id|name|current> [--to <id|name|current>] [--format md|json|svg]
   nerdgram baseline <path> --name "…" [--note "…"] [--id <revision>]
+  nerdgram tags <path> [--all]
+  nerdgram tags add|remove <path> <ref> <tag>...
+  nerdgram tags inspect <path> <ref>
+  nerdgram tags link|unlink <path> <document>
   nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]
   nerdgram replace --undo <id>
   nerdgram mcp
@@ -1352,6 +1358,100 @@ async function baselineCommand(parsed: Parsed, io: Io): Promise<void> {
   );
 }
 
+const TAGS_USAGE =
+  "Usage: nerdgram tags <path> [--all] | nerdgram tags add|remove <path> <ref> <tag>... | nerdgram tags inspect <path> <ref> | nerdgram tags link|unlink <path> <document>";
+
+type TagListBody = {
+  path: string;
+  linked?: Record<string, string[]>;
+  elements?: { ref: string; kind: string; label: string | null; tags: string[]; found: boolean }[];
+};
+
+type InspectBody = {
+  path: string;
+  ref: string;
+  label: string | null;
+  tags?: string[];
+  entries?: { kind: string; tag: string; lines: string[]; known: boolean; path?: string }[];
+  unavailable?: { path: string }[];
+};
+
+const LINKED_LIST_NAMES: Record<string, string> = {
+  ipPlans: "IP plans",
+  cableMaps: "Cable maps",
+  circuitInventories: "Circuit inventories",
+  rackElevations: "Rack elevations",
+};
+
+function linkedLines(linked: Record<string, string[]> | undefined): string[] {
+  return Object.entries(linked ?? {})
+    .filter(([, paths]) => paths.length > 0)
+    .map(([key, paths]) => `${LINKED_LIST_NAMES[key] ?? key}: ${paths.join(", ")}`);
+}
+
+async function tagsCommand(parsed: Parsed, io: Io): Promise<void> {
+  const [first = "", ...rest] = parsed.positionals;
+  const { base, token } = configOf(parsed.flags, io.env);
+  const auth = requireToken(token);
+  const json = isJson(parsed.flags);
+  if (first === "add" || first === "remove") {
+    const [diagram, ref, ...tags] = rest;
+    if (!diagram || !ref || tags.length === 0) throw usageError(TAGS_USAGE);
+    const result = await callApi(base, auth, "PATCH", "/api/v1/diagrams/tags", {
+      path: diagram,
+      changes: [{ ref, [first]: tags }],
+    });
+    const body = result.json as { path: string; added?: number; removed?: number; unchanged?: boolean };
+    const count = first === "add" ? body.added ?? 0 : body.removed ?? 0;
+    const human = body.unchanged
+      ? `No change to ${body.path}. ${first === "add" ? `${ref} already has ${tags.length === 1 ? "that tag" : "those tags"}.` : `${ref} has no ${tags.length === 1 ? "such tag" : "such tags"}.`}`
+      : `${first === "add" ? "Added" : "Removed"} ${count} tag${count === 1 ? "" : "s"} ${first === "add" ? "to" : "from"} ${ref} in ${body.path}.`;
+    writeOut(io, json, body as Record<string, unknown>, human);
+    return;
+  }
+  if (first === "link" || first === "unlink") {
+    const [diagram, document] = rest;
+    if (!diagram || !document || rest.length > 2) throw usageError(TAGS_USAGE);
+    const result = await callApi(base, auth, first === "link" ? "POST" : "DELETE", "/api/v1/diagrams/links", { path: diagram, document });
+    const body = result.json as { path: string; document: string; unchanged?: boolean };
+    const human = body.unchanged
+      ? `No change to ${body.path}. ${first === "link" ? `${body.document} is already linked.` : `${body.document} is not linked.`}`
+      : `${first === "link" ? "Linked" : "Unlinked"} ${body.document} ${first === "link" ? "to" : "from"} ${body.path}.`;
+    writeOut(io, json, body as Record<string, unknown>, human);
+    return;
+  }
+  if (first === "inspect") {
+    const [diagram, ref] = rest;
+    if (!diagram || !ref || rest.length > 2) throw usageError(TAGS_USAGE);
+    const query = new URLSearchParams({ path: diagram, ref });
+    const result = await callApi(base, auth, "GET", `/api/v1/diagrams/inspect?${query.toString()}`);
+    const body = result.json as InspectBody;
+    const lines = [body.label ? `${body.label} (${body.ref})` : body.ref];
+    lines.push((body.tags ?? []).length > 0 ? `Tags: ${(body.tags ?? []).join(" ")}` : "No tags.");
+    for (const entry of body.entries ?? []) {
+      lines.push("", `${entry.kind}  ${entry.tag}`);
+      for (const line of entry.lines) lines.push(`  ${line}`);
+      lines.push(entry.path ? `  from ${entry.path}` : entry.known ? "" : "  not in a linked document");
+    }
+    for (const item of body.unavailable ?? []) lines.push(`Not in the library: ${item.path}`);
+    writeOut(io, json, body as unknown as Record<string, unknown>, lines.filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n"));
+    return;
+  }
+  if (!first || rest.length > 0) throw usageError(TAGS_USAGE);
+  const result = await callApi(base, auth, "GET", `/api/v1/diagrams/tags?path=${encodeURIComponent(first)}`);
+  const body = result.json as TagListBody;
+  const all = parsed.flags.get("all") === true;
+  const shown = (body.elements ?? []).filter((element) => all || element.tags.length > 0);
+  const width = Math.min(40, Math.max(0, ...shown.map((element) => element.ref.length)));
+  const lines = [body.path, ...linkedLines(body.linked)];
+  if (shown.length === 0) lines.push(all ? "No nodes or links." : "No tags.");
+  for (const element of shown) {
+    const tags = element.tags.length > 0 ? element.tags.join(" ") : "(no tags)";
+    lines.push(`${element.ref.padEnd(width)}  ${tags}${element.found ? "" : "  (not in the diagram)"}`);
+  }
+  writeOut(io, json, body as unknown as Record<string, unknown>, lines.join("\n"));
+}
+
 declare const __NERDGRAM_VERSION_LABEL__: string | undefined;
 
 function cliVersion(): string {
@@ -1847,6 +1947,9 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "baseline":
         await baselineCommand(parsed, streams);
+        return 0;
+      case "tags":
+        await tagsCommand(parsed, streams);
         return 0;
       case "replace":
         await replaceCommand(parsed, streams);

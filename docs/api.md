@@ -13,6 +13,7 @@
 - [Status codes](#status-codes)
 - [Endpoints](#endpoints)
 - [Tool documents](#tool-documents)
+- [Diagram tags and linked documents](#diagram-tags-and-linked-documents)
 - [Generate and refresh](#generate-and-refresh)
 - [One call builds the whole diagram](#one-call-builds-the-whole-diagram)
 
@@ -46,7 +47,7 @@ The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `
 
 The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
 
-Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=` and the tool document deletes, such as `DELETE /api/v1/runbooks?path=`, do not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=`, `DELETE /api/v1/diagrams/links?path=&document=`, and the tool document deletes, such as `DELETE /api/v1/runbooks?path=`, do not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
 
@@ -104,6 +105,11 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | POST | `/api/v1/diagrams/move` | `read-write` | Moves a diagram, a tool document, or a folder, updates click links, and moves a sibling data file. **409** `same` when the item is already in `toFolder`. | body `from`, `toFolder` (empty is the root), `updateLinks` |
 | POST | `/api/v1/diagrams/duplicate` | `read-write` | Duplicates a diagram, a tool document, or a folder. **409** with `files` when a sibling data file exists and `copyData` is omitted. **409** when `to` already exists. | body `path`, optional `to`, `copyData` |
 | DELETE | `/api/v1/diagrams` | `read-write` | Moves a diagram, a tool document, or a folder to the trash. **200** with `path` and `trashed`. **409** with `files` when a sibling data file exists and `deleteData` is omitted. | query or body `path`; body `confirmLinks` (default true), `deleteData` |
+| GET | `/api/v1/diagrams/tags` | `read` | Lists every node, then every link, with its tags, and the documents the diagram links in `linked` (`ipPlans`, `cableMaps`, `circuitInventories`, `rackElevations`). A link `ref` is `from>to#n`. `found` is false for a tagged ref the diagram does not draw. Returns `hash` and `layers`. See [Diagram tags and linked documents](#diagram-tags-and-linked-documents). | query `path` (required) |
+| PATCH | `/api/v1/diagrams/tags` | `read-write` | Adds and removes tags on nodes and links, with the same edits as the editor's inspector chips. In each change `remove` runs before `add`. A tag the element already has is skipped, and a tag line left empty is removed. **400** `unknown_ref` when the diagram has no such node or link. **409** `conflict` for a stale `expectedHash`. **423** when an editor holds the lock. Returns `added`, `removed`, the changed `elements`, the new `hash`, and `revisionId`, or `unchanged: true`. | body `path`, `changes` (`ref`, `add`, `remove`, at most 500), `expectedHash` |
+| GET | `/api/v1/diagrams/inspect` | `read` | What the editor's inspector shows for one node or link: `tags`, and `entries` for each VLAN, subnet, VRF, cable, circuit, or rack device, with the lines from the first linked document that defines it, its `path`, and `known`. `unavailable` lists linked documents not in the library. **404** `unknown_ref` when the diagram has no such node or link. | query `path`, `ref` |
+| POST | `/api/v1/diagrams/links` | `read-write` | Links an IP and VLAN plan, cable map, circuit inventory, or rack elevation, and turns layers on, as the editor's Link dialogs do. The extension picks the front matter list. **404** `document_not_found` when the document is not in the library. **400** for a change runbook or any other file. **409** and **423** as for tags. | body `path`, `document`, `expectedHash` |
+| DELETE | `/api/v1/diagrams/links` | `read-write` | Unlinks a document. Its tags stay. Unlinking the last document of a kind also turns that kind's labels off. A document the diagram does not link returns `unchanged: true`. | query or body `path`, `document`; body `expectedHash` |
 | GET | `/api/v1/folders` | `read` | Lists folders in one folder. Omit `limit` and `cursor` for the full list. | query `path` (empty is the root), optional `limit`, `cursor` |
 | POST | `/api/v1/folders` | `read-write` | Creates a folder. **409** when that folder already exists. **201** on success. | body `path` |
 | GET | `/api/v1/export` | `read` | Reads every diagram under a folder. | query `path` |
@@ -301,6 +307,39 @@ jq -Rs '{path: "WAN/Carriers.circuits.json", text: .}' carriers.csv |
 Cable map import reads a cable schedule (`format` `csv`, the default) or a NetBox cable export (`format` `netbox`). IP and VLAN plan import refuses overlapping subnets unless `overlapNote` is set. That note approves each overlap in the imported table, the way the editor's approval does. `GET /api/v1/ipplans/usage` before a VLAN or prefix change shows which diagrams tag it. `POST /api/v1/ipplans/retag` then rewrites those tags, with `changes` such as `[{"kind":"vlan","from":10,"to":110}]`. `GET /api/v1/cablemaps/usage` and `GET /api/v1/circuits/usage` do the same for Cable IDs and circuit IDs, and `POST /api/v1/cablemaps/retag` and `POST /api/v1/circuits/retag` take `changes` such as `[{"from":"B1-01","to":"B2-01"}]`. The usage routes change nothing. A deleted row is not a rename: the [linked-data checks](features.md#linked-data-checks) report its tags.
 
 The MCP tools for these documents are in [MCP server](mcp.md#tool-documents).
+
+## Diagram tags and linked documents
+
+A node or link carries tags on `%% nerdgram:tag` lines, and a diagram names the documents it links in its front matter. See [Layered views](features.md#layered-views) and [Inspector](features.md#inspector). Five routes read and write both without parsing the file. Writes go through the same code as the editor and the same conflict check, editor lock, and revision as `PUT /api/v1/diagrams`. A read token can call the two `GET` routes only.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/v1/diagrams/tags` | Every node and link with its tags, and the linked documents |
+| `PATCH /api/v1/diagrams/tags` | Adds and removes tags |
+| `GET /api/v1/diagrams/inspect` | The inspector view for one element |
+| `POST /api/v1/diagrams/links` | Links a document |
+| `DELETE /api/v1/diagrams/links` | Unlinks a document |
+
+A node `ref` is its Mermaid id, such as `core1`. A link `ref` is `from>to#n`, where `n` counts the links between that pair from 0 in the order they are drawn. `from>to` means `from>to#0`. Read the refs from `GET /api/v1/diagrams/tags` before an edit. A tag has no spaces and is at most 200 characters. Tags that drive the lenses are `l1`, `l2`, `l3`, `vlan:<id>`, `subnet:<prefix>`, `vrf:<name>`, `site:<name>`, `cable:<id>`, `circuit:<id>`, and `device:<name>`. Any other tag is a free tag.
+
+```bash
+curl -s -H "Authorization: Bearer $NERDGRAM_TOKEN" \
+  "http://127.0.0.1:8787/api/v1/diagrams/tags?path=Lab/Core.mmd"
+```
+
+```bash
+curl -s -X PATCH -H "Authorization: Bearer $NERDGRAM_TOKEN" -H "Content-Type: application/json" \
+  -d '{"path":"Lab/Core.mmd","expectedHash":"<hash>","changes":[{"ref":"core1>dist1","add":["cable:B1-07","l1"]},{"ref":"core1","remove":["l2"]}]}' \
+  http://127.0.0.1:8787/api/v1/diagrams/tags
+```
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $NERDGRAM_TOKEN" -H "Content-Type: application/json" \
+  -d '{"path":"Lab/Core.mmd","document":"Lab/Cables.cablemap.json"}' \
+  http://127.0.0.1:8787/api/v1/diagrams/links
+```
+
+`expectedHash` is optional on every write. Without it, the server still compares the file it read with the file on disk when it saves, so an edit made during the call is **409** `conflict` and nothing is written. `nerdgram tags` in [the CLI](cli.md#command-to-route-map) and the `nerdgram_tags` tools in [MCP](mcp.md) call these routes.
 
 ## Generate and refresh
 

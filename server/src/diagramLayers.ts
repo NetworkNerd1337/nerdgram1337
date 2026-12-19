@@ -336,6 +336,11 @@ export function tagTokenSpans(source: string): TagTokenSpan[] {
   return spans;
 }
 
+/** A tag line's element ref: a node id, or `from>to` with an optional `#n`. Null when the token is neither. */
+export function parseTagRef(token: string): { kind: "node"; id: string } | { kind: "link"; from: string; to: string; n: number } | null {
+  return parseRef(token);
+}
+
 function parseRef(token: string): { kind: "node"; id: string } | { kind: "link"; from: string; to: string; n: number } | null {
   if (token.includes(">")) {
     const match = /^([A-Za-z_][\w-]*)>([A-Za-z_][\w-]*)(?:#(\d+))?$/.exec(token);

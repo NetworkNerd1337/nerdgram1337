@@ -13,6 +13,14 @@ import { httpFail } from "../storage.js";
 import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
 import * as toolDocuments from "../toolDocuments.js";
+import {
+  inspectDiagramElement,
+  linkDiagramDocument,
+  parseTagChanges,
+  readDiagramTags,
+  unlinkDiagramDocument,
+  updateDiagramTags,
+} from "../diagramTagsStore.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
@@ -300,6 +308,21 @@ export function createLocalBackend(options: {
     linkedIdRetag(kind, input) {
       const target = toolDocuments.requireToolPath(input.path, kind === "cable" ? "cablemaps" : "circuits");
       return retagLinkedIdDiagrams(kind, target.path, parseLinkedIdChanges(input.changes, kind === "cable" ? "Cable ID" : "circuit ID"));
+    },
+    diagramTags(filePath) {
+      return readDiagramTags(filePath);
+    },
+    diagramTagsUpdate(input) {
+      return updateDiagramTags(input.path, parseTagChanges(input.changes), input.expectedHash);
+    },
+    diagramInspect(input) {
+      return inspectDiagramElement(input.path, input.ref);
+    },
+    diagramLink(input) {
+      return linkDiagramDocument(input.path, input.document, input.expectedHash);
+    },
+    diagramUnlink(input) {
+      return unlinkDiagramDocument(input.path, input.document, input.expectedHash);
     },
   };
 }

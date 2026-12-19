@@ -814,6 +814,100 @@ const TOOLS: ToolDef[] = [
     },
     run: (backend, args) => toolCall(() => backend.linkedIdRetag("circuit", { path: String(args.path), changes: args.changes })),
   },
+  {
+    name: "nerdgram_tags",
+    scope: "read",
+    title: "Read a diagram's tags",
+    annotations: readHints,
+    description:
+      "Every node and link of a diagram with its tags, and the IP plans, cable maps, circuit inventories, and rack elevations it links. A link ref is from>to#n, where n counts links between that pair from 0. found is false for a tagged ref the diagram does not draw. Pass hash as expectedHash to nerdgram_tags_update.",
+    inputSchema: { path: z.string().describe("Diagram path ending in .mmd.") },
+    run: (backend, args) => toolCall(() => backend.diagramTags(String(args.path))),
+  },
+  {
+    name: "nerdgram_tags_update",
+    scope: "write",
+    title: "Add or remove diagram tags",
+    annotations: destructiveHints,
+    description:
+      "Add and remove tags on nodes and links, with the same edits as the editor's inspector chips. In each change, remove runs before add. Tags such as l2, vlan:10, subnet:10.20.0.0/24, vrf:BLUE, site:hq, cable:B1-02, circuit:WAN-1, and device:core-1 feed the layered views and the inspector. A tag has no spaces. A locked diagram is refused, and a stale expectedHash is a conflict; nothing is written then.",
+    inputSchema: {
+      path: z.string().describe("Diagram path ending in .mmd."),
+      changes: z
+        .array(
+          z.object({
+            ref: z.string().describe("A node id, or a link as from>to or from>to#n."),
+            add: z.array(z.string()).optional().describe("Tags to add."),
+            remove: z.array(z.string()).optional().describe("Tags to take off, matched exactly."),
+          }),
+        )
+        .describe("At most 500 changes."),
+      expectedHash: z.string().optional().describe("Hash from nerdgram_tags or nerdgram_get. A mismatch is a conflict."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.diagramTagsUpdate({
+          path: String(args.path),
+          changes: args.changes,
+          expectedHash: typeof args.expectedHash === "string" ? args.expectedHash : undefined,
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_inspect",
+    scope: "read",
+    title: "Inspect a diagram element",
+    annotations: readHints,
+    description:
+      "What the editor's inspector shows for one node or link: its tags, and for each tagged VLAN, subnet, VRF, cable, circuit, or rack device the lines the linked document gives, in lens order (physical, switching, routing, wan). known is false for a value no linked document defines. unavailable lists linked documents that are missing from the library.",
+    inputSchema: {
+      path: z.string().describe("Diagram path ending in .mmd."),
+      ref: z.string().describe("A node id, or a link as from>to or from>to#n."),
+    },
+    run: (backend, args) => toolCall(() => backend.diagramInspect({ path: String(args.path), ref: String(args.ref) })),
+  },
+  {
+    name: "nerdgram_link_document",
+    scope: "write",
+    title: "Link a document to a diagram",
+    annotations: writeHints,
+    description:
+      "Link an IP and VLAN plan (.ipplan.json), cable map (.cablemap.json), circuit inventory (.circuits.json), or rack elevation (.racks.json) to a diagram, as the editor's Link dialogs do. The document must be in the library. Layers are turned on. Linking a document already linked changes nothing else.",
+    inputSchema: {
+      path: z.string().describe("Diagram path ending in .mmd."),
+      document: z.string().describe("Document path ending in .ipplan.json, .cablemap.json, .circuits.json, or .racks.json."),
+      expectedHash: z.string().optional().describe("Hash from nerdgram_tags or nerdgram_get. A mismatch is a conflict."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.diagramLink({
+          path: String(args.path),
+          document: String(args.document),
+          expectedHash: typeof args.expectedHash === "string" ? args.expectedHash : undefined,
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_unlink_document",
+    scope: "write",
+    title: "Unlink a document from a diagram",
+    annotations: destructiveHints,
+    description:
+      "Unlink one document from a diagram. Its tags stay on the diagram. Unlinking the last document of a kind also turns that kind's labels off. Unlinking a document the diagram does not link changes nothing.",
+    inputSchema: {
+      path: z.string().describe("Diagram path ending in .mmd."),
+      document: z.string().describe("Document path ending in .ipplan.json, .cablemap.json, .circuits.json, or .racks.json."),
+      expectedHash: z.string().optional().describe("Hash from nerdgram_tags or nerdgram_get. A mismatch is a conflict."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.diagramUnlink({
+          path: String(args.path),
+          document: String(args.document),
+          expectedHash: typeof args.expectedHash === "string" ? args.expectedHash : undefined,
+        }),
+      ),
+  },
 ];
 
 export const MCP_TOOL_CONTRACT_VERSION = "1";
