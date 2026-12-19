@@ -224,7 +224,7 @@ There is no undo tool for a replace. Send the `operationId` from `nerdgram_repla
 
 ## Tool documents
 
-Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have their own tools. The extension sets the kind: `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, or `.ipplan.json`. The `nerdgram_document_*` tools work out the kind from `path`, so one tool covers all five. `nerdgram_documents` and `nerdgram_document_templates` take `kind` instead: `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. A `.mmd` path is refused. Use the diagram tools for those. An IP and VLAN plan `document` includes its `hosts` and its linked `rackElevations`, and `nerdgram_document_check` on a plan runs the host checks against those rack elevations. See [Hosts](features.md#hosts).
+Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have their own tools. The extension sets the kind: `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, or `.ipplan.json`. The `nerdgram_document_*` tools work out the kind from `path`, so one tool covers all five. `nerdgram_documents` and `nerdgram_document_templates` take `kind` instead: `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. A `.mmd` path is refused. Use the diagram tools for those. An IP and VLAN plan `document` includes its `hosts` and its linked `rackElevations`, and `nerdgram_document_check` on a plan runs the host checks against those rack elevations. A cable map `document` can carry `rackElevations` the same way, and `nerdgram_document_check` on it adds the rack and RU warnings. See [Hosts](features.md#hosts).
 
 | Tool | Arguments | Result |
 | --- | --- | --- |

@@ -429,7 +429,8 @@ export function isRackElevationPath(value: string): boolean {
   return normalizeRackPath(value).toLowerCase().endsWith(RACK_ELEVATION_EXT);
 }
 
-function readRackLinks(value: unknown): string[] {
+/** Up to MAX_RACK_LINKS distinct `.racks.json` library paths. Anything else is dropped. Cable maps read their links the same way. */
+export function readRackLinks(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
   const seen = new Set<string>();

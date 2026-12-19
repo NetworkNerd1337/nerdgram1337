@@ -16,7 +16,7 @@ import {
   updateRun,
   validateMap,
 } from "../../../server/src/cableMap/grid.ts";
-import { visibleColumns, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { visibleColumns, type CableMapDocument, type CableWarning } from "../../../server/src/cableMap/model.ts";
 import { fieldValue } from "../../../server/src/cableMap/model.ts";
 import { CABLE_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 
@@ -28,6 +28,8 @@ export function CableGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  onLinkRacks,
+  rackWarnings,
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
@@ -35,6 +37,10 @@ export function CableGrid({
   /** Present hides the edit toolbar and does not write sort changes back. */
   presenting?: boolean;
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
+  /** Opens the rack elevations dialog. Left out in Present and for a template. */
+  onLinkRacks?: () => void;
+  /** Warnings from the linked rack elevations, shown with the schedule's own. */
+  rackWarnings?: readonly CableWarning[];
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -53,7 +59,8 @@ export function CableGrid({
   const [hint, setHint] = useState("");
   const [trunk, setTrunk] = useState({ label: "Trunk", strands: "12", media: "OM4", connector: "LC", sourcePanel: "FPP1", destPanel: "FPP2", sourceRoom: "MDF", destRoom: "IDF1" });
   const columns = visibleColumns(doc);
-  const warnings = useMemo(() => validateMap(doc), [doc]);
+  const ownWarnings = useMemo(() => validateMap(doc), [doc]);
+  const warnings = rackWarnings && rackWarnings.length > 0 ? [...ownWarnings, ...rackWarnings] : ownWarnings;
   const groups = useMemo(() => groupRuns(doc.runs.filter((run) => matches(run, filter)), group), [doc.runs, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.runs), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CABLE_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
@@ -126,6 +133,11 @@ export function CableGrid({
         <button type="button" className="btn" disabled={readOnly} onClick={() => onChange(generateLabels(doc, selected))}>Generate labels</button>
         <button type="button" className="btn" disabled={readOnly} onClick={() => setTrunkOpen(true)}>Fiber trunk</button>
         <button type="button" className="btn" onClick={() => { setHiddenDraft(doc.hiddenColumns); setColumnsOpen(true); }}>Columns</button>
+        {onLinkRacks ? (
+          <button type="button" className="btn" disabled={readOnly} onClick={onLinkRacks}>
+            Rack elevations{(doc.rackElevations?.length ?? 0) > 0 ? ` (${doc.rackElevations?.length})` : ""}
+          </button>
+        ) : null}
         <label className="cable-inline">
           Filter
           <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter cable runs" />

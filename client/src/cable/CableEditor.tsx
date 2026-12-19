@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { PrintSheet } from "../components/PrintSheet";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -61,6 +61,9 @@ import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv,
 import { downloadCableShareDocument } from "../lib/shareCable";
 import { FiberStrandsView } from "./FiberStrandsView";
 import { useCircuitDirectory } from "../hooks/useCircuitDirectory";
+import { IpPlanRackLinksDialog, useLinkedRacks } from "../ipplans/IpPlanRackLinks";
+import { cableRackWarnings } from "../../../server/src/cableMap/rackCheck.ts";
+import { CABLE_RACK_LINKS_NOTE, withRackLinks } from "../lib/cableRackLinks";
 import { FiberSplicesView } from "./FiberSplicesView";
 import { activeFiberCable, activeSplicePoint } from "./fiberScreen";
 import { downloadFiberCsv, downloadFiberPdf, downloadFiberRaster, downloadFiberSvg, fiberExportSvg, fiberPrintSections, type FiberKind } from "./fiberDownload";
@@ -74,6 +77,8 @@ function fiberKind(view: ViewId): FiberKind | null {
   return view === "strands" || view === "splices" ? view : null;
 }
 type PendingCell = { runId: string; column: string; value: string };
+
+const NO_RACK_LINKS: readonly string[] = [];
 
 function documentWithPending(current: CableMapDocument | null, pending: PendingCell | null): CableMapDocument | null {
   if (!current || !pending) return current;
@@ -161,6 +166,13 @@ export function CableEditor({
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
   const [fiberCable, setFiberCable] = useState(fiberFromNav);
   const circuitDirectory = useCircuitDirectory(view === "strands");
+  const [rackLinksOpen, setRackLinksOpen] = useState(false);
+  const linkedRacks = useLinkedRacks(doc?.rackElevations ?? NO_RACK_LINKS);
+  const rackWarnings = useMemo(() => {
+    if (!doc || !linkedRacks.racks) return [];
+    const missing = linkedRacks.missing.map((item) => ({ runId: "", message: `Linked rack elevation ${item} could not be read.` }));
+    return [...missing, ...cableRackWarnings(doc, linkedRacks.racks)];
+  }, [doc, linkedRacks]);
   const [splicePoint, setSplicePoint] = useState("");
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
@@ -1044,7 +1056,16 @@ export function CableEditor({
 
   const stage = doc ? (
     <>
-      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} onCellDraft={noteCell} /> : null}
+      {view === "grid" ? (
+        <CableGrid
+          doc={doc}
+          readOnly={readOnly}
+          onChange={readOnly ? () => undefined : applyEdit}
+          onCellDraft={noteCell}
+          onLinkRacks={templateId || readOnly ? undefined : () => setRackLinksOpen(true)}
+          rackWarnings={rackWarnings}
+        />
+      ) : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}
@@ -1274,6 +1295,19 @@ export function CableEditor({
       ) : null}
       {takeoverOpen ? (
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
+      ) : null}
+      {doc && rackLinksOpen && !readOnly ? (
+        <IpPlanRackLinksDialog
+          linked={doc.rackElevations ?? NO_RACK_LINKS}
+          missing={linkedRacks.missing}
+          owner="cable map"
+          note={CABLE_RACK_LINKS_NOTE}
+          onClose={() => setRackLinksOpen(false)}
+          onApply={(paths) => {
+            setRackLinksOpen(false);
+            if (paths.join("\n") !== (doc.rackElevations ?? []).join("\n")) applyEdit(withRackLinks(doc, paths));
+          }}
+        />
       ) : null}
       {historyOpen && path ? (
         <Suspense fallback={null}>
