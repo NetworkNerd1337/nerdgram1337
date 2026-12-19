@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RunbookTargetUses } from "../components/RunbookTargetUses";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { cableMapEditHref } from "../lib/cablePaths";
@@ -144,6 +145,7 @@ export function RackCableWhereUsed({ path }: { path: string }) {
           </section>
         </>
       ) : null}
+      {path && use ? <RunbookTargetUses runbooks={use.runbooks} /> : null}
     </section>
   );
 }

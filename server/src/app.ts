@@ -20,6 +20,7 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import * as runbooks from "./runbooks/store.js";
 import * as runbookUserTemplates from "./runbooks/userTemplates.js";
+import { listStepTargets } from "./runbooks/targetLinks.js";
 import { isRacksPath } from "./racks/model.js";
 import * as rackElevations from "./racks/store.js";
 import { readRackCableUse } from "./cableMap/rackLinks.js";
@@ -1392,6 +1393,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/runbooks", async (_req, res) => {
     try {
       res.json({ runbooks: await runbooks.listRunbooks() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/runbooks/targets", async (_req, res) => {
+    try {
+      res.json({ targets: await listStepTargets() });
     } catch (err) {
       sendError(res, err);
     }

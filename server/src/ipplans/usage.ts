@@ -6,6 +6,7 @@ import { canonicalPrefix } from "./address.js";
 import { readVlanId } from "./grid.js";
 import { diagramLinksPlan, ipPlanUsage, retagDiagram, type IpPlanRetag, type IpPlanUsage } from "./links.js";
 import { readIpPlan } from "./store.js";
+import { readRunbooksTargeting } from "../runbooks/targetLinks.js";
 
 const MAX_CHANGES = 500;
 
@@ -15,7 +16,7 @@ export async function readIpPlanUsage(planPath: string): Promise<IpPlanUsage> {
   const unreadable: UnreadableDiagram[] = [];
   const sources = await readDiagramSourcesWithHash(unreadable);
   warnUnreadable(unreadable);
-  return ipPlanUsage(plan.path, plan.document, sources);
+  return { ...ipPlanUsage(plan.path, plan.document, sources), runbooks: await readRunbooksTargeting(plan.path) };
 }
 
 /** Validate retag changes from a request body. */

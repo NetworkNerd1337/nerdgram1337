@@ -37,6 +37,7 @@ import {
 } from "../../../server/src/runbooks/model.ts";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { useStepTargets } from "../hooks/useStepTargets";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
 import { registerCommands } from "../lib/commands";
 import { displayName, parentPath } from "../lib/paths";
@@ -605,6 +606,7 @@ export function RunbookEditor({
   const shownPath = path || filePath;
   const visibleStem = shownPath ? displayName(shownPath) : doc?.name || DEFAULT_RUNBOOK_NAME;
   usePageTitle(presenting ? presentTitle(visibleStem) : pageTitle(visibleStem));
+  const stepTargets = useStepTargets();
   const pillState = !readOnly && dirty && path && !conflict && !nameClash && saveState !== "paused" ? "saving" : saveState;
   const saveLabel = saveStatusLabel(pillState, readOnly);
   const exportStem = path ? displayName(path) : doc?.name || "change-runbook";
@@ -961,7 +963,13 @@ export function RunbookEditor({
             {view === "record" ? (
               <RunbookRecord doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} />
             ) : (
-              <StepGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} />
+              <StepGrid
+                doc={doc}
+                readOnly={readOnly}
+                onChange={readOnly ? () => undefined : setDoc}
+                onCellDraft={noteCell}
+                targets={stepTargets}
+              />
             )}
           </div>
         ) : null}

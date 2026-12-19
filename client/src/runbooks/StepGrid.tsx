@@ -5,6 +5,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
 import {
   STEP_GROUP_CHOICES,
@@ -37,6 +38,8 @@ import {
   type StepField,
 } from "../../../server/src/runbooks/model.ts";
 import { RUNBOOK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
+import { stepTargetDocument, stepTargetSuggestions } from "../lib/runbookTargets";
+import { libraryEditHref } from "../lib/circuitPaths";
 
 /** Suggestions every runbook offers, before the values it already uses. */
 const COLUMN_CHOICES: Partial<Record<StepField, readonly string[]>> = {
@@ -55,6 +58,13 @@ const BULK_FIELDS: { id: StepField; label: string; placeholder: string }[] = [
   { id: "duration", label: "Duration (min)", placeholder: "Leave blank to keep" },
   { id: "plannedTime", label: "Planned time", placeholder: "Leave blank to keep" },
 ];
+
+const NO_TARGETS: readonly string[] = [];
+
+function columnSuggestions(doc: RunbookDocument, column: StepField, targets: readonly string[]): string[] {
+  const used = stepSuggestions(doc, column, COLUMN_CHOICES[column] ?? []);
+  return column === "target" ? stepTargetSuggestions(used, targets) : used;
+}
 
 /** One line with totals for the whole runbook. Filters do not change it. */
 export function RunbookStepSummary({ doc }: { doc: RunbookDocument }) {
@@ -77,6 +87,7 @@ export function StepGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  targets = NO_TARGETS,
 }: {
   doc: RunbookDocument;
   onChange: (next: RunbookDocument) => void;
@@ -84,6 +95,8 @@ export function StepGrid({
   /** Present hides the edit toolbar and the selection column. */
   presenting?: boolean;
   onCellDraft?: (stepId: string, columnId: string, value: string, committed: string) => void;
+  /** Library documents a step can target: suggested in the Target column, and opened from it. */
+  targets?: readonly string[];
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -301,6 +314,7 @@ export function StepGrid({
                   onCellDraft={onCellDraft}
                   readOnly={locked}
                   presenting={presenting}
+                  targets={targets}
                 />
               );
             })}
@@ -319,7 +333,7 @@ export function StepGrid({
         ? null
         : columns.map((column) => (
             <datalist id={`${listId}-${column.id}`} key={column.id}>
-              {stepSuggestions(doc, column.id, COLUMN_CHOICES[column.id] ?? []).map((value) => (
+              {columnSuggestions(doc, column.id, targets).map((value) => (
                 <option key={value} value={value} />
               ))}
             </datalist>
@@ -423,6 +437,7 @@ function GroupRows({
   onCellDraft,
   readOnly,
   presenting = false,
+  targets,
 }: {
   groupKey: string;
   columns: { id: StepField; label: string }[];
@@ -439,6 +454,7 @@ function GroupRows({
   onCellDraft?: (stepId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
   presenting?: boolean;
+  targets: readonly string[];
 }) {
   return (
     <>
@@ -468,8 +484,10 @@ function GroupRows({
             <td className="runbook-step-number" title={name}>
               {numbers.get(step.id) ?? ""}
             </td>
-            {columns.map((column) => (
-              <td key={column.id} className={column.id === "task" ? "cable-id-cell" : undefined}>
+            {columns.map((column) => {
+              const document = column.id === "target" && !presenting ? stepTargetDocument(step.target, targets) : null;
+              return (
+              <td key={column.id} className={column.id === "task" ? "cable-id-cell" : document ? "runbook-target-cell" : undefined}>
                 <StepCell
                   key={`${step.id}:${column.id}`}
                   stepRow={step.id}
@@ -485,8 +503,14 @@ function GroupRows({
                   onPaste={(event) => onPaste(step.id, column.id, event)}
                   onMove={(rowDelta, colDelta) => onMove(step.id, column.id, rowDelta, colDelta)}
                 />
+                {document ? (
+                  <Link className="rack-plan-open runbook-target-open" to={libraryEditHref(document)} aria-label={`Open ${document}`}>
+                    Open
+                  </Link>
+                ) : null}
               </td>
-            ))}
+              );
+            })}
           </tr>
         );
       })}
