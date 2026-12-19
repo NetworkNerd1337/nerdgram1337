@@ -18,7 +18,7 @@ Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffi
 
 Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. `X` is the major line, `Y` is the maintenance line, and `Z` is the patch. The root `package.json` `version` is the version of the tree you have. A GitHub Release and its git tag use the same numbers with a leading `v`.
 
-This tree is v3.2.10, code name Sextant. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR keeps `v3.2.10` and `:latest`. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v3.2.10`. Support and the grace period are in [Supported versions](#supported-versions).
+This tree is v3.2.10, code name Sextant. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR has `v3.2.10`, `:latest`, and the tags of earlier releases. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v3.2.10`. Support and the grace period are in [Supported versions](#supported-versions).
 
 ## Version numbers and code names
 
@@ -63,9 +63,9 @@ The `codenames` map in the root `package.json` is the source of truth. The key i
 
 Support covers the life of a major.minor line. Every 3.2.x release is supported until the next minor or major release, for example 3.3.0 or 4.0.0. After that release, 3.2.x gets no support and no fixes. Within a line, only the newest release is published. That release is 3.2.10. Security fixes land there. 3.2.10 is published to npm, Docker and GHCR, and the GitHub Release. 3.2.5 is the previous release. There were no 3.1 releases. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. Versions below 3.2 are not supported.
 
-When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version is unpublished from npm where npm allows it, and its GHCR version tag is removed. Only the previous release gets that grace period.
+When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically. Only the previous release gets that grace period.
 
-npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Git tags stay for a checkout. The same policy is in the [security policy](../SECURITY.md#supported-versions).
+npm versions older than 2.1.21 are deprecated and are not supported. No GHCR release tag has been removed so far, so older image tags can still be pulled, but they are not supported and can be removed at any time. Pinning an older version is not supported long term. Git tags stay for a checkout. The same policy is in the [security policy](../SECURITY.md#supported-versions).
 
 ### Grace period
 
@@ -115,13 +115,13 @@ npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR 
 
 ## Pin a version or move to another
 
-Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v3.2.10`, and `:latest`. How long that previous tag stays is in [Supported versions](#supported-versions).
+Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v3.2.10`, and still has the tags of earlier releases. How long an older tag is kept is in [Supported versions](#supported-versions).
 
 Git and ZIP examples in this section still write the tag as `vX.Y.Z`. Those Git tags stay. Substitute the release you want for a git or ZIP checkout. `:latest` is not a version. It is the newest full release the image workflow has pushed. A cached `:latest` moves only after a pull.
 
-**Docker, stay on one release.** Pin `:vX.Y.Z` instead of `:latest`. [Pin a version](upgrading.md#pin-a-version) has the example and the two cases: a shared folder where every instance should run the same version, and choosing when an upgrade happens. Recreate the container on the same `nerdgram-data` volume when you change tags. The steps are [Update a Docker install](upgrading.md#update-a-docker-install). The workflow also pushes `sha-<commit>` for that build. GHCR keeps `v3.2.10` and `:latest`. An older GHCR tag, including an older `sha-` tag, has been removed.
+**Docker, stay on one release.** Pin `:vX.Y.Z` instead of `:latest`. [Pin a version](upgrading.md#pin-a-version) has the example and the two cases: a shared folder where every instance should run the same version, and choosing when an upgrade happens. Recreate the container on the same `nerdgram-data` volume when you change tags. The steps are [Update a Docker install](upgrading.md#update-a-docker-install). The workflow also pushes `sha-<commit>` for that build. GHCR has `v3.2.10`, `:latest`, and the tags of earlier releases, including older `sha-` tags. Only the previous release's tag is kept on purpose, through its 30-day grace. An older tag can be removed after that, so do not pin one.
 
-**Docker, take each full release.** `compose.yaml` as shipped uses `ghcr.io/networknerd1337/nerdgram1337:latest`. When a new full release is published, `docker compose pull` moves that tag, and you recreate the container on the same volume. `:latest` follows full releases. It is not a prerelease. Do not pin an image tag older than the previous release. Only that release stays for 30 days.
+**Docker, take each full release.** `compose.yaml` as shipped uses `ghcr.io/networknerd1337/nerdgram1337:latest`. When a new full release is published, `docker compose pull` moves that tag, and you recreate the container on the same volume. `:latest` follows full releases. It is not a prerelease. Do not pin an image tag older than the previous release. Only that release's tag is kept on purpose, for 30 days.
 
 **Git, track `main`.** Check out `main` and pull. You get the commits on `main`. That history can contain commits the latest release tag does not. The update check's **ahead** state compares the `version` in this tree's `package.json` with the latest stable release tag. It is not a count of extra commits. **Update now** runs only when this is a clean checkout of the official origin, on `main` or a detached release tag, and the release tag is a fast-forward. On `main` it merges that tag with `--ff-only`, then runs `npm ci` and `npm run build`. You are still on `main` afterwards. If the tag is not a fast-forward from this checkout, **Update now** refuses it as not a fast-forward and does not reset you back to the tag.
 
