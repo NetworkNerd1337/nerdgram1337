@@ -10244,6 +10244,12 @@ path.is-inspected {
 .runbook-table td.cable-id-cell input {
   width: 16rem;
 }
+.runbook-table td.runbook-target-cell {
+  white-space: nowrap;
+}
+.runbook-table .runbook-target-open {
+  margin-left: 0.4rem;
+}
 .runbook-table .runbook-step-number {
   text-align: right;
   color: var(--ink-soft);

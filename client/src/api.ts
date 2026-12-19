@@ -1238,6 +1238,7 @@ export const api = {
       }),
     }),
   listRunbooks: () => request<{ runbooks: RunbookListItem[] }>("/api/runbooks"),
+  listStepTargets: () => request<{ targets: string[] }>("/api/runbooks/targets"),
   readRunbook: (path: string) =>
     request<{ path: string; hash: string; document: RunbookDocument }>(`/api/runbooks/file?path=${encodeURIComponent(path)}`),
   writeRunbook: (

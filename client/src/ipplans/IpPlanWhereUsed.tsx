@@ -1,3 +1,4 @@
+import { RunbookTargetUses } from "../components/RunbookTargetUses";
 import { Link } from "react-router-dom";
 import type { IpPlanUsage } from "../../../server/src/ipplans/links.ts";
 import { editorHref } from "../lib/topologyReturn";
@@ -161,6 +162,7 @@ export function IpPlanWhereUsed({
           ) : null}
         </>
       ) : null}
+      {usage ? <RunbookTargetUses runbooks={usage.runbooks} /> : null}
     </div>
   );
 }

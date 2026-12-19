@@ -7,6 +7,7 @@
 import { devicesInRack, findRack, itemSpan, rackUnits, readWhole, sameName, spanLabel } from "../racks/layout.js";
 import type { Rack, RackDevice, RackElevationDocument } from "../racks/model.js";
 import type { CableEnd, CableMapDocument, CableRun } from "./model.js";
+import type { RunbookTargetUse } from "../runbooks/targets.js";
 
 /** A rack elevation a cable map links, read from the library. */
 export type LinkedElevation = { path: string; document: RackElevationDocument };
@@ -104,7 +105,13 @@ export type PanelPortUse = {
 };
 
 /** The cable maps that link a rack elevation, and each patch panel's ports they use. */
-export type RackCableUse = { path: string; maps: { path: string; name: string }[]; panels: PanelPortUse[] };
+export type RackCableUse = {
+  path: string;
+  maps: { path: string; name: string }[];
+  panels: PanelPortUse[];
+  /** Change runbooks with a step that targets this rack elevation. */
+  runbooks?: RunbookTargetUse[];
+};
 
 function isPatchPanel(device: RackDevice): boolean {
   return sameName(device.role, "Patch panel");

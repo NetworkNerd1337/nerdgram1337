@@ -11,6 +11,7 @@ import { patchPanelPortUse, type RackCableUse } from "./rackCheck.js";
 
 export type { RackCableUse } from "./rackCheck.js";
 import { readRackElevation } from "../racks/store.js";
+import { readRunbooksTargeting } from "../runbooks/targetLinks.js";
 
 /** One cable map whose rack links change. `nextPath` is where the map is after the rename. */
 export type CableRackRewrite = { path: string; nextPath: string; document: CableMapDocument };
@@ -85,5 +86,6 @@ export async function readRackCableUse(elevationPath: string): Promise<RackCable
     path: elevation.path,
     maps: maps.map((map) => ({ path: map.path, name: map.document.name })),
     panels: patchPanelPortUse(elevation.document, maps),
+    runbooks: await readRunbooksTargeting(elevation.path),
   };
 }

@@ -4,6 +4,7 @@
  * the document and carry a changed ID, and skips any that someone is editing
  * or that changed while it ran.
  */
+import { readRunbooksTargeting } from "./runbooks/targetLinks.js";
 import type { CableMapDocument } from "./cableMap/model.js";
 import { listCableMaps, readCableMap } from "./cableMap/store.js";
 import { readCircuitInventory } from "./circuits/store.js";
@@ -45,6 +46,7 @@ export async function readLinkedIdUsage(kind: LinkedIdKind, documentPath: string
   warnUnreadable(unreadable);
   const usage = linkedIdUsage(kind, path, ids, sources);
   if (kind === "circuit") usage.strands = strandCircuitUses(await readCableMapsForStrands(), ids);
+  usage.runbooks = await readRunbooksTargeting(path);
   return usage;
 }
 

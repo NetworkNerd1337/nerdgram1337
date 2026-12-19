@@ -626,9 +626,17 @@ export async function renameItem(
   // Cable maps that link a rack elevation being renamed share it too.
   const cableRackLinks = await import("./cableMap/rackLinks.js");
   const mapRewrites = await cableRackLinks.cableMapRackRewrites(fromRel, toRel, fromStat.isDirectory());
-  if (rewrites.length + planRewrites.length + mapRewrites.length > 0 && !options.updateLinks) {
+  // Runbooks with a step that targets a renamed document share it as well.
+  const runbookTargets = await import("./runbooks/targetLinks.js");
+  const runbookRewrites = await runbookTargets.runbookTargetRewrites(fromRel, toRel, fromStat.isDirectory());
+  if (rewrites.length + planRewrites.length + mapRewrites.length + runbookRewrites.length > 0 && !options.updateLinks) {
     throw httpFail(409, "Other diagrams link here. Confirm to update those links.", "links", {
-      files: [...rewrites.map((item) => item.path), ...planRewrites.map((item) => item.path), ...mapRewrites.map((item) => item.path)],
+      files: [
+        ...rewrites.map((item) => item.path),
+        ...planRewrites.map((item) => item.path),
+        ...mapRewrites.map((item) => item.path),
+        ...runbookRewrites.map((item) => item.path),
+      ],
     });
   }
   const skippedLocked: string[] = [];
@@ -661,6 +669,16 @@ export async function renameItem(
       continue;
     }
     liveMapRewrites.push(rewrite);
+  }
+  const liveRunbookRewrites = [];
+  for (const rewrite of runbookRewrites) {
+    const inside =
+      rewrite.path === fromRel || (fromStat.isDirectory() && rewrite.path.startsWith(`${fromRel}/`));
+    if (!inside && (await isPathLocked(rewrite.path, false))) {
+      skippedLocked.push(rewrite.path);
+      continue;
+    }
+    liveRunbookRewrites.push(rewrite);
   }
 
   const holder =
@@ -699,6 +717,7 @@ export async function renameItem(
   }
   updated.push(...(await rackLinks.applyPlanRackRewrites(livePlanRewrites)));
   updated.push(...(await cableRackLinks.applyCableMapRackRewrites(liveMapRewrites)));
+  updated.push(...(await runbookTargets.applyRunbookTargetRewrites(liveRunbookRewrites)));
   return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 

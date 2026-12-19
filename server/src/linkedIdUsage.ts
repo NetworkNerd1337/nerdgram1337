@@ -6,6 +6,7 @@
  * `cable:<Cable ID>` and `circuit:<Circuit ID>` layer tags. These functions
  * read and rewrite that text. They touch no disk.
  */
+import type { RunbookTargetUse } from "./runbooks/targets.js";
 import { cableIndex } from "./cableMap/diagramLabels.js";
 import type { CableMapDocument } from "./cableMap/model.js";
 import { circuitIndex } from "./circuits/diagramLabels.js";
@@ -43,6 +44,8 @@ export type LinkedIdUsage = {
   ids: Record<string, string[]>;
   /** For a circuit inventory: the fiber strands in the library's cable maps that carry one of its circuit IDs. */
   strands?: StrandCircuitUse[];
+  /** Change runbooks with a step that targets this document. */
+  runbooks?: RunbookTargetUse[];
 };
 
 /** One ID a document changed. Tags match `from` with case ignored. */

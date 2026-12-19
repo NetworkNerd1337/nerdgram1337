@@ -1,3 +1,4 @@
+import { RunbookTargetUses } from "./RunbookTargetUses";
 import { Link } from "react-router-dom";
 import type { LinkedIdKind, LinkedIdUsage } from "../../../server/src/linkedIdUsage.ts";
 import { LINKED_ID_WORDS } from "../lib/linkedIdChanges";
@@ -218,6 +219,7 @@ export function LinkedIdWhereUsed({
         </>
       ) : null}
       {saved && usage && kind === "circuit" && usage.strands ? <StrandUses strands={usage.strands} /> : null}
+      {saved && usage ? <RunbookTargetUses runbooks={usage.runbooks} /> : null}
     </section>
   );
 }
