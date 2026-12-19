@@ -11344,6 +11344,11 @@ path.is-inspected {
   color: var(--ink-soft);
   font-size: 0.8rem;
 }
+.linked-panel-foot {
+  margin: 0;
+  padding: 0 0.25rem;
+  font-size: 0.8rem;
+}
 .linked-maintenance .linked-panel.linked-menu,
 .linked-panel-head .linked-panel.linked-menu {
   left: auto;
