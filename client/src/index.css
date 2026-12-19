@@ -2143,6 +2143,31 @@ a.docs-link .docs-link-icon {
   cursor: pointer;
 }
 
+/* Diagram tools: items under small headings, with a line between groups. */
+.editor-more-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.editor-more-group + .editor-more-group {
+  margin-top: 0.2rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--line);
+}
+.editor-more-heading {
+  padding: 0.15rem 0.6rem 0.05rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  user-select: none;
+}
+.editor-more-item .lens-dot {
+  align-self: center;
+  margin-right: 0.45rem;
+}
+
 .editor-more-item:hover,
 .editor-more-item:focus-visible,
 .editor-more-item.is-active {
