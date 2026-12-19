@@ -37,7 +37,7 @@ import {
   addHostRows,
   hostCounts,
   hostSubnetColumn,
-  rackDeviceNames,
+  rackHostContext,
   rackDeviceSuggestions,
   rackHostCandidates,
 } from "../../../server/src/ipplans/hosts.ts";
@@ -166,14 +166,14 @@ export function IpPlanTableGrid({
   const rows = tableRows(doc, table);
   const columns = visibleTableColumns(doc, table);
   const rackDocs = useMemo(() => (linkedRacks ?? []).map((rack) => rack.document), [linkedRacks]);
-  const rackDevices = useMemo(() => (linkedRacks && linkedRacks.length > 0 ? rackDeviceNames(rackDocs) : null), [linkedRacks, rackDocs]);
+  const rackContext = useMemo(() => rackHostContext(rackDocs), [rackDocs]);
   const deviceRacks = useMemo(() => deviceRackPaths(linkedRacks ?? []), [linkedRacks]);
   const deviceNames = useMemo(() => rackDeviceSuggestions(rackDocs), [rackDocs]);
   const subnetOf = useMemo(() => (table === "hosts" ? hostSubnetColumn(doc) : undefined), [doc, table]);
   const hostsPerSubnet = useMemo(() => (table === "subnets" && doc.hosts.length > 0 ? hostCounts(doc) : null), [doc, table]);
   const warnings = useMemo(
-    () => validateIpPlan(doc, { rackDevices }).filter((warning) => warning.table === table),
-    [doc, table, rackDevices],
+    () => validateIpPlan(doc, rackContext).filter((warning) => warning.table === table),
+    [doc, table, rackContext],
   );
   const approved = useMemo(() => (table === "subnets" ? approvedOverlapRows(doc) : new Map<string, SubnetOverlap[]>()), [doc, table]);
   const unapproved = useMemo(() => {

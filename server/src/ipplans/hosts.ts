@@ -232,7 +232,85 @@ function hostLabel(host: IpPlanHost, index: number): string {
 export type HostCheckContext = {
   /** Device names from the linked rack elevations, lower case. Null or absent skips the device check. */
   rackDevices?: ReadonlySet<string> | null;
+  /**
+   * Each linked device's management addresses, keyed by lower-case device
+   * name, in canonical text. Null or absent skips the address check.
+   */
+  rackAddresses?: ReadonlyMap<string, readonly string[]> | null;
 };
+
+/** The check context for a plan's linked rack elevations. Empty when it links none. */
+export function rackHostContext(racks: readonly Pick<RackElevationDocument, "devices">[]): HostCheckContext {
+  if (racks.length === 0) return {};
+  return { rackDevices: rackDeviceNames(racks), rackAddresses: rackDeviceAddresses(racks) };
+}
+
+/** Management addresses per device, keyed by lower-case device name. Devices with no valid address are left out. */
+export function rackDeviceAddresses(racks: readonly Pick<RackElevationDocument, "devices">[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const rack of racks) {
+    for (const device of rack.devices) {
+      const name = device.name.trim().toLowerCase();
+      const text = hostAddressText(device.mgmtAddress);
+      if (!name || !text) continue;
+      const list = out.get(name) ?? [];
+      if (!list.includes(text)) list.push(text);
+      out.set(name, list);
+    }
+  }
+  return out;
+}
+
+/** A row that records a device's management address: role Management, or an interface named Mgmt or Management. */
+function isManagementRow(host: IpPlanHost): boolean {
+  return host.role.trim().toLowerCase() === "management" || /^(mgmt|management)\b/i.test(host.interface.trim());
+}
+
+/**
+ * Hosts whose device has a different management address in a linked rack
+ * elevation. A device with several host rows is fine when any of them holds
+ * that address. Otherwise its management rows are flagged, or its first row
+ * when it has none.
+ */
+function checkRackAddresses(doc: Pick<IpPlanDocument, "hosts">, addresses: ReadonlyMap<string, readonly string[]>, warnings: IpPlanWarning[]): void {
+  const byDevice = new Map<string, { host: IpPlanHost; index: number }[]>();
+  doc.hosts.forEach((host, index) => {
+    const device = host.device.trim().toLowerCase();
+    if (!device || !addresses.has(device)) return;
+    const rows = byDevice.get(device) ?? [];
+    rows.push({ host, index });
+    byDevice.set(device, rows);
+  });
+  for (const [device, rows] of byDevice) {
+    const wanted = addresses.get(device) ?? [];
+    if (rows.some(({ host }) => wanted.includes(hostAddressText(host.address) ?? ""))) continue;
+    const management = rows.filter(({ host }) => isManagementRow(host));
+    for (const { host, index } of management.length > 0 ? management : rows.slice(0, 1)) {
+      warnings.push({
+        table: "hosts",
+        rowId: host.id,
+        column: "address",
+        message: `${hostLabel(host, index)}: device ${host.device.trim()} has management address ${wanted.join(" or ")} in a linked rack elevation.`,
+      });
+    }
+  }
+}
+
+/**
+ * The subnet that holds an address, in any VRF: the longest match in the
+ * global table first, then in each VRF in plan order. Null when none does.
+ */
+export function addressSubnet(subnets: readonly IpPlanSubnet[], value: string): IpPlanSubnet | null {
+  const address = readHostAddress(value);
+  if (!address) return null;
+  const index = indexSubnets(subnets);
+  const vrfs = ["", ...new Set(subnets.map((row) => row.vrf.trim()).filter(Boolean))];
+  for (const vrf of vrfs) {
+    const found = lookup(index, vrf, address);
+    if (found) return found;
+  }
+  return null;
+}
 
 /** Every warning for the Hosts table. */
 export function checkHosts(doc: Pick<IpPlanDocument, "subnets" | "hosts">, context: HostCheckContext = {}): IpPlanWarning[] {
@@ -280,6 +358,7 @@ export function checkHosts(doc: Pick<IpPlanDocument, "subnets" | "hosts">, conte
       }
     }
   });
+  if (context.rackAddresses) checkRackAddresses(doc, context.rackAddresses, warnings);
   return warnings;
 }
 

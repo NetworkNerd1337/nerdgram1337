@@ -23,6 +23,7 @@ import * as runbookUserTemplates from "./runbooks/userTemplates.js";
 import { isRacksPath } from "./racks/model.js";
 import * as rackElevations from "./racks/store.js";
 import { readRackCableUse } from "./cableMap/rackLinks.js";
+import { readPlansForRack } from "./ipplans/rackLinks.js";
 import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
@@ -1474,6 +1475,20 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       res.json(await readRackCableUse(filePath));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/racks/ipplans", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      const elevation = await rackElevations.readRackElevation(filePath);
+      res.json({ path: elevation.path, plans: await readPlansForRack(elevation.path) });
     } catch (err) {
       sendError(res, err);
     }

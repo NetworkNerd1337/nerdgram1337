@@ -10640,7 +10640,8 @@ path.is-inspected {
 .ipplan-table td.ipplan-rack-col {
   white-space: nowrap;
 }
-.ipplan-rack-link {
+.ipplan-rack-link,
+.rack-plan-open {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -11470,7 +11471,8 @@ path.is-inspected {
   justify-content: flex-end;
 }
 /* Tree or Map changes only the view, so it works while the plan is read-only. */
-.cable-stage.is-readonly .ipplan-overview-switch {
+.cable-stage.is-readonly .ipplan-overview-switch,
+.cable-stage.is-readonly .rack-plan-open {
   pointer-events: auto;
 }
 .ipplan-map,

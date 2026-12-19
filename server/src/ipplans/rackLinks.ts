@@ -5,6 +5,7 @@
  */
 import { listIpPlans, readIpPlan, writeIpPlan } from "./store.js";
 import { isRackElevationPath, normalizeRackPath, type IpPlanDocument } from "./model.js";
+import type { PlanForRack } from "./rackAddresses.js";
 
 /** One plan whose rack links change. `nextPath` is where the plan is after the rename. */
 export type PlanRackRewrite = { path: string; nextPath: string; document: IpPlanDocument };
@@ -66,4 +67,25 @@ export async function applyPlanRackRewrites(rewrites: readonly PlanRackRewrite[]
     }
   }
   return written;
+}
+
+/** Whether the plan links this rack elevation. Paths compare with case ignored. */
+export function planLinksElevation(doc: Pick<IpPlanDocument, "rackElevations">, elevationPath: string): boolean {
+  const wanted = normalizeRackPath(elevationPath).toLowerCase();
+  return doc.rackElevations.some((link) => normalizeRackPath(link).toLowerCase() === wanted);
+}
+
+/** The plans that link a rack elevation, sorted by path. A plan that cannot be read is skipped. */
+export async function readPlansForRack(elevationPath: string): Promise<PlanForRack[]> {
+  const out: PlanForRack[] = [];
+  for (const summary of await listIpPlans()) {
+    try {
+      const { document } = await readIpPlan(summary.path);
+      if (!planLinksElevation(document, elevationPath)) continue;
+      out.push({ path: summary.path, name: document.name.trim() || summary.path, subnets: document.subnets, hosts: document.hosts });
+    } catch {
+      // An unreadable plan is reported where it is listed.
+    }
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path));
 }
