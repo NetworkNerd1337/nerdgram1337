@@ -23,6 +23,7 @@ export type IpPlanCommandHandlers = {
   onExport: (id: CableExportId) => void;
   onAddSubnet: () => void;
   onAddVlan: () => void;
+  onAddHost: () => void;
   onNextFreeSubnet: () => void;
   onConfigSnippets: () => void;
 };
@@ -116,6 +117,15 @@ export function ipPlanEditorCommands(handlers: IpPlanCommandHandlers): PaletteCo
       order: 240.5,
       when: (ctx) => ipplans(ctx) && !ctx.readOnly,
       run: () => handlers.onAddVlan(),
+    },
+    {
+      id: "ipplans.addHost",
+      title: "Add host",
+      section: "Editor",
+      keywords: ["host", "address", "ipam", "device", "interface"],
+      order: 240.6,
+      when: (ctx) => ipplans(ctx) && !ctx.readOnly,
+      run: () => handlers.onAddHost(),
     },
     {
       id: "ipplans.createTemplate",

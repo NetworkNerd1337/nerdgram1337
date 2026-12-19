@@ -620,9 +620,12 @@ export async function renameItem(
     toRel,
     fromStat.isDirectory(),
   );
-  if (rewrites.length > 0 && !options.updateLinks) {
+  // IP and VLAN plans that link a rack elevation being renamed share the same confirmation.
+  const rackLinks = await import("./ipplans/rackLinks.js");
+  const planRewrites = await rackLinks.planRackRewrites(fromRel, toRel, fromStat.isDirectory());
+  if (rewrites.length + planRewrites.length > 0 && !options.updateLinks) {
     throw httpFail(409, "Other diagrams link here. Confirm to update those links.", "links", {
-      files: rewrites.map((item) => item.path),
+      files: [...rewrites.map((item) => item.path), ...planRewrites.map((item) => item.path)],
     });
   }
   const skippedLocked: string[] = [];
@@ -635,6 +638,16 @@ export async function renameItem(
       continue;
     }
     liveRewrites.push(rewrite);
+  }
+  const livePlanRewrites = [];
+  for (const rewrite of planRewrites) {
+    const inside =
+      rewrite.path === fromRel || (fromStat.isDirectory() && rewrite.path.startsWith(`${fromRel}/`));
+    if (!inside && (await isPathLocked(rewrite.path, false))) {
+      skippedLocked.push(rewrite.path);
+      continue;
+    }
+    livePlanRewrites.push(rewrite);
   }
 
   const holder =
@@ -671,6 +684,7 @@ export async function renameItem(
   for (const [dest, content] of pending) {
     await writeFile(dest, content, { force: true });
   }
+  updated.push(...(await rackLinks.applyPlanRackRewrites(livePlanRewrites)));
   return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 

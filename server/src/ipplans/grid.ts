@@ -17,7 +17,9 @@ import {
   type IpFamily,
   type IpPrefix,
 } from "./address.js";
+import { checkHosts, compareHosts, hostSubnets, nextFreeHostAddress, type HostCheckContext } from "./hosts.js";
 import {
+  HOST_ROLE_CHOICES,
   IPPLAN_STATUS_CHOICES,
   IPPLAN_TABLE_SPECS,
   SUBNET_PURPOSE_CHOICES,
@@ -30,6 +32,7 @@ import {
   withRowField,
   withTableRows,
   type IpPlanDocument,
+  type IpPlanHost,
   type IpPlanRow,
   type IpPlanSubnet,
   type IpPlanTable,
@@ -37,7 +40,7 @@ import {
   type OverlapApproval,
 } from "./model.js";
 
-export type IpPlanGroupBy = "none" | "vlan" | "vrf" | "purpose" | "status" | "location";
+export type IpPlanGroupBy = "none" | "vlan" | "vrf" | "purpose" | "status" | "location" | "subnet" | "role" | "device";
 
 /** Group choices for each grid. */
 export const IPPLAN_GROUP_CHOICES: Record<IpPlanTable, { id: IpPlanGroupBy; label: string }[]> = {
@@ -55,6 +58,14 @@ export const IPPLAN_GROUP_CHOICES: Record<IpPlanTable, { id: IpPlanGroupBy; labe
     { id: "purpose", label: "Purpose" },
     { id: "status", label: "Status" },
   ],
+  hosts: [
+    { id: "none", label: "None" },
+    { id: "subnet", label: "Subnet" },
+    { id: "vrf", label: "VRF" },
+    { id: "role", label: "Role" },
+    { id: "device", label: "Device" },
+    { id: "status", label: "Status" },
+  ],
 };
 
 /** Suggestions each column offers before the values a document already uses. */
@@ -65,6 +76,10 @@ export const COLUMN_CHOICES: Record<IpPlanTable, Record<string, readonly string[
   },
   vlans: {
     purpose: VLAN_PURPOSE_CHOICES,
+    status: IPPLAN_STATUS_CHOICES,
+  },
+  hosts: {
+    role: HOST_ROLE_CHOICES,
     status: IPPLAN_STATUS_CHOICES,
   },
 };
@@ -140,7 +155,12 @@ export function addRow(doc: IpPlanDocument, table: IpPlanTable): IpPlanDocument 
   const rows = tableRows(doc, table);
   const last = rows[rows.length - 1];
   const row = blankRow(table, nextRowId(doc, table));
-  if (table === "subnets") {
+  if (table === "hosts") {
+    row.vrf = last?.vrf ?? "";
+    row.status = "Planned";
+    const subnet = last ? hostSubnets(doc).get(last.id) : undefined;
+    if (subnet) row.address = nextFreeHostAddress(doc, subnet) ?? "";
+  } else if (table === "subnets") {
     row.prefix = nextSubnetPrefix(doc);
     row.vrf = last?.vrf ?? "";
     row.status = "Planned";
@@ -173,6 +193,7 @@ export function duplicateRow(doc: IpPlanDocument, table: IpPlanTable, id: string
   if (index < 0 || !source) return doc;
   const copy: IpPlanRow = { ...source, id: nextRowId(doc, table) };
   if (table === "subnets") copy.prefix = "";
+  else if (table === "hosts") copy.address = "";
   else copy.vlanId = nextVlanId(doc);
   const next = [...rows];
   next.splice(index + 1, 0, copy);
@@ -236,7 +257,9 @@ export function moveRows(doc: IpPlanDocument, table: IpPlanTable, ids: readonly 
 /** Sort subnets by VRF, then address family, then address; VLANs by VRF, then ID. Rows that do not parse go last, in their order. */
 export function sortRows(doc: IpPlanDocument, table: IpPlanTable): IpPlanDocument {
   const rows = tableRows(doc, table).map((row, index) => ({ row, index }));
-  if (table === "subnets") {
+  if (table === "hosts") {
+    rows.sort((a, b) => compareHosts(a.row as IpPlanHost, b.row as IpPlanHost) || a.index - b.index);
+  } else if (table === "subnets") {
     rows.sort((a, b) => {
       const pa = parsePrefix(a.row.prefix ?? "");
       const pb = parsePrefix(b.row.prefix ?? "");
@@ -367,14 +390,20 @@ const GROUP_EMPTY: Record<Exclude<IpPlanGroupBy, "none">, string> = {
   purpose: "No purpose",
   status: "No status",
   location: "No location",
+  subnet: "No subnet",
+  role: "No role",
+  device: "No device",
 };
 
-/** Groups keep first-seen order, so rows stay in grid order inside each group. */
-export function groupRows(rows: readonly IpPlanRow[], by: IpPlanGroupBy): RowGroup[] {
+/**
+ * Groups keep first-seen order, so rows stay in grid order inside each group.
+ * Hosts group by subnet through `subnetOf`, the derived Subnet column.
+ */
+export function groupRows(rows: readonly IpPlanRow[], by: IpPlanGroupBy, subnetOf?: ReadonlyMap<string, string>): RowGroup[] {
   if (by === "none") return [{ key: "", rows: [...rows] }];
   const groups = new Map<string, IpPlanRow[]>();
   for (const row of rows) {
-    const raw = (row[by] ?? "").trim();
+    const raw = (by === "subnet" ? (subnetOf?.get(row.id) ?? "") : (row[by] ?? "")).trim();
     const key = raw ? (by === "vlan" ? `VLAN ${raw}` : raw) : GROUP_EMPTY[by];
     const list = groups.get(key);
     if (list) list.push(row);
@@ -384,13 +413,13 @@ export function groupRows(rows: readonly IpPlanRow[], by: IpPlanGroupBy): RowGro
 }
 
 /** Values already used in a column, for the cell suggestions list. The subnet VLAN column suggests the plan's VLANs. */
-export function rowSuggestions(doc: IpPlanDocument, table: IpPlanTable, column: string): string[] {
-  const values = new Set<string>(COLUMN_CHOICES[table][column] ?? []);
+export function rowSuggestions(doc: IpPlanDocument, table: IpPlanTable, column: string, extra: readonly string[] = []): string[] {
+  const values = new Set<string>([...(COLUMN_CHOICES[table][column] ?? []), ...extra]);
   if (table === "subnets" && column === "vlan") {
     for (const vlan of doc.vlans) if (readVlanId(vlan.vlanId) !== null) values.add(vlan.vlanId.trim());
   }
   if (column === "vrf") {
-    for (const row of [...doc.subnets, ...doc.vlans]) if (row.vrf.trim()) values.add(row.vrf.trim());
+    for (const row of [...doc.subnets, ...doc.vlans, ...doc.hosts]) if (row.vrf.trim()) values.add(row.vrf.trim());
   }
   for (const row of tableRows(doc, table)) {
     const value = rowFieldValue(row, column).trim();
@@ -406,6 +435,7 @@ export function tableRowLabel(doc: IpPlanDocument, table: IpPlanTable, id: strin
   if (index < 0) return id;
   const row = rows[index]!;
   if (table === "subnets") return row.prefix?.trim() || `Subnet ${index + 1}`;
+  if (table === "hosts") return row.address?.trim() || `Host row ${index + 1}`;
   return row.vlanId?.trim() ? `VLAN ${row.vlanId.trim()}` : `VLAN row ${index + 1}`;
 }
 
@@ -682,8 +712,12 @@ function checkSubnet(doc: IpPlanDocument, row: IpPlanSubnet, index: number, vlan
   }
 }
 
-/** Every warning for the document: plan fields, subnets, VLANs, then overlaps that have no approval. */
-export function validateIpPlan(doc: IpPlanDocument): IpPlanWarning[] {
+/**
+ * Every warning for the document: plan fields, subnets, VLANs, overlaps that
+ * have no approval, then hosts. `context` carries the linked rack device
+ * names, which only the caller can read.
+ */
+export function validateIpPlan(doc: IpPlanDocument, context: HostCheckContext = {}): IpPlanWarning[] {
   const warnings: IpPlanWarning[] = [];
   checkAllocations(doc, warnings);
 
@@ -717,12 +751,14 @@ export function validateIpPlan(doc: IpPlanDocument): IpPlanWarning[] {
       message: `${overlapSentence(overlap)} Allow the overlap or change a prefix.`,
     });
   }
+  warnings.push(...checkHosts(doc, context));
   return warnings;
 }
 
 export type IpPlanSummary = {
   subnets: number;
   vlans: number;
+  hosts: number;
   ipv4: number;
   ipv6: number;
   vrfs: string[];
@@ -745,6 +781,7 @@ export function ipPlanSummary(doc: IpPlanDocument): IpPlanSummary {
   return {
     subnets: doc.subnets.length,
     vlans: doc.vlans.length,
+    hosts: doc.hosts.length,
     ipv4,
     ipv6,
     vrfs: [...vrfs].sort((a, b) => a.localeCompare(b)),

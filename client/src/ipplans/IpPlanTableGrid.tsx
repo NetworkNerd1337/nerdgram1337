@@ -6,7 +6,9 @@ import {
   type ClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { racksEditHref } from "../lib/rackPaths";
 import { NextFreeSubnetDialog } from "./NextFreeSubnetDialog";
 import {
   COLUMN_CHOICES,
@@ -31,6 +33,15 @@ import {
   type IpPlanGroupBy,
   type SubnetOverlap,
 } from "../../../server/src/ipplans/grid.ts";
+import {
+  addHostRows,
+  hostCounts,
+  hostSubnetColumn,
+  rackDeviceNames,
+  rackDeviceSuggestions,
+  rackHostCandidates,
+} from "../../../server/src/ipplans/hosts.ts";
+import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
 import {
   IPPLAN_TABLE_SPECS,
   rowFieldValue,
@@ -59,12 +70,33 @@ const BULK_FIELDS: Record<IpPlanTable, { id: string; label: string }[]> = {
     { id: "vrf", label: "VRF" },
     { id: "purpose", label: "Purpose" },
   ],
+  hosts: [
+    { id: "vrf", label: "VRF" },
+    { id: "role", label: "Role" },
+    { id: "device", label: "Device" },
+  ],
 };
 
 const EMPTY_TEXT: Record<IpPlanTable, string> = {
   subnets: "No subnets yet. Add a subnet, or paste rows from a spreadsheet into the first cell.",
   vlans: "No VLANs yet. Add a VLAN, or paste rows from a spreadsheet into the first cell.",
+  hosts: "No hosts yet. Add a host, paste rows from a spreadsheet into the first cell, or add the management addresses of linked rack devices.",
 };
+
+/** A rack elevation the plan links, as the editor loaded it. */
+export type LinkedRack = { path: string; document: RackElevationDocument };
+
+/** The rack elevation that lists a device, by lower-case name. The first rack wins. */
+function deviceRackPaths(racks: readonly LinkedRack[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const rack of racks) {
+    for (const device of rack.document.devices) {
+      const name = device.name.trim().toLowerCase();
+      if (name && !out.has(name)) out.set(name, rack.path);
+    }
+  }
+  return out;
+}
 
 /** The other prefix of an overlap, from one row's side. */
 function otherPrefix(overlap: SubnetOverlap, rowId: string, doc: IpPlanDocument): string {
@@ -73,10 +105,12 @@ function otherPrefix(overlap: SubnetOverlap, rowId: string, doc: IpPlanDocument)
 }
 
 /**
- * One table of an IP and VLAN plan as a grid: Subnets or VLANs. It has the
- * same tools as the other grids: add, copy, duplicate, delete, move, fill
- * down, bulk edit, columns, filter, and group. Subnet rows also show their
- * mask, usable hosts, and range, and mark overlaps that were allowed.
+ * One table of an IP and VLAN plan as a grid: Subnets, VLANs, or Hosts. It
+ * has the same tools as the other grids: add, copy, duplicate, delete, move,
+ * fill down, bulk edit, columns, filter, and group. Subnet rows also show
+ * their mask, usable hosts, and range, and mark overlaps that were allowed.
+ * Host rows show the subnet that holds them and the linked rack that lists
+ * their device.
  */
 export function IpPlanTableGrid({
   doc,
@@ -89,6 +123,8 @@ export function IpPlanTableGrid({
   revealRowId,
   nextFreeRequest,
   onNextFreeHandled,
+  linkedRacks = null,
+  onLinkRacks,
 }: {
   doc: IpPlanDocument;
   table: IpPlanTable;
@@ -104,6 +140,10 @@ export function IpPlanTableGrid({
   /** Open Next free subnet with this block and VRF, such as from the usage map. */
   nextFreeRequest?: { block?: string; vrf: string } | null;
   onNextFreeHandled?: () => void;
+  /** Linked rack elevations, loaded. Null while loading or when the plan links none. */
+  linkedRacks?: readonly LinkedRack[] | null;
+  /** Open the rack elevation chooser. */
+  onLinkRacks?: () => void;
 }) {
   const spec = IPPLAN_TABLE_SPECS[table];
   const listId = useId();
@@ -125,7 +165,16 @@ export function IpPlanTableGrid({
   }, [nextFreeRequest, onNextFreeHandled, readOnly, table]);
   const rows = tableRows(doc, table);
   const columns = visibleTableColumns(doc, table);
-  const warnings = useMemo(() => validateIpPlan(doc).filter((warning) => warning.table === table), [doc, table]);
+  const rackDocs = useMemo(() => (linkedRacks ?? []).map((rack) => rack.document), [linkedRacks]);
+  const rackDevices = useMemo(() => (linkedRacks && linkedRacks.length > 0 ? rackDeviceNames(rackDocs) : null), [linkedRacks, rackDocs]);
+  const deviceRacks = useMemo(() => deviceRackPaths(linkedRacks ?? []), [linkedRacks]);
+  const deviceNames = useMemo(() => rackDeviceSuggestions(rackDocs), [rackDocs]);
+  const subnetOf = useMemo(() => (table === "hosts" ? hostSubnetColumn(doc) : undefined), [doc, table]);
+  const hostsPerSubnet = useMemo(() => (table === "subnets" && doc.hosts.length > 0 ? hostCounts(doc) : null), [doc, table]);
+  const warnings = useMemo(
+    () => validateIpPlan(doc, { rackDevices }).filter((warning) => warning.table === table),
+    [doc, table, rackDevices],
+  );
   const approved = useMemo(() => (table === "subnets" ? approvedOverlapRows(doc) : new Map<string, SubnetOverlap[]>()), [doc, table]);
   const unapproved = useMemo(() => {
     const ids = new Set<string>();
@@ -137,7 +186,10 @@ export function IpPlanTableGrid({
     }
     return ids;
   }, [doc, table]);
-  const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
+  const groups = useMemo(
+    () => groupRows(filterRows(table, tableRows(doc, table), filter), group, subnetOf),
+    [doc, table, filter, group, subnetOf],
+  );
   const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: IPPLAN_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
   const rowsOf = (item: typeof doc) => tableRows(item, table);
@@ -186,7 +238,24 @@ export function IpPlanTableGrid({
   const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
   const showFacts = table === "subnets";
   const showOverlap = showFacts && approved.size > 0;
-  const extraColumns = (showFacts ? 3 : 0) + (showOverlap ? 1 : 0);
+  const showHostCount = hostsPerSubnet !== null;
+  const showSubnet = table === "hosts";
+  const showRack = showSubnet && deviceRacks.size > 0;
+  const extraColumns = (showFacts ? 3 : 0) + (showOverlap ? 1 : 0) + (showHostCount ? 1 : 0) + (showSubnet ? 1 : 0) + (showRack ? 1 : 0);
+
+  const addFromRacks = () => {
+    const candidates = rackHostCandidates(doc, rackDocs);
+    if (candidates.length === 0) {
+      setHint("The linked rack elevations have no management addresses that are not already hosts.");
+      return;
+    }
+    const next = addHostRows(
+      doc,
+      candidates.map((item) => ({ ...item, vrf: "", role: "Management", interface: "Mgmt" })),
+    );
+    setHint(`Added ${candidates.length} ${candidates.length === 1 ? "host" : "hosts"} from rack device management addresses.`);
+    changeAndReveal(next, next.hosts[doc.hosts.length]?.id);
+  };
 
   return (
     <div className="cable-grid-wrap">
@@ -206,6 +275,16 @@ export function IpPlanTableGrid({
               }}
             >
               Next free subnet
+            </button>
+          ) : null}
+          {table === "hosts" && onLinkRacks ? (
+            <button type="button" className="btn" disabled={locked} onClick={onLinkRacks}>
+              Rack elevations{doc.rackElevations.length > 0 ? ` (${doc.rackElevations.length})` : ""}
+            </button>
+          ) : null}
+          {table === "hosts" && rackDocs.length > 0 ? (
+            <button type="button" className="btn" disabled={locked} onClick={addFromRacks}>
+              Add from rack devices
             </button>
           ) : null}
           <button
@@ -340,9 +419,24 @@ export function IpPlanTableGrid({
                   </th>
                 </>
               ) : null}
+              {showHostCount ? (
+                <th scope="col" className="ipplan-fact-col" title="Host rows in this subnet.">
+                  Hosts
+                </th>
+              ) : null}
               {showOverlap ? (
                 <th scope="col" className="ipplan-fact-col">
                   Overlap
+                </th>
+              ) : null}
+              {showSubnet ? (
+                <th scope="col" className="ipplan-fact-col" title="The smallest subnet in the host's VRF that holds the address.">
+                  Subnet
+                </th>
+              ) : null}
+              {showRack ? (
+                <th scope="col" className="ipplan-fact-col" title="The linked rack elevation that lists the device.">
+                  Rack
                 </th>
               ) : null}
             </tr>
@@ -362,6 +456,9 @@ export function IpPlanTableGrid({
                   doc={doc}
                   showFacts={showFacts}
                   showOverlap={showOverlap}
+                  hostsPerSubnet={hostsPerSubnet}
+                  subnetOf={subnetOf}
+                  deviceRacks={showRack ? deviceRacks : null}
                   extraColumns={extraColumns}
                   approved={approved}
                   unapproved={unapproved}
@@ -392,7 +489,7 @@ export function IpPlanTableGrid({
         ? null
         : columns.map((column) => (
             <datalist id={`${listId}-${column.id}`} key={column.id}>
-              {rowSuggestions(doc, table, column.id).map((value) => (
+              {rowSuggestions(doc, table, column.id, table === "hosts" && column.id === "device" ? deviceNames : []).map((value) => (
                 <option key={value} value={value} />
               ))}
             </datalist>
@@ -484,7 +581,7 @@ export function IpPlanTableGrid({
                 onChange={(event) => setBulkPatch((current) => ({ ...current, [field.id]: event.target.value }))}
               />
               <datalist id={`${listId}-bulk-${field.id}`}>
-                {rowSuggestions(doc, table, field.id).map((value) => (
+                {rowSuggestions(doc, table, field.id, table === "hosts" && field.id === "device" ? deviceNames : []).map((value) => (
                   <option key={value} value={value} />
                 ))}
               </datalist>
@@ -506,6 +603,9 @@ function GroupRows({
   doc,
   showFacts,
   showOverlap,
+  hostsPerSubnet,
+  subnetOf,
+  deviceRacks,
   extraColumns,
   approved,
   unapproved,
@@ -528,6 +628,9 @@ function GroupRows({
   doc: IpPlanDocument;
   showFacts: boolean;
   showOverlap: boolean;
+  hostsPerSubnet: ReadonlyMap<string, number> | null;
+  subnetOf?: ReadonlyMap<string, string>;
+  deviceRacks: ReadonlyMap<string, string> | null;
   extraColumns: number;
   approved: Map<string, SubnetOverlap[]>;
   unapproved: Set<string>;
@@ -597,6 +700,7 @@ function GroupRows({
                 </td>
               </>
             ) : null}
+            {hostsPerSubnet ? <td className="ipplan-fact-col">{hostsPerSubnet.get(row.id) ?? 0}</td> : null}
             {showOverlap ? (
               <td className="ipplan-fact-col">
                 {allowed.map((overlap) => {
@@ -626,10 +730,30 @@ function GroupRows({
                 })}
               </td>
             ) : null}
+            {subnetOf ? <td className="ipplan-fact-col ipplan-mono">{subnetOf.get(row.id) ?? ""}</td> : null}
+            {deviceRacks ? (
+              <td className="ipplan-rack-col">
+                <RackLink device={row.device ?? ""} deviceRacks={deviceRacks} presenting={presenting} />
+              </td>
+            ) : null}
           </tr>
         );
       })}
     </>
+  );
+}
+
+/** Open rack: the linked rack elevation that lists the host's device. */
+function RackLink({ device, deviceRacks, presenting }: { device: string; deviceRacks: ReadonlyMap<string, string>; presenting: boolean }) {
+  const name = device.trim();
+  const rackPath = name ? deviceRacks.get(name.toLowerCase()) : undefined;
+  if (!rackPath) return null;
+  const file = rackPath.split("/").pop() ?? rackPath;
+  if (presenting) return <span>{file}</span>;
+  return (
+    <Link className="ipplan-rack-link" to={racksEditHref(rackPath)} aria-label={`Open rack elevation ${file} for ${name}`} title={rackPath}>
+      Open rack
+    </Link>
   );
 }
 

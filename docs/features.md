@@ -1489,7 +1489,7 @@ On the dashboard, plans have their own collapsible **IP and VLAN plans** section
 
 ### Plan, subnets, and VLANs
 
-The editor has six tabs: **Overview**, **Subnets**, **VLANs**, **Plan**, **Config snippets**, and **Where used**. **Plan** has folding groups:
+The editor has seven tabs: **Overview**, **Subnets**, **VLANs**, **Hosts**, **Plan**, **Config snippets**, and **Where used**. **Plan** has folding groups:
 
 | Group | Fields |
 | --- | --- |
@@ -1505,11 +1505,63 @@ The editor has six tabs: **Overview**, **Subnets**, **VLANs**, **Plan**, **Confi
 | Subnets | Prefix, Name, VLAN, VRF, Gateway, DHCP start, DHCP end, DHCP server or relay, Reserved ranges, Purpose, Location, Status, Notes |
 | VLANs | VLAN ID, Name, Purpose, VRF, Status, Notes |
 
-The Subnets grid also shows **Mask**, **Usable**, and **Usable range**, worked out from the prefix, for IPv4 and IPv6. Changing a VLAN ID in the VLANs grid changes it on the subnets that use it. **Duplicate** on a subnet leaves the copy's prefix blank, so it does not overlap the original.
+The Subnets grid also shows **Mask**, **Usable**, and **Usable range**, worked out from the prefix, for IPv4 and IPv6. When the plan has [host rows](#hosts), it also shows **Hosts**, the number of host rows in each subnet. Changing a VLAN ID in the VLANs grid changes it on the subnets that use it. **Duplicate** on a subnet leaves the copy's prefix blank, so it does not overlap the original.
 
 **Overview** shows the totals, the checks, and each VRF's address blocks with how much of each block is in subnets and the subnets nested by prefix. Choosing a check or a prefix opens its row.
 
 The checks name a missing or bad prefix, a prefix with host bits set, a VLAN that is not a number from 1 to 4094, listed twice, or missing from the VLANs table, a subnet outside the plan's allocations, a DHCP scope with no start or end, in the wrong order, or covering the gateway or a reserved range, and a reserved range that is not an address or a range or is outside its subnet. These checks never block a save.
+
+### Hosts
+
+**Hosts** is a third grid, with one row per planned address. It is IPAM-lite: it records the plan and is not a live address database. NerdGram does not ping, scan, resolve, or lease anything, and keeps no address history beyond the file's [History](#ip-and-vlan-plan-editor). The grid has the same toolbar as Subnets and VLANs, and **Add host** is also in the command palette.
+
+| Column | What it holds |
+| --- | --- |
+| Address | One IPv4 or IPv6 address. A trailing `/len`, such as `10.20.0.5/24`, is accepted and ignored |
+| VRF | Blank is the global table, as on Subnets |
+| Hostname, Device, Interface | Free text. **Device** suggests the device names in the linked rack elevations |
+| Role | Gateway, Server, Switch, Router, Firewall, Access point, Printer, Camera, Load balancer, Management, Loopback, Reserved, or Other. Other text is allowed |
+| Status | Planned, Reserved, Active, or Deprecated |
+| MAC address | `00:1a:2b:3c:4d:5e`, `00-1a-…`, `001a.2b3c.4d5e`, or 12 hex digits |
+| Notes | Several lines |
+
+Two read-only columns are worked out:
+
+- **Subnet** is the smallest subnet in the host's VRF that holds the address. **Group** by **Subnet** uses it.
+- **Rack** links to the linked rack elevation that lists the host's device.
+
+**Add host** copies the VRF of the last host. It fills in the next free address in that host's subnet, skipping:
+
+- the gateway
+- the DHCP scope
+- reserved ranges
+- addresses already listed in that VRF
+- the network address, for IPv4. An IPv6 subnet also skips its first address, the subnet-router anycast address.
+
+**Duplicate** leaves the copy's address blank.
+
+The checks name:
+
+- a host with no address, or an address that does not parse
+- an address listed twice in one VRF
+- an address in no subnet of its VRF
+- the network or broadcast address of an IPv4 subnet of /30 or larger
+- an address inside the subnet's DHCP scope
+- a **Gateway** role on an address that is not the subnet's gateway
+- a bad MAC address
+- a device that is not in a linked rack elevation, when the plan links one
+
+The checks never block a save. **Overview** adds a **Hosts** total. When the plan has hosts, each subnet in the tree also shows its host rows and its free addresses. Free means not the gateway, not in the DHCP scope, not reserved, and not a host.
+
+**Rack elevations** in the Hosts toolbar links the plan to `.racks.json` files in the library, up to 50. Linking only reads those files. Once a rack is linked:
+
+- the device check and the Device suggestions use its device names
+- **Rack** shows **Open rack**
+- **Add from rack devices** adds one host per device **Management address** that the table does not list yet, with the device name, the **Management** role, the `Mgmt` interface, and **Active** when the device is Active, or **Planned** otherwise
+
+Renaming or moving a linked rack elevation, or a folder that holds one, asks first, as a renamed diagram link target does, then rewrites the link in each plan.
+
+A plan with no host rows and no rack links is saved exactly as before, so older NerdGram versions and scripts read it unchanged. The `/api/v1/ipplans` routes and the MCP plan tools read and write `hosts` and `rackElevations` with the rest of the document. See [Tool documents](api.md#tool-documents).
 
 ### Overlapping subnets
 
@@ -1586,11 +1638,11 @@ The open plan uses the same full-bleed editor as the other tools: the folder bre
 
 ### Import a subnet table
 
-**Import CSV** reads a CSV or tab-separated table with a header row. A plain table is read as subnets when it has a prefix column, and as VLANs when it has a VLAN ID column and no prefix column. Headers are matched by column name and common spellings. A subnet that names a VLAN the file does not list adds that VLAN. A CSV exported from a plan fills the plan fields, subnets, and VLANs. Review shows the counts and any overlaps before anything is written.
+**Import CSV** reads a CSV or tab-separated table with a header row. A plain table is read as hosts when it has an address column (`Address`, `IP`, `IP address`), as subnets when it has a prefix column, and as VLANs when it has a VLAN ID column and no prefix column. Headers are matched by column name and common spellings. A subnet that names a VLAN the file does not list adds that VLAN. A CSV exported from a plan fills the plan fields, subnets, VLANs, and hosts. Review shows the counts and any overlaps before anything is written.
 
 ### IP and VLAN plan export
 
-**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. **CSV** is the whole plan in one file, with **Plan**, **Subnets**, and **VLANs** sections, and the subnet facts as extra read-only columns. It imports back with **Import CSV**. **PDF** and **Print** put the plan record, then each table, on white pages. **Share (HTML)** is one offline HTML file. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+**Export** offers CSV, JSON, PDF, Print, and **Share (HTML)**. **CSV** is the whole plan in one file, with **Plan**, **Subnets**, and **VLANs** sections, plus **Hosts** when the plan has host rows. The subnet facts and the host **Subnet** are extra read-only columns. It imports back with **Import CSV**, which ignores those columns. **PDF** and **Print** put the plan record, then each table, on white pages. **Present** adds a **Hosts** part when the plan has hosts. **Share (HTML)** is one offline HTML file. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
 
 ### IP and VLAN plan templates
 

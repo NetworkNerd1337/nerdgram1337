@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
@@ -59,6 +59,8 @@ import { readFailureMessage } from "../lib/readError";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { downloadIpPlanShareDocument } from "./shareIpPlan";
 import { IpPlanTableGrid } from "./IpPlanTableGrid";
+import { IpPlanRackLinksDialog, useLinkedRacks } from "./IpPlanRackLinks";
+import { rackDeviceNames } from "../../../server/src/ipplans/hosts.ts";
 import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanPresent } from "./IpPlanPresent";
 import { IpPlanOverview, IpPlanSummaryLine, type IpPlanJump, type IpPlanOverviewMode } from "./IpPlanOverview";
@@ -81,10 +83,14 @@ const IPPLAN_VIEWS: { id: IpPlanView; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "subnets", label: "Subnets" },
   { id: "vlans", label: "VLANs" },
+  { id: "hosts", label: "Hosts" },
   { id: "plan", label: "Plan" },
   { id: "config", label: "Config snippets" },
   { id: "usage", label: "Where used" },
 ];
+
+/** Stable empty list, so a plan with no rack links does not reload. */
+const NO_LINKS: string[] = [];
 
 function viewFromParam(value: string | null): IpPlanView {
   return IPPLAN_VIEWS.some((item) => item.id === value) ? (value as IpPlanView) : "overview";
@@ -275,6 +281,12 @@ export function IpPlanEditor({
   const [serverOverlap, setServerOverlap] = useState("");
   const [revokePrompt, setRevokePrompt] = useState<SubnetOverlap | null>(null);
   const [jump, setJump] = useState<IpPlanJump | null>(null);
+  const [rackLinksOpen, setRackLinksOpen] = useState(false);
+  const linked = useLinkedRacks(doc?.rackElevations ?? NO_LINKS);
+  const linkedRackDevices = useMemo(
+    () => (linked.racks && linked.racks.length > 0 ? rackDeviceNames(linked.racks.map((rack) => rack.document)) : null),
+    [linked.racks],
+  );
   /** Overlaps with no approval stop every save until someone allows them or changes a prefix. */
   const blockingOverlaps = doc ? unapprovedOverlaps(doc) : [];
   const blocked = blockingOverlaps.length > 0;
@@ -1075,6 +1087,11 @@ export function IpPlanEditor({
           applyEdit(addRow(doc, "vlans"));
           setView("vlans");
         },
+        onAddHost: () => {
+          if (!doc || readOnly) return;
+          applyEdit(addRow(doc, "hosts"));
+          setView("hosts");
+        },
       }),
     );
   });
@@ -1388,6 +1405,7 @@ export function IpPlanEditor({
                 onModeChange={changeOverviewMode}
                 onJump={jumpTo}
                 onFindFree={readOnly ? undefined : findFreeFromMap}
+                rackDevices={linkedRackDevices}
               />
             ) : view === "plan" ? (
               <IpPlanPlanFields doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} />
@@ -1406,6 +1424,8 @@ export function IpPlanEditor({
                 revealRowId={jump?.table === view ? jump.rowId : null}
                 nextFreeRequest={view === "subnets" ? nextFreeRequest : null}
                 onNextFreeHandled={clearNextFreeRequest}
+                linkedRacks={linked.racks}
+                onLinkRacks={readOnly ? undefined : () => setRackLinksOpen(true)}
               />
             )}
           </div>
@@ -1416,6 +1436,17 @@ export function IpPlanEditor({
             subtitle={ipPlanSubtitle(doc)}
             sections={ipPlanPrintSections(doc, { usageMap: overviewMode === "map" })}
             onDone={endPrint}
+          />
+        ) : null}
+        {doc && rackLinksOpen && !readOnly ? (
+          <IpPlanRackLinksDialog
+            linked={doc.rackElevations}
+            missing={linked.missing}
+            onClose={() => setRackLinksOpen(false)}
+            onApply={(paths) => {
+              setRackLinksOpen(false);
+              if (paths.join("\n") !== doc.rackElevations.join("\n")) applyEdit({ ...doc, rackElevations: paths });
+            }}
           />
         ) : null}
         {takeoverOpen ? <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} /> : null}

@@ -10,7 +10,7 @@ import {
   type IpPlanRow,
 } from "./model.js";
 
-const SINGULAR: Record<IpPlanTable, string> = { subnets: "Subnet", vlans: "VLAN" };
+const SINGULAR: Record<IpPlanTable, string> = { subnets: "Subnet", vlans: "VLAN", hosts: "Host" };
 
 /** Every column, including blanks, so a change to any field counts. The table name leads the line. */
 function lineOf(table: IpPlanTable, row: IpPlanRow): string {
@@ -65,6 +65,7 @@ export function diffIpPlanText(fromText: string, toText: string): DiagramDiff {
   const counts: Record<IpPlanTable, Counts> = {
     subnets: { added: 0, removed: 0, changed: 0 },
     vlans: { added: 0, removed: 0, changed: 0 },
+    hosts: { added: 0, removed: 0, changed: 0 },
   };
   let line = 0;
   for (const table of IPPLAN_TABLES) {
@@ -108,6 +109,18 @@ export function diffIpPlanText(fromText: string, toText: string): DiagramDiff {
       extras.push(`Changed hidden columns from ${quoted(fromHidden)} to ${quoted(toHidden)}.`);
       rows.push(markedRow(`hidden columns: ${fromHidden || "none"}`, `hidden columns: ${toHidden || "none"}`));
     }
+  }
+  const fromRacks = new Set(fromDoc?.rackElevations ?? []);
+  const toRacks = new Set(toDoc?.rackElevations ?? []);
+  for (const item of toRacks) {
+    if (fromRacks.has(item)) continue;
+    extras.push(`Linked rack elevation \`${item}\`.`);
+    rows.push(markedRow(null, `Rack elevation: ${item}`));
+  }
+  for (const item of fromRacks) {
+    if (toRacks.has(item)) continue;
+    extras.push(`Unlinked rack elevation \`${item}\`.`);
+    rows.push(markedRow(`Rack elevation: ${item}`, null));
   }
   const approvalLine = (item: IpPlanDocument["overlapApprovals"][number]) =>
     `Overlap allowed: ${item.prefixes[0]} and ${item.prefixes[1]} in ${item.vrf || "Global"}${item.note.trim() ? ` (${item.note.trim()})` : ""}`;

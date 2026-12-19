@@ -39,6 +39,7 @@ import { listIpPlans, readIpPlan, writeIpPlan } from "./ipplans/store.js";
 import { IPPLAN_TEMPLATES, ipPlanTemplateById } from "./ipplans/templates.js";
 import { listUserIpPlanTemplates, readUserIpPlanTemplate } from "./ipplans/userTemplates.js";
 import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
+import { rackDeviceNames } from "./ipplans/hosts.js";
 
 import { CABLE_IMPORT_FORMATS, TOOL_KIND_INFO, TOOL_KINDS, toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 
@@ -81,7 +82,7 @@ type Kind = {
   list: () => Promise<Record<string, unknown>[]>;
   read: (path: string) => Promise<{ path: string; hash: string; document: unknown }>;
   write: (path: string, document: unknown, options: ToolWriteOptions) => Promise<ToolWriteResult>;
-  warnings: (document: never) => unknown[];
+  warnings: (document: never) => unknown[] | Promise<unknown[]>;
   csvRows: (document: never) => string[][];
   importText: (text: string, name: string, options: ToolImportOptions) => ToolImport;
   builtinTemplates: readonly { id: string; title: string; description: string; tags: readonly string[]; summary: readonly string[] }[];
@@ -173,7 +174,7 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listIpPlans,
     read: readIpPlan,
     write: writeIpPlan,
-    warnings: (document) => validateIpPlan(document),
+    warnings: async (document: IpPlanDocument) => validateIpPlan(document, { rackDevices: await linkedRackDevices(document) }),
     csvRows: (document) => ipPlanCsvRows(document),
     importText: (text, name, options) => {
       const result = importIpPlanTable(text, name);
@@ -188,6 +189,23 @@ const KINDS: Record<ToolKind, Kind> = {
     savedTemplate: readUserIpPlanTemplate,
   },
 };
+
+/**
+ * Device names in the rack elevations a plan links, for the host device
+ * check. A link that cannot be read is skipped. Null when the plan links no
+ * readable rack, so the check is left out, as in the editor.
+ */
+async function linkedRackDevices(document: IpPlanDocument): Promise<Set<string> | null> {
+  const racks = [];
+  for (const link of document.rackElevations) {
+    try {
+      racks.push((await readRackElevation(link)).document);
+    } catch {
+      // Missing or unreadable: no devices from it.
+    }
+  }
+  return racks.length > 0 ? rackDeviceNames(racks) : null;
+}
 
 /** The kind of a path, which must end in that kind's extension when a kind is given. */
 export function requireToolPath(filePath: unknown, kind?: ToolKind): { kind: ToolKind; path: string } {
@@ -354,7 +372,7 @@ export async function trashToolDocument(filePath: unknown, kind?: ToolKind, lock
 
 export async function checkToolDocument(filePath: unknown, kind?: ToolKind) {
   const read = await readToolDocument(filePath, kind);
-  const warnings = KINDS[read.kind].warnings(read.document as never);
+  const warnings = await KINDS[read.kind].warnings(read.document as never);
   return { kind: read.kind, path: read.path, hash: read.hash, warnings };
 }
 

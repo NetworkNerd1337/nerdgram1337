@@ -18,7 +18,7 @@ const CELL_TEXT_CAP = 1000;
 const APPROVAL_NOTE_CAP = 500;
 const MAX_APPROVALS = 5000;
 
-export const IPPLAN_TABLES = ["subnets", "vlans"] as const;
+export const IPPLAN_TABLES = ["subnets", "vlans", "hosts"] as const;
 export type IpPlanTable = (typeof IPPLAN_TABLES)[number];
 
 export const VLAN_PURPOSE_CHOICES = [
@@ -71,11 +71,39 @@ export const SUBNET_FIELDS = [
   "notes",
 ] as const;
 
+/**
+ * Every host column, in grid order. Each one is plain text. A host row is one
+ * planned address: IPAM-lite, with no discovery and no lease history.
+ */
+export const HOST_FIELDS = ["address", "vrf", "hostname", "device", "interface", "role", "status", "mac", "notes"] as const;
+
+export const HOST_ROLE_CHOICES = [
+  "Gateway",
+  "Server",
+  "Switch",
+  "Router",
+  "Firewall",
+  "Access point",
+  "Printer",
+  "Camera",
+  "Load balancer",
+  "Management",
+  "Loopback",
+  "Reserved",
+  "Other",
+] as const;
+
+/** Most rack elevations one plan links. */
+export const MAX_RACK_LINKS = 50;
+export const RACK_ELEVATION_EXT = ".racks.json";
+
 export type VlanField = (typeof VLAN_FIELDS)[number];
 export type SubnetField = (typeof SUBNET_FIELDS)[number];
+export type HostField = (typeof HOST_FIELDS)[number];
 
 export type IpPlanVlan = { id: string } & Record<VlanField, string>;
 export type IpPlanSubnet = { id: string } & Record<SubnetField, string>;
+export type IpPlanHost = { id: string } & Record<HostField, string>;
 /** A row of either table. */
 export type IpPlanRow = { id: string } & Record<string, string>;
 
@@ -106,10 +134,23 @@ export const SUBNET_COLUMNS: { id: SubnetField; label: string }[] = [
   { id: "notes", label: "Notes" },
 ];
 
+export const HOST_COLUMNS: { id: HostField; label: string }[] = [
+  { id: "address", label: "Address" },
+  { id: "vrf", label: "VRF" },
+  { id: "hostname", label: "Hostname" },
+  { id: "device", label: "Device" },
+  { id: "interface", label: "Interface" },
+  { id: "role", label: "Role" },
+  { id: "status", label: "Status" },
+  { id: "mac", label: "MAC address" },
+  { id: "notes", label: "Notes" },
+];
+
 /** Columns a new document starts with hidden, per table. Columns can show them again. */
 export const DEFAULT_HIDDEN_COLUMNS: Record<IpPlanTable, string[]> = {
   subnets: ["dhcpServer", "location"],
   vlans: [],
+  hosts: [],
 };
 
 export type IpPlanTableSpec = {
@@ -150,6 +191,17 @@ export const IPPLAN_TABLE_SPECS: Record<IpPlanTable, IpPlanTableSpec> = {
     keyColumn: "vlanId",
     idPrefix: "v",
     max: 4094 * 8,
+  },
+  hosts: {
+    table: "hosts",
+    label: "Hosts",
+    noun: "host",
+    nounPlural: "hosts",
+    fields: HOST_FIELDS,
+    columns: HOST_COLUMNS,
+    keyColumn: "address",
+    idPrefix: "h",
+    max: 20000,
   },
 };
 
@@ -252,6 +304,10 @@ export type IpPlanDocument = {
   hiddenColumns: Record<IpPlanTable, string[]>;
   subnets: IpPlanSubnet[];
   vlans: IpPlanVlan[];
+  /** Planned addresses. Left out of the file while empty, so an older plan is not rewritten. */
+  hosts: IpPlanHost[];
+  /** Library paths of linked rack elevations, for device names. Left out of the file while empty. */
+  rackElevations: string[];
   overlapApprovals: OverlapApproval[];
   /** Omitted when the file has no tags. */
   tags?: string[];
@@ -297,9 +353,12 @@ export function emptyIpPlan(name = DEFAULT_IPPLAN_NAME): IpPlanDocument {
     hiddenColumns: {
       subnets: [...DEFAULT_HIDDEN_COLUMNS.subnets],
       vlans: [...DEFAULT_HIDDEN_COLUMNS.vlans],
+      hosts: [...DEFAULT_HIDDEN_COLUMNS.hosts],
     },
     subnets: [],
     vlans: [],
+    hosts: [],
+    rackElevations: [],
     overlapApprovals: [],
   };
 }
@@ -361,6 +420,32 @@ function readHidden(value: unknown): Record<IpPlanTable, string[]> {
   return hidden;
 }
 
+/** A library path in the form plans store: forward slashes, no leading slash. */
+export function normalizeRackPath(value: string): string {
+  return value.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+}
+
+export function isRackElevationPath(value: string): boolean {
+  return normalizeRackPath(value).toLowerCase().endsWith(RACK_ELEVATION_EXT);
+}
+
+function readRackLinks(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (out.length >= MAX_RACK_LINKS) break;
+    if (typeof item !== "string") continue;
+    const path = normalizeRackPath(item).slice(0, 1000);
+    if (!isRackElevationPath(path) || path.split("/").includes("..")) continue;
+    const key = path.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(path);
+  }
+  return out;
+}
+
 /** The key one approval is stored under: the VRF, case ignored, and the sorted prefixes. */
 export function approvalKey(vrf: string, a: string, b: string): string {
   const [first, second] = [a, b].sort();
@@ -418,9 +503,33 @@ export function normalizeIpPlan(value: unknown): IpPlanDocument | null {
     hiddenColumns: readHidden(record.hiddenColumns),
     subnets: readRows("subnets", record.subnets) as IpPlanSubnet[],
     vlans: readRows("vlans", record.vlans) as IpPlanVlan[],
+    hosts: readRows("hosts", record.hosts) as IpPlanHost[],
+    rackElevations: readRackLinks(record.rackElevations),
     overlapApprovals: readApprovals(record.overlapApprovals),
     ...(tags ? { tags } : {}),
   };
+}
+
+/**
+ * The text a plan file holds. An empty Hosts table, its default hidden
+ * columns, and an empty rack link list are left out, so a plan with no host
+ * rows is written exactly as before hosts existed.
+ */
+export function ipPlanFileText(doc: IpPlanDocument): string {
+  const { hosts, rackElevations, hiddenColumns, ...rest } = doc;
+  const { hosts: hiddenHosts, ...hiddenRest } = hiddenColumns;
+  const keepHidden = hiddenHosts.length > 0 || hosts.length > 0 ? hiddenColumns : hiddenRest;
+  const out: Record<string, unknown> = { ...rest, hiddenColumns: keepHidden };
+  // Keep the key order of older files: hosts and links after vlans.
+  const ordered: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(out)) {
+    if (key === "overlapApprovals") {
+      if (hosts.length > 0) ordered.hosts = hosts;
+      if (rackElevations.length > 0) ordered.rackElevations = rackElevations;
+    }
+    ordered[key] = value;
+  }
+  return `${JSON.stringify(ordered)}\n`;
 }
 
 export function isTableField(table: IpPlanTable, id: string): boolean {
