@@ -24,6 +24,7 @@ vi.mock("../src/api", () => ({
     }
   },
   api: {
+    linkedIdUsage: vi.fn(async () => ({ path: "", diagrams: [], ids: {} })),
     readCableMap: vi.fn(async () => ({
       path: "Sites/Lab.cablemap.json",
       hash: "abc",

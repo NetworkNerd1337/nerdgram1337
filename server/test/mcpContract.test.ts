@@ -53,6 +53,10 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_document_put: ["path", "document", "expectedHash"],
   nerdgram_document_import: ["path", "text", "name", "format", "overlapNote", "force"],
   nerdgram_ipplan_retag: ["path", "changes"],
+  nerdgram_cablemap_usage: ["path"],
+  nerdgram_cablemap_retag: ["path", "changes"],
+  nerdgram_circuit_usage: ["path"],
+  nerdgram_circuit_retag: ["path", "changes"],
 };
 
 function app() {

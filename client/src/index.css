@@ -9654,9 +9654,16 @@ path.is-inspected {
 .cable-editor-frame > .cable-note,
 .cable-editor-frame > .reference-hint,
 .cable-editor-frame > .status-banner,
-.cable-editor-frame > .error-banner {
+.cable-editor-frame > .error-banner,
+.cable-editor-frame > .linked-use-wrap {
   margin-left: 1rem;
   margin-right: 1rem;
+}
+/* Where used in the cable map and circuit inventory editors: a panel above the grid. */
+.linked-use-wrap {
+  margin-bottom: var(--dialog-gap);
+  padding-bottom: var(--dialog-gap);
+  border-bottom: 1px solid var(--line);
 }
 
 .cable-editor-tags .tag-combobox {

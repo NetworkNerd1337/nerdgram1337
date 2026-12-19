@@ -7,6 +7,10 @@ import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
 import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { HeaderActions } from "../components/HeaderActions";
 import { Modal } from "../components/Modal";
+import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
+import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
+import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
+import { circuitIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { CableExportMenu, type CableExportId } from "../cable/CableExportMenu";
@@ -172,6 +176,12 @@ export function CircuitEditor({
   const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
+  const linkedUse = useLinkedIdUsage("circuit", path);
+  const refreshUsage = linkedUse.refresh;
+  const usageRef = linkedUse.usageRef;
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [usedPrompt, setUsedPrompt] = useState<{ next: CircuitInventoryDocument; changes: UsedIdChange[] } | null>(null);
+  const [retagNotice, setRetagNotice] = useState("");
 
   useEffect(() => {
     if (presenting || searchParams.get("present") !== "1") return;
@@ -241,6 +251,22 @@ export function CircuitEditor({
     pendingCell.current = kept;
     setPendingEdit(kept);
   }, []);
+
+  /** Grid edits come through here. A circuit ID that diagrams use asks whether to update those diagrams first. */
+  const applyEdit = useCallback(
+    (proposed: CircuitInventoryDocument) => {
+      const before = docRef.current;
+      if (!before || readOnlyRef.current) return;
+      const changes = usedIdChanges(circuitIdRows(before), circuitIdRows(proposed), usageRef.current);
+      if (changes.length > 0) {
+        setUsedPrompt({ next: proposed, changes });
+        return;
+      }
+      docRef.current = proposed;
+      setDoc(proposed);
+    },
+    [usageRef],
+  );
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -430,6 +456,7 @@ export function CircuitEditor({
         setConflict("");
         setNameClash("");
         onSaved();
+        if (saved.path === path) refreshUsage(saved.path);
         if (!filePath || filePath !== saved.path) {
           navigate(circuitInventoryEditHref(saved.path), { replace: true, state: { savedNotice } });
         }
@@ -453,7 +480,7 @@ export function CircuitEditor({
         setBusy(false);
       }
     },
-    [copyName, doc, filePath, hash, navigate, onSaved, path],
+    [copyName, doc, filePath, hash, navigate, onSaved, path, refreshUsage],
   );
 
   const flushAutosave = useCallback(() => {
@@ -469,11 +496,15 @@ export function CircuitEditor({
       let current = docRef.current;
       const pending = pendingCell.current;
       if (current && pending) {
-        current = updateCircuit(current, pending.circuitId, pending.column, pending.value);
-        pendingCell.current = null;
-        setPendingEdit(null);
-        docRef.current = current;
-        setDoc(current);
+        const candidate = updateCircuit(current, pending.circuitId, pending.column, pending.value);
+        // A typed circuit ID that diagrams use waits in its cell; the question opens when the cell is left.
+        if (usedIdChanges(circuitIdRows(current), circuitIdRows(candidate), usageRef.current).length === 0) {
+          current = candidate;
+          pendingCell.current = null;
+          setPendingEdit(null);
+          docRef.current = current;
+          setDoc(current);
+        }
       }
       if (!currentPath || !current || readOnlyRef.current || !lockHeldRef.current || conflictRef.current) return;
       if (!normalizeCircuitInventory(current)) {
@@ -503,6 +534,7 @@ export function CircuitEditor({
           setPendingEdit(pendingCell.current);
         }
         onSaved();
+        refreshUsage(currentPath);
       } catch (err) {
         if (pathRef.current !== currentPath) return;
         if (err instanceof ApiError && err.status === 409 && err.code !== "exists") {
@@ -532,7 +564,7 @@ export function CircuitEditor({
         }
       }
     }
-  }, [onSaved]);
+  }, [onSaved, refreshUsage, usageRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -561,6 +593,47 @@ export function CircuitEditor({
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
   }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+
+  const changeDocumentOnly = () => {
+    if (!usedPrompt) return;
+    docRef.current = usedPrompt.next;
+    setDoc(usedPrompt.next);
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+  };
+
+  const cancelUsed = () => {
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+  };
+
+  /** Save the inventory with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
+  const updateDiagrams = async () => {
+    if (!usedPrompt) return;
+    const { next, changes } = usedPrompt;
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+    docRef.current = next;
+    setDoc(next);
+    const target = pathRef.current;
+    if (!target) return;
+    await flushRef.current();
+    if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
+      setError("The circuit inventory was not saved, so the diagrams were not changed. Save the inventory, then change the circuit ID again.");
+      return;
+    }
+    try {
+      const result = await api.retagLinkedIds("circuit", target, changes.map((change) => change.retag));
+      setRetagNotice(retagSummary(result));
+      refreshUsage(target);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+    }
+  };
 
   const confirmTakeover = async () => {
     if (!path) return;
@@ -865,6 +938,14 @@ export function CircuitEditor({
             {notice}
           </p>
         ) : null}
+        {retagNotice ? (
+          <div className="status-banner banner-row" role="status">
+            <p>{retagNotice}</p>
+            <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setRetagNotice("")}>
+              ×
+            </button>
+          </div>
+        ) : null}
         {templateNotice ? (
           <div className="editor-banner" role="status">
             <div>{templateNotice}</div>
@@ -919,6 +1000,15 @@ export function CircuitEditor({
         {doc ? (
           <div className="cable-views">
             <CircuitSummary doc={doc} />
+            <button
+              type="button"
+              className={usageOpen ? "btn is-selected" : "btn"}
+              aria-expanded={usageOpen}
+              aria-controls="circuit-where-used"
+              onClick={() => setUsageOpen((open) => !open)}
+            >
+              Where used
+            </button>
             <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>
               Present
             </button>
@@ -926,11 +1016,23 @@ export function CircuitEditor({
         ) : readError ? null : (
           <p className="reference-hint">Opening circuit inventory…</p>
         )}
+        {doc && usageOpen && !presenting ? (
+          <div id="circuit-where-used" className="linked-use-wrap">
+            <LinkedIdWhereUsed
+              kind="circuit"
+              usage={linkedUse.usage}
+              loading={linkedUse.loading}
+              error={linkedUse.error}
+              saved={Boolean(path)}
+              onRefresh={() => refreshUsage()}
+            />
+          </div>
+        ) : null}
         {doc && presenting ? (
           <CircuitPresent doc={doc} title={visibleStem} onExit={() => setPresenting(false)} />
         ) : doc ? (
           <div className={readOnly ? "cable-stage is-readonly" : "cable-stage"}>
-            <CircuitGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} />
+            <CircuitGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} onCellDraft={noteCell} />
           </div>
         ) : null}
         {doc && columnExport ? (
@@ -948,6 +1050,15 @@ export function CircuitEditor({
             title={exportStem}
             sections={[{ heading: "Circuits", table: circuitRowsForColumns(doc, printColumns), emptyText: "No circuits yet." }]}
             onDone={endPrint}
+          />
+        ) : null}
+        {usedPrompt ? (
+          <LinkedIdRetagDialog
+            kind="circuit"
+            changes={usedPrompt.changes}
+            onUpdate={() => void updateDiagrams()}
+            onDocumentOnly={changeDocumentOnly}
+            onCancel={cancelUsed}
           />
         ) : null}
         {takeoverOpen ? <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} /> : null}
@@ -974,6 +1085,7 @@ export function CircuitEditor({
                 }
                 setHistoryOpen(false);
                 onSaved();
+                refreshUsage();
               }}
             />
           </Suspense>

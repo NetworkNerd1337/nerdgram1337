@@ -13,6 +13,7 @@ vi.mock("../src/api", () => ({
     status = 0;
   },
   api: {
+    linkedIdUsage: vi.fn(async () => ({ path: "", diagrams: [], ids: {} })),
     readCableMap: vi.fn(async () => ({
       path: "Echo.cablemap.json",
       hash: "abc",

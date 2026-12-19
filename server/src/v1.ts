@@ -15,6 +15,7 @@ import { buildOpenApiSpec, openApiPath, TOOL_OPERATIONS, V1_ROUTES, type ToolAct
 import * as toolDocuments from "./toolDocuments.js";
 import type { ToolKind } from "./toolKinds.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
+import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
 import {
   GRAPH_SCHEMA_FILE,
@@ -650,6 +651,24 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     if (!jsonObject(req, res)) return;
     const target = toolDocuments.requireToolPath(req.body.path, "ipplans");
     res.json(await retagIpPlanDiagrams(target.path, parseRetagChanges(req.body.changes)));
+  });
+  handlers.getCableMapUsage = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "cablemaps");
+    res.json(await readLinkedIdUsage("cable", target.path));
+  });
+  handlers.retagCableMapDiagrams = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    const target = toolDocuments.requireToolPath(req.body.path, "cablemaps");
+    res.json(await retagLinkedIdDiagrams("cable", target.path, parseLinkedIdChanges(req.body.changes, "Cable ID")));
+  });
+  handlers.getCircuitInventoryUsage = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "circuits");
+    res.json(await readLinkedIdUsage("circuit", target.path));
+  });
+  handlers.retagCircuitInventoryDiagrams = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    const target = toolDocuments.requireToolPath(req.body.path, "circuits");
+    res.json(await retagLinkedIdDiagrams("circuit", target.path, parseLinkedIdChanges(req.body.changes, "circuit ID")));
   });
 
   const router = Router();

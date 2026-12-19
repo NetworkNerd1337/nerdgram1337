@@ -768,6 +768,52 @@ const TOOLS: ToolDef[] = [
     },
     run: (backend, args) => toolCall(() => backend.ipPlanRetag({ path: String(args.path), changes: args.changes })),
   },
+  {
+    name: "nerdgram_cablemap_usage",
+    scope: "read",
+    title: "Where a cable map is used",
+    annotations: readHints,
+    description:
+      "The diagrams that link a cable map in nerdgram.cableMaps, and for each Cable ID the diagrams and elements whose cable: tags name it. Use it before changing or deleting a Cable ID.",
+    inputSchema: { path: z.string().describe("Cable map path ending in .cablemap.json.") },
+    run: (backend, args) => toolCall(() => backend.linkedIdUsage("cable", String(args.path))),
+  },
+  {
+    name: "nerdgram_cablemap_retag",
+    scope: "write",
+    title: "Retag diagrams for a cable map",
+    annotations: writeHints,
+    description:
+      "After a Cable ID changes in a cable map, rewrite the matching cable: tags in every diagram that links the map, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. A locked diagram, or one that changed during the call, is skipped and listed.",
+    inputSchema: {
+      path: z.string().describe("Cable map path ending in .cablemap.json."),
+      changes: z.array(z.object({ from: z.string(), to: z.string() })).describe("Cable ID changes."),
+    },
+    run: (backend, args) => toolCall(() => backend.linkedIdRetag("cable", { path: String(args.path), changes: args.changes })),
+  },
+  {
+    name: "nerdgram_circuit_usage",
+    scope: "read",
+    title: "Where a circuit inventory is used",
+    annotations: readHints,
+    description:
+      "The diagrams that link a circuit inventory in nerdgram.circuitInventories, and for each circuit ID the diagrams and elements whose circuit: tags name it. Use it before changing or deleting a circuit ID.",
+    inputSchema: { path: z.string().describe("Circuit inventory path ending in .circuits.json.") },
+    run: (backend, args) => toolCall(() => backend.linkedIdUsage("circuit", String(args.path))),
+  },
+  {
+    name: "nerdgram_circuit_retag",
+    scope: "write",
+    title: "Retag diagrams for a circuit inventory",
+    annotations: writeHints,
+    description:
+      "After a circuit ID changes in a circuit inventory, rewrite the matching circuit: tags in every diagram that links the inventory, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. A locked diagram, or one that changed during the call, is skipped and listed.",
+    inputSchema: {
+      path: z.string().describe("Circuit inventory path ending in .circuits.json."),
+      changes: z.array(z.object({ from: z.string(), to: z.string() })).describe("Circuit ID changes."),
+    },
+    run: (backend, args) => toolCall(() => backend.linkedIdRetag("circuit", { path: String(args.path), changes: args.changes })),
+  },
 ];
 
 export const MCP_TOOL_CONTRACT_VERSION = "1";

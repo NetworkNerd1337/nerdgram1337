@@ -328,6 +328,18 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("POST", "/api/v1/ipplans/retag", { path: input.path, changes: input.changes });
       return result.json;
     },
+    async linkedIdUsage(kind, filePath) {
+      const segment = kind === "cable" ? "cablemaps" : "circuits";
+      toolSegment(filePath, segment);
+      const result = await call("GET", `/api/v1/${segment}/usage?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async linkedIdRetag(kind, input) {
+      const segment = kind === "cable" ? "cablemaps" : "circuits";
+      toolSegment(input.path, segment);
+      const result = await call("POST", `/api/v1/${segment}/retag`, { path: input.path, changes: input.changes });
+      return result.json;
+    },
     async diagramPaths() {
       const result = await call("GET", "/api/v1/diagrams?path=");
       const body = result.json as { folders?: TreeNode[]; files?: TreeNode[] };

@@ -96,6 +96,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Start screen](#start-screen)
   - [Views](#views)
   - [Fiber strands and splices](#fiber-strands-and-splices)
+  - [Where a cable map is used](#where-a-cable-map-is-used)
   - [Export](#export)
   - [Sharing and locks](#sharing-and-locks)
 - [Circuit inventories](#circuit-inventories)
@@ -103,6 +104,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Circuit inventory screen](#circuit-inventory-screen)
   - [Circuit columns](#circuit-columns)
   - [Circuit editor](#circuit-editor)
+  - [Where a circuit inventory is used](#where-a-circuit-inventory-is-used)
   - [Import a circuit table](#import-a-circuit-table)
   - [Circuit export](#circuit-export)
   - [Circuit templates](#circuit-templates)
@@ -564,7 +566,7 @@ flowchart LR
 
 With layers on, the **Cable map** section of the [linked data panel](#linked-data-panel) has a link to each linked map and **Unlink**. **Cable labels** in its header turns `nerdgram.cableLabels` on or off. The panel's checks list a linked map that is not in the library, with **Remove link**, and Cable IDs that no linked map defines, with **Open cable map**.
 
-**Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Unlinking the last map also removes `cableLabels`, so cable labels turn off, and the confirmation says so. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID in the map does not retag the diagram, so the old tag shows `⚠ not in cable map` until you tag the link again.
+**Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Unlinking the last map also removes `cableLabels`, so cable labels turn off, and the confirmation says so. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID that a diagram uses offers to update those diagrams. See [Where a cable map is used](#where-a-cable-map-is-used).
 
 ### Link a diagram to a circuit inventory
 
@@ -593,6 +595,8 @@ The preview draws the link label `Example Fiber · 1 Gbps · EXA-100`. A second 
 - A tag that no linked inventory defines shows the ID and `⚠ not in inventory`.
 
 The **Circuits** section of the [linked data panel](#linked-data-panel) has **Unlink**, and **Circuit labels** in its header turns circuit labels on or off. The **WAN** lens shows only the links with a circuit tag. The panel's checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map). Unlinking the last inventory removes `circuitLabels`.
+
+Changing a circuit ID that a diagram uses offers to update those diagrams. See [Where a circuit inventory is used](#where-a-circuit-inventory-is-used).
 
 IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 
@@ -1334,6 +1338,14 @@ Both tabs list warnings below the table: an unknown splice point or cable, a str
 
 On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture in the app theme. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
 
+### Where a cable map is used
+
+**Where used**, after the view tabs, opens a panel above the current view. It lists the diagrams that link this map, each Cable ID with the diagrams whose nodes or links carry it in a `cable:` tag, and each diagram's tagged elements. A fiber trunk's label counts as a Cable ID. A diagram that links the map but tags none of its IDs is listed under **Linked, no tagged elements**. A diagram links a map with **Add from cable map**, described in [Link a diagram to a cable map](#link-a-diagram-to-a-cable-map). The panel reloads when the map opens, after each save, and with **Refresh**. It reads diagrams only.
+
+Changing a Cable ID or a trunk label that a diagram uses opens a dialog that lists those diagrams. A typed ID waits in its cell until you leave the cell. **Update diagrams** saves the map, then rewrites the matching `cable:` tags in each one. The old ID matches with case ignored. A diagram that someone is editing, or that changed since it was read, is skipped and named in the message that follows. **Change only this document** leaves the diagrams as they are, and the linked-data checks then report the old tag as not in a linked map. **Cancel** keeps the old ID. A blank ID, a change of case alone, and a deleted row do not ask: a deleted row is not a rename, and the [linked-data checks](#linked-data-checks) report its tags.
+
+Renaming or moving a map rewrites `nerdgram.cableMaps` in each diagram that links it, after the same confirmation as a renamed link target.
+
 ### Export
 
 Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), **from any folder you pick**, SVG, PNG, a PDF cut sheet, Print, and a label CSV.
@@ -1393,6 +1405,14 @@ The grid has **Add row**, **Copy** (the visible rows with a header row, ready to
 Warnings sit under the grid. Nothing blocks a save. They name a row with no circuit ID, a circuit ID on more than one row, a date that is not `YYYY-MM-DD`, a contract end before its start, a contract that has ended, and a contract that ends within 90 days. A disconnected circuit is not warned about its contract.
 
 Saving works the same way as a cable map: a new inventory is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. **Present** (F5) shows the grid read-only, with the totals line, zoom, Fit, and Title. A saved inventory is up to 8 MB and up to 20,000 circuits.
+
+### Where a circuit inventory is used
+
+**Where used**, before **Present**, opens a panel above the grid. It lists the diagrams that link this inventory, each circuit ID with the diagrams whose nodes or links carry it in a `circuit:` tag, and each diagram's tagged elements. A diagram links an inventory with **Add from circuit inventory**, described in [Link a diagram to a circuit inventory](#link-a-diagram-to-a-circuit-inventory). The panel reloads when the inventory opens, after each save, and with **Refresh**. It reads diagrams only.
+
+Changing a circuit ID that a diagram uses opens the same dialog as a cable map: **Update diagrams** saves the inventory, then rewrites the matching `circuit:` tags, skipping and naming a diagram that someone is editing or that changed since it was read. **Change only this document** leaves the diagrams as they are. A blank ID, a change of case alone, and a deleted row do not ask.
+
+Renaming or moving an inventory rewrites `nerdgram.circuitInventories` in each diagram that links it, after the same confirmation as a renamed link target.
 
 ### Import a circuit table
 

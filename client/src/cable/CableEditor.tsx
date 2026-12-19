@@ -36,6 +36,10 @@ import { addRun, updateRun } from "../../../server/src/cableMap/grid.ts";
 import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { Modal } from "../components/Modal";
+import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
+import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
+import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
+import { cableIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
 import { cableEditorCommands, type CableViewId } from "../lib/cableCommands";
@@ -179,6 +183,12 @@ export function CableEditor({
   const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
+  const linkedUse = useLinkedIdUsage("cable", templateId ? "" : path);
+  const refreshUsage = linkedUse.refresh;
+  const usageRef = linkedUse.usageRef;
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [usedPrompt, setUsedPrompt] = useState<{ next: CableMapDocument; changes: UsedIdChange[] } | null>(null);
+  const [retagNotice, setRetagNotice] = useState("");
 
   useEffect(() => {
     if (presenting || searchParams.get("present") !== "1") return;
@@ -253,6 +263,25 @@ export function CableEditor({
     pendingCell.current = kept;
     setPendingEdit(kept);
   }, []);
+
+  /**
+   * Edits from the schedule and the fiber tabs come through here. A Cable ID
+   * that diagrams use asks whether to update those diagrams first.
+   */
+  const applyEdit = useCallback(
+    (proposed: CableMapDocument) => {
+      const before = docRef.current;
+      if (!before || readOnlyRef.current) return;
+      const changes = usedIdChanges(cableIdRows(before), cableIdRows(proposed), usageRef.current);
+      if (changes.length > 0) {
+        setUsedPrompt({ next: proposed, changes });
+        return;
+      }
+      docRef.current = proposed;
+      setDoc(proposed);
+    },
+    [usageRef],
+  );
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -446,6 +475,7 @@ export function CableEditor({
       setConflict("");
       setNameClash("");
       onSaved();
+      if (saved.path === path) refreshUsage(saved.path);
       if (!filePath || filePath !== saved.path) {
         navigate(`/tools/cables/edit/${saved.path}`, { replace: true, state: { savedNotice } });
       }
@@ -468,7 +498,7 @@ export function CableEditor({
     } finally {
       setBusy(false);
     }
-  }, [copyName, doc, filePath, hash, navigate, onSaved, path, templateId]);
+  }, [copyName, doc, filePath, hash, navigate, onSaved, path, refreshUsage, templateId]);
 
   const flushAutosave = useCallback(() => {
     const run = flushTail.current.catch(() => undefined).then(() => flushOnce());
@@ -480,11 +510,15 @@ export function CableEditor({
     let current = docRef.current;
     const pending = pendingCell.current;
     if (current && pending) {
-      current = updateRun(current, pending.runId, pending.column, pending.value);
-      pendingCell.current = null;
-      setPendingEdit(null);
-      docRef.current = current;
-      setDoc(current);
+      const candidate = updateRun(current, pending.runId, pending.column, pending.value);
+      // A typed Cable ID that diagrams use waits in its cell; the question opens when the cell is left.
+      if (usedIdChanges(cableIdRows(current), cableIdRows(candidate), usageRef.current).length === 0) {
+        current = candidate;
+        pendingCell.current = null;
+        setPendingEdit(null);
+        docRef.current = current;
+        setDoc(current);
+      }
     }
     if (!currentPath || !current || readOnlyRef.current || !lockHeldRef.current || conflictRef.current) return;
     if (!normalizeDocument(current)) {
@@ -515,6 +549,7 @@ export function CableEditor({
         setPendingEdit(pendingCell.current);
       }
       onSaved();
+      refreshUsage(currentPath);
     } catch (err) {
       if (pathRef.current !== currentPath) return;
       if (err instanceof ApiError && err.status === 409 && err.code !== "exists") {
@@ -546,7 +581,7 @@ export function CableEditor({
       savingRef.current = false;
     }
     }
-  }, [onSaved]);
+  }, [onSaved, refreshUsage, usageRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -690,6 +725,47 @@ export function CableEditor({
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export that picture.");
+    }
+  };
+
+  const changeDocumentOnly = () => {
+    if (!usedPrompt) return;
+    docRef.current = usedPrompt.next;
+    setDoc(usedPrompt.next);
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+  };
+
+  const cancelUsed = () => {
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+  };
+
+  /** Save the map with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
+  const updateDiagrams = async () => {
+    if (!usedPrompt) return;
+    const { next, changes } = usedPrompt;
+    setUsedPrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+    docRef.current = next;
+    setDoc(next);
+    const target = pathRef.current;
+    if (!target) return;
+    await flushRef.current();
+    if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
+      setError("The cable map was not saved, so the diagrams were not changed. Save the map, then change the Cable ID again.");
+      return;
+    }
+    try {
+      const result = await api.retagLinkedIds("cable", target, changes.map((change) => change.retag));
+      setRetagNotice(retagSummary(result));
+      refreshUsage(target);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
     }
   };
 
@@ -956,16 +1032,16 @@ export function CableEditor({
 
   const stage = doc ? (
     <>
-      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} onCellDraft={noteCell} /> : null}
+      {view === "grid" ? <CableGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} onCellDraft={noteCell} /> : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
       {view === "racks" ? <RackView doc={doc} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
       {view === "strands" ? (
-        <FiberStrandsView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} cableId={fiberCable} onCable={setFiberCable} />
+        <FiberStrandsView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} cableId={fiberCable} onCable={setFiberCable} />
       ) : null}
       {view === "splices" ? (
-        <FiberSplicesView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} closureId={splicePoint} onClosure={setSplicePoint} />
+        <FiberSplicesView doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} closureId={splicePoint} onClosure={setSplicePoint} />
       ) : null}
     </>
   ) : null;
@@ -1084,6 +1160,14 @@ export function CableEditor({
       ) : null}
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <p className="status-banner" role="status">{notice}</p> : null}
+      {retagNotice ? (
+        <div className="status-banner banner-row" role="status">
+          <p>{retagNotice}</p>
+          <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setRetagNotice("")}>
+            ×
+          </button>
+        </div>
+      ) : null}
       {templateNotice ? (
         <div className="editor-banner" role="status">
           <div>{templateNotice}</div>
@@ -1117,9 +1201,32 @@ export function CableEditor({
             </button>
           ))}
         </div>
+        {templateId ? null : (
+          <button
+            type="button"
+            className={usageOpen ? "btn is-selected" : "btn"}
+            aria-expanded={usageOpen}
+            aria-controls="cable-where-used"
+            onClick={() => setUsageOpen((open) => !open)}
+          >
+            Where used
+          </button>
+        )}
         <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>Present</button>
       </div>
       ) : readError ? null : <p className="reference-hint">Opening cable map…</p>}
+      {doc && usageOpen && !presenting && !templateId ? (
+        <div id="cable-where-used" className="linked-use-wrap">
+          <LinkedIdWhereUsed
+            kind="cable"
+            usage={linkedUse.usage}
+            loading={linkedUse.loading}
+            error={linkedUse.error}
+            saved={Boolean(path)}
+            onRefresh={() => refreshUsage()}
+          />
+        </div>
+      ) : null}
       {doc && presenting ? (
         <CablePresent
           doc={doc}
@@ -1136,6 +1243,15 @@ export function CableEditor({
       ) : null}
       {doc && printing && fiberKind(view) ? (
         <PrintSheet title={visibleStem} sections={fiberPrintSections(doc, fiberKind(view)!)} onDone={endPrint} />
+      ) : null}
+      {usedPrompt ? (
+        <LinkedIdRetagDialog
+          kind="cable"
+          changes={usedPrompt.changes}
+          onUpdate={() => void updateDiagrams()}
+          onDocumentOnly={changeDocumentOnly}
+          onCancel={cancelUsed}
+        />
       ) : null}
       {takeoverOpen ? (
         <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} />
@@ -1158,6 +1274,7 @@ export function CableEditor({
               }
               setHistoryOpen(false);
               onSaved();
+              refreshUsage();
             }}
           />
         </Suspense>
