@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Markmap } from "markmap-view";
+import { ConfigPlanCheck } from "../components/ConfigPlanCheck";
+import { ConfigPlanDialog } from "../components/ConfigPlanDialog";
 import { EditorDivider } from "../components/EditorDivider";
 import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
@@ -64,7 +66,9 @@ export function ConfigExplorerPage() {
   const [source, setSource] = useState("");
   const [format, setFormat] = useState<ConfigFormat | "">("");
   const [platform, setPlatform] = useState<ConfigFormat | "auto">("auto");
-  const [view, setView] = useState<"structure" | "references">("structure");
+  const [view, setView] = useState<"structure" | "references" | "plan">("structure");
+  const [planPath, setPlanPath] = useState("");
+  const [choosingPlan, setChoosingPlan] = useState(false);
   const [direction, setDirection] = useState<RefDirection>("uses");
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState(2);
@@ -72,6 +76,9 @@ export function ConfigExplorerPage() {
   const [notice, setNotice] = useState("");
   const mapRef = useRef<ConfigMapHandle | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  // With one plan in the library, check against it until another is chosen.
+  const checkedPlan = planPath || (ipPlans.length === 1 ? (ipPlans[0]?.path ?? "") : "");
 
   useCommandHost({
     route: "other",
@@ -206,6 +213,7 @@ export function ConfigExplorerPage() {
               placeholder="Paste a Cisco IOS, NX-OS, Arista EOS, or Junos configuration"
               spellCheck={false}
               aria-label="Configuration paste"
+              ref={pasteRef}
             />
           </label>
           <div className="config-load-actions">
@@ -256,6 +264,17 @@ export function ConfigExplorerPage() {
               <div className="config-view" role="group" aria-label="Explorer view">
                 <button type="button" className={`btn ${view === "structure" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "structure"} onClick={() => setView("structure")}>Structure</button>
                 <button type="button" className={`btn ${view === "references" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "references"} onClick={() => setView("references")}>References</button>
+                <button
+                  type="button"
+                  className={`btn ${view === "plan" ? "btn-primary" : "btn-ghost"}`}
+                  aria-pressed={view === "plan"}
+                  onClick={() => {
+                    setView("plan");
+                    if (!checkedPlan) setChoosingPlan(true);
+                  }}
+                >
+                  Check against IP plan
+                </button>
               </div>
               {view === "references" ? (
                 <div className="config-view" role="group" aria-label="Reference direction">
@@ -263,6 +282,8 @@ export function ConfigExplorerPage() {
                   <button type="button" className={`btn ${direction === "usedBy" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "usedBy"} onClick={() => setDirection("usedBy")}>Used by</button>
                 </div>
               ) : null}
+              {view === "plan" ? null : (
+              <>
               <button type="button" className="btn btn-ghost" onClick={() => setLevel(6)}>Expand all</button>
               <button type="button" className="btn btn-ghost" onClick={() => setLevel(1)}>Collapse all</button>
               <label>
@@ -282,9 +303,20 @@ export function ConfigExplorerPage() {
               </label>
               <button type="button" className="btn btn-ghost" onClick={() => exportMap("svg", active.label)}>Export SVG</button>
               <button type="button" className="btn btn-ghost" onClick={() => exportMap("html", active.label)}>Export HTML</button>
+              </>
+              )}
             </div>
             {view === "references" && report ? <RefSummary report={report} /> : null}
-            {shown ? (
+            {view === "plan" && format ? (
+              <ConfigPlanCheck
+                source={source}
+                format={format}
+                planPath={checkedPlan}
+                onChoosePlan={() => setChoosingPlan(true)}
+                onShowLine={showLine}
+                notice={notice}
+              />
+            ) : shown ? (
             <ConfigStage
               markdown={markdown}
               expandLevel={query.trim() ? 6 : level}
@@ -297,9 +329,38 @@ export function ConfigExplorerPage() {
             ) : <p role="status">No matching branch.</p>}
           </>
         ) : null}
+        {choosingPlan ? (
+          <ConfigPlanDialog
+            current={checkedPlan}
+            onClose={() => setChoosingPlan(false)}
+            onChoose={(path) => {
+              setPlanPath(path);
+              setChoosingPlan(false);
+            }}
+          />
+        ) : null}
       </main>
     </WorkspaceShell>
   );
+
+  /** Select a line of the configuration in the paste box, the text the check read. */
+  function showLine(line: number) {
+    const box = pasteRef.current;
+    if (!box) return;
+    if (paste !== source) {
+      setNotice("The paste changed after the check read it. Choose Show map to check the new text, then choose the line again.");
+      return;
+    }
+    setNotice("");
+    const lines = box.value.split("\n");
+    const start = lines.slice(0, line - 1).reduce((total, text) => total + text.length + 1, 0);
+    const end = start + (lines[line - 1]?.length ?? 0);
+    box.focus();
+    box.setSelectionRange(start, end);
+    const lineHeight = Number.parseFloat(getComputedStyle(box).lineHeight) || 18;
+    box.scrollTop = Math.max(0, (line - 1) * lineHeight - box.clientHeight / 2);
+    box.scrollIntoView({ block: "nearest" });
+  }
 
   function exportMap(kind: "svg" | "html", title: string) {
     const svg = document.querySelector(".config-map-svg");
@@ -451,6 +512,10 @@ export function ConfigMap({
     return () => {
       dead = true;
       observer?.disconnect();
+      // A fit Markmap already scheduled can still run once the svg is gone.
+      // Pixel sizes let d3-zoom read its extent there; 100% cannot be resolved.
+      svg.setAttribute("width", "1");
+      svg.setAttribute("height", "1");
       mapRef.current?.destroy();
       mapRef.current = null;
       handleRef.current = null;

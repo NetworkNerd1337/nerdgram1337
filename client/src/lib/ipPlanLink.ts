@@ -339,3 +339,30 @@ function guessIndent(lines: readonly string[]): string {
   }
   return "";
 }
+
+/**
+ * Arrow keys, Home, and End in a plan list: focus the next plan option and
+ * return its path, or null when the key is not one of those.
+ */
+export function movePlanFocus(event: {
+  key: string;
+  currentTarget: HTMLElement;
+  preventDefault: () => void;
+}): string | null {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return null;
+  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+  if (items.length === 0) return null;
+  event.preventDefault();
+  const index = items.indexOf(document.activeElement as HTMLButtonElement);
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? items.length - 1
+        : event.key === "ArrowDown"
+          ? Math.min(items.length - 1, index + 1)
+          : Math.max(0, index - 1);
+  const target = items[next];
+  target?.focus();
+  return target?.dataset.path ?? null;
+}
