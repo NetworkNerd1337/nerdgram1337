@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DiagramToolsMenu } from "../src/components/DiagramToolsMenu";
 import { ExportFormatMenu } from "../src/components/LabExportGroup";
 import { applySvgTitles, TITLE_MARK } from "../src/lib/svgTitles";
+import { WRITE_LABELS_CONFIRM } from "../src/lib/writeLabelsText";
 
 const flowchart = "---\nnerdgram:\n  ipLabels: true\n---\nflowchart LR\n  A[Core] --> B[Access]\n";
 
@@ -68,6 +69,21 @@ describe("SVG hover titles", () => {
 });
 
 describe("Write labels into file", () => {
+  it("confirms in general, plain words and names both ways back", () => {
+    const { title, message, confirmLabel } = WRITE_LABELS_CONFIRM;
+    expect(title).toBe("Write labels into file");
+    expect(confirmLabel).toBe("Write labels");
+    // General: no list of label kinds, and no internal detail about settings.
+    expect(message).not.toMatch(/IP, cable, and circuit/);
+    expect(message).not.toMatch(/settings/);
+    expect(message).toContain("any Mermaid viewer");
+    expect(message).toContain("edit them by hand");
+    expect(message).toContain("Links, layers, and tags stay");
+    expect(message).toContain("Undo");
+    expect(message).toContain("Version history");
+    expect(message.endsWith("…")).toBe(false);
+  });
+
   it("shows in Diagram tools only with a handler, and waits for linked documents", () => {
     const calls: number[] = [];
     const tools = (ready: boolean, handler?: () => void) => (

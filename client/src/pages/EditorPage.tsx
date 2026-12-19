@@ -135,6 +135,7 @@ import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 import { PREVIEW_TOOLBAR_SINGLE_ROW_QUERY } from "../lib/presentationLayout";
 import { settingsBlockTooltip } from "../lib/problemText";
 import { setWorkspaceReplaceFolder } from "../lib/workspaceReplace";
+import { WRITE_LABELS_CONFIRM } from "../lib/writeLabelsText";
 import type { TreeNode } from "../types";
 
 type Access = "loading" | "edit" | "readonly";
@@ -1187,12 +1188,7 @@ export function EditorPage() {
     });
   const writeLabelsIntoFile = async () => {
     if (readOnly || !loaded || !labelsOn || !labelDocsReady) return;
-    const ok = await confirmChoice({
-      title: "Write labels into file",
-      message:
-        "Write the IP, cable, and circuit labels into this diagram's text, so they show in any Mermaid viewer? The label settings are turned off so the labels are not added twice. Later changes to the linked documents no longer update these labels. Links, layers, and tags stay. Undo puts the text back.",
-      confirmLabel: "Write labels",
-    });
+    const ok = await confirmChoice({ ...WRITE_LABELS_CONFIRM });
     if (!ok) return;
     const baked = bakedLabels(latestCodeRef.current);
     if (!baked.ok) {
