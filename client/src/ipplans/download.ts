@@ -52,15 +52,21 @@ export function ipPlanPdfRecord(doc: IpPlanDocument): PdfRecordSection[] {
 const TABLE_EMPTY: Record<IpPlanTable, string> = {
   subnets: "No subnets yet.",
   vlans: "No VLANs yet.",
+  hosts: "No hosts yet.",
 };
 
-/** The PDF: the plan record, the Subnets and VLANs tables, then the allowed overlaps. */
+/** The tables an export shows. Hosts appear only when the plan has host rows, so an older plan exports as before. */
+function exportTables(doc: IpPlanDocument): IpPlanTable[] {
+  return IPPLAN_TABLES.filter((table) => table !== "hosts" || doc.hosts.length > 0);
+}
+
+/** The PDF: the plan record, the Subnets, VLANs, and Hosts tables, then the allowed overlaps. */
 export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
   const title = ipPlanTitle(doc);
   const record = ipPlanPdfRecord(doc);
-  IPPLAN_TABLES.forEach((table, index) => {
+  exportTables(doc).forEach((table, index) => {
     paintRowsPdf(pdf, visibleTableRows(doc, table), {
       title,
       emptyText: TABLE_EMPTY[table],
@@ -78,7 +84,7 @@ export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): P
 
 /**
  * What Print sends to the printer, whichever tab is open: the plan record,
- * then Subnets, VLANs, and any allowed overlaps, each on a new page.
+ * then Subnets, VLANs, any Hosts, and any allowed overlaps, each on a new page.
  */
 /** One printed map per address block, as the Overview's Map view draws them. */
 function usageMapSections(doc: IpPlanDocument): PrintSheetSection[] {
@@ -100,7 +106,7 @@ export function ipPlanPrintSections(doc: IpPlanDocument, options: { usageMap?: b
     groups.length > 0
       ? groups.map((group) => ({ heading: group.label, layout: "fields", table: [["Field", "Value"], ...group.rows] }))
       : [{ heading: "Plan", layout: "fields", table: [["Field", "Value"]], emptyText: "No plan fields are filled in." }];
-  const tables: PrintSheetSection[] = IPPLAN_TABLES.map((table) => ({
+  const tables: PrintSheetSection[] = exportTables(doc).map((table) => ({
     heading: IPPLAN_TABLE_SPECS[table].label,
     table: visibleTableRows(doc, table),
     pageStart: true,

@@ -15,6 +15,7 @@ import {
   isIpPlanPath,
   normalizeIpPlan,
   type IpPlanDocument,
+  ipPlanFileText,
 } from "./model.js";
 
 export type IpPlanSummary = {
@@ -162,7 +163,7 @@ export async function writeIpPlan(
   }
   const normalized = requireIpPlan(relativePath);
   await assertWriteAllowed(normalized, options.lockToken);
-  const text = `${JSON.stringify(document)}\n`;
+  const text = ipPlanFileText(document);
   if (Buffer.byteLength(text) > MAX_BYTES) throw httpFail(413, "That IP and VLAN plan is larger than 8 MB.", "too_large");
   const abs = resolveSafePath(normalized);
   let existing = "";
@@ -219,7 +220,7 @@ export async function restoreIpPlanRevision(relativePath: string, id: string, lo
   if (!document) throw httpFail(400, "That revision is not an IP and VLAN plan.", "invalid");
   const current = await readIpPlan(relativePath);
   const written = await writeIpPlan(relativePath, document, { expectedHash: current.hash, lockToken });
-  const content = `${JSON.stringify(document)}\n`;
+  const content = ipPlanFileText(document);
   return { ...written, content, size: Buffer.byteLength(content) };
 }
 

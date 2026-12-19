@@ -8,6 +8,7 @@ import {
   validateIpPlan,
   type OverviewNode,
 } from "../../../server/src/ipplans/grid.ts";
+import { subnetHostUse, type SubnetHostUse } from "../../../server/src/ipplans/hosts.ts";
 import type { IpPlanDocument, IpPlanTable } from "../../../server/src/ipplans/model.ts";
 import { blockUsageMap, usagePurposes } from "../../../server/src/ipplans/usageMap.ts";
 import { IpPlanUsageMap } from "./IpPlanUsageMap";
@@ -27,17 +28,27 @@ export function IpPlanSummaryLine({ doc }: { doc: IpPlanDocument }) {
   const summary = ipPlanSummary(doc);
   const parts = [plural(summary.subnets, "subnet", "subnets"), plural(summary.vlans, "VLAN", "VLANs")];
   if (summary.vrfs.length > 0) parts.push(plural(summary.vrfs.length, "VRF", "VRFs"));
+  if (summary.hosts > 0) parts.push(plural(summary.hosts, "host", "hosts"));
   if (summary.approvedOverlaps > 0) parts.push(plural(summary.approvedOverlaps, "allowed overlap", "allowed overlaps"));
   if (summary.unapprovedOverlaps > 0) parts.push(plural(summary.unapprovedOverlaps, "overlap to review", "overlaps to review"));
   return <p className="cable-hint runbook-summary">{parts.join(", ")}</p>;
 }
 
+/** Host rows and free addresses in one subnet, for the tree. */
+function hostUseText(use: SubnetHostUse | undefined): string {
+  if (!use) return "";
+  return `${plural(use.hosts, "host", "hosts")}, ${use.free} free`;
+}
+
 function SubnetTree({
   nodes,
   onJump,
+  hostUse,
 }: {
   nodes: OverviewNode[];
   onJump?: (target: IpPlanJump) => void;
+  /** Address use per subnet, shown when the plan has host rows. */
+  hostUse?: ReadonlyMap<string, SubnetHostUse> | null;
 }) {
   return (
     <ul className="ipplan-tree">
@@ -48,6 +59,7 @@ function SubnetTree({
           node.row.name.trim(),
           node.row.vlan.trim() ? `VLAN ${node.row.vlan.trim()}` : "",
           facts.usable ? `${facts.usable} usable` : "",
+          hostUseText(hostUse?.get(node.row.id)),
           node.row.status.trim(),
         ]
           .filter(Boolean)
@@ -65,7 +77,7 @@ function SubnetTree({
               {detail ? <span className="ipplan-tree-detail">{detail}</span> : null}
               {node.children.length > 0 ? <span className="ipplan-overlap-badge">Holds {node.children.length}</span> : null}
             </div>
-            {node.children.length > 0 ? <SubnetTree nodes={node.children} onJump={onJump} /> : null}
+            {node.children.length > 0 ? <SubnetTree nodes={node.children} onJump={onJump} hostUse={hostUse} /> : null}
           </li>
         );
       })}
@@ -84,6 +96,7 @@ function OutsideMaps({
   purposes,
   onJump,
   onFindFree,
+  hostUse,
 }: {
   nodes: OverviewNode[];
   doc: IpPlanDocument;
@@ -91,6 +104,7 @@ function OutsideMaps({
   purposes: readonly string[];
   onJump?: (target: IpPlanJump) => void;
   onFindFree?: (block: string, vrf: string) => void;
+  hostUse?: ReadonlyMap<string, SubnetHostUse> | null;
 }) {
   const holders = nodes.filter((node) => node.prefix && node.children.length > 0);
   const rest = nodes.filter((node) => !holders.includes(node));
@@ -105,7 +119,7 @@ function OutsideMaps({
           <IpPlanUsageMap map={blockUsageMap(doc, node.prefix!, vrf)} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
         </div>
       ))}
-      {rest.length > 0 ? <SubnetTree nodes={rest} onJump={onJump} /> : null}
+      {rest.length > 0 ? <SubnetTree nodes={rest} onJump={onJump} hostUse={hostUse} /> : null}
     </>
   );
 }
@@ -122,6 +136,7 @@ export function IpPlanOverview({
   onModeChange,
   onJump,
   onFindFree,
+  rackDevices,
 }: {
   doc: IpPlanDocument;
   presenting?: boolean;
@@ -132,14 +147,18 @@ export function IpPlanOverview({
   onJump?: (target: IpPlanJump) => void;
   /** Open Next free subnet for a block and VRF, from a free cell on the map. */
   onFindFree?: (block: string, vrf: string) => void;
+  /** Device names from the linked rack elevations, lower case, for the host device check. */
+  rackDevices?: ReadonlySet<string> | null;
 }) {
   const summary = useMemo(() => ipPlanSummary(doc), [doc]);
+  const hostUse = useMemo(() => (doc.hosts.length > 0 ? subnetHostUse(doc) : null), [doc]);
   const overview = useMemo(() => ipPlanOverview(doc), [doc]);
   const purposes = useMemo(() => usagePurposes(doc), [doc]);
-  const warnings = useMemo(() => validateIpPlan(doc), [doc]);
+  const warnings = useMemo(() => validateIpPlan(doc, { rackDevices }), [doc, rackDevices]);
   const cards: { label: string; value: string; tone?: "warn" }[] = [
     { label: "Subnets", value: String(summary.subnets) },
     { label: "VLANs", value: String(summary.vlans) },
+    ...(summary.hosts > 0 ? [{ label: "Hosts", value: String(summary.hosts) }] : []),
     { label: "IPv4 subnets", value: String(summary.ipv4) },
     { label: "IPv6 subnets", value: String(summary.ipv6) },
     { label: "VRFs", value: summary.vrfs.length > 0 ? String(summary.vrfs.length) : "Global only" },
@@ -232,9 +251,9 @@ export function IpPlanOverview({
                   {mode === "map" && block.allocation ? (
                     <IpPlanUsageMap map={blockUsageMap(doc, block.allocation, vrf.vrf)} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
                   ) : mode === "map" ? (
-                    <OutsideMaps nodes={block.nodes} doc={doc} vrf={vrf.vrf} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
+                    <OutsideMaps nodes={block.nodes} doc={doc} vrf={vrf.vrf} purposes={purposes} onJump={onJump} onFindFree={onFindFree} hostUse={hostUse} />
                   ) : (
-                    <SubnetTree nodes={block.nodes} onJump={onJump} />
+                    <SubnetTree nodes={block.nodes} onJump={onJump} hostUse={hostUse} />
                   )}
                 </div>
               );

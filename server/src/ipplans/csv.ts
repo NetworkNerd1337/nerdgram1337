@@ -17,13 +17,18 @@ import {
   type PlanField,
 } from "./model.js";
 import { readVlanId, subnetFacts, unapprovedOverlaps, type SubnetOverlap } from "./grid.js";
+import { hostSubnetColumn } from "./hosts.js";
 
 /** Title cells of the sections of a whole-document CSV. */
 export const CSV_PLAN_TITLE = "Plan";
 export const CSV_TABLE_TITLES: Record<IpPlanTable, string> = {
   subnets: "Subnets",
   vlans: "VLANs",
+  hosts: "Hosts",
 };
+
+/** The read-only Subnet column a host CSV adds after the stored ones. Import ignores it. */
+const HOST_SUBNET_COLUMN = "Subnet";
 
 /** Read-only subnet columns added after the stored ones in a CSV, for people reading it. Import ignores them. */
 const SUBNET_FACT_COLUMNS = ["Mask", "Usable hosts", "First usable", "Last usable", "DHCP pool size"] as const;
@@ -38,11 +43,15 @@ export function tableCsvRows(doc: IpPlanDocument, table: IpPlanTable): string[][
   const columns = IPPLAN_TABLE_SPECS[table].columns;
   const header = columns.map((column) => column.label);
   if (table === "subnets") header.push(...SUBNET_FACT_COLUMNS);
+  if (table === "hosts") header.push(HOST_SUBNET_COLUMN);
+  const subnetOf = table === "hosts" ? hostSubnetColumn(doc) : null;
   return [
     header,
     ...tableRows(doc, table).map((row) => {
       const cells = columns.map((column) => row[column.id] ?? "");
-      return table === "subnets" ? [...cells, ...factCells(row)] : cells;
+      if (table === "subnets") return [...cells, ...factCells(row)];
+      if (subnetOf) return [...cells, subnetOf.get(row.id) ?? ""];
+      return cells;
     }),
   ];
 }
@@ -53,11 +62,15 @@ export function visibleTableRows(doc: IpPlanDocument, table: IpPlanTable): strin
   const columns = IPPLAN_TABLE_SPECS[table].columns.filter((column) => !hidden.has(column.id));
   const header = columns.map((column) => column.label);
   if (table === "subnets") header.push("Usable hosts");
+  if (table === "hosts") header.push(HOST_SUBNET_COLUMN);
+  const subnetOf = table === "hosts" ? hostSubnetColumn(doc) : null;
   return [
     header,
     ...tableRows(doc, table).map((row) => {
       const cells = columns.map((column) => row[column.id] ?? "");
-      return table === "subnets" ? [...cells, factCells(row)[1] ?? ""] : cells;
+      if (table === "subnets") return [...cells, factCells(row)[1] ?? ""];
+      if (subnetOf) return [...cells, subnetOf.get(row.id) ?? ""];
+      return cells;
     }),
   ];
 }
@@ -73,15 +86,18 @@ export function approvalRows(doc: IpPlanDocument): string[][] {
 
 /**
  * The whole document as one CSV: a Plan section with a Group, Field, and
- * Value row for every plan field, then Subnets and VLANs sections, each a
- * title row and a table. Every field is listed, blank or not, so the file
- * imports back with Import CSV.
+ * Value row for every plan field, then Subnets, VLANs, and Hosts sections,
+ * each a title row and a table. Every field is listed, blank or not, so the
+ * file imports back with Import CSV. An empty Hosts table is left out.
  */
 export function ipPlanCsvRows(doc: IpPlanDocument): string[][] {
   const plan: string[][] = [[CSV_PLAN_TITLE], ["Group", "Field", "Value"]];
   for (const group of PLAN_GROUPS) for (const spec of group.fields) plan.push([group.label, spec.label, doc.fields[spec.id]]);
   const out = [...plan];
-  for (const table of IPPLAN_TABLES) out.push([], [CSV_TABLE_TITLES[table]], ...tableCsvRows(doc, table));
+  for (const table of IPPLAN_TABLES) {
+    if (table === "hosts" && doc.hosts.length === 0) continue;
+    out.push([], [CSV_TABLE_TITLES[table]], ...tableCsvRows(doc, table));
+  }
   return out;
 }
 
@@ -145,6 +161,30 @@ const ALIASES: Record<IpPlanTable, Record<string, string>> = {
     comments: "notes",
     comment: "notes",
   },
+  hosts: {
+    ip: "address",
+    ipaddress: "address",
+    ipv4: "address",
+    ipv6: "address",
+    ipv4address: "address",
+    ipv6address: "address",
+    dnsname: "hostname",
+    fqdn: "hostname",
+    name: "hostname",
+    host: "hostname",
+    port: "interface",
+    interfacename: "interface",
+    ifname: "interface",
+    macaddress: "mac",
+    hwaddress: "mac",
+    vrfname: "vrf",
+    tenant: "vrf",
+    type: "role",
+    devicename: "device",
+    comments: "notes",
+    comment: "notes",
+    description: "notes",
+  },
 };
 
 function headerMap(table: IpPlanTable): Map<string, string> {
@@ -160,6 +200,7 @@ function headerMap(table: IpPlanTable): Map<string, string> {
 const HEADERS: Record<IpPlanTable, Map<string, string>> = {
   subnets: headerMap("subnets"),
   vlans: headerMap("vlans"),
+  hosts: headerMap("hosts"),
 };
 
 const FACT_KEYS = new Set(SUBNET_FACT_COLUMNS.map((label) => headerKey(label)));
@@ -203,9 +244,11 @@ function readTable(
 ): IpPlanDocument {
   const header = rows[0] ?? [];
   const map = HEADERS[table];
-  const fields = header.map((cell) => map.get(headerKey(cell)) ?? null);
+  const fields = header.map((cell) => (table === "hosts" && headerKey(cell) === headerKey(HOST_SUBNET_COLUMN) ? null : (map.get(headerKey(cell)) ?? null)));
   for (const [index, cell] of header.entries()) {
-    if (cell.trim() && fields[index] === null && !(table === "subnets" && FACT_KEYS.has(headerKey(cell)))) {
+    const readOnly =
+      (table === "subnets" && FACT_KEYS.has(headerKey(cell))) || (table === "hosts" && headerKey(cell) === headerKey(HOST_SUBNET_COLUMN));
+    if (cell.trim() && fields[index] === null && !readOnly) {
       ignored.push(`${prefix}${cell.trim()}`);
     }
   }
@@ -257,9 +300,13 @@ function addMissingVlans(document: IpPlanDocument): { document: IpPlanDocument; 
   return { document: { ...document, vlans }, added };
 }
 
-/** Which table a header row describes: subnets when it has a prefix column, otherwise VLANs when it has a VLAN ID column. */
+/**
+ * Which table a header row describes: hosts when it has an address column,
+ * subnets when it has a prefix column, otherwise VLANs when it has a VLAN ID column.
+ */
 function tableFor(header: readonly string[]): IpPlanTable {
   const keys = header.map((cell) => headerKey(cell));
+  if (keys.some((key) => HEADERS.hosts.get(key) === "address")) return "hosts";
   if (keys.some((key) => HEADERS.subnets.get(key) === "prefix")) return "subnets";
   if (keys.some((key) => HEADERS.vlans.get(key) === "vlanId")) return "vlans";
   return "subnets";

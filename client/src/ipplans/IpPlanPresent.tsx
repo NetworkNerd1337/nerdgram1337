@@ -9,12 +9,13 @@ import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanTableGrid } from "./IpPlanTableGrid";
 import { IpPlanOverview, IpPlanSummaryLine, type IpPlanOverviewMode } from "./IpPlanOverview";
 
-type PresentPart = "overview" | "subnets" | "vlans" | "plan";
+type PresentPart = "overview" | "subnets" | "vlans" | "hosts" | "plan";
 
 const PARTS: { id: PresentPart; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "subnets", label: "Subnets" },
   { id: "vlans", label: "VLANs" },
+  { id: "hosts", label: "Hosts" },
   { id: "plan", label: "Plan" },
 ];
 
@@ -117,7 +118,7 @@ export function IpPlanPresent({
         <button type="button" className="btn" aria-label="Fit width" onClick={fitGrid}>
           Fit
         </button>
-        {PARTS.map((item) => (
+        {PARTS.filter((item) => item.id !== "hosts" || doc.hosts.length > 0).map((item) => (
           <button key={item.id} type="button" className="btn" aria-pressed={part === item.id} onClick={() => setPart(item.id)}>
             {item.label}
           </button>

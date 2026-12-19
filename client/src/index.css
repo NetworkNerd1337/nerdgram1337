@@ -10108,6 +10108,14 @@ g.edgeLabel.is-traced {
   font-family: inherit;
   font-size: inherit;
 }
+.ipplan-table td.ipplan-rack-col {
+  white-space: nowrap;
+}
+.ipplan-rack-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .ipplan-table tr.ipplan-row-overlap-approved > td,
 .ipplan-table tr.ipplan-row-overlap-approved > th {
   background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-elevated));
