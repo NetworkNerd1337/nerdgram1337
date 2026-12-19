@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Docs:** [Tag syntax](docs/features.md#tag-syntax) now says what a `site:<name>` tag does. It adds a view under **View** > **Sites**, Suggest groups uses it, and the inspector shows it as a chip. It draws no label on the diagram.
 - **Fixed:** In a cable map's [Export](docs/features.md#export) menu, Up and Down stopped on the first item that was turned off, such as **PNG (transparent)** and **JPG** on the schedule, so **PDF**, **Print**, **Labels**, and **Share (HTML)** could not be reached by moving down. Turned-off items are now skipped.
 - **Docs:** The [linked data panel](docs/features.md#linked-data-panel) section now says what a read-only diagram shows: **Link a document**, **Unlink**, and **Write labels into file** are hidden, and the labels buttons and **Remove tags** are turned off.
 - **Docs:** A picture in [How linked data fits together](docs/features.md#how-linked-data-fits-together) shows how a diagram uses a linked IP plan, cable map, and circuit inventory: tags pick the rows, typed tags share the same `%% nerdgram:tag` lines, and the five lenses pick the view and the labels. **How linked data works** at the foot of the linked data panel opens it.
