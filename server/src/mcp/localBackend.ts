@@ -14,7 +14,7 @@ import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backen
 import * as toolDocuments from "../toolDocuments.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
-import { sourceWithDiagramLabels } from "../diagramLabelSource.js";
+import { sourceWithBakedLabels, sourceWithDiagramLabels } from "../diagramLabelSource.js";
 
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
@@ -96,8 +96,10 @@ export function createLocalBackend(options: {
         page: optionalPage(input),
       });
     },
-    get(filePath) {
-      return store.readFile(filePath);
+    async get(filePath, options) {
+      const file = await store.readFile(filePath);
+      if (!options?.bakeLabels) return file;
+      return { ...file, content: await sourceWithBakedLabels(file.content), labels: "baked" };
     },
     async exportFolder(folder) {
       const files = walkFiles(await store.buildTree(folder || "."));

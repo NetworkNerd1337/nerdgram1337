@@ -19,15 +19,16 @@ import { DrillTrail } from "../components/DrillTrail";
 import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
-import { useIpLabelSource } from "../hooks/useIpLabelSource";
+import { useDiagramTitles, useIpLabelSource } from "../hooks/useIpLabelSource";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
 import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
 import { LinkedDocDialog } from "../components/LinkedDocDialog";
-import { checkIdTags, idsOnlyIn, LINKED_KINDS, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
+import { checkIdTags, idsOnlyIn, LINKED_KINDS, readyDocuments, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
 import { checkPlanTags, normalizePlanPath, planNames as linkedPlanNames, planValues, removePlanTags, unlinkPlanInSource, valuesOnlyIn } from "../lib/ipPlanLink";
 import { confirmChoice } from "../lib/confirmChoice";
+import { bakeDiagramLabels } from "../../../server/src/diagramLabels.ts";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { RefreshDiffDialog, type RefreshDiff } from "../components/RefreshDiffDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
@@ -55,6 +56,7 @@ import { LayerControls } from "../components/LayerControls";
 import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { previewNode } from "../lib/previewMarks";
+import { applySvgTitles } from "../lib/svgTitles";
 import { applyLinkBadges } from "../lib/linkBadge";
 import { RenderProgress } from "../components/RenderProgress";
 import {
@@ -1116,6 +1118,12 @@ export function EditorPage() {
   const linkedCircuits = useLinkedDocuments(info.circuitInventories, api.readCircuitInventory, docReload);
   /** What the preview and exports draw: the file text plus any IP, cable, and circuit labels. */
   const drawCode = useIpLabelSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
+  /** Hover text for tagged nodes and links. It needs no label setting and never changes the file. */
+  const svgTitles = useDiagramTitles(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
+  useEffect(() => {
+    const svg = previewStageRef.current?.querySelector("svg");
+    if (svg && svgTitles) applySvgTitles(svg, svgTitles);
+  }, [svgHtml, svgTitles, previewStageRef]);
   const cableCheck = useMemo(() => checkIdTags(code, "cable", linkedCables), [code, linkedCables]);
   const circuitCheck = useMemo(() => checkIdTags(code, "circuit", linkedCircuits), [code, linkedCircuits]);
   const docLists = useMemo(() => {
@@ -1164,6 +1172,47 @@ export function EditorPage() {
       const unlinked = unlinkDocumentInSource(current, kind, target.path);
       return ids ? removeIdTags(unlinked, kind, ids).source : unlinked;
     });
+  };
+  /** Labels the diagram turns on, written into its text for a file shared outside NerdGram. Waits until every linked document has loaded. */
+  const labelsOn = info.ipLabels != null || info.cableLabels || info.circuitLabels;
+  const labelDocsReady = [linkedPlans, linkedCables, linkedCircuits].every((docs) =>
+    (docs as readonly { status: string }[]).every((doc) => doc.status !== "loading"),
+  );
+  const bakedLabels = (source: string) =>
+    bakeDiagramLabels(source, {
+      ipPlans: readyDocuments(linkedPlans),
+      cableMaps: readyDocuments(linkedCables),
+      circuitInventories: readyDocuments(linkedCircuits),
+    });
+  const writeLabelsIntoFile = async () => {
+    if (readOnly || !loaded || !labelsOn || !labelDocsReady) return;
+    const ok = await confirmChoice({
+      title: "Write labels into file",
+      message:
+        "Write the IP, cable, and circuit labels into this diagram's text, so they show in any Mermaid viewer? The label settings are turned off so the labels are not added twice. Later changes to the linked documents no longer update these labels. Links, layers, and tags stay. Undo puts the text back.",
+      confirmLabel: "Write labels",
+    });
+    if (!ok) return;
+    const baked = bakedLabels(latestCodeRef.current);
+    if (!baked.ok) {
+      setExportError(baked.error);
+      return;
+    }
+    if (baked.changed) setCode(baked.source);
+  };
+  const downloadLabeledMermaid = () => {
+    if (!labelDocsReady) {
+      setExportError("Linked documents are still loading. Try again in a moment.");
+      return;
+    }
+    const baked = bakedLabels(code);
+    if (!baked.ok) {
+      setExportError(baked.error);
+      return;
+    }
+    setExportError(null);
+    const stem = (filePath.split("/").pop() || "diagram").replace(/\.mmd$/i, "") || "diagram";
+    downloadExport(`${stem}-labels.mmd`, new Blob([baked.source], { type: "text/plain;charset=utf-8" }));
   };
   const docLines = (["cable", "circuit"] as const).map((kind) => ({
     kind,
@@ -1652,6 +1701,7 @@ export function EditorPage() {
             onImage={(format, transparent) => {
               void handleExport(format, transparent ?? false);
             }}
+            onMermaidLabels={labelsOn && info.malformed !== true ? downloadLabeledMermaid : undefined}
             onLab={(id) => {
               void handleLabExport(id);
             }}
@@ -1968,6 +2018,8 @@ export function EditorPage() {
                 onAddFromPlan={() => setIpPlanLinkOpen(true)}
                 onAddFromCableMap={() => setDocLinkOpen("cable")}
                 onAddFromCircuits={() => setDocLinkOpen("circuit")}
+                onWriteLabels={labelsOn ? () => void writeLabelsIntoFile() : undefined}
+                writeLabelsReady={labelDocsReady}
                 onSource={setCode}
                 showTopology={topologyEligible}
                 hasTopology={hasTopology}

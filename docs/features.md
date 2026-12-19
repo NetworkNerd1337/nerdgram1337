@@ -539,6 +539,27 @@ The layer picker shows **Circuit inventory:** with **Unlink**, a **Circuit label
 
 IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 
+### Hover details for tagged nodes and links
+
+Hover a tagged node, link, or link label in the preview or in Present to see what its linked documents say about each tag:
+
+- **VLAN.** The ID and name, the VRF, purpose, and status, and the subnets whose VLAN column names it.
+- **Subnet.** The prefix and name, the VRF, VLAN, purpose, and status, the gateway, the DHCP range and server, and the reserved range and location.
+- **Cable.** The Cable ID, media, connector, length, and status, both ends, and the test result. A fiber trunk shows its strand count and panels.
+- **Circuit.** The circuit ID, carrier, service type, bandwidth, and status, both ends, the handoff, VLAN, and addressing, and the contract end with its warning.
+
+A tag that no linked document defines says so, for example `VLAN 99 · not in a linked IP plan`. A kind adds hover text only when the diagram links a document of that kind. The hover text does not need the label settings on, and it never goes into the file. SVG exports keep it as `<title>` elements, which most browsers show on hover. A wide VLAN range describes its first 6 VLANs and counts the rest.
+
+### Write labels into the file
+
+The labels above are drawn at render time, so a bare `.mmd` file opened in another Mermaid viewer does not show them. To share a file with its labels:
+
+- **Diagram tools → Write labels into file** writes the IP, cable, and circuit labels into the diagram's text and removes the `ipLabels`, `cableLabels`, and `circuitLabels` settings, so the labels are not added twice. The links to plans, maps, and inventories, layered views, and tags stay. A confirmation comes first, and Undo puts the text back. It shows only while a label setting is on, and waits until every linked document has loaded.
+- **Export → Mermaid with labels (.mmd)** downloads `<name>-labels.mmd` with the labels written in and leaves the diagram as it is.
+- `GET /api/v1/diagrams/content?labels=bake`, `nerdgram get <path> --bake-labels`, and `nerdgram_get` with `bakeLabels: true` return the same text. None of them change the file.
+
+Written labels are plain text. A later change to a plan, map, or inventory does not update them. Turn a label setting back on only after removing the written labels, or the labels show twice.
+
 ## Dashboard refresh
 
 **Auto-refresh** sits in its toolbar pill, with a refresh icon and the words Auto-refresh to the left of **Off**, **30 s**, **60 s**, and **5 min**. Off is the default. The choice stays in this browser and is not written to the data folder. The timer runs only while the dashboard is open. The editor, Present, and the other pages do not start it. It re-reads the diagram list. It does not check for a new release. That check is the server's own timer. A drag-and-drop warning, and the other short messages at the top of the dashboard, clear on the next tick when an interval is on. With auto-refresh off they stay until you dismiss them, refresh by doing the next successful action, or turn an interval on and wait for that tick. Each of those messages has a close button. A new message replaces the one already showing. A failure that still needs attention, such as the library not loading, stays until you dismiss it.

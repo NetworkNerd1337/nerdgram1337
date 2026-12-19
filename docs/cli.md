@@ -71,6 +71,7 @@ nerdgram search Atlanta
 nerdgram search Atlanta --limit 20 --cursor <token>
 nerdgram search Atlanta --all
 nerdgram get Welcome.mmd -o Welcome.mmd
+nerdgram get Campus.mmd --bake-labels -o Campus-labels.mmd
 nerdgram put Notes.mmd ./Notes.mmd
 nerdgram export Examples -o ./exported
 nerdgram lint Welcome.mmd
@@ -114,7 +115,7 @@ nerdgram sync connect --name nerdgram-diagrams
 nerdgram sync disconnect
 ```
 
-`render` writes `.svg`, `.png`, or `.html`. Another extension stops with `The output file must end in .svg, .png, or .html.` `.html` is one offline page: the SVG is inlined, and the file does not fetch anything. `--server` still asks the API for SVG or PNG. An `.html` name is wrapped on this computer after that SVG comes back. `jpg` and `pdf` are browser exports. `cluster` reads a local flowchart and prints suggested groups. It does not write. `--accept` with `-o` writes a copy and leaves the original file alone. `render` and `lint` of a `.mmd` file on disk do not need a server. `cluster` does not need a server. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on gets them only from `render --server`, which reads the linked documents in the library. A file rendered on this computer is drawn as it is.
+`render` writes `.svg`, `.png`, or `.html`. Another extension stops with `The output file must end in .svg, .png, or .html.` `.html` is one offline page: the SVG is inlined, and the file does not fetch anything. `--server` still asks the API for SVG or PNG. An `.html` name is wrapped on this computer after that SVG comes back. `jpg` and `pdf` are browser exports. `cluster` reads a local flowchart and prints suggested groups. It does not write. `--accept` with `-o` writes a copy and leaves the original file alone. `render` and `lint` of a `.mmd` file on disk do not need a server. `cluster` does not need a server. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on gets them only from `render --server`, which reads the linked documents in the library. A file rendered on this computer is drawn as it is. `get --bake-labels` returns the diagram with those labels [written into the text](features.md#write-labels-into-the-file) and the label settings removed, for a file shared outside NerdGram. It does not change the file in the library.
 
 `convert` does not need a server. `--server` sends `render` to the API instead. A file with the line `%% nerdgram: warnings=muted`, after any YAML front matter, omits warnings from `lint`. Errors are still reported, and `--strict` still exits 1 for a warning on a diagram that is not muted. `nerdgram lint Welcome.mmd` is a workspace path: it needs a running server and `NERDGRAM_TOKEN` unless a file named `Welcome.mmd` is already in the current directory.
 

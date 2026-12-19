@@ -25,7 +25,8 @@ import {
   nodePointInDiagram,
   stepMatch,
 } from "../lib/nodeFind";
-import { useIpLabelSourceLoaded } from "../hooks/useIpLabelSource";
+import { useLabeledDiagram } from "../hooks/useIpLabelSource";
+import { applySvgTitles } from "../lib/svgTitles";
 import { useNodeMeta } from "../hooks/useNodeMeta";
 import {
   currentFullscreen,
@@ -230,8 +231,13 @@ export function PresentationView({
     setLinkMessage(null);
   }, [frame.path]);
 
-  /** The text to draw, with IP plan labels when the diagram turns them on. */
-  const drawSource = useIpLabelSourceLoaded(frame.source);
+  /** The text to draw, with the labels the diagram turns on, and hover text from its linked documents. */
+  const { draw: drawSource, titles } = useLabeledDiagram(frame.source);
+
+  useEffect(() => {
+    const svgNode = canvasRef.current?.querySelector("svg");
+    if (svgNode && titles) applySvgTitles(svgNode, titles);
+  }, [svg, titles]);
 
   useEffect(() => {
     const currentSource = drawSource;

@@ -331,6 +331,15 @@ describe("nerdgram CLI", () => {
       expect(await main(["get", "Notes.mmd", "-o", got, ...flags], io)).toBe(0);
       expect(await fs.readFile(got, "utf8")).toContain("Saved");
 
+      const labeled = path.join(dir, "Labeled.mmd");
+      await fs.writeFile(labeled, "---\nnerdgram:\n  ipLabels: true\n---\nflowchart LR\n  A --> B\n  %% nerdgram:tag A vlan:10\n");
+      expect(await main(["put", "Labeled.mmd", labeled, ...flags], io)).toBe(0);
+      const baked = path.join(dir, "baked.mmd");
+      expect(await main(["get", "Labeled.mmd", "--bake-labels", "-o", baked, ...flags], io)).toBe(0);
+      const bakedText = await fs.readFile(baked, "utf8");
+      expect(bakedText).toContain('A["A<br/>VLAN 10"]');
+      expect(bakedText).not.toContain("ipLabels");
+
       const exported = path.join(dir, "exported");
       stdout.length = 0;
       expect(await main(["export", "", "-o", exported, ...flags], io)).toBe(0);

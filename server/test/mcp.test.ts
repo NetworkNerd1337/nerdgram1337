@@ -18,6 +18,7 @@ import { IPPLAN_TEMPLATES } from "../src/ipplans/templates.js";
 const HOST = "127.0.0.1:8787";
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = "flowchart LR\n  A[Core] --> B[Edge]\n";
+const LABELED = "---\nnerdgram:\n  ipLabels: true\n---\nflowchart LR\n  A --> B\n  %% nerdgram:tag A vlan:10\n";
 
 function app(extra: Parameters<typeof createApp>[0] = {}) {
   return createApp({
@@ -290,6 +291,14 @@ describe("MCP server", () => {
       expect(file.content).toContain("Core");
       expect(file.hash).toEqual(expect.any(String));
 
+      await client.callTool({ name: "nerdgram_create", arguments: { path: "Labeled.mmd", content: LABELED } });
+      const baked = await client.callTool({ name: "nerdgram_get", arguments: { path: "Labeled.mmd", bakeLabels: true } });
+      expect(baked.isError).not.toBe(true);
+      const bakedFile = JSON.parse(textOf(baked)) as { content: string; labels: string };
+      expect(bakedFile.labels).toBe("baked");
+      expect(bakedFile.content).toContain('A["A<br/>VLAN 10"]');
+      expect(bakedFile.content).not.toContain("ipLabels");
+
       const lint = await client.callTool({ name: "nerdgram_lint", arguments: { path: "Mcp.mmd" } });
       expect(lint.isError).not.toBe(true);
       expect(textOf(lint)).toContain("diagnostics");
@@ -400,6 +409,10 @@ describe("MCP server", () => {
       expect(created.isError).not.toBe(true);
       const got = await client.callTool({ name: "nerdgram_get", arguments: { path: "Stdio.mmd" } });
       expect(textOf(got)).toContain("Core");
+      await client.callTool({ name: "nerdgram_create", arguments: { path: "Labeled.mmd", content: LABELED } });
+      const baked = await client.callTool({ name: "nerdgram_get", arguments: { path: "Labeled.mmd", bakeLabels: true } });
+      expect(textOf(baked)).toContain("VLAN 10");
+      expect(await fs.readFile(path.join(dir, "Labeled.mmd"), "utf8")).toBe(LABELED);
       const onDisk = await fs.readFile(path.join(dir, "Stdio.mmd"), "utf8");
       expect(onDisk).toBe(SOURCE);
     } finally {
