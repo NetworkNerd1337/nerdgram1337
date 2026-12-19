@@ -11,6 +11,7 @@ import {
 } from "../../../server/src/ipplans/model.ts";
 import { downloadText, paintRowsPdf, type PdfRecordSection } from "../cable/download";
 import type { PrintSheetSection } from "../components/PrintSheet";
+import { planUsageMaps, usageMapSvg, usagePurposes } from "../../../server/src/ipplans/usageMap.ts";
 
 function safeName(stem: string): string {
   return stem.trim().replace(/[<>:"/\\|?*]+/g, "-").replace(/\s+/g, " ") || "ip-plan";
@@ -79,7 +80,21 @@ export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): P
  * What Print sends to the printer, whichever tab is open: the plan record,
  * then Subnets, VLANs, and any allowed overlaps, each on a new page.
  */
-export function ipPlanPrintSections(doc: IpPlanDocument): PrintSheetSection[] {
+/** One printed map per address block, as the Overview's Map view draws them. */
+function usageMapSections(doc: IpPlanDocument): PrintSheetSection[] {
+  const purposes = usagePurposes(doc);
+  return planUsageMaps(doc).flatMap((entry, vrfIndex) =>
+    entry.maps.map((map, index) => ({
+      heading: `Block usage: ${map.block.text}${entry.vrf ? ` in VRF ${entry.vrf}` : ""}`,
+      table: [],
+      pageStart: vrfIndex === 0 && index === 0,
+      svg: usageMapSvg(map, purposes),
+    })),
+  );
+}
+
+/** Print sections. With `usageMap`, the block usage maps print after the plan fields. */
+export function ipPlanPrintSections(doc: IpPlanDocument, options: { usageMap?: boolean } = {}): PrintSheetSection[] {
   const groups = filledPlanGroups(doc);
   const record: PrintSheetSection[] =
     groups.length > 0
@@ -93,5 +108,6 @@ export function ipPlanPrintSections(doc: IpPlanDocument): PrintSheetSection[] {
   }));
   const approvals = approvalRows(doc);
   const allowed: PrintSheetSection[] = approvals.length > 0 ? [{ heading: "Allowed overlaps", table: approvals, pageStart: true }] : [];
-  return [...record, ...tables, ...allowed];
+  const maps = options.usageMap ? usageMapSections(doc) : [];
+  return [...record, ...maps, ...tables, ...allowed];
 }

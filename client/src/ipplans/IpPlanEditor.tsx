@@ -61,7 +61,8 @@ import { downloadIpPlanShareDocument } from "./shareIpPlan";
 import { IpPlanTableGrid } from "./IpPlanTableGrid";
 import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanPresent } from "./IpPlanPresent";
-import { IpPlanOverview, IpPlanSummaryLine, type IpPlanJump } from "./IpPlanOverview";
+import { IpPlanOverview, IpPlanSummaryLine, type IpPlanJump, type IpPlanOverviewMode } from "./IpPlanOverview";
+import { readOverviewMode, writeOverviewMode } from "./overviewMode";
 import { IpPlanWhereUsed } from "./IpPlanWhereUsed";
 import {
   downloadIpPlanCsv,
@@ -227,6 +228,16 @@ export function IpPlanEditor({
   const [takeoverOpen, setTakeoverOpen] = useState(false);
   /** Opens Next free subnet on the Subnets tab, from the palette or the usage map. */
   const [nextFreeRequest, setNextFreeRequest] = useState<{ block?: string; vrf: string } | null>(null);
+  const [overviewMode, setOverviewMode] = useState<IpPlanOverviewMode>(readOverviewMode);
+  const changeOverviewMode = useCallback((mode: IpPlanOverviewMode) => {
+    setOverviewMode(mode);
+    writeOverviewMode(mode);
+  }, []);
+  // The Overview leaves this out while the plan is read-only.
+  const findFreeFromMap = useCallback((block: string, vrf: string) => {
+    setNextFreeRequest({ block, vrf });
+    setView("subnets");
+  }, []);
   const clearNextFreeRequest = useCallback(() => setNextFreeRequest(null), []);
   const [conflict, setConflict] = useState("");
   const [nameClash, setNameClash] = useState("");
@@ -1359,7 +1370,7 @@ export function IpPlanEditor({
           <p className="reference-hint">Opening IP and VLAN plan…</p>
         )}
         {doc && presenting ? (
-          <IpPlanPresent doc={doc} title={visibleStem} onExit={() => setPresenting(false)} />
+          <IpPlanPresent doc={doc} title={visibleStem} overviewMode={overviewMode} onExit={() => setPresenting(false)} />
         ) : doc ? (
           <div
             className={readOnly ? "cable-stage is-readonly" : "cable-stage"}
@@ -1368,7 +1379,13 @@ export function IpPlanEditor({
             aria-labelledby={`ipplan-tab-${view}`}
           >
             {view === "overview" ? (
-              <IpPlanOverview doc={doc} onJump={jumpTo} />
+              <IpPlanOverview
+                doc={doc}
+                mode={overviewMode}
+                onModeChange={changeOverviewMode}
+                onJump={jumpTo}
+                onFindFree={readOnly ? undefined : findFreeFromMap}
+              />
             ) : view === "plan" ? (
               <IpPlanPlanFields doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} />
             ) : view === "usage" ? (
@@ -1392,7 +1409,7 @@ export function IpPlanEditor({
           <PrintSheet
             title={ipPlanTitle({ ...doc, name: exportStem })}
             subtitle={ipPlanSubtitle(doc)}
-            sections={ipPlanPrintSections(doc)}
+            sections={ipPlanPrintSections(doc, { usageMap: overviewMode === "map" })}
             onDone={endPrint}
           />
         ) : null}

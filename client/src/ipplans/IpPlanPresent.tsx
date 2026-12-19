@@ -7,7 +7,7 @@ import { ZOOM_STEP } from "../lib/viewTransform";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanTableGrid } from "./IpPlanTableGrid";
-import { IpPlanOverview, IpPlanSummaryLine } from "./IpPlanOverview";
+import { IpPlanOverview, IpPlanSummaryLine, type IpPlanOverviewMode } from "./IpPlanOverview";
 
 type PresentPart = "overview" | "subnets" | "vlans" | "plan";
 
@@ -25,10 +25,13 @@ const PARTS: { id: PresentPart; label: string }[] = [
 export function IpPlanPresent({
   doc,
   title,
+  overviewMode = "tree",
   onExit,
 }: {
   doc: IpPlanDocument;
   title: string;
+  /** Tree or Map, as the Overview shows it in the editor. */
+  overviewMode?: IpPlanOverviewMode;
   onExit: () => void;
 }) {
   const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
@@ -92,7 +95,7 @@ export function IpPlanPresent({
           {titleOn ? <IpPlanSummaryLine doc={doc} /> : null}
           <div ref={gridRef} className="cable-present-grid-scale" style={{ transform: `scale(${gridScale})` }}>
             {part === "overview" ? (
-              <IpPlanOverview doc={doc} presenting />
+              <IpPlanOverview doc={doc} presenting mode={overviewMode} />
             ) : part === "plan" ? (
               <IpPlanPlanFields doc={doc} presenting readOnly onChange={() => undefined} />
             ) : (

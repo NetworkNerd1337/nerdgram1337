@@ -10704,3 +10704,153 @@ g.edgeLabel.is-traced {
   border-radius: 8px;
   background: var(--bg-elevated);
 }
+
+/* Block usage map on the IP plan Overview */
+.ipplan-overview-switch {
+  display: flex;
+  justify-content: flex-end;
+}
+/* Tree or Map changes only the view, so it works while the plan is read-only. */
+.cable-stage.is-readonly .ipplan-overview-switch {
+  pointer-events: auto;
+}
+.ipplan-map,
+.ipplan-map-holder {
+  display: grid;
+  gap: 0.5rem;
+}
+.ipplan-map-holder + .ipplan-map-holder,
+.ipplan-map-holder + .ipplan-tree {
+  margin-top: 0.75rem;
+}
+.ipplan-map-grid {
+  display: grid;
+  gap: 2px;
+  max-width: 34rem;
+}
+.ipplan-map-cell {
+  display: block;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--bg-muted);
+}
+button.ipplan-map-cell {
+  cursor: pointer;
+}
+button.ipplan-map-cell:hover {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: -1px;
+}
+button.ipplan-map-cell:focus-visible {
+  outline: 2px solid var(--checks-focus);
+  outline-offset: 1px;
+}
+.ipplan-map-cell[data-tone="free"] {
+  background: var(--bg-elevated);
+}
+.ipplan-map-cell[data-tone="partial"] {
+  background: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--bg-elevated) 2px 5px);
+  border-color: var(--accent);
+}
+.ipplan-map-cell[data-tone="several"] {
+  background: var(--topo-other);
+  border-color: var(--topo-other);
+}
+.ipplan-map-cell[data-tone="none"] {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+}
+.ipplan-map-cell[data-tone="0"] {
+  background: var(--topo-router);
+  border-color: var(--topo-router);
+}
+.ipplan-map-cell[data-tone="1"] {
+  background: var(--topo-switch);
+  border-color: var(--topo-switch);
+}
+.ipplan-map-cell[data-tone="2"] {
+  background: var(--topo-phone);
+  border-color: var(--topo-phone);
+}
+.ipplan-map-cell[data-tone="3"] {
+  background: var(--topo-bundle);
+  border-color: var(--topo-bundle);
+}
+.ipplan-map-cell[data-tone="4"] {
+  background: var(--topo-firewall);
+  border-color: var(--topo-firewall);
+}
+.ipplan-map-cell[data-tone="5"] {
+  background: var(--topo-link);
+  border-color: var(--topo-link);
+}
+.ipplan-map-cell[data-tone="6"] {
+  background: var(--topo-wlan);
+  border-color: var(--topo-wlan);
+}
+.ipplan-map-cell[data-tone="7"] {
+  background: var(--topo-station);
+  border-color: var(--topo-station);
+}
+.ipplan-map-caption {
+  margin: 0;
+  min-height: 1.3em;
+}
+.ipplan-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+.ipplan-map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ipplan-map-legend .ipplan-map-cell {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.ipplan-map-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.ipplan-map-free {
+  display: grid;
+  gap: 0.3rem;
+}
+.ipplan-map-free-title {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.ipplan-map-free ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ipplan-map-free li {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  font-size: 0.85rem;
+}
+.ipplan-map-free li.ipplan-map-more {
+  border-style: dashed;
+  color: var(--ink-soft);
+}

@@ -1511,6 +1511,26 @@ The dialog lists each free prefix with its usable range and count, lowest first 
 
 The same search is `GET /api/v1/ipplans/next-free` in the [automation API](api.md) and `nerdgram_ipplan_next_free` in [MCP](mcp.md). Both only read the plan.
 
+### Block usage map
+
+**Overview** has a **Tree** and **Map** switch above the address blocks. **Tree** is the nested subnet list. **Map** draws each block as a grid of equal cells, so you can see where the space is used and where it is free. The choice stays in this browser.
+
+- **Which blocks.** Each allocation that holds subnets in a VRF gets a map. Outside the allocations, a subnet that holds smaller subnets gets its own map, and the other subnets stay in the tree.
+- **Cells.** A block has at most 256 cells. The cell size is the smallest that fits: a /16 has /24 cells, and a /22 has /30 cells. A cell is:
+  - **Used**, colored by the purpose of the most specific subnet that holds it. Colors repeat after eight purposes. **No purpose** and **Several subnets** (smaller subnets that fill the cell) have their own colors.
+  - **Partly used**, striped, when it holds smaller subnets and some free space.
+  - **Free**, the plain cell.
+- **Naming a cell.** Hover or focus a cell to see what it holds, under the map and in its tooltip. The grid is one tab stop: arrow keys, Home, and End move between cells.
+- **Clicking.** A used or partly used cell opens its subnet on the Subnets tab. A free cell opens [Next free subnet](#next-free-subnet) with that block and VRF.
+- **Under each map.**
+  - percent used
+  - the number of free ranges
+  - the largest free prefix
+  - a **Fragmented** badge when the largest free prefix is less than half the free space
+  - the free space as the fewest CIDR prefixes, largest first, with up to 16 shown and then **+N more**
+
+Every subnet in the VRF counts as used, whatever its status, the same as Next free subnet. Present shows the map when **Map** is chosen, and Print adds a **Block usage** page for each map.
+
 ### Where is this used?
 
 **Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**.

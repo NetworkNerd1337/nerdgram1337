@@ -9,9 +9,14 @@ import {
   type OverviewNode,
 } from "../../../server/src/ipplans/grid.ts";
 import type { IpPlanDocument, IpPlanTable } from "../../../server/src/ipplans/model.ts";
+import { blockUsageMap, usagePurposes } from "../../../server/src/ipplans/usageMap.ts";
+import { IpPlanUsageMap } from "./IpPlanUsageMap";
 
 /** Where a warning or a prefix points: a row in a table, or the plan fields when the table is null. */
 export type IpPlanJump = { table: IpPlanTable | null; rowId: string | null; column?: string };
+
+/** How the Overview draws each address block: the nested subnet tree, or the usage map. */
+export type IpPlanOverviewMode = "tree" | "map";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -69,6 +74,43 @@ function SubnetTree({
 }
 
 /**
+ * Outside the allocations, a subnet that holds smaller subnets gets its own
+ * map. The other subnets stay in the tree.
+ */
+function OutsideMaps({
+  nodes,
+  doc,
+  vrf,
+  purposes,
+  onJump,
+  onFindFree,
+}: {
+  nodes: OverviewNode[];
+  doc: IpPlanDocument;
+  vrf: string;
+  purposes: readonly string[];
+  onJump?: (target: IpPlanJump) => void;
+  onFindFree?: (block: string, vrf: string) => void;
+}) {
+  const holders = nodes.filter((node) => node.prefix && node.children.length > 0);
+  const rest = nodes.filter((node) => !holders.includes(node));
+  return (
+    <>
+      {holders.map((node) => (
+        <div key={node.row.id} className="ipplan-map-holder">
+          <span className="ipplan-mono ipplan-block-label">
+            {node.prefix!.text}
+            {node.row.name.trim() ? ` · ${node.row.name.trim()}` : ""}
+          </span>
+          <IpPlanUsageMap map={blockUsageMap(doc, node.prefix!, vrf)} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
+        </div>
+      ))}
+      {rest.length > 0 ? <SubnetTree nodes={rest} onJump={onJump} /> : null}
+    </>
+  );
+}
+
+/**
  * The plan at a glance: counts, how full each allocation is, the subnets
  * nested by VRF and block, and every check that needs a look. A warning or a
  * prefix opens its row in the grid.
@@ -76,15 +118,24 @@ function SubnetTree({
 export function IpPlanOverview({
   doc,
   presenting = false,
+  mode = "tree",
+  onModeChange,
   onJump,
+  onFindFree,
 }: {
   doc: IpPlanDocument;
   presenting?: boolean;
+  mode?: IpPlanOverviewMode;
+  /** Shows the Tree and Map switch. */
+  onModeChange?: (mode: IpPlanOverviewMode) => void;
   /** Open a row in its grid, or the Plan tab for a plan field. Leave out for a read-only picture, such as Present. */
   onJump?: (target: IpPlanJump) => void;
+  /** Open Next free subnet for a block and VRF, from a free cell on the map. */
+  onFindFree?: (block: string, vrf: string) => void;
 }) {
   const summary = useMemo(() => ipPlanSummary(doc), [doc]);
   const overview = useMemo(() => ipPlanOverview(doc), [doc]);
+  const purposes = useMemo(() => usagePurposes(doc), [doc]);
   const warnings = useMemo(() => validateIpPlan(doc), [doc]);
   const cards: { label: string; value: string; tone?: "warn" }[] = [
     { label: "Subnets", value: String(summary.subnets) },
@@ -136,6 +187,18 @@ export function IpPlanOverview({
           )}
         </div>
       ) : null}
+      {onModeChange && overview.length > 0 ? (
+        <div className="ipplan-overview-switch">
+          <div className="view-toggle" role="group" aria-label="Address blocks view">
+            <button type="button" className={mode === "tree" ? "active" : ""} aria-pressed={mode === "tree"} onClick={() => onModeChange("tree")}>
+              Tree
+            </button>
+            <button type="button" className={mode === "map" ? "active" : ""} aria-pressed={mode === "map"} onClick={() => onModeChange("map")}>
+              Map
+            </button>
+          </div>
+        </div>
+      ) : null}
       {overview.length === 0 ? (
         <p className="empty-state">No subnets yet. Add one on the Subnets tab, or fill the address blocks on the Plan tab.</p>
       ) : (
@@ -166,7 +229,13 @@ export function IpPlanOverview({
                       <span style={{ width: `${Math.min(100, use.percent)}%` }} />
                     </div>
                   ) : null}
-                  <SubnetTree nodes={block.nodes} onJump={onJump} />
+                  {mode === "map" && block.allocation ? (
+                    <IpPlanUsageMap map={blockUsageMap(doc, block.allocation, vrf.vrf)} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
+                  ) : mode === "map" ? (
+                    <OutsideMaps nodes={block.nodes} doc={doc} vrf={vrf.vrf} purposes={purposes} onJump={onJump} onFindFree={onFindFree} />
+                  ) : (
+                    <SubnetTree nodes={block.nodes} onJump={onJump} />
+                  )}
                 </div>
               );
             })}
