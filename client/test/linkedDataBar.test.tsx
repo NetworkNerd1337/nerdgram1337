@@ -142,6 +142,16 @@ describe("linked data button", () => {
     expect(panel()?.textContent).toContain("Link data to this diagram");
   });
 
+  it("ends the panel with a How linked data works guide link that opens in a new tab", () => {
+    render([group()], true);
+    open();
+    const links = [...(panel()?.querySelectorAll<HTMLAnchorElement>(".linked-panel-foot a") ?? [])];
+    expect(links.map((link) => link.textContent)).toEqual(["How linked data works"]);
+    expect(links[0]?.getAttribute("href")).toBe("/docs/docs/features.md#how-linked-data-fits-together");
+    expect(links[0]?.getAttribute("target")).toBe("_blank");
+    expect(panel()?.lastElementChild?.className).toBe("linked-panel-foot");
+  });
+
   it("keeps Remove tags and Write labels into file in the Maintenance row", () => {
     let removed = 0;
     let written = 0;

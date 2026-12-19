@@ -1,7 +1,11 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePopover } from "../hooks/usePopover";
+import { DocsLink } from "./DocsLink";
 import { displayName } from "../lib/paths";
+
+/** The guide section with the picture of how linked documents, tags, and lenses fit together. */
+const HOW_LINKED_DATA_WORKS = "/docs/docs/features.md#how-linked-data-fits-together";
 
 /** One check under a linked kind: a missing file, IDs no linked document defines, or a circuit term. */
 export type LinkedCheck = { key: string; text: ReactNode; action?: ReactNode };
@@ -169,6 +173,9 @@ export function LinkedDataButton({
               ) : null}
             </div>
           ) : null}
+          <p className="linked-panel-foot">
+            <DocsLink href={HOW_LINKED_DATA_WORKS}>How linked data works</DocsLink>
+          </p>
         </div>
       ) : null}
     </span>

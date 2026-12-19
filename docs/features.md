@@ -28,6 +28,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Routing and MAC views](#routing-and-mac-views)
   - [Limits](#limits)
 - [Layered views](#layered-views)
+  - [How linked data fits together](#how-linked-data-fits-together)
   - [Turning layers on](#turning-layers-on)
   - [Lenses and the layer picker](#lenses-and-the-layer-picker)
   - [Inspector](#inspector)
@@ -327,6 +328,16 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ## Layered views
 
+### How linked data fits together
+
+A diagram can use three other documents in the library: an IP and VLAN plan, a cable map, and a circuit inventory. You link each one once. The link is stored under `nerdgram:` in the diagram's front matter. Then tags on nodes and links pick the rows they mean, such as `vlan:10,30`, `cable:MDF-IDF1-01`, or `circuit:EXT-DIA-10001`. Labels, checks, hover details, the inspector, and the lenses all read those tags. Nothing is copied into the diagram.
+
+Tags you type yourself, such as `l1`, `l2`, `l3`, `site:HQ`, or a word like `guest`, sit on the same lines. Every tag is saved as a `%% nerdgram:tag` comment in the `.mmd` file. Mermaid skips those lines, so the file still opens in any Mermaid tool. **Write labels into file** turns the labels into plain text when you share the file outside the app.
+
+![Three linked documents on the left, each with an example tag, feed a diagram in the middle. The tag comment lines are on the right, and the five lenses are along the bottom.](images/linked-data-explainer.png)
+
+**How linked data works** at the foot of the [linked data panel](#linked-data-panel) opens this section.
+
 ### Turning layers on
 
 **Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
@@ -439,6 +450,7 @@ With layers on, the lens row ends with one button for every linked document. It 
 - One section for each kind with a link: **IP plan**, **Cable map**, and **Circuits**. Its colored dot matches the lens that uses it. Each section lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then a one-line summary, such as **2 cables tagged, all found in the map.**
 - The labels button in each section header, **IP labels**, **Cable labels**, or **Circuit labels**, turns that kind of label on or off in the file. It saves like any other diagram setting.
 - **Maintenance** at the bottom has **Remove tags**, described in [Clear and the layers lock](#clear-and-the-layers-lock), and **Write labels into file**, described in [Write labels into the file](#write-labels-into-the-file), when labels are on. A read-only diagram has both turned off.
+- **How linked data works** at the foot opens [How linked data fits together](#how-linked-data-fits-together) in a new tab.
 
 The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The **IP plan** section of the panel lists:
 
