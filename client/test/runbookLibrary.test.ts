@@ -93,7 +93,7 @@ describe("change runbook library", () => {
     expect(nextFreeRunbookPath("Changes", "Core", [])).toBe("Changes/Core.runbook.json");
     expect(nextFreeRunbookPath("Changes", "Core", ["Changes/Core.runbook.json"])).toBe("Changes/Core 2.runbook.json");
     expect(libraryEditHref("Changes/Core.runbook.json")).toBe("/tools/runbooks/edit/Changes/Core.runbook.json");
-    expect(runbookPresentHref("Changes/Core.runbook.json")).toContain("present=1");
+    expect(runbookPresentHref("Changes/Core.runbook.json")).toBe("/present/Changes/Core.runbook.json");
   });
 
   it("names change runbooks in folder counts, selections, and recent", () => {

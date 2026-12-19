@@ -1,5 +1,5 @@
 export { isRunbookPath, runbookFileName } from "../../../server/src/runbooks/model.ts";
-import { joinPath, displayName } from "./paths.ts";
+import { joinPath, displayName, presentHref } from "./paths.ts";
 import type { RunbookIndex } from "../hooks/useWorkspace";
 
 /** Stable empty list so a missing index does not change every render. */
@@ -13,7 +13,8 @@ export function runbookEditHref(filePath: string): string {
 }
 
 export function runbookPresentHref(filePath: string): string {
-  return `/tools/runbooks/edit/${filePath}?present=1`;
+  // The read-only Present page, the same one diagrams use: full screen, no edit lock, and Exit goes back.
+  return presentHref(filePath);
 }
 
 /** Suggest the next free change runbook path for `desired` among `taken` full paths in `folder`. */

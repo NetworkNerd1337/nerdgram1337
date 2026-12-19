@@ -9905,6 +9905,21 @@ g.edgeLabel.is-traced {
   background: var(--bg);
   color: var(--ink);
 }
+/* /present/<path> for a tool document: the full screen container that holds the tool's Present view. */
+.tool-present-host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  color: var(--ink);
+}
+.tool-present-status {
+  margin: auto;
+  padding: var(--dialog-gap);
+  max-width: 36rem;
+  text-align: center;
+  color: var(--ink-soft);
+}
 /* Tool Present follows Appearance: the floating controls take the theme's surface, not white. */
 .cable-present .presentation-bar,
 .cable-present .presentation-title,

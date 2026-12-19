@@ -1,5 +1,5 @@
 export { isCableMapPath, cableMapFileName } from "../../../server/src/cableMap/model.ts";
-import { joinPath, displayName } from "./paths.ts";
+import { joinPath, displayName, presentHref } from "./paths.ts";
 
 /** Stable empty list so a missing index does not change every render. */
 export const NO_CABLE_MAPS: { path: string; name: string; mtimeMs: number; runs: number; labels: string[] }[] = [];
@@ -9,7 +9,8 @@ export function cableMapEditHref(filePath: string): string {
 }
 
 export function cableMapPresentHref(filePath: string): string {
-  return `/tools/cables/edit/${filePath}?present=1`;
+  // The read-only Present page, the same one diagrams use: full screen, no edit lock, and Exit goes back.
+  return presentHref(filePath);
 }
 
 /** Suggest the next free cable map path for `desired` among `taken` full paths in `folder`. */

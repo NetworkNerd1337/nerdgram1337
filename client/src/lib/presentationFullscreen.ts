@@ -37,6 +37,12 @@ export async function requestElementFullscreen(element: HTMLElement): Promise<bo
   }
 }
 
+/** True when `element` is the full screen element or sits inside it, such as a Present view in the /present host. */
+export function isInFullscreen(element: Element | null): boolean {
+  const active = currentFullscreen();
+  return element != null && active != null && (active === element || active.contains(element));
+}
+
 let inflight: Promise<boolean> | null = null;
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { PRESENTATION_NARROW_QUERY } from "../lib/presentationLayout";
-import { currentFullscreen, requestPresentationFullscreen } from "../lib/presentationFullscreen";
+import { currentFullscreen, isInFullscreen, PRESENTATION_ROOT_ID, requestPresentationFullscreen } from "../lib/presentationFullscreen";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { ZOOM_STEP } from "../lib/viewTransform";
 import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
@@ -29,16 +29,20 @@ export function RackPresent({
   title,
   view,
   onExit,
+  hosted = false,
 }: {
   doc: RackElevationDocument;
   title: string;
   /** The face, row, and rack the Elevation tab shows. */
   view: ElevationView;
   onExit: () => void;
+  /** Shown by the read-only /present page, whose container is the full screen element. */
+  hosted?: boolean;
 }) {
   const compact = useMediaQuery(PRESENTATION_NARROW_QUERY);
   const [gridScale, setGridScale] = useState(1);
-  const [nativeFs, setNativeFs] = useState(false);
+  // In the /present host, full screen may already be on when the document arrives.
+  const [nativeFs, setNativeFs] = useState(() => hosted && currentFullscreen() != null);
   const [titleOn, setTitleOn] = useState(true);
   const [part, setPart] = useState<PresentPart>("elevation");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,7 +82,7 @@ export function RackPresent({
     void requestPresentationFullscreen({ force: true }).then((ok) => setNativeFs(ok));
   };
   useEffect(() => {
-    const sync = () => setNativeFs(currentFullscreen() === rootRef.current);
+    const sync = () => setNativeFs(isInFullscreen(rootRef.current));
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
@@ -87,7 +91,7 @@ export function RackPresent({
     <div
       ref={rootRef}
       className={`cable-present presentation${compact ? " is-compact" : ""}`}
-      id="presentation-root"
+      id={hosted ? undefined : PRESENTATION_ROOT_ID}
       role="dialog"
       aria-label="Presentation"
     >
