@@ -1024,7 +1024,9 @@ Text boxes, drop-down lists, and text areas have a border with at least 3:1 cont
 
 Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled as local font files. A page, including a self-hosted or air-gapped install, does not request Google Fonts. Exported Config explorer HTML uses a system font stack so the file stays offline.
 
-A diagram's theme, look, and layout stay in the file. Presentation uses that diagram theme, the same as before.
+A diagram's theme, look, and layout stay in the file. Diagram **Present** uses that diagram theme on its own light control bar, the same as before.
+
+**Present** for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they are light. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
 
 ## Date and time format
 
@@ -1232,7 +1234,7 @@ A new map writes `.cablemap.json` to disk right away, in the folder you pick, wi
 
 **Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled.
 
-The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
+The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own, in the app theme. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
 
 ### Fiber strands and splices
 
@@ -1254,7 +1256,7 @@ The view tabs are a tab list: arrow keys move between them, and the view is a ta
 
 Both tabs list warnings below the table: an unknown splice point or cable, a strand past a cable's count, a strand spliced to itself, a strand spliced more than twice, and a strand spliced twice in one splice point. Save is still allowed.
 
-On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture on the light present surface. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
+On these tabs, **Export** writes the strand report or the splice report. CSV has one row per strand or splice. SVG, PNG, JPG, and transparent PNG draw the chosen cable or splice point. The PDF has one page per fiber cable or splice point, then the report table. **Print** uses the same pages. **Share** adds each picture and both reports after the schedule. **Present** shows the picture in the app theme. Library search matches fiber cable labels, splice point labels, and strand circuits and services. **History** lists added, removed, and changed strands, splice points, and splices.
 
 ### Export
 

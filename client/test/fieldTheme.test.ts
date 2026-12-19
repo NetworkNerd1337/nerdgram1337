@@ -43,9 +43,11 @@ describe("form field theming", () => {
     }
   });
 
-  it("keeps the presentation view on the light field border", () => {
-    const presentation = rule(".presentation");
+  it("keeps diagram Present on the light field border, and tool Present on the app's", () => {
+    const presentation = rule(".presentation:not(.cable-present)");
     expect(presentation).toContain(`--field-line: ${token(lightBlock, "--field-line")}`);
+    // Tool Present follows Appearance, so the shared layout rule sets no field border of its own.
+    expect(rule(".presentation")).not.toContain("--field-line");
   });
 
   it("draws text fields, selects, and text areas with the field border token", () => {
