@@ -379,7 +379,7 @@ The dashboard, thumbnails, Present, and the exports draw the full diagram. The d
 
 ### Link a diagram to an IP plan
 
-**Add from IP plan** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker while layers are on. It is one dialog with two steps, **Back** and **Next**.
+**Add from IP plan** tags nodes and links with VLANs and subnets from an [IP and VLAN plan](#ip-and-vlan-plans) in the same library, so a layered diagram uses the values the plan already defines instead of numbers typed by hand. It is in **Diagram tools** on a flowchart, and in the layer picker's **Linked** row while layers are on. It is one dialog with two steps, **Back** and **Next**.
 
 1. **Choose a plan.** Plans this diagram already links are listed first, under **Linked to this diagram**, then the other plans in the library. Each row shows the plan name, its folder, its site, and its VLAN and subnet counts. **Find a plan** matches the name, path, site, owner, tags, and VLAN and subnet names. The arrow keys move through the list, and a double-click opens the next step.
 2. **Choose VLANs and subnets.** The plan's VLANs and subnets are listed with their names, VLANs, and VRFs, each with a check box, **Select all**, and **Clear**. **Apply to** lists every node and link in the diagram. The node at the cursor is checked. When two or more checked nodes have links between them, **Also tag the links between the chosen nodes** adds the same values to those links. It is off by default. **Show IP labels on the diagram** turns on [IP labels](#ip-labels). It starts on the first time a diagram links a plan, and otherwise matches the diagram. **Add tags** writes the tags.
@@ -399,12 +399,19 @@ flowchart LR
   %% nerdgram:tag core>access#0 vlan:10
 ```
 
-With layers on, the picker shows **IP plan:** with a link to each linked plan. The picker also checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you.
+With layers on, the picker has a **Linked** row under the layer buttons. It keeps every linked document on one line:
+
+- One chip for each kind with a link: **IP plan**, **Cable map**, and **Circuits**. A chip names the document, or shows a count such as **Cable maps · 2** when several are linked. A ⚠ badge counts the checks that need a look, including a linked file that is not in the library.
+- Selecting a chip opens a panel. It lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then **Add from** for that kind. Escape or a click outside closes the panel.
+- **Add from…** opens a menu of the **Add from** actions for the kinds with nothing linked yet.
+- **Labels** at the end of the row has the **IP**, **Cable**, and **Circuit** label buttons for the linked kinds, so turning labels on or off stays one click away.
+
+The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The **IP plan** chip's panel lists:
 
 - A linked plan that is not in the library is named, with **Remove link**. Its VLANs and subnets cannot be read, so removing the link leaves the tags.
 - A VLAN or subnet tag that no linked plan defines is listed, with **Open plan**.
 
-**Unlink** takes a plan off the diagram. It appears after each plan on the **IP plan:** line, and on each row under **Linked to this diagram** in **Add from IP plan**. The dialog's button works with layers off too. A confirmation names the plan and says how many VLAN and subnet values will be removed, on how many nodes and links. **Unlink plan** then:
+**Unlink** takes a plan off the diagram. It appears beside each plan in the **IP plan** chip's panel, and on each row under **Linked to this diagram** in **Add from IP plan**. The dialog's button works with layers off too. A confirmation names the plan and says how many VLAN and subnet values will be removed, on how many nodes and links. **Unlink plan** then:
 
 - Removes the plan's path from `nerdgram.ipPlans`. Removing the last plan removes the `ipPlans` key.
 - Removes every VLAN ID and subnet prefix the plan defines from every tag line. A VLAN range keeps the IDs the plan does not define. For example, `vlan:10-12` becomes `vlan:11,12` when the plan defines only 10. A tag line left with no tags is removed.
@@ -416,7 +423,7 @@ With layers on, the picker shows **IP plan:** with a link to each linked plan. T
 
 #### IP labels
 
-IP labels show the tagged VLANs and subnets on the diagram as text. Turn them on with **IP labels** on the **IP plan:** line of the layer picker, or with **Show IP labels on the diagram** in **Add from IP plan**. The setting is `nerdgram.ipLabels` in the front matter:
+IP labels show the tagged VLANs and subnets on the diagram as text. Turn them on with **IP** under **Labels** in the layer picker's **Linked** row, or with **Show IP labels on the diagram** in **Add from IP plan**. The setting is `nerdgram.ipLabels` in the front matter:
 
 ```text
 ---
@@ -473,7 +480,7 @@ Renaming or moving a plan rewrites `nerdgram.ipPlans` in the diagrams that link 
 
 ### Link a diagram to a cable map
 
-**Add from cable map** tags links with Cable IDs from a [cable map](#cable-maps) in the same library. With cable labels on, each tagged link shows its Cable ID, media, and length from the map. It is in **Diagram tools** on a flowchart, and on the **Cable map:** line of the layer picker while layers are on. It works like [Add from IP plan](#link-a-diagram-to-an-ip-plan), in two steps.
+**Add from cable map** tags links with Cable IDs from a [cable map](#cable-maps) in the same library. With cable labels on, each tagged link shows its Cable ID, media, and length from the map. It is in **Diagram tools** on a flowchart, and in the layer picker's **Linked** row while layers are on. It works like [Add from IP plan](#link-a-diagram-to-an-ip-plan), in two steps.
 
 1. **Choose a cable map.** Maps this diagram already links are listed first, then the other maps in the library. **Find a cable map** matches the name, path, Cable IDs, and tags.
 2. **Choose cables and links.** **Cables** lists each run that has a Cable ID, with its media, length, and ends, then each fiber trunk that has a label. **Apply to links** lists every link in the diagram. **Show cable labels on the diagram** starts on the first time a diagram links a cable map, and otherwise matches the diagram. **Add tags** writes the tags.
@@ -505,13 +512,13 @@ flowchart LR
 - A tag that no linked map defines shows the ID and `⚠ not in cable map`. While a linked map is still loading, the ID shows alone.
 - Labels draw only on links, in the same places as [IP labels](#ip-labels): the preview, exports, **Present**, dashboard thumbnails, and renders through the [automation API](api.md) and [MCP](mcp.md). The saved file keeps only the setting and the tags.
 
-With layers on, the picker shows **Cable map:** with a link to each linked map, **Unlink**, a **Cable labels** button that turns `nerdgram.cableLabels` on or off, and **Add from cable map**. Its checks list a linked map that is not in the library, with **Remove link**, and Cable IDs that no linked map defines, with **Open cable map**.
+With layers on, the **Cable map** chip in the picker's **Linked** row opens a panel with a link to each linked map, **Unlink**, and **Add from cable map**. **Cable** under **Labels** turns `nerdgram.cableLabels` on or off. The panel's checks list a linked map that is not in the library, with **Remove link**, and Cable IDs that no linked map defines, with **Open cable map**.
 
 **Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID in the map does not retag the diagram, so the old tag shows `⚠ not in cable map` until you tag the link again.
 
 ### Link a diagram to a circuit inventory
 
-**Add from circuit inventory** tags WAN links with circuit IDs from a [circuit inventory](#circuit-inventories) in the same library. With circuit labels on, each tagged link shows the carrier, bandwidth, and circuit ID, and a warning when the term is ending. It is in **Diagram tools** on a flowchart, and on the **Circuit inventory:** line of the layer picker while layers are on. The two steps match [Add from cable map](#link-a-diagram-to-a-cable-map): choose an inventory, then choose circuits and links. **Find a circuit inventory** matches the name, path, circuit IDs, carriers, and tags. Each circuit row shows its carrier, bandwidth, service type, and sites.
+**Add from circuit inventory** tags WAN links with circuit IDs from a [circuit inventory](#circuit-inventories) in the same library. With circuit labels on, each tagged link shows the carrier, bandwidth, and circuit ID, and a warning when the term is ending. It is in **Diagram tools** on a flowchart, and in the layer picker's **Linked** row while layers are on. The two steps match [Add from cable map](#link-a-diagram-to-a-cable-map): choose an inventory, then choose circuits and links. **Find a circuit inventory** matches the name, path, circuit IDs, carriers, and tags. Each circuit row shows its carrier, bandwidth, service type, and sites.
 
 Adding tags writes the inventory's path under `nerdgram.circuitInventories`, turns layers on, and adds a `circuit:` tag to each chosen link. `nerdgram.circuitLabels: true` turns the labels on.
 
@@ -535,7 +542,7 @@ The preview draws the link label `Example Fiber · 1 Gbps · EXA-100`. A second 
 - No warning for a disconnected circuit, or one with no contract end.
 - A tag that no linked inventory defines shows the ID and `⚠ not in inventory`.
 
-The layer picker shows **Circuit inventory:** with **Unlink**, a **Circuit labels** button, and **Add from circuit inventory**. Its checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map).
+The **Circuits** chip in the layer picker's **Linked** row opens a panel with **Unlink** and **Add from circuit inventory**, and **Circuit** under **Labels** turns circuit labels on or off. The panel's checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map).
 
 IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 

@@ -20,7 +20,7 @@ import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
-import { displayName } from "../lib/paths";
+import { LinkedDataBar, type LinkedGroup } from "./LinkedDataBar";
 
 const DOCS = "/docs/docs/features.md#layered-views";
 
@@ -125,87 +125,46 @@ export function LayerControls({
   const vlanKnown = Number.isInteger(vlanId) && catalog.vlans.includes(vlanId);
   const vlanName = vlanKnown ? planNames?.vlans.get(vlanId) : undefined;
   const unknownCount = (planCheck?.unknownVlans.length ?? 0) + (planCheck?.unknownSubnets.length ?? 0);
-  const planLine =
-    plans.length > 0 || onAddFromPlan ? (
-      <div className="layer-plans">
-        {plans.length > 0 ? (
-          <span className="layer-plans-list">
-            IP plan{plans.length === 1 ? "" : "s"}:{" "}
-            {plans.map((plan, index) => {
-              const label = plan.name || displayName(plan.path);
-              const missing = planCheck?.missing.includes(plan.path) ?? false;
-              return (
-                <span key={plan.path} className="layer-plan">
-                  {index > 0 ? ", " : null}
-                  <Link className="docs-link" to={ipPlanEditHref(plan.path)} title={plan.path}>
-                    {label}
+  const groups: LinkedGroup[] = [
+    {
+      id: "ip",
+      one: "IP plan",
+      many: "IP plans",
+      chip: "IP plan",
+      docs: plans.map((plan) => ({ ...plan, missing: planCheck?.missing.includes(plan.path) ?? false })),
+      href: ipPlanEditHref,
+      onUnlink: onUnlinkPlan,
+      unlinkReady,
+      unlinkTitle: "Unlink this plan and remove its VLAN and subnet tags",
+      labels: flowchart
+        ? {
+            on: ipLabelsOn,
+            name: "IP labels",
+            short: "IP",
+            title: "Show tagged VLANs and subnets as labels on nodes and links",
+            onToggle: () => onSource(applyDiagramPatch(source, { ipLabels: ipLabelsOn ? null : DEFAULT_IP_LABELS }).source),
+          }
+        : null,
+      onAdd: onAddFromPlan,
+      addLabel: "Add from IP plan",
+      checks:
+        planCheck && unknownCount > 0
+          ? [
+              {
+                key: "unknown",
+                text: `Not in a linked plan: ${[...planCheck.unknownVlans.map((id) => `VLAN ${id}`), ...planCheck.unknownSubnets].join(", ")}`,
+                action: plans[0] ? (
+                  <Link className="btn btn-ghost" to={ipPlanEditHref(plans[0].path)}>
+                    Open plan
                   </Link>
-                  {onUnlinkPlan && !missing ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost layer-plan-unlink"
-                      aria-label={`Unlink ${label}`}
-                      title={unlinkReady ? "Unlink this plan and remove its VLAN and subnet tags" : "Loading the linked plans…"}
-                      disabled={readOnly || !unlinkReady}
-                      onClick={() => onUnlinkPlan(plan.path)}
-                    >
-                      Unlink
-                    </button>
-                  ) : null}
-                </span>
-              );
-            })}
-          </span>
-        ) : null}
-        {plans.length > 0 && flowchart ? (
-          <button
-            type="button"
-            className={`btn btn-ghost${ipLabelsOn ? " is-active" : ""}`}
-            aria-pressed={ipLabelsOn}
-            title="Show tagged VLANs and subnets as labels on nodes and links"
-            disabled={readOnly}
-            onClick={() => onSource(applyDiagramPatch(source, { ipLabels: ipLabelsOn ? null : DEFAULT_IP_LABELS }).source)}
-          >
-            IP labels
-          </button>
-        ) : null}
-        {onAddFromPlan ? (
-          <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAddFromPlan}>
-            Add from IP plan
-          </button>
-        ) : null}
-      </div>
-    ) : null;
-  const planWarnings =
-    planCheck && (planCheck.missing.length > 0 || unknownCount > 0) ? (
-      <ul className="layer-plan-checks" aria-label="IP plan checks">
-        {planCheck.missing.map((missing) => (
-          <li key={`missing:${missing}`}>
-            <span>
-              The linked plan <code>{missing}</code> is not in this library.
-            </span>
-            {onUnlinkPlan ? (
-              <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={() => onUnlinkPlan(missing)}>
-                Remove link
-              </button>
-            ) : null}
-          </li>
-        ))}
-        {unknownCount > 0 ? (
-          <li>
-            <span>
-              Not in a linked plan:{" "}
-              {[...(planCheck.unknownVlans.map((id) => `VLAN ${id}`)), ...planCheck.unknownSubnets].join(", ")}
-            </span>
-            {plans[0] ? (
-              <Link className="btn btn-ghost" to={ipPlanEditHref(plans[0].path)}>
-                Open plan
-              </Link>
-            ) : null}
-          </li>
-        ) : null}
-      </ul>
-    ) : null;
+                ) : undefined,
+              },
+            ]
+          : [],
+      checksLabel: "IP plan checks",
+    },
+    ...linkedDocs.map((line) => linkedGroup(line, source, flowchart, onSource)),
+  ];
   const clearKind = clearKindFor(activeChoice);
   const toggle = showToggle ? (
     <button
@@ -301,11 +260,7 @@ export function LayerControls({
           </p>
         </>
       )}
-      {planLine}
-      {planWarnings}
-      {linkedDocs.map((line) => (
-        <LinkedDocLine key={line.kind} {...line} source={source} readOnly={readOnly} flowchart={flowchart} onSource={onSource} />
-      ))}
+      <LinkedDataBar groups={groups} readOnly={readOnly} />
       {confirm ? (
         <div className="layer-confirm" role="alertdialog" aria-label="Clear layer tags">
           <p>
@@ -352,10 +307,12 @@ export type LinkedDocLineProps = {
   unlinkReady: boolean;
 };
 
-const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; labels: string; labelsTitle: string; add: string; unlinkTitle: string; checks: string; unknown: string; open: string; href: (path: string) => string }> = {
+const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; chip: string; short: string; labels: string; labelsTitle: string; add: string; unlinkTitle: string; checks: string; unknown: string; open: string; href: (path: string) => string }> = {
   cable: {
     one: "Cable map",
     many: "Cable maps",
+    chip: "Cable map",
+    short: "Cable",
     labels: "Cable labels",
     labelsTitle: "Show the Cable ID, media, and length on tagged links",
     add: "Add from cable map",
@@ -368,6 +325,8 @@ const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; labels: stri
   circuit: {
     one: "Circuit inventory",
     many: "Circuit inventories",
+    chip: "Circuits",
+    short: "Circuit",
     labels: "Circuit labels",
     labelsTitle: "Show the carrier, bandwidth, and circuit ID on tagged links",
     add: "Add from circuit inventory",
@@ -379,111 +338,55 @@ const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; labels: stri
   },
 };
 
-function LinkedDocLine({
-  kind,
-  docs,
-  check,
-  onAdd,
-  onUnlink,
-  unlinkReady,
-  source,
-  readOnly,
-  flowchart,
-  onSource,
-}: LinkedDocLineProps & { source: string; readOnly: boolean; flowchart: boolean; onSource: (source: string) => void }) {
-  const text = LINE_TEXT[kind];
-  const labelsOn = parseDiagram(source)[LINKED_KINDS[kind].labelsKey];
-  if (docs.length === 0 && !onAdd) return null;
-  const hasChecks = check.missing.length > 0 || check.unknown.length > 0 || check.contracts.length > 0;
-  return (
-    <>
-      <div className="layer-plans" data-testid={`${kind}-link-line`}>
-        {docs.length > 0 ? (
-          <span className="layer-plans-list">
-            {docs.length === 1 ? text.one : text.many}:{" "}
-            {docs.map((doc, index) => {
-              const label = doc.name || displayName(doc.path);
-              const missing = check.missing.includes(doc.path);
-              return (
-                <span key={doc.path} className="layer-plan">
-                  {index > 0 ? ", " : null}
-                  <Link className="docs-link" to={text.href(doc.path)} title={doc.path}>
-                    {label}
-                  </Link>
-                  {onUnlink && !missing ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost layer-plan-unlink"
-                      aria-label={`Unlink ${label}`}
-                      title={unlinkReady ? text.unlinkTitle : "Loading the linked documents…"}
-                      disabled={readOnly || !unlinkReady}
-                      onClick={() => onUnlink(doc.path)}
-                    >
-                      Unlink
-                    </button>
-                  ) : null}
-                </span>
-              );
-            })}
-          </span>
-        ) : null}
-        {docs.length > 0 && flowchart ? (
-          <button
-            type="button"
-            className={`btn btn-ghost${labelsOn ? " is-active" : ""}`}
-            aria-pressed={labelsOn}
-            title={text.labelsTitle}
-            disabled={readOnly}
-            onClick={() => onSource(setLabelsInSource(source, kind, !labelsOn))}
-          >
-            {text.labels}
-          </button>
-        ) : null}
-        {onAdd ? (
-          <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={onAdd}>
-            {text.add}
-          </button>
-        ) : null}
-      </div>
-      {hasChecks ? (
-        <ul className="layer-plan-checks" aria-label={text.checks}>
-          {check.missing.map((missing) => (
-            <li key={`missing:${missing}`}>
-              <span>
-                The linked {text.one.toLowerCase()} <code>{missing}</code> is not in this library.
-              </span>
-              {onUnlink ? (
-                <button type="button" className="btn btn-ghost" disabled={readOnly} onClick={() => onUnlink(missing)}>
-                  Remove link
-                </button>
-              ) : null}
-            </li>
-          ))}
-          {check.unknown.length > 0 ? (
-            <li>
-              <span>
-                {text.unknown}: {check.unknown.join(", ")}
-              </span>
-              {docs[0] ? (
-                <Link className="btn btn-ghost" to={text.href(docs[0].path)}>
-                  {text.open}
-                </Link>
-              ) : null}
-            </li>
-          ) : null}
-          {check.contracts.map(({ id, state }) => (
-            <li key={`contract:${id}`}>
-              <span>
-                {state.kind === "ended"
-                  ? `Circuit ${id}: the term ended ${state.date}.`
-                  : `Circuit ${id}: the term ends ${state.date}, in ${state.days} ${state.days === 1 ? "day" : "days"}.`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </>
-  );
+/** One cable map or circuit inventory kind as a group of the linked data bar. */
+function linkedGroup(line: LinkedDocLineProps, source: string, flowchart: boolean, onSource: (source: string) => void): LinkedGroup {
+  const text = LINE_TEXT[line.kind];
+  const labelsOn = parseDiagram(source)[LINKED_KINDS[line.kind].labelsKey] === true;
+  const checks: LinkedGroup["checks"] = [];
+  if (line.check.unknown.length > 0) {
+    checks.push({
+      key: "unknown",
+      text: `${text.unknown}: ${line.check.unknown.join(", ")}`,
+      action: line.docs[0] ? (
+        <Link className="btn btn-ghost" to={text.href(line.docs[0].path)}>
+          {text.open}
+        </Link>
+      ) : undefined,
+    });
+  }
+  for (const { id, state } of line.check.contracts) {
+    checks.push({
+      key: `contract:${id}`,
+      text:
+        state.kind === "ended"
+          ? `Circuit ${id}: the term ended ${state.date}.`
+          : `Circuit ${id}: the term ends ${state.date}, in ${state.days} ${state.days === 1 ? "day" : "days"}.`,
+    });
+  }
+  return {
+    id: line.kind,
+    one: text.one,
+    many: text.many,
+    chip: text.chip,
+    docs: line.docs.map((doc) => ({ ...doc, missing: line.check.missing.includes(doc.path) })),
+    href: text.href,
+    onUnlink: line.onUnlink,
+    unlinkReady: line.unlinkReady,
+    unlinkTitle: text.unlinkTitle,
+    labels: flowchart
+      ? {
+          on: labelsOn,
+          name: text.labels,
+          short: text.short,
+          title: text.labelsTitle,
+          onToggle: () => onSource(setLabelsInSource(source, line.kind, !labelsOn)),
+        }
+      : null,
+    onAdd: line.onAdd,
+    addLabel: text.add,
+    checks,
+    checksLabel: text.checks,
+  };
 }
 
 function ViewButton({
