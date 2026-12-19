@@ -13,7 +13,7 @@ import { planCircuitLabels } from "./circuits/diagramLabels.js";
 import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { flowchartStatements } from "./diagramLint.js";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter.js";
-import { planIpLabels } from "./ipplans/diagramLabels.js";
+import { planIpLabels, type IpLabelValues } from "./ipplans/diagramLabels.js";
 import type { IpPlanDocument } from "./ipplans/model.js";
 import { applyLabelPlan, mergeLabelPlans, type LabelPlan } from "./labelEdits.js";
 
@@ -26,7 +26,17 @@ export type LabelDocuments = {
   circuitInventories?: readonly CircuitInventoryDocument[] | null;
   /** Day number for contract warnings, from `todayDay`. Tests pin it. */
   today?: number;
+  /**
+   * Narrow the label kinds the file turns on, for a lens in the editor
+   * preview. A kind left out or true keeps the file's setting. False drops
+   * that kind. `ip: "vlans"` draws VLANs and leaves out subnets. A kind the
+   * file turns off stays off.
+   */
+  show?: LabelShow;
 };
+
+/** Which of the file's label kinds to draw. See `LabelDocuments.show`. */
+export type LabelShow = { ip?: boolean | IpLabelValues; cable?: boolean; circuit?: boolean };
 
 /** Which label kinds a diagram turns on. */
 export function labelKinds(source: string): { ip: boolean; cable: boolean; circuit: boolean } {
@@ -42,10 +52,18 @@ export function withDiagramLabels(source: string, documents: LabelDocuments): st
   const parsed = parseDiagram(source);
   if (!parsed.ipLabels && !parsed.cableLabels && !parsed.circuitLabels) return source;
   if (!flowchartStatements(source)) return source;
+  const show = documents.show ?? {};
+  const ipShow = show.ip ?? true;
   const plans: LabelPlan[] = [];
-  if (parsed.ipLabels) plans.push(planIpLabels(source, documents.ipPlans ?? [], parsed.ipLabels));
-  if (parsed.cableLabels) plans.push(planCableLabels(source, documents.cableMaps === undefined ? [] : documents.cableMaps));
-  if (parsed.circuitLabels) plans.push(planCircuitLabels(source, documents.circuitInventories === undefined ? [] : documents.circuitInventories, documents.today));
+  if (parsed.ipLabels && ipShow !== false) {
+    plans.push(planIpLabels(source, documents.ipPlans ?? [], parsed.ipLabels, ipShow === "vlans" ? "vlans" : "all"));
+  }
+  if (parsed.cableLabels && show.cable !== false) {
+    plans.push(planCableLabels(source, documents.cableMaps === undefined ? [] : documents.cableMaps));
+  }
+  if (parsed.circuitLabels && show.circuit !== false) {
+    plans.push(planCircuitLabels(source, documents.circuitInventories === undefined ? [] : documents.circuitInventories, documents.today));
+  }
   return applyLabelPlan(source, mergeLabelPlans(plans));
 }
 

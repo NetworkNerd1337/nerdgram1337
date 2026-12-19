@@ -18,7 +18,9 @@ export type LayerChoice =
   | { kind: "vlan"; id: number }
   | { kind: "vrf"; name: string }
   | { kind: "site"; name: string }
-  | { kind: "subnet"; prefix: string };
+  | { kind: "subnet"; prefix: string }
+  /** Links tagged `circuit:`, and their end nodes: the WAN lens. */
+  | { kind: "circuit" };
 
 export type LayerCatalog = {
   /** At least one well-formed tag line. */
@@ -32,6 +34,8 @@ export type LayerCatalog = {
   /** Subnet prefixes from `subnet:<prefix>` tags, in source order. */
   subnets: string[];
   free: boolean;
+  /** At least one `circuit:` tag. Circuit tags never keep Layers on. */
+  circuits: boolean;
 };
 
 export type ShownLayer = {
@@ -94,6 +98,7 @@ export function layerChoices(tags: ElementTags): LayerCatalog {
     sites: [],
     subnets: [],
     free: false,
+    circuits: false,
   };
   const vlans = new Set<number>();
   const vrfs: string[] = [];
@@ -117,6 +122,7 @@ export function layerChoices(tags: ElementTags): LayerCatalog {
         const prefix = subnetTagPrefix(tag);
         if (prefix && !subnets.includes(prefix)) subnets.push(prefix);
       } else if (kind === "free") catalog.free = true;
+      else if (kind === "circuit") catalog.circuits = true;
     }
   }
   catalog.vlans = [...vlans].sort((a, b) => a - b);
@@ -251,11 +257,13 @@ export function choiceId(choice: LayerChoice): string {
   if (choice.kind === "vlan") return `vlan:${choice.id}`;
   if (choice.kind === "vrf") return `vrf:${choice.name}`;
   if (choice.kind === "subnet") return `subnet:${choice.prefix}`;
+  if (choice.kind === "circuit") return "circuits";
   return `site:${choice.name}`;
 }
 
 export function parseChoiceId(value: string): LayerChoice {
   if (value === "l1" || value === "l2" || value === "l3") return { kind: "layer", id: value };
+  if (value === "circuits") return { kind: "circuit" };
   const vlan = /^vlan:(\d+)$/.exec(value);
   if (vlan?.[1]) {
     const id = Number(vlan[1]);
@@ -330,6 +338,7 @@ function tagMatches(tag: string, choice: LayerChoice): boolean {
   if (choice.kind === "vrf") return tag === `vrf:${choice.name}`;
   if (choice.kind === "site") return tag === `site:${choice.name}`;
   if (choice.kind === "subnet") return subnetTagPrefix(tag)?.toLowerCase() === choice.prefix.toLowerCase();
+  if (choice.kind === "circuit") return circuitTagId(tag) != null;
   return false;
 }
 

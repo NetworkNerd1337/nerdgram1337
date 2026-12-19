@@ -1,6 +1,6 @@
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
-import { withDiagramLabels } from "../../../server/src/diagramLabels.ts";
+import { withDiagramLabels, type LabelShow } from "../../../server/src/diagramLabels.ts";
 import { diagramTitles, type DiagramTitles } from "../../../server/src/diagramTitles.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import { api } from "../api";
@@ -26,13 +26,14 @@ export function readyPlanDocuments(plans: readonly LinkedPlanState[]): IpPlanDoc
 /**
  * The text to draw. With `nerdgram.ipLabels`, `nerdgram.cableLabels`, or
  * `nerdgram.circuitLabels` on, tagged values are added as labels. The file
- * text itself never changes.
+ * text itself never changes. `show` narrows the kinds for a lens.
  */
-export function labeledSource(source: string, docs: LabelDocStates): string {
+export function labeledSource(source: string, docs: LabelDocStates, show?: LabelShow): string {
   return withDiagramLabels(source, {
     ipPlans: readyDocuments(docs.ipPlans ?? []),
     cableMaps: settled(docs.cableMaps ?? []),
     circuitInventories: settled(docs.circuitInventories ?? []),
+    show,
   });
 }
 

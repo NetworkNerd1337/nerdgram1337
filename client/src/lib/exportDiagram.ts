@@ -160,7 +160,7 @@ async function canvasToPdfBlob(canvas: HTMLCanvasElement, scale: number): Promis
   return pdf.output("blob");
 }
 
-function elementFromSvg(text: string): SVGSVGElement | null {
+export function elementFromSvg(text: string): SVGSVGElement | null {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const root = doc.documentElement;
   return root instanceof SVGSVGElement ? root : null;

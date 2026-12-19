@@ -63,11 +63,26 @@ export function applyIpLabels(source: string, plans: readonly IpPlanDocument[], 
   return applyLabelPlan(source, planIpLabels(source, plans, options));
 }
 
+/**
+ * Which values the labels draw: every VLAN and subnet, or VLANs only. The
+ * Switching lens draws VLANs only, in the editor preview.
+ */
+export type IpLabelValues = "all" | "vlans";
+
 /** Work out which values each node and link shows. */
-export function planIpLabels(source: string, plans: readonly IpPlanDocument[], options: IpLabelOptions = DEFAULT_IP_LABELS): IpLabelPlan {
+export function planIpLabels(
+  source: string,
+  plans: readonly IpPlanDocument[],
+  options: IpLabelOptions = DEFAULT_IP_LABELS,
+  values: IpLabelValues = "all",
+): IpLabelPlan {
   const statements = flowchartStatements(source) ?? [];
   const tags = parseElementTags(source);
   const info = planInfo(plans);
+  const readValues = (list: readonly string[]): Values => {
+    const read = readTagValues(list);
+    return values === "vlans" ? { vlans: read.vlans, subnets: new Set() } : read;
+  };
 
   const nodeValues = new Map<string, Values>();
   for (const [id, list] of tags.nodes) nodeValues.set(id, readValues(list));
@@ -152,7 +167,7 @@ function planInfo(plans: readonly IpPlanDocument[]): { vlans: Map<number, VlanIn
   return { vlans, subnets };
 }
 
-function readValues(list: readonly string[]): Values {
+function readTagValues(list: readonly string[]): Values {
   const values: Values = { vlans: new Set(), subnets: new Set() };
   for (const tag of list) {
     for (const id of vlanIds(tag) ?? []) values.vlans.add(id);

@@ -20,6 +20,8 @@ import { LinksPanel } from "../components/LinksPanel";
 import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
 import { useDiagramTitles, useIpLabelSource } from "../hooks/useIpLabelSource";
+import { useLens } from "../hooks/useLens";
+import { effectiveLens, lensById } from "../lib/lenses";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
 import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
 import { LinkedDocDialog } from "../components/LinkedDocDialog";
@@ -85,7 +87,7 @@ import {
   stillHeldNote,
   type RemoteLockAlert,
 } from "../lib/editorLock";
-import { exportDiagram, type ExportFormat } from "../lib/exportDiagram";
+import { elementFromSvg, exportDiagram, type ExportFormat } from "../lib/exportDiagram";
 import { readRecent, touchRecent, rewriteRecent, writeRecent } from "../lib/recent";
 import { sanitizeFileStem } from "../lib/fileName";
 import {
@@ -102,6 +104,7 @@ import {
 } from "../lib/editorSession";
 import {
   applyDiagramPatch,
+  diagramConfigKey,
   diagramHeading,
   FALLBACK_THEME,
   MERMAID_LAYOUTS,
@@ -114,6 +117,8 @@ import {
   type DiagramPatch,
 } from "../lib/frontMatter";
 import { renderMermaid } from "../lib/mermaidRender";
+import { labeledSource } from "../lib/ipLabels";
+import { layerChoices, parseElementTags } from "../../../server/src/diagramLayers.ts";
 import { previewCanvasSurface, previewGridInk } from "../lib/svgBackground";
 import { readFailureMessage } from "../lib/readError";
 import { startPresentation } from "../lib/presentationFullscreen";
@@ -363,7 +368,8 @@ export function EditorPage() {
     if (svg instanceof SVGSVGElement) applyLinkBadges(svg, code, filePath, diagramPaths ?? null);
   }, [svgHtml, code, filePath, diagramPaths, previewStageRef]);
   const previewGestures = preview.gestures;
-  const renderedRef = useRef<{ source: string; svg: string } | null>(null);
+  /** The last render. `full` is false when a lens narrowed its labels, so it is not published as the thumbnail. */
+  const renderedRef = useRef<{ source: string; svg: string; full: boolean } | null>(null);
   const renderGen = useRef(0);
   const renderTimer = useRef<number | null>(null);
   const skipNextSave = useRef(true);
@@ -456,7 +462,7 @@ export function EditorPage() {
           setSaveState("saved");
         }
         const rendered = renderedRef.current;
-        if (rendered && rendered.source === content) {
+        if (rendered && rendered.source === content && rendered.full) {
           publishThumbnail(scheduledPath, content, rendered.svg);
         }
       } catch (err) {
@@ -791,7 +797,7 @@ export function EditorPage() {
    * Draws `draw`, the text with any IP plan labels. `source` is the file text,
    * which keys the saved thumbnail.
    */
-  const runRender = useCallback(async (source: string, draw: string = source) => {
+  const runRender = useCallback(async (source: string, draw: string = source, full = true) => {
     const generation = renderGen.current;
     renderCancel.current = false;
     try {
@@ -804,11 +810,11 @@ export function EditorPage() {
       });
       if (!mountedRef.current || generation !== renderGen.current || renderCancel.current || !outcome.ok) return;
       const { svg } = outcome.value;
-      renderedRef.current = { source, svg };
+      renderedRef.current = { source, svg, full };
       setSvgHtml(svg);
       setRenderError(null);
       setPreviewStale(false);
-      publishThumbnail(pathRef.current, source, svg);
+      if (full) publishThumbnail(pathRef.current, source, svg);
     } catch (err) {
       if (!mountedRef.current || generation !== renderGen.current || renderCancel.current) return;
       const message = err instanceof Error ? err.message : "Render failed";
@@ -975,10 +981,22 @@ export function EditorPage() {
 
   const handleExport = async (format: ExportFormat, transparent = false) => {
     setExportError(null);
-    const svg = previewStageRef.current?.querySelector("svg");
-    if (!svg) {
+    const shown = previewStageRef.current?.querySelector("svg");
+    if (!shown) {
       setExportError("Nothing to export yet. Fix the diagram first.");
       return;
+    }
+    // A lens narrows only the preview. Exports draw every label the file turns on.
+    let svg: SVGSVGElement = shown;
+    if (!previewFull) {
+      try {
+        const full = elementFromSvg((await renderMermaid(drawCode, FALLBACK_THEME)).svg);
+        if (!full) throw new Error("No SVG");
+        svg = full;
+      } catch {
+        setExportError("Could not draw the diagram for export. Try again, or choose Everything.");
+        return;
+      }
     }
     const parsed = parseDiagram(code);
     renderCancel.current = false;
@@ -1119,6 +1137,17 @@ export function EditorPage() {
   const linkedCircuits = useLinkedDocuments(info.circuitInventories, api.readCircuitInventory, docReload);
   /** What the preview and exports draw: the file text plus any IP, cable, and circuit labels. */
   const drawCode = useIpLabelSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
+  /** The lens narrows the labels the preview draws. Exports, Present, and thumbnails keep the file's labels. */
+  const [storedLens, setLens] = useLens(filePath);
+  const lensCatalog = useMemo(() => layerChoices(parseElementTags(code)), [code]);
+  const lensLayersOn = info.layers === true && diagramConfigKey(info.body) === "flowchart";
+  const lens = effectiveLens(storedLens, lensCatalog, lensLayersOn);
+  const lensShow = lensById(lens).labels;
+  const previewDraw = useMemo(
+    () => (lensShow ? labeledSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits }, lensShow) : drawCode),
+    [code, drawCode, lensShow, linkedPlans, linkedCables, linkedCircuits],
+  );
+  const previewFull = previewDraw === drawCode;
   /** Hover text for tagged nodes and links. It needs no label setting and never changes the file. */
   const svgTitles = useDiagramTitles(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
   useEffect(() => {
@@ -1224,12 +1253,12 @@ export function EditorPage() {
     if (!loaded || !autoUpdate) return;
     if (renderTimer.current) window.clearTimeout(renderTimer.current);
     renderTimer.current = window.setTimeout(() => {
-      void runRender(code, drawCode);
+      void runRender(code, previewDraw, previewFull);
     }, 280);
     return () => {
       if (renderTimer.current) window.clearTimeout(renderTimer.current);
     };
-  }, [code, drawCode, autoUpdate, loaded, runRender]);
+  }, [code, previewDraw, previewFull, autoUpdate, loaded, runRender]);
   const linkedPlanList = useMemo(
     () => linkedPlans.map((plan) => ({ path: plan.path, name: plan.status === "ready" ? plan.document.name : "" })),
     [linkedPlans],
@@ -1909,7 +1938,7 @@ export function EditorPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => void runRender(code, drawCode)}
+                onClick={() => void runRender(code, previewDraw, previewFull)}
               >
                 Update preview
               </button>
@@ -2040,6 +2069,10 @@ export function EditorPage() {
             onUnlinkPlan={readOnly || !loaded ? undefined : (planPath) => void requestUnlink(planPath)}
             unlinkReady={unlinkReady}
             linkedDocs={docLines}
+            lens={lens}
+            onLens={setLens}
+            onWriteLabels={labelsOn && !readOnly && loaded ? () => void writeLabelsIntoFile() : undefined}
+            writeLabelsReady={labelDocsReady}
           />
           </div>
           <DrillTrail

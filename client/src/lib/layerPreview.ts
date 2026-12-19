@@ -98,6 +98,7 @@ export function choiceAvailable(choice: LayerChoice, catalog: LayerCatalog): boo
   if (choice.kind === "vlan") return catalog.vlans.includes(choice.id);
   if (choice.kind === "vrf") return catalog.vrfs.includes(choice.name);
   if (choice.kind === "subnet") return catalog.subnets.some((prefix) => prefix.toLowerCase() === choice.prefix.toLowerCase());
+  if (choice.kind === "circuit") return catalog.circuits;
   return catalog.sites.includes(choice.name);
 }
 
