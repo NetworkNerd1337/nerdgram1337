@@ -20,6 +20,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Save conflict](#save-conflict)
 - [Who's editing](#whos-editing)
 - [Config explorer](#config-explorer)
+  - [Check against an IP plan](#check-against-an-ip-plan)
   - [Masking rules](#masking-rules)
 - [Topology view](#topology-view)
   - [When it opens](#when-it-opens)
@@ -1302,6 +1303,24 @@ NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route 
 **References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. IOS and NX-OS follow ACLs, route maps, prefix lists, communities, peer groups, service policies, NAT, SNMP, and VRFs, including `vrf member` and `vrf forwarding`.
 
 EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, VLAN ranges, and route maps on BGP and IS-IS. Junos follows policy statements, prefix lists, firewall filters, and import or export on BGP, OSPF, OSPFv3, and IS-IS. The paste is still not saved.
+
+### Check against an IP plan
+
+**Check against IP plan**, after **References**, compares the paste with one [IP and VLAN plan](#ip-and-vlan-plans) in the library. The first time, it opens the same plan list as **Add from IP plan**: type to find a plan, use the arrow keys, and choose **Check**. With one plan in the library, that plan is checked without asking. **Change plan** picks another. The plan is only read, and it is read again when the window regains focus, so an edit made in another tab is checked. The comparison runs in this page. The configuration is not sent to the server.
+
+The check reads interface addresses written as `ip address 10.1.1.1 255.255.255.0` or `ip address 10.1.1.1/24`, VRFs from `vrf forwarding`, `ip vrf forwarding`, `vrf member`, and EOS `vrf NAME`, and VLANs from `vlan` stanzas and their `name`, `switchport access vlan`, `switchport trunk native vlan`, `switchport trunk allowed vlan` (with `add`), and `interface VlanN`. Junos reads `family inet` and `family inet6` unit addresses as `ge-0/0/0.0`, `vlans` with `vlan-id` and `l3-interface`, VLAN `members` by name, ID, or range, `native-vlan-id`, and the interfaces of each `routing-instances` entry, in braces or `set` form. Secondary addresses are skipped.
+
+It lists:
+
+- an interface address in no subnet of the plan
+- a prefix length that differs from the plan subnet's
+- an SVI or IRB address that is not the plan subnet's gateway, when the plan names one
+- a subnet in a different VRF from the plan, where a VRF named `default` or `global` is the global table
+- an address used on two interfaces in the same VRF
+- a VLAN that is not in the plan: defined, an access or native VLAN, an SVI, or allowed on a trunk
+- a VLAN name that differs from the plan, with case ignored
+
+VLAN 1 and VLANs 1002 to 1005 are not listed when the plan leaves them out. A trunk range of 256 VLANs or more, such as `1-4094`, means every VLAN and is not listed one by one. Each finding shows its line. **Line N** selects that line in the **Configuration** box. If the paste changed after the check read it, choose **Show map** first. **Open in IP plan** opens the plan on its **Subnets** or **VLANs** tab. A finding names interfaces, addresses, VLANs, and VRFs only, so no other configuration text, such as a secret, is shown.
 
 ### Masking rules
 

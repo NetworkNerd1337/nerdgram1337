@@ -7,6 +7,7 @@ import {
   choiceMatchesQuery,
   linkPlanInSource,
   linksBetween,
+  movePlanFocus,
   orderPlansForDiagram,
   planChoices,
   planMatchesQuery,
@@ -167,22 +168,7 @@ export function IpPlanLinkDialog({
   };
 
   const onPlanKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')];
-    if (items.length === 0) return;
-    event.preventDefault();
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : event.key === "ArrowDown"
-            ? Math.min(items.length - 1, index + 1)
-            : Math.max(0, index - 1);
-    const target = items[next];
-    target?.focus();
-    const path = target?.dataset.path;
+    const path = movePlanFocus(event);
     if (path) setChosen(path);
   };
 
@@ -386,7 +372,7 @@ export function IpPlanLinkDialog({
   );
 }
 
-function PlanOption({
+export function PlanOption({
   plan,
   chosen,
   linked = false,

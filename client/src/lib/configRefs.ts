@@ -317,9 +317,9 @@ function walkCisco(text: string, graph: Graph) {
   }
 }
 
-type VlanList = { mode: "set" | "add" | "remove" | "except" | "all" | "none"; explicit: string[]; intervals: Array<[number, number]> };
+export type VlanList = { mode: "set" | "add" | "remove" | "except" | "all" | "none"; explicit: string[]; intervals: Array<[number, number]> };
 
-function parseVlanList(raw: string): VlanList {
+export function parseVlanList(raw: string): VlanList {
   let text = raw.trim();
   let mode: VlanList["mode"] = "set";
   const keyword = /^(add|remove|except|all|none)\b\s*/i.exec(text);
@@ -345,7 +345,7 @@ function parseVlanList(raw: string): VlanList {
   return { mode, explicit, intervals };
 }
 
-function expandVlanIds(explicit: string[], intervals: Array<[number, number]>): string[] {
+export function expandVlanIds(explicit: string[], intervals: Array<[number, number]>): string[] {
   const ids = new Set(explicit);
   for (const [start, end] of intervals) {
     if (end - start > 4094) continue;
