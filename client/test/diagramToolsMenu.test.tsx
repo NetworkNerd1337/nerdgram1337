@@ -162,6 +162,66 @@ describe("Diagram tools menu", () => {
     expect(host?.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it("groups the items under View, Linked data, Navigate, and Assist", () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const previewRef = { current: host };
+    act(() => {
+      root?.render(
+        <DiagramToolsMenu
+          source={flowchart}
+          path="Welcome.mmd"
+          readOnly={false}
+          loaded
+          previewRef={previewRef}
+          svgMark=""
+          onSource={() => undefined}
+          onSuggest={() => undefined}
+          onLink={() => undefined}
+          onLinks={() => undefined}
+          onAddFromPlan={() => undefined}
+          onAddFromCableMap={() => undefined}
+          onAddFromCircuits={() => undefined}
+          onWriteLabels={() => undefined}
+        />,
+      );
+    });
+    openMenu();
+    const groups = [...(host?.querySelectorAll('[role="menu"] > [role="group"]') ?? [])].map((group) => {
+      const heading = group.querySelector(".editor-more-heading");
+      expect(group.getAttribute("aria-labelledby")).toBe(heading?.id);
+      return [heading?.textContent, [...group.querySelectorAll('[role="menuitem"]')].map((entry) => entry.textContent)];
+    });
+    expect(groups).toEqual([
+      ["View", ["Layers"]],
+      ["Linked data", ["Add from IP plan", "Add from cable map", "Add from circuit inventory", "Write labels into file"]],
+      ["Navigate", ["Link to diagram", "Links", "Trace path"]],
+      ["Assist", ["Suggest groups"]],
+    ]);
+    expect(item("Add from IP plan").querySelector(".lens-dot-ip")).toBeTruthy();
+    expect(item("Add from cable map").querySelector(".lens-dot-cable")).toBeTruthy();
+    expect(item("Add from circuit inventory").querySelector(".lens-dot-circuit")).toBeTruthy();
+  });
+
+  it("skips the headings with the arrow keys", () => {
+    renderTools();
+    openMenu();
+    const menu = host?.querySelector<HTMLElement>('[role="menu"]');
+    const press = (key: string) =>
+      act(() => {
+        menu?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    expect(document.activeElement?.textContent).toBe("Layers");
+    press("ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Link to diagram");
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(document.activeElement?.textContent).toBe("Suggest groups");
+    expect(host?.querySelectorAll(".editor-more-heading[tabindex]")).toHaveLength(0);
+    expect([...(host?.querySelectorAll(".editor-more-heading") ?? [])].every((heading) => heading.getAttribute("role") === "presentation")).toBe(true);
+  });
+
   it("closes on Escape from the window and returns focus to the trigger", () => {
     renderTools();
     const button = openMenu();
@@ -227,6 +287,23 @@ describe("Diagram tools menu", () => {
     expect(host?.textContent).toContain("Link to diagram");
     expect(host?.textContent).not.toContain("Layers");
     expect(host?.textContent).not.toContain("Trace path");
+  });
+
+  it("moves only between the items a read-only diagram still allows", () => {
+    renderTools({ readOnly: true });
+    openMenu();
+    const press = (key: string) =>
+      act(() => {
+        host?.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    expect(item("Layers").disabled).toBe(true);
+    expect(document.activeElement).toBe(item("Links"));
+    press("ArrowDown");
+    expect(document.activeElement).toBe(item("Trace path"));
+    press("ArrowDown");
+    expect(document.activeElement).toBe(item("Links"));
+    press("ArrowUp");
+    expect(document.activeElement).toBe(item("Trace path"));
   });
 
   it("does not open Suggest groups while the diagram is read-only", () => {

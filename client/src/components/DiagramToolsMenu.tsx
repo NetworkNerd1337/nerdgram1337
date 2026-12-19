@@ -1,8 +1,14 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { layersLockMessage } from "../../../server/src/diagramLayers.ts";
 import { diagramConfigKey, parseDiagram } from "../lib/frontMatter";
 import { toggleLayers } from "../lib/layerPreview";
 import { TracePathPanel } from "./TracePathPanel";
+
+/**
+ * Items the arrow keys can reach. A `disabled` button cannot take focus, so it is skipped.
+ * An `aria-disabled` item, such as Layers under a layers lock, stays reachable so its title explains why.
+ */
+const FOCUSABLE_ITEM = '[role="menuitem"]:not(:disabled)';
 
 /** Layers, Add from IP plan, Link to diagram, Suggest groups, and Trace path. The same menu pattern as More. */
 export function DiagramToolsMenu({
@@ -80,7 +86,7 @@ export function DiagramToolsMenu({
     };
     window.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onEscape, true);
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    menuRef.current?.querySelector<HTMLElement>(FOCUSABLE_ITEM)?.focus();
     return () => {
       window.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("keydown", onEscape, true);
@@ -88,7 +94,7 @@ export function DiagramToolsMenu({
   }, [open]);
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_ITEM) ?? [])];
     const index = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -139,200 +145,211 @@ export function DiagramToolsMenu({
           aria-label="Diagram tools"
           onKeyDown={onMenuKey}
         >
-          {flowchart ? (
-            <button
-              type="button"
-              role="menuitem"
-              className={`editor-more-item${layersOn ? " is-active" : ""}`}
-              aria-pressed={layersOn}
-              aria-disabled={lockMessage ? true : undefined}
-              title={lockMessage ?? "Turn layered views on or off for this diagram"}
-              disabled={readOnly && !lockMessage}
-              onClick={() => {
-                if (readOnly || lockMessage) return;
-                toggleLayers(source, onSource);
-                close(false);
-              }}
-            >
-              Layers
-            </button>
-          ) : null}
-          {flowchart && onAddFromPlan ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="editor-more-item"
-              data-testid="add-from-ip-plan"
-              disabled={readOnly || !loaded}
-              title="Tag nodes and links with VLANs and subnets from an IP and VLAN plan"
-              onClick={() => {
-                if (readOnly || !loaded) return;
-                close(false);
-                onAddFromPlan();
-              }}
-            >
-              Add from IP plan
-            </button>
-          ) : null}
-          {flowchart && onAddFromCableMap ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="editor-more-item"
-              data-testid="add-from-cable-map"
-              disabled={readOnly || !loaded}
-              title="Tag links with Cable IDs from a cable map"
-              onClick={() => {
-                if (readOnly || !loaded) return;
-                close(false);
-                onAddFromCableMap();
-              }}
-            >
-              Add from cable map
-            </button>
-          ) : null}
-          {flowchart && onAddFromCircuits ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="editor-more-item"
-              data-testid="add-from-circuit-inventory"
-              disabled={readOnly || !loaded}
-              title="Tag WAN links with circuit IDs from a circuit inventory"
-              onClick={() => {
-                if (readOnly || !loaded) return;
-                close(false);
-                onAddFromCircuits();
-              }}
-            >
-              Add from circuit inventory
-            </button>
-          ) : null}
-          {flowchart && onWriteLabels ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="editor-more-item"
-              data-testid="write-labels"
-              disabled={readOnly || !loaded || !writeLabelsReady}
-              title={
-                writeLabelsReady
-                  ? "Write the IP, cable, and circuit labels into the file text, for a file shared outside NerdGram"
-                  : "Linked documents are still loading"
-              }
-              onClick={() => {
-                if (readOnly || !loaded || !writeLabelsReady) return;
-                close(true);
-                onWriteLabels();
-              }}
-            >
-              Write labels into file
-            </button>
-          ) : null}
-          <button
-            type="button"
-            role="menuitem"
-            className="editor-more-item"
-            data-testid="link-to-diagram"
-            disabled={readOnly || !loaded}
-            onClick={() => {
-              if (readOnly || !loaded) return;
-              close(false);
-              onLink();
-            }}
-          >
-            Link to diagram
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="editor-more-item"
-            data-testid="diagram-links"
-            disabled={!loaded}
-            onClick={() => {
-              if (!loaded) return;
-              close(false);
-              onLinks();
-            }}
-          >
-            Links
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="editor-more-item"
-            data-testid="suggest-groups"
-            disabled={readOnly || !loaded}
-            onClick={() => {
-              if (readOnly || !loaded) return;
-              close(true);
-              onSuggest();
-            }}
-          >
-            Suggest groups
-          </button>
-          {showTopology ? (
-            <>
+          <MenuGroup title="View" show={flowchart || showTopology}>
+            {flowchart ? (
               <button
                 type="button"
                 role="menuitem"
-                className="editor-more-item"
-                data-testid="topology-3d"
-                disabled={!loaded}
+                className={`editor-more-item${layersOn ? " is-active" : ""}`}
+                aria-pressed={layersOn}
+                aria-disabled={lockMessage ? true : undefined}
+                title={lockMessage ?? "Turn layered views on or off for this diagram"}
+                disabled={readOnly && !lockMessage}
                 onClick={() => {
-                  if (!loaded) return;
+                  if (readOnly || lockMessage) return;
+                  toggleLayers(source, onSource);
                   close(false);
-                  onTopology?.("3d");
                 }}
               >
-                3-D view
+                Layers
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="editor-more-item"
-                data-testid="topology-2d"
-                disabled={!loaded}
-                onClick={() => {
-                  if (!loaded) return;
-                  close(false);
-                  onTopology?.("2d");
-                }}
-              >
-                2-D view
-              </button>
-              {hasTopology ? (
+            ) : null}
+            {showTopology ? (
+              <>
                 <button
                   type="button"
                   role="menuitem"
                   className="editor-more-item"
-                  data-testid="topology-remove"
-                  disabled={readOnly || !loaded}
+                  data-testid="topology-3d"
+                  disabled={!loaded}
                   onClick={() => {
-                    if (readOnly || !loaded) return;
+                    if (!loaded) return;
                     close(false);
-                    onRemoveTopology?.();
+                    onTopology?.("3d");
                   }}
                 >
-                  Remove 3-D/2-D view
+                  3-D view
                 </button>
-              ) : null}
-            </>
-          ) : null}
-          {flowchart ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="editor-more-item"
+                  data-testid="topology-2d"
+                  disabled={!loaded}
+                  onClick={() => {
+                    if (!loaded) return;
+                    close(false);
+                    onTopology?.("2d");
+                  }}
+                >
+                  2-D view
+                </button>
+                {hasTopology ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="editor-more-item"
+                    data-testid="topology-remove"
+                    disabled={readOnly || !loaded}
+                    onClick={() => {
+                      if (readOnly || !loaded) return;
+                      close(false);
+                      onRemoveTopology?.();
+                    }}
+                  >
+                    Remove 3-D/2-D view
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+          </MenuGroup>
+          <MenuGroup title="Linked data" show={flowchart && Boolean(onAddFromPlan || onAddFromCableMap || onAddFromCircuits || onWriteLabels)}>
+            {flowchart && onAddFromPlan ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="add-from-ip-plan"
+                disabled={readOnly || !loaded}
+                title="Tag nodes and links with VLANs and subnets from an IP and VLAN plan"
+                onClick={() => {
+                  if (readOnly || !loaded) return;
+                  close(false);
+                  onAddFromPlan();
+                }}
+              >
+                <span className="lens-dot lens-dot-ip" aria-hidden="true" />
+                Add from IP plan
+              </button>
+            ) : null}
+            {flowchart && onAddFromCableMap ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="add-from-cable-map"
+                disabled={readOnly || !loaded}
+                title="Tag links with Cable IDs from a cable map"
+                onClick={() => {
+                  if (readOnly || !loaded) return;
+                  close(false);
+                  onAddFromCableMap();
+                }}
+              >
+                <span className="lens-dot lens-dot-cable" aria-hidden="true" />
+                Add from cable map
+              </button>
+            ) : null}
+            {flowchart && onAddFromCircuits ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="add-from-circuit-inventory"
+                disabled={readOnly || !loaded}
+                title="Tag WAN links with circuit IDs from a circuit inventory"
+                onClick={() => {
+                  if (readOnly || !loaded) return;
+                  close(false);
+                  onAddFromCircuits();
+                }}
+              >
+                <span className="lens-dot lens-dot-circuit" aria-hidden="true" />
+                Add from circuit inventory
+              </button>
+            ) : null}
+            {flowchart && onWriteLabels ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="write-labels"
+                disabled={readOnly || !loaded || !writeLabelsReady}
+                title={
+                  writeLabelsReady
+                    ? "Write the IP, cable, and circuit labels into the file text, for a file shared outside NerdGram"
+                    : "Linked documents are still loading"
+                }
+                onClick={() => {
+                  if (readOnly || !loaded || !writeLabelsReady) return;
+                  close(true);
+                  onWriteLabels();
+                }}
+              >
+                Write labels into file
+              </button>
+            ) : null}
+          </MenuGroup>
+          <MenuGroup title="Navigate" show>
             <button
               type="button"
               role="menuitem"
-              className={`editor-more-item${traceOpen ? " is-active" : ""}`}
-              aria-pressed={traceOpen}
+              className="editor-more-item"
+              data-testid="link-to-diagram"
+              disabled={readOnly || !loaded}
               onClick={() => {
+                if (readOnly || !loaded) return;
                 close(false);
-                setTraceOpen((current) => !current);
+                onLink();
               }}
             >
-              Trace path
+              Link to diagram
             </button>
-          ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="diagram-links"
+              disabled={!loaded}
+              onClick={() => {
+                if (!loaded) return;
+                close(false);
+                onLinks();
+              }}
+            >
+              Links
+            </button>
+            {flowchart ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={`editor-more-item${traceOpen ? " is-active" : ""}`}
+                aria-pressed={traceOpen}
+                onClick={() => {
+                  close(false);
+                  setTraceOpen((current) => !current);
+                }}
+              >
+                Trace path
+              </button>
+            ) : null}
+          </MenuGroup>
+          <MenuGroup title="Assist" show>
+            <button
+              type="button"
+              role="menuitem"
+              className="editor-more-item"
+              data-testid="suggest-groups"
+              disabled={readOnly || !loaded}
+              onClick={() => {
+                if (readOnly || !loaded) return;
+                close(true);
+                onSuggest();
+              }}
+            >
+              Suggest groups
+            </button>
+          </MenuGroup>
         </div>
       ) : null}
       <TracePathPanel
@@ -344,6 +361,20 @@ export function DiagramToolsMenu({
         onOpenChange={setTraceOpen}
         showButton={false}
       />
+    </div>
+  );
+}
+
+/** A heading and its items. Headings are not menu items, so the arrow keys skip them. */
+function MenuGroup({ title, show, children }: { title: string; show: boolean; children: ReactNode }) {
+  const id = useId();
+  if (!show) return null;
+  return (
+    <div role="group" aria-labelledby={id} className="editor-more-group">
+      <div id={id} role="presentation" className="editor-more-heading">
+        {title}
+      </div>
+      {children}
     </div>
   );
 }
