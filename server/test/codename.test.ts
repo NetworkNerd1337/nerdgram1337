@@ -114,6 +114,7 @@ describe("code names", () => {
     expect(codenameForVersion("3.2.4", map)).toBe("Equator");
     expect(codenameForVersion("3.2.5", map)).toBe("Sextant");
     expect(codenameForVersion("3.2.6", map)).toBe("Sextant");
+    expect(codenameForVersion("3.2.10", map)).toBe("Sextant");
     expect(codenameForVersion("3.3.0", map)).toBeNull();
     expect(releaseCodename("3.0.0", 'v3.0.0 "<script>alert(1)</script>"', map)).toBe("Horizon");
     expect(codenameForVersion("not-a-version", map)).toBeNull();

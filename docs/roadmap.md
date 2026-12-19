@@ -1,6 +1,6 @@
 # Roadmap
 
-3.2.5 Sextant is the current release. It also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. The next milestone is not chosen yet. This is a plan, not a commitment. Scope and order can change.
+3.2.10 Sextant is the current release, a maintenance release on the 3.2 line. 3.2.5 shipped 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant. The next milestone is not chosen yet. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -25,7 +25,7 @@
 
 ## Where we are
 
-The current release is 3.2.5 Sextant. 3.0.5 Horizon is the previous release. 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant were built in order and published together as v3.2.5. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. The next milestone is not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
+The current release is 3.2.10 Sextant, a maintenance release on the 3.2 line. 3.2.5 Sextant is the previous release. 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant were built in order and published together as v3.2.5. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. The next milestone is not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -49,7 +49,7 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 3.1.0 | Latitude | Released in v3.2.5. Carrier circuit inventory. |
 | 3.1.5 | Longitude | Released in v3.2.5. Change runbooks for CAB review. |
 | 3.2.0 | Equator | Released in v3.2.5. Rack elevations with power. |
-| 3.2.5 | Sextant | Current release. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. |
+| 3.2.5 | Sextant | Released. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. 3.2.10 is the current release. |
 
 ## 2.5.0 Crossstaff
 
@@ -175,7 +175,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.5 Sextant
 
-Released as v3.2.5. This is the current release, and it also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. 3.0.5 Horizon is the previous release. [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
+Released as v3.2.5. It also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. 3.2.10 is the current release on this line, and 3.2.5 is the previous release. [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
 
 ### Strands
 
