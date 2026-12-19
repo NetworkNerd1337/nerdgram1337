@@ -33,6 +33,7 @@ import { listRackElevations, readRackElevation, writeRackElevation } from "./rac
 import { RACKS_TEMPLATES, racksTemplateById } from "./racks/templates.js";
 import { listUserRacksTemplates, readUserRacksTemplate } from "./racks/userTemplates.js";
 import { validateRackElevation } from "./racks/grid.js";
+import type { RackElevationDocument, RackWarning } from "./racks/model.js";
 import { rackElevationSvg, type ElevationFace } from "./racks/elevation.js";
 import type { IpPlanDocument } from "./ipplans/model.js";
 import { importIpPlanTable, ipPlanCsvRows } from "./ipplans/csv.js";
@@ -40,7 +41,9 @@ import { listIpPlans, readIpPlan, writeIpPlan } from "./ipplans/store.js";
 import { IPPLAN_TEMPLATES, ipPlanTemplateById } from "./ipplans/templates.js";
 import { listUserIpPlanTemplates, readUserIpPlanTemplate } from "./ipplans/userTemplates.js";
 import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
-import { rackDeviceNames } from "./ipplans/hosts.js";
+import { rackHostContext, type HostCheckContext } from "./ipplans/hosts.js";
+import { rackPlanAddressWarnings } from "./ipplans/rackAddresses.js";
+import { readPlansForRack } from "./ipplans/rackLinks.js";
 
 import { CABLE_IMPORT_FORMATS, TOOL_KIND_INFO, TOOL_KINDS, toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 
@@ -83,7 +86,8 @@ type Kind = {
   list: () => Promise<Record<string, unknown>[]>;
   read: (path: string) => Promise<{ path: string; hash: string; document: unknown }>;
   write: (path: string, document: unknown, options: ToolWriteOptions) => Promise<ToolWriteResult>;
-  warnings: (document: never) => unknown[] | Promise<unknown[]>;
+  /** `filePath` is the document's library path, for checks that read the documents linking it. */
+  warnings: (document: never, filePath: string) => unknown[] | Promise<unknown[]>;
   csvRows: (document: never) => string[][];
   importText: (text: string, name: string, options: ToolImportOptions) => ToolImport;
   builtinTemplates: readonly { id: string; title: string; description: string; tags: readonly string[]; summary: readonly string[] }[];
@@ -162,7 +166,10 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listRackElevations,
     read: readRackElevation,
     write: writeRackElevation,
-    warnings: (document) => validateRackElevation(document),
+    warnings: async (document: RackElevationDocument, filePath: string) => [
+      ...validateRackElevation(document),
+      ...(await linkedPlanWarnings(document, filePath)),
+    ],
     csvRows: (document) => rackElevationCsvRows(document),
     importText: (text, name) => ignoredOnly(importRackTable(text, name)),
     builtinTemplates: RACKS_TEMPLATES,
@@ -176,7 +183,7 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listIpPlans,
     read: readIpPlan,
     write: writeIpPlan,
-    warnings: async (document: IpPlanDocument) => validateIpPlan(document, { rackDevices: await linkedRackDevices(document) }),
+    warnings: async (document: IpPlanDocument) => validateIpPlan(document, await linkedRackContext(document)),
     csvRows: (document) => ipPlanCsvRows(document),
     importText: (text, name, options) => {
       const result = importIpPlanTable(text, name);
@@ -193,11 +200,12 @@ const KINDS: Record<ToolKind, Kind> = {
 };
 
 /**
- * Device names in the rack elevations a plan links, for the host device
- * check. A link that cannot be read is skipped. Null when the plan links no
- * readable rack, so the check is left out, as in the editor.
+ * Device names and management addresses in the rack elevations a plan
+ * links, for the host checks. A link that cannot be read is skipped. Empty
+ * when the plan links no readable rack, so those checks are left out, as in
+ * the editor.
  */
-async function linkedRackDevices(document: IpPlanDocument): Promise<Set<string> | null> {
+async function linkedRackContext(document: IpPlanDocument): Promise<HostCheckContext> {
   const racks = [];
   for (const link of document.rackElevations) {
     try {
@@ -206,7 +214,17 @@ async function linkedRackDevices(document: IpPlanDocument): Promise<Set<string> 
       // Missing or unreadable: no devices from it.
     }
   }
-  return racks.length > 0 ? rackDeviceNames(racks) : null;
+  return rackHostContext(racks);
+}
+
+/**
+ * Device management addresses checked against the plans that link this rack
+ * elevation, as the Devices table shows them.
+ */
+async function linkedPlanWarnings(document: RackElevationDocument, filePath: string): Promise<RackWarning[]> {
+  const plans = await readPlansForRack(filePath);
+  if (plans.length === 0) return [];
+  return rackPlanAddressWarnings(document.devices, plans).map((warning) => ({ table: "devices", rowId: warning.deviceId, message: warning.message }));
 }
 
 /**
@@ -393,7 +411,7 @@ export async function trashToolDocument(filePath: unknown, kind?: ToolKind, lock
 
 export async function checkToolDocument(filePath: unknown, kind?: ToolKind) {
   const read = await readToolDocument(filePath, kind);
-  const warnings = await KINDS[read.kind].warnings(read.document as never);
+  const warnings = await KINDS[read.kind].warnings(read.document as never, read.path);
   return { kind: read.kind, path: read.path, hash: read.hash, warnings };
 }
 

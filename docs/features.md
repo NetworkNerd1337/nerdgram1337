@@ -1623,6 +1623,15 @@ Under the Power grid, **Space and power by rack** lists each rack's units used a
 
 Warnings sit under the grids and the elevation. Nothing blocks a save. They name a rack with no name or listed twice, a device with no rack, a rack that is not in the Racks grid, a missing or bad position or height, a device that runs past the top of its rack, two devices that share a unit, a PSU on a PDU that is not in its rack, an outlet past the PDU's outlet count or already in use, a device that draws power with no PDU connection, a PDU over 80% of its rating, a feed that cannot carry the load on failover, and a rack over its power budget or max weight.
 
+#### Management addresses and IP plans
+
+The Devices warnings also check each device's **Management address** against every IP and VLAN plan that links this rack elevation with its **Rack elevations** button. The rack elevation finds those plans through their links. It keeps no list of its own. Each warning has **Open in IP plan**:
+
+- an address in no subnet of the plan, in any VRF, such as **lab-sw-3: management address 192.0.2.50 is in no subnet of IP plan Lab plan.**
+- an address that a host row for another device already uses, such as **lab-sw-2: management address 10.40.0.12 is used by core-1 in IP plan Lab plan.** A host row with no device is not counted.
+
+The plans are read when the rack elevation opens and again when the window regains focus, so a plan edited in another tab is seen. Edits to the Devices grid are checked as you type. Neither document is changed. A rack elevation that no plan links shows none of these warnings. In the plan, the matching check is under [Hosts](#hosts).
+
 ### Elevation
 
 **Elevation** draws each row of racks side by side, as you would see them standing in the cold aisle. Each rack has its rails, a unit number on both sides of every unit, and each device drawn at its units and height, colored by role, with its name, model, and units. Patch panels show ports, cable managers show their fingers, and empty units stay open so free space is easy to see. A Planned or Staged device has a dashed outline, a Failed device has a red status light, and two devices that share a unit are outlined in red. Under each rack are its units used, power by feed, and weight.
@@ -1744,6 +1753,7 @@ The checks never block a save. **Overview** adds a **Hosts** total. When the pla
 - the device check and the Device suggestions use its device names
 - **Rack** shows **Open rack**
 - **Add from rack devices** adds one host per device **Management address** that the table does not list yet, with the device name, the **Management** role, the `Mgmt` interface, and **Active** when the device is Active, or **Planned** otherwise
+- a host whose device has a different **Management address** in a linked rack elevation is flagged, such as **10.40.0.21: device lab-sw-1 has management address 10.40.0.11 in a linked rack elevation.** A device with several host rows passes when any of them holds that address. Otherwise the warning is on its management rows (role **Management**, or an interface named `Mgmt` or `Management`), or on its first row when it has none. Addresses compare with any `/len` ignored, in any VRF
 
 Renaming or moving a linked rack elevation, or a folder that holds one, asks first, as a renamed diagram link target does, then rewrites the link in each plan.
 

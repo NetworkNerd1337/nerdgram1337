@@ -8,7 +8,7 @@ import {
   validateIpPlan,
   type OverviewNode,
 } from "../../../server/src/ipplans/grid.ts";
-import { subnetHostUse, type SubnetHostUse } from "../../../server/src/ipplans/hosts.ts";
+import { subnetHostUse, type HostCheckContext, type SubnetHostUse } from "../../../server/src/ipplans/hosts.ts";
 import type { IpPlanDocument, IpPlanTable } from "../../../server/src/ipplans/model.ts";
 import { blockUsageMap, usagePurposes } from "../../../server/src/ipplans/usageMap.ts";
 import { IpPlanUsageMap } from "./IpPlanUsageMap";
@@ -136,7 +136,7 @@ export function IpPlanOverview({
   onModeChange,
   onJump,
   onFindFree,
-  rackDevices,
+  rackContext,
 }: {
   doc: IpPlanDocument;
   presenting?: boolean;
@@ -147,14 +147,14 @@ export function IpPlanOverview({
   onJump?: (target: IpPlanJump) => void;
   /** Open Next free subnet for a block and VRF, from a free cell on the map. */
   onFindFree?: (block: string, vrf: string) => void;
-  /** Device names from the linked rack elevations, lower case, for the host device check. */
-  rackDevices?: ReadonlySet<string> | null;
+  /** Device names and management addresses from the linked rack elevations, for the host checks. */
+  rackContext?: HostCheckContext;
 }) {
   const summary = useMemo(() => ipPlanSummary(doc), [doc]);
   const hostUse = useMemo(() => (doc.hosts.length > 0 ? subnetHostUse(doc) : null), [doc]);
   const overview = useMemo(() => ipPlanOverview(doc), [doc]);
   const purposes = useMemo(() => usagePurposes(doc), [doc]);
-  const warnings = useMemo(() => validateIpPlan(doc, { rackDevices }), [doc, rackDevices]);
+  const warnings = useMemo(() => validateIpPlan(doc, rackContext), [doc, rackContext]);
   const cards: { label: string; value: string; tone?: "warn" }[] = [
     { label: "Subnets", value: String(summary.subnets) },
     { label: "VLANs", value: String(summary.vlans) },

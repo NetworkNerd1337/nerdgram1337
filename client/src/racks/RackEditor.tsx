@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
@@ -50,6 +50,8 @@ import { RackTableGrid } from "./RackTableGrid";
 import { RackSite } from "./RackSite";
 import { RackPresent } from "./RackPresent";
 import { RackCableWhereUsed } from "./RackCableWhereUsed";
+import { useRackPlans } from "../hooks/useRackPlans";
+import { rackPlanAddressWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
 import { RackElevationView, RackSummaryLine, RackTotalsTable } from "./RackElevationView";
 import {
   DEFAULT_ELEVATION_VIEW,
@@ -131,6 +133,8 @@ export function RackEditor({
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [usageOpen, setUsageOpen] = useState(false);
+  const linkingPlans = useRackPlans(path);
+  const planWarnings = useMemo(() => (doc && linkingPlans.length > 0 ? rackPlanAddressWarnings(doc.devices, linkingPlans) : []), [doc, linkingPlans]);
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RackView>(() => viewFromParam(searchParams.get("view")));
@@ -1017,6 +1021,7 @@ export function RackEditor({
                   readOnly={readOnly}
                   onChange={readOnly ? () => undefined : setDoc}
                   onCellDraft={noteCell}
+                  planWarnings={planWarnings}
                 />
                 {view === "pdus" ? <RackTotalsTable doc={doc} /> : null}
               </>

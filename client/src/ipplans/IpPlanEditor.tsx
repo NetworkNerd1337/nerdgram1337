@@ -61,7 +61,7 @@ import { saveStatusLabel } from "../lib/saveStatus";
 import { downloadIpPlanShareDocument } from "./shareIpPlan";
 import { IpPlanTableGrid } from "./IpPlanTableGrid";
 import { IpPlanRackLinksDialog, useLinkedRacks } from "./IpPlanRackLinks";
-import { rackDeviceNames } from "../../../server/src/ipplans/hosts.ts";
+import { rackHostContext } from "../../../server/src/ipplans/hosts.ts";
 import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanPresent } from "./IpPlanPresent";
 import { IpPlanOverview, IpPlanSummaryLine, type IpPlanJump, type IpPlanOverviewMode } from "./IpPlanOverview";
@@ -288,10 +288,7 @@ export function IpPlanEditor({
   const [jump, setJump] = useState<IpPlanJump | null>(null);
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linked = useLinkedRacks(doc?.rackElevations ?? NO_LINKS);
-  const linkedRackDevices = useMemo(
-    () => (linked.racks && linked.racks.length > 0 ? rackDeviceNames(linked.racks.map((rack) => rack.document)) : null),
-    [linked.racks],
-  );
+  const linkedRackContext = useMemo(() => rackHostContext((linked.racks ?? []).map((rack) => rack.document)), [linked.racks]);
   /** Overlaps with no approval stop every save until someone allows them or changes a prefix. */
   const blockingOverlaps = doc ? unapprovedOverlaps(doc) : [];
   const blocked = blockingOverlaps.length > 0;
@@ -1410,7 +1407,7 @@ export function IpPlanEditor({
                 onModeChange={changeOverviewMode}
                 onJump={jumpTo}
                 onFindFree={readOnly ? undefined : findFreeFromMap}
-                rackDevices={linkedRackDevices}
+                rackContext={linkedRackContext}
               />
             ) : view === "plan" ? (
               <IpPlanPlanFields doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} />

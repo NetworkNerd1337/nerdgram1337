@@ -5,7 +5,10 @@ import {
   type ClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { ipPlanEditHref } from "../lib/ipPlanPaths";
+import type { RackPlanWarning } from "../../../server/src/ipplans/rackAddresses.ts";
 import {
   COLUMN_CHOICES,
   RACK_GROUP_CHOICES,
@@ -83,6 +86,7 @@ export function RackTableGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  planWarnings,
 }: {
   doc: RackElevationDocument;
   table: RackTable;
@@ -91,6 +95,8 @@ export function RackTableGrid({
   /** Present hides the edit toolbar and the selection column. */
   presenting?: boolean;
   onCellDraft?: (table: RackTable, rowId: string, columnId: string, value: string, committed: string) => void;
+  /** Device address warnings from the IP and VLAN plans that link this rack elevation. */
+  planWarnings?: readonly RackPlanWarning[];
 }) {
   const spec = RACK_TABLE_SPECS[table];
   const listId = useId();
@@ -107,6 +113,7 @@ export function RackTableGrid({
   const rows = tableRows(doc, table);
   const columns = visibleTableColumns(doc, table);
   const warnings = useMemo(() => validateRackElevation(doc).filter((warning) => warning.table === table), [doc, table]);
+  const fromPlans = table === "devices" ? (planWarnings ?? []) : [];
   const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RACK_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
@@ -331,10 +338,18 @@ export function RackTableGrid({
             </datalist>
           ))}
       <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
+        {warnings.length > 0 || fromPlans.length > 0 ? (
           <div className="cable-warnings">
             {warnings.map((warning, index) => (
               <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
+            ))}
+            {fromPlans.map((warning, index) => (
+              <p key={`plan-${warning.deviceId}-${index}`}>
+                {warning.message}{" "}
+                <Link className="rack-plan-open" to={ipPlanEditHref(warning.planPath)} aria-label={`Open ${warning.planName} in IP plan`}>
+                  Open in IP plan
+                </Link>
+              </p>
             ))}
           </div>
         ) : null}
