@@ -54,6 +54,7 @@ export function LayerControls({
   onLens,
   onWriteLabels,
   writeLabelsReady = true,
+  onViewChange,
 }: {
   source: string;
   path: string;
@@ -81,6 +82,8 @@ export function LayerControls({
   /** Write labels into file, from the linked panel's Maintenance row. Left out when no label kind is on. */
   onWriteLabels?: () => void;
   writeLabelsReady?: boolean;
+  /** Called after a lens or view pick, so the editor can offer Present this lens for it. */
+  onViewChange?: () => void;
 }) {
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
   const layersOn = parseDiagram(source).layers === true;
@@ -144,6 +147,7 @@ export function LayerControls({
   const select = (next: LayerChoice) => {
     setOverride({ path, choice: next });
     writeLayerChoice(path, next);
+    onViewChange?.();
   };
   const chooseLens = (id: LensId) => {
     pickLens(id);

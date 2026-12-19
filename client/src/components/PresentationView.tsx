@@ -44,6 +44,8 @@ import {
 import { readSvgSize } from "../lib/svgBox";
 import { backgroundFromSvg, themeBackground } from "../lib/svgBackground";
 import { cssTransform, fitModeLabel, shouldSuggestRotate, ZOOM_STEP, type Size } from "../lib/viewTransform";
+import { lensCaption, lensDimmer, type LensOutput } from "../lib/lensOutput";
+import { choiceId, parseChoiceId } from "../../../server/src/diagramLayers.ts";
 
 const CONTROL_IDLE_MS = 2500;
 
@@ -57,6 +59,11 @@ export type PresentationViewProps = {
   onExit: () => void;
   /** Cancel a long render and leave Present. The editor shows the cancelled message. */
   onRenderCancelled?: () => void;
+  /**
+   * Present this lens: the opening diagram draws the lens's labels and dims what
+   * the view hides, as the editor preview does. A linked diagram opened from it does not.
+   */
+  lens?: Pick<LensOutput, "name" | "labels" | "choice"> | null;
 };
 
 function slideFor(path: string, source: string | null, error: string | null) {
@@ -75,6 +82,7 @@ export function PresentationView({
   onExit,
   diffLegend = false,
   onRenderCancelled,
+  lens = null,
 }: PresentationViewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -232,7 +240,25 @@ export function PresentationView({
   }, [frame.path]);
 
   /** The text to draw, with the labels the diagram turns on, and hover text from its linked documents. */
-  const { draw: drawSource, titles } = useLabeledDiagram(frame.source);
+  const lensHere = lens && frame.path === path ? lens : null;
+  const lensKey = lensHere ? choiceId(lensHere.choice) : "";
+  const { draw: drawSource, titles } = useLabeledDiagram(frame.source, lensHere ? lensHere.labels : undefined);
+
+  useEffect(() => {
+    const text = frame.source;
+    if (!lensKey || !svg || text == null) return;
+    let alive = true;
+    void lensDimmer(text, parseChoiceId(lensKey)).then(
+      (dim) => {
+        const node = canvasRef.current?.querySelector("svg");
+        if (alive && dim && node) dim(node);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [frame.source, lensKey, svg]);
 
   useEffect(() => {
     const svgNode = canvasRef.current?.querySelector("svg");
@@ -630,6 +656,11 @@ export function PresentationView({
           />
         ) : null}
         {titleOn ? <div className="presentation-title">{heading}</div> : null}
+        {lensHere && !diffLegend ? (
+          <p className="presentation-legend presentation-lens" data-testid="present-lens">
+            {lensCaption(lensHere)}
+          </p>
+        ) : null}
         {diffLegend ? (
           <ul className="presentation-legend" aria-label="Diff legend">
             <li>

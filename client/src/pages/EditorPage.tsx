@@ -21,7 +21,9 @@ import { LinkNodeDialog } from "../components/LinkNodeDialog";
 import { IpPlanLinkDialog } from "../components/IpPlanLinkDialog";
 import { useDiagramTitles, useIpLabelSource } from "../hooks/useIpLabelSource";
 import { useLens } from "../hooks/useLens";
+import { useLensOutput } from "../hooks/useLensOutput";
 import { effectiveLens, lensById } from "../lib/lenses";
+import { lensCaption, lensDimmer, lensFileTitle, type LensOutput } from "../lib/lensOutput";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
 import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
 import { LinkedDocDialog } from "../components/LinkedDocDialog";
@@ -333,6 +335,12 @@ export function EditorPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [repairOpen, setRepairOpen] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  /** Present this lens: the view Present opens on. Null for plain Present and F5. */
+  const [presentLens, setPresentLens] = useState<LensOutput | null>(null);
+  /** Use current lens in the Export menu. Off by default and not kept. */
+  const [exportLens, setExportLens] = useState(false);
+  /** Bumped when the lens or view changes, so Present this lens and Use current lens follow it. */
+  const [viewTick, setViewTick] = useState(0);
   const [linkMessage, setLinkMessage] = useState<{ path: string; text: string } | null>(null);
   const [workspaceTree, setWorkspaceTree] = useState<TreeNode[] | null>(null);
   useEffect(() => {
@@ -369,6 +377,7 @@ export function EditorPage() {
   if (presentPath !== filePath) {
     setPresentPath(filePath);
     setPresenting(false);
+    setPresentLens(null);
   }
   const [savedCode, setSavedCode] = useState("");
   const [lockToken, setLockToken] = useState<string | null>(null);
@@ -1002,9 +1011,19 @@ export function EditorPage() {
       setExportError("Nothing to export yet. Fix the diagram first.");
       return;
     }
-    // A lens narrows only the preview. Exports draw every label the file turns on.
+    // A lens narrows only the preview. Exports draw every label the file turns on,
+    // unless Use current lens is on: then they draw the preview's view, with the rest dimmed.
+    const withLens = exportLens && lensOutput ? lensOutput : null;
+    let dim: ((svg: ParentNode) => void) | null = null;
+    if (withLens) {
+      try {
+        dim = await lensDimmer(code, withLens.choice);
+      } catch {
+        dim = null;
+      }
+    }
     let svg: SVGSVGElement = shown;
-    if (!previewFull) {
+    if (!previewFull && !withLens) {
       try {
         const full = elementFromSvg((await renderMermaid(drawCode, FALLBACK_THEME)).svg);
         if (!full) throw new Error("No SVG");
@@ -1015,6 +1034,7 @@ export function EditorPage() {
       }
     }
     const parsed = parseDiagram(code);
+    const heading = diagramHeading(parsed.title, templateId ? templateTitle : filePath);
     renderCancel.current = false;
     try {
       const outcome = await renderGuarded({
@@ -1023,8 +1043,10 @@ export function EditorPage() {
         hideOverlay: () => setRenderOverlay(null),
         cancelled: () => renderCancel.current,
         run: () =>
-          exportDiagram(svg, diagramHeading(parsed.title, templateId ? templateTitle : filePath), format, {
-            source: drawCode,
+          exportDiagram(svg, withLens ? lensFileTitle(heading, withLens) : heading, format, {
+            source: withLens ? lensDraw : drawCode,
+            dim: dim ?? undefined,
+            caption: withLens ? lensCaption(withLens) : undefined,
             description: parsed.description,
             fallbackTheme: FALLBACK_THEME,
             theme: parsed.theme,
@@ -1154,7 +1176,7 @@ export function EditorPage() {
   const linkedRacks = useLinkedDocuments(info.rackElevations, api.readRackElevation, docReload);
   /** What the preview and exports draw: the file text plus any IP, cable, and circuit labels. */
   const drawCode = useIpLabelSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
-  /** The lens narrows the labels the preview draws. Exports, Present, and thumbnails keep the file's labels. */
+  /** The lens narrows the labels the preview draws. Thumbnails, plain Present, and exports keep the file's labels unless Present this lens or Use current lens asks for the lens. */
   const [storedLens, setLens] = useLens(filePath);
   const lensCatalog = useMemo(() => layerChoices(parseElementTags(code)), [code]);
   const lensLayersOn = info.layers === true && diagramConfigKey(info.body) === "flowchart";
@@ -1165,6 +1187,10 @@ export function EditorPage() {
     [code, drawCode, lensShow, linkedPlans, linkedCables, linkedCircuits],
   );
   const previewFull = previewDraw === drawCode;
+  /** What Use current lens exports: the preview's labels. */
+  const lensDraw = previewFull ? drawCode : previewDraw;
+  /** The lens or finer view the preview shows, for Present this lens and Use current lens. Null shows everything. */
+  const lensOutput = useLensOutput(filePath, code, storedLens, lensLayersOn, viewTick);
   /** The node or link the inspector shows. Only a flowchart with layers on gets one. */
   const [inspected, setInspected] = useState<{ path: string; target: TagTarget; targets: TagTarget[] } | null>(null);
   const inspection = lensLayersOn && inspected?.path === filePath ? inspected : null;
@@ -1805,6 +1831,9 @@ export function EditorPage() {
               void handleExport(format, transparent ?? false);
             }}
             onMermaidLabels={labelsOn && info.malformed !== true ? downloadLabeledMermaid : undefined}
+            lensName={lensOutput?.name ?? null}
+            useLens={exportLens && lensOutput != null}
+            onUseLens={setExportLens}
             onLab={(id) => {
               void handleLabExport(id);
             }}
@@ -2108,6 +2137,23 @@ export function EditorPage() {
                 </svg>
                 <span className="preview-present-label">Present</span>
               </button>
+              {lensOutput ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost preview-present-lens"
+                  data-testid="present-lens-button"
+                  onClick={() =>
+                    startPresentation(() => {
+                      setPresentLens(lensOutput);
+                      setPresenting(true);
+                    })
+                  }
+                  disabled={!loaded}
+                  title={`Present ${lensOutput.name}: its labels, with the rest dimmed`}
+                >
+                  Present this lens
+                </button>
+              ) : null}
               <DiagramToolsMenu
                 source={code}
                 path={filePath}
@@ -2148,6 +2194,7 @@ export function EditorPage() {
             linkedDocs={docLines}
             lens={lens}
             onLens={setLens}
+            onViewChange={() => setViewTick((tick) => tick + 1)}
             onWriteLabels={labelsOn && !readOnly && loaded ? () => void writeLabelsIntoFile() : undefined}
             writeLabelsReady={labelDocsReady}
           />
@@ -2259,9 +2306,14 @@ export function EditorPage() {
         <PresentationView
           source={code}
           path={filePath}
-          onExit={() => setPresenting(false)}
+          lens={presentLens}
+          onExit={() => {
+            setPresenting(false);
+            setPresentLens(null);
+          }}
           onRenderCancelled={() => {
             setPresenting(false);
+            setPresentLens(null);
             setRenderError(RENDER_CANCELLED_MESSAGE);
           }}
         />
