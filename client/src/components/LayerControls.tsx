@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   choiceId,
@@ -18,12 +18,14 @@ import { applyDiagramPatch, DEFAULT_IP_LABELS, diagramConfigKey, parseDiagram } 
 import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
-import { subnetNameKey, type PlanTagCheck } from "../lib/ipPlanLink";
+import type { PlanTagCheck } from "../lib/ipPlanLink";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
 import { LinkedDataButton, type LinkedGroup, type MenuItem } from "./LinkedDataBar";
+import { ViewPicker } from "./ViewPicker";
+import { isFineChoice, viewGroups } from "../lib/viewPicker";
 import { useLens } from "../hooks/useLens";
 import { effectiveLens, lensAvailable, lensById, lensLabelHint, LENSES, type LensId } from "../lib/lenses";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -77,7 +79,6 @@ export function LayerControls({
   onWriteLabels?: () => void;
   writeLabelsReady?: boolean;
 }) {
-  const vlanListId = useId();
   const flowchart = diagramConfigKey(parseDiagram(source).body) === "flowchart";
   const layersOn = parseDiagram(source).layers === true;
   const ipLabelsOn = parseDiagram(source).ipLabels != null;
@@ -92,11 +93,10 @@ export function LayerControls({
   const lens = lensProp ?? effectiveLens(ownLens, catalog, layersOn);
   const pickLens = onLens ?? setOwnLens;
   // The lens owns the whole-diagram view (All, L1, L2, L3, WAN). A finer view (one VLAN, VRF, site, or subnet) stays until the next lens pick.
-  const fine = choice.kind === "vlan" || choice.kind === "vrf" || choice.kind === "site" || choice.kind === "subnet";
+  const fine = isFineChoice(choice);
   const lensChoice = fine && choiceAvailable(choice, catalog) ? choice : lensById(lens).view;
   const activeChoice = choiceAvailable(lensChoice, catalog) ? lensChoice : { kind: "all" as const };
   const activeKey = choiceId(activeChoice);
-  const [vlanText, setVlanText] = useState("");
 
   useEffect(() => {
     if (!flowchart) return;
@@ -147,9 +147,6 @@ export function LayerControls({
     select(lensById(id).view);
   };
 
-  const vlanId = Number(vlanText);
-  const vlanKnown = Number.isInteger(vlanId) && catalog.vlans.includes(vlanId);
-  const vlanName = vlanKnown ? planNames?.vlans.get(vlanId) : undefined;
   const unknownCount = (planCheck?.unknownVlans.length ?? 0) + (planCheck?.unknownSubnets.length ?? 0);
   const tagged = taggedSummary(tags);
   const groups: LinkedGroup[] = [
@@ -242,7 +239,7 @@ export function LayerControls({
   ) : null;
   const parsed = parseDiagram(source);
   const fileLabels = { ip: parsed.ipLabels != null, cable: parsed.cableLabels === true, circuit: parsed.circuitLabels === true };
-  const fineViews = catalog.vlans.length + catalog.vrfs.length + catalog.sites.length + catalog.subnets.length > 0;
+  const viewOptions = viewGroups(tags, catalog, planNames);
   const linked = (
     <LinkedDataButton
       groups={groups}
@@ -281,9 +278,17 @@ export function LayerControls({
                 );
               })}
             </div>
-            <span className="lens-hint" data-testid="lens-hint">
+            <span className="lens-hint" data-testid="lens-hint" title={lensLabelHint(lens, fileLabels)}>
               {lensLabelHint(lens, fileLabels)}
             </span>
+            {viewOptions.length > 0 ? (
+              <ViewPicker
+                groups={viewOptions}
+                current={activeChoice}
+                lensName={lensById(lens).name}
+                onPick={(next) => select(next ?? lensById(lens).view)}
+              />
+            ) : null}
           </>
         ) : (
           <p className="layer-hint">
@@ -294,63 +299,6 @@ export function LayerControls({
         <span className="lens-spacer" />
         {linked}
       </div>
-      {catalog.tagLines && fineViews ? (
-        <div className="layer-views" role="group" aria-label="Finer views">
-          <span className="lens-title">View</span>
-          {catalog.vlans.length > 0 ? (
-            <>
-              <label className="layer-vlan">
-                VLAN
-                <input
-                  aria-label="VLAN number"
-                  inputMode="numeric"
-                  list={vlanListId}
-                  title={vlanName}
-                  value={vlanText}
-                  onChange={(event) => setVlanText(event.target.value.replace(/[^\d]/g, "").slice(0, 4))}
-                />
-              </label>
-              <datalist id={vlanListId}>
-                {catalog.vlans.map((id) => (
-                  <option key={id} value={String(id)}>
-                    {planNames?.vlans.get(id) ?? `VLAN ${id}`}
-                  </option>
-                ))}
-              </datalist>
-              <button
-                type="button"
-                className={`btn btn-ghost${activeChoice.kind === "vlan" ? " is-active" : ""}`}
-                aria-pressed={activeChoice.kind === "vlan"}
-                disabled={!vlanKnown}
-                title={vlanKnown ? (vlanName ? `VLAN ${vlanId} · ${vlanName}` : undefined) : "Nothing is tagged for that VLAN."}
-                onClick={() => {
-                  if (!vlanKnown) return;
-                  select({ kind: "vlan", id: vlanId });
-                }}
-              >
-                {activeChoice.kind === "vlan" ? `VLAN ${activeChoice.id}` : "Show VLAN"}
-              </button>
-            </>
-          ) : null}
-          {catalog.vrfs.map((name) => (
-            <ViewButton key={`vrf:${name}`} current={activeChoice} choice={{ kind: "vrf", name }} label={`VRF ${name}`} enabled onSelect={select} />
-          ))}
-          {catalog.sites.map((name) => (
-            <ViewButton key={`site:${name}`} current={activeChoice} choice={{ kind: "site", name }} label={`Site ${name}`} enabled onSelect={select} />
-          ))}
-          {catalog.subnets.map((prefix) => (
-            <ViewButton
-              key={`subnet:${prefix}`}
-              current={activeChoice}
-              choice={{ kind: "subnet", prefix }}
-              label={prefix}
-              title={planNames?.subnets.get(subnetNameKey(prefix)) ? `Subnet ${prefix} · ${planNames.subnets.get(subnetNameKey(prefix))}` : `Subnet ${prefix}`}
-              enabled
-              onSelect={select}
-            />
-          ))}
-        </div>
-      ) : null}
     </div>
   ) : null;
 
@@ -456,38 +404,6 @@ function linkedGroup(line: LinkedDocLineProps, source: string, flowchart: boolea
     checks,
     checksLabel: text.checks,
   };
-}
-
-function ViewButton({
-  current,
-  choice,
-  label,
-  title,
-  enabled = true,
-  onSelect,
-}: {
-  current: LayerChoice;
-  choice: LayerChoice;
-  label: string;
-  title?: string;
-  enabled?: boolean;
-  onSelect: (choice: LayerChoice) => void;
-}) {
-  const active = choiceId(current) === choiceId(choice);
-  return (
-    <button
-      type="button"
-      className={`btn btn-ghost${active ? " is-active" : ""}`}
-      aria-pressed={active}
-      disabled={!enabled}
-      title={enabled ? title : `Nothing is tagged for ${label}.`}
-      onClick={() => {
-        if (enabled) onSelect(choice);
-      }}
-    >
-      {label}
-    </button>
-  );
 }
 
 function clearKindFor(choice: LayerChoice): ClearKind | null {
