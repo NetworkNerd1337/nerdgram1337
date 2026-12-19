@@ -1,5 +1,5 @@
 export { isIpPlanPath, ipPlanFileName } from "../../../server/src/ipplans/model.ts";
-import { joinPath, displayName } from "./paths.ts";
+import { joinPath, displayName, presentHref } from "./paths.ts";
 import type { IpPlanIndex } from "../hooks/useWorkspace";
 
 /** Stable empty list so a missing index does not change every render. */
@@ -13,7 +13,8 @@ export function ipPlanEditHref(filePath: string): string {
 }
 
 export function ipPlanPresentHref(filePath: string): string {
-  return `/tools/ipplans/edit/${filePath}?present=1`;
+  // The read-only Present page, the same one diagrams use: full screen, no edit lock, and Exit goes back.
+  return presentHref(filePath);
 }
 
 /** Suggest the next free IP and VLAN plan path for `desired` among `taken` full paths in `folder`. */

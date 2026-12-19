@@ -4,7 +4,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewGestures } from "../hooks/useViewGestures";
 import { PRESENTATION_NARROW_QUERY } from "../lib/presentationLayout";
-import { currentFullscreen, requestPresentationFullscreen } from "../lib/presentationFullscreen";
+import { currentFullscreen, isInFullscreen, PRESENTATION_ROOT_ID, requestPresentationFullscreen } from "../lib/presentationFullscreen";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { cssTransform, fitModeLabel, ZOOM_STEP } from "../lib/viewTransform";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -26,6 +26,7 @@ export function CablePresent({
   onTrace,
   fiberId = "",
   onExit,
+  hosted = false,
 }: {
   doc: CableMapDocument;
   view: CableView;
@@ -36,6 +37,8 @@ export function CablePresent({
   /** The fiber cable or splice point a fiber tab shows. */
   fiberId?: string;
   onExit: () => void;
+  /** Shown by the read-only /present page, whose container is the full screen element. */
+  hosted?: boolean;
 }) {
   const picture = view !== "grid";
   const hierarchy = view === "hierarchy";
@@ -43,7 +46,8 @@ export function CablePresent({
   const hierarchyRef = useRef<HierarchyHandle>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [gridScale, setGridScale] = useState(1);
-  const [nativeFs, setNativeFs] = useState(false);
+  // In the /present host, full screen may already be on when the document arrives.
+  const [nativeFs, setNativeFs] = useState(() => hosted && currentFullscreen() != null);
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -140,7 +144,7 @@ export function CablePresent({
     void requestPresentationFullscreen({ force: true }).then((ok) => setNativeFs(ok));
   };
   useEffect(() => {
-    const sync = () => setNativeFs(currentFullscreen() === rootRef.current);
+    const sync = () => setNativeFs(isInFullscreen(rootRef.current));
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
@@ -149,7 +153,7 @@ export function CablePresent({
     <div
       ref={rootRef}
       className={`cable-present presentation${compact ? " is-compact" : ""}`}
-      id="presentation-root"
+      id={hosted ? undefined : PRESENTATION_ROOT_ID}
       role="dialog"
       aria-label="Presentation"
     >

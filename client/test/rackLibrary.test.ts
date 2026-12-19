@@ -113,7 +113,7 @@ describe("rack elevation library", () => {
     expect(nextFreeRacksPath("Sites", "Hall", ["Sites/Hall.racks.json"])).toBe("Sites/Hall 2.racks.json");
     expect(libraryEditHref("Sites/Hall.racks.json")).toBe("/tools/racks/edit/Sites/Hall.racks.json");
     expect(racksEditHref("Sites/Hall.racks.json")).toBe("/tools/racks/edit/Sites/Hall.racks.json");
-    expect(racksPresentHref("Sites/Hall.racks.json")).toContain("present=1");
+    expect(racksPresentHref("Sites/Hall.racks.json")).toBe("/present/Sites/Hall.racks.json");
   });
 
   it("names rack elevations in folder counts, selections, and recent", () => {

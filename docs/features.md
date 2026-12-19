@@ -1874,6 +1874,8 @@ A linked node drills into that diagram without leaving full screen. **Back**, **
 
 On the dashboard, **Present** on a card or a list row opens that diagram without the editor. The address looks like `/present/Welcome.mmd`. Presentation does not save the file and does not take the editor lock. A template opens at `/templates/present/<id>` and is not copied.
 
+**Present** on a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan card works the same way. That covers the dashboard, each tool's start screen, and list rows. It opens `/present/<path>`, such as `/present/Changes/Core swap.runbook.json`, in full screen. It is read-only, does not save the file, and does not take the edit lock, so a teammate who opens the document can still edit it. While the document loads, the screen says **Opening** and the file name. A file that cannot be read says **Could not open** and the reason. **Exit**, **Esc**, or leaving the browser's full screen returns to the view you left, such as the same dashboard folder or start screen. A direct link returns to the dashboard. **Present** inside a tool's editor still opens there, and **Exit** returns to that editor.
+
 ### Control bar
 
 The bar hides after about 2.5 seconds. Move the pointer, or press Tab, to bring it back. It has zoom in, zoom out, the zoom percent, rotate left, rotate right, fit, title, full screen, and exit. On a narrow window, about 520 pixels and below, the bar is one row under the diagram. Rotate, title, and full screen move into **More**. Fit uses the height above that bar. A wider window keeps every control on the bar, over the diagram.

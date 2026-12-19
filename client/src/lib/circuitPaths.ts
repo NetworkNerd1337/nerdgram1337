@@ -4,7 +4,7 @@ import { isCircuitInventoryPath } from "../../../server/src/circuits/model.ts";
 import { isRunbookPath } from "../../../server/src/runbooks/model.ts";
 import { isRacksPath } from "../../../server/src/racks/model.ts";
 import { isIpPlanPath } from "../../../server/src/ipplans/model.ts";
-import { joinPath, displayName } from "./paths.ts";
+import { joinPath, displayName, presentHref } from "./paths.ts";
 
 /** Stable empty list so a missing index does not change every render. */
 export const NO_CIRCUIT_INVENTORIES: {
@@ -23,7 +23,8 @@ export function circuitInventoryEditHref(filePath: string): string {
 }
 
 export function circuitInventoryPresentHref(filePath: string): string {
-  return `/tools/circuits/edit/${filePath}?present=1`;
+  // The read-only Present page, the same one diagrams use: full screen, no edit lock, and Exit goes back.
+  return presentHref(filePath);
 }
 
 /** Where a library file opens: the IP plan, rack, runbook, circuit, cable, or diagram editor. */
