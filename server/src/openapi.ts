@@ -144,7 +144,7 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     path: "/circuits/usage",
     scope: "read",
     operationId: "getCircuitInventoryUsage",
-    summary: "The diagrams that link a circuit inventory, and which of its circuit IDs their elements tag.",
+    summary: "The diagrams that link a circuit inventory, which of its circuit IDs their elements tag, and the fiber strands that carry them.",
     tag: "Circuit inventories",
   },
   {

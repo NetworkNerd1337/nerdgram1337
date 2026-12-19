@@ -14,6 +14,7 @@ import { cableTag, cableTagId, circuitTag, circuitTagId, mapLayerTags, parseElem
 import { normalizeWorkspacePath } from "./diagramLinks.js";
 import { parseDiagram } from "./frontMatter.js";
 import { linkedDocuments, type DiagramSource, type LinkedDocumentKey } from "./linkedDocuments.js";
+import type { StrandCircuitUse } from "./strandCircuits.js";
 
 /** `cable` for cable maps, `circuit` for circuit inventories. */
 export type LinkedIdKind = "cable" | "circuit";
@@ -40,6 +41,8 @@ export type LinkedIdUsage = {
   diagrams: LinkedIdDiagramUse[];
   /** Each ID, as the document writes it, to the diagrams that use it. */
   ids: Record<string, string[]>;
+  /** For a circuit inventory: the fiber strands in the library's cable maps that carry one of its circuit IDs. */
+  strands?: StrandCircuitUse[];
 };
 
 /** One ID a document changed. Tags match `from` with case ignored. */

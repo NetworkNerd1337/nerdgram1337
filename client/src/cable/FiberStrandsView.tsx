@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
 import { FIBER_STRANDS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, useRowPager } from "../components/SectionPager";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -24,6 +25,9 @@ import {
   type StrandTrace,
 } from "../../../server/src/cableMap/fiber.ts";
 import { FiberSelect, FiberSwatch, FiberText } from "./FiberField";
+import type { CircuitDirectory } from "../hooks/useCircuitDirectory";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import { circuitKey, unknownStrandCircuits } from "../../../server/src/strandCircuits.ts";
 import { activeFiberCable, strandsScreenSvg } from "./fiberScreen";
 
 type NewCable = {
@@ -69,12 +73,15 @@ export function FiberStrandsView({
   onChange,
   cableId,
   onCable,
+  circuits = null,
 }: {
   doc: CableMapDocument;
   readOnly: boolean;
   onChange: (next: CableMapDocument) => void;
   cableId: string;
   onCable: (id: string) => void;
+  /** Circuit IDs in the library's circuit inventories. Null while unread. With no inventory, nothing is checked. */
+  circuits?: CircuitDirectory | null;
 }) {
   const id = activeFiberCable(doc, cableId);
   const trunk = trunkById(doc, id);
@@ -139,7 +146,13 @@ export function FiberStrandsView({
     onCable(next.trunks[0]?.id ?? "");
   };
 
-  const warnings = validateFiber(doc);
+  const checkCircuits = circuits != null && circuits.inventories > 0;
+  const warnings = [
+    ...validateFiber(doc).map((warning) => warning.message),
+    ...(checkCircuits ? unknownStrandCircuits(doc, circuits.ids) : []).map(
+      (item) => `Strand ${item.strand} of ${item.trunk} carries ${item.circuit}, which is not in any circuit inventory.`,
+    ),
+  ];
   const addDialog = adding ? (
     <Modal title="Add fiber cable" confirmLabel="Add fiber cable" onClose={() => setAdding(false)} onConfirm={addCable}>
       <div className="cable-form fiber-dialog">
@@ -272,6 +285,13 @@ export function FiberStrandsView({
           <FiberText label="Z end" value={trunk.destinationPanel} readOnly={readOnly} onCommit={setTrunk("destinationPanel")} />
           <FiberText label="Notes" value={trunk.notes ?? ""} multiline readOnly={readOnly} onCommit={setTrunk("notes")} className="fiber-form-wide" />
         </div>
+        {circuits ? (
+          <datalist id={`${listId}-circuits`}>
+            {circuits.list.map((choice) => (
+              <option key={choice} value={choice} />
+            ))}
+          </datalist>
+        ) : null}
         <datalist id={`${listId}-fiber`}>
           {FIBER_TYPE_CHOICES.map((choice) => (
             <option key={choice} value={choice} />
@@ -372,18 +392,32 @@ export function FiberStrandsView({
                       onCommit={setStrand(row.strand, "status")}
                     />
                   </td>
-                  {(["circuit", "service", "aEnd", "zEnd", "wavelength", "loss"] as const).map((field) => (
-                    <td key={field}>
-                      <FiberText
-                        label={`${STRAND_LABELS[field]} for ${name}`}
-                        hideLabel
-                        value={row.record[field]}
-                        inputMode={field === "loss" ? "decimal" : undefined}
-                        readOnly={readOnly}
-                        onCommit={setStrand(row.strand, field)}
-                      />
-                    </td>
-                  ))}
+                  {(["circuit", "service", "aEnd", "zEnd", "wavelength", "loss"] as const).map((field) => {
+                    const home = field === "circuit" ? circuits?.ids.get(circuitKey(row.record.circuit)) : undefined;
+                    return (
+                      <td key={field} className={home ? "fiber-circuit-cell" : undefined}>
+                        <FiberText
+                          label={`${STRAND_LABELS[field]} for ${name}`}
+                          hideLabel
+                          value={row.record[field]}
+                          inputMode={field === "loss" ? "decimal" : undefined}
+                          list={field === "circuit" && circuits ? `${listId}-circuits` : undefined}
+                          readOnly={readOnly}
+                          onCommit={setStrand(row.strand, field)}
+                        />
+                        {home ? (
+                          <Link
+                            className="fiber-circuit-open"
+                            to={circuitInventoryEditHref(home.path)}
+                            title={`Open ${home.id} in ${home.path}`}
+                            aria-label={`Open ${home.id} in circuit inventory`}
+                          >
+                            Open in circuit inventory
+                          </Link>
+                        ) : null}
+                      </td>
+                    );
+                  })}
                   <td className="fiber-derived">{row.patches.join(", ")}</td>
                   <td className="fiber-derived">{row.splicedAt.join(", ")}</td>
                   <td>
@@ -426,7 +460,7 @@ export function FiberStrandsView({
           <StrandTraceList trace={trace} title={`Trace of ${trunk.label || trunk.id} strand ${tracing}`} onClose={() => setTracing(0)} />
         </div>
       ) : null}
-      <FiberWarnings warnings={warnings.map((warning) => warning.message)} />
+      <FiberWarnings warnings={warnings} />
       {addDialog}
       {bulkOpen ? (
         <Modal
@@ -457,6 +491,7 @@ export function FiberStrandsView({
               {STRAND_LABELS[field]}
               <input
                 value={bulk[field] ?? ""}
+                list={field === "circuit" && circuits ? `${listId}-circuits` : undefined}
                 placeholder="Leave blank to keep"
                 onChange={(event) => setBulk({ ...bulk, [field]: event.target.value })}
               />

@@ -4,7 +4,8 @@
  * the document and carry a changed ID, and skips any that someone is editing
  * or that changed while it ran.
  */
-import { readCableMap } from "./cableMap/store.js";
+import type { CableMapDocument } from "./cableMap/model.js";
+import { listCableMaps, readCableMap } from "./cableMap/store.js";
 import { readCircuitInventory } from "./circuits/store.js";
 import { readDiagramSourcesWithHash, writeFile } from "./fsStore.js";
 import {
@@ -20,6 +21,7 @@ import {
 import { isPathLocked } from "./locks.js";
 import { warnUnreadable, type UnreadableDiagram } from "./readError.js";
 import { httpFail } from "./storage.js";
+import { strandCircuitUses } from "./strandCircuits.js";
 
 const MAX_CHANGES = 500;
 const MAX_ID_LENGTH = 200;
@@ -41,7 +43,23 @@ export async function readLinkedIdUsage(kind: LinkedIdKind, documentPath: string
   const unreadable: UnreadableDiagram[] = [];
   const sources = await readDiagramSourcesWithHash(unreadable);
   warnUnreadable(unreadable);
-  return linkedIdUsage(kind, path, ids, sources);
+  const usage = linkedIdUsage(kind, path, ids, sources);
+  if (kind === "circuit") usage.strands = strandCircuitUses(await readCableMapsForStrands(), ids);
+  return usage;
+}
+
+/** Every cable map that has strand records. A map that cannot be read is skipped. */
+async function readCableMapsForStrands(): Promise<{ path: string; document: CableMapDocument }[]> {
+  const maps: { path: string; document: CableMapDocument }[] = [];
+  for (const summary of await listCableMaps()) {
+    try {
+      const map = await readCableMap(summary.path);
+      if ((map.document.strands ?? []).length > 0) maps.push({ path: map.path, document: map.document });
+    } catch {
+      // An unreadable cable map is reported where it is listed. It carries no strands here.
+    }
+  }
+  return maps;
 }
 
 /**

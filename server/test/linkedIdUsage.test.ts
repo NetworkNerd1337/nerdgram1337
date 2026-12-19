@@ -184,6 +184,25 @@ describe("cable map and circuit inventory Where used routes", () => {
     expect(history.body.revisions.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("lists the fiber strands in the library that carry an inventory's circuits", async () => {
+    expect((await request(api).put("/api/circuits/file").set(json).send({ path: "Carriers.circuits.json", document: inventory() })).status).toBe(200);
+    const map = cableMap();
+    map.strands = [
+      { trunkId: "t1", strand: 4, status: "lit", circuit: "exa-200", service: "", aEnd: "", zEnd: "", wavelength: "", loss: "", notes: "" },
+      { trunkId: "t1", strand: 6, status: "lit", circuit: "OTHER-1", service: "", aEnd: "", zEnd: "", wavelength: "", loss: "", notes: "" },
+    ];
+    expect((await request(api).put("/api/cablemaps/file").set(json).send({ path: "Sites/Campus.cablemap.json", document: map })).status).toBe(200);
+    expect((await request(api).put("/api/cablemaps/file").set(json).send({ path: "Empty.cablemap.json", document: cableMap() })).status).toBe(200);
+    const usage = await request(api).get("/api/circuits/usage").query({ path: "Carriers.circuits.json" }).set("Host", HOST);
+    expect(usage.status).toBe(200);
+    expect(usage.body.diagrams).toEqual([]);
+    expect(usage.body.strands).toEqual([
+      { path: "Sites/Campus.cablemap.json", map: "Campus", trunkId: "t1", trunk: "TRUNK-A", strand: 4, status: "lit", circuit: "EXA-200" },
+    ]);
+    const cables = await request(api).get("/api/cablemaps/usage").query({ path: "Sites/Campus.cablemap.json" }).set("Host", HOST);
+    expect(cables.body.strands).toBeUndefined();
+  });
+
   it("reports usage and retags a circuit inventory's diagrams", async () => {
     expect((await request(api).put("/api/circuits/file").set(json).send({ path: "Carriers.circuits.json", document: inventory() })).status).toBe(200);
     const source = "---\nnerdgram:\n  circuitInventories:\n    - Carriers.circuits.json\n---\nflowchart LR\n  A --> B\n  %% nerdgram:tag A>B circuit:EXA-100\n";
@@ -191,6 +210,7 @@ describe("cable map and circuit inventory Where used routes", () => {
     const usage = await request(api).get("/api/circuits/usage").query({ path: "Carriers.circuits.json" }).set("Host", HOST);
     expect(usage.status).toBe(200);
     expect(usage.body.ids).toEqual({ "EXA-100": ["Wan.mmd"] });
+    expect(usage.body.strands).toEqual([]);
     expect((await request(api).get("/api/circuits/usage").query({ path: "Carriers.cablemap.json" }).set("Host", HOST)).status).toBe(400);
     const retagged = await request(api)
       .post("/api/circuits/retag")

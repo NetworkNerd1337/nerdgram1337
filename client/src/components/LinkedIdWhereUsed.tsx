@@ -2,9 +2,70 @@ import { Link } from "react-router-dom";
 import type { LinkedIdKind, LinkedIdUsage } from "../../../server/src/linkedIdUsage.ts";
 import { LINKED_ID_WORDS } from "../lib/linkedIdChanges";
 import { editorHref } from "../lib/topologyReturn";
+import { cableMapEditHref } from "../lib/cablePaths";
+import type { StrandCircuitUse } from "../../../server/src/strandCircuits.ts";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** The fiber strands in the library's cable maps that carry this inventory's circuits. */
+function StrandUses({ strands }: { strands: readonly StrandCircuitUse[] }) {
+  return (
+    <section className="runbook-group" aria-label="Fiber strands">
+      <h3 className="runbook-group-title">Fiber strands</h3>
+      {strands.length === 0 ? (
+        <p className="cable-hint">
+          No fiber strand in the library&apos;s cable maps carries a circuit from this inventory. Set a strand&apos;s Circuit on the{" "}
+          <strong>Fiber strands</strong> tab of a cable map.
+        </p>
+      ) : (
+        <>
+          <p className="cable-hint">{plural(strands.length, "strand carries", "strands carry")} a circuit from this inventory.</p>
+          <div className="cable-table-scroll">
+            <table className="cable-table ipplan-use-table" data-testid="circuit-strand-uses">
+              <thead>
+                <tr>
+                  <th scope="col">Circuit ID</th>
+                  <th scope="col">Cable map</th>
+                  <th scope="col">Fiber cable</th>
+                  <th scope="col">Strand</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {strands.map((use) => (
+                  <tr key={`${use.path}:${use.trunkId}:${use.strand}`}>
+                    <th scope="row" className="ipplan-mono">
+                      {use.circuit}
+                    </th>
+                    <td>
+                      {use.map || use.path} <span className="cable-path">{use.path}</span>
+                    </td>
+                    <td>{use.trunk}</td>
+                    <td>{use.strand}</td>
+                    <td>{use.status || "—"}</td>
+                    <td>
+                      <Link
+                        to={cableMapEditHref(use.path)}
+                        state={{ fiberCable: use.trunkId }}
+                        aria-label={`Open strand ${use.strand} of ${use.trunk} in cable map`}
+                      >
+                        Open in cable map
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 function DiagramLink({ path, usage }: { path: string; usage: LinkedIdUsage }) {
@@ -156,6 +217,7 @@ export function LinkedIdWhereUsed({
           ) : null}
         </>
       ) : null}
+      {saved && usage && kind === "circuit" && usage.strands ? <StrandUses strands={usage.strands} /> : null}
     </section>
   );
 }
