@@ -6,16 +6,17 @@ NerdGram handles API tokens, GitHub sync credentials, and network inventory on y
 
 Support covers the life of a major.minor line. The supported line is 3.2. Every 3.2.x patch is supported until the next minor or major release, for example 3.3.0 or 4.0.0. After that release, 3.2.x gets no support and no fixes. There were no 3.1 releases.
 
-Within the line, only the newest release is published. That release is 3.2.5. Security fixes land there. 3.2.5 is published to npm, Docker and GHCR, and the GitHub Release. 3.0.5 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
+Within the line, only the newest release is published. That release is 3.2.10. Security fixes land there. 3.2.10 is published to npm, Docker and GHCR, and the GitHub Release. 3.2.5 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
-When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version is unpublished from npm where npm allows it, and its GHCR version tag is removed. Only the previous release gets that grace period.
+When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically. Only the previous release gets that grace period.
 
-npm versions older than 2.1.21 are deprecated and are not supported. Their GHCR tags have been removed. Pinning an older version is not supported long term. Git tags stay for history. The full versioning story is [Versioning and releases](docs/releases.md). How Actions and npm publishing are pinned is in [Repository supply chain](docs/security.md#repository-supply-chain).
+npm versions older than 2.1.21 are deprecated and are not supported. No GHCR release tag has been removed so far, so older image tags can still be pulled, but they are not supported and can be removed at any time. Pinning an older version is not supported long term. Git tags stay for history. The full versioning story is [Versioning and releases](docs/releases.md). How Actions and npm publishing are pinned is in [Repository supply chain](docs/security.md#repository-supply-chain).
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 3.2.5 | | | Current release. Sextant. |
-| 3.0.5 | 2026-12-17 | 2027-01-15 | Previous release. Horizon. |
+| 3.2.10 | | | Current release. Sextant. |
+| 3.2.5 | 2026-12-19 | 2027-01-17 | Previous release. Sextant. |
+| 3.0.5 | 2026-12-17 | 2027-01-15 | Horizon. |
 | 3.0.4 | 2026-12-16 | 2027-01-14 | Horizon. |
 | 3.0.3 | 2026-12-15 | 2027-01-14 | Horizon. |
 | 3.0.2 | 2026-12-15 | 2027-01-14 | Horizon. |

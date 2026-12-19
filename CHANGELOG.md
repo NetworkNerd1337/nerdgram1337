@@ -6,6 +6,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.2.10 "Sextant" - 2026-12-19
+
+- **Docs:** [Supported versions](docs/releases.md#supported-versions), the security policy, and the install guide now match what GHCR holds. No GHCR release tag has been removed so far, older tags are not supported and can be removed at any time, only the previous release's tag is kept on purpose for 30 days, and removing a tag or unpublishing an npm version happens only when the maintainer decides.
 - **Docs:** [Tag syntax](docs/features.md#tag-syntax) now says what a `site:<name>` tag does. It adds a view under **View** > **Sites**, Suggest groups uses it, and the inspector shows it as a chip. It draws no label on the diagram.
 - **Fixed:** In a cable map's [Export](docs/features.md#export) menu, Up and Down stopped on the first item that was turned off, such as **PNG (transparent)** and **JPG** on the schedule, so **PDF**, **Print**, **Labels**, and **Share (HTML)** could not be reached by moving down. Turned-off items are now skipped.
 - **Docs:** The [linked data panel](docs/features.md#linked-data-panel) section now says what a read-only diagram shows: **Link a document**, **Unlink**, and **Write labels into file** are hidden, and the labels buttons and **Remove tags** are turned off.

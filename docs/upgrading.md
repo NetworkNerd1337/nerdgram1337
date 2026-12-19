@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to 3.2.10 Sextant](#upgrading-to-3210-sextant)
 - [Upgrading to 3.2.5 Sextant](#upgrading-to-325-sextant)
 - [Upgrading toward 3.0.0 Horizon](#upgrading-toward-300-horizon)
 - [Upgrading to 2.1.27](#upgrading-to-2127)
@@ -24,6 +25,15 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Upgrading to 3.2.10 Sextant
+
+3.2.10 Sextant shipped on 2026-12-19. It is a maintenance release on the 3.2 line, after 3.2.5. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated.
+
+- A new tool adds its own files to the library: IP and VLAN plans (`.ipplan.json`). An older release does not list them.
+- A diagram can link IP plans, cable maps, and circuit inventories. The links and the label switches are new keys under `nerdgram:` in the front matter: `ipPlans`, `cableMaps`, `circuitInventories`, `ipLabels`, `cableLabels`, and `circuitLabels`. Tags stay `%% nerdgram:tag` comment lines. Labels are drawn, not written into the file, unless you use **Write labels into file**.
+- On a shared data folder (Mode B in [Team use](team-use.md)), upgrade every instance. 3.2.5 keeps those front matter keys when it saves a diagram, but it does not draw the labels, list IP plans, or update the links when a linked document is renamed or moved.
+- `/api/v1` and MCP add routes and tools for tool documents. `nerdgram get` adds `--bake-labels`. Existing routes, tools, and commands work as before.
 
 ## Upgrading to 3.2.5 Sextant
 
@@ -188,7 +198,7 @@ There is no **Update now** for a ZIP. About shows the hand steps.
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.2.5 Sextant`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.2.10 Sextant`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 
