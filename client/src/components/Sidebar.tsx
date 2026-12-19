@@ -9,6 +9,7 @@ import { FolderTree } from "./FolderTree";
 import { RecentDialog } from "./RecentDialog";
 import { type BookmarkState } from "../lib/bookmarks";
 import type { RecentEntry } from "../lib/recent";
+import { useTrashCount } from "../hooks/useTrashCount";
 
 function diagramHealthLinkLabel(count: number | null): string {
   if (count == null || count <= 0) return "Diagram health";
@@ -34,6 +35,7 @@ type SidebarProps = {
   onNamesOnly?: (value: boolean) => void;
   onSelectFolder: (path: string) => void;
   onNewFolder?: () => void;
+  /** Items in the trash. Leave it out and the sidebar loads the count itself. */
   trashCount?: number;
   trashActive?: boolean;
   onOpenTrash?: () => void;
@@ -81,7 +83,7 @@ export function Sidebar({
   onNamesOnly,
   onSelectFolder,
   onNewFolder,
-  trashCount = 0,
+  trashCount,
   trashActive = false,
   onOpenTrash,
   dropHighlight = null,
@@ -102,6 +104,9 @@ export function Sidebar({
   ipPlanCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
+  // The dashboard passes its own count. Every other page with this sidebar loads it here.
+  const loadedTrashCount = useTrashCount(trashCount === undefined, tree);
+  const shownTrashCount = trashCount ?? loadedTrashCount;
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
@@ -227,7 +232,7 @@ export function Sidebar({
           onDragOver={onTrashDragOver}
           onDrop={onTrashDrop}
         >
-          Trash{trashCount > 0 ? ` (${trashCount})` : ""}
+          Trash{shownTrashCount > 0 ? ` (${shownTrashCount})` : ""}
         </button>
         </section>
         <section className="sidebar-block" aria-labelledby="tools-heading">

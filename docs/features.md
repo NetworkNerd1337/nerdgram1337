@@ -590,6 +590,8 @@ The sidebar navigation is, from top to bottom:
 
 A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks are compact rows in that list; clicking one opens a roomy dialog with the full list. The navigation keeps its own accessible name.
 
+**Trash** shows how many items are in the trash, such as **Trash (3)**, and no number when it is empty. The count shows on every page that has this sidebar, not only the dashboard: Settings, the Template gallery, each tool, the Config explorer, Diagram health, and Who's editing. It updates when you move something to the trash from that page. **Trash** opens the trash view on the dashboard from any of those pages.
+
 ### Folders header and tree
 
 When the workspace has at least one folder, a Folders header sits under the divider. It is a small uppercase label in the accent color, with a folder icon, the folder count, a New folder button, and a collapse caret. This browser remembers whether that section is open, the same way it remembers Recent and Bookmarks. The tree under the header is labeled by it.
