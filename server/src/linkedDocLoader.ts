@@ -1,5 +1,5 @@
 /**
- * Reads the IP plans, cable maps, and circuit inventories a diagram links,
+ * Reads the IP plans, cable maps, circuit inventories, and rack elevations a diagram links,
  * for the linked-data checks. Each file is read through the tool store, so a
  * path goes through `resolveSafePath` and the document is the same one the
  * editor gets. A file is kept in memory until its size or modification time
@@ -16,6 +16,7 @@ const KIND_OF: Record<LinkedDocumentKey, ToolKind> = {
   ipPlans: "ipplans",
   cableMaps: "cablemaps",
   circuitInventories: "circuits",
+  rackElevations: "racks",
 };
 
 type Cached = { stamp: string; state: LinkedDocState<unknown> };

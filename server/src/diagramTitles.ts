@@ -18,13 +18,15 @@ import type { CableEnd, CableMapDocument } from "./cableMap/model.js";
 import { circuitIndex, contractBadge, contractState } from "./circuits/diagramLabels.js";
 import { todayDay } from "./circuits/grid.js";
 import type { Circuit, CircuitInventoryDocument } from "./circuits/model.js";
-import { cableTagId, circuitTagId, parseElementTags, subnetTagPrefix, vlanIds } from "./diagramLayers.js";
+import { cableTagId, circuitTagId, deviceTagId, parseElementTags, subnetTagPrefix, vlanIds } from "./diagramLayers.js";
 import { flowchartStatements } from "./diagramLint.js";
 import { canonicalPrefix } from "./ipplans/address.js";
 import { readVlanId } from "./ipplans/grid.js";
 import { subnetTagKey } from "./ipplans/links.js";
 import type { IpPlanDocument, IpPlanSubnet, IpPlanVlan } from "./ipplans/model.js";
 import { emptyLabelPlan, type LabelPlan } from "./labelEdits.js";
+import { deviceBlock, deviceIndex } from "./racks/diagramDevices.js";
+import type { RackElevationDocument } from "./racks/model.js";
 
 export const TITLE_NOT_IN_PLAN = "not in a linked IP plan";
 export const TITLE_NOT_IN_CABLE_MAP = "not in a linked cable map";
@@ -41,6 +43,7 @@ export type TitleDocuments = {
   ipPlans?: readonly IpPlanDocument[] | null;
   cableMaps?: readonly CableMapDocument[] | null;
   circuitInventories?: readonly CircuitInventoryDocument[] | null;
+  rackElevations?: readonly RackElevationDocument[] | null;
   /** Day number for contract warnings, from `todayDay`. Tests pin it. */
   today?: number;
 };
@@ -62,7 +65,8 @@ export function diagramTitles(source: string, documents: TitleDocuments): Diagra
   const plans = documents.ipPlans?.length ? planIndex(documents.ipPlans) : null;
   const cables = documents.cableMaps?.length ? cableIndex(documents.cableMaps) : null;
   const circuits = documents.circuitInventories?.length ? circuitIndex(documents.circuitInventories) : null;
-  if (!plans && !cables && !circuits) return titles;
+  const devices = documents.rackElevations?.length ? deviceIndex(documents.rackElevations) : null;
+  if (!plans && !cables && !circuits && !devices) return titles;
   const today = documents.today ?? todayDay();
   const describe = (tags: readonly string[]): string[] => {
     const blocks: string[][] = [];
@@ -102,6 +106,15 @@ export function diagramTitles(source: string, documents: TitleDocuments): Diagra
         if (!seenIds.has(key)) {
           seenIds.add(key);
           blocks.push(circuitBlock(circuitId, circuits, today));
+        }
+        continue;
+      }
+      const deviceName = devices ? deviceTagId(tag) : null;
+      if (devices && deviceName != null) {
+        const key = `device:${deviceName.toLowerCase()}`;
+        if (!seenIds.has(key)) {
+          seenIds.add(key);
+          blocks.push(deviceBlock(deviceName, devices));
         }
       }
     }

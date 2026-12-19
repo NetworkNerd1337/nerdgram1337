@@ -1,13 +1,14 @@
 /**
  * Front matter lists that link a diagram to library documents:
- * `nerdgram.ipPlans`, `nerdgram.cableMaps`, and `nerdgram.circuitInventories`.
+ * `nerdgram.ipPlans`, `nerdgram.cableMaps`, `nerdgram.circuitInventories`, and
+ * `nerdgram.rackElevations`.
  * A rename or move of a linked document rewrites these lists in the diagrams
  * that name it. These functions touch no disk.
  */
 import { normalizeWorkspacePath, relocateDiagramPath } from "./diagramLinks.js";
 import { applyDiagramPatch, parseDiagram, type DiagramPatch } from "./frontMatter.js";
 
-export const LINKED_DOCUMENT_KEYS = ["ipPlans", "cableMaps", "circuitInventories"] as const;
+export const LINKED_DOCUMENT_KEYS = ["ipPlans", "cableMaps", "circuitInventories", "rackElevations"] as const;
 export type LinkedDocumentKey = (typeof LINKED_DOCUMENT_KEYS)[number];
 
 export type DiagramSource = { path: string; content: string };

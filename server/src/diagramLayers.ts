@@ -46,11 +46,11 @@ export type ShownLayer = {
 /**
  * What a tag removal takes out. A tag kind, `ip` for the VLAN and subnet tags
  * an IP plan adds, `all` for every tag that keeps layers on (everything but
- * `l1`, `cable:`, and `circuit:`), or `every` for every tag.
+ * `l1`, `cable:`, `circuit:`, and `device:`), or `every` for every tag.
  */
-export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "cable" | "circuit" | "ip" | "all" | "every";
+export type ClearKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "free" | "cable" | "circuit" | "device" | "ip" | "all" | "every";
 
-type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "cable" | "circuit" | "free";
+type TagKind = "l1" | "l2" | "l3" | "vlan" | "vrf" | "site" | "subnet" | "cable" | "circuit" | "device" | "free";
 
 const ID = /^[A-Za-z_][\w-]*$/;
 const TAG_LINE = /^(\s*)%%[ \t]+nerdgram:tag[ \t]+(\S+)((?:[ \t]+\S+)*)[ \t]*$/;
@@ -362,8 +362,8 @@ function tagCleared(tag: string, kind: ClearKind): boolean {
   const found = tagKind(tag);
   if (kind === "every") return true;
   if (kind === "ip") return found === "vlan" || found === "subnet";
-  // Cable and circuit tags name a document row, not a view, so they never keep layers on.
-  if (kind === "all") return found !== "l1" && found !== "cable" && found !== "circuit";
+  // Cable, circuit, and device tags name a document row, not a view, so they never keep layers on.
+  if (kind === "all") return found !== "l1" && found !== "cable" && found !== "circuit" && found !== "device";
   return found === kind;
 }
 
@@ -379,6 +379,7 @@ function tagKind(tag: string): TagKind {
   if (subnetTagPrefix(tag)) return "subnet";
   if (cableTagId(tag) != null) return "cable";
   if (circuitTagId(tag) != null) return "circuit";
+  if (deviceTagId(tag) != null) return "device";
   return "free";
 }
 
@@ -474,6 +475,11 @@ export function circuitTag(id: string): string {
   return `circuit:${encodeTagValue(id)}`;
 }
 
+/** `device:<name>` for a rack elevation device. */
+export function deviceTag(name: string): string {
+  return `device:${encodeTagValue(name)}`;
+}
+
 /** The Cable ID in a `cable:` tag, decoded. Null when the token is not a cable tag. */
 export function cableTagId(tag: string): string | null {
   return prefixedTagValue(tag, "cable:");
@@ -482,6 +488,11 @@ export function cableTagId(tag: string): string | null {
 /** The circuit ID in a `circuit:` tag, decoded. Null when the token is not a circuit tag. */
 export function circuitTagId(tag: string): string | null {
   return prefixedTagValue(tag, "circuit:");
+}
+
+/** The device name in a `device:` tag, decoded. Null when the token is not a device tag. */
+export function deviceTagId(tag: string): string | null {
+  return prefixedTagValue(tag, "device:");
 }
 
 function prefixedTagValue(tag: string, prefix: string): string | null {

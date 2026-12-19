@@ -25,9 +25,10 @@ import { effectiveLens, lensById } from "../lib/lenses";
 import { useLinkedIpPlans } from "../hooks/useLinkedIpPlans";
 import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
 import { LinkedDocDialog } from "../components/LinkedDocDialog";
-import { checkIdTags, idsOnlyIn, LINKED_KINDS, readyDocuments, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
+import { checkIdTags, idsOnlyIn, LINKED_KINDS, labelsOnIn, readyDocuments, removeIdTags, unlinkDocumentInSource, type LinkedDocKind, type LinkedDocState } from "../lib/linkedDocs";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
+import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
 import {
   checkPlanTags,
   normalizePlanPath,
@@ -1150,6 +1151,7 @@ export function EditorPage() {
   const linkedPlans = useLinkedIpPlans(linkedPlanPaths, ipPlanReload);
   const linkedCables = useLinkedDocuments(info.cableMaps, api.readCableMap, docReload);
   const linkedCircuits = useLinkedDocuments(info.circuitInventories, api.readCircuitInventory, docReload);
+  const linkedRacks = useLinkedDocuments(info.rackElevations, api.readRackElevation, docReload);
   /** What the preview and exports draw: the file text plus any IP, cable, and circuit labels. */
   const drawCode = useIpLabelSource(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
   /** The lens narrows the labels the preview draws. Exports, Present, and thumbnails keep the file's labels. */
@@ -1171,8 +1173,9 @@ export function EditorPage() {
       ipPlans: readyPathDocuments(linkedPlans),
       cableMaps: readyPathDocuments(linkedCables),
       circuitInventories: readyPathDocuments(linkedCircuits),
+      rackElevations: readyPathDocuments(linkedRacks),
     }),
-    [linkedPlans, linkedCables, linkedCircuits],
+    [linkedPlans, linkedCables, linkedCircuits, linkedRacks],
   );
   const closeInspector = useCallback(() => setInspected(null), []);
   useEffect(() => {
@@ -1180,20 +1183,21 @@ export function EditorPage() {
     if (root) markInspected(root, inspection?.target ?? null);
   }, [inspection, svgHtml]);
   /** Hover text for tagged nodes and links. It needs no label setting and never changes the file. */
-  const svgTitles = useDiagramTitles(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits });
+  const svgTitles = useDiagramTitles(code, { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits, rackElevations: linkedRacks });
   useEffect(() => {
     const svg = previewStageRef.current?.querySelector("svg");
     if (svg && svgTitles) applySvgTitles(svg, svgTitles);
   }, [svgHtml, svgTitles, previewStageRef]);
   const cableCheck = useMemo(() => checkIdTags(code, "cable", linkedCables), [code, linkedCables]);
   const circuitCheck = useMemo(() => checkIdTags(code, "circuit", linkedCircuits), [code, linkedCircuits]);
+  const rackCheck = useMemo(() => checkIdTags(code, "rack", linkedRacks), [code, linkedRacks]);
   const docLists = useMemo(() => {
-    const list = (docs: readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument>[]) =>
+    const list = (docs: readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument | RackElevationDocument>[]) =>
       docs.map((doc) => ({ path: doc.path, name: doc.status === "ready" ? doc.document.name : "" }));
-    return { cable: list(linkedCables), circuit: list(linkedCircuits) };
-  }, [linkedCables, linkedCircuits]);
-  const docsFor = (kind: LinkedDocKind): readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument>[] =>
-    kind === "cable" ? linkedCables : linkedCircuits;
+    return { cable: list(linkedCables), circuit: list(linkedCircuits), rack: list(linkedRacks) };
+  }, [linkedCables, linkedCircuits, linkedRacks]);
+  const docsFor = (kind: LinkedDocKind): readonly LinkedDocState<CableMapDocument | CircuitInventoryDocument | RackElevationDocument>[] =>
+    kind === "cable" ? linkedCables : kind === "circuit" ? linkedCircuits : linkedRacks;
   /** Unlink waits until every linked document of that kind has loaded, so an ID another one shares is never taken out. */
   const docUnlinkReady = (kind: LinkedDocKind) => docsFor(kind).every((doc) => doc.status !== "loading");
   const requestDocUnlink = async (kind: LinkedDocKind, docPath: string) => {
@@ -1204,20 +1208,21 @@ export function EditorPage() {
     const others = docs.flatMap((doc) => (doc !== target && doc.status === "ready" ? [doc.document] : []));
     const ids = target.status === "ready" ? idsOnlyIn(kind, target.document, others) : null;
     const preview = ids ? removeIdTags(code, kind, ids) : null;
-    const noun = kind === "cable" ? "cable map" : "circuit inventory";
-    const idNoun = kind === "cable" ? "cable" : "circuit";
+    const noun = kind === "cable" ? "cable map" : kind === "circuit" ? "circuit inventory" : "rack elevation";
+    const idNoun = kind === "cable" ? "cable" : kind === "circuit" ? "circuit" : "device";
+    const element = LINKED_KINDS[kind].target;
     const name = target.status === "ready" && target.document.name.trim() ? target.document.name.trim() : displayName(target.path);
     const lines: string[] = [];
     if (!preview) {
-      lines.push(`${target.path} is not in this library, so its ${idNoun} IDs cannot be matched. Their tags stay in the diagram.`);
+      lines.push(`${target.path} is not in this library, so its ${idNoun} ${kind === "rack" ? "names" : "IDs"} cannot be matched. Their tags stay in the diagram.`);
     } else if (preview.removed > 0) {
       lines.push(
-        `This also removes its ${idNoun} tags: ${preview.removed} ${preview.removed === 1 ? "tag" : "tags"} on ${preview.elements} ${preview.elements === 1 ? "link" : "links"}.`,
+        `This also removes its ${idNoun} tags: ${preview.removed} ${preview.removed === 1 ? "tag" : "tags"} on ${preview.elements} ${preview.elements === 1 ? element : `${element}s`}.`,
       );
     } else {
-      lines.push(`No link carries a ${idNoun} from this ${noun}.`);
+      lines.push(`No ${element} carries a ${idNoun} from this ${noun}.`);
     }
-    if (docs.length === 1 && parseDiagram(code)[LINKED_KINDS[kind].labelsKey] === true) lines.push(`It is the last linked ${noun}, so ${idNoun} labels turn off.`);
+    if (docs.length === 1 && labelsOnIn(parseDiagram(code), kind)) lines.push(`It is the last linked ${noun}, so ${idNoun} labels turn off.`);
     lines.push("Layered views stay on.");
     const ok = await confirmChoice({
       title: `Unlink ${noun}`,
@@ -1271,10 +1276,10 @@ export function EditorPage() {
     const stem = (filePath.split("/").pop() || "diagram").replace(/\.mmd$/i, "") || "diagram";
     downloadExport(`${stem}-labels.mmd`, new Blob([baked.source], { type: "text/plain;charset=utf-8" }));
   };
-  const docLines = (["cable", "circuit"] as const).map((kind) => ({
+  const docLines = (["cable", "circuit", "rack"] as const).map((kind) => ({
     kind,
     docs: docLists[kind],
-    check: kind === "cable" ? cableCheck : circuitCheck,
+    check: kind === "cable" ? cableCheck : kind === "circuit" ? circuitCheck : rackCheck,
     onAdd: readOnly || !loaded ? undefined : () => setDocLinkOpen(kind),
     onUnlink: readOnly || !loaded ? undefined : (docPath: string) => void requestDocUnlink(kind, docPath),
     unlinkReady: docUnlinkReady(kind),
@@ -1299,8 +1304,13 @@ export function EditorPage() {
   const lintRules = useLintRules();
   /** Linked-data warnings for the problems list, the same ones Diagram health lists. */
   const linkedProblems = useMemo(
-    () => linkedDataDiagnostics(linkedUse(code), { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits }, { rules: lintRules }),
-    [code, linkedPlans, linkedCables, linkedCircuits, lintRules],
+    () =>
+      linkedDataDiagnostics(
+        linkedUse(code),
+        { ipPlans: linkedPlans, cableMaps: linkedCables, circuitInventories: linkedCircuits, rackElevations: linkedRacks },
+        { rules: lintRules },
+      ),
+    [code, linkedPlans, linkedCables, linkedCircuits, linkedRacks, lintRules],
   );
   const problems = useMemo(() => (diagnostics == null ? null : withLinkedProblems(code, diagnostics, linkedProblems)), [code, diagnostics, linkedProblems]);
   /** Unlink waits until every linked plan has loaded, so a value another plan shares is never taken out. */
@@ -2111,6 +2121,7 @@ export function EditorPage() {
                 onAddFromPlan={() => setIpPlanLinkOpen(true)}
                 onAddFromCableMap={() => setDocLinkOpen("cable")}
                 onAddFromCircuits={() => setDocLinkOpen("circuit")}
+                onAddFromRacks={() => setDocLinkOpen("rack")}
                 onWriteLabels={labelsOn ? () => void writeLabelsIntoFile() : undefined}
                 writeLabelsReady={labelDocsReady}
                 onSource={setCode}
@@ -2208,6 +2219,7 @@ export function EditorPage() {
                   { key: "plan", label: "Add from IP plan", onSelect: () => setIpPlanLinkOpen(true) },
                   { key: "cable", label: "Add from cable map", onSelect: () => setDocLinkOpen("cable") },
                   { key: "circuit", label: "Add from circuit inventory", onSelect: () => setDocLinkOpen("circuit") },
+                  { key: "rack", label: "Add from rack elevation", onSelect: () => setDocLinkOpen("rack") },
                 ]}
                 onSource={setCode}
                 onShowInCode={showInspectedInCode}

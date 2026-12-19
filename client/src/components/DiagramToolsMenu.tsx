@@ -25,6 +25,7 @@ export function DiagramToolsMenu({
   onAddFromPlan,
   onAddFromCableMap,
   onAddFromCircuits,
+  onAddFromRacks,
   onWriteLabels,
   writeLabelsReady = true,
   showTopology = false,
@@ -48,6 +49,8 @@ export function DiagramToolsMenu({
   onAddFromCableMap?: () => void;
   /** Opens Add from circuit inventory. Shown for flowcharts. */
   onAddFromCircuits?: () => void;
+  /** Opens Add from rack elevation. Shown for flowcharts. */
+  onAddFromRacks?: () => void;
   /** Writes the labels the diagram turns on into its text. Shown only while a label setting is on. */
   onWriteLabels?: () => void;
   /** False while a linked document is still loading. */
@@ -213,7 +216,7 @@ export function DiagramToolsMenu({
               </>
             ) : null}
           </MenuGroup>
-          <MenuGroup title="Linked data" show={flowchart && Boolean(onAddFromPlan || onAddFromCableMap || onAddFromCircuits || onWriteLabels)}>
+          <MenuGroup title="Linked data" show={flowchart && Boolean(onAddFromPlan || onAddFromCableMap || onAddFromCircuits || onAddFromRacks || onWriteLabels)}>
             {flowchart && onAddFromPlan ? (
               <button
                 type="button"
@@ -266,6 +269,24 @@ export function DiagramToolsMenu({
               >
                 <span className="lens-dot lens-dot-circuit" aria-hidden="true" />
                 Add from circuit inventory
+              </button>
+            ) : null}
+            {flowchart && onAddFromRacks ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="editor-more-item"
+                data-testid="add-from-rack-elevation"
+                disabled={readOnly || !loaded}
+                title="Tag nodes with device names from a rack elevation"
+                onClick={() => {
+                  if (readOnly || !loaded) return;
+                  close(false);
+                  onAddFromRacks();
+                }}
+              >
+                <span className="lens-dot lens-dot-rack" aria-hidden="true" />
+                Add from rack elevation
               </button>
             ) : null}
             {flowchart && onWriteLabels ? (

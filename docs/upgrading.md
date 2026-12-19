@@ -31,7 +31,7 @@ Stop the app before you replace it. Diagrams stay where they are when you keep t
 3.2.10 Sextant shipped on 2026-12-19. It is a maintenance release on the 3.2 line, after 3.2.5. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated.
 
 - A new tool adds its own files to the library: IP and VLAN plans (`.ipplan.json`). An older release does not list them.
-- A diagram can link IP plans, cable maps, and circuit inventories. The links and the label switches are new keys under `nerdgram:` in the front matter: `ipPlans`, `cableMaps`, `circuitInventories`, `ipLabels`, `cableLabels`, and `circuitLabels`. Tags stay `%% nerdgram:tag` comment lines. Labels are drawn, not written into the file, unless you use **Write labels into file**.
+- A diagram can link IP plans, cable maps, circuit inventories, and rack elevations. The links and the label switches are new keys under `nerdgram:` in the front matter: `ipPlans`, `cableMaps`, `circuitInventories`, `rackElevations`, `ipLabels`, `cableLabels`, and `circuitLabels`. Tags stay `%% nerdgram:tag` comment lines. Labels are drawn, not written into the file, unless you use **Write labels into file**.
 - On a shared data folder (Mode B in [Team use](team-use.md)), upgrade every instance. 3.2.5 keeps those front matter keys when it saves a diagram, but it does not draw the labels, list IP plans, or update the links when a linked document is renamed or moved.
 - `/api/v1` and MCP add routes and tools for tool documents. `nerdgram get` adds `--bake-labels`. Existing routes, tools, and commands work as before.
 

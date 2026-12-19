@@ -37,6 +37,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Which elements a view shows](#which-elements-a-view-shows)
   - [Clear and the layers lock](#clear-and-the-layers-lock)
   - [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan)
+  - [Link a diagram to a rack elevation](#link-a-diagram-to-a-rack-elevation)
 - [Dashboard refresh](#dashboard-refresh)
 - [Files](#files)
   - [Sidebar navigation](#sidebar-navigation)
@@ -117,6 +118,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Import a rack table](#import-a-rack-table)
   - [Rack elevation export](#rack-elevation-export)
   - [Rack elevation templates](#rack-elevation-templates)
+  - [Diagrams that link a rack elevation](#diagrams-that-link-a-rack-elevation)
 - [IP and VLAN plans](#ip-and-vlan-plans)
   - [IP and VLAN plan screen](#ip-and-vlan-plan-screen)
   - [Plan, subnets, and VLANs](#plan-subnets-and-vlans)
@@ -333,17 +335,17 @@ Creating a diagram does not need a baseline. Saving over a file that already exi
 
 ### How linked data fits together
 
-A diagram can use three other documents in the library: an IP and VLAN plan, a cable map, and a circuit inventory. You link each one once. The link is stored under `nerdgram:` in the diagram's front matter. Then tags on nodes and links pick the rows they mean, such as `vlan:10,30`, `cable:MDF-IDF1-01`, or `circuit:EXT-DIA-10001`. Labels, checks, hover details, the inspector, and the lenses all read those tags. Nothing is copied into the diagram.
+A diagram can use four other documents in the library: an IP and VLAN plan, a cable map, a circuit inventory, and a rack elevation. You link each one once. The link is stored under `nerdgram:` in the diagram's front matter. Then tags on nodes and links pick the rows they mean, such as `vlan:10,30`, `cable:MDF-IDF1-01`, `circuit:EXT-DIA-10001`, or `device:core-sw-01`. Labels, checks, hover details, the inspector, and the lenses all read those tags. Nothing is copied into the diagram.
 
 Tags you type yourself, such as `l1`, `l2`, `l3`, `site:HQ`, or a word like `guest`, sit on the same lines. Every tag is saved as a `%% nerdgram:tag` comment in the `.mmd` file. Mermaid skips those lines, so the file still opens in any Mermaid tool. **Write labels into file** turns the labels into plain text when you share the file outside the app.
 
-![Three linked documents on the left, each with an example tag, feed a diagram in the middle. The tag comment lines are on the right, and the five lenses are along the bottom.](images/linked-data-explainer.png)
+![Four linked documents on the left, each with an example tag, feed a diagram in the middle. The tag comment lines are on the right, and the five lenses are along the bottom.](images/linked-data-explainer.png)
 
 **How linked data works** at the foot of the [linked data panel](#linked-data-panel) opens this section.
 
 ### Turning layers on
 
-**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
+**Layers** is in **Diagram tools** on the preview header of a flowchart, with **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, **Add from rack elevation**, **Link to diagram**, **Links**, **Suggest groups**, and **Trace path**. It is off until the diagram opts in. Turning it on writes `layers: true` under `nerdgram:` in the front matter and saves like any other diagram setting, so the editor needs the lock. Turning it off removes that key. With layers off, the file draws as it does today. Tag lines are ordinary Mermaid comments, and the picker is not shown.
 
 ### Lenses and the layer picker
 
@@ -372,10 +374,10 @@ The **N linked** button at the end of the lens row opens the [linked data panel]
 With layers on, clicking a node or a link in the preview opens the **inspector** at the right edge of the preview. It shows everything linked to that one element, so you do not have to read the labels, the hover text, and the tag lines separately. The preview keeps its zoom and pan, and the clicked element is outlined. Clicking the code still moves the cursor to the element, as before. Clicking the empty canvas, **Escape**, or the close button closes the inspector.
 
 - The header names the element, such as **Core switch → IDF 1 switch** for a link, with its tag ref, such as `core>idf1#0`.
-- **Physical**, **Switching**, **Routing**, and **WAN** sections, with the lens colors, show what the linked documents say about the element's own tags: the cable from the [cable map](#link-a-diagram-to-a-cable-map), the VLANs from the [IP plan](#link-a-diagram-to-an-ip-plan), the subnets and VRFs, and the circuit from the [circuit inventory](#link-a-diagram-to-a-circuit-inventory). Each section has **Open in cable map**, **Open in IP plan**, or **Open in circuit inventory** for the document that defines the value. A value no linked document defines is marked ⚠. A section with nothing tagged says so, such as **No circuit on this link.**
+- **Physical**, **Switching**, **Routing**, and **WAN** sections, with the lens colors, show what the linked documents say about the element's own tags: the cable from the [cable map](#link-a-diagram-to-a-cable-map), the VLANs from the [IP plan](#link-a-diagram-to-an-ip-plan), the subnets and VRFs, and the circuit from the [circuit inventory](#link-a-diagram-to-a-circuit-inventory). On a node, **Physical** also shows the device from a [rack elevation](#link-a-diagram-to-a-rack-elevation): its rack, units, face, status, role, model, and power feeds. Each section has **Open in cable map**, **Open in rack elevation**, **Open in IP plan**, or **Open in circuit inventory** for the document that defines the value. A value no linked document defines is marked ⚠. A section with nothing tagged says so, such as **No circuit on this link.**
 - **Tags** lists the element's tags as chips. **×** on a chip removes that tag from the element's tag lines, and a line left with no tags is removed. **Add tag** adds one or more tags typed in the box, separated by spaces, and suggests the tags the diagram already uses. Both edit the `%% nerdgram:tag` lines in the code, so they save and undo like typing.
 - **Show in code** selects the element's tag line in the code, or the element itself when it has no tag line.
-- **Add from** opens **Add from IP plan**, **Add from cable map**, or **Add from circuit inventory**.
+- **Add from** opens **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, or **Add from rack elevation**.
 
 A read-only diagram shows the inspector without the chip buttons, **Add tag**, and **Add from**. The inspector is not in the file, Present, or the exports.
 
@@ -407,7 +409,7 @@ Deleting `layers: true` turns the picker off. Tag lines that remain stay as comm
 
 ### Tag syntax
 
-The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, `site:<name>`, and `subnet:<prefix>`, such as `subnet:10.20.10.0/24` or `subnet:2001:db8:10::/64`. `site:<name>` adds a view under **View** > **Sites**, and [Suggest groups](#suggest-groups) uses it to propose a group per site. The inspector shows it as a tag chip. It draws no label on the diagram. `cable:<ID>` and `circuit:<ID>` name a cable or a circuit for [cable labels](#link-a-diagram-to-a-cable-map) and [circuit labels](#link-a-diagram-to-a-circuit-inventory). They are not views, they do not lock layers, and no **Clear** button removes them. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
+The ref is a node id, or a link written `source>target`. `#n` is the 0-based order of that directed pair in the source. Without `#n` it means `#0`. Mermaid draws the first of those links as `L_<source>_<target>_0` and the second as `L_<source>_<target>_2`. You still write `#1` for the second link. A tag is one token. Several lines for one ref add together, and a duplicate is ignored. The reserved tags are `l1`, `l2`, `l3`, `vlan:` with ids and ranges, `vrf:<name>`, `site:<name>`, and `subnet:<prefix>`, such as `subnet:10.20.10.0/24` or `subnet:2001:db8:10::/64`. `site:<name>` adds a view under **View** > **Sites**, and [Suggest groups](#suggest-groups) uses it to propose a group per site. The inspector shows it as a tag chip. It draws no label on the diagram. `cable:<ID>` and `circuit:<ID>` name a cable or a circuit for [cable labels](#link-a-diagram-to-a-cable-map) and [circuit labels](#link-a-diagram-to-a-circuit-inventory). They are not views, they do not lock layers, and no **Clear** button removes them. `device:<name>` on a node names a device in a [linked rack elevation](#link-a-diagram-to-a-rack-elevation) the same way. Any other token is a free tag. A ref that matches nothing, and a line that is not in this form, is ignored. The diagram still renders, lints, and saves.
 
 ### Which elements a view shows
 
@@ -417,7 +419,7 @@ A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one
 
 **Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing.
 
-**Remove tags**, in the **Maintenance** row of the [linked data panel](#linked-data-panel), opens a menu. It lists only the kinds of tag the diagram has, each with a count: **L1 tags**, **L2 tags**, **L3 tags**, **VLAN tags**, **VRF tags**, **Site tags**, **Subnet tags**, **Free tags**, **Cable tags**, and **Circuit tags**. With more than one kind, it also has **Every tag**, which removes every tag line. While **Layers** is locked, it also has **Tags that keep Layers on**, which removes every tag except `l1`, `cable:`, and `circuit:` so the toggle unlocks. Each choice asks first, in a dialog that says how many tags it removes. A line that has no tags left is dropped. Removing tags never unlinks an IP plan, cable map, or circuit inventory. A read-only diagram has **Remove tags** turned off.
+**Remove tags**, in the **Maintenance** row of the [linked data panel](#linked-data-panel), opens a menu. It lists only the kinds of tag the diagram has, each with a count: **L1 tags**, **L2 tags**, **L3 tags**, **VLAN tags**, **VRF tags**, **Site tags**, **Subnet tags**, **Free tags**, **Cable tags**, **Circuit tags**, and **Device tags**. With more than one kind, it also has **Every tag**, which removes every tag line. While **Layers** is locked, it also has **Tags that keep Layers on**, which removes every tag except `l1`, `cable:`, `circuit:`, and `device:` so the toggle unlocks. Each choice asks first, in a dialog that says how many tags it removes. A line that has no tags left is dropped. Removing tags never unlinks an IP plan, cable map, circuit inventory, or rack elevation. A read-only diagram has **Remove tags** turned off.
 
 Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
@@ -449,9 +451,9 @@ flowchart LR
 
 With layers on, the lens row ends with one button for every linked document. It reads **3 linked**, for example, with ✓ when every check passes, or a ⚠ count of the checks that need a look, including a linked file that is not in the library. With nothing linked, it reads **Link data**. Selecting it opens the **Linked to this diagram** panel. Escape or a click outside closes it.
 
-- **Link a document** at the top opens a menu of **Add from IP plan**, **Add from cable map**, and **Add from circuit inventory**.
-- One section for each kind with a link: **IP plan**, **Cable map**, and **Circuits**. Its colored dot matches the lens that uses it. Each section lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then a one-line summary, such as **2 cables tagged, all found in the map.**
-- The labels button in each section header, **IP labels**, **Cable labels**, or **Circuit labels**, turns that kind of label on or off in the file. It saves like any other diagram setting.
+- **Link a document** at the top opens a menu of **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, and **Add from rack elevation**.
+- One section for each kind with a link: **IP plan**, **Cable map**, **Circuits**, and **Rack elevation**. Its colored dot matches the lens that uses it. Each section lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then a one-line summary, such as **2 cables tagged, all found in the map.**
+- The labels button in each section header, **IP labels**, **Cable labels**, or **Circuit labels**, turns that kind of label on or off in the file. **Rack elevation** has no labels button, because device tags draw no label. It saves like any other diagram setting.
 - **Maintenance** at the bottom has **Remove tags**, described in [Clear and the layers lock](#clear-and-the-layers-lock), and **Write labels into file**, described in [Write labels into the file](#write-labels-into-the-file), when labels are on.
 - **How linked data works** at the foot opens [How linked data fits together](#how-linked-data-fits-together) in a new tab.
 
@@ -600,6 +602,35 @@ Changing a circuit ID that a diagram uses offers to update those diagrams. See [
 
 IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 
+### Link a diagram to a rack elevation
+
+**Add from rack elevation** tags nodes with device names from a [rack elevation](#rack-elevations) in the same library, so the inspector and the hover text can say where a device sits and how it is powered. It is in **Diagram tools** on a flowchart, and under **Link a document** in the [linked data panel](#linked-data-panel) while layers are on. The two steps match [Add from cable map](#link-a-diagram-to-a-cable-map): choose an elevation, then choose devices and nodes. **Find a rack elevation** matches the name, path, site, room, tenant, rack names, device names, and tags. Each device row shows its rack, units, role, and model. Choosing a device also picks the node whose label or ID is the device name, with case ignored. You can change that pick before **Add tags**.
+
+Adding tags writes the elevation's path under `nerdgram.rackElevations`, turns layers on, and adds a `device:` tag to each chosen node. A name with spaces is written with `%20`, the same as a cable ID.
+
+```text
+---
+nerdgram:
+  layers: true
+  rackElevations:
+    - Sites/HQ.racks.json
+---
+flowchart LR
+  core[core-sw-01] --> edge[edge-fw-01]
+  %% nerdgram:tag core device:core-sw-01
+```
+
+A device tag is an ID tag, not a view. It does not change the lens or the **View** list, it does not lock layers, and it draws no label. Clicking the node opens the [inspector](#inspector), whose **Physical** section shows the device:
+
+- The rack, the units, such as `U40–U41`, and the face.
+- The status and role, and the manufacturer and model.
+- Each power supply's PDU and outlet, with the PDU's feed, such as `PSU 1: PDU-A (feed A), outlet 5`.
+- **Open in rack elevation**, which opens the elevation that lists the device.
+
+The same lines are the node's hover text. A device name that no linked elevation lists shows `⚠` and `not in a linked rack elevation`.
+
+The **Rack elevation** section of the [linked data panel](#linked-data-panel) lists each linked elevation with **Unlink**, and a one-line summary, such as **2 devices tagged, all found in the elevation.** Its checks list a linked elevation that is not in the library, and device names that no linked elevation lists, with **Open rack elevation**. The same check is the **Unknown devices** rule in [Diagram checks](#diagram-checks). **Unlink** asks first, then removes the elevation's path and the `device:` tags of every name that only this elevation lists. Layered views stay on. Renaming or moving a rack elevation rewrites `nerdgram.rackElevations` in the diagrams that link it, after the same confirmation as a renamed link target. Nothing in the rack elevation changes when you link, tag, or unlink it.
+
 ### Hover details for tagged nodes and links
 
 Hover a tagged node, link, or link label in the preview or in Present to see what its linked documents say about each tag:
@@ -608,6 +639,7 @@ Hover a tagged node, link, or link label in the preview or in Present to see wha
 - **Subnet.** The prefix and name, the VRF, VLAN, purpose, and status, the gateway, the DHCP range and server, and the reserved range and location.
 - **Cable.** The Cable ID, media, connector, length, and status, both ends, and the test result. A fiber trunk shows its strand count and panels.
 - **Circuit.** The circuit ID, carrier, service type, bandwidth, and status, both ends, the handoff, VLAN, and addressing, and the contract end with its warning.
+- **Device.** The device name, rack, units, face, status, role, model, and power feeds, from a linked rack elevation.
 
 A tag that no linked document defines says so, for example `VLAN 99 · not in a linked IP plan`. A kind adds hover text only when the diagram links a document of that kind. The hover text does not need the label settings on, and it never goes into the file. SVG exports keep it as `<title>` elements, which most browsers show on hover. A wide VLAN range describes its first 6 VLANs and counts the rest.
 
@@ -1185,21 +1217,22 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | Invalid dates | A Gantt date does not match the diagram's `dateFormat`, or is not a real calendar date. Durations such as `3d`, and `excludes weekends`, are left alone. A `dateFormat` this check does not understand is left alone. |
 | Duplicate siblings | A mindmap repeats a label under the same parent, or a timeline repeats an event in one period. The same label under a different parent, or the same event in a different period, is left alone. |
 | Empty nodes | A mindmap node or a timeline event has no text. An icon line (`::icon(...)`) is not a node. |
-| Missing linked documents | An IP plan, cable map, or circuit inventory that the diagram links is not in the library, or the path is not that kind of document. See [Linked-data checks](#linked-data-checks). |
+| Missing linked documents | An IP plan, cable map, circuit inventory, or rack elevation that the diagram links is not in the library, or the path is not that kind of document. See [Linked-data checks](#linked-data-checks). |
 | Unknown cables | A link carries a `cable:` tag that no linked cable map defines. |
 | Unknown circuits | A link carries a `circuit:` tag that no linked circuit inventory defines. |
 | Circuit terms | A tagged circuit's term ends within its inventory's warning window (90 days), or has ended. A disconnected circuit is left alone. |
+| Unknown devices | A node carries a `device:` tag that no linked rack elevation lists. |
 | Unknown VLANs | A `vlan:` tag names a VLAN that no linked IP plan defines. |
 | Unknown subnets | A `subnet:` tag names a prefix that no linked IP plan defines. |
 
 ### Linked-data checks
 
-A diagram that links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), a [cable map](#link-a-diagram-to-a-cable-map), or a [circuit inventory](#link-a-diagram-to-a-circuit-inventory) is checked against those documents, the same checks the [linked data panel](#linked-data-panel) shows. They are the last six rows of the table above. Each one is a warning on the line that carries the value: the tag line for a tag, and the front matter line for a linked file. They never block a save.
+A diagram that links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), a [cable map](#link-a-diagram-to-a-cable-map), a [circuit inventory](#link-a-diagram-to-a-circuit-inventory), or a [rack elevation](#link-a-diagram-to-a-rack-elevation) is checked against those documents, the same checks the [linked data panel](#linked-data-panel) shows. They are the last seven rows of the table above. Each one is a warning on the line that carries the value: the tag line for a tag, and the front matter line for a linked file. They never block a save.
 
 - **Diagram health**, its sidebar badge, and the dashboard card badges count them, so a diagram nobody opens still shows an expired circuit or a cable that was taken out of the map.
 - In the editor they are rows in the problems list under the code, as well as checks in the linked data panel. [Mute warnings](#mute-warnings) mutes them with the diagram's other warnings. They have no gutter mark in the code.
 - `nerdgram lint` through a server, `GET /api/v1/lint`, `POST /api/v1/lint`, `POST /api/lint`, and the MCP `nerdgram_lint` tool report them. A `.mmd` file on disk that `nerdgram lint` checks without a server has no library to read, so it skips them.
-- A diagram that links nothing gets none of them, even when it has `vlan:`, `subnet:`, `cable:`, or `circuit:` tags.
+- A diagram that links nothing gets none of them, even when it has `vlan:`, `subnet:`, `cable:`, `circuit:`, or `device:` tags.
 - Unknown IDs and values are only reported once every linked document of that kind has been read. A linked file that cannot be read for another reason, such as a permission error, holds those checks back rather than calling every ID unknown.
 - The **Check rules** switches turn each rule off in this browser's editor, like any other rule.
 
@@ -1584,6 +1617,10 @@ Saving works the same way as a cable map: a new rack elevation is written to dis
 The Template gallery has a **Rack elevations** section after **Change runbooks**. It ships five starters: Branch network rack, Core network pair, Compute row, Colocation cage, and MDF and IDF closets. Each one has racks, devices at their units, A and B PDUs, and power connections, and opens with no warnings. Every name and address in them is synthetic.
 
 **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New rack elevation from template:**. Saved rack elevation templates are `<data>/.templates/racks/<id>.json`. `GET` and `POST /api/racks-templates`, `GET` and `DELETE /api/racks-templates/:id`, and `POST /api/racks-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes. `GET /api/v1/racks/templates` lists the built-in and saved templates, and `POST /api/v1/racks` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
+
+### Diagrams that link a rack elevation
+
+A diagram links a rack elevation with **Add from rack elevation**, and tags its nodes with device names. See [Link a diagram to a rack elevation](#link-a-diagram-to-a-rack-elevation). Renaming or moving an elevation rewrites `nerdgram.rackElevations` in each diagram that links it, after the same confirmation as a renamed link target. The elevation itself is not changed by a link or a tag.
 
 ## IP and VLAN plans
 

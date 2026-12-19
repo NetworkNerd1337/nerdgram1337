@@ -6,12 +6,20 @@ import { addElementTags, elementTags, inspectorHeading, parseTagInput, removeEle
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import { racksEditHref } from "../lib/rackPaths";
+import type { LinkedDocumentKey } from "../../../server/src/linkedDocuments.ts";
 import { MenuButton, type MenuItem } from "./LinkedDataBar";
 
 type SectionText = { title: string; lens: string; empty: (noun: string) => string; open: string; href: (path: string) => string };
 
 const SECTION_TEXT: Record<InspectKind, SectionText> = {
-  physical: { title: "Physical", lens: "physical", empty: (noun) => `No cable on this ${noun}.`, open: "Open in cable map", href: cableMapEditHref },
+  physical: {
+    title: "Physical",
+    lens: "physical",
+    empty: (noun) => (noun === "node" ? "No cable or device on this node." : `No cable on this ${noun}.`),
+    open: "Open in cable map",
+    href: cableMapEditHref,
+  },
   switching: { title: "Switching", lens: "switching", empty: (noun) => `No VLAN on this ${noun}.`, open: "Open in IP plan", href: ipPlanEditHref },
   routing: { title: "Routing", lens: "routing", empty: (noun) => `No subnet or VRF on this ${noun}.`, open: "Open in IP plan", href: ipPlanEditHref },
   wan: { title: "WAN", lens: "wan", empty: (noun) => `No circuit on this ${noun}.`, open: "Open in circuit inventory", href: circuitInventoryEditHref },
@@ -165,9 +173,21 @@ export function InspectorPanel({
   );
 }
 
+/** Where an entry's document opens. A section that mixes tools, such as Physical with cables and devices, opens each in its own tool. */
+const OPEN_BY_SOURCE: Partial<Record<LinkedDocumentKey, { open: string; href: (path: string) => string }>> = {
+  rackElevations: { open: "Open in rack elevation", href: racksEditHref },
+};
+
 function InspectorSection({ kind, entries, noun }: { kind: InspectKind; entries: InspectEntry[]; noun: string }) {
   const text = SECTION_TEXT[kind];
-  const paths = [...new Set(entries.flatMap((entry) => (entry.path ? [entry.path] : [])))];
+  const opens = new Map<string, { path: string; open: string; href: (path: string) => string }>();
+  for (const entry of entries) {
+    if (!entry.path) continue;
+    const target = (entry.source && OPEN_BY_SOURCE[entry.source]) || text;
+    const key = `${target.open}\n${entry.path}`;
+    if (!opens.has(key)) opens.set(key, { path: entry.path, open: target.open, href: target.href });
+  }
+  const links = [...opens.values()];
   return (
     <section className="inspector-section" aria-label={text.title} data-testid={`inspector-${kind}`}>
       <h3 className="inspector-section-title">
@@ -188,10 +208,10 @@ function InspectorSection({ kind, entries, noun }: { kind: InspectKind; entries:
           ))}
         </div>
       ))}
-      {paths.map((path) => (
-        <Link key={path} className="docs-link inspector-open" to={text.href(path)} title={path}>
-          {text.open}
-          {paths.length > 1 ? ` · ${path.split("/").pop()}` : ""}
+      {links.map((link) => (
+        <Link key={`${link.open}:${link.path}`} className="docs-link inspector-open" to={link.href(link.path)} title={link.path}>
+          {link.open}
+          {links.filter((other) => other.open === link.open).length > 1 ? ` · ${link.path.split("/").pop()}` : ""}
         </Link>
       ))}
     </section>

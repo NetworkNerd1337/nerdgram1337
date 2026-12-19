@@ -1,6 +1,6 @@
 /**
- * Linked-data checks: a diagram against the IP plans, cable maps, and circuit
- * inventories it links in its front matter.
+ * Linked-data checks: a diagram against the IP plans, cable maps, circuit
+ * inventories, and rack elevations it links in its front matter.
  *
  * The editor's linked data panel, the code pane's problems list, Diagram
  * health, `nerdgram lint`, the v1 lint routes, and the MCP lint tool all use
@@ -15,10 +15,12 @@ import { todayDay } from "./circuits/grid.js";
 import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { normalizeLintRules, type LintDiagnostic, type LintOptions, type LintRuleId } from "./diagramLint.js";
 import { normalizeWorkspacePath } from "./diagramLinks.js";
-import { cableTagId, circuitTagId, subnetTagPrefix, tagTokenSpans, vlanIds } from "./diagramLayers.js";
+import { cableTagId, circuitTagId, deviceTagId, subnetTagPrefix, tagTokenSpans, vlanIds } from "./diagramLayers.js";
 import { parseDiagram } from "./frontMatter.js";
 import { planKeys, subnetTagKey } from "./ipplans/links.js";
 import type { IpPlanDocument } from "./ipplans/model.js";
+import { deviceIndex } from "./racks/diagramDevices.js";
+import type { RackElevationDocument } from "./racks/model.js";
 import { LINKED_DOCUMENT_KEYS, type LinkedDocumentKey } from "./linkedDocuments.js";
 
 /**
@@ -33,6 +35,8 @@ export type LinkedDocSet = {
   ipPlans: readonly LinkedDocState<IpPlanDocument>[];
   cableMaps: readonly LinkedDocState<CableMapDocument>[];
   circuitInventories: readonly LinkedDocState<CircuitInventoryDocument>[];
+  /** Optional, so a caller that reads no rack elevations can leave it out. */
+  rackElevations?: readonly LinkedDocState<RackElevationDocument>[];
 };
 
 /** Where a check points: the span of a tag token, or of a path in the front matter. */
@@ -50,6 +54,8 @@ export type LinkedUse = {
   cables: { id: string; key: string; span: CheckSpan }[];
   /** The first `circuit:` tag on a link for each ID, case ignored, in source order. */
   circuits: { id: string; key: string; span: CheckSpan }[];
+  /** The first `device:` tag on a node for each device name, case ignored, in source order. */
+  devices: { id: string; key: string; span: CheckSpan }[];
   /** The first `vlan:` tag that names each VLAN ID, on a node or a link. */
   vlans: { id: number; span: CheckSpan }[];
   /** The first `subnet:` tag for each canonical prefix, on a node or a link. `prefix` is as written. */
@@ -62,6 +68,7 @@ export type LinkedRuleId = Extract<
   | "linked-unknown-cable"
   | "linked-unknown-circuit"
   | "linked-circuit-term"
+  | "linked-unknown-device"
   | "linked-unknown-vlan"
   | "linked-unknown-subnet"
 >;
@@ -71,6 +78,7 @@ export const LINKED_RULE_IDS: readonly LinkedRuleId[] = [
   "linked-unknown-cable",
   "linked-unknown-circuit",
   "linked-circuit-term",
+  "linked-unknown-device",
   "linked-unknown-vlan",
   "linked-unknown-subnet",
 ];
@@ -79,6 +87,7 @@ const KEY_NOUN: Record<LinkedDocumentKey, string> = {
   ipPlans: "IP plan",
   cableMaps: "cable map",
   circuitInventories: "circuit inventory",
+  rackElevations: "rack elevation",
 };
 
 /** Read what the diagram links and tags. */
@@ -96,9 +105,10 @@ export function linkedUse(source: string): LinkedUse {
     }
     docs[key] = list;
   }
-  const use: LinkedUse = { docs, cables: [], circuits: [], vlans: [], subnets: [] };
+  const use: LinkedUse = { docs, cables: [], circuits: [], devices: [], vlans: [], subnets: [] };
   const seenCables = new Set<string>();
   const seenCircuits = new Set<string>();
+  const seenDevices = new Set<string>();
   const seenVlans = new Set<number>();
   const seenSubnets = new Set<string>();
   for (const token of tagTokenSpans(source)) {
@@ -113,6 +123,12 @@ export function linkedUse(source: string): LinkedUse {
       if (circuit && !seenCircuits.has(circuit.toLowerCase())) {
         seenCircuits.add(circuit.toLowerCase());
         use.circuits.push({ id: circuit, key: circuit.toLowerCase(), span });
+      }
+    } else {
+      const device = deviceTagId(token.tag);
+      if (device && !seenDevices.has(device.toLowerCase())) {
+        seenDevices.add(device.toLowerCase());
+        use.devices.push({ id: device, key: device.toLowerCase(), span });
       }
     }
     for (const id of vlanIds(token.tag) ?? []) {
@@ -176,6 +192,26 @@ export function checkIdTagUse<T extends CableMapDocument | CircuitInventoryDocum
     if (circuit && state) contracts.push({ id: circuit.circuitId.trim(), state });
   }
   return { missing, unknown, contracts };
+}
+
+/** Rack elevations: linked files that are missing, and device names no linked elevation has. */
+export type DeviceTagCheck = {
+  missing: string[];
+  /** Device names tagged on nodes that no linked rack elevation lists, as written. */
+  unknown: string[];
+};
+
+/**
+ * Compare the diagram's `device:` tags with its linked rack elevations.
+ * Unknown names are only reported once every linked elevation has been read,
+ * and only when at least one is linked and read.
+ */
+export function checkDeviceTagUse(use: LinkedUse, docs: readonly LinkedDocState<RackElevationDocument>[]): DeviceTagCheck {
+  const missing = docs.filter((doc) => doc.status === "missing").map((doc) => doc.path);
+  const ready = readyDocuments(docs);
+  if (ready.length === 0 || docs.some((doc) => doc.status === "loading")) return { missing, unknown: [] };
+  const known = deviceIndex(ready);
+  return { missing, unknown: use.devices.filter((item) => !known.has(item.key)).map((item) => item.id) };
 }
 
 export type PlanTagCheck = {
@@ -244,7 +280,7 @@ export function linkedDataDiagnostics(
   };
 
   for (const key of LINKED_DOCUMENT_KEYS) {
-    const states = docs[key] as readonly LinkedDocState<unknown>[];
+    const states = (docs[key] ?? []) as readonly LinkedDocState<unknown>[];
     for (const doc of use.docs[key]) {
       if (states.find((state) => state.path === doc.path)?.status !== "missing") continue;
       warn("linked-missing-document", `The linked ${KEY_NOUN[key]} ${doc.path} is not in this library.`, doc.span, doc.path);
@@ -263,6 +299,11 @@ export function linkedDataDiagnostics(
   }
   for (const { id, state } of circuits.contracts) {
     warn("linked-circuit-term", contractMessage(id, state), spanOf(use.circuits, (item) => item.key === id.toLowerCase()), id);
+  }
+
+  const devices = checkDeviceTagUse(use, docs.rackElevations ?? []);
+  for (const id of devices.unknown) {
+    warn("linked-unknown-device", `Device ${id} is not in a linked rack elevation.`, spanOf(use.devices, (item) => item.id === id), id);
   }
 
   const plans = checkPlanTagUse(use, docs.ipPlans);
@@ -287,11 +328,12 @@ export type LinkedDocLoader = (key: LinkedDocumentKey, path: string) => Promise<
 /** Read every document the diagram links, one read per path. */
 export async function loadLinkedDocs(use: LinkedUse, load: LinkedDocLoader): Promise<LinkedDocSet> {
   const read = async (key: LinkedDocumentKey) => Promise.all(use.docs[key].map((doc) => load(key, doc.path)));
-  const [ipPlans, cableMaps, circuitInventories] = await Promise.all(LINKED_DOCUMENT_KEYS.map(read));
+  const [ipPlans, cableMaps, circuitInventories, rackElevations] = await Promise.all(LINKED_DOCUMENT_KEYS.map(read));
   return {
     ipPlans: (ipPlans ?? []) as LinkedDocState<IpPlanDocument>[],
     cableMaps: (cableMaps ?? []) as LinkedDocState<CableMapDocument>[],
     circuitInventories: (circuitInventories ?? []) as LinkedDocState<CircuitInventoryDocument>[],
+    rackElevations: (rackElevations ?? []) as LinkedDocState<RackElevationDocument>[],
   };
 }
 

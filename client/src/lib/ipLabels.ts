@@ -3,6 +3,7 @@ import type { CircuitInventoryDocument } from "../../../server/src/circuits/mode
 import { withDiagramLabels, type LabelShow } from "../../../server/src/diagramLabels.ts";
 import { diagramTitles, type DiagramTitles } from "../../../server/src/diagramTitles.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
+import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
 import { api } from "../api";
 import { parseDiagram } from "./frontMatter";
 import type { LinkedPlanState } from "./ipPlanLink";
@@ -13,6 +14,8 @@ export type LabelDocStates = {
   ipPlans?: readonly LinkedPlanState[];
   cableMaps?: readonly LinkedDocState<CableMapDocument>[];
   circuitInventories?: readonly LinkedDocState<CircuitInventoryDocument>[];
+  /** Hover text only. Rack elevations add no labels. */
+  rackElevations?: readonly LinkedDocState<RackElevationDocument>[];
 };
 
 /** Linked document paths to load for labels, per kind. A kind whose labels are off loads nothing. */
@@ -46,6 +49,7 @@ export function titlesFor(source: string, docs: LabelDocStates): DiagramTitles {
     ipPlans: settled(docs.ipPlans ?? []),
     cableMaps: settled(docs.cableMaps ?? []),
     circuitInventories: settled(docs.circuitInventories ?? []),
+    rackElevations: settled(docs.rackElevations ?? []),
   });
 }
 

@@ -4,6 +4,7 @@ import {
   choiceId,
   circuitTagId,
   cableTagId,
+  deviceTagId,
   clearLayerTags,
   layerChoices,
   layersLockMessage,
@@ -22,7 +23,8 @@ import type { PlanTagCheck } from "../lib/ipPlanLink";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
-import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
+import { racksEditHref } from "../lib/rackPaths";
+import { labelsOnIn, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
 import { contractMessage } from "../../../server/src/linkedDataLint.ts";
 import { LinkedDataButton, type LinkedGroup, type MenuItem } from "./LinkedDataBar";
 import { ViewPicker } from "./ViewPicker";
@@ -354,12 +356,26 @@ const LINE_TEXT: Record<LinkedDocKind, { one: string; many: string; chip: string
     open: "Open inventory",
     href: circuitInventoryEditHref,
   },
+  rack: {
+    one: "Rack elevation",
+    many: "Rack elevations",
+    chip: "Racks",
+    short: "Rack",
+    labels: "",
+    labelsTitle: "",
+    add: "Add from rack elevation",
+    unlinkTitle: "Unlink this rack elevation and remove the device tags only it defines",
+    checks: "Rack elevation checks",
+    unknown: "Not in a linked rack elevation",
+    open: "Open rack elevation",
+    href: racksEditHref,
+  },
 };
 
-/** One cable map or circuit inventory kind as a group of the linked data bar. */
+/** One cable map, circuit inventory, or rack elevation kind as a group of the linked data bar. */
 function linkedGroup(line: LinkedDocLineProps, source: string, flowchart: boolean, onSource: (source: string) => void): LinkedGroup {
   const text = LINE_TEXT[line.kind];
-  const labelsOn = parseDiagram(source)[LINKED_KINDS[line.kind].labelsKey] === true;
+  const labelsOn = labelsOnIn(parseDiagram(source), line.kind);
   const checks: LinkedGroup["checks"] = [];
   if (line.check.unknown.length > 0) {
     checks.push({
@@ -388,7 +404,8 @@ function linkedGroup(line: LinkedDocLineProps, source: string, flowchart: boolea
     onUnlink: line.onUnlink,
     unlinkReady: line.unlinkReady,
     unlinkTitle: text.unlinkTitle,
-    labels: flowchart
+    labels:
+      flowchart && line.kind !== "rack"
       ? {
           on: labelsOn,
           name: text.labels,
@@ -411,7 +428,7 @@ function clearKindFor(choice: LayerChoice): ClearKind | null {
 }
 
 /** The tag kinds Remove tags lists, in order. Each shows only when the diagram has one. */
-const TAG_KINDS: ClearKind[] = ["l1", "l2", "l3", "vlan", "vrf", "site", "subnet", "free", "cable", "circuit"];
+const TAG_KINDS: ClearKind[] = ["l1", "l2", "l3", "vlan", "vrf", "site", "subnet", "free", "cable", "circuit", "device"];
 
 const REMOVE_TEXT: Record<ClearKind, { label: string; one: string; many: string; note: string }> = {
   l1: { label: "L1 tags", one: "L1 tag", many: "L1 tags", note: "" },
@@ -424,12 +441,13 @@ const REMOVE_TEXT: Record<ClearKind, { label: string; one: string; many: string;
   free: { label: "Free tags", one: "free tag", many: "free tags", note: "" },
   cable: { label: "Cable tags", one: "cable tag", many: "cable tags", note: "Linked cable maps stay linked." },
   circuit: { label: "Circuit tags", one: "circuit tag", many: "circuit tags", note: "Linked circuit inventories stay linked." },
+  device: { label: "Device tags", one: "device tag", many: "device tags", note: "Linked rack elevations stay linked." },
   ip: { label: "VLAN and subnet tags", one: "VLAN or subnet tag", many: "VLAN and subnet tags", note: "These are the values added from IP plans. Linked plans stay linked." },
   all: {
     label: "Tags that keep Layers on",
     one: "tag that keeps Layers on",
     many: "tags that keep Layers on",
-    note: "That is every tag except L1, cable, and circuit tags, so Layers can be turned off.",
+    note: "That is every tag except L1, cable, circuit, and device tags, so Layers can be turned off.",
   },
   every: { label: "Every tag", one: "tag", many: "tags", note: "That is every tag on every node and link." },
 };
@@ -441,19 +459,22 @@ function countTags(source: string): Map<ClearKind, number> {
   return counts;
 }
 
-/** How many distinct cable and circuit IDs the diagram tags. */
+/** How many distinct cable IDs, circuit IDs, and device names the diagram tags. */
 function taggedSummary(tags: ReturnType<typeof parseElementTags>): Record<LinkedDocKind, number> {
   const cables = new Set<string>();
   const circuits = new Set<string>();
+  const devices = new Set<string>();
   for (const list of [...tags.nodes.values(), ...tags.links.values()]) {
     for (const tag of list) {
       const cable = cableTagId(tag);
       if (cable != null) cables.add(cable);
       const circuit = circuitTagId(tag);
       if (circuit != null) circuits.add(circuit);
+      const device = deviceTagId(tag);
+      if (device != null) devices.add(device.toLowerCase());
     }
   }
-  return { cable: cables.size, circuit: circuits.size };
+  return { cable: cables.size, circuit: circuits.size, rack: devices.size };
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -468,7 +489,8 @@ function ipSummary(vlans: number, subnets: number, unknown: number): string {
 }
 
 function idSummary(kind: LinkedDocKind, count: number, unknown: number): string {
-  const [one, many, where] = kind === "cable" ? ["cable", "cables", "the map"] : ["circuit", "circuits", "the inventory"];
+  const [one, many, where] =
+    kind === "cable" ? ["cable", "cables", "the map"] : kind === "circuit" ? ["circuit", "circuits", "the inventory"] : ["device", "devices", "the elevation"];
   if (count === 0) return `No ${many} tagged yet.`;
   return unknown > 0 ? `${plural(count, one, many)} tagged.` : `${plural(count, one, many)} tagged, all found in ${where}.`;
 }

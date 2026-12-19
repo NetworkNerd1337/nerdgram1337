@@ -105,7 +105,7 @@ export const LINT_RULES = [
   {
     id: "linked-missing-document",
     label: "Missing linked documents",
-    description: "An IP plan, cable map, or circuit inventory the diagram links is not in the library.",
+    description: "An IP plan, cable map, circuit inventory, or rack elevation the diagram links is not in the library.",
   },
   {
     id: "linked-unknown-cable",
@@ -121,6 +121,11 @@ export const LINT_RULES = [
     id: "linked-circuit-term",
     label: "Circuit terms",
     description: "A tagged circuit's term ends within its inventory's warning window, or has ended.",
+  },
+  {
+    id: "linked-unknown-device",
+    label: "Unknown devices",
+    description: "A node carries a device: tag that no linked rack elevation lists.",
   },
   {
     id: "linked-unknown-vlan",

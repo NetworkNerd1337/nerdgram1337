@@ -44,34 +44,39 @@
   <!-- Left: linked documents -->
   <text x="40" y="122" class="s" font-weight="700" letter-spacing="1">LINKED DOCUMENTS</text>
 
-  <rect x="40" y="134" width="330" height="138" rx="12" class="card"/>
-  <rect x="40" y="134" width="7" height="138" rx="3" fill="#2a6a4a"/>
-  <text x="62" y="164" class="h">IP and VLAN plan</text>
-  <text x="62" y="188" class="t">VLANs, subnets, VRFs, gateways, DHCP</text>
-  <rect x="62" y="204" width="290" height="28" rx="7" class="chip"/>
-  <text x="74" y="223" class="mono">vlan:10,30 · subnet:10.10.0.0/25</text>
-  <text x="62" y="256" class="s">Rich/Plan.ipplan.json</text>
+  <rect x="40" y="134" width="330" height="100" rx="12" class="card"/>
+  <rect x="40" y="134" width="7" height="100" rx="3" fill="#2a6a4a"/>
+  <text x="62" y="162" class="h">IP and VLAN plan</text>
+  <text x="62" y="184" class="t">VLANs, subnets, VRFs, gateways, DHCP</text>
+  <rect x="62" y="196" width="290" height="26" rx="7" class="chip"/>
+  <text x="74" y="214" class="mono">vlan:10,30 · subnet:10.10.0.0/25</text>
 
-  <rect x="40" y="290" width="330" height="138" rx="12" class="card"/>
-  <rect x="40" y="290" width="7" height="138" rx="3" fill="#8a5a12"/>
-  <text x="62" y="320" class="h">Cable map</text>
-  <text x="62" y="344" class="t">Cable IDs, media, length, both ends</text>
-  <rect x="62" y="360" width="190" height="28" rx="7" class="chip"/>
-  <text x="74" y="379" class="mono">cable:MDF-IDF1-01</text>
-  <text x="62" y="412" class="s">Rich/Cables.cablemap.json</text>
+  <rect x="40" y="246" width="330" height="100" rx="12" class="card"/>
+  <rect x="40" y="246" width="7" height="100" rx="3" fill="#8a5a12"/>
+  <text x="62" y="274" class="h">Cable map</text>
+  <text x="62" y="296" class="t">Cable IDs, media, length, both ends</text>
+  <rect x="62" y="308" width="190" height="26" rx="7" class="chip"/>
+  <text x="74" y="326" class="mono">cable:MDF-IDF1-01</text>
 
-  <rect x="40" y="446" width="330" height="138" rx="12" class="card"/>
-  <rect x="40" y="446" width="7" height="138" rx="3" fill="#6a4e86"/>
-  <text x="62" y="476" class="h">Circuit inventory</text>
-  <text x="62" y="500" class="t">Carrier, bandwidth, ends, contract term</text>
-  <rect x="62" y="516" width="216" height="28" rx="7" class="chip"/>
-  <text x="74" y="535" class="mono">circuit:EXT-DIA-10001</text>
-  <text x="62" y="568" class="s">Rich/Circuits.circuits.json</text>
+  <rect x="40" y="358" width="330" height="100" rx="12" class="card"/>
+  <rect x="40" y="358" width="7" height="100" rx="3" fill="#6a4e86"/>
+  <text x="62" y="386" class="h">Circuit inventory</text>
+  <text x="62" y="408" class="t">Carrier, bandwidth, ends, contract term</text>
+  <rect x="62" y="420" width="216" height="26" rx="7" class="chip"/>
+  <text x="74" y="438" class="mono">circuit:EXT-DIA-10001</text>
+
+  <rect x="40" y="470" width="330" height="100" rx="12" class="card"/>
+  <rect x="40" y="470" width="7" height="100" rx="3" fill="#8a5a12"/>
+  <text x="62" y="498" class="h">Rack elevation</text>
+  <text x="62" y="520" class="t">Rack, units, face, status, power feeds</text>
+  <rect x="62" y="532" width="168" height="26" rx="7" class="chip"/>
+  <text x="74" y="550" class="mono">device:core-sw-01</text>
 
   <!-- Arrows into the diagram -->
-  <path d="M370,203 C400,203 400,300 428,300" class="edge" marker-end="url(#arrow)"/>
-  <path d="M370,359 L428,359" class="edge" marker-end="url(#arrow)"/>
-  <path d="M370,515 C400,515 400,420 428,420" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,184 C400,184 400,280 428,280" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,296 C400,296 400,330 428,330" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,408 C400,408 400,380 428,380" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,520 C400,520 400,430 428,430" class="edge" marker-end="url(#arrow)"/>
   <text x="40" y="608" class="s">Linked once, under nerdgram: in the diagram's front matter.</text>
 
   <!-- Middle: the diagram -->
@@ -98,11 +103,12 @@
   <text x="601" y="410" text-anchor="middle" class="lab" fill="#2a6a4a">VLAN 10, 30</text>
 
   <line x1="454" y1="446" x2="746" y2="446" stroke="#e5e7eb"/>
-  <text x="454" y="474" class="t" font-weight="700">Read from the tags:</text>
-  <text x="454" y="498" class="t">• labels on links and nodes</text>
-  <text x="454" y="520" class="t">• checks for missing rows and ending terms</text>
-  <text x="454" y="542" class="t">• hover details and the inspector</text>
-  <text x="454" y="564" class="t">• the lens and View dimming</text>
+  <text x="454" y="470" class="t" font-weight="700">Read from the tags:</text>
+  <text x="454" y="492" class="t">• labels on links and nodes</text>
+  <text x="454" y="512" class="t">• checks for missing rows and ending terms</text>
+  <text x="454" y="532" class="t">• hover details and the inspector, with</text>
+  <text x="466" y="550" class="t">rack units and power feeds for a device</text>
+  <text x="454" y="570" class="t">• the lens and View dimming</text>
 
   <!-- Right: tags you type, and the file -->
   <text x="830" y="122" class="s" font-weight="700" letter-spacing="1">IN THE FILE</text>
