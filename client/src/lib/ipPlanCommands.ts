@@ -24,6 +24,7 @@ export type IpPlanCommandHandlers = {
   onAddSubnet: () => void;
   onAddVlan: () => void;
   onNextFreeSubnet: () => void;
+  onConfigSnippets: () => void;
 };
 
 function ipplans(ctx: CommandContext): boolean {
@@ -97,6 +98,15 @@ export function ipPlanEditorCommands(handlers: IpPlanCommandHandlers): PaletteCo
       order: 240.25,
       when: (ctx) => ipplans(ctx) && !ctx.readOnly,
       run: () => handlers.onNextFreeSubnet(),
+    },
+    {
+      id: "ipplans.configSnippets",
+      title: "Config snippets",
+      section: "Editor",
+      keywords: ["config", "ios", "eos", "junos", "svi", "irb", "helper", "dhcp relay", "cisco", "arista", "juniper"],
+      order: 240.3,
+      when: ipplans,
+      run: () => handlers.onConfigSnippets(),
     },
     {
       id: "ipplans.addVlan",

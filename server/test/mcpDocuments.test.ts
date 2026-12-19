@@ -87,6 +87,11 @@ async function exercise(backend: McpBackend, dir: string): Promise<void> {
   const free = (await backend.ipPlanNextFree({ path: "Lab.ipplan.json", block: "198.51.100.0/24", length: 25, count: 2 })) as { prefixes: { prefix: string }[] };
   expect(free.prefixes.map((item) => item.prefix)).toEqual(["198.51.100.0/25", "198.51.100.128/25"]);
   expect(await failure(backend.ipPlanNextFree({ path: "Lab.ipplan.json", block: "198.51.100.0/24", length: 8 }))).toMatchObject({ status: 400 });
+  const config = (await backend.ipPlanConfig({ path: "Lab.ipplan.json", vendor: "junos", sections: ["vlans"] })) as { vendor: string; text: string; notes: string[] };
+  expect(config.vendor).toBe("junos");
+  expect(config.text).toContain("set vlans ");
+  expect(config.text).not.toContain("set interfaces");
+  expect(await failure(backend.ipPlanConfig({ path: "Lab.ipplan.json", vendor: "nxos" }))).toMatchObject({ status: 400 });
   expect(usage.diagrams).toEqual([]);
   const retag = (await backend.ipPlanRetag({ path: "Lab.ipplan.json", changes: [{ kind: "vlan", from: 10, to: 110 }] })) as { updated: string[] };
   expect(retag.updated).toEqual([]);

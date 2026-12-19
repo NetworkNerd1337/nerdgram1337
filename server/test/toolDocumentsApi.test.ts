@@ -254,6 +254,14 @@ describe("tool documents in /api/v1", () => {
     expect(free.body.prefixes.map((item: { prefix: string }) => item.prefix)).toEqual(["198.51.100.0/26", "198.51.100.64/26"]);
     expect((await as(reader).get("/api/v1/ipplans/next-free", { path: "Lab.ipplan.json", block: "198.51.100.0/24", length: "16" })).status).toBe(400);
     expect((await as(reader).get("/api/v1/ipplans/next-free", { path: "Lab.ipplan.json", length: "24" })).status).toBe(400);
+    const config = await as(reader).get("/api/v1/ipplans/config", { path: "Lab.ipplan.json", vendor: "ios", sections: "vlans,interfaces" });
+    expect(config.status, JSON.stringify(config.body)).toBe(200);
+    expect(config.body).toMatchObject({ path: "Lab.ipplan.json", vendor: "ios" });
+    expect(config.body.text).toContain(`vlan ${vlan}\n`);
+    expect(config.body.text).not.toContain("helper-address");
+    expect(Array.isArray(config.body.notes)).toBe(true);
+    expect((await as(reader).get("/api/v1/ipplans/config", { path: "Lab.ipplan.json", vendor: "nxos" })).status).toBe(400);
+    expect((await as(reader).get("/api/v1/ipplans/config", { path: "Lab.ipplan.json", vendor: "ios", sections: "acl" })).status).toBe(400);
     const next = String(Number(vlan) + 1000);
     const denied = await as(reader).post("/api/v1/ipplans/retag", { path: "Lab.ipplan.json", changes: [{ kind: "vlan", from: vlan, to: next }] });
     expect(denied.status).toBe(403);

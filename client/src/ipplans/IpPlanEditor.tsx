@@ -63,6 +63,7 @@ import { IpPlanPlanFields } from "./IpPlanPlanFields";
 import { IpPlanPresent } from "./IpPlanPresent";
 import { IpPlanOverview, IpPlanSummaryLine, type IpPlanJump, type IpPlanOverviewMode } from "./IpPlanOverview";
 import { readOverviewMode, writeOverviewMode } from "./overviewMode";
+import { IpPlanConfigView } from "./IpPlanConfigView";
 import { IpPlanWhereUsed } from "./IpPlanWhereUsed";
 import {
   downloadIpPlanCsv,
@@ -74,13 +75,14 @@ import {
 } from "./download";
 import { PrintSheet } from "../components/PrintSheet";
 
-type IpPlanView = "overview" | IpPlanTable | "plan" | "usage";
+type IpPlanView = "overview" | IpPlanTable | "plan" | "config" | "usage";
 
 const IPPLAN_VIEWS: { id: IpPlanView; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "subnets", label: "Subnets" },
   { id: "vlans", label: "VLANs" },
   { id: "plan", label: "Plan" },
+  { id: "config", label: "Config snippets" },
   { id: "usage", label: "Where used" },
 ];
 
@@ -1067,6 +1069,7 @@ export function IpPlanEditor({
           setNextFreeRequest({ vrf: "" });
           setView("subnets");
         },
+        onConfigSnippets: () => setView("config"),
         onAddVlan: () => {
           if (!doc || readOnly) return;
           applyEdit(addRow(doc, "vlans"));
@@ -1388,6 +1391,8 @@ export function IpPlanEditor({
               />
             ) : view === "plan" ? (
               <IpPlanPlanFields doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} />
+            ) : view === "config" ? (
+              <IpPlanConfigView doc={doc} stem={visibleStem} />
             ) : view === "usage" ? (
               <IpPlanWhereUsed usage={usage} loading={usageLoading} error={usageError} onRefresh={refreshUsage} />
             ) : (

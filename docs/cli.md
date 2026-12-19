@@ -279,6 +279,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/ipplans/templates` |
 | none | `GET /api/v1/ipplans/usage` |
 | none | `GET /api/v1/ipplans/next-free` |
+| none | `GET /api/v1/ipplans/config` |
 | none | `POST /api/v1/ipplans/retag` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |

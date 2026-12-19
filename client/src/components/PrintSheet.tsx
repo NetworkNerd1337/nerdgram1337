@@ -16,6 +16,8 @@ export type PrintSheetSection = {
    * SVG markup that NerdGram drew, with every label escaped.
    */
   svg?: string;
+  /** Plain text printed as is in a fixed-width font, in place of the table, such as config. */
+  text?: string;
 };
 
 /** Body class that hides the app and shows only the sheet while it prints. */
@@ -72,7 +74,9 @@ export function PrintSheet({
           className={section.pageStart ? "print-sheet-section is-page-start" : "print-sheet-section"}
         >
           <h2>{section.heading}</h2>
-          {section.svg ? (
+          {section.text !== undefined ? (
+            <pre className="print-sheet-pre">{section.text}</pre>
+          ) : section.svg ? (
             // The markup is drawn by NerdGram from escaped text, not taken from a file.
             <div className="print-sheet-figure" dangerouslySetInnerHTML={{ __html: section.svg }} />
           ) : section.table.length <= 1 ? (
