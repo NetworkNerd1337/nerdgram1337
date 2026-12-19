@@ -55,6 +55,7 @@ import { readDiagramSidecar } from "./diagramSidecar.js";
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource } from "./mermaidSyntax.js";
+import { readLinkedDoc } from "./linkedDocLoader.js";
 import { lintWorkspaceCached, diagramLintSummaryFresh } from "./diagramLintCache.js";
 import { listWorkspaceTags } from "./tags.js";
 import {
@@ -606,7 +607,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const diagramPaths = readDiagramPaths(req.body?.diagramPaths);
       const rules = readLintRulesBody(req.body?.rules);
       const sourcePath = typeof req.body?.sourcePath === "string" ? req.body.sourcePath : undefined;
-      res.json({ diagnostics: await lintDiagramSource(source, { diagramPaths, rules, sourcePath }) });
+      res.json({ diagnostics: await lintDiagramSource(source, { diagramPaths, rules, sourcePath, linkedDocs: readLinkedDoc }) });
     } catch (err) {
       sendError(res, err);
     }

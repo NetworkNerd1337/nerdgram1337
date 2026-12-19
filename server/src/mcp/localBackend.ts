@@ -2,6 +2,7 @@ import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, u
 import { lintWorkspaceCached } from "../diagramLintCache.js";
 import * as historyApi from "../historyApi.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "../mermaidSyntax.js";
+import { readLinkedDoc } from "../linkedDocLoader.js";
 import * as store from "../fsStore.js";
 import { resolveSafePath } from "../paths.js";
 import { createRateLimiter, renderDiagram } from "../renderDiagram.js";
@@ -119,13 +120,13 @@ export function createLocalBackend(options: {
       const paths = walkFiles(await store.buildTree()).map((file) => file.path);
       if (input.source != null) {
         if (input.source.length > 512 * 1024) throw httpFail(400, "source is too large", "invalid");
-        return { diagnostics: await lintDiagramSource(input.source, { diagramPaths: paths }) };
+        return { diagnostics: await lintDiagramSource(input.source, { diagramPaths: paths, linkedDocs: readLinkedDoc }) };
       }
       if (input.path) {
         const file = await store.readFile(input.path);
         return {
           path: file.path,
-          diagnostics: await lintDiagramSource(file.content, { diagramPaths: paths, sourcePath: file.path }),
+          diagnostics: await lintDiagramSource(file.content, { diagramPaths: paths, sourcePath: file.path, linkedDocs: readLinkedDoc }),
         };
       }
       return lintWorkspaceCached({

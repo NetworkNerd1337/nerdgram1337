@@ -7,6 +7,9 @@ import {
   type ClickRef,
   type LintDiagnostic,
 } from "./diagramLint.js";
+import { todayDay } from "./circuits/grid.js";
+import { linkedDataDiagnostics, linkedUse, linksAnyDocument, loadLinkedDocs, type LinkedUse } from "./linkedDataLint.js";
+import { LINKED_DOCUMENT_KEYS } from "./linkedDocuments.js";
 import { mermaidSyntaxDiagnostic } from "./mermaidSyntax.js";
 import { resolveSafePath } from "./paths.js";
 import { reportUnreadable, type UnreadableDiagram } from "./readError.js";
@@ -21,6 +24,8 @@ type Entry = {
   diagnostics: LintDiagnostic[];
   clicks: ClickRef[];
   muted: boolean;
+  /** What the diagram links and tags. Null when it links no document. */
+  use: LinkedUse | null;
 };
 
 export type DiagramLintPass = {
@@ -66,6 +71,12 @@ let tail: Promise<void> = Promise.resolve();
 let parsedFiles = 0;
 let fullPasses = 0;
 let afterRead: ((filePath: string) => Promise<void> | void) | null = null;
+/** Linked-data findings per diagram, from the last time linked documents were checked. */
+const linkedFindings = new Map<string, LintDiagnostic[]>();
+/** The day and linked file stamps those findings were made from. */
+let linkedKey = "";
+let lastPaths: string[] = [];
+let linkedEvaluations = 0;
 
 /**
  * Paths passed in are dirty: the next summary re-lints only those files.
@@ -113,6 +124,10 @@ export function clearDiagramLintCache(): void {
   workspaceDirty = false;
   revision += 1;
   afterRead = null;
+  linkedFindings.clear();
+  linkedKey = "";
+  lastPaths = [];
+  void import("./linkedDocLoader.js").then((loader) => loader.clearLinkedDocCache());
 }
 
 /** How many diagrams were actually parsed since the last reset. Cache hits are not counted. */
@@ -128,6 +143,12 @@ export function diagramLintFullPassCount(): number {
 export function resetDiagramLintCounters(): void {
   parsedFiles = 0;
   fullPasses = 0;
+  linkedEvaluations = 0;
+}
+
+/** How many times linked-data findings were worked out since the last reset. */
+export function diagramLintLinkedCount(): number {
+  return linkedEvaluations;
 }
 
 /** Test hook. Runs after a file is read and before that read is stored. */
@@ -204,7 +225,17 @@ export function diagramLintSummary(): DiagramLintSummary {
  */
 export async function diagramLintSummaryFresh(load: () => Promise<PassInput>): Promise<DiagramLintSummary> {
   if (inflight) await inflight.catch(() => undefined);
-  if (!last || (!workspaceDirty && dirty.size === 0)) return diagramLintSummary();
+  if (!last) return diagramLintSummary();
+  if (!workspaceDirty && dirty.size === 0) {
+    if ((await currentLinkedKey()) !== linkedKey) {
+      await exclusive(async () => {
+        if (!last || workspaceDirty || dirty.size > 0) return;
+        await evaluateLinked();
+        last = assemble(lastPaths, last.unreadable, 0, Date.now());
+      });
+    }
+    if (!workspaceDirty && dirty.size === 0) return diagramLintSummary();
+  }
   await exclusive(async () => {
     let guard = 0;
     while (last && (workspaceDirty || dirty.size > 0) && guard < 8) {
@@ -247,7 +278,8 @@ async function pool<T>(items: readonly T[], limit: number, run: (item: T) => Pro
 
 function visibleDiagnostics(entry: Entry, paths: readonly string[], sourcePath: string): LintDiagnostic[] {
   const links = brokenClickFindings(entry.clicks, paths, sourcePath);
-  const combined = [...entry.diagnostics, ...links];
+  const linked = entry.use ? (linkedFindings.get(sourcePath) ?? []) : [];
+  const combined = [...entry.diagnostics, ...links, ...linked];
   const kept = entry.muted ? combined.filter((item) => item.severity !== "warning") : combined;
   kept.sort((a, b) => a.from - b.from || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
   return kept;
@@ -319,6 +351,7 @@ async function lintOne(
     return "discarded";
   }
   const diagnostics = syntax ? [...parsed.diagnostics, syntax] : parsed.diagnostics;
+  const use = linkedUse(content);
   entries.set(filePath, {
     size: fileStat.size,
     mtimeMs: fileStat.mtimeMs,
@@ -326,7 +359,9 @@ async function lintOne(
     diagnostics,
     clicks: parsed.clicks,
     muted: warningsMuted(content),
+    use: linksAnyDocument(use) ? use : null,
   });
+  linkedFindings.delete(filePath);
   dirty.delete(filePath);
   return "parsed";
 }
@@ -389,8 +424,10 @@ async function execute(input: PassInput): Promise<DiagramLintPass> {
     }
   }
 
+  await evaluateLinked();
   const result = assemble(paths, unreadable, relinted, started);
   last = result;
+  lastPaths = paths;
   pathSetHash = hashPaths(paths);
   stale = workspaceDirty || dirty.size > 0;
   return result;
@@ -425,9 +462,54 @@ async function refreshDirty(input: PassInput): Promise<void> {
   });
 
   if (!last) return;
+  await evaluateLinked();
   last = assemble(paths, unreadable, relinted, started);
+  lastPaths = paths;
   pathSetHash = hashPaths(paths);
   stale = workspaceDirty || dirty.size > 0;
+}
+
+/**
+ * The day, and a stamp for every document a cached diagram links. Findings
+ * made under another key are out of date: a linked plan, map, or inventory
+ * was saved, renamed, moved, or deleted, in NerdGram or outside it, or a
+ * circuit term warning moved on a day.
+ */
+async function currentLinkedKey(): Promise<string> {
+  const docs = new Set<string>();
+  for (const entry of entries.values()) {
+    if (!entry.use) continue;
+    for (const key of LINKED_DOCUMENT_KEYS) for (const doc of entry.use.docs[key]) docs.add(doc.path);
+  }
+  if (docs.size === 0) return `${todayDay()}`;
+  const { linkedDocStamp } = await import("./linkedDocLoader.js");
+  const sorted = [...docs].sort();
+  const stamps: string[] = new Array<string>(sorted.length);
+  await pool(
+    sorted.map((filePath, index) => ({ filePath, index })),
+    CONCURRENCY,
+    async ({ filePath, index }) => {
+      stamps[index] = `${filePath}=${await linkedDocStamp(filePath)}`;
+    },
+  );
+  return `${todayDay()}\n${stamps.join("\n")}`;
+}
+
+/** Work out linked-data findings for every cached diagram that links a document. */
+async function evaluateLinked(): Promise<void> {
+  const key = await currentLinkedKey();
+  const { readLinkedDoc } = await import("./linkedDocLoader.js");
+  const today = todayDay();
+  const next = new Map<string, LintDiagnostic[]>();
+  const withUse = [...entries].filter((item): item is [string, Entry & { use: LinkedUse }] => item[1].use !== null);
+  await pool(withUse, CONCURRENCY, async ([filePath, entry]) => {
+    const docs = await loadLinkedDocs(entry.use, readLinkedDoc);
+    next.set(filePath, linkedDataDiagnostics(entry.use, docs, { today }));
+  });
+  linkedEvaluations += 1;
+  linkedFindings.clear();
+  for (const [filePath, findings] of next) linkedFindings.set(filePath, findings);
+  linkedKey = key;
 }
 
 /**

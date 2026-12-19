@@ -214,7 +214,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_replace_apply` | The preview arguments and **`files`** (`path`, `hash`, `skipMatchIds`) | `changed`, `skipped`, `errors`, `totals`, and `operationId` |
 | `nerdgram_baseline` | **`path`**, `name` (required without `id`), `note`, `id` (an existing revision) | The revision: `id`, `name`, `note`, `namedAt`, and `hash` |
 
-`nerdgram_lint` with neither `path` nor `source` checks every diagram in the workspace, the same as `GET /api/v1/lint`. `nerdgram_generate` and `nerdgram_upsert` do not take `mapping`, `shape`, `split`, or `dataName`. CSV and JSON columns are matched from the headers. Use `/api/v1/generate` for those fields.
+`nerdgram_lint` with neither `path` nor `source` checks every diagram in the workspace, the same as `GET /api/v1/lint`. A diagram that links an IP plan, cable map, or circuit inventory also gets the [linked-data warnings](features.md#linked-data-checks), whose `ruleId` starts with `linked-`. `nerdgram_generate` and `nerdgram_upsert` do not take `mapping`, `shape`, `split`, or `dataName`. CSV and JSON columns are matched from the headers. Use `/api/v1/generate` for those fields.
 
 There is no undo tool for a replace. Send the `operationId` from `nerdgram_replace_apply` as `id` to `POST /api/v1/replace/undo`, or use **Undo** in the browser.
 

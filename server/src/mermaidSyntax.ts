@@ -1,5 +1,6 @@
 import mermaid from "mermaid";
 import { lintDiagram, type LintDiagnostic, type LintOptions } from "./diagramLint.js";
+import { linkedDataDiagnostics, linkedUse, linksAnyDocument, loadLinkedDocs, type LinkedDocLoader } from "./linkedDataLint.js";
 import { isMermaidEnvironmentError, locateParseError, settingsBlockHidesSyntaxError } from "./parseError.js";
 import { omitMutedWarnings } from "./warningMute.js";
 
@@ -74,8 +75,26 @@ export async function unsavableDiagramMessage(source: string): Promise<string | 
   return null;
 }
 
-export async function lintDiagramSource(source: string, options: LintOptions = {}): Promise<LintDiagnostic[]> {
+export type SourceLintOptions = LintOptions & {
+  /**
+   * Reads the documents the diagram links. When given, the linked-data checks
+   * run too. A local file checked without a server has no reader, so it skips them.
+   */
+  linkedDocs?: LinkedDocLoader;
+  /** Day number for circuit term checks. Tests pin it. */
+  today?: number;
+};
+
+export async function lintDiagramSource(source: string, options: SourceLintOptions = {}): Promise<LintDiagnostic[]> {
   const diagnostics = lintDiagram(source, options);
+  if (options.linkedDocs) {
+    const use = linkedUse(source);
+    if (linksAnyDocument(use)) {
+      const docs = await loadLinkedDocs(use, options.linkedDocs);
+      diagnostics.push(...linkedDataDiagnostics(use, docs, { today: options.today, rules: options.rules }));
+      diagnostics.sort((a, b) => a.from - b.from || a.line - b.line || String(a.ruleId).localeCompare(String(b.ruleId)));
+    }
+  }
   const syntax = await mermaidSyntaxDiagnostic(source);
   const combined = !syntax
     ? diagnostics

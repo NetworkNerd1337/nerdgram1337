@@ -11,6 +11,7 @@ import { canonicalPrefix } from "../../../server/src/ipplans/address.ts";
 import { readVlanId } from "../../../server/src/ipplans/grid.ts";
 import { subnetTagKey, vlanTag } from "../../../server/src/ipplans/links.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
+import { checkPlanTagUse, linkedUse, type PlanTagCheck } from "../../../server/src/linkedDataLint.ts";
 import type { IpPlanListItem } from "../api";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter";
 import type { LinkedDocState } from "./linkedDocs";
@@ -296,44 +297,15 @@ export function removePlanTags(source: string, values: PlanValues): { source: st
 
 export type LinkedPlanState = LinkedDocState<IpPlanDocument>;
 
-export type PlanTagCheck = {
-  /** Linked plans that are not in the library. */
-  missing: string[];
-  /** VLAN IDs tagged in the diagram that no linked plan defines. */
-  unknownVlans: number[];
-  /** Subnet prefixes tagged in the diagram that no linked plan defines. */
-  unknownSubnets: string[];
-};
+export type { PlanTagCheck };
 
 /**
  * Compare the diagram's VLAN and subnet tags with its linked plans. Unknown
  * values are only reported once every linked plan has loaded, and only when
- * at least one plan is linked.
+ * at least one plan is linked. The library check runs the same code on the server.
  */
 export function checkPlanTags(source: string, plans: readonly LinkedPlanState[]): PlanTagCheck {
-  const missing = plans.filter((plan) => plan.status === "missing").map((plan) => plan.path);
-  const ready = plans.filter((plan): plan is Extract<LinkedPlanState, { status: "ready" }> => plan.status === "ready");
-  if (ready.length === 0 || plans.some((plan) => plan.status === "loading")) return { missing, unknownVlans: [], unknownSubnets: [] };
-  const knownVlans = new Set<number>();
-  const knownSubnets = new Set<string>();
-  for (const plan of ready) {
-    for (const choice of planChoices(plan.document).vlans) knownVlans.add(choice.id);
-    for (const choice of planChoices(plan.document).subnets) knownSubnets.add(choice.prefix);
-  }
-  const tags = parseElementTags(source);
-  const vlans = new Set<number>();
-  const subnets = new Set<string>();
-  for (const list of [...tags.nodes.values(), ...tags.links.values()]) {
-    for (const tag of list) {
-      for (const id of vlanIds(tag) ?? []) if (!knownVlans.has(id)) vlans.add(id);
-      const prefix = subnetTagPrefix(tag);
-      if (prefix) {
-        const key = subnetTagKey(tag) ?? prefix;
-        if (!knownSubnets.has(key)) subnets.add(prefix);
-      }
-    }
-  }
-  return { missing, unknownVlans: [...vlans].sort((a, b) => a - b), unknownSubnets: [...subnets] };
+  return checkPlanTagUse(linkedUse(source), plans);
 }
 
 /** Plan names for the layer picker. The first linked plan that names a value wins. */

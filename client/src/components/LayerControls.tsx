@@ -23,6 +23,7 @@ import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { cableMapEditHref } from "../lib/cablePaths";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { LINKED_KINDS, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
+import { contractMessage } from "../../../server/src/linkedDataLint.ts";
 import { LinkedDataButton, type LinkedGroup, type MenuItem } from "./LinkedDataBar";
 import { ViewPicker } from "./ViewPicker";
 import { isFineChoice, viewGroups } from "../lib/viewPicker";
@@ -374,10 +375,7 @@ function linkedGroup(line: LinkedDocLineProps, source: string, flowchart: boolea
   for (const { id, state } of line.check.contracts) {
     checks.push({
       key: `contract:${id}`,
-      text:
-        state.kind === "ended"
-          ? `Circuit ${id}: the term ended ${state.date}.`
-          : `Circuit ${id}: the term ends ${state.date}, in ${state.days} ${state.days === 1 ? "day" : "days"}.`,
+      text: contractMessage(id, state),
     });
   }
   return {

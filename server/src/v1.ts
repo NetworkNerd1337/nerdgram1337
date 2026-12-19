@@ -5,6 +5,7 @@ import { sourceWithBakedLabels, sourceWithDiagramLabels } from "./diagramLabelSo
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
+import { readLinkedDoc } from "./linkedDocLoader.js";
 import { lintWorkspaceCached } from "./diagramLintCache.js";
 import fs from "node:fs/promises";
 import { resolveSafePath } from "./paths.js";
@@ -387,7 +388,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         const file = await store.readFile(requested);
         res.json({
           path: file.path,
-          diagnostics: await lintDiagramSource(file.content, { diagramPaths: paths, sourcePath: file.path }),
+          diagnostics: await lintDiagramSource(file.content, { diagramPaths: paths, sourcePath: file.path, linkedDocs: readLinkedDoc }),
         });
         return;
       }
@@ -415,6 +416,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
           diagramPaths,
           rules: readLintRules(req.body.rules),
           sourcePath,
+          linkedDocs: readLinkedDoc,
         }),
       });
     }),
