@@ -565,7 +565,7 @@ A tag that no linked document defines says so, for example `VLAN 99 · not in a 
 
 The labels above are drawn at render time, so a bare `.mmd` file opened in another Mermaid viewer does not show them. To share a file with its labels:
 
-- **Diagram tools → Write labels into file** writes the IP, cable, and circuit labels into the diagram's text and removes the `ipLabels`, `cableLabels`, and `circuitLabels` settings, so the labels are not added twice. The links to plans, maps, and inventories, layered views, and tags stay. A confirmation comes first, and Undo puts the text back. It shows only while a label setting is on, and waits until every linked document has loaded.
+- **Diagram tools → Write labels into file** writes the IP, cable, and circuit labels into the diagram's text and removes the `ipLabels`, `cableLabels`, and `circuitLabels` settings, so the labels are not added twice. The links to plans, maps, and inventories, layered views, and tags stay. A confirmation comes first and says that the labels are then plain text you edit by hand. To go back, use Undo, or restore the earlier version from [Version history](#trash-and-history). It shows only while a label setting is on, and waits until every linked document has loaded.
 - **Export → Mermaid with labels (.mmd)** downloads `<name>-labels.mmd` with the labels written in and leaves the diagram as it is.
 - `GET /api/v1/diagrams/content?labels=bake`, `nerdgram get <path> --bake-labels`, and `nerdgram_get` with `bakeLabels: true` return the same text. None of them change the file.
 
