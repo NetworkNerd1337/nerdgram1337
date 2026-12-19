@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { LabelShow } from "../../../server/src/diagramLabels.ts";
 import type { DiagramTitles } from "../../../server/src/diagramTitles.ts";
 import { api } from "../api";
 import { parseDiagram } from "../lib/frontMatter";
@@ -6,10 +7,16 @@ import { labeledSource, titlesFor, type LabelDocStates } from "../lib/ipLabels";
 import { useLinkedDocuments } from "./useLinkedDocuments";
 import { useLinkedIpPlans } from "./useLinkedIpPlans";
 
-/** The text to draw, from linked documents the caller already loaded. */
-export function useIpLabelSource(source: string, docs: LabelDocStates): string {
+/** The text to draw, from linked documents the caller already loaded. `show` narrows the label kinds for a lens. */
+export function useIpLabelSource(source: string, docs: LabelDocStates, show?: LabelShow): string {
   const { ipPlans, cableMaps, circuitInventories } = docs;
-  return useMemo(() => labeledSource(source, { ipPlans, cableMaps, circuitInventories }), [source, ipPlans, cableMaps, circuitInventories]);
+  const ip = show?.ip;
+  const cable = show?.cable;
+  const circuit = show?.circuit;
+  return useMemo(
+    () => labeledSource(source, { ipPlans, cableMaps, circuitInventories }, ip === undefined && cable === undefined && circuit === undefined ? undefined : { ip, cable, circuit }),
+    [source, ipPlans, cableMaps, circuitInventories, ip, cable, circuit],
+  );
 }
 
 /** Hover text for tagged nodes and links, from linked documents the caller already loaded. */

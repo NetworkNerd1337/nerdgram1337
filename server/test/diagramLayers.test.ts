@@ -2,7 +2,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import { applyDiagramPatch } from "../src/frontMatter.js";
 import {
   applyLayer,
+  choiceId,
   clearLayerTags,
+  layerChoices,
+  parseChoiceId,
   layersLockMessage,
   mermaidEdgeIndex,
   parseElementTags,
@@ -167,4 +170,27 @@ describe("rendered parallel edges", () => {
     expect(svg).toContain('data-id="L_A_B_2"');
     expect(svg).not.toContain("L_A_B_1");
   }, 60_000);
+});
+
+describe("circuit view", () => {
+  const source = "flowchart LR\n  isp --> edge\n  edge --> core\n  core --> idf\n%% nerdgram:tag isp>edge#0 l1 circuit:EXA-100\n%% nerdgram:tag core>idf#0 l1 l2\n";
+  const nodes = [{ id: "isp" }, { id: "edge" }, { id: "core" }, { id: "idf" }];
+  const edges = [
+    { from: "isp", to: "edge" },
+    { from: "edge", to: "core" },
+    { from: "core", to: "idf" },
+  ];
+
+  it("keeps links tagged with a circuit and their end nodes", () => {
+    const shown = applyLayer(parseElementTags(source), nodes, edges, { kind: "circuit" });
+    expect(shown.edges).toEqual([{ from: "isp", to: "edge", n: 0 }]);
+    expect(shown.nodes.sort()).toEqual(["edge", "isp"]);
+  });
+
+  it("lists circuits in the catalog and stores the choice as circuits", () => {
+    expect(layerChoices(parseElementTags(source)).circuits).toBe(true);
+    expect(layerChoices(parseElementTags("flowchart LR\n  A --> B\n%% nerdgram:tag A l2\n")).circuits).toBe(false);
+    expect(choiceId({ kind: "circuit" })).toBe("circuits");
+    expect(parseChoiceId("circuits")).toEqual({ kind: "circuit" });
+  });
 });

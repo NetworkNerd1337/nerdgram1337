@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { LinkedDataBar, type LinkedGroup } from "../src/components/LinkedDataBar";
+import { LinkedDataButton, type LinkedGroup, type LinkedMaintenance } from "../src/components/LinkedDataBar";
 
 function group(overrides: Partial<LinkedGroup> = {}): LinkedGroup {
   return {
@@ -25,7 +25,7 @@ function group(overrides: Partial<LinkedGroup> = {}): LinkedGroup {
   };
 }
 
-describe("linked data bar", () => {
+describe("linked data button", () => {
   let root: Root | null = null;
   let host: HTMLDivElement | null = null;
 
@@ -36,28 +36,41 @@ describe("linked data bar", () => {
     host = null;
   });
 
-  function render(groups: LinkedGroup[], readOnly = false) {
+  function render(groups: LinkedGroup[], readOnly = false, maintenance?: LinkedMaintenance) {
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
     act(() => {
       root?.render(
         <MemoryRouter>
-          <LinkedDataBar groups={groups} readOnly={readOnly} />
+          <LinkedDataButton groups={groups} readOnly={readOnly} maintenance={maintenance} />
         </MemoryRouter>,
       );
     });
     return host;
   }
 
-  const chip = (id = "cable") => host?.querySelector<HTMLButtonElement>(`[data-testid="${id}-link-chip"] button.linked-chip`) ?? null;
+  const button = () => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button') ?? null;
+  const open = () => act(() => button()?.click());
+  const panel = () => host?.querySelector(".linked-data-panel") ?? null;
+  const panelButton = (text: string) => [...(panel()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((item) => item.textContent === text);
 
-  it("renders nothing when no kind has a linked document", () => {
+  it("renders nothing with nothing linked, nothing to add, and no maintenance", () => {
     render([group({ docs: [] }), group({ id: "circuit", docs: [] })]);
-    expect(host?.querySelector(".linked-bar")).toBeNull();
+    expect(host?.querySelector(".linked-data")).toBeNull();
   });
 
-  it("shows one chip per kind, with a count for several documents and a badge for checks", () => {
+  it("counts every linked document, with a check mark when every check passes", () => {
+    render([
+      group({ docs: [{ path: "Lab/North.cablemap.json", name: "North", missing: false }, { path: "Lab/South.cablemap.json", name: "South", missing: false }] }),
+      group({ id: "ip", one: "IP plan", many: "IP plans", chip: "IP plan", docs: [{ path: "Campus.ipplan.json", name: "Campus", missing: false }] }),
+    ]);
+    expect(button()?.textContent).toBe("3 linked✓▾");
+    expect(button()?.getAttribute("aria-label")).toBe("3 linked documents, every check passes");
+    expect(button()?.querySelector(".linked-chip-badge")).toBeNull();
+  });
+
+  it("shows a warning count instead when a check fails or a file is missing", () => {
     render([
       group({
         docs: [
@@ -66,124 +79,45 @@ describe("linked data bar", () => {
         ],
         checks: [{ key: "unknown", text: "Not in a linked cable map: X-9" }],
       }),
-      group({ id: "ip", one: "IP plan", many: "IP plans", chip: "IP plan", docs: [{ path: "Campus.ipplan.json", name: "Campus", missing: false }] }),
     ]);
-    expect(host?.querySelectorAll(".linked-chip")).toHaveLength(2);
-    expect(chip()?.textContent).toContain("Cable maps · 2");
-    expect(chip()?.querySelector(".linked-chip-badge")?.textContent).toContain("2");
-    expect(chip()?.getAttribute("aria-label")).toBe("2 cable maps, 2 checks need a look");
-    expect(chip("ip")?.textContent).toContain("IP plan: Campus");
-    expect(chip("ip")?.querySelector(".linked-chip-badge")).toBeNull();
-    expect(chip("ip")?.getAttribute("aria-label")).toBe("IP plan Campus");
+    expect(button()?.querySelector(".linked-chip-badge")?.textContent).toContain("2");
+    expect(button()?.querySelector(".linked-chip-ok")).toBeNull();
+    expect(button()?.getAttribute("aria-label")).toBe("2 linked documents, 2 checks need a look");
   });
 
-  it("opens a panel with Open, Unlink, the checks and their actions, and Add from", () => {
+  it("opens one section per linked kind with Open, Unlink, labels, checks, and a summary", () => {
     const unlinked: string[] = [];
-    let added = 0;
+    let toggled = 0;
     render([
       group({
         onUnlink: (path) => unlinked.push(path),
-        onAdd: () => (added += 1),
+        labels: { on: true, name: "Cable labels", short: "Cable", title: "Show cable IDs", onToggle: () => (toggled += 1) },
         checks: [{ key: "unknown", text: "Not in a linked cable map: X-9", action: <a href="#open">Open cable map</a> }],
+        summary: "1 cable tagged.",
       }),
+      group({ id: "circuit", docs: [], addLabel: "Add from circuit inventory", onAdd: () => undefined }),
     ]);
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-    act(() => chip()?.click());
-    const panel = host?.querySelector(".linked-panel");
-    expect(panel?.getAttribute("role")).toBe("dialog");
-    expect(chip()?.getAttribute("aria-expanded")).toBe("true");
-    expect(chip()?.getAttribute("aria-controls")).toBe(panel?.id);
+    expect(panel()).toBeNull();
+    open();
+    expect(panel()?.getAttribute("role")).toBe("dialog");
+    expect(button()?.getAttribute("aria-expanded")).toBe("true");
+    expect(button()?.getAttribute("aria-controls")).toBe(panel()?.id);
+    expect(host?.querySelector('[data-testid="cable-link-section"]')).not.toBeNull();
+    expect(host?.querySelector('[data-testid="circuit-link-section"]')).toBeNull();
     expect(host?.querySelector('a[aria-label="Open North"]')?.getAttribute("href")).toBe("/cables/Lab/North.cablemap.json");
-    expect(document.activeElement).toBe(host?.querySelector('a[aria-label="Open North"]'));
     expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Open cable map");
-    const add = [...(panel?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Add from cable map");
-    act(() => add?.click());
-    expect(added).toBe(1);
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-    act(() => chip()?.click());
-    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink North"]')?.click());
-    expect(unlinked).toEqual(["Lab/North.cablemap.json"]);
-  });
-
-  it("offers removing the kind's tags from its panel, and disables it while read-only", () => {
-    let removed = 0;
-    render([group({ remove: { label: "Remove cable tags (2)", onRemove: () => (removed += 1) } })]);
-    act(() => chip()?.click());
-    const item = [...(host?.querySelectorAll<HTMLButtonElement>(".linked-panel button") ?? [])].find((button) => button.textContent === "Remove cable tags (2)");
-    act(() => item?.click());
-    expect(removed).toBe(1);
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-    act(() => root?.unmount());
-    host?.remove();
-    render([group({ remove: { label: "Remove cable tags (2)", onRemove: () => undefined } })], true);
-    act(() => chip()?.click());
-    const disabled = [...(host?.querySelectorAll<HTMLButtonElement>(".linked-panel button") ?? [])].find((button) => button.textContent === "Remove cable tags (2)");
-    expect(disabled?.disabled).toBe(true);
-  });
-
-  it("closes the panel on Escape and returns focus to the chip, and on a click outside", () => {
-    render([group()]);
-    act(() => chip()?.click());
-    expect(host?.querySelector(".linked-panel")).not.toBeNull();
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    });
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-    expect(document.activeElement).toBe(chip());
-    act(() => chip()?.click());
-    act(() => {
-      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    });
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-  });
-
-  it("keeps the labels toggles on the bar, and disables changes while read-only", () => {
-    let toggled = 0;
-    const labels = { on: true, name: "Cable labels", short: "Cable", title: "Show cable IDs", onToggle: () => (toggled += 1) };
-    render([group({ labels, onAdd: () => undefined, onUnlink: () => undefined })]);
+    expect(panel()?.textContent).toContain("1 cable tagged.");
     const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]');
-    expect(toggle?.textContent).toBe("Cable");
+    expect(toggle?.textContent).toBe("Cable labels");
     expect(toggle?.getAttribute("aria-pressed")).toBe("true");
     act(() => toggle?.click());
     expect(toggled).toBe(1);
-    act(() => root?.unmount());
-    host?.remove();
-
-    render([group({ labels, onAdd: () => undefined, onUnlink: () => undefined })], true);
-    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]')?.disabled).toBe(true);
-    act(() => chip()?.click());
-    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink North"]')?.disabled).toBe(true);
-    const add = [...(host?.querySelectorAll<HTMLButtonElement>(".linked-panel button") ?? [])].find((item) => item.textContent === "Add from cable map");
-    expect(add?.disabled).toBe(true);
-    expect(host?.querySelector('a[aria-label="Open North"]')).not.toBeNull();
-  });
-});
-
-describe("linked data bar add from", () => {
-  let root: Root | null = null;
-  let host: HTMLDivElement | null = null;
-
-  afterEach(() => {
-    act(() => root?.unmount());
-    host?.remove();
-    root = null;
-    host = null;
+    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink North"]')?.click());
+    expect(unlinked).toEqual(["Lab/North.cablemap.json"]);
+    expect(panel()).toBeNull();
   });
 
-  function render(groups: LinkedGroup[], readOnly = false) {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    act(() => {
-      root?.render(
-        <MemoryRouter>
-          <LinkedDataBar groups={groups} readOnly={readOnly} />
-        </MemoryRouter>,
-      );
-    });
-  }
-
-  it("keeps Add from for kinds with nothing linked in one menu", () => {
+  it("offers every Add from in the Link a document menu", () => {
     const added: string[] = [];
     render([
       group({ id: "ip", docs: [], addLabel: "Add from IP plan", onAdd: () => added.push("ip") }),
@@ -191,21 +125,81 @@ describe("linked data bar add from", () => {
       group({ id: "circuit", docs: [], addLabel: "Add from circuit inventory", onAdd: () => added.push("circuit") }),
       group({ id: "none", docs: [], addLabel: "Hidden without a handler" }),
     ]);
-    const button = host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button');
-    expect(button?.textContent).toBe("Add from▾");
-    act(() => button?.click());
+    open();
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.click());
     const items = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].map((item) => item.textContent);
-    expect(items).toEqual(["Add from IP plan", "Add from circuit inventory"]);
-    expect(document.activeElement?.textContent).toBe("Add from IP plan");
-    act(() => host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[1]?.click());
+    expect(items).toEqual(["Add from IP plan", "Add from cable map", "Add from circuit inventory"]);
+    act(() => host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[2]?.click());
     expect(added).toEqual(["circuit"]);
-    expect(host?.querySelector('[role="menu"]')).toBeNull();
+    expect(panel()).toBeNull();
   });
 
-  it("shows only Add from when nothing is linked, and disables it while read-only", () => {
-    render([group({ docs: [], onAdd: () => undefined })], true);
-    expect(host?.querySelector(".linked-chip:not(.linked-add)")).toBeNull();
-    expect(host?.textContent).not.toContain("Linked");
+  it("reads Link data with nothing linked yet", () => {
+    render([group({ docs: [], onAdd: () => undefined })]);
+    expect(button()?.textContent).toBe("Link data▾");
+    expect(button()?.getAttribute("aria-label")).toBe("Link data");
+    open();
+    expect(panel()?.textContent).toContain("Link data to this diagram");
+  });
+
+  it("keeps Remove tags and Write labels into file in the Maintenance row", () => {
+    let removed = 0;
+    let written = 0;
+    render([group()], false, {
+      removeItems: [{ key: "cable", label: "Cable tags (2)", onSelect: () => (removed += 1) }],
+      onWriteLabels: () => (written += 1),
+    });
+    open();
+    expect(host?.querySelector('[aria-label="Maintenance"]')).not.toBeNull();
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
+    act(() => host?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click());
+    expect(removed).toBe(1);
+    expect(panel()).toBeNull();
+    open();
+    act(() => panelButton("Write labels into file")?.click());
+    expect(written).toBe(1);
+    expect(panel()).toBeNull();
+  });
+
+  it("waits for linked documents before Write labels, and hides it without a handler", () => {
+    render([group()], false, { removeItems: [], onWriteLabels: () => undefined, writeLabelsReady: false });
+    open();
+    expect(panelButton("Write labels into file")?.disabled).toBe(true);
+    act(() => root?.unmount());
+    host?.remove();
+    render([group()], false, { removeItems: [] });
+    open();
+    expect(host?.querySelector('[aria-label="Maintenance"]')).toBeNull();
+  });
+
+  it("disables every change while read-only, and keeps Open", () => {
+    const labels = { on: true, name: "Cable labels", short: "Cable", title: "Show cable IDs", onToggle: () => undefined };
+    render([group({ labels, onAdd: () => undefined, onUnlink: () => undefined })], true, {
+      removeItems: [{ key: "cable", label: "Cable tags (1)", onSelect: () => undefined }],
+      onWriteLabels: () => undefined,
+    });
+    open();
+    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]')?.disabled).toBe(true);
+    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink North"]')?.disabled).toBe(true);
     expect(host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.disabled).toBe(true);
+    expect(host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.disabled).toBe(true);
+    expect(panelButton("Write labels into file")?.disabled).toBe(true);
+    expect(host?.querySelector('a[aria-label="Open North"]')).not.toBeNull();
+  });
+
+  it("closes on Escape with focus back on the button, and on a click outside", () => {
+    render([group()]);
+    open();
+    expect(panel()).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(button());
+    open();
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(panel()).toBeNull();
   });
 });

@@ -49,8 +49,14 @@ describe("layer controls", () => {
     return { preview };
   }
 
+  /** Open the linked panel, where Remove tags lives. */
+  function openPanel() {
+    if (!host?.querySelector(".linked-data-panel")) act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button')?.click());
+  }
+
   /** Open Remove tags and read its items. Closes the menu again. */
   function menuLabels(): string[] {
+    openPanel();
     const button = host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button');
     act(() => button?.click());
     const labels = [...(host?.querySelectorAll('[role="menuitem"]') ?? [])].map((item) => item.textContent ?? "");
@@ -60,6 +66,7 @@ describe("layer controls", () => {
 
   /** Pick a Remove tags item, then answer the styled confirmation. */
   async function removeVia(label: string, answer = "[data-confirm-accept]") {
+    openPanel();
     if (!host?.querySelector('[role="menu"]')) act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
     const item = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((button) => button.textContent === label);
     expect(item).toBeDefined();
@@ -80,20 +87,59 @@ describe("layer controls", () => {
     expect(host?.querySelector("button")?.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("shows the picker when layers are on, and a choice does not change the file", () => {
+  it("shows the lens row when layers are on, and a lens does not change the file", () => {
     let text = withLayers("%% nerdgram:tag A l3\n%% nerdgram:tag B l3\n");
     render(text, (next) => {
       text = next;
     });
     expect(host?.querySelector(".layer-picker")).toBeTruthy();
-    const l3 = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "L3");
-    act(() => l3?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const routing = host?.querySelector<HTMLButtonElement>('[data-lens="routing"]');
+    act(() => routing?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(text).toBe(withLayers("%% nerdgram:tag A l3\n%% nerdgram:tag B l3\n"));
-    expect(l3?.getAttribute("aria-pressed")).toBe("true");
+    expect(routing?.getAttribute("aria-pressed")).toBe("true");
+    expect(localStorage.getItem("nerdgram.lens")).toBe(JSON.stringify({ "Lab/One.mmd": "routing" }));
+    expect(localStorage.getItem("nerdgram.layerView")).toBe(JSON.stringify({ "Lab/One.mmd": "l3" }));
   });
 
-  it("returns to All and clears dimming when the last tag line is deleted", async () => {
+  it("disables a lens with nothing to show, with a title that says why", () => {
+    render(withLayers("%% nerdgram:tag A l2\n"));
+    const lens = (id: string) => host?.querySelector<HTMLButtonElement>(`[data-lens="${id}"]`);
+    expect(lens("switching")?.disabled).toBe(false);
+    expect(lens("physical")?.disabled).toBe(true);
+    expect(lens("physical")?.title).toBe("Nothing is tagged l1.");
+    expect(lens("wan")?.title).toBe("No link has a circuit tag.");
+    expect(lens("everything")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("names the labels the lens draws, and says when the file turns them off", () => {
+    const on = applyDiagramPatch(withLayers("%% nerdgram:tag A>B#0 l1 cable:X-9\n"), { cableLabels: true });
+    if (!on.ok) throw new Error(on.error);
+    localStorage.setItem("nerdgram.lens", JSON.stringify({ "Lab/One.mmd": "physical" }));
+    render(on.source);
+    expect(host?.querySelector('[data-testid="lens-hint"]')?.textContent).toBe("Cable labels");
+    act(() => root?.unmount());
+    host?.remove();
+    render(withLayers("%% nerdgram:tag A>B#0 l1 cable:X-9\n"));
+    expect(host?.querySelector('[data-testid="lens-hint"]')?.textContent).toBe("Cable labels are off");
+    act(() => host?.querySelector<HTMLButtonElement>('[data-lens="everything"]')?.click());
+    expect(host?.querySelector('[data-testid="lens-hint"]')?.textContent).toBe("No labels");
+  });
+
+  it("keeps a finer view inside the lens until the next lens pick", () => {
+    render(withLayers("%% nerdgram:tag A l2 site:HQ\n"));
+    act(() => host?.querySelector<HTMLButtonElement>('[data-lens="switching"]')?.click());
+    const site = [...(host?.querySelectorAll<HTMLButtonElement>(".layer-views button") ?? [])].find((button) => button.textContent === "Site HQ");
+    act(() => site?.click());
+    expect(site?.getAttribute("aria-pressed")).toBe("true");
+    expect(host?.querySelector('[data-lens="switching"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(localStorage.getItem("nerdgram.layerView")).toContain('"Lab/One.mmd":"site:HQ"');
+    act(() => host?.querySelector<HTMLButtonElement>('[data-lens="switching"]')?.click());
+    expect(localStorage.getItem("nerdgram.layerView")).toContain('"Lab/One.mmd":"l2"');
+  });
+
+  it("returns to Everything and clears dimming when the last tag line is deleted", async () => {
     localStorage.setItem("nerdgram.layerView", JSON.stringify({ "Lab/One.mmd": "l3" }));
+    localStorage.setItem("nerdgram.lens", JSON.stringify({ "Lab/One.mmd": "routing" }));
     let text = withLayers("%% nerdgram:tag A l3\n");
     const draw = () => {
       act(() => root?.unmount());
@@ -103,15 +149,14 @@ describe("layer controls", () => {
       });
     };
     draw();
-    const l3 = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "L3");
-    expect(l3?.getAttribute("aria-pressed")).toBe("true");
+    expect(host?.querySelector('[data-lens="routing"]')?.getAttribute("aria-pressed")).toBe("true");
     text = withLayers("");
     const { preview } = draw();
     const dimmed = document.createElement("span");
     dimmed.className = "is-dimmed";
     preview.appendChild(dimmed);
-    const all = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "All");
-    expect(all?.getAttribute("aria-pressed")).toBe("true");
+    expect(host?.querySelector(".lens-switch")).toBeNull();
+    expect(host?.textContent).toContain("Tag a node or a link to filter this diagram.");
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
@@ -194,6 +239,7 @@ describe("layer controls", () => {
         </MemoryRouter>,
       );
     });
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button')?.click());
     expect(host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.disabled).toBe(true);
   });
 
@@ -276,16 +322,17 @@ describe("layer controls plan unlink", () => {
     return host;
   }
 
-  const openChip = () => act(() => host?.querySelector<HTMLButtonElement>('[data-testid="ip-link-chip"] button.linked-chip')?.click());
+  const openChip = () => act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button')?.click());
   const unlinkButton = () => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Campus"]') ?? null;
 
   it("offers Unlink for each linked plan while layers stay on", () => {
     const asked: string[] = [];
     render({ onUnlinkPlan: (path) => asked.push(path) });
-    expect(host?.querySelector('[data-testid="ip-link-chip"]')?.textContent).toContain("IP plan: Campus");
+    expect(host?.querySelector('[data-testid="linked-data"] > button')?.textContent).toContain("1 linked");
     expect(unlinkButton()).toBeNull();
     openChip();
-    expect(host?.querySelector(".linked-panel")?.textContent).toContain("Remove VLAN and subnet tags (1)");
+    expect(host?.querySelector('[data-testid="ip-link-section"]')?.textContent).toContain("Campus");
+    expect(host?.querySelector(".linked-panel")?.textContent).toContain("1 VLAN tagged, all found in the plan.");
     const button = unlinkButton();
     expect(button?.disabled).toBe(false);
     act(() => button?.click());
@@ -311,14 +358,16 @@ describe("layer controls plan unlink", () => {
   it("turns IP labels on and off in the file from the linked bar", () => {
     const sources: string[] = [];
     render({ onSource: (next) => sources.push(next) });
+    openChip();
     const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="IP labels"]');
-    expect(toggle?.textContent).toBe("IP");
+    expect(toggle?.textContent).toBe("IP labels");
     expect(toggle?.getAttribute("aria-pressed")).toBe("false");
     act(() => toggle?.click());
     expect(sources[0]).toContain("ipLabels: true");
     act(() => root?.unmount());
     host?.remove();
     render({ source: sources[0] ?? "", onSource: (next) => sources.push(next) });
+    openChip();
     const on = host?.querySelector<HTMLButtonElement>('button[aria-label="IP labels"]');
     expect(on?.getAttribute("aria-pressed")).toBe("true");
     act(() => on?.click());
@@ -392,32 +441,31 @@ describe("layer controls cable and circuit chips", () => {
     return host;
   }
 
-  it("shows each linked kind with Unlink, a labels toggle, and its checks", () => {
+  it("shows each linked kind with Unlink, a labels toggle, its checks, and a summary", () => {
     const sources: string[] = [];
     const asked: string[] = [];
     render(withLayers("%% nerdgram:tag A>B#0 cable:X-9\n"), (next) => sources.push(next), asked);
-    const chip = (id: string) => host?.querySelector<HTMLButtonElement>(`[data-testid="${id}-link-chip"] button.linked-chip`) ?? null;
-    expect(chip("cable")?.textContent).toContain("Cable map: Lab cables");
-    expect(chip("cable")?.getAttribute("aria-label")).toBe("Cable map Lab cables, 1 check needs a look");
-    expect(chip("circuit")?.textContent).toContain("Circuits: Lab circuits");
-    expect(host?.querySelector('[data-testid="ip-link-chip"]')).toBeNull();
-    act(() => chip("cable")?.click());
-    expect(chip("cable")?.getAttribute("aria-expanded")).toBe("true");
+    const button = () => host?.querySelector<HTMLButtonElement>('[data-testid="linked-data"] > button') ?? null;
+    expect(button()?.textContent).toContain("2 linked");
+    expect(button()?.getAttribute("aria-label")).toBe("2 linked documents, 2 checks need a look");
+    act(() => button()?.click());
+    expect(host?.querySelector('[data-testid="ip-link-section"]')).toBeNull();
     expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Not in a linked cable map: X-9");
-    expect(host?.textContent).toContain("Add from cable map");
-    expect(host?.querySelector(".linked-panel")?.textContent).toContain("Remove cable tags (1)");
-    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
-    expect(asked).toEqual(["Lab.cablemap.json"]);
-    expect(host?.querySelector(".linked-panel")).toBeNull();
-    act(() => chip("circuit")?.click());
-    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab circuits"]')?.disabled).toBe(true);
+    expect(host?.querySelector('[data-testid="cable-link-section"]')?.textContent).toContain("1 cable tagged.");
+    expect(host?.querySelector('[data-testid="circuit-link-section"]')?.textContent).toContain("No circuits tagged yet.");
     expect(host?.querySelector('[aria-label="Circuit inventory checks"]')?.textContent).toContain("the term ends 2027-01-15, in 28 days");
-    expect(host?.textContent).not.toContain("Add from circuit inventory");
-    expect(host?.querySelector(".linked-panel")?.textContent).not.toContain("Remove circuit tags");
+    expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab circuits"]')?.disabled).toBe(true);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.click());
+    const items = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].map((item) => item.textContent);
+    expect(items).toEqual(["Add from cable map"]);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="linked-add-from"] button')?.click());
     const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]');
-    expect(toggle?.textContent).toBe("Cable");
+    expect(toggle?.textContent).toBe("Cable labels");
     expect(toggle?.getAttribute("aria-pressed")).toBe("false");
     act(() => toggle?.click());
     expect(sources[0]).toContain("cableLabels: true");
+    act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
+    expect(asked).toEqual(["Lab.cablemap.json"]);
+    expect(host?.querySelector(".linked-data-panel")).toBeNull();
   });
 });

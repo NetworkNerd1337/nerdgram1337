@@ -91,6 +91,13 @@ describe("placement rules", () => {
     expect(planIpLabels(source, [plan()]).links.get("A>B#0")).toEqual(["VLAN 10 · 10.20.10.0/24"]);
   });
 
+  it("draws VLANs and leaves out subnets for the Switching lens", () => {
+    const source = `${HEAD}flowchart LR\n  A --> B\n  %% nerdgram:tag A>B#0 subnet:10.20.10.0/24 vlan:10\n  %% nerdgram:tag B subnet:10.20.11.0/24\n`;
+    const labels = planIpLabels(source, [plan()], undefined, "vlans");
+    expect(labels.links.get("A>B#0")).toEqual(["VLAN 10"]);
+    expect(labels.nodes.has("B")).toBe(false);
+  });
+
   it("moves nothing with links off", () => {
     const source = `${HEAD}flowchart LR\n  Core --> Dist\n  %% nerdgram:tag Core subnet:10.0.0.0/31 vlan:10\n  %% nerdgram:tag Dist subnet:10.0.0.0/31 vlan:10\n`;
     const labels = planIpLabels(source, [plan()], { names: false, vrf: false, links: false });

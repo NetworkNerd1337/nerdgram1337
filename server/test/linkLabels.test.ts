@@ -169,6 +169,24 @@ describe("combined labels", () => {
   });
 });
 
+describe("lens label filter", () => {
+  const ALL = "---\nnerdgram:\n  ipLabels: true\n  cableLabels: true\n  circuitLabels: true\n---\n";
+  const tagged = `${ALL}flowchart LR\n  hq[HQ] --> br1[Branch]\n  %% nerdgram:tag hq>br1#0 vlan:10 subnet:10.9.0.0/30 cable:B1-02-R3-P1-12 circuit:EXA-100\n`;
+  const docs = { cableMaps: [cables()], circuitInventories: [circuits()], today: TODAY };
+
+  it("draws only the kinds the lens keeps", () => {
+    expect(withDiagramLabels(tagged, { ...docs, show: { ip: false, cable: true, circuit: false } })).toContain('hq[HQ] -->|"B1-02-R3-P1-12 · OS2 · 30 m"| br1[Branch]');
+    expect(withDiagramLabels(tagged, { ...docs, show: { ip: false, cable: false, circuit: true } })).toContain('hq[HQ] -->|"Example Fiber · 1 Gbps · EXA-100"| br1[Branch]');
+    expect(withDiagramLabels(tagged, { ...docs, show: { ip: "vlans", cable: false, circuit: false } })).toContain('hq[HQ] -->|"VLAN 10"| br1[Branch]');
+    expect(withDiagramLabels(tagged, { ...docs, show: { ip: true, cable: false, circuit: false } })).toContain('hq[HQ] -->|"VLAN 10 · 10.9.0.0/30"| br1[Branch]');
+  });
+
+  it("never turns on a kind the file turns off", () => {
+    const cableOnly = tagged.replace("  ipLabels: true\n", "").replace("  circuitLabels: true\n", "");
+    expect(withDiagramLabels(cableOnly, { ...docs, show: { ip: true, cable: false, circuit: true } })).not.toContain("-->|");
+  });
+});
+
 describe("linked document renames", () => {
   it("rewrites cable map and circuit inventory paths with one rewrite per diagram", () => {
     const content = "---\nnerdgram:\n  cableMaps:\n    - Lab/cables.cablemap.json\n  circuitInventories:\n    - Lab/wan.circuits.json\n---\nflowchart LR\n  A --> B\n";
