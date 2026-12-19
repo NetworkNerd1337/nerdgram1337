@@ -212,12 +212,15 @@ describe("layer controls plan unlink", () => {
     return host;
   }
 
+  const openChip = () => act(() => host?.querySelector<HTMLButtonElement>('[data-testid="ip-link-chip"] button.linked-chip')?.click());
   const unlinkButton = () => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Campus"]') ?? null;
 
   it("offers Unlink for each linked plan while layers stay on", () => {
     const asked: string[] = [];
     render({ onUnlinkPlan: (path) => asked.push(path) });
-    expect(host?.querySelector(".layer-plans")?.textContent).toContain("Campus");
+    expect(host?.querySelector('[data-testid="ip-link-chip"]')?.textContent).toContain("IP plan: Campus");
+    expect(unlinkButton()).toBeNull();
+    openChip();
     const button = unlinkButton();
     expect(button?.disabled).toBe(false);
     act(() => button?.click());
@@ -226,28 +229,32 @@ describe("layer controls plan unlink", () => {
 
   it("waits for the linked plans to load, and hides Unlink without a handler", () => {
     render({ onUnlinkPlan: () => undefined, unlinkReady: false });
+    openChip();
     expect(unlinkButton()?.disabled).toBe(true);
     act(() => root?.unmount());
     host?.remove();
     render({ onUnlinkPlan: () => undefined, readOnly: true });
+    openChip();
     expect(unlinkButton()?.disabled).toBe(true);
     act(() => root?.unmount());
     host?.remove();
     render({});
+    openChip();
     expect(unlinkButton()).toBeNull();
   });
 
-  it("turns IP labels on and off in the file from the plan line", () => {
+  it("turns IP labels on and off in the file from the linked bar", () => {
     const sources: string[] = [];
     render({ onSource: (next) => sources.push(next) });
-    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "IP labels");
+    const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="IP labels"]');
+    expect(toggle?.textContent).toBe("IP");
     expect(toggle?.getAttribute("aria-pressed")).toBe("false");
     act(() => toggle?.click());
     expect(sources[0]).toContain("ipLabels: true");
     act(() => root?.unmount());
     host?.remove();
     render({ source: sources[0] ?? "", onSource: (next) => sources.push(next) });
-    const on = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "IP labels");
+    const on = host?.querySelector<HTMLButtonElement>('button[aria-label="IP labels"]');
     expect(on?.getAttribute("aria-pressed")).toBe("true");
     act(() => on?.click());
     expect(sources[1]).not.toContain("ipLabels");
@@ -259,14 +266,17 @@ describe("layer controls plan unlink", () => {
       onUnlinkPlan: (path) => asked.push(path),
       planCheck: { missing: ["Sites/Campus.ipplan.json"], unknownVlans: [], unknownSubnets: [] },
     });
+    expect(host?.querySelector(".linked-chip-badge")?.textContent).toContain("1");
+    openChip();
     expect(unlinkButton()).toBeNull();
+    expect(host?.querySelector(".linked-panel")?.textContent).toContain("not in this library");
     const remove = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Remove link");
     act(() => remove?.click());
     expect(asked).toEqual(["Sites/Campus.ipplan.json"]);
   });
 });
 
-describe("layer controls cable and circuit lines", () => {
+describe("layer controls cable and circuit chips", () => {
   let root: Root | null = null;
   let host: HTMLDivElement | null = null;
 
@@ -321,18 +331,26 @@ describe("layer controls cable and circuit lines", () => {
     const sources: string[] = [];
     const asked: string[] = [];
     render(withLayers("%% nerdgram:tag A>B#0 cable:X-9\n"), (next) => sources.push(next), asked);
-    expect(host?.querySelector('[data-testid="cable-link-line"]')?.textContent).toContain("Cable map: Lab cables");
-    expect(host?.querySelector('[data-testid="circuit-link-line"]')?.textContent).toContain("Circuit inventory: Lab circuits");
+    const chip = (id: string) => host?.querySelector<HTMLButtonElement>(`[data-testid="${id}-link-chip"] button.linked-chip`) ?? null;
+    expect(chip("cable")?.textContent).toContain("Cable map: Lab cables");
+    expect(chip("cable")?.getAttribute("aria-label")).toBe("Cable map Lab cables, 1 check needs a look");
+    expect(chip("circuit")?.textContent).toContain("Circuits: Lab circuits");
+    expect(host?.querySelector('[data-testid="ip-link-chip"]')).toBeNull();
+    act(() => chip("cable")?.click());
+    expect(chip("cable")?.getAttribute("aria-expanded")).toBe("true");
+    expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Not in a linked cable map: X-9");
+    expect(host?.textContent).toContain("Add from cable map");
     act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
     expect(asked).toEqual(["Lab.cablemap.json"]);
+    expect(host?.querySelector(".linked-panel")).toBeNull();
+    act(() => chip("circuit")?.click());
     expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab circuits"]')?.disabled).toBe(true);
-    expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Not in a linked cable map: X-9");
     expect(host?.querySelector('[aria-label="Circuit inventory checks"]')?.textContent).toContain("the term ends 2027-01-15, in 28 days");
-    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Cable labels");
+    expect(host?.textContent).not.toContain("Add from circuit inventory");
+    const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]');
+    expect(toggle?.textContent).toBe("Cable");
     expect(toggle?.getAttribute("aria-pressed")).toBe("false");
     act(() => toggle?.click());
     expect(sources[0]).toContain("cableLabels: true");
-    expect(host?.textContent).toContain("Add from cable map");
-    expect(host?.textContent).not.toContain("Add from circuit inventory");
   });
 });

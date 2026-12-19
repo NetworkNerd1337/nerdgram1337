@@ -10603,7 +10603,8 @@ g.edgeLabel.is-traced {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.layer-plans {
+/* Linked data bar: one chip per linked kind, with a panel for its documents and checks. */
+.linked-bar {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10611,12 +10612,145 @@ g.edgeLabel.is-traced {
   color: var(--ink-soft);
   font-size: 0.85rem;
 }
-.layer-plan {
+.linked-bar-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.linked-bar-labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.25rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--line);
+}
+.linked-bar .btn.linked-toggle {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
+}
+.linked-chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.linked-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
+  max-width: 18rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
 }
-.layer-plans .btn.layer-plan-unlink {
+.linked-chip:hover,
+.linked-chip:focus-visible,
+.linked-chip.is-open {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.linked-chip.linked-add {
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+.linked-chip.linked-add:hover,
+.linked-chip.linked-add:focus-visible,
+.linked-chip.linked-add.is-open {
+  color: var(--accent);
+}
+.linked-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.linked-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linked-chip-badge {
+  flex: none;
+  padding: 0 0.4rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 999px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+  font-size: 0.75rem;
+}
+.linked-chip-caret {
+  flex: none;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.editor-more-menu.linked-panel {
+  left: 0;
+  right: auto;
+  gap: 0.35rem;
+  width: min(26rem, calc(100vw - 1.5rem));
+  padding: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+.editor-more-menu.linked-panel.linked-add-menu {
+  width: max-content;
+  gap: 0.15rem;
+  padding: 0.35rem;
+}
+.linked-panel-title {
+  margin: 0;
+  padding: 0.1rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.linked-panel-docs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.linked-panel-docs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-radius: 8px;
+}
+.linked-panel-docs li:hover {
+  background: var(--bg-muted);
+}
+.linked-panel-docs .btn {
+  flex: none;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
+}
+.linked-panel-doc {
+  display: grid;
+  min-width: 0;
+}
+.linked-panel-name,
+.linked-panel-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linked-panel-path {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.linked-panel .layer-plan-checks .btn {
   padding: 0.15rem 0.55rem;
   font-size: 0.8rem;
 }
