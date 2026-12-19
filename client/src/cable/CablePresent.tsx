@@ -12,7 +12,7 @@ import { CableGrid } from "./CableGrid";
 import { ConnectionView, HierarchyView, RackView, TraceView, type HierarchyHandle } from "./CableViews";
 import type { CableViewId } from "../lib/cableCommands";
 import { spliceScreenSvg, strandsScreenSvg } from "./fiberScreen";
-import { presentPictureTheme, viewTitle } from "./titles";
+import { viewTitle } from "./titles";
 
 type CableView = CableViewId;
 
@@ -170,7 +170,7 @@ export function CablePresent({
                 : undefined
             }
           >
-            <HierarchyView ref={hierarchyRef} doc={doc} themeKey={presentPictureTheme(theme)} presenting />
+            <HierarchyView ref={hierarchyRef} doc={doc} themeKey={theme} presenting />
           </div>
         ) : picture ? (
           <div
@@ -178,7 +178,7 @@ export function CablePresent({
             className="presentation-canvas cable-stage"
             style={content ? { transform: cssTransform(camera.view, content) } : undefined}
           >
-            {view === "connection" ? <ConnectionView doc={doc} theme={presentPictureTheme(theme)} /> : null}
+            {view === "connection" ? <ConnectionView doc={doc} theme={theme} /> : null}
             {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={onTrace} /> : null}
             {view === "racks" ? <RackView doc={doc} /> : null}
             {view === "strands" ? (

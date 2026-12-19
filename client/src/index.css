@@ -6152,8 +6152,9 @@ button.status-pill {
   padding: 0;
 }
 
-.presentation {
-  /* Present mode keeps the light control bar. The diagram theme still comes from the file. */
+.presentation:not(.cable-present) {
+  /* Diagram Present keeps the light control bar. The diagram theme still comes from the file.
+     Tool Present screens (.cable-present) follow Appearance instead. */
   --field-line: #7a877f;
   --bg: #f3f6f4;
   --bg-elevated: #ffffff;
@@ -6172,13 +6173,16 @@ button.status-pill {
   --topo-router: #1e5c86;
   --topo-switch: #2a6a4a;
   --topo-firewall: #8a5a12;
+  background: #333;
+  color-scheme: light;
+}
+
+.presentation {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
-  background: #333;
   color: var(--ink);
-  color-scheme: light;
   user-select: none;
   touch-action: none;
   overscroll-behavior: none;
@@ -9900,6 +9904,19 @@ g.edgeLabel.is-traced {
   flex-direction: column;
   background: var(--bg);
   color: var(--ink);
+}
+/* Tool Present follows Appearance: the floating controls take the theme's surface, not white. */
+.cable-present .presentation-bar,
+.cable-present .presentation-title,
+.cable-present .presentation-rotate-hint {
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+}
+.cable-present .presentation-more-menu {
+  background: color-mix(in srgb, var(--bg-elevated) 98%, transparent);
+}
+.cable-present .presentation-bar .btn,
+.cable-present .presentation-rotate-hint .btn {
+  background: var(--bg-elevated);
 }
 .cable-present-bar {
   display: flex;

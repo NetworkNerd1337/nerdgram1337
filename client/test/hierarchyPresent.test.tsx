@@ -61,7 +61,7 @@ describe("cable hierarchy presentation", () => {
     surface.remove();
   });
 
-  it("reads light present colors for hierarchy dots and rings", () => {
+  it("reads hierarchy dots and rings from the present surface, light for diagram Present", () => {
     document.documentElement.style.setProperty("--ink", "#e8eef5");
     document.documentElement.style.setProperty("--topo-router", "#7eafd6");
     document.documentElement.style.setProperty("--topo-switch", "#7dcaa0");
@@ -82,7 +82,9 @@ describe("cable hierarchy presentation", () => {
     expect(palette).not.toContain("#e8eef5");
     expect(palette).not.toContain("#7eafd6");
     const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
-    const present = css.slice(css.indexOf(".presentation {"), css.indexOf(".presentation:focus"));
+    // Diagram Present keeps the light colors. Tool Present (.cable-present) inherits the app theme.
+    const present = css.slice(css.indexOf(".presentation:not(.cable-present) {"), css.indexOf(".presentation {"));
+    expect(present.length).toBeGreaterThan(0);
     expect(present).toContain("--topo-router: #1e5c86");
     expect(present).toContain("--topo-switch: #2a6a4a");
     expect(present).toContain("--topo-firewall: #8a5a12");
