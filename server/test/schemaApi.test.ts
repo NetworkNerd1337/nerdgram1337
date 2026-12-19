@@ -150,8 +150,10 @@ describe("published schemas", () => {
     const spec = buildOpenApiSpec();
     const file = path.join(os.tmpdir(), `nerdgram-openapi-${process.pid}.json`);
     fs.writeFileSync(file, JSON.stringify(spec));
+    // Redocly CLI reports usage telemetry unless told not to. The project makes no outbound calls of its own, tests included.
     const lint = spawnSync(path.join(REPO_ROOT, "server/node_modules/.bin/redocly"), ["lint", file], {
       encoding: "utf8",
+      env: { ...process.env, REDOCLY_TELEMETRY: "off" },
     });
     fs.rmSync(file, { force: true });
     const output = `${lint.stdout ?? ""}\n${lint.stderr ?? ""}`;

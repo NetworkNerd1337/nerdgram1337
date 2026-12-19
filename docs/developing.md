@@ -17,6 +17,7 @@ NerdGram1337/                  (or NerdGram1337-main/ from the ZIP)
 ├── templates/                 six bundled starters
 ├── reference/                 offline Mermaid syntax pages
 ├── scripts/                   version check, version sync, changelog notes, docker smoke, CLI pack smoke
+│   └── doc-images/            SVG sources for guide pictures that ship as PNG
 ├── docs/demo.gif              animated README demo
 ├── docs/images/               README screenshots
 ├── docs/README.md             documentation index
