@@ -8,6 +8,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// The sidebar loads the Trash count itself on pages that do not pass one.
+vi.mock("../src/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api")>();
+  return { ...actual, api: { ...actual.api, trash: async () => ({ items: [] }) } };
+});
 vi.mock("../src/components/CommandPalette", () => ({
   CommandsButton: () => <button type="button">Commands</button>,
 }));

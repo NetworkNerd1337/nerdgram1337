@@ -91,7 +91,7 @@ export function WorkspaceSidebar() {
       search=""
       onSearch={() => navigate("/")}
       onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}
-      onOpenTrash={() => navigate("/")}
+      onOpenTrash={() => navigate("/?trash=1")}
     />
   );
 }
