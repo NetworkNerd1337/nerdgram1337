@@ -67,6 +67,22 @@ describe("cable and circuit links in the editor", () => {
     expect(parseDiagram(setLabelsInSource(setLabelsInSource(off, "circuit", true), "circuit", false)).circuitLabels).toBe(false);
   });
 
+  it("turns a kind's labels off with its last document, and leaves the other kind alone", () => {
+    let source = linkDocumentInSource(BODY, "cable", "A.cablemap.json");
+    source = linkDocumentInSource(source, "cable", "B.cablemap.json");
+    source = linkDocumentInSource(source, "circuit", "Lab.circuits.json");
+    source = setLabelsInSource(setLabelsInSource(source, "cable", true), "circuit", true);
+    const one = unlinkDocumentInSource(source, "cable", "A.cablemap.json");
+    expect(parseDiagram(one).cableLabels).toBe(true);
+    const none = unlinkDocumentInSource(one, "cable", "B.cablemap.json");
+    expect(parseDiagram(none).cableMaps).toEqual([]);
+    expect(none).not.toContain("cableLabels");
+    expect(parseDiagram(none).circuitLabels).toBe(true);
+    const neither = unlinkDocumentInSource(none, "circuit", "Lab.circuits.json");
+    expect(neither).not.toContain("circuitLabels");
+    expect(parseDiagram(neither).layers).toBe(true);
+  });
+
   it("adds encoded tags, skips IDs a link already has, and removes only the given IDs", () => {
     const first = addIdTags(BODY, "cable", ["hq>br1#0"], ["Patch 7"]);
     expect(first.added).toBe(1);

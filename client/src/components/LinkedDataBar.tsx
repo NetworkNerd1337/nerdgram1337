@@ -25,6 +25,8 @@ export type LinkedGroup = {
   labels: { on: boolean; name: string; short: string; title: string; onToggle: () => void } | null;
   onAdd?: () => void;
   addLabel: string;
+  /** Remove this kind's tags from the diagram, such as "Remove cable tags (3)". Left out when there are none. */
+  remove?: { label: string; onRemove: () => void };
   /** Checks other than a missing file, which shows on its document's row. */
   checks: LinkedCheck[];
   checksLabel: string;
@@ -172,6 +174,11 @@ function LinkedChip({ group, readOnly }: { group: LinkedGroup; readOnly: boolean
               {group.addLabel}
             </button>
           ) : null}
+          {group.remove ? (
+            <button type="button" className="editor-more-item" disabled={readOnly} onClick={() => closeThen(() => group.remove?.onRemove())}>
+              {group.remove.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </span>
@@ -216,8 +223,27 @@ function usePopover(
   }, [open, setOpen, rootRef, buttonRef, panelRef]);
 }
 
-/** One button for the kinds with nothing linked: a menu of their Add from actions. */
-function AddFromMenu({ groups, readOnly }: { groups: LinkedGroup[]; readOnly: boolean }) {
+/** One menu item of a `MenuButton`. */
+export type MenuItem = { key: string; label: string; onSelect: () => void; separatorBefore?: boolean };
+
+/** A button that opens a small menu, with the same close, focus, and window-edge rules as a linked chip's panel. */
+export function MenuButton({
+  label,
+  title,
+  className,
+  testId,
+  menuLabel,
+  items,
+  disabled = false,
+}: {
+  label: string;
+  title?: string;
+  className: string;
+  testId: string;
+  menuLabel: string;
+  items: MenuItem[];
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -225,41 +251,56 @@ function AddFromMenu({ groups, readOnly }: { groups: LinkedGroup[]; readOnly: bo
   const menuId = useId();
   usePopover(open, setOpen, rootRef, buttonRef, panelRef);
   return (
-    <span className="linked-chip-wrap" ref={rootRef} data-testid="linked-add-from">
+    <span className="linked-chip-wrap" ref={rootRef} data-testid={testId}>
       <button
         ref={buttonRef}
         type="button"
-        className={`linked-chip linked-add${open ? " is-open" : ""}`}
+        className={`${className}${open ? " is-open" : ""}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        disabled={readOnly}
-        title="Link an IP plan, cable map, or circuit inventory"
+        disabled={disabled}
+        title={title}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="linked-chip-text">Add from…</span>
+        <span className="linked-chip-text">{label}</span>
         <span className="linked-chip-caret" aria-hidden="true">
           ▾
         </span>
       </button>
       {open ? (
-        <div ref={panelRef} id={menuId} className="editor-more-menu linked-panel linked-add-menu" role="menu" aria-label="Add from">
-          {groups.map((group) => (
+        <div ref={panelRef} id={menuId} className="editor-more-menu linked-panel linked-menu" role="menu" aria-label={menuLabel}>
+          {items.map((item) => (
             <button
-              key={group.id}
+              key={item.key}
               type="button"
               role="menuitem"
-              className="editor-more-item"
+              className={`editor-more-item${item.separatorBefore ? " has-separator" : ""}`}
               onClick={() => {
                 setOpen(false);
-                group.onAdd?.();
+                item.onSelect();
               }}
             >
-              {group.addLabel}
+              {item.label}
             </button>
           ))}
         </div>
       ) : null}
     </span>
+  );
+}
+
+/** One button for the kinds with nothing linked: a menu of their Add from actions. */
+function AddFromMenu({ groups, readOnly }: { groups: LinkedGroup[]; readOnly: boolean }) {
+  return (
+    <MenuButton
+      label="Add from"
+      title="Link an IP plan, cable map, or circuit inventory"
+      className="linked-chip linked-add"
+      testId="linked-add-from"
+      menuLabel="Add from"
+      disabled={readOnly}
+      items={groups.map((group) => ({ key: group.id, label: group.addLabel, onSelect: () => group.onAdd?.() }))}
+    />
   );
 }

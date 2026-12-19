@@ -345,7 +345,7 @@ Tags are comment lines in the diagram body:
 %% nerdgram:tag core-rtr>dist-sw#1 l3 vrf:GUEST
 ```
 
-Those comment lines are the layer. Turning layers on also writes `layers: true` under `nerdgram:` in the front matter. There is no separate layers file. Add a view by writing another `%% nerdgram:tag` line. Removing a layer means deleting its tag line, or the tokens on that line, in the code. **Clear view**, **Clear free tags**, and **Clear all layers**, described below, delete those tokens for you and drop a line that has nothing left. You can edit the same lines by hand. Change which views a node or a link belongs to by editing its tokens.
+Those comment lines are the layer. Turning layers on also writes `layers: true` under `nerdgram:` in the front matter. There is no separate layers file. Add a view by writing another `%% nerdgram:tag` line. Removing a layer means deleting its tag line, or the tokens on that line, in the code. **Remove tags**, described below, deletes those tokens for you and drops a line that has nothing left. You can edit the same lines by hand. Change which views a node or a link belongs to by editing its tokens.
 
 Before:
 
@@ -371,7 +371,9 @@ A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one
 
 ### Clear and the layers lock
 
-**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing. **Clear view** removes that kind of tag from the current view, after a confirmation that says how many tags it removes. **Clear free tags** removes every free tag the same way, so those tags are not stuck behind **Clear all layers**. **Clear all layers** removes every tag except `l1`, `cable:`, and `circuit:`. A line that has no tags left is dropped.
+**Layers** cannot be turned off while L2, L3, VLAN, VRF, site, subnet, or a free tag still has content. The menu entry stays focusable and disabled, and its tooltip names those views. **Toggle layers** in the command palette shows the same message and does nothing.
+
+**Remove tags** on the layer row opens a menu. It lists only the kinds of tag the diagram has, each with a count: **L1 tags**, **L2 tags**, **L3 tags**, **VLAN tags**, **VRF tags**, **Site tags**, **Subnet tags**, **Free tags**, **Cable tags**, and **Circuit tags**. With more than one kind, it also has **Every tag**, which removes every tag line. While **Layers** is locked, it also has **Tags that keep Layers on**, which removes every tag except `l1`, `cable:`, and `circuit:` so the toggle unlocks. Each choice asks first, in a dialog that says how many tags it removes. A line that has no tags left is dropped. Removing tags never unlinks an IP plan, cable map, or circuit inventory. A read-only diagram has **Remove tags** turned off.
 
 Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
@@ -402,8 +404,8 @@ flowchart LR
 With layers on, the picker has a **Linked** row under the layer buttons. It keeps every linked document on one line:
 
 - One chip for each kind with a link: **IP plan**, **Cable map**, and **Circuits**. A chip names the document, or shows a count such as **Cable maps · 2** when several are linked. A ⚠ badge counts the checks that need a look, including a linked file that is not in the library.
-- Selecting a chip opens a panel. It lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then **Add from** for that kind. Escape or a click outside closes the panel.
-- **Add from…** opens a menu of the **Add from** actions for the kinds with nothing linked yet.
+- Selecting a chip opens a panel. It lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then **Add from** for that kind. When the diagram has tags of that kind, the panel ends with **Remove VLAN and subnet tags**, **Remove cable tags**, or **Remove circuit tags**, with a count. It asks first, the same as **Remove tags**, and the document stays linked. Escape or a click outside closes the panel.
+- **Add from** opens a menu of the **Add from** actions for the kinds with nothing linked yet.
 - **Labels** at the end of the row has the **IP**, **Cable**, and **Circuit** label buttons for the linked kinds, so turning labels on or off stays one click away.
 
 The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The **IP plan** chip's panel lists:
@@ -417,6 +419,7 @@ The picker checks the tags against the linked plans when the diagram opens and a
 - Removes every VLAN ID and subnet prefix the plan defines from every tag line. A VLAN range keeps the IDs the plan does not define. For example, `vlan:10-12` becomes `vlan:11,12` when the plan defines only 10. A tag line left with no tags is removed.
 - Keeps layer tags such as `l2`, and values the plan does not define, such as a hand-typed `subnet:` tag.
 - Keeps a value that another plan still linked to the diagram also defines.
+- Turns IP labels off when it unlinks the last plan, by removing `ipLabels`. The confirmation says so.
 - Leaves layered views on.
 
 **Unlink** waits until every linked plan has loaded, so a shared value is never removed by mistake. A read-only diagram has no **Unlink**.
@@ -514,7 +517,7 @@ flowchart LR
 
 With layers on, the **Cable map** chip in the picker's **Linked** row opens a panel with a link to each linked map, **Unlink**, and **Add from cable map**. **Cable** under **Labels** turns `nerdgram.cableLabels` on or off. The panel's checks list a linked map that is not in the library, with **Remove link**, and Cable IDs that no linked map defines, with **Open cable map**.
 
-**Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID in the map does not retag the diagram, so the old tag shows `⚠ not in cable map` until you tag the link again.
+**Unlink** asks first, then removes the map's path from `nerdgram.cableMaps` and the `cable:` tags of every ID that only this map defines. An ID that another linked map also defines stays. Unlinking the last map also removes `cableLabels`, so cable labels turn off, and the confirmation says so. Layered views stay on. **Unlink** waits until every linked map has loaded. Renaming or moving a cable map rewrites `nerdgram.cableMaps` in the diagrams that link it. Changing a Cable ID in the map does not retag the diagram, so the old tag shows `⚠ not in cable map` until you tag the link again.
 
 ### Link a diagram to a circuit inventory
 
@@ -542,7 +545,7 @@ The preview draws the link label `Example Fiber · 1 Gbps · EXA-100`. A second 
 - No warning for a disconnected circuit, or one with no contract end.
 - A tag that no linked inventory defines shows the ID and `⚠ not in inventory`.
 
-The **Circuits** chip in the layer picker's **Linked** row opens a panel with **Unlink** and **Add from circuit inventory**, and **Circuit** under **Labels** turns circuit labels on or off. The panel's checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map).
+The **Circuits** chip in the layer picker's **Linked** row opens a panel with **Unlink** and **Add from circuit inventory**, and **Circuit** under **Labels** turns circuit labels on or off. The panel's checks list a missing inventory, circuit IDs that no linked inventory defines, and each tagged circuit whose term ends within 90 days or has ended. **Unlink**, rename repair, and where the labels draw work as they do for [cable maps](#link-a-diagram-to-a-cable-map). Unlinking the last inventory removes `circuitLabels`.
 
 IP, cable, and circuit labels can all be on at once. On one link the lines are combined in that order, IP first, then cable, then circuit.
 

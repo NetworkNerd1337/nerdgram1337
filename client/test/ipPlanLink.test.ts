@@ -29,7 +29,7 @@ import { folderCountLabel } from "../src/lib/diagramLabel";
 import { selectionBreakdown, selectionCounts } from "../src/lib/dashboardSelection";
 import { choiceAvailable } from "../src/lib/layerPreview";
 import { displayName } from "../src/lib/paths";
-import { parseDiagram } from "../src/lib/frontMatter";
+import { applyDiagramPatch, DEFAULT_IP_LABELS, parseDiagram } from "../src/lib/frontMatter";
 import { layerChoices, parseElementTags } from "../../server/src/diagramLayers.ts";
 import { blankRow, emptyIpPlan, type IpPlanSubnet, type IpPlanVlan } from "../../server/src/ipplans/model.ts";
 import type { IpPlanIndex } from "../src/hooks/useWorkspace";
@@ -180,6 +180,22 @@ describe("Add from IP plan", () => {
     const unlinked = unlinkPlanInSource(linked, "Sites/Campus.ipplan.json");
     expect(parseDiagram(unlinked).ipPlans).toEqual([]);
     expect(unlinked).toContain("%% nerdgram:tag access vlan:20");
+  });
+
+  it("turns IP labels off with the last plan, and keeps them while another plan stays linked", () => {
+    const two = linkPlanInSource(linkPlanInSource(DIAGRAM, "Sites/Campus.ipplan.json"), "Sites/Branch.ipplan.json");
+    const labeled = applyDiagramPatch(two, { ipLabels: DEFAULT_IP_LABELS });
+    expect(labeled.ok).toBe(true);
+    const source = labeled.ok ? labeled.source : two;
+    expect(parseDiagram(source).ipLabels).not.toBeNull();
+    const one = unlinkPlanInSource(source, "Sites/Campus.ipplan.json");
+    expect(parseDiagram(one).ipPlans).toEqual(["Sites/Branch.ipplan.json"]);
+    expect(parseDiagram(one).ipLabels).not.toBeNull();
+    const none = unlinkPlanInSource(one, "Sites/Branch.ipplan.json");
+    expect(parseDiagram(none).ipPlans).toEqual([]);
+    expect(parseDiagram(none).ipLabels).toBeNull();
+    expect(none).not.toContain("ipLabels");
+    expect(parseDiagram(none).layers).toBe(true);
   });
 
   it("unlinking takes out every VLAN and subnet the plan added and keeps everything else", () => {

@@ -49,6 +49,30 @@ describe("layer controls", () => {
     return { preview };
   }
 
+  /** Open Remove tags and read its items. Closes the menu again. */
+  function menuLabels(): string[] {
+    const button = host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button');
+    act(() => button?.click());
+    const labels = [...(host?.querySelectorAll('[role="menuitem"]') ?? [])].map((item) => item.textContent ?? "");
+    act(() => button?.click());
+    return labels;
+  }
+
+  /** Pick a Remove tags item, then answer the styled confirmation. */
+  async function removeVia(label: string, answer = "[data-confirm-accept]") {
+    if (!host?.querySelector('[role="menu"]')) act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
+    const item = [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((button) => button.textContent === label);
+    expect(item).toBeDefined();
+    act(() => item?.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>(answer)?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
   it("hides the picker while layers are off, even when tag lines are present", () => {
     render(`${body}%% nerdgram:tag A l2\n`);
     expect(host?.querySelector(".layer-picker")).toBeNull();
@@ -95,7 +119,7 @@ describe("layer controls", () => {
     expect(localStorage.getItem("nerdgram.layerView")).toContain('"Lab/One.mmd":"all"');
   });
 
-  it("disables the toggle with the blocking views, and unlocks after Clear all layers", () => {
+  it("disables the toggle with the blocking views, and unlocks after removing the tags that keep Layers on", async () => {
     let text = withLayers("%% nerdgram:tag A l2\n%% nerdgram:tag B vlan:10\n");
     const draw = () => {
       act(() => root?.unmount());
@@ -109,10 +133,8 @@ describe("layer controls", () => {
     expect(toggle?.getAttribute("aria-disabled")).toBe("true");
     expect(toggle?.getAttribute("title")).toMatch(/L2/);
     expect(toggle?.getAttribute("title")).toMatch(/VLAN/);
-    const clearAll = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Clear all layers");
-    act(() => clearAll?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const remove = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Remove");
-    act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(menuLabels()).toEqual(["L2 tags (1)", "VLAN tags (1)", "Tags that keep Layers on (2)", "Every tag (2)"]);
+    await removeVia("Tags that keep Layers on (2)");
     expect(text).not.toContain("l2");
     expect(text).not.toContain("vlan:");
     draw();
@@ -120,23 +142,65 @@ describe("layer controls", () => {
     expect(unlocked?.hasAttribute("aria-disabled")).toBe(false);
   });
 
-  it("clears free tags without removing the other views", () => {
+  it("removes free tags without removing the other views", async () => {
     let text = withLayers("%% nerdgram:tag A l2 campus\n");
     render(text, (next) => {
       text = next;
     });
-    const clearFree = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Clear free tags");
-    act(() => clearFree?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const remove = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Remove");
-    act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await removeVia("Free tags (1)");
     expect(text).toContain("%% nerdgram:tag A l2");
     expect(text).not.toContain("campus");
+  });
+
+  it("lists cable and circuit tags, never offers an empty kind, and keeps the toggle unlocked", async () => {
+    let text = withLayers("%% nerdgram:tag A>B#0 cable:X-9 circuit:EXA-1\n");
+    render(text, (next) => {
+      text = next;
+    });
+    const toggle = [...(host?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Layers");
+    expect(toggle?.hasAttribute("aria-disabled")).toBe(false);
+    expect(host?.textContent).not.toContain("Clear all layers");
+    expect(menuLabels()).toEqual(["Cable tags (1)", "Circuit tags (1)", "Every tag (2)"]);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
+    await removeVia("Cable tags (1)");
+    expect(text).toContain("%% nerdgram:tag A>B#0 circuit:EXA-1");
+    expect(text).not.toContain("cable:");
+  });
+
+  it("asks in the styled dialog, and Cancel leaves the file alone", async () => {
+    let text = withLayers("%% nerdgram:tag A l2\n");
+    const before = text;
+    render(text, (next) => {
+      text = next;
+    });
+    expect(menuLabels()).toEqual(["L2 tags (1)"]);
+    await removeVia("L2 tags (1)", "[data-confirm-cancel]");
+    expect(text).toBe(before);
+    expect(host?.querySelector(".layer-confirm")).toBeNull();
+  });
+
+  it("hides Remove tags without tag lines and disables it while read-only", () => {
+    render(withLayers(""), () => undefined);
+    expect(host?.querySelector('[data-testid="layer-remove-tags"]')).toBeNull();
+    act(() => root?.unmount());
+    host?.remove();
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <MemoryRouter>
+          <LayerControls source={withLayers("%% nerdgram:tag A l2\n")} path="Lab/One.mmd" readOnly previewRef={{ current: null }} svgMark="" onSource={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    expect(host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.disabled).toBe(true);
   });
 
   it("does nothing from the palette while layers are locked", () => {
     let called = false;
     const command = layersPaletteCommand({
-      lockMessage: "Layers can't be turned off while L2 has content. Clear them first.",
+      lockMessage: "Layers can't be turned off while L2 has content. Remove those tags first with Remove tags.",
       readOnly: false,
       onToggle: () => {
         called = true;
@@ -221,6 +285,7 @@ describe("layer controls plan unlink", () => {
     expect(host?.querySelector('[data-testid="ip-link-chip"]')?.textContent).toContain("IP plan: Campus");
     expect(unlinkButton()).toBeNull();
     openChip();
+    expect(host?.querySelector(".linked-panel")?.textContent).toContain("Remove VLAN and subnet tags (1)");
     const button = unlinkButton();
     expect(button?.disabled).toBe(false);
     act(() => button?.click());
@@ -340,6 +405,7 @@ describe("layer controls cable and circuit chips", () => {
     expect(chip("cable")?.getAttribute("aria-expanded")).toBe("true");
     expect(host?.querySelector('[aria-label="Cable map checks"]')?.textContent).toContain("Not in a linked cable map: X-9");
     expect(host?.textContent).toContain("Add from cable map");
+    expect(host?.querySelector(".linked-panel")?.textContent).toContain("Remove cable tags (1)");
     act(() => host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab cables"]')?.click());
     expect(asked).toEqual(["Lab.cablemap.json"]);
     expect(host?.querySelector(".linked-panel")).toBeNull();
@@ -347,6 +413,7 @@ describe("layer controls cable and circuit chips", () => {
     expect(host?.querySelector<HTMLButtonElement>('button[aria-label="Unlink Lab circuits"]')?.disabled).toBe(true);
     expect(host?.querySelector('[aria-label="Circuit inventory checks"]')?.textContent).toContain("the term ends 2027-01-15, in 28 days");
     expect(host?.textContent).not.toContain("Add from circuit inventory");
+    expect(host?.querySelector(".linked-panel")?.textContent).not.toContain("Remove circuit tags");
     const toggle = host?.querySelector<HTMLButtonElement>('button[aria-label="Cable labels"]');
     expect(toggle?.textContent).toBe("Cable");
     expect(toggle?.getAttribute("aria-pressed")).toBe("false");

@@ -3507,17 +3507,6 @@ body.is-col-resizing * {
   font-size: 0.85rem;
 }
 
-.layer-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.layer-confirm p {
-  margin: 0;
-}
-
 .node.is-dimmed,
 g.edgeLabel.is-dimmed,
 path.is-dimmed {
@@ -10698,10 +10687,16 @@ g.edgeLabel.is-traced {
   font-size: 0.85rem;
   color: var(--ink);
 }
-.editor-more-menu.linked-panel.linked-add-menu {
+.editor-more-menu.linked-panel.linked-menu {
   width: max-content;
   gap: 0.15rem;
   padding: 0.35rem;
+}
+.linked-panel .editor-more-item.has-separator {
+  margin-top: 0.2rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+  padding-top: 0.5rem;
 }
 .linked-panel-title {
   margin: 0;

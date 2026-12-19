@@ -65,7 +65,7 @@ describe("cable and circuit tags", () => {
     expect(circuitTagId("vlan:10")).toBeNull();
   });
 
-  it("are not free tags, do not lock layers, and survive Clear all layers", () => {
+  it("are not free tags, do not lock layers, and survive removing the tags that keep layers on", () => {
     const source = "flowchart LR\n  A --> B\n  %% nerdgram:tag A>B#0 cable:X1 circuit:C1\n  %% nerdgram:tag A l2\n";
     const catalog = layerChoices(parseElementTags(source));
     expect(catalog.free).toBe(false);
@@ -75,6 +75,25 @@ describe("cable and circuit tags", () => {
     expect(cleared.source).toContain("%% nerdgram:tag A>B#0 cable:X1 circuit:C1");
     expect(cleared.source).not.toContain(" l2");
     expect(clearLayerTags(source, "free").removed).toBe(0);
+  });
+
+  it("can be removed on their own, with the IP plan values, or with every tag", () => {
+    const source =
+      "flowchart LR\n  A --> B\n  %% nerdgram:tag A>B#0 cable:X1 circuit:C1 vlan:10\n  %% nerdgram:tag A l1 subnet:10.0.0.0/24\n  %% nerdgram:tag B site:atl\n";
+    const cable = clearLayerTags(source, "cable");
+    expect(cable.removed).toBe(1);
+    expect(cable.source).toContain("%% nerdgram:tag A>B#0 circuit:C1 vlan:10\n");
+    const circuit = clearLayerTags(source, "circuit");
+    expect(circuit.removed).toBe(1);
+    expect(circuit.source).toContain("%% nerdgram:tag A>B#0 cable:X1 vlan:10\n");
+    const ip = clearLayerTags(source, "ip");
+    expect(ip.removed).toBe(2);
+    expect(ip.source).toContain("%% nerdgram:tag A>B#0 cable:X1 circuit:C1\n");
+    expect(ip.source).toContain("%% nerdgram:tag A l1\n");
+    expect(ip.source).toContain("%% nerdgram:tag B site:atl\n");
+    const every = clearLayerTags(source, "every");
+    expect(every.removed).toBe(6);
+    expect(every.source).toBe("flowchart LR\n  A --> B\n");
   });
 });
 
