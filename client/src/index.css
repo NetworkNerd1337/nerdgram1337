@@ -4340,6 +4340,28 @@ button.status-pill {
   color: var(--accent);
 }
 
+/* Use current lens: a check item at the top of the image formats. */
+.export-lens-item {
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+.export-lens-check {
+  flex: 0 0 1rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--accent);
+}
+.export-lens-name {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+/* Present this lens: names the view over the picture, in the diff legend's place. */
+.presentation-lens {
+  font-size: 0.82rem;
+}
+
 .editor-more-item[aria-disabled="true"] {
   color: var(--ink-soft);
   cursor: default;

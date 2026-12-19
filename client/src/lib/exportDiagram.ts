@@ -180,7 +180,21 @@ export type ExportOptions = {
   transparent?: boolean;
   /** When this returns true, the file is not downloaded. */
   isCancelled?: () => boolean;
+  /** Use current lens: dims what the view hides in every drawing the export makes. */
+  dim?: (svg: ParentNode) => void;
+  /** Use current lens: names the view, as the SVG description and under the title in HTML. */
+  caption?: string;
 };
+
+/** The lens caption as an SVG `<desc>`, the first child, so a reader of the file sees it. */
+function withCaption(svg: SVGSVGElement, caption: string | undefined): SVGSVGElement {
+  if (!caption) return svg;
+  const desc = svg.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "desc");
+  desc.setAttribute("data-nerdgram-lens", "");
+  desc.textContent = caption;
+  svg.insertBefore(desc, svg.firstChild);
+  return svg;
+}
 
 export type DiagramExportResult = {
   /** Set when PNG, JPG, or a canvas PDF was drawn below 2×. */
@@ -196,6 +210,8 @@ export async function exportDiagram(
   const safe = (baseName || "diagram").replace(/[^\w.-]+/g, "_");
   const live = svg.cloneNode(true) as SVGSVGElement;
   live.querySelectorAll(".nerdgram-link-badge").forEach((node) => node.remove());
+  options.dim?.(live);
+  withCaption(live, options.caption);
   const liveText = svgToString(live);
   const fill = exportBackgroundColor({
     transparent: format === "png" && options.transparent === true,
@@ -208,6 +224,10 @@ export async function exportDiagram(
     try {
       const rendered = await renderForExport(options.source, options.fallbackTheme);
       if (!svgHasForeignObject(rendered)) vector = elementFromSvg(rendered);
+      if (vector) {
+        options.dim?.(vector);
+        withCaption(vector, options.caption);
+      }
     } catch {
       vector = null;
     }
@@ -221,6 +241,13 @@ export async function exportDiagram(
     if (options.source?.trim()) {
       try {
         svgText = await renderForShare(options.source, options.fallbackTheme);
+        if (options.dim) {
+          const shared = elementFromSvg(svgText);
+          if (shared) {
+            options.dim(shared);
+            svgText = svgToString(shared);
+          }
+        }
       } catch {
         svgText = liveText;
       }
@@ -233,7 +260,7 @@ export async function exportDiagram(
     );
     const html = buildShareHtml({
       title: baseName || "diagram",
-      description: options.description,
+      description: [options.description, options.caption].filter((line) => line?.trim()).join(" ") || undefined,
       svg: svgText,
       background: pageBackground,
       foreground: shareForeground(pageBackground),

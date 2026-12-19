@@ -27,6 +27,9 @@ export function ExportFormatMenu({
   onLab,
   onOpenGenerate,
   onMermaidLabels,
+  lensName = null,
+  useLens = false,
+  onUseLens,
 }: {
   exporters: readonly LabExporter[];
   enabled: boolean;
@@ -35,6 +38,11 @@ export function ExportFormatMenu({
   onOpenGenerate?: (event: MouseEvent<HTMLAnchorElement>) => void;
   /** Downloads the Mermaid text with its labels written in. Shown only while a label setting is on. */
   onMermaidLabels?: () => void;
+  /** The lens or view the preview shows. Use current lens is offered only while one is set. */
+  lensName?: string | null;
+  /** Image and document exports draw that lens: its labels, with the rest dimmed. Off by default. */
+  useLens?: boolean;
+  onUseLens?: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -119,6 +127,25 @@ export function ExportFormatMenu({
           <p className="export-menu-heading" role="presentation">
             Image and document
           </p>
+          {lensName && onUseLens ? (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={useLens}
+              className="editor-more-item export-lens-item"
+              data-testid="export-use-lens"
+              title="SVG, PNG, JPG, PDF, and HTML draw the view the preview shows, with its labels and the rest dimmed"
+              onClick={() => onUseLens(!useLens)}
+            >
+              <span className="export-lens-check" aria-hidden="true">
+                {useLens ? "✓" : ""}
+              </span>
+              <span>
+                Use current lens
+                <span className="export-lens-name">{lensName}</span>
+              </span>
+            </button>
+          ) : null}
           {IMAGE_ITEMS.map((item) => (
             <button
               key={item.id}

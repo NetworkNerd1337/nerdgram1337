@@ -363,11 +363,20 @@ With layers on, the picker starts with a **Lens** row. A lens picks the view and
 
 A lens only narrows the labels the file turns on. It never turns on a kind the file has off. The hint after the lens buttons names what the preview draws, such as **Cable labels**, or **Cable labels are off** when the file has them off. Choosing a lens dims the other nodes and links in place. The layout does not move, and nothing is hidden.
 
-The lens changes the preview only. The file, the dashboard thumbnail, **Present**, and every export keep the full diagram and the labels the file turns on, whichever lens is showing. The lens is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own lens. A save, an external edit, or **Refresh from data** re-renders and applies the saved lens again.
+The lens changes the preview only. The file, the dashboard thumbnail, plain **Present**, and every export keep the full diagram and the labels the file turns on, whichever lens is showing, unless you ask for the lens as described in [Present and export a lens](#present-and-export-a-lens). The lens is stored in this browser, one per diagram path. It is not written to the file, to `<data>/.meta/`, or to the server. Another browser on the same library keeps its own lens. A save, an external edit, or **Refresh from data** re-renders and applies the saved lens again.
 
 **View** on the lens row picks a finer view: one VLAN, subnet, VRF, or site found in the tags. It is shown when the tags have any of those, and it reads **View: Lens view** until you pick one, then names it, such as **View: VLAN 10 · Users**. It opens a list with a search box, **Find a VLAN, subnet, VRF, or site**. **Lens view** is first and goes back to the lens's own view. Then come **VLANs**, **Subnets**, **VRFs**, and **Sites**, each row with how many nodes and links carry that value. When the diagram links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), VLANs and subnets show their names from the plan. A long subnet list shows the first six and a **+ N more** row. Typing filters every group by value, name, or group. Up and Down move, Enter picks, and Escape closes. A finer view dims everything outside it and keeps the labels of the current lens. It stays until you choose a lens again, and it is stored in this browser with the lens. In a narrow preview, the **Lens** title and the label hint are hidden so the row stays on one line. With no tag lines at all, the lens row shows a short hint that links to this section.
 
 The **N linked** button at the end of the lens row opens the [linked data panel](#linked-data-panel). Turning layers off clears the dimming.
+
+### Present and export a lens
+
+When a lens other than **Everything**, or a finer **View**, is showing, two more controls take it out of the editor. Both use the same view the preview shows: its labels, with the nodes and links outside it dimmed in place. The layout is the same as the full diagram. Nothing is hidden, and the file is not changed.
+
+- **Present this lens** sits next to **Present** on the preview toolbar. It opens Present on that view. A caption under the title names it, such as **WAN lens. Parts outside it are dimmed.** or **View: VLAN 10 · Users. Parts outside it are dimmed.** A diagram that Present opens through a link draws in full. Plain **Present**, **F5**, and the command palette still open the full diagram.
+- **Use current lens**, at the top of the editor's **Export** menu, is a checkbox that names the lens. It is off each time the editor opens. Checking it keeps the menu open. While it is on, SVG, PNG, the transparent PNG, JPG, PDF, and HTML draw the lens view. The title adds the lens, such as **Campus (WAN lens)**, and so does the file name, written the way every export writes it: `Campus_WAN_lens_.svg`. An SVG keeps the caption as its description, and an HTML file shows it after the diagram's description. **Mermaid with labels** and the lab exports keep the full file.
+
+With **Everything** showing and no finer view, neither control is shown. The dashboard thumbnail and **Share** on a card always draw the full diagram. The editor's Export menu has no Print. Use PDF, or print the HTML file, for a printed copy.
 
 ### Inspector
 
