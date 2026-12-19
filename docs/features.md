@@ -449,8 +449,10 @@ With layers on, the lens row ends with one button for every linked document. It 
 - **Link a document** at the top opens a menu of **Add from IP plan**, **Add from cable map**, and **Add from circuit inventory**.
 - One section for each kind with a link: **IP plan**, **Cable map**, and **Circuits**. Its colored dot matches the lens that uses it. Each section lists each linked document with a link that opens it, its path, and **Unlink**, then the checks with their actions, then a one-line summary, such as **2 cables tagged, all found in the map.**
 - The labels button in each section header, **IP labels**, **Cable labels**, or **Circuit labels**, turns that kind of label on or off in the file. It saves like any other diagram setting.
-- **Maintenance** at the bottom has **Remove tags**, described in [Clear and the layers lock](#clear-and-the-layers-lock), and **Write labels into file**, described in [Write labels into the file](#write-labels-into-the-file), when labels are on. A read-only diagram has both turned off.
+- **Maintenance** at the bottom has **Remove tags**, described in [Clear and the layers lock](#clear-and-the-layers-lock), and **Write labels into file**, described in [Write labels into the file](#write-labels-into-the-file), when labels are on.
 - **How linked data works** at the foot opens [How linked data fits together](#how-linked-data-fits-together) in a new tab.
+
+On a read-only diagram the panel only shows what is linked. **Link a document**, **Unlink**, and **Write labels into file** are not shown. The labels buttons and **Remove tags** are shown but turned off. The links that open each document still work.
 
 The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The **IP plan** section of the panel lists:
 
@@ -1318,7 +1320,7 @@ On these tabs, **Export** writes the strand report or the splice report. CSV has
 
 Exports are CSV, JSON, a new Mermaid `.mmd` of the connection view (a new file, never an overwrite), **from any folder you pick**, SVG, PNG, a PDF cut sheet, Print, and a label CSV.
 
-SVG and PNG follow the view you are on. The grid exports a table. Trace exports the cable or port in the trace field, and those buttons stay off until that field has text. Saved SVG uses the colours you see, written as colour values, so the file still has colour outside the app. Rack SVG uses the same status colours as the rack view. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A picture that would become too narrow is saved as more than one PNG, and the page says how many. A map with more than 48 runs draws the connection view as a list.
+SVG and PNG follow the view you are on. The grid exports a table. Trace exports the cable or port in the trace field, and those buttons stay off until that field has text. In the **Export** menu, Up and Down skip an item that is turned off, so every item that works stays in reach from the keyboard. Saved SVG uses the colours you see, written as colour values, so the file still has colour outside the app. Rack SVG uses the same status colours as the rack view. PNG uses the picture's view box, so a connection view is not a 300 pixel thumbnail. A picture that would become too narrow is saved as more than one PNG, and the page says how many. A map with more than 48 runs draws the connection view as a list.
 
 The PDF is a white landscape page. It includes every column that has a value, including building, floor, rack, RU, connector, jacket, pathway, test result, test date, trunk, and strand, and continues on another page when those columns do not fit. It repeats the column headings on each page. An empty field stays an empty cell in its column. It uses a Latin font. A character outside that set is shown as `?`, and the page says to use **Print**, then print to PDF, when the schedule has other scripts.
 

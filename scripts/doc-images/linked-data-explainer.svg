@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="'IBM Plex Sans', 'Segoe UI', Helvetica, Arial, sans-serif">
+<!--
+  Source for docs/images/linked-data-explainer.png, the picture in
+  docs/features.md#how-linked-data-fits-together. Maintainer tooling only:
+  it is not served, not in the npm package, and not in the Docker image.
+  The in-app guide does not serve SVG (server/src/bundledDocs.ts), so the
+  guide uses the PNG.
+
+  To update the PNG after editing this file:
+  1. Open this file in a Chromium-based browser at a 1200 x 800 viewport
+     with a device scale factor of 2, and save a screenshot of the <svg>
+     element with a transparent background. That gives 2400 x 1600.
+  2. Reduce it to a 256-color palette with no dithering, to keep the file
+     near 120 KB.
+  3. Replace docs/images/linked-data-explainer.png.
+
+  Keep the lens names, label names, and dot colors in step with
+  client/src/lib/lenses.ts and the light-theme --topo-firewall,
+  --topo-switch, --topo-router, and --topo-bundle values in
+  client/src/index.css. Every name in the picture is synthetic.
+-->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+    <style>
+      .card { fill: #ffffff; stroke: #d5dae1; stroke-width: 1.5; }
+      .h { font-size: 19px; font-weight: 700; fill: #111827; }
+      .t { font-size: 14.5px; fill: #374151; }
+      .s { font-size: 13px; fill: #6b7280; }
+      .mono { font-family: 'IBM Plex Mono', Menlo, Consolas, monospace; font-size: 13px; fill: #111827; }
+      .chip { fill: #f3f4f6; stroke: #d5dae1; }
+      .edge { stroke: #6b7280; stroke-width: 2; fill: none; }
+      .node { fill: #f9fafb; stroke: #374151; stroke-width: 1.5; }
+      .lab { font-size: 11.5px; fill: #111827; }
+      .lens { font-size: 14px; font-weight: 700; fill: #111827; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="800" rx="18" fill="#f5f6f8"/>
+  <text x="40" y="52" font-size="26" font-weight="700" fill="#111827">How a diagram uses your other documents</text>
+  <text x="40" y="80" class="t">Link documents once. Tags on nodes and links pick the rows they mean. Everything else is read from those tags.</text>
+
+  <!-- Left: linked documents -->
+  <text x="40" y="122" class="s" font-weight="700" letter-spacing="1">LINKED DOCUMENTS</text>
+
+  <rect x="40" y="134" width="330" height="138" rx="12" class="card"/>
+  <rect x="40" y="134" width="7" height="138" rx="3" fill="#2a6a4a"/>
+  <text x="62" y="164" class="h">IP and VLAN plan</text>
+  <text x="62" y="188" class="t">VLANs, subnets, VRFs, gateways, DHCP</text>
+  <rect x="62" y="204" width="290" height="28" rx="7" class="chip"/>
+  <text x="74" y="223" class="mono">vlan:10,30 · subnet:10.10.0.0/25</text>
+  <text x="62" y="256" class="s">Rich/Plan.ipplan.json</text>
+
+  <rect x="40" y="290" width="330" height="138" rx="12" class="card"/>
+  <rect x="40" y="290" width="7" height="138" rx="3" fill="#8a5a12"/>
+  <text x="62" y="320" class="h">Cable map</text>
+  <text x="62" y="344" class="t">Cable IDs, media, length, both ends</text>
+  <rect x="62" y="360" width="190" height="28" rx="7" class="chip"/>
+  <text x="74" y="379" class="mono">cable:MDF-IDF1-01</text>
+  <text x="62" y="412" class="s">Rich/Cables.cablemap.json</text>
+
+  <rect x="40" y="446" width="330" height="138" rx="12" class="card"/>
+  <rect x="40" y="446" width="7" height="138" rx="3" fill="#6a4e86"/>
+  <text x="62" y="476" class="h">Circuit inventory</text>
+  <text x="62" y="500" class="t">Carrier, bandwidth, ends, contract term</text>
+  <rect x="62" y="516" width="216" height="28" rx="7" class="chip"/>
+  <text x="74" y="535" class="mono">circuit:EXT-DIA-10001</text>
+  <text x="62" y="568" class="s">Rich/Circuits.circuits.json</text>
+
+  <!-- Arrows into the diagram -->
+  <path d="M370,203 C400,203 400,300 428,300" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,359 L428,359" class="edge" marker-end="url(#arrow)"/>
+  <path d="M370,515 C400,515 400,420 428,420" class="edge" marker-end="url(#arrow)"/>
+  <text x="40" y="608" class="s">Linked once, under nerdgram: in the diagram's front matter.</text>
+
+  <!-- Middle: the diagram -->
+  <text x="432" y="122" class="s" font-weight="700" letter-spacing="1">THE DIAGRAM</text>
+  <rect x="432" y="134" width="336" height="450" rx="12" class="card"/>
+  <text x="454" y="164" class="h">Branch 01.mmd</text>
+  <text x="454" y="188" class="t">A Mermaid flowchart with layers on</text>
+
+  <rect x="454" y="214" width="112" height="40" rx="20" class="node"/>
+  <text x="510" y="239" text-anchor="middle" class="lab">ISP A</text>
+  <rect x="636" y="214" width="112" height="40" rx="6" class="node"/>
+  <text x="692" y="239" text-anchor="middle" class="lab">Edge router</text>
+  <path d="M566,234 L632,234" class="edge" stroke="#6a4e86" marker-end="url(#arrow)"/>
+  <rect x="526" y="262" width="150" height="22" rx="5" fill="#efe9f8" stroke="#6a4e86"/>
+  <text x="601" y="277" text-anchor="middle" class="lab">EXT-DIA-10001 · 500M</text>
+
+  <rect x="454" y="330" width="112" height="40" rx="6" class="node"/>
+  <text x="510" y="355" text-anchor="middle" class="lab">Core switch</text>
+  <rect x="636" y="330" width="112" height="40" rx="6" class="node"/>
+  <text x="692" y="355" text-anchor="middle" class="lab">IDF 1 switch</text>
+  <path d="M566,350 L632,350" class="edge" marker-end="url(#arrow)"/>
+  <rect x="514" y="378" width="174" height="40" rx="5" fill="#fbf3e8" stroke="#8a5a12"/>
+  <text x="601" y="394" text-anchor="middle" class="lab">MDF-IDF1-01 · OM4 · 40 m</text>
+  <text x="601" y="410" text-anchor="middle" class="lab" fill="#2a6a4a">VLAN 10, 30</text>
+
+  <line x1="454" y1="446" x2="746" y2="446" stroke="#e5e7eb"/>
+  <text x="454" y="474" class="t" font-weight="700">Read from the tags:</text>
+  <text x="454" y="498" class="t">• labels on links and nodes</text>
+  <text x="454" y="520" class="t">• checks for missing rows and ending terms</text>
+  <text x="454" y="542" class="t">• hover details and the inspector</text>
+  <text x="454" y="564" class="t">• the lens and View dimming</text>
+
+  <!-- Right: tags you type, and the file -->
+  <text x="830" y="122" class="s" font-weight="700" letter-spacing="1">IN THE FILE</text>
+  <rect x="830" y="134" width="330" height="200" rx="12" class="card"/>
+  <rect x="830" y="134" width="7" height="200" rx="3" fill="#6b7280"/>
+  <text x="852" y="164" class="h">Tags you type</text>
+  <text x="852" y="188" class="t">Layers, sites, and your own words.</text>
+  <text x="852" y="208" class="t">They are not stored anywhere else.</text>
+  <rect x="852" y="226" width="34" height="28" rx="7" class="chip"/><text x="869" y="245" text-anchor="middle" class="mono">l1</text>
+  <rect x="894" y="226" width="34" height="28" rx="7" class="chip"/><text x="911" y="245" text-anchor="middle" class="mono">l2</text>
+  <rect x="936" y="226" width="34" height="28" rx="7" class="chip"/><text x="953" y="245" text-anchor="middle" class="mono">l3</text>
+  <rect x="978" y="226" width="78" height="28" rx="7" class="chip"/><text x="1017" y="245" text-anchor="middle" class="mono">site:HQ</text>
+  <rect x="1064" y="226" width="56" height="28" rx="7" class="chip"/><text x="1092" y="245" text-anchor="middle" class="mono">guest</text>
+  <text x="852" y="286" class="s">Linked tags and typed tags share the</text>
+  <text x="852" y="306" class="s">same comment lines in the file.</text>
+
+  <rect x="830" y="352" width="330" height="232" rx="12" class="card"/>
+  <text x="852" y="382" class="h">Saved as a Mermaid comment</text>
+  <rect x="852" y="396" width="290" height="78" rx="8" fill="#1f2937"/>
+  <text x="864" y="419" class="mono" style="fill:#e5e7eb;font-size:11.5px">%% nerdgram:tag core l3 site:HQ</text>
+  <text x="864" y="439" class="mono" style="fill:#e5e7eb;font-size:11.5px">%% nerdgram:tag core&gt;idf1#0 l1 l2</text>
+  <text x="864" y="459" class="mono" style="fill:#e5e7eb;font-size:11.5px">%% nerdgram:tag core&gt;idf1#0 vlan:10,30</text>
+  <text x="852" y="502" class="t">Mermaid skips these lines, so the file</text>
+  <text x="852" y="524" class="t">still opens in any Mermaid tool.</text>
+  <text x="852" y="552" class="s">Write labels into file turns the labels</text>
+  <text x="852" y="572" class="s">into plain text for sharing outside.</text>
+
+  <path d="M768,360 C800,360 800,430 828,430" class="edge" marker-end="url(#arrow)"/>
+
+  <!-- Bottom: lenses -->
+  <text x="40" y="646" class="s" font-weight="700" letter-spacing="1">LENSES: ONE CLICK PICKS THE VIEW AND THE LABELS</text>
+  <g transform="translate(40 660)">
+    <rect width="212" height="104" rx="12" class="card"/>
+    <circle cx="22" cy="28" r="7" fill="#8a5a12"/>
+    <text x="38" y="33" class="lens">Physical</text>
+    <text x="16" y="62" class="t">L1 links and nodes</text>
+    <text x="16" y="84" class="s">Cable labels</text>
+  </g>
+  <g transform="translate(264 660)">
+    <rect width="212" height="104" rx="12" class="card"/>
+    <circle cx="22" cy="28" r="7" fill="#2a6a4a"/>
+    <text x="38" y="33" class="lens">Switching</text>
+    <text x="16" y="62" class="t">L2 links and nodes</text>
+    <text x="16" y="84" class="s">VLAN labels</text>
+  </g>
+  <g transform="translate(488 660)">
+    <rect width="212" height="104" rx="12" class="card"/>
+    <circle cx="22" cy="28" r="7" fill="#1e5c86"/>
+    <text x="38" y="33" class="lens">Routing</text>
+    <text x="16" y="62" class="t">L3 links and nodes</text>
+    <text x="16" y="84" class="s">IP labels</text>
+  </g>
+  <g transform="translate(712 660)">
+    <rect width="212" height="104" rx="12" class="card"/>
+    <circle cx="22" cy="28" r="7" fill="#6a4e86"/>
+    <text x="38" y="33" class="lens">WAN</text>
+    <text x="16" y="62" class="t">Links with a circuit tag</text>
+    <text x="16" y="84" class="s">Circuit labels</text>
+  </g>
+  <g transform="translate(936 660)">
+    <rect width="224" height="104" rx="12" class="card"/>
+    <g transform="translate(22 28)"><path d="M0,0 L0,-7 A7,7 0 0 1 7,0 z" fill="#8a5a12"/><path d="M0,0 L7,0 A7,7 0 0 1 0,7 z" fill="#2a6a4a"/><path d="M0,0 L0,7 A7,7 0 0 1 -7,0 z" fill="#1e5c86"/><path d="M0,0 L-7,0 A7,7 0 0 1 0,-7 z" fill="#6a4e86"/></g>
+    <text x="38" y="33" class="lens">Everything</text>
+    <text x="16" y="62" class="t">The whole diagram</text>
+    <text x="16" y="84" class="s">Every label the file turns on</text>
+  </g>
+</svg>

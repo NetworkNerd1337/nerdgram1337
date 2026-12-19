@@ -6,6 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** In a cable map's [Export](docs/features.md#export) menu, Up and Down stopped on the first item that was turned off, such as **PNG (transparent)** and **JPG** on the schedule, so **PDF**, **Print**, **Labels**, and **Share (HTML)** could not be reached by moving down. Turned-off items are now skipped.
+- **Docs:** The [linked data panel](docs/features.md#linked-data-panel) section now says what a read-only diagram shows: **Link a document**, **Unlink**, and **Write labels into file** are hidden, and the labels buttons and **Remove tags** are turned off.
 - **Docs:** A picture in [How linked data fits together](docs/features.md#how-linked-data-fits-together) shows how a diagram uses a linked IP plan, cable map, and circuit inventory: tags pick the rows, typed tags share the same `%% nerdgram:tag` lines, and the five lenses pick the view and the labels. **How linked data works** at the foot of the linked data panel opens it.
 - **Changed:** [Diagram tools](docs/features.md#preview-toolbar) groups its items under **View**, **Linked data**, **Navigate**, and **Assist**, with a line between groups. The Add from items show their lens color. No item is removed or renamed, and each works as before. Up and Down skip the headings.
 - **Fixed:** In [Diagram tools](docs/features.md#preview-toolbar) on a read-only diagram, Up and Down stopped on the first item that was turned off, so **Links** and **Trace path** could not be reached from the keyboard. They now skip turned-off items.

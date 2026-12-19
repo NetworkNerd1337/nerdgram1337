@@ -30,6 +30,9 @@ const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?
   { id: "html", label: "Share (HTML)" },
 ];
 
+/** Items the arrow keys can reach. A `disabled` button cannot take focus, so it is skipped. */
+const FOCUSABLE_ITEM = '[role="menuitem"]:not(:disabled)';
+
 /** Picture exports for the open cable view, in the same menu shape as the diagram editor. */
 export function CableExportMenu({
   disabled,
@@ -66,12 +69,12 @@ export function CableExportMenu({
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     window.addEventListener("pointerdown", onPointer);
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    menuRef.current?.querySelector<HTMLElement>(FOCUSABLE_ITEM)?.focus();
     return () => window.removeEventListener("pointerdown", onPointer);
   }, [open]);
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_ITEM) ?? [])];
     const index = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
