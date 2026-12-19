@@ -48,7 +48,7 @@ export type TitleDocuments = {
 /** Hover lines for each node id and each link ref (`from>to#n`). Elements with nothing to show are left out. */
 export type DiagramTitles = LabelPlan;
 
-type PlanIndex = {
+export type PlanIndex = {
   vlans: Map<number, IpPlanVlan>;
   subnets: Map<string, IpPlanSubnet>;
   /** Subnet prefixes per VLAN ID, from each subnet's VLAN column. */
@@ -143,7 +143,8 @@ function lines(...values: string[]): string[] {
   return values.filter((value) => value.trim());
 }
 
-function planIndex(plans: readonly IpPlanDocument[]): PlanIndex {
+/** @internal Shared with the inspector. */
+export function planIndex(plans: readonly IpPlanDocument[]): PlanIndex {
   const index: PlanIndex = { vlans: new Map(), subnets: new Map(), vlanSubnets: new Map() };
   for (const plan of plans) {
     for (const row of plan.vlans) {
@@ -161,7 +162,8 @@ function planIndex(plans: readonly IpPlanDocument[]): PlanIndex {
   return index;
 }
 
-function vlanBlock(ids: readonly number[], plans: PlanIndex): string[] {
+/** @internal Shared with the inspector. */
+export function vlanBlock(ids: readonly number[], plans: PlanIndex): string[] {
   const shown = ids.slice(0, TITLE_VLAN_LIMIT);
   const out: string[] = [];
   for (const id of shown) {
@@ -187,7 +189,8 @@ function vlanBlock(ids: readonly number[], plans: PlanIndex): string[] {
   return out;
 }
 
-function subnetBlock(prefix: string, plans: PlanIndex): string[] {
+/** @internal Shared with the inspector. */
+export function subnetBlock(prefix: string, plans: PlanIndex): string[] {
   const row = plans.subnets.get(prefix);
   if (!row) return [`${prefix} · ${TITLE_NOT_IN_PLAN}`];
   const dhcp = row.dhcpStart.trim() && row.dhcpEnd.trim() ? `${row.dhcpStart.trim()}-${row.dhcpEnd.trim()}` : "";
@@ -227,7 +230,8 @@ function cableEndText(end: CableEnd): string {
     .join(" ");
 }
 
-function cableBlock(id: string, cables: NonNullable<ReturnType<typeof cableIndex>>): string[] {
+/** @internal Shared with the inspector. */
+export function cableBlock(id: string, cables: NonNullable<ReturnType<typeof cableIndex>>): string[] {
   const info = cables.get(id.toLowerCase());
   if (!info) return [`Cable ${id} · ${TITLE_NOT_IN_CABLE_MAP}`];
   if (info.kind === "trunk") {
@@ -270,7 +274,8 @@ function circuitEndText(circuit: Circuit, side: "a" | "z"): string {
   return [site, device, port ? `port ${port}` : ""].filter(Boolean).join(" ");
 }
 
-function circuitBlock(id: string, circuits: Map<string, Circuit>, today: number): string[] {
+/** @internal Shared with the inspector. */
+export function circuitBlock(id: string, circuits: Map<string, Circuit>, today: number): string[] {
   const circuit = circuits.get(id.toLowerCase());
   if (!circuit) return [`Circuit ${id} · ${TITLE_NOT_IN_INVENTORY}`];
   const a = circuitEndText(circuit, "a");

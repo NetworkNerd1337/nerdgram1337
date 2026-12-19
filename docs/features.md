@@ -30,6 +30,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Layered views](#layered-views)
   - [Turning layers on](#turning-layers-on)
   - [Lenses and the layer picker](#lenses-and-the-layer-picker)
+  - [Inspector](#inspector)
   - [Tag lines](#tag-lines)
   - [Tag syntax](#tag-syntax)
   - [Which elements a view shows](#which-elements-a-view-shows)
@@ -351,6 +352,18 @@ The lens changes the preview only. The file, the dashboard thumbnail, **Present*
 **View**, under the lens row, has the finer views: a VLAN number from 1 to 4094, and each VRF, site, and subnet found in the tags. It is shown when the tags have any of those. The VLAN box suggests the VLANs that are tagged. When the diagram links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), the suggestions and the subnet buttons show the names from the plan. A finer view dims everything outside it and keeps the labels of the current lens. It stays until you choose a lens again. With no tag lines at all, the lens row shows a short hint that links to this section.
 
 The **N linked** button at the end of the lens row opens the [linked data panel](#linked-data-panel). Turning layers off clears the dimming.
+
+### Inspector
+
+With layers on, clicking a node or a link in the preview opens the **inspector** at the right edge of the preview. It shows everything linked to that one element, so you do not have to read the labels, the hover text, and the tag lines separately. The preview keeps its zoom and pan, and the clicked element is outlined. Clicking the code still moves the cursor to the element, as before. Clicking the empty canvas, **Escape**, or the close button closes the inspector.
+
+- The header names the element, such as **Core switch → IDF 1 switch** for a link, with its tag ref, such as `core>idf1#0`.
+- **Physical**, **Switching**, **Routing**, and **WAN** sections, with the lens colors, show what the linked documents say about the element's own tags: the cable from the [cable map](#link-a-diagram-to-a-cable-map), the VLANs from the [IP plan](#link-a-diagram-to-an-ip-plan), the subnets and VRFs, and the circuit from the [circuit inventory](#link-a-diagram-to-a-circuit-inventory). Each section has **Open in cable map**, **Open in IP plan**, or **Open in circuit inventory** for the document that defines the value. A value no linked document defines is marked ⚠. A section with nothing tagged says so, such as **No circuit on this link.**
+- **Tags** lists the element's tags as chips. **×** on a chip removes that tag from the element's tag lines, and a line left with no tags is removed. **Add tag** adds one or more tags typed in the box, separated by spaces, and suggests the tags the diagram already uses. Both edit the `%% nerdgram:tag` lines in the code, so they save and undo like typing.
+- **Show in code** selects the element's tag line in the code, or the element itself when it has no tag line.
+- **Add from** opens **Add from IP plan**, **Add from cable map**, or **Add from circuit inventory**.
+
+A read-only diagram shows the inspector without the chip buttons, **Add tag**, and **Add from**. The inspector is not in the file, Present, or the exports.
 
 ### Tag lines
 
