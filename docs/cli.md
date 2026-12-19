@@ -241,6 +241,8 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/cablemaps/import` |
 | none | `GET /api/v1/cablemaps/templates` |
 | none | `GET /api/v1/cablemaps/trace` |
+| none | `GET /api/v1/cablemaps/usage` |
+| none | `POST /api/v1/cablemaps/retag` |
 | none | `GET /api/v1/circuits` |
 | none | `GET /api/v1/circuits/content` |
 | none | `POST /api/v1/circuits` |
@@ -250,6 +252,8 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/circuits/csv` |
 | none | `POST /api/v1/circuits/import` |
 | none | `GET /api/v1/circuits/templates` |
+| none | `GET /api/v1/circuits/usage` |
+| none | `POST /api/v1/circuits/retag` |
 | none | `GET /api/v1/runbooks` |
 | none | `GET /api/v1/runbooks/content` |
 | none | `POST /api/v1/runbooks` |

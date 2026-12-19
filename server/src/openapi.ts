@@ -123,6 +123,38 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     summary: "Rewrite VLAN and subnet tags in the diagrams that link a plan, after a VLAN ID or prefix changed.",
     tag: "IP and VLAN plans",
   },
+  {
+    method: "get",
+    path: "/cablemaps/usage",
+    scope: "read",
+    operationId: "getCableMapUsage",
+    summary: "The diagrams that link a cable map, and which of its Cable IDs their elements tag.",
+    tag: "Cable maps",
+  },
+  {
+    method: "post",
+    path: "/cablemaps/retag",
+    scope: "write",
+    operationId: "retagCableMapDiagrams",
+    summary: "Rewrite cable tags in the diagrams that link a cable map, after a Cable ID changed.",
+    tag: "Cable maps",
+  },
+  {
+    method: "get",
+    path: "/circuits/usage",
+    scope: "read",
+    operationId: "getCircuitInventoryUsage",
+    summary: "The diagrams that link a circuit inventory, and which of its circuit IDs their elements tag.",
+    tag: "Circuit inventories",
+  },
+  {
+    method: "post",
+    path: "/circuits/retag",
+    scope: "write",
+    operationId: "retagCircuitInventoryDiagrams",
+    summary: "Rewrite circuit tags in the diagrams that link a circuit inventory, after a circuit ID changed.",
+    tag: "Circuit inventories",
+  },
 ];
 
 /**
@@ -767,6 +799,27 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
           },
         },
       }, ["path", "changes"]);
+    case "retagCableMapDiagrams":
+    case "retagCircuitInventoryDiagrams": {
+      const cable = operationId === "retagCableMapDiagrams";
+      const one = cable ? "cable map" : "circuit inventory";
+      const id = cable ? "Cable ID" : "circuit ID";
+      return jsonBody(`Rewrite tags in every diagram that links this ${one}. The old ID matches with case ignored. A locked diagram, or one that changed while the call ran, is skipped and listed.`, {
+        path: { type: "string", description: cable ? "Cable map path ending in .cablemap.json." : "Circuit inventory path ending in .circuits.json." },
+        changes: {
+          type: "array",
+          description: `Each change is an old and a new ${id}. At most 500.`,
+          items: {
+            type: "object",
+            properties: {
+              from: { type: "string", description: `The ${id} the diagrams use now.` },
+              to: { type: "string", description: `The new ${id}.` },
+            },
+            required: ["from", "to"],
+          },
+        },
+      }, ["path", "changes"]);
+    }
     default:
       return toolOperationBody(operationId);
   }
@@ -956,6 +1009,10 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       ];
     case "getIpPlanUsage":
       return [{ ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." }];
+    case "getCableMapUsage":
+      return [{ ...pathQuery, required: true, description: "Cable map path ending in .cablemap.json." }];
+    case "getCircuitInventoryUsage":
+      return [{ ...pathQuery, required: true, description: "Circuit inventory path ending in .circuits.json." }];
     case "getIpPlanNextFree":
       return [
         { ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." },

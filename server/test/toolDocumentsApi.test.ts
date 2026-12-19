@@ -271,6 +271,36 @@ describe("tool documents in /api/v1", () => {
     expect(await fs.readFile(path.join(dir, "Net.mmd"), "utf8")).toContain(`vlan:${next}`);
   });
 
+  it("reports and retags cable and circuit IDs in linked diagrams", async () => {
+    const api = as(writer);
+    await api.post("/api/v1/cablemaps", { path: "Campus.cablemap.json", template: FIRST_TEMPLATE.cablemaps });
+    const cable = ((await as(reader).get("/api/v1/cablemaps/content", { path: "Campus.cablemap.json" })).body.document.runs as { label: string }[])
+      .map((run) => run.label)
+      .find(Boolean)!;
+    await api.post("/api/v1/circuits", { path: "Wan.circuits.json", template: FIRST_TEMPLATE.circuits });
+    const circuit = ((await as(reader).get("/api/v1/circuits/content", { path: "Wan.circuits.json" })).body.document.circuits as { circuitId: string }[])
+      .map((row) => row.circuitId)
+      .find(Boolean)!;
+    const encode = (value: string) => value.replace(/[%\s]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+    const diagram = `---\nnerdgram:\n  cableMaps:\n    - Campus.cablemap.json\n  circuitInventories:\n    - Wan.circuits.json\n---\nflowchart LR\n  a --> b\n  %% nerdgram:tag a>b cable:${encode(cable)} circuit:${encode(circuit)}\n`;
+    expect((await api.put("/api/v1/diagrams", { path: "Links.mmd", content: diagram, force: true })).status).toBe(200);
+
+    const cables = await as(reader).get("/api/v1/cablemaps/usage", { path: "Campus.cablemap.json" });
+    expect(cables.status, JSON.stringify(cables.body)).toBe(200);
+    expect(cables.body.ids).toEqual({ [cable]: ["Links.mmd"] });
+    const circuits = await as(reader).get("/api/v1/circuits/usage", { path: "Wan.circuits.json" });
+    expect(circuits.body.ids).toEqual({ [circuit]: ["Links.mmd"] });
+    expect((await as(reader).get("/api/v1/circuits/usage", { path: "Campus.cablemap.json" })).status).toBe(400);
+
+    expect((await as(reader).post("/api/v1/cablemaps/retag", { path: "Campus.cablemap.json", changes: [{ from: cable, to: "NEW-CABLE" }] })).status).toBe(403);
+    expect((await api.post("/api/v1/cablemaps/retag", { path: "Campus.cablemap.json", changes: [] })).status).toBe(400);
+    const cableRetag = await api.post("/api/v1/cablemaps/retag", { path: "Campus.cablemap.json", changes: [{ from: cable, to: "NEW-CABLE" }] });
+    expect(cableRetag.body).toEqual({ updated: ["Links.mmd"], skippedLocked: [], skippedChanged: [] });
+    const circuitRetag = await api.post("/api/v1/circuits/retag", { path: "Wan.circuits.json", changes: [{ from: circuit, to: "NEW-CIRCUIT" }] });
+    expect(circuitRetag.body).toEqual({ updated: ["Links.mmd"], skippedLocked: [], skippedChanged: [] });
+    expect(await fs.readFile(path.join(dir, "Links.mmd"), "utf8")).toContain("%% nerdgram:tag a>b cable:NEW-CABLE circuit:NEW-CIRCUIT");
+  });
+
   it("respects an editor lock on a tool document", async () => {
     const api = as(writer);
     const created = await api.post("/api/v1/runbooks", { path: "Change.runbook.json", template: FIRST_TEMPLATE.runbooks });
@@ -289,7 +319,7 @@ describe("tool documents in /api/v1", () => {
   it("describes every tool route in the OpenAPI document", () => {
     const spec = buildOpenApiSpec() as { paths: Record<string, Record<string, { operationId: string; responses: Record<string, { content?: Record<string, unknown> }>; requestBody?: unknown }>>; tags: { name: string }[] };
     const ids = new Set(Object.values(spec.paths).flatMap((methods) => Object.values(methods).map((operation) => operation.operationId)));
-    for (const operationId of [...Object.keys(TOOL_OPERATIONS), "traceCableMap", "getRackElevationSvg", "getIpPlanUsage", "retagIpPlanDiagrams"]) {
+    for (const operationId of [...Object.keys(TOOL_OPERATIONS), "traceCableMap", "getRackElevationSvg", "getIpPlanUsage", "retagIpPlanDiagrams", "getCableMapUsage", "retagCableMapDiagrams", "getCircuitInventoryUsage", "retagCircuitInventoryDiagrams"]) {
       expect(ids.has(operationId), operationId).toBe(true);
     }
     expect(spec.paths["/api/v1/runbooks/csv"]!.get!.responses["200"]!.content).toHaveProperty("text/csv");

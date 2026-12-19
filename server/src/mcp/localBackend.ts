@@ -14,6 +14,7 @@ import fs from "node:fs/promises";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
 import * as toolDocuments from "../toolDocuments.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
+import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { sourceWithBakedLabels, sourceWithDiagramLabels } from "../diagramLabelSource.js";
 
@@ -292,6 +293,13 @@ export function createLocalBackend(options: {
     },
     ipPlanRetag(input) {
       return retagIpPlanDiagrams(toolDocuments.requireToolPath(input.path, "ipplans").path, parseRetagChanges(input.changes));
+    },
+    linkedIdUsage(kind, filePath) {
+      return readLinkedIdUsage(kind, toolDocuments.requireToolPath(filePath, kind === "cable" ? "cablemaps" : "circuits").path);
+    },
+    linkedIdRetag(kind, input) {
+      const target = toolDocuments.requireToolPath(input.path, kind === "cable" ? "cablemaps" : "circuits");
+      return retagLinkedIdDiagrams(kind, target.path, parseLinkedIdChanges(input.changes, kind === "cable" ? "Cable ID" : "circuit ID"));
     },
   };
 }

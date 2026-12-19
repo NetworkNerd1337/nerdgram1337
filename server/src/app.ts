@@ -26,6 +26,7 @@ import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
+import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import {
@@ -1580,6 +1581,38 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       sendError(res, err);
     }
   });
+
+  for (const [segment, kind, label] of [
+    ["cablemaps", "cable", "Cable ID"],
+    ["circuits", "circuit", "circuit ID"],
+  ] as const) {
+    app.get(`/api/${segment}/usage`, async (req, res) => {
+      try {
+        const filePath = String(req.query.path || "");
+        if (!filePath) {
+          res.status(400).json({ error: "path is required", code: "invalid" });
+          return;
+        }
+        res.json(await linkedIdUsage.readLinkedIdUsage(kind, filePath));
+      } catch (err) {
+        sendError(res, err);
+      }
+    });
+
+    app.post(`/api/${segment}/retag`, async (req, res) => {
+      try {
+        const filePath = String(req.body?.path || "");
+        if (!filePath) {
+          res.status(400).json({ error: "path is required", code: "invalid" });
+          return;
+        }
+        const changes = linkedIdUsage.parseLinkedIdChanges(req.body?.changes, label);
+        res.json(await linkedIdUsage.retagLinkedIdDiagrams(kind, filePath, changes));
+      } catch (err) {
+        sendError(res, err);
+      }
+    });
+  }
 
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {

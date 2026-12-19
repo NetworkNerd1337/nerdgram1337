@@ -20,6 +20,7 @@ vi.mock("../src/api", () => ({
     }
   },
   api: {
+    linkedIdUsage: vi.fn(async () => ({ path: "", diagrams: [], ids: {} })),
     readCableMap,
     exportCableDiagram,
     acquireLock: vi.fn(async () => ({ token: "tok", sessionId: "tab", heartbeatEveryMs: 60_000 })),

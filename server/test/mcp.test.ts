@@ -533,6 +533,11 @@ describe("MCP server", () => {
       await call("nerdgram_rack_elevation", { path: "Sites/Hall.racks.json" });
       await call("nerdgram_document_import", { path: "Sites/Campus.cablemap.json", text: "Cable ID,Source panel,Destination panel\nC-1,FPP1,FPP2\n" });
       await call("nerdgram_cable_trace", { path: "Sites/Campus.cablemap.json", cable: "C-1" });
+      await call("nerdgram_cablemap_usage", { path: "Sites/Campus.cablemap.json" });
+      await call("nerdgram_cablemap_retag", { path: "Sites/Campus.cablemap.json", changes: [{ from: "C-1", to: "C-2" }] });
+      await call("nerdgram_document_import", { path: "Sites/Wan.circuits.json", text: "Circuit ID,Carrier\nEXA-1,Example Fiber\n" });
+      await call("nerdgram_circuit_usage", { path: "Sites/Wan.circuits.json" });
+      await call("nerdgram_circuit_retag", { path: "Sites/Wan.circuits.json", changes: [{ from: "EXA-1", to: "EXA-2" }] });
       await call("nerdgram_document_create", { path: "Sites/Lab.ipplan.json", template: IPPLAN_TEMPLATES[0]!.id });
       await call("nerdgram_ipplan_usage", { path: "Sites/Lab.ipplan.json" });
       await call("nerdgram_ipplan_next_free", { path: "Sites/Lab.ipplan.json", block: "198.51.100.0/24", length: 25 });

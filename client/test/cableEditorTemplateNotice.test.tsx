@@ -23,6 +23,7 @@ vi.mock("../src/api", () => ({
     }
   },
   api: {
+    linkedIdUsage: vi.fn(async () => ({ path: "", diagrams: [], ids: {} })),
     readCableMap,
     createCableTemplate,
     readCableTemplate: vi.fn(),

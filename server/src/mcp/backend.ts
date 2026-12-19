@@ -83,4 +83,7 @@ export type McpBackend = {
   ipPlanNextFree(input: { path: string; block: string; length: number; vrf?: string; count?: number }): Promise<unknown>;
   ipPlanConfig(input: { path: string; vendor: string; vrf?: string; includeDeprecated?: boolean; sections?: string[] }): Promise<unknown>;
   ipPlanRetag(input: { path: string; changes: unknown }): Promise<unknown>;
+  /** Where a cable map's Cable IDs or a circuit inventory's circuit IDs are used. */
+  linkedIdUsage(kind: "cable" | "circuit", path: string): Promise<unknown>;
+  linkedIdRetag(kind: "cable" | "circuit", input: { path: string; changes: unknown }): Promise<unknown>;
 };
