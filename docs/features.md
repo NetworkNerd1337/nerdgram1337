@@ -257,7 +257,7 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 
 ### Pan, zoom, and Fit
 
-The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Classic dark, Neo dark, and the Redux dark themes use Mermaid's `#333` page color. Mermaid 13's Dark theme uses its navy `#13141f`. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Theme, Look, and Layout are as wide as their longest choice, and the spare space stays between Preview and Theme. Exports are unchanged, and a transparent PNG stays transparent.
+The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Classic dark, Neo dark, and the Redux dark themes use Mermaid's `#333` page color. Mermaid 13's Dark theme uses its navy `#13141f`. A theme set in a `%%{init}%%` directive counts, because Mermaid applies it over the front matter. The Theme menu shows it, and the preview, Present, HTML share, and exports use its page color. Picking another theme moves the directive into the front matter first, so the new theme shows. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Theme, Look, and Layout are as wide as their longest choice, and the spare space stays between Preview and Theme. Exports are unchanged, and a transparent PNG stays transparent.
 
 The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans.
 
@@ -1053,7 +1053,7 @@ NerdGram bundles Mermaid 13. Its built-in themes are `default`, `dark`, `auto`, 
 
 - `default` and `dark` are Mermaid 13's new themes. `classic` and `classic-dark` are the themes Mermaid 12 called `default` and `dark`. A file that sets `theme: default` or `theme: dark` draws with the new look. Set `classic` or `classic-dark` to keep the old one.
 - `auto` follows the light or dark setting of the computer that draws the diagram.
-- Looks are `classic` and `handDrawn`. Mermaid 13 has no `neo` look. A file that still sets `look: neo` and no theme is drawn with the `neo-dark` theme, the Neo theme on NerdGram's dark default, and a warning suggests setting `theme: neo` (or `neo-dark`) instead. A theme in the file wins. The menu shows that value as **Neo (Mermaid 12)** until you change it.
+- Looks are `classic` and `handDrawn`. Mermaid 13 has no `neo` look. A file that still sets `look: neo` and no theme is drawn with the `neo-dark` theme, the Neo theme on NerdGram's dark default, and a warning suggests setting `theme: neo-dark` and removing the look. A theme in the file wins, and the warning names that theme. Applying a style preset saved on Mermaid 12 with `look: neo` writes `theme: neo-dark`, or the preset's own theme, and no look. The menu shows that value as **Neo (Mermaid 12)** until you change it.
 - Layouts are `layered` (Mermaid's default), `grid`, `tidy-tree`, `elk`, `elk.stress`, `elk.force`, `elk.mrtree`, and `elk.radial`. `tidy-tree` is for mindmaps. `dagre` still works and is shown as **Layered (dagre)**. The ELK options in Diagram info show for every `elk` layout.
 - Flowchart curves add `rounded`.
 

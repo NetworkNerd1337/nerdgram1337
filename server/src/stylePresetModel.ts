@@ -1,5 +1,6 @@
 import {
   ELK_NODE_PLACEMENTS,
+  FALLBACK_THEME,
   FLOWCHART_CURVES,
   LEGACY_MERMAID_LAYOUTS,
   LEGACY_MERMAID_LOOKS,
@@ -7,6 +8,7 @@ import {
   MERMAID_LOOKS,
   MERMAID_THEMES,
   applyDiagramPatch,
+  isDarkMermaidTheme,
   parseDiagram,
   type ApplyResult,
   type DiagramDocument,
@@ -419,7 +421,8 @@ export function styleFromDiagram(doc: DiagramDocument): StyleSnapshot {
  * cleared, so the diagram matches the preset. Title, description, notes,
  * tags, and the diagram body stay as they are.
  */
-export function applyStyleToSource(source: string, style: StyleSnapshot): ApplyResult {
+export function applyStyleToSource(source: string, preset: StyleSnapshot): ApplyResult {
+  const style = withoutNeoLook(preset);
   const parsed = parseDiagram(source);
   if (parsed.malformed) {
     return {
@@ -475,8 +478,20 @@ function pushChange(changes: StyleChange[], field: string, label: string, before
   changes.push({ field, label, before: from, after: to });
 }
 
+/**
+ * Mermaid 13 has no `neo` look. A preset saved on Mermaid 12 with `look: neo`
+ * applies as the theme NerdGram draws such a file with: its own theme if it
+ * has one, otherwise `neo` or `neo-dark` to match the app default.
+ */
+export function withoutNeoLook(style: StyleSnapshot): StyleSnapshot {
+  if (style.look !== "neo") return style;
+  const theme = style.theme ?? (isDarkMermaidTheme(FALLBACK_THEME) ? "neo-dark" : "neo");
+  return { ...style, theme, look: null };
+}
+
 /** What Apply will change. The list is empty when the file already matches the preset. */
-export function styleChanges(current: DiagramDocument, next: StyleSnapshot): StyleChange[] {
+export function styleChanges(current: DiagramDocument, preset: StyleSnapshot): StyleChange[] {
+  const next = withoutNeoLook(preset);
   const changes: StyleChange[] = [];
   pushChange(changes, "theme", "Theme", current.theme, next.theme);
   pushChange(changes, "look", "Look", current.look, next.look);
