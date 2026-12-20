@@ -21,6 +21,7 @@ vi.mock("../src/api", async () => {
     api: {
       ...actual.api,
       topology,
+      readFile: vi.fn(async () => ({ path: "Lab.mmd", name: "Lab.mmd", content: "", mtimeMs: 0, size: 0, hash: "" })),
       ouiStatus,
       syncOui,
       tree: vi.fn(async () => ({ tree: [] })),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   choiceId,
@@ -16,7 +16,7 @@ import {
 import { readAstFacts } from "../lib/mermaidFacts";
 import { inspectMermaid } from "../lib/mermaidRender";
 import { applyDiagramPatch, DEFAULT_IP_LABELS, diagramConfigKey, parseDiagram } from "../lib/frontMatter";
-import { choiceAvailable, layersPaletteCommand, markLayerPreview, readLayerChoice, shownFor, toggleLayers, writeLayerChoice } from "../lib/layerPreview";
+import { choiceAvailable, layersPaletteCommand, markLayerPreview, shownFor, toggleLayers } from "../lib/layerPreview";
 import { registerCommands } from "../lib/commands";
 import { DocsLink } from "./DocsLink";
 import type { PlanTagCheck } from "../lib/ipPlanLink";
@@ -27,10 +27,11 @@ import { racksEditHref } from "../lib/rackPaths";
 import { labelsOnIn, setLabelsInSource, type IdTagCheck, type LinkedDocKind } from "../lib/linkedDocs";
 import { contractMessage } from "../../../server/src/linkedDataLint.ts";
 import { LinkedDataButton, type LinkedGroup, type MenuItem } from "./LinkedDataBar";
-import { ViewPicker } from "./ViewPicker";
+import { LensRow } from "./LensRow";
 import { isFineChoice, viewGroups } from "../lib/viewPicker";
 import { useLens } from "../hooks/useLens";
-import { effectiveLens, lensAvailable, lensById, lensLabelHint, LENSES, type LensId } from "../lib/lenses";
+import { useLayerChoice } from "../hooks/useLayerChoice";
+import { effectiveLens, lensById, lensLabelHint, type LensId } from "../lib/lenses";
 import { confirmChoice } from "../lib/confirmChoice";
 
 const DOCS = "/docs/docs/features.md#layered-views";
@@ -92,9 +93,7 @@ export function LayerControls({
   const tags = useMemo(() => parseElementTags(source), [source]);
   const catalog = useMemo(() => layerChoices(tags), [tags]);
   const tagCounts = useMemo(() => countTags(source), [source]);
-  const storedChoice = readLayerChoice(path);
-  const [override, setOverride] = useState<{ path: string; choice: LayerChoice } | null>(null);
-  const choice = override?.path === path ? override.choice : storedChoice;
+  const [choice, setChoice] = useLayerChoice(path, onViewChange);
   const [ownLens, setOwnLens] = useLens(path);
   const lens = lensProp ?? effectiveLens(ownLens, catalog, layersOn);
   const pickLens = onLens ?? setOwnLens;
@@ -138,15 +137,13 @@ export function LayerControls({
 
   useEffect(() => {
     if (!layersOn || choiceAvailable(choice, catalog)) return;
-    setOverride({ path, choice: { kind: "all" } });
-    writeLayerChoice(path, { kind: "all" });
-  }, [catalog, choice, layersOn, path]);
+    setChoice({ kind: "all" });
+  }, [catalog, choice, layersOn, setChoice]);
 
   if (!flowchart) return null;
 
   const select = (next: LayerChoice) => {
-    setOverride({ path, choice: next });
-    writeLayerChoice(path, next);
+    setChoice(next);
     onViewChange?.();
   };
   const chooseLens = (id: LensId) => {
@@ -258,45 +255,15 @@ export function LayerControls({
     <div className="layer-picker" role="group" aria-label="Layer">
       <div className="lens-row">
         {catalog.tagLines ? (
-          <>
-            <span className="lens-title" aria-hidden="true">
-              Lens
-            </span>
-            <div className="lens-switch" role="group" aria-label="Lens">
-              {LENSES.map((item) => {
-                const available = lensAvailable(item.id, catalog);
-                const active = item.id === lens;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`lens-option${active ? " is-active" : ""}`}
-                    aria-pressed={active}
-                    data-lens={item.id}
-                    disabled={!available}
-                    title={available ? item.title : item.emptyTitle}
-                    onClick={() => {
-                      if (available) chooseLens(item.id);
-                    }}
-                  >
-                    <span className={`lens-dot lens-dot-${item.id}`} aria-hidden="true" />
-                    {item.name}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="lens-hint" data-testid="lens-hint" title={lensLabelHint(lens, fileLabels)}>
-              {lensLabelHint(lens, fileLabels)}
-            </span>
-            {viewOptions.length > 0 ? (
-              <ViewPicker
-                groups={viewOptions}
-                current={activeChoice}
-                lensName={lensById(lens).name}
-                onPick={(next) => select(next ?? lensById(lens).view)}
-              />
-            ) : null}
-          </>
+          <LensRow
+            catalog={catalog}
+            lens={lens}
+            hint={lensLabelHint(lens, fileLabels)}
+            viewOptions={viewOptions}
+            current={activeChoice}
+            onLens={chooseLens}
+            onView={(next) => select(next ?? lensById(lens).view)}
+          />
         ) : (
           <p className="layer-hint">
             Tag a node or a link to filter this diagram.{" "}

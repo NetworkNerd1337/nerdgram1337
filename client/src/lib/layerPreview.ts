@@ -12,7 +12,9 @@ import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter";
 
-const STORAGE = "nerdgram.layerView";
+/** The localStorage key for stored layer views. Another tab listens for it to follow a pick. */
+export const LAYER_VIEW_STORAGE = "nerdgram.layerView";
+const STORAGE = LAYER_VIEW_STORAGE;
 
 export function layersPaletteCommand(input: {
   lockMessage: string | null;

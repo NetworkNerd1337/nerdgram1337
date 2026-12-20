@@ -91,6 +91,8 @@ declare module "three" {
   }
   export class SpriteMaterial extends Material {
     constructor(options?: { map?: CanvasTexture; transparent?: boolean; depthTest?: boolean });
+    opacity: number;
+    transparent: boolean;
   }
   export class BoxGeometry extends BufferGeometry {
     constructor(width?: number, height?: number, depth?: number);
@@ -131,6 +133,7 @@ declare module "three" {
   }
   export class Sprite extends Object3D {
     constructor(material?: SpriteMaterial);
+    material: SpriteMaterial;
     scale: Vector3;
     userData: { id?: string };
   }

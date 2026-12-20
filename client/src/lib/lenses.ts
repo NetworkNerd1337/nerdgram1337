@@ -119,7 +119,9 @@ export function lensLabelHint(id: LensId, kinds: FileLabelKinds): string {
   return kinds[lens.labelKind] ? lens.labelsName : `${lens.labelsName} are off`;
 }
 
-const STORAGE = "nerdgram.lens";
+/** The localStorage key for stored lenses. Another tab listens for it to follow a pick. */
+export const LENS_STORAGE = "nerdgram.lens";
+const STORAGE = LENS_STORAGE;
 
 function readStore(): Record<string, string> {
   try {

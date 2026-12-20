@@ -25,6 +25,12 @@ import { curvePoints, deviceRole, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, TOPO_C
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
 import { editorHref, returnToEditor, type OpenerTab } from "../lib/topologyReturn";
+import { LensRow } from "../components/LensRow";
+import { useLens } from "../hooks/useLens";
+import { useLayerChoice } from "../hooks/useLayerChoice";
+import { lensById, type LensId } from "../lib/lenses";
+import { topologyDim, topologyLensChoice, topologyLensSource } from "../lib/topologyLens";
+import { viewGroups } from "../lib/viewPicker";
 
 type Device = {
   id: string;
@@ -111,6 +117,32 @@ export function TopologyPage() {
   const fittedRef = useRef(false);
   const split = useTopologySplit(bodyRef);
   usePageTitle(pageTitle(displayName(diagramPath) || "Topology"));
+  // Lenses: the diagram's tag lines pick what to dim. The lens and view are the ones
+  // stored for this diagram in this browser, so the editor and this view agree.
+  const [diagramSource, setDiagramSource] = useState("");
+  const [storedLens, setLens] = useLens(diagramPath);
+  const [storedChoice, setChoice] = useLayerChoice(diagramPath);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void api
+        .readFile(diagramPath)
+        .then((file) => {
+          if (!cancelled) setDiagramSource((current) => (current === file.content ? current : file.content));
+        })
+        .catch(() => {
+          // Without the diagram text the view shows everything and no lens row.
+        });
+    };
+    load();
+    // Tags edited in the editor tab show up when this tab is looked at again.
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", load);
+    };
+  }, [diagramPath]);
 
   useEffect(() => {
     let cancelled = false;
@@ -188,6 +220,24 @@ export function TopologyPage() {
   }, []);
 
   const webglMissing = view === "3d" && !webgl;
+
+  const lensSource = useMemo(() => topologyLensSource(diagramSource), [diagramSource]);
+  const { lens, choice: lensChoice } = topologyLensChoice(lensSource, storedLens, storedChoice);
+  const lensKey = `${lens}\0${JSON.stringify(lensChoice)}`;
+  const dimmed = useMemo(
+    () => topologyDim(diagramSource, lensChoice, devices, links),
+    // lensKey stands for lensChoice, which is a fresh object each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [diagramSource, lensKey, devices, links],
+  );
+  const dimmedRef = useRef(dimmed);
+  const viewOptions = useMemo(() => viewGroups(lensSource.tags, lensSource.catalog), [lensSource]);
+  const chooseLens = (id: LensId) => {
+    setLens(id);
+    setChoice(lensById(id).view);
+  };
+  const shownCount = devices.length - dimmed.devices.size;
+  const lensHint = dimmed.devices.size === 0 && dimmed.links.size === 0 ? "Every device" : `${shownCount} of ${devices.length} ${devices.length === 1 ? "device" : "devices"}`;
 
   const positions = useMemo(() => layoutTopology(devices, links), [devices, links]);
   const flat = useMemo(() => {
@@ -273,6 +323,7 @@ export function TopologyPage() {
             localPort: link.localPort,
             remotePort: link.remotePort,
             offset: 0,
+            id: link.id,
           })),
           setSelected,
           (message) => {
@@ -285,6 +336,7 @@ export function TopologyPage() {
         }
         sceneRef.current = handle;
         handle.setHighlight?.(traceRef.current.on ? traceRef.current.hops : []);
+        handle.setDimmed?.([...dimmedRef.current.devices], [...dimmedRef.current.links]);
         paintRef.current();
         handle.setShowLabels(labelsRef.current);
         handle.setShowPorts(portsRef.current);
@@ -306,6 +358,11 @@ export function TopologyPage() {
     // Label, pulse, and presentation toggles update the live scene. They must not rebuild it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, webgl, devices, links, layoutProblem]);
+
+  useEffect(() => {
+    dimmedRef.current = dimmed;
+    sceneRef.current?.setDimmed?.([...dimmed.devices], [...dimmed.links]);
+  }, [dimmed, view]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(rotate);
@@ -479,6 +536,21 @@ export function TopologyPage() {
           </button>
         </>
       ) : null}
+      {lensSource.available && !presenting ? (
+        <div className="topology-lens layer-picker" role="group" aria-label="Layer">
+          <div className="lens-row">
+            <LensRow
+              catalog={lensSource.catalog}
+              lens={lens}
+              hint={lensHint}
+              viewOptions={viewOptions}
+              current={lensChoice}
+              onLens={chooseLens}
+              onView={(next) => setChoice(next ?? lensById(lens).view)}
+            />
+          </div>
+        </div>
+      ) : null}
       {error ? <p className="error-banner">{error}</p> : null}
       {warning ? <p className="editor-banner" role="status">{warning}</p> : null}
       <div className="topology-body" ref={bodyRef} style={bodyStyle}>
@@ -500,6 +572,7 @@ export function TopologyPage() {
                   selected={selected}
                   fitToken={fitToken}
                   traceIds={new Set(traceOn ? traceHops : [])}
+                  dimmed={dimmed}
                   onSelect={setSelected}
                 />
               </div>
@@ -743,6 +816,7 @@ function FlatView({
   selected,
   fitToken,
   traceIds,
+  dimmed,
   onSelect,
 }: {
   devices: Device[];
@@ -757,6 +831,8 @@ function FlatView({
   selected: string;
   fitToken: number;
   traceIds: Set<string>;
+  /** Devices and links the lens leaves out. */
+  dimmed: { devices: Set<string>; links: Set<string> };
   onSelect: (id: string) => void;
 }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -884,11 +960,13 @@ function FlatView({
           const d = curve.map((spot, index) => `${index === 0 ? "M" : "L"} ${spot.x} ${spot.z}`).join(" ");
           const dim = selected && link.localDevice !== selected && link.remoteDevice !== selected;
           const traced = traceIds.has(link.localDevice) && traceIds.has(link.remoteDevice);
+          const outside = dimmed.links.has(link.id);
           return (
             <path
               key={link.id}
               d={d}
-              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses ? " is-pulse" : ""}${dim ? " is-dim" : ""}${traced ? " is-traced" : ""}`}
+              data-link={link.id}
+              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses && !outside ? " is-pulse" : ""}${dim ? " is-dim" : ""}${traced ? " is-traced" : ""}${outside ? " is-lens-dim" : ""}`}
             />
           );
         })}
@@ -901,12 +979,14 @@ function FlatView({
           const card = stored ?? flatLabelCard(shown, measureFlatText);
           const width = fitted.widths.get(device.id) ?? card.width;
           const dim = Boolean(selected) && device.id !== selected;
+          const outside = dimmed.devices.has(device.id);
           const place = labelPlaces.get(device.id);
           const showLabel = labels && (place?.visible || revealed);
           return (
             <g
               key={device.id}
-              className={dim ? "is-dim" : undefined}
+              className={[dim ? "is-dim" : "", outside ? "is-lens-dim" : ""].filter(Boolean).join(" ") || undefined}
+              data-device={device.id}
               transform={`translate(${at.x} ${at.y})`}
               onPointerEnter={() => setHovered(device.id)}
               onPointerLeave={() => setHovered((current) => (current === device.id ? "" : current))}

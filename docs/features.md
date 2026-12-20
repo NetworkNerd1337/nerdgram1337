@@ -26,6 +26,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [When it opens](#when-it-opens)
   - [How it looks](#how-it-looks)
   - [Controls](#controls)
+  - [Lenses in the topology view](#lenses-in-the-topology-view)
   - [Routing and MAC views](#routing-and-mac-views)
   - [Limits](#limits)
 - [Layered views](#layered-views)
@@ -1900,6 +1901,16 @@ The line between the diagram and the details panel drags, the same way the sideb
 **Back to diagram** returns to the editor. When that editor tab is still open, this tab closes and the editor is focused, so you do not get a second editor or the note that the diagram is open in another window. When the editor tab is gone, or this address was opened on its own, **Back to diagram** opens the editor in this tab and the tab stays open. If the browser will not close the tab, it opens the editor here instead. The same control stays available in presentation. **Full screen** and the `F` key fill the window with the diagram, and Escape leaves it. **Presentation** is that same split with the toolbar hidden.
 
 The divider, the scrolling, the zoom, and the selection stay as they were. **Exit presentation** puts the toolbar back. **Back to diagram** stays in the corner. **Auto-rotate** is off until you turn it on. Colors come from the app theme and follow Light, Dark, and Match system.
+
+### Lenses in the topology view
+
+When the diagram has layers on and at least one tag line, a **Lens** row sits under the toolbar. It has the same lens buttons and **View** picker as the [editor preview](#lenses-and-the-layer-picker). With no tag lines, or with layers off, the row is not shown and every device and link is drawn as before. Generated CDP and LLDP diagrams have no tag lines, so the row appears once you tag nodes or links, in the [inspector](#inspector) or with `nerdgram tags`.
+
+Choosing a lens or a finer view dims the devices and links outside it, in 3-D and in 2-D, and in 2-D with WebGL off. The layout does not move and nothing is hidden. A dimmed link has no pulse. The hint after the buttons says how many devices are in the view, such as **2 of 4 devices**.
+
+A device matches the diagram node whose label is its name, or else the node whose ID is its name. Parallel links between two devices pair up, in order, with the diagram's links between those two nodes. A device the diagram does not draw, or a link between devices it does not join, is dimmed by any lens but **Everything**.
+
+The topology view reads and stores the lens and view for that diagram in this browser, the same ones the editor uses. A pick in either tab is followed by the other one. Tags edited in the editor show up when you come back to the topology tab. The lens never changes the Mermaid file or `<name>.topology.json`. The lens row is hidden in presentation, and the dimming stays.
 
 ### Routing and MAC views
 
