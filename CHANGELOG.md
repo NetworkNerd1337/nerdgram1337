@@ -34,6 +34,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** Find in the preview and in Present (Ctrl+F) finds every node of a flowchart by its label. A node written after another node's shape, as in `Core[Core] --> Atlanta[Atlanta]`, or at the end of a chain or an `&` group, was not found, and a node defined on the right of a link could not be found by its label.
 - **Fixed:** Hub layout keeps the rank layout when the diagram has a subgraph or any node besides the hub and its leaves. The grid or rings had drawn those nodes and subgraph boxes on top of the hub, or cut them off. Import and From data offer Compact and Radial only when they would apply.
 - **Fixed:** Radial rings no longer draw leaves on top of the hub or of each other, and nodes at the edge of a Compact grid or Radial rings picture are no longer cut off. Both layouts are now spaced by the size of the drawn nodes.
+- **Changed:** A PNG from `/api/v1/render`, `nerdgram render`, or the `nerdgram_render` MCP tool is drawn on the diagram theme's own page color, the same as an editor export, when no `background` is given. A front matter `themeVariables.background` hex color is used too. Before this, a dark theme always got `#1b1e27` and every other theme `#ffffff`. Pass `background=#1b1e27` for the old dark page. See [PNG page color](docs/api.md#png-page-color). (#910)
 
 ## 3.2.10 "Sextant" - 2026-12-19
 
