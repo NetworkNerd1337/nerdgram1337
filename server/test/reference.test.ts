@@ -6,7 +6,12 @@ import { REPO_ROOT } from "../src/paths.js";
 import {
   getReferencePage,
   listReference,
+  discoverReferenceSources,
   presentReferenceContent,
+  REFERENCE_GROUPS,
+  REFERENCE_INDEX_URL,
+  REFERENCE_SOURCES,
+  referencePageId,
   referenceWriteLayout,
   rewriteReferenceLinks,
   syncReference,
@@ -17,6 +22,24 @@ const TOKEN = "SyncedTokenXY";
 
 function pageHtml(): string {
   return `<!doctype html><html><head><title>Diagram | Mermaid</title></head><body><main class="vp-doc"><h1>Diagram</h1><p>${TOKEN}</p></main></body></html>`;
+}
+
+/** A cut-down copy of the mermaid.js.org sidebar, with sections that are and are not syntax. */
+function sidebarHtml(): string {
+  const link = (href: string, text: string) =>
+    `<div class="VPSidebarItem level-1 is-link"><div class="item"><a class="VPLink link link" href="${href}"><p class="text">${text}</p></a></div></div>`;
+  const section = (title: string, links: string) =>
+    `<section class="VPSidebarItem level-0 collapsible"><div class="item" role="button"><h2 class="text"><span aria-hidden="true" class="mdi"></span>${title}</h2></div><div class="items">${links}</div></section>`;
+  return `<!doctype html><html><head><title>Syntax | Mermaid</title></head><body>
+<header><nav><a class="VPLink link VPNavBarMenuLink" href="/config/usage.html">Install &amp; API</a></nav></header>
+<aside class="VPSidebar"><nav>
+${section("Getting started", link("/intro/syntax-reference.html", "Syntax Basics") + link("/syntax/embedded-diagrams.html", 'Embedded Diagrams <span class="VPBadge tip">New</span>') + link("https://example.com/elsewhere.html", "Elsewhere"))}
+${section("Diagram syntax", link("/syntax/flowchart.html", "Flowchart") + link("/syntax/json.html", 'JSON &amp; YAML <span class="VPBadge warning">Beta</span>') + link("/syntax/flowchart.html#shapes", "Flowchart again") + link("/syntax/pie.html", "Pie Chart") + link("/syntax/gantt.html", "Gantt") + link("/syntax/c4.html", "C4 Diagram") + link("/syntax/timeline.html", "Timeline"))}
+${section("Install &amp; API", link("/config/usage.html", "Install &amp; API"))}
+${section("Customization", link("/syntax/grid-layout.html", "Grid Layout") + link("/config/theming.html", "Themes") + link("/config/schema-docs/config.html", "Configuration Reference"))}
+${section("Contributing", link("/community/security.html", "Security"))}
+</nav></aside>
+<main class="vp-doc"><h1>Syntax</h1><p>${TOKEN}</p></main></body></html>`;
 }
 
 async function bundledHash(): Promise<string> {
@@ -79,6 +102,105 @@ describe("reference sync layout", () => {
     expect(page.content).not.toContain(TOKEN);
   });
 
+  it("tries a page again after a dropped connection or a 5xx, so the page stays in the mirror", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    const calls = new Map<string, number>();
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      const count = (calls.get(url) ?? 0) + 1;
+      calls.set(url, count);
+      if (url.endsWith("/syntax/gantt.html") && count === 1) throw new TypeError("terminated");
+      if (url.endsWith("/syntax/pie.html") && count < 3) return new Response("busy", { status: 503 });
+      if (url.endsWith("/syntax/venn.html")) return new Response("gone", { status: 404 });
+      return new Response(pageHtml(), { status: 200, headers: { "content-type": "text/html" } });
+    };
+    const manifest = await syncReference();
+    const ids = manifest.pages.map((page) => page.id);
+    expect(ids).toContain("gantt");
+    expect(ids).toContain("pie");
+    expect(ids).not.toContain("venn");
+    expect(calls.get("https://mermaid.js.org/syntax/gantt.html")).toBe(2);
+    expect(calls.get("https://mermaid.js.org/syntax/pie.html")).toBe(3);
+    // A 404 is not tried again.
+    expect(calls.get("https://mermaid.js.org/syntax/venn.html")).toBe(1);
+  });
+
+  it("reads the syntax reference sections of the live sidebar and copies those pages", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    const fetched: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      fetched.push(url);
+      const body = url === REFERENCE_INDEX_URL ? sidebarHtml() : pageHtml();
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    };
+    const manifest = await syncReference();
+    expect(manifest.pages.map((page) => [page.id, page.title, page.group])).toEqual([
+      ["syntax-reference", "Syntax Basics", "Getting started"],
+      ["embedded-diagrams", "Embedded Diagrams", "Getting started"],
+      ["flowchart", "Flowchart", "Diagram syntax"],
+      ["json", "JSON & YAML", "Diagram syntax"],
+      ["pie", "Pie Chart", "Diagram syntax"],
+      ["gantt", "Gantt", "Diagram syntax"],
+      ["c4", "C4 Diagram", "Diagram syntax"],
+      ["timeline", "Timeline", "Diagram syntax"],
+      ["grid-layout", "Grid Layout", "Customization"],
+      ["config-theming", "Themes", "Customization"],
+      ["config-schema-docs-config", "Configuration Reference", "Customization"],
+    ]);
+    // The index page is fetched once, and nothing outside the three sections.
+    expect(fetched.filter((url) => url === REFERENCE_INDEX_URL)).toHaveLength(1);
+    expect(fetched.some((url) => url.includes("/config/usage.html") || url.includes("/community/") || url.includes("example.com"))).toBe(false);
+    const listed = await listReference();
+    expect(listed.pages.find((page) => page.id === "config-theming")?.group).toBe("Customization");
+  });
+
+  it("maps docs paths to page ids and keeps the diagram page names", () => {
+    expect(referencePageId("/syntax/flowchart.html")).toBe("flowchart");
+    expect(referencePageId("/intro/syntax-reference.html")).toBe("syntax-reference");
+    expect(referencePageId("/intro/")).toBe("intro");
+    expect(referencePageId("/config/theming.html")).toBe("config-theming");
+    expect(referencePageId("/config/schema-docs/config.html")).toBe("config-schema-docs-config");
+    expect(referencePageId("/syntax/../secret.html")).toBeNull();
+    expect(referencePageId("/community/security.html")).toBeNull();
+    expect(referencePageId("/syntax/")).toBeNull();
+  });
+
+  it("uses the built-in page list when the sidebar cannot be read", async () => {
+    expect(discoverReferenceSources(pageHtml())).toBeNull();
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    globalThis.fetch = async () => new Response(pageHtml(), { status: 200, headers: { "content-type": "text/html" } });
+    const manifest = await syncReference();
+    expect(manifest.pages.map((page) => page.id)).toEqual(REFERENCE_SOURCES.map((source) => source.id));
+    expect(manifest.pages.every((page) => REFERENCE_GROUPS.includes(page.group as (typeof REFERENCE_GROUPS)[number]))).toBe(true);
+  });
+
+  it("stops the sync, and keeps the mirror, when a page still fails after the retries", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    globalThis.fetch = async (input) => {
+      if (String(input).endsWith("/syntax/pie.html")) return new Response("busy", { status: 503 });
+      return new Response(pageHtml(), { status: 200, headers: { "content-type": "text/html" } });
+    };
+    await expect(syncReference()).rejects.toThrow(/existing library left unchanged\. Could not copy pie:/);
+    await expect(fs.access(path.join(temp.dir, ".meta", "reference", "manifest.json"))).rejects.toThrow();
+  });
+
+  it("ships a bundled mirror of the whole Mermaid 13 syntax reference, grouped like the site", async () => {
+    const raw = JSON.parse(await fs.readFile(path.join(REPO_ROOT, "reference", "manifest.json"), "utf8")) as {
+      pages: { id: string; group?: string; filename: string }[];
+    };
+    const ids = raw.pages.map((page) => page.id);
+    expect(ids).toEqual(expect.arrayContaining(["syntax-reference", "common-label-handling", "embedded-diagrams", "json", "gantt", "grid-layout", "config-theming", "config-configuration"]));
+    for (const page of raw.pages) {
+      expect(REFERENCE_GROUPS, page.id).toContain(page.group);
+      await expect(fs.access(path.join(REPO_ROOT, "reference", "pages", page.filename))).resolves.toBeUndefined();
+    }
+  });
+
   it("rewrites retired Mermaid doc URLs so a sync cannot put them back", async () => {
     const retired =
       "See [Getting Started](https://mermaid.js.org/getting-started.html#_4-calling-the-mermaid-javascript-api) and [Flowchart](https://mermaid.js.org/flowchart.html#links-between-nodes).";
@@ -119,7 +241,7 @@ describe("reference sync layout", () => {
     expect(page.content).not.toContain("<!-- License:");
     expect(page.content.startsWith("# Flowchart\n")).toBe(false);
     expect(page.content).toContain("Offline mirror for NerdGram1337");
-    expect(page.content).toContain("# Flowcharts - Basic Syntax");
+    expect(page.content).toMatch(/^# Flowcharts\b/m);
     const kept = presentReferenceContent("<!-- License: MIT (Mermaid documentation) -->\n\n# Other heading\n\nBody\n", "Flowchart");
     expect(kept).toContain("# Other heading");
     const raw = await fs.readFile(path.join(REPO_ROOT, "reference", "pages", "flowchart.md"), "utf8");

@@ -2231,11 +2231,17 @@ NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can 
 
 ### Sync
 
-While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and the linked `/syntax/*.html` diagram pages, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
+While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
 
 ```bash
 npm run sync:reference --prefix server
 ```
+
+The mirror is the whole Mermaid 13 syntax reference. A sync reads the sidebar of the syntax reference page on mermaid.js.org and copies every page in its **Getting started**, **Diagram syntax**, and **Customization** sections, in the site's order. A page Mermaid adds to one of those sections is picked up by the next sync. The table of contents in NerdGram1337 shows the same three sections. Install, integration, contributing, and release pages are not syntax and are not copied. If the sidebar cannot be read, such as after a site redesign, the sync uses the page list built into NerdGram1337.
+
+A page that drops its connection or answers with a server error is tried up to three times. A page that still fails stops the sync, and the copy you have stays in place, so a sync never leaves a page out. A page the site no longer has (404) is left out. A note saved on a diagram page keeps working after a sync, because those pages keep their names, such as `flowchart`.
+
+The pages are Mermaid's own text, so they cover everything Mermaid 13 offers. NerdGram1337 bundles every theme on the **Themes** page, the hand-drawn look, and the `layered` and ELK layouts. **Grid Layout**, `layout: tidy-tree`, and **TeX Math** need plugins NerdGram1337 does not bundle, so those pages describe features that do not draw here. The **Configuration Reference** page is a search tool on the site. The mirror keeps the options it shows when it opens, the global options with their defaults. Use the site, while online, to search every option. The themes, looks, and layouts that work here are in [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13).
 
 Mirrored content is from the Mermaid documentation (MIT License). Each page keeps attribution and a link back to its source on [mermaid.js.org](https://mermaid.js.org/).
 

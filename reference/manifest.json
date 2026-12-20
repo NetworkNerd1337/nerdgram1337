@@ -1,254 +1,377 @@
 {
-  "lastSyncedAt": "2026-11-12T16:54:43.049Z",
+  "lastSyncedAt": "2026-12-20T19:56:27.911Z",
   "attribution": "Content mirrored from the Mermaid documentation (MIT License). Source: https://mermaid.js.org/",
   "license": "MIT",
   "sources": [
+    "https://mermaid.js.org/intro/",
     "https://mermaid.js.org/intro/syntax-reference.html",
+    "https://mermaid.js.org/intro/common-label-handling.html",
+    "https://mermaid.js.org/syntax/embedded-diagrams.html",
+    "https://mermaid.js.org/syntax/all-examples.html",
     "https://mermaid.js.org/syntax/flowchart.html",
     "https://mermaid.js.org/syntax/sequenceDiagram.html",
     "https://mermaid.js.org/syntax/classDiagram.html",
     "https://mermaid.js.org/syntax/stateDiagram.html",
     "https://mermaid.js.org/syntax/entityRelationshipDiagram.html",
-    "https://mermaid.js.org/syntax/userJourney.html",
-    "https://mermaid.js.org/syntax/gantt.html",
-    "https://mermaid.js.org/syntax/pie.html",
-    "https://mermaid.js.org/syntax/quadrantChart.html",
-    "https://mermaid.js.org/syntax/requirementDiagram.html",
-    "https://mermaid.js.org/syntax/gitgraph.html",
-    "https://mermaid.js.org/syntax/c4.html",
-    "https://mermaid.js.org/syntax/mindmap.html",
-    "https://mermaid.js.org/syntax/timeline.html",
-    "https://mermaid.js.org/syntax/zenuml.html",
-    "https://mermaid.js.org/syntax/sankey.html",
-    "https://mermaid.js.org/syntax/xyChart.html",
-    "https://mermaid.js.org/syntax/block.html",
-    "https://mermaid.js.org/syntax/packet.html",
-    "https://mermaid.js.org/syntax/kanban.html",
+    "https://mermaid.js.org/syntax/agentflow.html",
     "https://mermaid.js.org/syntax/architecture.html",
-    "https://mermaid.js.org/syntax/radar.html",
-    "https://mermaid.js.org/syntax/treemap.html",
-    "https://mermaid.js.org/syntax/treeView.html",
-    "https://mermaid.js.org/syntax/ishikawa.html",
-    "https://mermaid.js.org/syntax/venn.html",
-    "https://mermaid.js.org/syntax/wardley.html",
-    "https://mermaid.js.org/syntax/railroad.html",
-    "https://mermaid.js.org/syntax/swimlanes.html",
-    "https://mermaid.js.org/syntax/usecase.html",
+    "https://mermaid.js.org/syntax/block.html",
+    "https://mermaid.js.org/syntax/c4.html",
     "https://mermaid.js.org/syntax/cynefin.html",
     "https://mermaid.js.org/syntax/eventmodeling.html",
-    "https://mermaid.js.org/syntax/agentflow.html",
-    "https://mermaid.js.org/syntax/all-examples.html"
+    "https://mermaid.js.org/syntax/gantt.html",
+    "https://mermaid.js.org/syntax/gitgraph.html",
+    "https://mermaid.js.org/syntax/ishikawa.html",
+    "https://mermaid.js.org/syntax/json.html",
+    "https://mermaid.js.org/syntax/kanban.html",
+    "https://mermaid.js.org/syntax/mindmap.html",
+    "https://mermaid.js.org/syntax/packet.html",
+    "https://mermaid.js.org/syntax/pie.html",
+    "https://mermaid.js.org/syntax/quadrantChart.html",
+    "https://mermaid.js.org/syntax/radar.html",
+    "https://mermaid.js.org/syntax/railroad.html",
+    "https://mermaid.js.org/syntax/requirementDiagram.html",
+    "https://mermaid.js.org/syntax/sankey.html",
+    "https://mermaid.js.org/syntax/swimlanes.html",
+    "https://mermaid.js.org/syntax/timeline.html",
+    "https://mermaid.js.org/syntax/treemap.html",
+    "https://mermaid.js.org/syntax/treeView.html",
+    "https://mermaid.js.org/syntax/usecase.html",
+    "https://mermaid.js.org/syntax/userJourney.html",
+    "https://mermaid.js.org/syntax/venn.html",
+    "https://mermaid.js.org/syntax/wardley.html",
+    "https://mermaid.js.org/syntax/xyChart.html",
+    "https://mermaid.js.org/syntax/zenuml.html",
+    "https://mermaid.js.org/config/plugins.html",
+    "https://mermaid.js.org/syntax/grid-layout.html",
+    "https://mermaid.js.org/config/math.html",
+    "https://mermaid.js.org/config/configuration.html",
+    "https://mermaid.js.org/config/schema-docs/config.html",
+    "https://mermaid.js.org/config/theming.html",
+    "https://mermaid.js.org/config/fonts.html"
   ],
   "pages": [
     {
+      "id": "intro",
+      "title": "Quickstart",
+      "sourceUrl": "https://mermaid.js.org/intro/",
+      "filename": "intro.md",
+      "group": "Getting started"
+    },
+    {
       "id": "syntax-reference",
-      "title": "Diagram Syntax Reference",
+      "title": "Syntax Basics",
       "sourceUrl": "https://mermaid.js.org/intro/syntax-reference.html",
-      "filename": "syntax-reference.md"
+      "filename": "syntax-reference.md",
+      "group": "Getting started"
+    },
+    {
+      "id": "common-label-handling",
+      "title": "Common Label Handling",
+      "sourceUrl": "https://mermaid.js.org/intro/common-label-handling.html",
+      "filename": "common-label-handling.md",
+      "group": "Getting started"
+    },
+    {
+      "id": "embedded-diagrams",
+      "title": "Embedded Diagrams",
+      "sourceUrl": "https://mermaid.js.org/syntax/embedded-diagrams.html",
+      "filename": "embedded-diagrams.md",
+      "group": "Getting started"
+    },
+    {
+      "id": "all-examples",
+      "title": "Examples Gallery",
+      "sourceUrl": "https://mermaid.js.org/syntax/all-examples.html",
+      "filename": "all-examples.md",
+      "group": "Getting started"
     },
     {
       "id": "flowchart",
       "title": "Flowchart",
       "sourceUrl": "https://mermaid.js.org/syntax/flowchart.html",
-      "filename": "flowchart.md"
+      "filename": "flowchart.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "sequenceDiagram",
       "title": "Sequence Diagram",
       "sourceUrl": "https://mermaid.js.org/syntax/sequenceDiagram.html",
-      "filename": "sequenceDiagram.md"
+      "filename": "sequenceDiagram.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "classDiagram",
       "title": "Class Diagram",
       "sourceUrl": "https://mermaid.js.org/syntax/classDiagram.html",
-      "filename": "classDiagram.md"
+      "filename": "classDiagram.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "stateDiagram",
       "title": "State Diagram",
       "sourceUrl": "https://mermaid.js.org/syntax/stateDiagram.html",
-      "filename": "stateDiagram.md"
+      "filename": "stateDiagram.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "entityRelationshipDiagram",
       "title": "Entity Relationship Diagram",
       "sourceUrl": "https://mermaid.js.org/syntax/entityRelationshipDiagram.html",
-      "filename": "entityRelationshipDiagram.md"
+      "filename": "entityRelationshipDiagram.md",
+      "group": "Diagram syntax"
     },
     {
-      "id": "userJourney",
-      "title": "User Journey",
-      "sourceUrl": "https://mermaid.js.org/syntax/userJourney.html",
-      "filename": "userJourney.md"
-    },
-    {
-      "id": "gantt",
-      "title": "Gantt",
-      "sourceUrl": "https://mermaid.js.org/syntax/gantt.html",
-      "filename": "gantt.md"
-    },
-    {
-      "id": "pie",
-      "title": "Pie Chart",
-      "sourceUrl": "https://mermaid.js.org/syntax/pie.html",
-      "filename": "pie.md"
-    },
-    {
-      "id": "quadrantChart",
-      "title": "Quadrant Chart",
-      "sourceUrl": "https://mermaid.js.org/syntax/quadrantChart.html",
-      "filename": "quadrantChart.md"
-    },
-    {
-      "id": "requirementDiagram",
-      "title": "Requirement Diagram",
-      "sourceUrl": "https://mermaid.js.org/syntax/requirementDiagram.html",
-      "filename": "requirementDiagram.md"
-    },
-    {
-      "id": "gitgraph",
-      "title": "Git Graph",
-      "sourceUrl": "https://mermaid.js.org/syntax/gitgraph.html",
-      "filename": "gitgraph.md"
-    },
-    {
-      "id": "c4",
-      "title": "C4 Diagram",
-      "sourceUrl": "https://mermaid.js.org/syntax/c4.html",
-      "filename": "c4.md"
-    },
-    {
-      "id": "mindmap",
-      "title": "Mindmap",
-      "sourceUrl": "https://mermaid.js.org/syntax/mindmap.html",
-      "filename": "mindmap.md"
-    },
-    {
-      "id": "timeline",
-      "title": "Timeline",
-      "sourceUrl": "https://mermaid.js.org/syntax/timeline.html",
-      "filename": "timeline.md"
-    },
-    {
-      "id": "zenuml",
-      "title": "ZenUML",
-      "sourceUrl": "https://mermaid.js.org/syntax/zenuml.html",
-      "filename": "zenuml.md"
-    },
-    {
-      "id": "sankey",
-      "title": "Sankey",
-      "sourceUrl": "https://mermaid.js.org/syntax/sankey.html",
-      "filename": "sankey.md"
-    },
-    {
-      "id": "xyChart",
-      "title": "XY Chart",
-      "sourceUrl": "https://mermaid.js.org/syntax/xyChart.html",
-      "filename": "xyChart.md"
-    },
-    {
-      "id": "block",
-      "title": "Block Diagram",
-      "sourceUrl": "https://mermaid.js.org/syntax/block.html",
-      "filename": "block.md"
-    },
-    {
-      "id": "packet",
-      "title": "Packet",
-      "sourceUrl": "https://mermaid.js.org/syntax/packet.html",
-      "filename": "packet.md"
-    },
-    {
-      "id": "kanban",
-      "title": "Kanban",
-      "sourceUrl": "https://mermaid.js.org/syntax/kanban.html",
-      "filename": "kanban.md"
+      "id": "agentflow",
+      "title": "Agentflow",
+      "sourceUrl": "https://mermaid.js.org/syntax/agentflow.html",
+      "filename": "agentflow.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "architecture",
       "title": "Architecture",
       "sourceUrl": "https://mermaid.js.org/syntax/architecture.html",
-      "filename": "architecture.md"
+      "filename": "architecture.md",
+      "group": "Diagram syntax"
     },
     {
-      "id": "radar",
-      "title": "Radar",
-      "sourceUrl": "https://mermaid.js.org/syntax/radar.html",
-      "filename": "radar.md"
+      "id": "block",
+      "title": "Block Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/block.html",
+      "filename": "block.md",
+      "group": "Diagram syntax"
     },
     {
-      "id": "treemap",
-      "title": "Treemap",
-      "sourceUrl": "https://mermaid.js.org/syntax/treemap.html",
-      "filename": "treemap.md"
-    },
-    {
-      "id": "treeView",
-      "title": "Tree View",
-      "sourceUrl": "https://mermaid.js.org/syntax/treeView.html",
-      "filename": "treeView.md"
-    },
-    {
-      "id": "ishikawa",
-      "title": "Ishikawa",
-      "sourceUrl": "https://mermaid.js.org/syntax/ishikawa.html",
-      "filename": "ishikawa.md"
-    },
-    {
-      "id": "venn",
-      "title": "Venn",
-      "sourceUrl": "https://mermaid.js.org/syntax/venn.html",
-      "filename": "venn.md"
-    },
-    {
-      "id": "wardley",
-      "title": "Wardley",
-      "sourceUrl": "https://mermaid.js.org/syntax/wardley.html",
-      "filename": "wardley.md"
-    },
-    {
-      "id": "railroad",
-      "title": "Railroad",
-      "sourceUrl": "https://mermaid.js.org/syntax/railroad.html",
-      "filename": "railroad.md"
-    },
-    {
-      "id": "swimlanes",
-      "title": "Swimlanes",
-      "sourceUrl": "https://mermaid.js.org/syntax/swimlanes.html",
-      "filename": "swimlanes.md"
-    },
-    {
-      "id": "usecase",
-      "title": "Use Case",
-      "sourceUrl": "https://mermaid.js.org/syntax/usecase.html",
-      "filename": "usecase.md"
+      "id": "c4",
+      "title": "C4 Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/c4.html",
+      "filename": "c4.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "cynefin",
       "title": "Cynefin",
       "sourceUrl": "https://mermaid.js.org/syntax/cynefin.html",
-      "filename": "cynefin.md"
+      "filename": "cynefin.md",
+      "group": "Diagram syntax"
     },
     {
       "id": "eventmodeling",
       "title": "Event Modeling",
       "sourceUrl": "https://mermaid.js.org/syntax/eventmodeling.html",
-      "filename": "eventmodeling.md"
+      "filename": "eventmodeling.md",
+      "group": "Diagram syntax"
     },
     {
-      "id": "agentflow",
-      "title": "Agent Flow",
-      "sourceUrl": "https://mermaid.js.org/syntax/agentflow.html",
-      "filename": "agentflow.md"
+      "id": "gantt",
+      "title": "Gantt",
+      "sourceUrl": "https://mermaid.js.org/syntax/gantt.html",
+      "filename": "gantt.md",
+      "group": "Diagram syntax"
     },
     {
-      "id": "all-examples",
-      "title": "All Examples",
-      "sourceUrl": "https://mermaid.js.org/syntax/all-examples.html",
-      "filename": "all-examples.md"
+      "id": "gitgraph",
+      "title": "GitGraph (Git) Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/gitgraph.html",
+      "filename": "gitgraph.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "ishikawa",
+      "title": "Ishikawa",
+      "sourceUrl": "https://mermaid.js.org/syntax/ishikawa.html",
+      "filename": "ishikawa.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "json",
+      "title": "JSON & YAML",
+      "sourceUrl": "https://mermaid.js.org/syntax/json.html",
+      "filename": "json.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "kanban",
+      "title": "Kanban",
+      "sourceUrl": "https://mermaid.js.org/syntax/kanban.html",
+      "filename": "kanban.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "mindmap",
+      "title": "Mindmaps",
+      "sourceUrl": "https://mermaid.js.org/syntax/mindmap.html",
+      "filename": "mindmap.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "packet",
+      "title": "Packet",
+      "sourceUrl": "https://mermaid.js.org/syntax/packet.html",
+      "filename": "packet.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "pie",
+      "title": "Pie Chart",
+      "sourceUrl": "https://mermaid.js.org/syntax/pie.html",
+      "filename": "pie.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "quadrantChart",
+      "title": "Quadrant Chart",
+      "sourceUrl": "https://mermaid.js.org/syntax/quadrantChart.html",
+      "filename": "quadrantChart.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "radar",
+      "title": "Radar",
+      "sourceUrl": "https://mermaid.js.org/syntax/radar.html",
+      "filename": "radar.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "railroad",
+      "title": "Railroad",
+      "sourceUrl": "https://mermaid.js.org/syntax/railroad.html",
+      "filename": "railroad.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "requirementDiagram",
+      "title": "Requirement Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/requirementDiagram.html",
+      "filename": "requirementDiagram.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "sankey",
+      "title": "Sankey",
+      "sourceUrl": "https://mermaid.js.org/syntax/sankey.html",
+      "filename": "sankey.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "swimlanes",
+      "title": "Swimlanes Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/swimlanes.html",
+      "filename": "swimlanes.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "timeline",
+      "title": "Timeline",
+      "sourceUrl": "https://mermaid.js.org/syntax/timeline.html",
+      "filename": "timeline.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "treemap",
+      "title": "Treemap",
+      "sourceUrl": "https://mermaid.js.org/syntax/treemap.html",
+      "filename": "treemap.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "treeView",
+      "title": "TreeView",
+      "sourceUrl": "https://mermaid.js.org/syntax/treeView.html",
+      "filename": "treeView.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "usecase",
+      "title": "Use Case Diagram",
+      "sourceUrl": "https://mermaid.js.org/syntax/usecase.html",
+      "filename": "usecase.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "userJourney",
+      "title": "User Journey",
+      "sourceUrl": "https://mermaid.js.org/syntax/userJourney.html",
+      "filename": "userJourney.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "venn",
+      "title": "Venn",
+      "sourceUrl": "https://mermaid.js.org/syntax/venn.html",
+      "filename": "venn.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "wardley",
+      "title": "Wardley",
+      "sourceUrl": "https://mermaid.js.org/syntax/wardley.html",
+      "filename": "wardley.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "xyChart",
+      "title": "XY Chart",
+      "sourceUrl": "https://mermaid.js.org/syntax/xyChart.html",
+      "filename": "xyChart.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "zenuml",
+      "title": "ZenUML",
+      "sourceUrl": "https://mermaid.js.org/syntax/zenuml.html",
+      "filename": "zenuml.md",
+      "group": "Diagram syntax"
+    },
+    {
+      "id": "config-plugins",
+      "title": "Plugins & Layouts",
+      "sourceUrl": "https://mermaid.js.org/config/plugins.html",
+      "filename": "config-plugins.md",
+      "group": "Customization"
+    },
+    {
+      "id": "grid-layout",
+      "title": "Grid Layout",
+      "sourceUrl": "https://mermaid.js.org/syntax/grid-layout.html",
+      "filename": "grid-layout.md",
+      "group": "Customization"
+    },
+    {
+      "id": "config-math",
+      "title": "TeX Math",
+      "sourceUrl": "https://mermaid.js.org/config/math.html",
+      "filename": "config-math.md",
+      "group": "Customization"
+    },
+    {
+      "id": "config-configuration",
+      "title": "Configuration",
+      "sourceUrl": "https://mermaid.js.org/config/configuration.html",
+      "filename": "config-configuration.md",
+      "group": "Customization"
+    },
+    {
+      "id": "config-schema-docs-config",
+      "title": "Configuration Reference",
+      "sourceUrl": "https://mermaid.js.org/config/schema-docs/config.html",
+      "filename": "config-schema-docs-config.md",
+      "group": "Customization"
+    },
+    {
+      "id": "config-theming",
+      "title": "Themes",
+      "sourceUrl": "https://mermaid.js.org/config/theming.html",
+      "filename": "config-theming.md",
+      "group": "Customization"
+    },
+    {
+      "id": "config-fonts",
+      "title": "Fonts",
+      "sourceUrl": "https://mermaid.js.org/config/fonts.html",
+      "filename": "config-fonts.md",
+      "group": "Customization"
     }
   ]
 }

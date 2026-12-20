@@ -15,10 +15,6 @@ The class diagram is the main building block of object-oriented modeling. It is 
 
 Mermaid can render class diagrams.
 
-##### Code:
-
-mermaid
-
 ```
 ---
 title: Animal example
@@ -48,85 +44,7 @@ classDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
-
-## Default theme, look and layout (v12.0.0+) [​](#default-theme-look-and-layout-v12-0-0)
-
-Class diagrams use the `redux-color` theme and the `neo` look by default, and are laid out by [ELK](https://www.eclipse.org/elk/) rather than Dagre. Not every diagram type does — see [Per-diagram defaults](https://mermaid.js.org/config/theming.html#per-diagram-defaults) for the list and for the order in which Mermaid decides.
-
-The same diagram, drawn both ways:
-
-### With the defaults [​](#with-the-defaults)
-
-##### Code:
-
-mermaid
-
-```
-classDiagram
-  class Customer {
-    +String name
-    +String email
-  }
-  class Order {
-    +String id
-    +Date placedAt
-    +total() Money
-  }
-  class LineItem {
-    +int quantity
-  }
-  class Payment {
-    <<interface>>
-    +authorise() bool
-  }
-  Customer "1" --> "*" Order : places
-  Order "1" *-- "*" LineItem : contains
-  Order --> Payment : settled by
-```
-
-Ctrl + Enter|Run ▶
-
-### The previous appearance [​](#the-previous-appearance)
-
-Both are only defaults, so anything you set yourself wins. Naming the previous theme and look in a diagram's front matter draws it the way Mermaid did before:
-
-##### Code:
-
-mermaid
-
-```
----
-config:
-  theme: default
-  look: classic
-  layout: dagre
----
-classDiagram
-  class Customer {
-    +String name
-    +String email
-  }
-  class Order {
-    +String id
-    +Date placedAt
-    +total() Money
-  }
-  class LineItem {
-    +int quantity
-  }
-  class Payment {
-    <<interface>>
-    +authorise() bool
-  }
-  Customer "1" --> "*" Order : places
-  Order "1" *-- "*" LineItem : contains
-  Order --> Payment : settled by
-```
-
-Ctrl + Enter|Run ▶
-
-Passing the same three keys to `mermaid.initialize()` does it for every diagram on the page, and scoping the theme and look to one diagram type — `mermaid.initialize({ layout: 'dagre', class: { theme: 'default', look: 'classic' } })` — does it for that type alone. `layout` is a top-level option, so it applies to every diagram.
+Try editing the code
 
 ## Syntax [​](#syntax)
 
@@ -138,10 +56,6 @@ UML provides mechanisms to represent class members, such as attributes and metho
 -   The middle compartment contains the attributes of the class. They are left-aligned and the first letter is lowercase.
 -   The bottom compartment contains the operations the class can execute. They are also left-aligned and the first letter is lowercase.
 
-##### Code:
-
-mermaid
-
 ```
 ---
 title: Bank example
@@ -152,10 +66,9 @@ classDiagram
     BankAccount : +Bigdecimal balance
     BankAccount : +deposit(amount)
     BankAccount : +withdrawal(amount)
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Define a class [​](#define-a-class)
 
@@ -164,27 +77,19 @@ There are two ways to define a class:
 -   Explicitly using keyword **class** like `class Animal` which would define the Animal class.
 -   Via a **relationship** which defines two classes at a time along with their relationship. For instance, `Vehicle <|-- Car`.
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
     class Animal
     Vehicle <|-- Car
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Naming convention: a class name should be composed only of alphanumeric characters (including unicode), underscores, and dashes (-).
 
 ### Class labels [​](#class-labels)
 
 In case you need to provide a label for a class, you can use the following syntax:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -193,13 +98,9 @@ classDiagram
     Animal --> Car
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 You can also use backticks to escape special characters in the label:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -208,7 +109,7 @@ classDiagram
     `Animal Class!` --> `Car Class`
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Defining Members of a class [​](#defining-members-of-a-class)
 
@@ -220,10 +121,6 @@ There are two ways to define the members of a class, and regardless of whichever
 
 -   Associate a member of a class using **:** (colon) followed by member name, useful to define one member at a time. For example:
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
 class BankAccount
@@ -233,13 +130,9 @@ BankAccount : +deposit(amount)
 BankAccount : +withdrawal(amount)
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 -   Associate members of a class using **{}** brackets, where members are grouped within curly brackets. Suitable for defining multiple members at once. For example:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -251,15 +144,11 @@ class BankAccount{
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Return Type [​](#return-type)
 
 Optionally you can end a method/function definition with the data type that will be returned (note: there must be a space between the final `)` and the return type). An example:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -271,17 +160,13 @@ class BankAccount{
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Generic Types [​](#generic-types)
 
 Generics can be represented as part of a class definition, and for class members/return types. In order to denote an item as generic, you enclose that type within `~` (**tilde**). **Nested** type declarations such as `List<List<int>>` are supported, though generics that include a comma are currently not supported. (such as `List<List<K, V>>`)
 
 > _note_ when a generic is used within a class definition, the generic type is NOT considered part of the class name. i.e.: for any syntax which required you to reference the class name, you need to drop the type part of the definition. This also means that mermaid does not currently support having two classes with the same name, but different generic types.
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -298,7 +183,7 @@ Square : +getMessages() List~string~
 Square : +getDistanceMatrix() List~List~int~~
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Visibility [​](#visibility)
 
@@ -364,10 +249,6 @@ Realization
 
 Link (Dashed)
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
 classA <|-- classB
@@ -378,16 +259,11 @@ classI -- classJ
 classK <.. classL
 classM <|.. classN
 classO .. classP
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 We can use the labels to describe the nature of the relation between two classes. Also, arrowheads can be used in the opposite direction as well:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -399,10 +275,9 @@ classI -- classJ : Link(Solid)
 classK ..> classL : Dependency
 classM ..|> classN : Realization
 classO .. classP : Link(Dashed)
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Labels on Relations [​](#labels-on-relations)
 
@@ -412,10 +287,6 @@ It is possible to add label text to a relation:
 [classA][Arrow][ClassB]:LabelText
 ```
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
 classA <|-- classB : implements
@@ -423,22 +294,18 @@ classC *-- classD : composition
 classE o-- classF : aggregation
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Two-way relations [​](#two-way-relations)
 
 Relations can logically represent an N:M association:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
     Animal <|--|> Zebra
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Here is the syntax:
 
@@ -501,20 +368,12 @@ The interface (bar) with the lollipop connects to the class (foo).
 
 Note: Each interface that is defined is unique and is meant to not be shared between classes / have multiple edges connecting to it.
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
   bar ()-- foo
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
 classDiagram
@@ -528,15 +387,11 @@ classDiagram
   foo ()-- Class01
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Define Namespace [​](#define-namespace)
 
 A namespace groups classes.
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -549,15 +404,11 @@ namespace BaseShapes {
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Namespace Labels (v11.15.0+) [​](#namespace-labels-v11-15-0)
 
 A namespace can be given a display label using square bracket syntax, similar to class labels:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -569,7 +420,7 @@ classDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The label replaces the namespace name in the rendered diagram, while the name is still used internally for relationships and nesting.
 
@@ -578,10 +429,6 @@ The label replaces the namespace name in the rendered diagram, while the name is
 Namespaces can be nested to represent hierarchical groupings. There are two ways to define nested namespaces:
 
 **Dot notation** creates intermediate namespaces automatically:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -604,13 +451,9 @@ classDiagram
     TechLead --> Designer : leads
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 **Syntactic nesting** places namespace blocks inside other namespace blocks:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -635,7 +478,7 @@ classDiagram
     Gateway --> Repository : delegates
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Both approaches can be combined. Dot notation like `namespace A.B.C` will automatically create namespaces `A` and `A.B` as parents if they don't already exist.
 
@@ -644,10 +487,6 @@ Both approaches can be combined. Dot notation like `namespace A.B.C` will automa
 By default (`hierarchicalNamespaces: true`), each segment of a dotted or syntactically-nested namespace name renders as its own cluster, producing a nested layout.
 
 Setting `hierarchicalNamespaces: false` in the class diagram config switches to **compact mode**: only namespaces the user explicitly declares are drawn — each as a single flat box labelled with its fully-qualified name. Auto-created intermediate ancestors are skipped, and classes inside them are moved to their nearest declared namespace.
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -675,7 +514,7 @@ classDiagram
     CEO --> Designer : oversees
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Cardinality / Multiplicity on relations [​](#cardinality-multiplicity-on-relations)
 
@@ -699,10 +538,6 @@ Cardinality can be easily defined by placing the text option within quotes `"` b
 [classA] "cardinality1" [Arrow] "cardinality2" [ClassB]:LabelText
 ```
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
     Customer "1" --> "*" Ticket
@@ -710,7 +545,7 @@ classDiagram
     Galaxy --> "many" Star : Contains
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Annotations on classes [​](#annotations-on-classes)
 
@@ -725,22 +560,14 @@ Annotations are defined within the opening `<<` and closing `>>`. There are thre
 
 -   **Inline** with the class definition:
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
   class Shape <<interface>>
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 -   In a **_separate line_** after a class is defined:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -750,13 +577,9 @@ Shape : noOfVertices
 Shape : draw()
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 -   In a **_nested structure_** along with the class definition:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -773,38 +596,17 @@ class Color{
     WHITE
     BLACK
 }
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Comments [​](#comments)
 
 Comments can be entered within a class diagram, which will be ignored by the parser. Comments need to be on their own line, and must be prefaced with `%%` (double percent signs). Any text until the next newline will be treated as a comment, including any class diagram syntax.
 
-##### Code:
-
-mermaid
-
-```
-classDiagram
-%% This whole line is a comment classDiagram class Shape <<interface>>
-class Shape{
-    <<interface>>
-    noOfVertices
-    draw()
-}
-```
-
-Ctrl + Enter|Run ▶
-
 ## Setting the direction of the diagram [​](#setting-the-direction-of-the-diagram)
 
 With class diagrams you can use the direction statement to set the direction in which the diagram will render:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -824,7 +626,7 @@ classDiagram
   Student "1" --o "1" Bike : rides
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Interaction [​](#interaction)
 
@@ -850,51 +652,9 @@ It is possible to add notes on the diagram using `note "line1\nline2"`. A note c
 
 ### Examples [​](#examples)
 
-##### Code:
-
-mermaid
-
-```
-classDiagram
-    note "This is a general note"
-    note for MyClass "This is a note for a class"
-    class MyClass{
-    }
-```
-
-Ctrl + Enter|Run ▶
-
 _URL Link:_
 
-##### Code:
-
-mermaid
-
-```
-classDiagram
-class Shape
-link Shape "https://www.github.com" "This is a tooltip for a link"
-class Shape2
-click Shape2 href "https://www.github.com" "This is a tooltip for a link"
-```
-
-Ctrl + Enter|Run ▶
-
 _Callback:_
-
-##### Code:
-
-mermaid
-
-```
-classDiagram
-class Shape
-callback Shape "callbackFunction" "This is a tooltip for a callback"
-class Shape2
-click Shape2 call callbackFunction() "This is a tooltip for a callback"
-```
-
-Ctrl + Enter|Run ▶
 
 html
 
@@ -905,24 +665,6 @@ html
   };
 </script>
 ```
-
-##### Code:
-
-mermaid
-
-```
-classDiagram
-    class Class01
-    class Class02
-    callback Class01 "callbackFunction" "Callback tooltip"
-    link Class02 "https://www.github.com" "This is a link"
-    class Class03
-    class Class04
-    click Class03 call callbackFunction() "Callback tooltip"
-    click Class04 href "https://www.github.com" "This is a link"
-```
-
-Ctrl + Enter|Run ▶
 
 > **Success** The tooltip functionality and the ability to link to urls are available from version 0.5.2.
 
@@ -980,10 +722,6 @@ It is possible to apply specific styles such as a thicker border or a different 
 
 Note that notes and namespaces cannot be styled individually but do support themes.
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
   class Animal
@@ -992,7 +730,7 @@ classDiagram
   style Mineral fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Classes [​](#classes)
 
@@ -1024,23 +762,15 @@ cssClass "nodeId1,nodeId2" className;
 
 A shorter form of adding a class is to attach the classname to the node using the `:::` operator:
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
     class Animal:::someclass
     classDef someclass fill:#f96
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Or:
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -1051,7 +781,7 @@ classDiagram
     classDef someclass fill:#f96
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Default class [​](#default-class)
 
@@ -1060,10 +790,6 @@ If a class is named default it will be applied to all nodes. Specific styles and
 ```
 classDef default fill:#f9f,stroke:#333,stroke-width:4px;
 ```
-
-##### Code:
-
-mermaid
 
 ```
 classDiagram
@@ -1074,7 +800,7 @@ classDiagram
   classDef pink color:#f9f
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### CSS Classes [​](#css-classes)
 
@@ -1096,16 +822,12 @@ html
 
 **Example definition**
 
-##### Code:
-
-mermaid
-
 ```
 classDiagram
     class Animal:::styleClass
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 > cssClasses cannot be added using this shorthand method at the same time as a relation statement.
 
@@ -1131,10 +853,6 @@ Hides the empty members box of a class node when set to true
 
 false
 
-##### Code:
-
-mermaid
-
 ```
 ---
   config:
@@ -1145,4 +863,4 @@ classDiagram
   class Duck
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

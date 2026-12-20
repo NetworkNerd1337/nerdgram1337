@@ -13,10 +13,6 @@
 
 ## Example [​](#example)
 
-##### Code:
-
-mermaid
-
 ```
 xychart
     title "Sales Revenue"
@@ -26,11 +22,11 @@ xychart
     line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
-INFO
+NOTE
 
 All text values that contain only one word can be written without `"`. If a text value has many words in it, specifically if it contains spaces, enclose the value in `"`
 
@@ -55,7 +51,7 @@ xychart
     ...
 ```
 
-INFO
+NOTE
 
 If the title is a single word one no need to use `"`, but if it has space `"` is needed
 
@@ -77,7 +73,7 @@ The y-axis is employed to represent numerical range values, it cannot have categ
 1.  `y-axis title min --> max`
 2.  `y-axis title` it will only add the title, the range will be auto generated from data.
 
-INFO
+NOTE
 
 Both x and y axis are optional if not provided we will try to create the range
 
@@ -103,12 +99,8 @@ A bar chart offers the capability to graphically depict bars.
 
 Named line and bar plots are automatically shown in a legend. Unnamed plots are omitted from the legend.
 
-##### Code:
-
-mermaid
-
 ```
-xychart-beta
+xychart
   title "An Example Chart"
   x-axis ["90d", "60d", "30d", "7d", "1d", "Current"]
   y-axis "Seconds" 0 --> 198.2
@@ -117,7 +109,7 @@ xychart-beta
   line "p95" [112.2, 75.3, 103.0, 177.0, 180.2, 109.4]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Simplest example [​](#simplest-example)
 
@@ -375,10 +367,6 @@ String of colors separated by comma e.g. "#f3456, #43445"
 
 To set the color for lines and bars, use the `plotColorPalette` parameter. Colors in the palette will correspond sequentially to the elements in your chart (e.g., first bar/line will use the first color specified in the palette).
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -400,15 +388,11 @@ bar [15,25,20,30]
 line [5,15,25,35]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Displaying individual values on a bar chart (v11.14.0+) [​](#displaying-individual-values-on-a-bar-chart-v11-14-0)
 
 To show the value corresponding to a bar specify `showDataLabel: true`.
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -423,13 +407,9 @@ xychart
     bar [12,2,20,25,17,24]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Labels are shown within the bar by default. To show the labels outside the bar, specify `showDataLabelOutsideBar: true`.
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -445,15 +425,11 @@ xychart
     bar [12,2,20,25,17,24]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Per-point text labels for line charts (v11.16.0+) [​](#per-point-text-labels-for-line-charts-v11-16-0)
 
 Each data point in a `line` can optionally include a quoted string label after the numeric value. Labels render above points in vertical orientation, or to the right in horizontal orientation, using the line's stroke color.
-
-##### Code:
-
-mermaid
 
 ```
 xychart
@@ -463,13 +439,9 @@ xychart
     line [540 "PaLM", 65 "LLaMA-65B", 34 "Llama 2 34B", 7 "Mistral 7B", 3.8 "Phi-3-mini"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Labels are optional per point — you can mix labeled and unlabeled values:
-
-##### Code:
-
-mermaid
 
 ```
 xychart
@@ -479,19 +451,15 @@ xychart
     line [25 "Launch", 45, 72, 90 "Target Hit"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Existing syntax without labels continues to work unchanged.
 
-INFO
+NOTE
 
 Point labels use a fixed font size of 12px. In vertical charts, labels appear above each point. In horizontal charts, labels appear to the right. Labels are currently supported on `line` plots only; the syntax is accepted on `bar` plots but labels are ignored.
 
 ## Example on config and theme [​](#example-on-config-and-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -512,4 +480,4 @@ xychart
     line [5000, 6000, 7500, 8200, 9500, 10500, 11000, 10200, 9200, 8500, 7000, 6000]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

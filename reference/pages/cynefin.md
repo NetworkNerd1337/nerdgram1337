@@ -7,10 +7,6 @@
 
 # Cynefin Framework Diagram (v11.16.0+) [​](#cynefin-framework-diagram-v11-16-0)
 
-WARNING
-
-Cynefin diagrams are in beta. Diagrams start with the `cynefin-beta` keyword, and the syntax may still change in a backwards-incompatible way before it is declared stable.
-
 > The Cynefin framework is a sense-making framework created by [Dave Snowden](https://en.wikipedia.org/wiki/Dave_Snowden) that categorizes problems into five complexity domains. It helps teams match their response to the nature of the situation they are facing. The name is Welsh for "place" or "habitat".
 
 You can read more at [The Cynefin Co](https://thecynefin.co/about-us/about-cynefin-framework).
@@ -29,12 +25,12 @@ The signature visual feature is the wavy, organic boundary between the ordered (
 
 ## Syntax [​](#syntax)
 
-A Cynefin diagram is declared with `cynefin-beta` followed by domain blocks and optional transitions.
+A Cynefin diagram is declared with `cynefin` (available from v13; earlier versions require `cynefin-beta`, which still works as an alias) followed by domain blocks and optional transitions.
 
 md
 
 ```
-cynefin-beta
+cynefin
 title Optional Diagram Title
 
 complex
@@ -63,7 +59,7 @@ Keyword
 
 Meaning
 
-`cynefin-beta`
+`cynefin`
 
 Diagram type declaration (required, first line after any front matter)
 
@@ -128,12 +124,8 @@ Common transitions:
 
 ### Basic example [​](#basic-example)
 
-##### Code:
-
-mermaid
-
 ```
-cynefin-beta
+cynefin
   title Incident Response
 
   complex
@@ -155,16 +147,12 @@ cynefin-beta
     "Unknown failure mode"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### With transitions [​](#with-transitions)
 
-##### Code:
-
-mermaid
-
 ```
-cynefin-beta
+cynefin
   title Strategy Categorization
 
   complex
@@ -185,18 +173,14 @@ cynefin-beta
   chaotic --> complex : "Stabilized"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Empty framework [​](#empty-framework)
 
 The domains themselves render even with no items, useful as a teaching or worksheet template.
 
-##### Code:
-
-mermaid
-
 ```
-cynefin-beta
+cynefin
   title Cynefin Framework
 
   complex
@@ -205,7 +189,7 @@ cynefin-beta
   chaotic
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
@@ -276,7 +260,7 @@ config:
     width: 1000
     showDomainDescriptions: false
 ---
-cynefin-beta
+cynefin
   complex
     "Adaptive work"
 ```
@@ -363,7 +347,7 @@ Font size of item badges and subtitles
 Cynefin diagrams support the standard mermaid accessibility directives:
 
 ```
-cynefin-beta
+cynefin
   accTitle: Cynefin framework for software delivery decisions
   accDescr: A Cynefin map categorizing software tasks by complexity domain
 

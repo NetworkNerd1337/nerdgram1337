@@ -7,20 +7,12 @@
 
 # Architecture Diagrams Documentation (v11.1.0+) [​](#architecture-diagrams-documentation-v11-1-0)
 
-WARNING
-
-Architecture diagrams are in beta. Diagrams start with the `architecture-beta` keyword, and the syntax may still change in a backwards-incompatible way before it is declared stable.
-
 > In the context of mermaid-js, the architecture diagram is used to show the relationship between services and resources commonly found within the Cloud or CI/CD deployments. In an architecture diagram, services (nodes) are connected by edges. Related services can be placed within groups to better illustrate how they are organized.
 
 ## Example [​](#example)
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     group api(cloud)[API]
 
     service db(database)[Database] in api
@@ -33,7 +25,7 @@ architecture-beta
     disk2:T -- B:db
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
@@ -41,7 +33,7 @@ The building blocks of an architecture are `groups`, `services`, `edges`, and `j
 
 For supporting components, icons are declared by surrounding the icon name with `()`, while labels are declared by surrounding the text with `[]`.
 
-To begin an architecture diagram, use the keyword `architecture-beta`, followed by your groups, services, edges, and junctions. While each of the 3 building blocks can be declared in any order, care must be taken to ensure the identifier was previously declared by another component.
+To begin an architecture diagram, use the keyword `architecture` (available from v13; earlier versions require `architecture-beta`, which still works as an alias), followed by your groups, services, edges, and junctions. While each of the 3 building blocks can be declared in any order, care must be taken to ensure the identifier was previously declared by another component.
 
 ### Groups [​](#groups)
 
@@ -160,12 +152,8 @@ Pick the axis based on how the listed members are connected:
 
 Three databases all feeding `mcp` via right-to-left edges → stack them in a column:
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     group api(cloud)[API]
     service db1(database)[DB1] in api
     service db2(database)[DB2] in api
@@ -177,16 +165,12 @@ architecture-beta
     align column db1 db2 db3
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Three sources all feeding `proc` via top-to-bottom edges → arrange them in a row:
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     service src1(server)[Source 1]
     service src2(server)[Source 2]
     service src3(server)[Source 3]
@@ -197,7 +181,7 @@ architecture-beta
     align row src1 src2 src3
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The order of members in the `align` directive determines their order along the axis. The gap between aligned members is controlled by `idealEdgeLengthMultiplier`.
 
@@ -207,12 +191,8 @@ The order of members in the `align` directive determines their order along the a
 
 `align row` only pins the y-coordinate of its members. To produce a clean grid where columns also align across tiers, pair each `align row` with one or more `align column` directives. The columns can span as many rows as you like — chain every node that should share an x-coordinate, even across groups.
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     group sources(cloud)[Sources]
         service src_a(server)[Source A] in sources
         service src_b(server)[Source B] in sources
@@ -244,7 +224,7 @@ architecture-beta
     align column src_c db_three
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The result is three left-to-right tiers stacked vertically with a straight spine through the middle column. Edges between aligned nodes render as straight horizontal or vertical lines; cross-axis edges (e.g. `db_one:R --> T:hub`) get a single 90° elbow.
 
@@ -260,12 +240,8 @@ The syntax for declaring a junction is:
 junction {junction id} (in {parent id})?
 ```
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     service left_disk(disk)[Disk]
     service top_disk(disk)[Disk]
     service bottom_disk(disk)[Disk]
@@ -282,7 +258,7 @@ architecture-beta
     bottom_gateway:T -- B:junctionRight
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
@@ -300,7 +276,7 @@ config:
   architecture:
     randomize: true
 ---
-architecture-beta
+architecture
     group api(cloud)[API]
     service db(database)[Database] in api
     service server(server)[Server] in api
@@ -395,7 +371,7 @@ config:
   architecture:
     idealEdgeLengthMultiplier: 3
 ---
-architecture-beta
+architecture
     service a(server)[A]
     service b(server)[B]
     service c(server)[C]
@@ -407,16 +383,12 @@ architecture-beta
 
 ## Icons [​](#icons)
 
-By default, architecture diagram supports the following icons: `cloud`, `database`, `disk`, `internet`, `server`. Users can use any of the 200,000+ icons available in iconify.design, or add other custom icons, by [registering an icon pack](https://mermaid.js.org/config/icons.html).
+By default, architecture diagram supports the following icons: `cloud`, `database`, `disk`, `internet`, `server`. Users can use any of the 200,000+ icons available in iconify.design, or add other custom icons, by [registering an icon pack](https://mermaid.js.org/config/plugins.html#icons).
 
 After the icons are installed, they can be used in the architecture diagram by using the format "name:icon-name", where name is the value used when registering the icon pack.
 
-##### Code:
-
-mermaid
-
 ```
-architecture-beta
+architecture
     group api(logos:aws-lambda)[API]
 
     service db(logos:aws-aurora)[Database] in api
@@ -429,4 +401,4 @@ architecture-beta
     disk2:T -- B:db
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
