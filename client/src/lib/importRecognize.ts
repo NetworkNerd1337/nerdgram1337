@@ -1,6 +1,7 @@
 import { detectNeighborKind } from "../../../server/src/neighbors/index.ts";
 import { looksLikeArpMac, looksLikeIpRoute } from "../../../server/src/routing/ipRoute.ts";
 import { looksLikeBgpLs, looksLikeOspfDatabase } from "../../../server/src/routing/linkState.ts";
+import { DIAGRAM_START_LINE } from "./mermaidKeywords";
 
 /** Shown on the Import button. Extension is only a hint; content decides. */
 export const MERMAID_IMPORT_HINT =
@@ -135,9 +136,7 @@ function asciiHead(bytes: Uint8Array, count = 2048): string {
 
 function looksLikeMermaid(text: string): boolean {
   const body = text.replace(/^---[\s\S]*?---\s*/, "");
-  return /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|timeline|gitGraph|journey|quadrantChart|requirementDiagram|C4Context|C4Container|C4Component|sankey-beta|xychart-beta|block-beta|architecture-beta|packet-beta|kanban|radar-beta|treemap-beta)\b/m.test(
-    body,
-  ) || /^%%\{init\b/m.test(body);
+  return DIAGRAM_START_LINE.test(body) || /^%%\{init\b/m.test(body);
 }
 
 function mermaidFences(text: string): string[] {

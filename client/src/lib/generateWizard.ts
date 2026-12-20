@@ -12,6 +12,7 @@ import {
   type RowIssue,
 } from "../../../server/src/diagramData.ts";
 import { ensureMmd, joinPath } from "./paths";
+import { DIAGRAM_START_LINE } from "./mermaidKeywords";
 
 export type WizardStep = "input" | "map" | "preview";
 
@@ -469,10 +470,7 @@ function formatFromName(fileName: string | undefined): WizardFormat | null {
 
 /** Lines above the first diagram declaration. The preview starts on that line. */
 export function mermaidPreviewScrollLines(value: string): number {
-  const match =
-    /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|sankey-beta|xychart-beta|block-beta|packet-beta|architecture-beta|kanban)\b/m.exec(
-      value,
-    );
+  const match = DIAGRAM_START_LINE.exec(value);
   if (!match || match.index === 0) return 0;
   return value.slice(0, match.index).split("\n").length - 1;
 }

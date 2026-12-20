@@ -570,3 +570,14 @@ describe("resolveUnder", () => {
     }
   });
 });
+
+describe("rack block templates (#920)", () => {
+  it("use the Mermaid 13 block keyword", async () => {
+    const { fileURLToPath } = await import("node:url");
+    for (const name of ["rack-elevation.mmd", "server-storage-rack.mmd"]) {
+      const text = await fs.readFile(fileURLToPath(new URL(`../../templates/${name}`, import.meta.url)), "utf8");
+      expect(text).toMatch(/^block$/m);
+      expect(text).not.toMatch(/block-beta/);
+    }
+  });
+});
