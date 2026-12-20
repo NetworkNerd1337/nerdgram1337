@@ -1,5 +1,8 @@
 import elkLayouts from "@mermaid-js/layout-elk";
+import gridLayouts from "@mermaid-js/layout-grid";
+import tidyTreeLayouts from "@mermaid-js/layout-tidy-tree";
 import { handDrawn } from "@mermaid-js/plugin-hand-drawn";
+import { math } from "@mermaid-js/plugin-math";
 import mermaid from "mermaid";
 import { padEdgeLabelSvg } from "../../../server/src/edgeLabelPadding.ts";
 import { relayoutHubSvg } from "../../../server/src/hubLayout.ts";
@@ -11,9 +14,14 @@ let renderSeq = 0;
 let chain: Promise<unknown> = Promise.resolve();
 let plugins: Promise<void> | null = null;
 
-/** Mermaid 13 ships ELK and the hand-drawn look as plugins. Register them once. */
+/**
+ * Mermaid 13 ships these as plugins: the hand-drawn look, TeX math (built in
+ * on Mermaid 12), and the ELK, grid, and tidy-tree layouts. Register them
+ * once. They are bundled into the build, and math loads its typesetter
+ * chunk only for a diagram with `$$…$$`.
+ */
 function registerPlugins(): Promise<void> {
-  plugins ??= Promise.resolve(mermaid.registerPlugins([handDrawn, elkLayouts])).catch((error: unknown) => {
+  plugins ??= Promise.resolve(mermaid.registerPlugins([handDrawn, math, elkLayouts, gridLayouts, tidyTreeLayouts])).catch((error: unknown) => {
     plugins = null;
     throw error;
   });

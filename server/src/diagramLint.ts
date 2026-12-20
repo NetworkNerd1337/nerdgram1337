@@ -727,7 +727,7 @@ function lintFrontMatter(source: string): LintDiagnostic[] {
   const layouts = new Set<string>([...MERMAID_LAYOUTS, ...LEGACY_MERMAID_LAYOUTS]);
   if (parsed.layout && !layouts.has(parsed.layout)) {
     diagnostics.push(
-      fieldWarning(header, "layout", parsed.layout, `Layout "${parsed.layout}" is not layered, elk, or an elk.* layout.`),
+      fieldWarning(header, "layout", parsed.layout, `Layout "${parsed.layout}" is not layered, grid, tidy-tree, elk, or an elk.* layout.`),
     );
   }
   if (parsed.themeCSS?.trim()) {
