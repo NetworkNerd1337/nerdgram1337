@@ -39,6 +39,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** **Sync Syntax Reference** and `npm run sync:reference` try a page again after a dropped connection or a server error. A page that still fails stops the sync and keeps the copy you have, instead of leaving that page out of the mirror. (#898)
 - **Fixed:** The 15 shipped templates that set `theme: default` or `theme: dark` now set `classic` or `classic-dark`, so a diagram made from them keeps the look the template was written with. Mermaid 13 gave `default` and `dark` new designs. Diagrams already made from these templates are not changed. See [Upgrading to Mermaid 13](docs/upgrading.md#upgrading-to-mermaid-13) (#913).
 - **Fixed:** A 3.2.10 install that shares a data folder with this release no longer resets the style presets when one uses a Mermaid 13 theme. The preset file moves to `schemaVersion` 2 after a backup, and an older install leaves it unchanged and asks to be upgraded (#916).
+- **Fixed:** After the upgrade to Mermaid 13, the syntax reference no longer shows a copy synced on Mermaid 12. A synced copy is used only when it was made for the bundled Mermaid major version. Otherwise the reference page shows the bundled pages and says why (#917).
 
 ## 3.2.10 "Sextant" - 2026-12-19
 

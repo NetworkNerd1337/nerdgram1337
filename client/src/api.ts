@@ -10,6 +10,7 @@ import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/sr
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
+import type { SkippedReferenceSync } from "./lib/referenceSkippedSync";
 import type { ReplaceApplyResult, ReplacePreview, ReplaceUndoResult } from "./lib/workspaceReplace";
 import type { LintDiagnostic } from "../../server/src/diagramLint.ts";
 import type { UnreadableDiagram } from "../../server/src/readError.ts";
@@ -619,6 +620,7 @@ export const api = {
         filename: string;
         group?: string;
       }[];
+      skippedSync?: SkippedReferenceSync | null;
     }>("/api/reference"),
   referencePage: (id: string) =>
     request<{

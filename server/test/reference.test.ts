@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../src/paths.js";
 import {
   getReferencePage,
+  installedMermaidVersion,
   listReference,
+  mermaidMajor,
   discoverReferenceSources,
   presentReferenceContent,
   REFERENCE_GROUPS,
@@ -84,6 +86,48 @@ describe("reference sync layout", () => {
     await expect(fs.access(path.join(REPO_ROOT, "reference.staging"))).rejects.toThrow();
     await expect(fs.access(path.join(REPO_ROOT, "reference.bak"))).rejects.toThrow();
     await expect(fs.access(path.join(temp.dir, ".meta", "reference.staging"))).rejects.toThrow();
+  });
+
+  it("records the installed Mermaid version when it syncs", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    globalThis.fetch = async () =>
+      new Response(pageHtml(), { status: 200, headers: { "content-type": "text/html" } });
+    const manifest = await syncReference();
+    expect(manifest.mermaidVersion).toBe(installedMermaidVersion());
+    expect(mermaidMajor(manifest.mermaidVersion)).toBe(13);
+    const listed = await listReference();
+    expect(listed.skippedSync).toBeNull();
+    expect((await getReferencePage("flowchart")).content).toContain(TOKEN);
+  });
+
+  it("serves the bundled mirror over a copy synced on Mermaid 12", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    const root = path.join(temp.dir, ".meta", "reference");
+    await fs.mkdir(path.join(root, "pages"), { recursive: true });
+    await fs.writeFile(path.join(root, "pages", "flowchart.md"), `# Flowchart\n\n${TOKEN}\n`);
+    const page = { id: "flowchart", title: "Flowchart", sourceUrl: "https://mermaid.js.org/syntax/flowchart.html", filename: "flowchart.md" };
+    // 3.2.10 wrote no mermaidVersion, and its sync can be newer than the bundled copy.
+    const old = { lastSyncedAt: "2099-01-01T00:00:00.000Z", attribution: "x", license: "MIT", sources: [page.sourceUrl], pages: [page] };
+    await fs.writeFile(path.join(root, "manifest.json"), JSON.stringify(old));
+    let listed = await listReference();
+    expect(listed.pages.length).toBeGreaterThan(30);
+    expect(listed.manifest.mermaidVersion).toBe("13.0.0");
+    expect(listed.skippedSync).toEqual({ mermaidVersion: null, installedVersion: installedMermaidVersion() });
+    expect((await getReferencePage("flowchart")).content).not.toContain(TOKEN);
+    // The skipped copy is left on disk until the next sync replaces it.
+    expect(await fs.readFile(path.join(root, "pages", "flowchart.md"), "utf8")).toContain(TOKEN);
+
+    await fs.writeFile(path.join(root, "manifest.json"), JSON.stringify({ ...old, mermaidVersion: "12.4.1" }));
+    listed = await listReference();
+    expect(listed.skippedSync?.mermaidVersion).toBe("12.4.1");
+
+    await fs.writeFile(path.join(root, "manifest.json"), JSON.stringify({ ...old, mermaidVersion: "13.2.0" }));
+    listed = await listReference();
+    expect(listed.skippedSync).toBeNull();
+    expect(listed.pages).toHaveLength(1);
+    expect((await getReferencePage("flowchart")).content).toContain(TOKEN);
   });
 
   it("keeps the bundled mirror when sync fails", async () => {

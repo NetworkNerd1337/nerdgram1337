@@ -2225,13 +2225,13 @@ User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and searc
 NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can look up syntax with no internet connection. In the sidebar, **Syntax reference** sits under **Workspace**, after **Template gallery**. The same link under **More** in the editor, and **Syntax reference** in the command palette, open `/reference` in a new tab. The dashboard or editor stays where it was. The reference tab shows only the Syntax Reference Library, with no workspace sidebar, so you can keep it open beside a diagram or on a second monitor. The NerdGram1337 name in its header is not a link, so the tab stays on the reference.
 
 - Bundled mirror: `reference/manifest.json` and `reference/pages/*.md`, checked into the repo and copied read-only into the image.
-- When `NERDGRAM_DATA_DIR` is set, a sync writes to `<data>/.meta/reference`. Reads use that copy when it has a manifest, and the bundled tree otherwise.
+- When `NERDGRAM_DATA_DIR` is set, a sync writes to `<data>/.meta/reference`. Reads use that copy when it has a manifest and was synced for the Mermaid major version NerdGram bundles. Otherwise they use the bundled tree. A copy synced on another major, such as one synced on Mermaid 12 before an upgrade, stays on disk until the next sync replaces it, and the reference page says that it is showing the bundled pages.
 - When `NERDGRAM_DATA_DIR` is unset, sync replaces `reference/` at the repo root.
 - Local annotations: `diagrams/.meta/syntax-overrides.json`, or `<data>/.meta/syntax-overrides.json` when `NERDGRAM_DATA_DIR` is set. These notes are per page and are not part of the replace.
 
 ### Sync
 
-While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
+While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest and records the bundled Mermaid version as `mermaidVersion`. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
 
 ```bash
 npm run sync:reference --prefix server
