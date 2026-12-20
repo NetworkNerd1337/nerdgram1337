@@ -573,33 +573,37 @@ function LargeImportChoice({ state, dispatch }: { state: WizardState; dispatch: 
     <fieldset className="generate-large">
       <legend>Large diagram</legend>
       <p>{advice.message}</p>
-      <label className="generate-choice">
-        <input
-          type="radio"
-          name="hub-layout"
-          checked={state.hubLayout === ""}
-          onChange={() => dispatch({ type: "hubLayout", hubLayout: "" })}
-        />
-        Default rank
-      </label>
-      <label className="generate-choice">
-        <input
-          type="radio"
-          name="hub-layout"
-          checked={state.hubLayout === "compact"}
-          onChange={() => dispatch({ type: "hubLayout", hubLayout: "compact" })}
-        />
-        Compact hub layout
-      </label>
-      <label className="generate-choice">
-        <input
-          type="radio"
-          name="hub-layout"
-          checked={state.hubLayout === "radial"}
-          onChange={() => dispatch({ type: "hubLayout", hubLayout: "radial" })}
-        />
-        Radial hub layout
-      </label>
+      {advice.hubLayout && (
+        <>
+          <label className="generate-choice">
+            <input
+              type="radio"
+              name="hub-layout"
+              checked={state.hubLayout === ""}
+              onChange={() => dispatch({ type: "hubLayout", hubLayout: "" })}
+            />
+            Default rank
+          </label>
+          <label className="generate-choice">
+            <input
+              type="radio"
+              name="hub-layout"
+              checked={state.hubLayout === "compact"}
+              onChange={() => dispatch({ type: "hubLayout", hubLayout: "compact" })}
+            />
+            Compact hub layout
+          </label>
+          <label className="generate-choice">
+            <input
+              type="radio"
+              name="hub-layout"
+              checked={state.hubLayout === "radial"}
+              onChange={() => dispatch({ type: "hubLayout", hubLayout: "radial" })}
+            />
+            Radial hub layout
+          </label>
+        </>
+      )}
     </fieldset>
   );
 }

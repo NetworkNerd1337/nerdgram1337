@@ -75,6 +75,26 @@ describe("hub layout", () => {
     expect(relayoutHubSvg(svg, source)).toBe(svg);
   });
 
+  it("keeps the rank layout when a subgraph or another node would overlap the grid or rings", () => {
+    const ids = ["hub", ...Array.from({ length: 8 }, (_, index) => `s${index + 1}`)];
+    const svg = fakeSvg13(ids);
+    // The hub or a leaf inside a subgraph box.
+    for (const member of ["hub", "s3"]) {
+      const source = `${hubSource("radial", 8)}  subgraph Site[Branch site]\n    ${member}\n  end\n`;
+      expect(relayoutHubSvg(svg, source)).toBe(svg);
+    }
+    // A subgraph apart from the hub, an uplink chain, and a lone node.
+    const others = [
+      `${hubSource("radial", 8)}  subgraph Lab\n    other1 --> other2\n  end\n`,
+      `${hubSource("compact", 8)}  wan --> edge --> hub\n`,
+      `${hubSource("compact", 8)}  spare["Spare"]\n`,
+    ];
+    for (const source of others) expect(relayoutHubSvg(svg, source)).toBe(svg);
+    // Only the hub and its leaves, with styling lines, still moves.
+    const styled = `${hubSource("radial", 8)}  classDef core fill:#333\n  class hub core\n  style s1 stroke:#999\n`;
+    expect(relayoutHubSvg(svg, styled)).not.toBe(svg);
+  });
+
   it("moves spoke nodes and the picture bounds when the file asks for a compact hub", () => {
     const ids = ["hub", ...Array.from({ length: 8 }, (_, index) => `s${index + 1}`)];
     const source = hubSource("compact", 8);

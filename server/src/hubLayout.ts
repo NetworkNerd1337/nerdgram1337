@@ -1,3 +1,4 @@
+import { flowchartStatements } from "./diagramLint.js";
 import { parseDiagram } from "./frontMatter.js";
 
 export type HubLayoutMode = "compact" | "radial";
@@ -114,6 +115,16 @@ function parseGraph(body: string): { nodes: Set<string>; edges: GraphEdge[] } {
 export function hubLeafCount(source: string): number {
   const graph = parseGraph(parseDiagram(source).body);
   return hubShape(graph.nodes, graph.edges, 1)?.spokes.length ?? 0;
+}
+
+/**
+ * True when Compact grid or Radial rings would move this diagram: a hub with
+ * enough leaves, and nothing else in the drawing.
+ */
+export function hubLayoutApplies(source: string): boolean {
+  const graph = parseGraph(parseDiagram(source).body);
+  const shape = hubAndSpokes(graph.nodes, graph.edges);
+  return shape !== null && onlyHubAndLeaves(source, shape);
 }
 
 function hubAndSpokes(nodes: Set<string>, edges: readonly GraphEdge[]): { hub: string; spokes: string[] } | null {
@@ -243,6 +254,19 @@ function setViewBox(svg: string, points: readonly Point[]): string {
 }
 
 /**
+ * True when the drawing is only the hub and its leaves, with no subgraph.
+ * The relayout moves those nodes alone, so any other node or subgraph box
+ * would stay where the rank layout put it and overlap the grid or rings.
+ */
+function onlyHubAndLeaves(source: string, shape: { hub: string; spokes: string[] }): boolean {
+  if (/^\s*subgraph\b/im.test(parseDiagram(source).body)) return false;
+  const statements = flowchartStatements(source);
+  if (!statements) return false;
+  const allowed = new Set([shape.hub, ...shape.spokes]);
+  return statements.every((statement) => statement.groups.every((group) => group.every((node) => allowed.has(node.id))));
+}
+
+/**
  * Move a rendered hub-and-spoke flowchart into a compact grid or radial rings.
  * Ordinary diagrams, and files that do not opt in, are returned unchanged.
  */
@@ -252,6 +276,9 @@ export function relayoutHubSvg(svg: string, source: string): string {
   const graph = parseGraph(parseDiagram(source).body);
   const shape = hubAndSpokes(graph.nodes, graph.edges);
   if (!shape) return svg;
+  // Other nodes and subgraph boxes keep their rank positions, so such a
+  // diagram keeps the rank layout rather than draw them over the hub.
+  if (!onlyHubAndLeaves(source, shape)) return svg;
   const placed = placeHubSpokes(shape.spokes.length, mode);
   const byId = new Map<string, Point>([[shape.hub, placed.hub]]);
   shape.spokes.forEach((id, index) => {

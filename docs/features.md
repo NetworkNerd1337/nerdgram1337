@@ -855,7 +855,7 @@ Lucid is the CSV of shape data (File, Export, CSV of shape data) or the Lucid JS
 
 Visio is a `.vsdx` file, a zip of XML. Each page's shapes become nodes and the Connects section becomes edges, with the connector text as the label. A group becomes a subgraph. Exact positions, colors, and stencil art are dropped, and NerdGram lays the diagram out. A file with more than one page can come in as one diagram per page, or you pick a page. A shape with no text, a connector with no ends, and anything else that cannot be mapped is listed in the dialog. A connector with one free end is a stub labelled `unconnected`, and the connector text stays on the edge. The dialog says the line is missing one end.
 
-A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
+A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. Those choices appear only when the diagram is the hub and its leaves. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
 
 #### Name already taken
 
@@ -1025,7 +1025,7 @@ flowchart LR
 
 ### Diagram info
 
-**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged.
+**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged. The grid and rings apply only when the diagram is the hub and its leaves. A diagram with a subgraph, or with any other node, such as an uplink, keeps the rank layout, so nothing is drawn on top of the hub.
 
 The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined.
 
