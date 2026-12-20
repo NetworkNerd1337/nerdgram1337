@@ -119,8 +119,8 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | POST | `/api/v1/link-repairs` | `read-write` | Previews, or applies when `dryRun` is false and `confirm` is true. **409** when a pair is not in the preview. | body `dryRun` (default true), `confirm`, `lockToken`, `choices` (`from`, `to`) |
 | GET | `/api/v1/lint` | `read` | Lints one saved diagram, or every diagram when `path` is omitted. A file that cannot be read is returned under `unreadable`, and the other diagrams are still checked. Warnings are omitted when the file contains `%% nerdgram: warnings=muted`. Errors stay. The workspace result lists muted paths in `muted`, with no warning text. A workspace pass also returns `relinted` (files parsed this pass), `durationMs`, and `cachedAt`. An unchanged library reports `relinted: 0`. A diagram that links an IP plan, cable map, or circuit inventory also gets the [linked-data warnings](features.md#linked-data-checks), whose `ruleId` starts with `linked-`. | query `path` |
 | POST | `/api/v1/lint` | `read` | Lints Mermaid source that is not necessarily saved. Use this to check a paste before writing it. Documents the source links in its front matter are read from the library for the linked-data warnings. | body `source`, `sourcePath`, `diagramPaths`, `rules` |
-| GET | `/api/v1/render` | `read` | Renders a saved diagram to SVG or PNG. **429** over 30 calls a minute per token. | query `path`, `format` (`svg` or `png`), `background` |
-| POST | `/api/v1/render` | `read` | Renders a saved diagram or posted source. Send `path` or `source`, not both. Same **429** limit. | body `path` or `source`, `format`, `background` |
+| GET | `/api/v1/render` | `read` | Renders a saved diagram to SVG or PNG, whole or as one [lens or view](#render-a-lens-or-view). **429** over 30 calls a minute per token. | query `path`, `format` (`svg` or `png`), `background`, `lens`, `view` |
+| POST | `/api/v1/render` | `read` | Renders a saved diagram or posted source, whole or as one lens or view. Send `path` or `source`, not both. Same **429** limit. | body `path` or `source`, `format`, `background`, `lens`, `view` |
 | POST | `/api/v1/generate/preview` | `read` | Builds a diagram from CSV, JSON, CDP, LLDP, network JSON, a routing table, or ARP and MAC tables and writes nothing. | body `text`, `format` (`csv`, `json`, `cdp`, `lldp`, `network`, `route`, `arpmac`), `view` (`l3`, `l2`, or `layered`, required for network), `includeDown`, `vlan`, `direction` (`TD`, `TB`, `LR`, `RL`, or `BT`), `groupBy` (`platform` or `capability`; network `vrf`, `site`, `role`, or `platform`; `none` with layered), `localDevice`, `lensTags` (CDP and LLDP), `hosts` (`ports`, `port-counts`, or `vlan-counts`), `title`, `description`, `edgesText`, `edgesFormat`, `edgesMapping`, `mapping`, `grouping`, `shape` (`auto`, `links`, `nodes`, `edges`, or `graph`), `sourceFile`, `edgesFile` |
 | POST | `/api/v1/generate` | `read-write` | Creates the complete diagram from that same data and stores the data file beside it. **409** when the path exists. **201** on success. This is the create-only call. `split` writes an overview and one child diagram per name in the data's diagram column, as in [Generate from data](generate-from-data.md). | body `text`, `path`, `format` (`csv`, `json`, `cdp`, `lldp`, `network`, `route`, `arpmac`), `view` (`l3`, `l2`, or `layered`, required for network), `includeDown`, `vlan`, `direction` (`TD`, `TB`, `LR`, `RL`, or `BT`), `groupBy` (`platform` or `capability`; network `vrf`, `site`, `role`, or `platform`; `none` with layered), `localDevice`, `lensTags` (CDP and LLDP), `hosts` (`ports`, `port-counts`, or `vlan-counts`), `title`, `description`, `edgesText`, `edgesFormat`, `edgesMapping`, `storeData`, `dataName`, `mapping`, `grouping`, `shape`, `split`, `acceptProposal`, `childName` |
 | POST | `/api/v1/generate/upsert` | `read-write` | Creates that diagram, or updates the generated block and the sibling data file when the path already exists. **201** on create, **200** on update. Notes outside the generated markers stay. **409** when the file was not generated from data. | body `text`, `path`, `format` (`csv`, `json`, `cdp`, `lldp`, `network`, `route`, `arpmac`), `view` (`l3`, `l2`, or `layered`, required for network), `includeDown`, `vlan`, `direction` (`TD`, `TB`, `LR`, `RL`, or `BT`), `groupBy` (`platform` or `capability`; network `vrf`, `site`, `role`, or `platform`; `none` with layered), `localDevice`, `lensTags` (CDP and LLDP), `hosts` (`ports`, `port-counts`, or `vlan-counts`), `title`, `description`, `edgesText`, `edgesFormat`, `edgesMapping`, `storeData`, `dataName`, `mapping`, `grouping`, `shape` |
@@ -219,6 +219,33 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/render" \
   -H "Content-Type: application/json" \
   -d '{"path":"Welcome.mmd","format":"svg"}' \
   -o Welcome.svg
+```
+
+### Render a lens or view
+
+`lens` and `view` on `GET` and `POST /api/v1/render` draw one [lens](features.md#lenses-and-the-layer-picker) of a flowchart with layers on, the way **Use current lens** exports it from the editor. The nodes and links outside the view keep their place and get `opacity="0.22"`, link labels included. A lens draws only its own labels. The SVG starts with a `<desc>` caption such as `Switching lens. Parts outside it are dimmed.`, and the `X-NerdGram-View` response header carries the view's name, URL-encoded. A PNG is drawn from that SVG. The file is not changed.
+
+| Parameter | Values | What it draws |
+| --- | --- | --- |
+| `lens` | `physical` | `l1`, with cable labels |
+| | `switching` | `l2`, with VLAN labels |
+| | `routing` | `l3`, with IP labels |
+| | `wan` | links with a `circuit:` tag and their ends, with circuit labels |
+| | `everything` | the whole diagram, with every label the file turns on |
+| `view` | `l1`, `l2`, `l3`, `circuits`, `vlan:<id>`, `vrf:<name>`, `site:<name>`, `subnet:<prefix>` | one layer or one finer view. With `lens`, a finer view inside that lens, with the lens's labels. Alone, the file's labels |
+
+With neither parameter, the diagram renders as before. A diagram that is not a flowchart, or that has layers off, is **400**. So is a lens or view the diagram has nothing tagged for, and the message lists the ones it has, such as `No link has a circuit tag. Lenses this diagram has: physical, switching, routing, everything.` `GET /api/v1/diagrams/tags` lists the tags those views come from.
+
+```bash
+curl -fsS "http://127.0.0.1:8787/api/v1/render?path=Sites/Campus.mmd&format=svg&lens=routing" \
+  -H "Authorization: Bearer ng_your_token" \
+  -o Campus-routing.svg
+
+curl -fsS -X POST "http://127.0.0.1:8787/api/v1/render" \
+  -H "Authorization: Bearer ng_your_token" \
+  -H "Content-Type: application/json" \
+  -d '{"path":"Sites/Campus.mmd","format":"png","lens":"switching","view":"vlan:10"}' \
+  -o Campus-vlan10.png
 ```
 
 Rename and move update `click` links the same way the editor does after you confirm. Pass `"updateLinks": false` to refuse the change when another diagram links there (**409**, with the file list). A CSV, JSON, network JSON, CDP, LLDP, routing table (`.route`), or ARP and MAC (`.arpmac`) file in the same folder moves with the diagram, and the response `dataFiles` list is the old path and the new path. `nerdgram.source` is updated. Duplicate is `POST /api/v1/diagrams/duplicate`. Optional `to` is the workspace path of the copy. Omit it and the name is `Name (copy)`, then `Name (copy 2)`. A `to` that already exists is **409** with code `collision`, and nothing is written.

@@ -3,7 +3,6 @@ import {
   choiceId,
   parseChoiceId,
   parseElementTags,
-  type LayerCatalog,
   type LayerChoice,
   type ShownLayer,
 } from "../../../server/src/diagramLayers.ts";
@@ -11,6 +10,9 @@ import type { CommandContext, PaletteCommand } from "./commands";
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 import { clearPreviewClass, previewEdge, previewEdgeLabel, previewNode } from "./previewMarks";
 import { applyDiagramPatch, parseDiagram } from "./frontMatter";
+import { choiceAvailable } from "../../../server/src/diagramLens.ts";
+
+export { choiceAvailable };
 
 /** The localStorage key for stored layer views. Another tab listens for it to follow a pick. */
 export const LAYER_VIEW_STORAGE = "nerdgram.layerView";
@@ -86,22 +88,6 @@ export function markLayerPreview(root: ParentNode, facts: AstFacts, shown: Shown
     previewEdge(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
     previewEdgeLabel(root, edge.from, edge.to, n)?.classList.add("is-dimmed");
   }
-}
-
-/** A saved view that no longer has tags should not keep dimming the diagram. */
-export function choiceAvailable(choice: LayerChoice, catalog: LayerCatalog): boolean {
-  if (choice.kind === "all") return true;
-  if (!catalog.tagLines) return false;
-  if (choice.kind === "layer") {
-    if (choice.id === "l1") return catalog.l1;
-    if (choice.id === "l2") return catalog.l2;
-    return catalog.l3;
-  }
-  if (choice.kind === "vlan") return catalog.vlans.includes(choice.id);
-  if (choice.kind === "vrf") return catalog.vrfs.includes(choice.name);
-  if (choice.kind === "subnet") return catalog.subnets.some((prefix) => prefix.toLowerCase() === choice.prefix.toLowerCase());
-  if (choice.kind === "circuit") return catalog.circuits;
-  return catalog.sites.includes(choice.name);
 }
 
 export function shownFor(source: string, facts: AstFacts, choice: LayerChoice): ShownLayer | null {
