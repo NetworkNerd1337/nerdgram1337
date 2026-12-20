@@ -84,9 +84,9 @@ describe("dimming a drawing for a lens", () => {
     expect(previewNode(host, "br1")?.getAttribute("opacity")).toBe(DIM_OPACITY);
     expect(previewNode(host, "core")?.hasAttribute("opacity")).toBe(false);
     expect(previewNode(host, "wan1")?.hasAttribute("opacity")).toBe(false);
-    const paths = [...host.querySelectorAll("path")];
-    expect(paths.find((path) => path.id.endsWith("-L_core_br1_0"))?.getAttribute("opacity")).toBe(DIM_OPACITY);
-    expect(paths.find((path) => path.id.endsWith("-L_core_wan1_0"))?.hasAttribute("opacity")).toBe(false);
+    const edge = (id: string) => host.querySelector(`g.edgePaths [data-id="${id}"]`);
+    expect(edge("L_core_br1_0")?.getAttribute("opacity")).toBe(DIM_OPACITY);
+    expect(edge("L_core_wan1_0")?.hasAttribute("opacity")).toBe(false);
   });
 
   it("has nothing to dim for the whole diagram", async () => {

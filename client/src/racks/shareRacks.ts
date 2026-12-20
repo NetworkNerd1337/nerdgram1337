@@ -7,7 +7,7 @@ import { DEFAULT_ELEVATION_VIEW, elevationPages, racksSubtitle, racksTitle, type
 
 function shareColors(): { background: string; foreground: string } {
   const dark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
-  const background = sharePageBackground(dark ? "dark" : undefined);
+  const background = sharePageBackground(dark ? "classic-dark" : undefined);
   return { background, foreground: shareForeground(background) };
 }
 

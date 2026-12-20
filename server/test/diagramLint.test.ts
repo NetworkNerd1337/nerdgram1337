@@ -221,6 +221,36 @@ describe("front matter", () => {
     const source = "---\ntitle: Map\nconfig:\n  theme: forest\n  look: classic\n  layout: dagre\nnerdgram:\n  tags:\n    - lab\n---\nflowchart LR\n  A[One] --> B[Two]\n";
     expect(byRule(source, "front-matter")).toEqual([]);
   });
+
+  it("accepts the Mermaid 13 themes, layouts, and curves", () => {
+    for (const config of [
+      "  theme: classic-dark\n  layout: layered",
+      "  theme: auto\n  layout: elk.stress",
+      "  theme: redux-dark\n  layout: elk.radial\n  look: handDrawn",
+      "  theme: classic\n  layout: elk.mrtree\n  flowchart:\n    curve: rounded",
+    ]) {
+      const source = `---\nconfig:\n${config}\n---\nflowchart LR\n  A[One] --> B[Two]\n`;
+      expect(byRule(source, "front-matter")).toEqual([]);
+    }
+  });
+
+  it("warns about the Mermaid 12 neo look, themeCSS, and an unknown layout", () => {
+    const neo = byRule("---\nconfig:\n  look: neo\n---\nflowchart LR\n  A --> B\n", "front-matter");
+    expect(neo).toHaveLength(1);
+    expect(neo[0]?.message).toMatch(/no neo look/);
+    expect(neo[0]?.message).toMatch(/theme: neo/);
+
+    const css = byRule('---\nconfig:\n  themeCSS: ".node rect { fill: red; }"\n---\nflowchart LR\n  A --> B\n', "front-matter");
+    expect(css).toHaveLength(1);
+    expect(css[0]?.message).toMatch(/no longer applies themeCSS/);
+
+    const empty = byRule('---\nconfig:\n  themeCSS: ""\n---\nflowchart LR\n  A --> B\n', "front-matter");
+    expect(empty).toEqual([]);
+
+    const layout = byRule("---\nconfig:\n  layout: grid\n---\nflowchart LR\n  A --> B\n", "front-matter");
+    expect(layout).toHaveLength(1);
+    expect(layout[0]?.message).toMatch(/not layered, elk, or an elk\.\* layout/);
+  });
 });
 
 describe("click links to diagrams", () => {

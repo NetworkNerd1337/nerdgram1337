@@ -14,13 +14,13 @@ function cleanMermaidVersion(version: string | null | undefined): string | null 
   return MERMAID_VERSION.test(cleaned) ? cleaned : null;
 }
 
-/** `Mermaid 12.3.0`, or null when this build has no usable engine version. */
+/** `Mermaid 13.0.0`, or null when this build has no usable engine version. */
 export function mermaidEngineLabel(version: string | null = bundledMermaidVersion()): string | null {
   const cleaned = cleanMermaidVersion(version);
   return cleaned ? `Mermaid ${cleaned}` : null;
 }
 
-/** GitHub release for the `mermaid` package tag, such as `mermaid@12.3.0`. */
+/** GitHub release for the `mermaid` package tag, such as `mermaid@13.0.0`. */
 export function mermaidEngineReleaseUrl(version: string | null = bundledMermaidVersion()): string | null {
   const cleaned = cleanMermaidVersion(version);
   if (!cleaned) return null;

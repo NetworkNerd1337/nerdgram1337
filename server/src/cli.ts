@@ -703,7 +703,7 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
     const lens = plan ? { lens: { dim: plan.dim, caption: plan.caption } } : {};
     const { renderDiagram } = await loadRender();
     if (outputFormat === "html") {
-      const rendered = await renderDiagram({ source, format: "svg", textLabels: true, ...lens });
+      const rendered = await renderDiagram({ source, format: "svg", ...lens });
       bytes = Buffer.from(await shareHtml(rendered.body.toString("utf8"), source, target), "utf8");
     } else {
       bytes = (await renderDiagram({ source, format, ...lens })).body;

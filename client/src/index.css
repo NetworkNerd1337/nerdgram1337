@@ -3754,6 +3754,7 @@ body.is-col-resizing * {
 
 .node.is-dimmed,
 g.edgeLabel.is-dimmed,
+g.flowchart-link.is-dimmed,
 path.is-dimmed {
   opacity: 0.22;
 }
@@ -5885,7 +5886,8 @@ button.status-pill {
 }
 
 /* Diff node labels sit on the colored fills. .modal p would otherwise paint them dark.
-   Edge labels are not included; they stay on the light canvas. */
+   Edge labels are not included; they stay on the light canvas. Mermaid 13 draws
+   node labels as SVG text; the .nodeLabel rules cover older drawings. */
 .diff-canvas .node.ngAdded .nodeLabel,
 .diff-canvas .node.ngRemoved .nodeLabel,
 .diff-canvas .node.ngChanged .nodeLabel,
@@ -5901,7 +5903,15 @@ button.status-pill {
 .presentation-canvas .node.ngAdded .nodeLabel p,
 .presentation-canvas .node.ngRemoved .nodeLabel p,
 .presentation-canvas .node.ngChanged .nodeLabel p,
-.presentation-canvas .node.ngSame .nodeLabel p {
+.presentation-canvas .node.ngSame .nodeLabel p,
+.diff-canvas .node.ngAdded text,
+.diff-canvas .node.ngRemoved text,
+.diff-canvas .node.ngChanged text,
+.diff-canvas .node.ngSame text,
+.presentation-canvas .node.ngAdded text,
+.presentation-canvas .node.ngRemoved text,
+.presentation-canvas .node.ngChanged text,
+.presentation-canvas .node.ngSame text {
   color: #f8fafc !important;
   fill: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc;
@@ -8925,6 +8935,7 @@ button.breadcrumb-current {
 
 .node.is-untraced,
 g.edgeLabel.is-untraced,
+g.flowchart-link.is-untraced,
 path.is-untraced {
   opacity: 0.22;
 }
@@ -8933,6 +8944,7 @@ path.is-untraced {
 .node.is-traced polygon,
 .node.is-traced circle,
 .node.is-traced path,
+g.flowchart-link.is-traced,
 path.is-traced {
   stroke: var(--accent);
   stroke-width: 3px;
@@ -8946,6 +8958,7 @@ g.edgeLabel.is-traced {
 .node.is-inspected polygon,
 .node.is-inspected circle,
 .node.is-inspected path,
+g.flowchart-link.is-inspected,
 path.is-inspected {
   stroke: var(--accent);
   stroke-width: 3px;
@@ -8958,6 +8971,7 @@ g.edgeLabel.is-inspected {
 }
 
 .node.is-inspected,
+g.flowchart-link.is-inspected,
 path.is-inspected {
   opacity: 1;
 }

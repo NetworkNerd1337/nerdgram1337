@@ -43,15 +43,15 @@ describe("trace marks on a Mermaid SVG", () => {
 
     const sw = previewNode(host, "sw");
     const sw1 = previewNode(host, "sw-1");
-    expect(sw?.id).toMatch(/flowchart-sw-\d+$/);
-    expect(sw1?.id).toMatch(/flowchart-sw-1-\d+$/);
+    expect(sw?.getAttribute("data-id")).toBe("sw");
+    expect(sw1?.getAttribute("data-id")).toBe("sw-1");
     expect(sw).not.toBe(sw1);
 
     const group = host.querySelector("g.edgePaths");
-    expect(group?.querySelectorAll("path").length).toBe(4);
-    expect(host.querySelector("g.edgeLabel [data-id='L_sw_sw-1_0']")).toBeTruthy();
-    expect(host.querySelector("g.edgeLabel [data-id='L_sw_sw-1_2']")).toBeTruthy();
-    expect(host.querySelector("g.edgeLabel [data-id='L_sw_sw-1_3']")).toBeTruthy();
+    expect(group?.querySelectorAll("g.edge").length).toBe(4);
+    expect(host.querySelector("g.edgeLabel[data-id='L_sw_sw-1_0']")).toBeTruthy();
+    expect(host.querySelector("g.edgeLabel[data-id='L_sw_sw-1_2']")).toBeTruthy();
+    expect(host.querySelector("g.edgeLabel[data-id='L_sw_sw-1_3']")).toBeTruthy();
 
     markTrace(
       host,
@@ -70,8 +70,8 @@ describe("trace marks on a Mermaid SVG", () => {
       new Set(["sw>sw-1#1"]),
     );
 
-    const path = (suffix: string) => [...host.querySelectorAll("path")].find((element) => element.id.endsWith(suffix));
-    const label = (id: string) => host.querySelector(`g.edgeLabel [data-id="${id}"]`)?.closest("g.edgeLabel");
+    const path = (suffix: string) => host.querySelector(`g.edgePaths [data-id="${suffix.slice(1)}"]`);
+    const label = (id: string) => host.querySelector(`g.edgeLabel[data-id="${id}"]`);
     expect(path("-L_sw_sw-1_2")?.classList.contains("is-traced")).toBe(true);
     expect(path("-L_sw_sw-1_0")?.classList.contains("is-untraced")).toBe(true);
     expect(path("-L_sw_sw-1_0")?.classList.contains("is-traced")).toBe(false);

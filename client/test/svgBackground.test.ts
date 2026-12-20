@@ -17,16 +17,21 @@ describe("presentation background", () => {
 
   it("falls back to the file theme, then a theme variable", () => {
     expect(themeBackground("forest")).toBe("#ffffff");
-    expect(themeBackground("dark")).toBe("#333333");
-    expect(themeBackground("default")).toBe("#f4f4f4");
+    expect(themeBackground("classic-dark")).toBe("#333333");
+    expect(themeBackground("classic")).toBe("#f4f4f4");
+    expect(themeBackground("dark")).toBe("#13141f");
+    expect(themeBackground("default")).toBe("#ffffff");
+    expect(themeBackground("auto")).toBe("#ffffff");
     expect(themeBackground("forest", { background: "#ddeedd" })).toBe("#ddeedd");
     expect(themeBackground(null)).toBeNull();
-    expect(themeBackground("neo-dark")).toBe("#141414");
+    expect(themeBackground("neo-dark")).toBe("#333333");
   });
 
   it("paints the preview from the theme page color, not the SVG stylesheet", () => {
-    expect(previewCanvasSurface("dark")).toBe("#333333");
-    expect(previewCanvasSurface("default")).toBe("#f4f4f4");
+    expect(previewCanvasSurface("classic-dark")).toBe("#333333");
+    expect(previewCanvasSurface("classic")).toBe("#f4f4f4");
+    expect(previewCanvasSurface("dark")).toBe("#13141f");
+    expect(previewCanvasSurface("default")).toBe("#ffffff");
     expect(previewCanvasSurface("forest")).toBe("#ffffff");
     expect(previewCanvasSurface("neutral")).toBe("#ffffff");
     expect(previewCanvasSurface("base")).toBe("#ffffff");
@@ -39,7 +44,7 @@ describe("presentation background", () => {
     expect(previewCanvasSurface(null)).toBe("#333333");
     expect(previewCanvasSurface("dark", { background: "#112233" })).toBe("#112233");
     expect(previewCanvasSurface("forest", { background: "  #aabbcc  " })).toBe("#aabbcc");
-    expect(previewCanvasSurface("dark", { background: "transparent" })).toBe("#333333");
+    expect(previewCanvasSurface("classic-dark", { background: "transparent" })).toBe("#333333");
     expect(previewCanvasSurface("pack", { primaryTextColor: "#eeeeee", lineColor: "#cccccc" })).toBe("#333333");
     expect(previewCanvasSurface("pack", { lineColor: "#222222" })).toBe("#f4f4f4");
     expect(previewGridInk("#333333")).toBe("#ffffff");

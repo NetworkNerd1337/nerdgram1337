@@ -1,11 +1,10 @@
-import { matchFrontMatter, parseDiagram } from "./frontMatter.js";
+import { parseDiagram } from "./frontMatter.js";
 
 /**
  * Turn a Mermaid parse failure into a line, a column, and a short sentence.
- * Mermaid's own message includes a caret diagram and a list of token names.
- * That caret count is not the line in the file. `hash.loc` is the location
- * the parser stopped at, in the text Mermaid parsed after it removed the
- * YAML front matter: `first_line` is 1-based and `first_column` is 0-based.
+ * Mermaid 13 throws a `MermaidError` with `offset` and `length` into the
+ * text it was given, front matter included, and a one-line `shortMessage`.
+ * Its `message` adds a code frame, which the editor does not need.
  */
 
 export type ParseLocation = {
@@ -16,35 +15,47 @@ export type ParseLocation = {
   message: string;
 };
 
-type HashLoc = {
-  first_line?: number;
-  last_line?: number;
-  first_column?: number;
-  last_column?: number;
+type MermaidErrorFields = {
+  code?: string;
+  line?: number;
+  column?: number;
+  offset?: number;
+  length?: number;
+  shortMessage?: string;
 };
 
-export function locateParseError(error: unknown, source: string): ParseLocation {
-  const hash = readHash(error);
-  const loc = hash?.loc;
-  const shift = frontMatterLineShift(source);
-  if (loc && typeof loc.first_line === "number" && loc.first_line > 0) {
-    const line = loc.first_line + shift;
-    const column = typeof loc.first_column === "number" && loc.first_column >= 0 ? loc.first_column + 1 : 1;
-    const span = spanFor(source, line, column, loc);
-    return { ...span, message: plainMessage(line, column, hash?.token) };
-  }
-
+/** True when Mermaid rejected the text as a diagram it cannot read, with a place to point at. */
+export function isMermaidSyntaxError(error: unknown): boolean {
+  const fields = readFields(error);
+  if (fields?.code) return fields.code === "SYNTAX";
   const message = error instanceof Error ? error.message : String(error);
-  const lineMatch = message.match(/Parse error on line (\d+)/i) ?? message.match(/\bline\s+(\d+)\b/i);
-  const line = (lineMatch ? Math.max(1, Number(lineMatch[1])) : 1) + shift;
-  const column = caretColumn(message, source, line);
-  const span = spanFor(source, line, column, null);
-  return { ...span, message: plainMessage(line, column, undefined) };
+  return /^Error at line \d+, column \d+:/i.test(message);
 }
 
-export function isMermaidEnvironmentError(error: unknown): boolean {
+/** True when no diagram type was found, such as plain text. */
+export function isUnsupportedDiagramError(error: unknown): boolean {
+  const fields = readFields(error);
+  if (fields?.code === "UNSUPPORTED_DIAGRAM") return true;
   const message = error instanceof Error ? error.message : String(error);
-  return /DOMPurify|document is not defined|window is not defined|CSSStyleSheet is not defined/i.test(message);
+  return /no diagram type detected/i.test(message);
+}
+
+export function locateParseError(error: unknown, source: string): ParseLocation {
+  const fields = readFields(error);
+  const message = error instanceof Error ? error.message : String(error);
+  let from: number;
+  let length = 0;
+  if (fields && typeof fields.offset === "number" && fields.offset >= 0) {
+    from = Math.min(fields.offset, source.length);
+    length = typeof fields.length === "number" && fields.length > 0 ? fields.length : 0;
+  } else {
+    const at = /line (\d+), column (\d+)/i.exec(message);
+    const line = at ? Math.max(1, Number(at[1])) : typeof fields?.line === "number" ? fields.line : 1;
+    const column = at ? Math.max(1, Number(at[2])) : typeof fields?.column === "number" ? fields.column : 1;
+    from = offsetOf(source, line, column);
+  }
+  const span = spanFor(source, from, length);
+  return { ...span, message: plainMessage(span.line, span.column, fields?.shortMessage ?? firstLine(message)) };
 }
 
 /**
@@ -56,71 +67,64 @@ export function settingsBlockHidesSyntaxError(source: string): boolean {
   return parseDiagram(source).malformed;
 }
 
-/** Lines Mermaid removes before the parser runs. Comment lines stay, as blank lines. */
-export function frontMatterLineShift(source: string): number {
-  const front = matchFrontMatter(source);
-  if (!front || front.length <= 0) return 0;
-  const prefix = source.slice(0, front.length);
-  let lines = 0;
-  for (let i = 0; i < prefix.length; i += 1) {
-    if (prefix[i] === "\n") lines += 1;
+function readFields(error: unknown): MermaidErrorFields | null {
+  if (!error || typeof error !== "object") return null;
+  const record = error as Record<string, unknown>;
+  const fields: MermaidErrorFields = {};
+  if (typeof record.code === "string") fields.code = record.code;
+  for (const key of ["line", "column", "offset", "length"] as const) {
+    if (typeof record[key] === "number" && Number.isFinite(record[key])) fields[key] = record[key] as number;
   }
-  return lines;
+  if (typeof record.shortMessage === "string" && record.shortMessage.trim()) fields.shortMessage = record.shortMessage;
+  return fields;
 }
 
-function readHash(error: unknown): { loc?: HashLoc; token?: string } | null {
-  if (!error || typeof error !== "object" || !("hash" in error)) return null;
-  const hash = (error as { hash?: unknown }).hash;
-  if (!hash || typeof hash !== "object") return null;
-  const record = hash as { loc?: HashLoc; token?: unknown };
-  return { loc: record.loc, token: typeof record.token === "string" ? record.token : undefined };
-}
-
-function spanFor(source: string, line: number, column: number, loc: HashLoc | null): Omit<ParseLocation, "message"> {
+function offsetOf(source: string, line: number, column: number): number {
   const lines = source.split(/\n/);
   const index = Math.min(Math.max(line - 1, 0), Math.max(lines.length - 1, 0));
-  let lineStart = 0;
-  for (let i = 0; i < index; i += 1) lineStart += (lines[i]?.length ?? 0) + 1;
-  const lineText = (lines[index] ?? "").replace(/\r$/, "");
-  const from = lineStart + Math.min(Math.max(column - 1, 0), lineText.length);
-  let to = lineStart + lineText.length;
-  if (
-    loc &&
-    loc.last_line === loc.first_line &&
-    typeof loc.last_column === "number" &&
-    typeof loc.first_column === "number" &&
-    loc.last_column > loc.first_column
-  ) {
-    to = lineStart + Math.min(loc.last_column, lineText.length);
+  let start = 0;
+  for (let i = 0; i < index; i += 1) start += (lines[i]?.length ?? 0) + 1;
+  const text = (lines[index] ?? "").replace(/\r$/, "");
+  return start + Math.min(Math.max(column - 1, 0), text.length);
+}
+
+/**
+ * The line and column of a place in the text, and the range to highlight on
+ * that line. Mermaid often points just past the end of a line ("got the end
+ * of the text"). Then the token before it is highlighted, and the column
+ * stays where Mermaid put it.
+ */
+function spanFor(source: string, offset: number, length: number): Omit<ParseLocation, "message"> {
+  const before = source.slice(0, offset);
+  const line = before.split("\n").length;
+  const lineStart = before.lastIndexOf("\n") + 1;
+  const newline = source.indexOf("\n", lineStart);
+  const lineEnd = (newline < 0 ? source.length : newline) - (newline > 0 && source[newline - 1] === "\r" ? 1 : 0);
+  const column = Math.min(offset, lineEnd) - lineStart + 1;
+  let from = Math.min(offset, lineEnd);
+  let to = length > 0 ? Math.min(from + length, lineEnd) : from;
+  if (!source.slice(from, to).trim()) {
+    let end = from;
+    while (end > lineStart && /\s/.test(source[end - 1] ?? "")) end -= 1;
+    let start = end;
+    while (start > lineStart && !/\s/.test(source[start - 1] ?? "")) start -= 1;
+    if (end > start) {
+      from = start;
+      to = end;
+    }
   }
-  if (to <= from) to = Math.min(lineStart + lineText.length, from + 1);
-  if (to <= from) to = from + 1;
-  return { line: index + 1, column: from - lineStart + 1, from, to };
+  if (to <= from) to = Math.min(from + 1, Math.max(source.length, from + 1));
+  return { line, column, from, to };
 }
 
-function caretColumn(message: string, source: string, line: number): number {
-  const lines = message.split(/\n/);
-  const caret = lines.find((item) => /^\s*-+\^/.test(item) || /^\s*\^+$/.test(item));
-  if (!caret) return 1;
-  const mark = caret.lastIndexOf("^");
-  if (mark < 0) return 1;
-  const sourceLine = source.split(/\n/)[line - 1] ?? "";
-  if (sourceLine.length <= mark) return mark + 1;
-  return 1;
+function firstLine(message: string): string {
+  const text = message.split("\n")[0] ?? "";
+  return text.replace(/^Error at line \d+, column \d+:\s*/i, "");
 }
 
-function plainMessage(line: number, column: number, token: string | undefined): string {
+function plainMessage(line: number, column: number, detail: string): string {
   const where = `Line ${line}, column ${column}`;
-  const found = foundPhrase(token);
-  if (!found) return `${where}: this isn't valid Mermaid.`;
-  return `${where}: this isn't valid Mermaid. The parser stopped at ${found}.`;
-}
-
-function foundPhrase(token: string | undefined): string | null {
-  if (!token) return null;
-  const name = token.replace(/^'+|'+$/g, "").toUpperCase();
-  if (name === "EOF") return "the end of the diagram";
-  if (name === "NEWLINE" || name === "NL") return "the end of the line";
-  if (name === "INVALID") return "text Mermaid doesn't accept here";
-  return null;
+  const sentence = detail.replace(/\s+/g, " ").trim();
+  if (!sentence) return `${where}: this isn't valid Mermaid.`;
+  return `${where}: ${sentence}`;
 }

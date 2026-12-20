@@ -15,11 +15,18 @@ import { layersLockMessage } from "./diagramLayers.js";
  * under `nerdgram` with description, notes, and tags.
  */
 
-/** Themes registered by mermaid 12.3 (`themes_default`). */
+/**
+ * Themes built into Mermaid 13. `default` and `dark` are the Mermaid 13 look.
+ * `classic` and `classic-dark` are Mermaid 12's `default` and `dark`. `auto`
+ * follows the viewer's light or dark setting.
+ */
 export const MERMAID_THEMES = [
   "default",
-  "neutral",
   "dark",
+  "auto",
+  "classic",
+  "classic-dark",
+  "neutral",
   "forest",
   "base",
   "neo",
@@ -30,9 +37,20 @@ export const MERMAID_THEMES = [
   "redux-dark-color",
 ] as const;
 
-export const MERMAID_LOOKS = ["classic", "handDrawn", "neo"] as const;
+/**
+ * Looks NerdGram offers. Mermaid 13 takes geometry from the theme, so
+ * `handDrawn` is the look that changes a drawing; `classic` is the default.
+ */
+export const MERMAID_LOOKS = ["classic", "handDrawn"] as const;
 
-export const MERMAID_LAYOUTS = ["elk", "dagre"] as const;
+/** Mermaid 12 looks a file can still carry. NerdGram draws `neo` with the Neo theme. */
+export const LEGACY_MERMAID_LOOKS = ["neo"] as const;
+
+/** Layout engines: Mermaid's built-in layered layout, and ELK's. */
+export const MERMAID_LAYOUTS = ["layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial"] as const;
+
+/** Mermaid 12 layout names a file can still carry. Mermaid 13 reads `dagre` as `layered`. */
+export const LEGACY_MERMAID_LAYOUTS = ["dagre"] as const;
 
 export const FLOWCHART_CURVES = [
   "basis",
@@ -47,6 +65,7 @@ export const FLOWCHART_CURVES = [
   "step",
   "stepAfter",
   "stepBefore",
+  "rounded",
 ] as const;
 
 export const ELK_NODE_PLACEMENTS = [
@@ -59,8 +78,11 @@ export const ELK_NODE_PLACEMENTS = [
 /** App fallback when a file does not set `config.theme`. Matches the editor and thumbnails. */
 export const FALLBACK_THEME = "dark";
 
-/** Same family the renderer already passed to `mermaid.initialize`. */
-export const DEFAULT_FONT_FAMILY = '"IBM Plex Sans", system-ui, sans-serif';
+/**
+ * Mermaid 13 measures text with its own font tables, for this family. A
+ * file can still name another `fontFamily`.
+ */
+export const DEFAULT_FONT_FAMILY = 'Arimo, Arial, "Liberation Sans", Helvetica, sans-serif';
 
 /** App Mermaid limits. Front matter and `%%{init}%%` cannot raise these. */
 export const MERMAID_MAX_TEXT_SIZE = 4 * 1024 * 1024;
@@ -76,7 +98,13 @@ const SECURE_CONFIG_KEYS = new Set([
   "maxTextSize",
   "suppressErrorRendering",
   "maxEdges",
+  "limits",
+  "deterministic",
+  "fontTables",
 ]);
+
+/** Keys Mermaid 13 removed. Passing them only adds a warning. */
+const REMOVED_CONFIG_KEYS = new Set(["htmlLabels", "themeCSS", "dompurifyConfig"]);
 
 const whitespace = /\s/;
 
@@ -667,12 +695,42 @@ function appearance(
 }
 
 /**
+ * Mermaid 13 renamed its themes: v12's `default` and `dark` are `classic` and
+ * `classic-dark`, and `default` and `dark` are new palettes. The app's own
+ * fallback keeps the look diagrams had before, so a file with no theme draws
+ * as it did. A theme the file names is passed as written.
+ */
+export function mermaidFallbackTheme(theme: string): string {
+  if (theme === "dark") return "classic-dark";
+  if (theme === "default") return "classic";
+  return theme;
+}
+
+/** True when a theme name draws a dark page. */
+export function isDarkMermaidTheme(theme: string | null | undefined): boolean {
+  return typeof theme === "string" && theme.toLowerCase().includes("dark");
+}
+
+function withoutKey(value: Record<string, unknown>, key: string): Record<string, unknown> {
+  const next = { ...value };
+  delete next[key];
+  return next;
+}
+
+/** Mermaid 12 drew flowchart links as S-curves. Mermaid 13 defaults to `rounded`. */
+export const DEFAULT_FLOWCHART_CURVE = "basis";
+
+/**
  * Config passed to `mermaid.initialize` before render.
  * File `config` wins over the fallback theme. A diagram-type block wins over
  * the root `theme` / `look` / `layout`, which is Mermaid's own order.
  * Secure keys from the file are dropped. Files with no config keep the
- * historical initialize values: loose security, the fallback theme, and the
- * IBM Plex font.
+ * historical values: loose security, the fallback theme drawn as Mermaid
+ * 12 drew it, and S-curve links.
+ *
+ * Mermaid 13 has no `look`. `look: neo` becomes the `neo` or `neo-dark`
+ * theme when the file names no theme, and `look: handDrawn` turns on the
+ * hand-drawn plugin.
  */
 export function diagramInitConfig(
   source: string,
@@ -682,24 +740,31 @@ export function diagramInitConfig(
   const effective = parsed.malformed ? {} : deepMerge(parsed.config, parsed.initConfig);
   const init: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(effective)) {
-    if (SECURE_CONFIG_KEYS.has(key) || key.startsWith("__")) continue;
-    init[key] = value;
+    if (SECURE_CONFIG_KEYS.has(key) || REMOVED_CONFIG_KEYS.has(key) || key.startsWith("__")) continue;
+    init[key] = isPlainObject(value) && value.htmlLabels !== undefined ? withoutKey(value, "htmlLabels") : value;
   }
   init.startOnLoad = false;
   init.securityLevel = "loose";
-  // A bad diagram must not append Mermaid's error SVG to document.body.
-  init.suppressErrorRendering = true;
-  init.theme = appearance(effective, parsed.body, "theme") ?? fallbackTheme;
+  // Measure text with Mermaid's own font tables, so the browser, the server,
+  // and every export lay a diagram out the same way.
+  init.deterministic = true;
+  const fileTheme = appearance(effective, parsed.body, "theme");
   const look = appearance(effective, parsed.body, "look");
-  if (look) init.look = look;
-  else delete init.look;
+  delete init.look;
+  if (fileTheme) init.theme = fileTheme;
+  else if (look === "neo") init.theme = isDarkMermaidTheme(fallbackTheme) ? "neo-dark" : "neo";
+  else init.theme = mermaidFallbackTheme(fallbackTheme);
+  if (look === "handDrawn") init.handDrawn = true;
   const layout = appearance(effective, parsed.body, "layout");
   if (layout) init.layout = layout;
   else delete init.layout;
-  const fontFamily = asString(effective.fontFamily);
-  init.fontFamily = fontFamily || DEFAULT_FONT_FAMILY;
-  init.maxTextSize = MERMAID_MAX_TEXT_SIZE;
-  init.maxEdges = MERMAID_MAX_EDGES;
+  const flowchart = isPlainObject(init.flowchart) ? { ...init.flowchart } : {};
+  if (flowchart.curve == null) flowchart.curve = DEFAULT_FLOWCHART_CURVE;
+  init.flowchart = flowchart;
+  const limits = isPlainObject(init.limits) ? { ...init.limits } : {};
+  limits.maxSourceLength = MERMAID_MAX_TEXT_SIZE;
+  limits.maxEdges = MERMAID_MAX_EDGES;
+  init.limits = limits;
   return init;
 }
 

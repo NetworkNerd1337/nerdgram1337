@@ -1,6 +1,8 @@
 import {
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
+  LEGACY_MERMAID_LAYOUTS,
+  LEGACY_MERMAID_LOOKS,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -56,8 +58,8 @@ const UPDATE_KEYS = new Set(["name", "style", "default"]);
 const IMPORT_KEYS = new Set(["version", "defaultId", "presets", "mode"]);
 
 const THEMES = new Set<string>(MERMAID_THEMES);
-const LOOKS = new Set<string>(MERMAID_LOOKS);
-const LAYOUTS = new Set<string>(MERMAID_LAYOUTS);
+const LOOKS = new Set<string>([...MERMAID_LOOKS, ...LEGACY_MERMAID_LOOKS]);
+const LAYOUTS = new Set<string>([...MERMAID_LAYOUTS, ...LEGACY_MERMAID_LAYOUTS]);
 const CURVES = new Set<string>(FLOWCHART_CURVES);
 const PLACEMENTS = new Set<string>(ELK_NODE_PLACEMENTS);
 
@@ -441,7 +443,8 @@ export function applyStyleToSource(source: string, style: StyleSnapshot): ApplyR
     handDrawnSeed: style.handDrawnSeed,
     layout: style.layout,
     fontFamily: style.fontFamily,
-    themeCSS: style.themeCSS,
+    // Mermaid 13 removed themeCSS, so a preset no longer writes it.
+    themeCSS: null,
     displayMode: style.displayMode,
     themeVariables,
     ...(style.flowchartCurve || parsed.flowchartCurve ? { flowchartCurve: style.flowchartCurve } : {}),

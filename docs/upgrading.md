@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to Mermaid 13](#upgrading-to-mermaid-13)
 - [Upgrading to 3.2.10 Sextant](#upgrading-to-3210-sextant)
 - [Upgrading to 3.2.5 Sextant](#upgrading-to-325-sextant)
 - [Upgrading toward 3.0.0 Horizon](#upgrading-toward-300-horizon)
@@ -25,6 +26,19 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Upgrading to Mermaid 13
+
+The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently, and the checks say why. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
+
+- **Themes.** Mermaid 13 renamed its themes. Its `default` and `dark` are new designs, and the Mermaid 12 themes are now `classic` and `classic-dark`. A file with no theme keeps the old look, because NerdGram's default is now `classic-dark`. A file that sets `theme: default` or `theme: dark` draws with the new design. Set `theme: classic` or `theme: classic-dark` to keep the Mermaid 12 picture. Dark now has a navy page, `#13141f`.
+- **Look.** The `neo` look is gone. A file that sets `look: neo` and no theme is drawn with the `neo-dark` theme, and the checks suggest `theme: neo`. `handDrawn` still works.
+- **Theme CSS.** Mermaid 13 ignores `themeCSS`, `htmlLabels`, and `dompurifyConfig`. NerdGram no longer passes them to Mermaid, and Diagram info and style presets no longer have a Theme CSS box. A file that sets `themeCSS` gets a warning. Move the styling into `themeVariables`, `classDef`, or `style` lines. Applying a style preset removes an old `themeCSS` value.
+- **Layouts.** `layered` is the default layout. `dagre` still works as its old name. The ELK layouts are `elk`, `elk.stress`, `elk.force`, `elk.mrtree`, and `elk.radial`. Mermaid's grid and tidy-tree layouts are not bundled.
+- **Labels.** Every label is SVG text. SVG, PDF, and HTML exports keep the words in the file, as before. Node sizes can differ by a few pixels from Mermaid 12.
+- **Server renders.** The server, `/api/v1/render`, the CLI, and MCP draw SVG in the Node process. A headless browser starts only for PNG and for a render with a lens. A render that used to fail because Chrome would not start now succeeds for SVG.
+- **CLI package.** `npm install -g nerdgram1337` installs Mermaid 13 and its ELK and hand-drawn plugins. Install the CLI again after you upgrade the server.
+- **Shared data folder.** On Mode B in [Team use](team-use.md), upgrade every instance together. An instance on Mermaid 12 draws `theme: dark` with the old dark theme, and it may not draw `classic`, `classic-dark`, `auto`, or the new layout names the way Mermaid 13 does.
 
 ## Upgrading to 3.2.10 Sextant
 

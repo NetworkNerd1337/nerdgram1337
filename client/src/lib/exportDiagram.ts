@@ -4,7 +4,7 @@ import { renderForExport, renderForShare } from "./mermaidRender";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
 import { rasterExportScale, rasterScaleNote } from "./rasterScale";
-import { FALLBACK_THEME } from "./frontMatter";
+import { FALLBACK_THEME, mermaidFallbackTheme } from "./frontMatter";
 import { backgroundFromSvg, themeBackground } from "./svgBackground";
 import { exportBackgroundColor, svgHasForeignObject } from "./exportSvg";
 import { stripDangerousSvgElement } from "./svgClickUrls";
@@ -216,7 +216,7 @@ export async function exportDiagram(
   const fill = exportBackgroundColor({
     transparent: format === "png" && options.transparent === true,
     fromSvg: backgroundFromSvg(liveText),
-    fromTheme: themeBackground(options.theme, options.themeVariables),
+    fromTheme: themeBackground(options.theme ?? mermaidFallbackTheme(options.fallbackTheme ?? FALLBACK_THEME), options.themeVariables),
   });
 
   let vector: SVGSVGElement | null = null;
@@ -255,7 +255,7 @@ export async function exportDiagram(
     await yieldToInput();
     if (options.isCancelled?.()) return { note: null };
     const pageBackground = sharePageBackground(
-      options.theme ?? options.fallbackTheme ?? FALLBACK_THEME,
+      options.theme ?? mermaidFallbackTheme(options.fallbackTheme ?? FALLBACK_THEME),
       options.themeVariables,
     );
     const html = buildShareHtml({

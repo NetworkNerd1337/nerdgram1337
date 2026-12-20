@@ -12,6 +12,7 @@ function anchor(partial: Partial<SourceAnchor> & Pick<SourceAnchor, "id">): Sour
     id: partial.id,
     className: partial.className ?? "",
     dataId: partial.dataId ?? null,
+    dataAst: partial.dataAst ?? null,
     dataEt: partial.dataEt ?? null,
     dataFrom: partial.dataFrom ?? null,
     dataTo: partial.dataTo ?? null,

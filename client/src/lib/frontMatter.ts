@@ -18,6 +18,8 @@ export {
   MERMAID_MAX_TEXT_SIZE,
   ELK_NODE_PLACEMENTS,
   FALLBACK_THEME,
+  isDarkMermaidTheme,
+  mermaidFallbackTheme,
   FLOWCHART_CURVES,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
@@ -37,8 +39,11 @@ export type {
 
 const THEME_LABELS: Record<string, string> = {
   default: "Default",
-  neutral: "Neutral",
   dark: "Dark",
+  auto: "Auto (light or dark)",
+  classic: "Classic",
+  "classic-dark": "Classic dark",
+  neutral: "Neutral",
   forest: "Forest",
   base: "Base",
   neo: "Neo",
@@ -51,6 +56,31 @@ const THEME_LABELS: Record<string, string> = {
 
 export function themeLabel(theme: string): string {
   return THEME_LABELS[theme] ?? theme;
+}
+
+const LOOK_LABELS: Record<string, string> = { classic: "Classic", handDrawn: "Hand-drawn", neo: "Neo (Mermaid 12)" };
+
+export function lookLabel(look: string): string {
+  return LOOK_LABELS[look] ?? look;
+}
+
+const LAYOUT_LABELS: Record<string, string> = {
+  layered: "Layered",
+  dagre: "Layered (dagre)",
+  elk: "ELK",
+  "elk.stress": "ELK stress",
+  "elk.force": "ELK force",
+  "elk.mrtree": "ELK tree",
+  "elk.radial": "ELK radial",
+};
+
+export function layoutLabel(layout: string): string {
+  return LAYOUT_LABELS[layout] ?? layout;
+}
+
+/** True when a layout name runs on ELK, so the ELK options apply. */
+export function isElkLayout(layout: string | null | undefined): boolean {
+  return layout === "elk" || Boolean(layout?.startsWith("elk."));
 }
 
 /** Front matter title when the file has one, otherwise the file name. */

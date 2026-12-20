@@ -1,6 +1,7 @@
 /**
  * Side padding for flowchart edge labels, plus the XML repair the padding
- * round-trip needs.
+ * round-trip needs. Mermaid 13 pads its own SVG-text labels, so this only
+ * changes HTML labels in a foreignObject.
  *
  * HTML labels are an inline span around a block `<p>`. Padding that span
  * adds a line box, so a multi-line label loses its last line. Pad the `<p>`
@@ -116,7 +117,9 @@ type PadDoc = {
 };
 
 export function padEdgeLabelSvg(svg: string): string {
-  if (!svg.includes("edgeLabel")) return repairSvgMarkup(svg);
+  // Mermaid 13 draws edge labels as SVG text in a padded box. Only HTML
+  // labels, from the HTML labels plugin, still sit in a foreignObject.
+  if (!svg.includes("edgeLabel") || !svg.includes("foreignObject")) return repairSvgMarkup(svg);
   const prepared = repairSvgMarkup(svg);
   const g = globalThis as unknown as {
     DOMParser?: new () => { parseFromString(xml: string, type: string): PadDoc };
@@ -141,7 +144,7 @@ export function svgXmlError(svg: string): string | null {
   const g = globalThis as unknown as {
     DOMParser?: new () => { parseFromString(xml: string, type: string): PadDoc & { documentElement: { localName?: string } } };
   };
-  if (!g.DOMParser) return null;
+  if (!g.DOMParser) return tagBalanceError(text);
   const doc = new g.DOMParser().parseFromString(text, "image/svg+xml");
   const err = doc.querySelector("parsererror");
   if (err) {
@@ -151,5 +154,31 @@ export function svgXmlError(svg: string): string | null {
   if (doc.documentElement?.localName && doc.documentElement.localName !== "svg") {
     return "Rendered SVG is not well-formed XML.";
   }
+  return null;
+}
+
+/**
+ * Where no DOM parser exists, as in Node, check that every element closes in
+ * order and the root is `svg`. Comments, CDATA, processing instructions, and
+ * attribute values are skipped. Enough to catch a cut or mismatched SVG.
+ */
+function tagBalanceError(text: string): string | null {
+  const stack: string[] = [];
+  let root: string | null = null;
+  const tag = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>|</g;
+  let match: RegExpExecArray | null;
+  while ((match = tag.exec(text))) {
+    const [whole, closing, name, , selfClosing] = match;
+    if (whole === "<") return "Rendered SVG is not well-formed XML.";
+    if (!name) continue;
+    if (closing) {
+      if (stack.pop() !== name) return `Rendered SVG is not well-formed XML. Opening and ending tag mismatch: ${name}.`;
+      continue;
+    }
+    root ??= name;
+    if (!selfClosing) stack.push(name);
+  }
+  if (stack.length > 0) return "Rendered SVG is not well-formed XML.";
+  if (root !== "svg") return "Rendered SVG is not well-formed XML.";
   return null;
 }

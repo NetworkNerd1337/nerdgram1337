@@ -122,12 +122,12 @@ describe("lens render", () => {
     const svg = rendered.body.toString("utf8");
     expect(svgXmlError(svg)).toBeNull();
     expect(svg).toMatch(/<svg[^>]*>\s*<desc>Switching lens\. Parts outside it are dimmed\.<\/desc>/);
-    expect(opacityOf(svg, /<g[^>]*id="[^"]*flowchart-Edge-\d+"[^>]*>/)).toBe("0.22");
-    expect(opacityOf(svg, /<g[^>]*id="[^"]*flowchart-Dist-\d+"[^>]*>/)).toBeNull();
-    expect(opacityOf(svg, /<g[^>]*id="[^"]*flowchart-Core-\d+"[^>]*>/)).toBeNull();
-    expect(opacityOf(svg, /<path[^>]*id="[^"]*L_Core_Edge_0"[^>]*>/)).toBe("0.22");
-    expect(opacityOf(svg, /<path[^>]*id="[^"]*L_Core_Edge_2"[^>]*>/)).toBe("0.22");
-    expect(opacityOf(svg, /<path[^>]*id="[^"]*L_Core_Dist_0"[^>]*>/)).toBeNull();
+    expect(opacityOf(svg, /<g class="node[^"]*"[^>]*data-id="Edge"[^>]*>/)).toBe("0.22");
+    expect(opacityOf(svg, /<g class="node[^"]*"[^>]*data-id="Dist"[^>]*>/)).toBeNull();
+    expect(opacityOf(svg, /<g class="node[^"]*"[^>]*data-id="Core"[^>]*>/)).toBeNull();
+    expect(opacityOf(svg, /<g class="edge[^"]*"[^>]*data-id="L_Core_Edge_0"[^>]*>/)).toBe("0.22");
+    expect(opacityOf(svg, /<g class="edge[^"]*"[^>]*data-id="L_Core_Edge_2"[^>]*>/)).toBe("0.22");
+    expect(opacityOf(svg, /<g class="edge[^"]*"[^>]*data-id="L_Core_Dist_0"[^>]*>/)).toBeNull();
     expect((svg.match(/<g class="edgeLabel"[^>]*opacity="0\.22"/g) ?? []).length).toBe(2);
 
     const whole = (await renderDiagram({ source: LAYERED, format: "svg" })).body.toString("utf8");
@@ -150,7 +150,7 @@ describe("lens render", () => {
     expect(posted.headers["x-nerdgram-view"]).toBe("Routing%20lens");
     const postedSvg = Buffer.isBuffer(posted.body) ? posted.body.toString("utf8") : String(posted.text);
     expect(postedSvg).toContain("<desc>Routing lens. Parts outside it are dimmed.</desc>");
-    expect(postedSvg).toMatch(/<g[^>]*id="[^"]*flowchart-Dist-\d+"[^>]*opacity="0\.22"|<g[^>]*opacity="0\.22"[^>]*id="[^"]*flowchart-Dist-\d+"/);
+    expect(postedSvg).toMatch(/<g class="node[^"]*"[^>]*data-id="Dist"[^>]*opacity="0\.22"/);
 
     const got = await request(server).get("/api/v1/render").set(auth).query({ path: "Core.mmd", format: "png", view: "vlan:10" });
     expect(got.status).toBe(200);

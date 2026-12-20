@@ -62,7 +62,7 @@ import { useEditorSplit } from "../hooks/useEditorSplit";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { usePreviewViewport } from "../hooks/usePreviewViewport";
-import { anchorsFromElement, sourceLocationForElement } from "../lib/sourceJump";
+import { anchorsFromElement, sourceLocationForElement, sourceLocationFromAst, type SourceAnchor } from "../lib/sourceJump";
 import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib/drillTrail";
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
@@ -125,6 +125,9 @@ import {
   diagramConfigKey,
   diagramHeading,
   FALLBACK_THEME,
+  mermaidFallbackTheme,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -1384,7 +1387,8 @@ export function EditorPage() {
     });
   };
   const previewSurface = useMemo(() => {
-    const theme = info.malformed ? FALLBACK_THEME : (info.theme ?? FALLBACK_THEME);
+    const fallback = mermaidFallbackTheme(FALLBACK_THEME);
+    const theme = info.malformed ? fallback : (info.theme ?? fallback);
     const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
     return {
       "--preview-surface": surface,
@@ -1463,6 +1467,19 @@ export function EditorPage() {
       })
       .catch(() => undefined);
   };
+  /** Move the editor to the statement a preview shape came from: Mermaid's AST first, then the id readers. */
+  const revealSourceOf = (anchors: SourceAnchor[]) => {
+    if (anchors.length === 0) return;
+    const source = latestCodeRef.current;
+    void inspectMermaid(source)
+      .then((result) => {
+        if (latestCodeRef.current !== source) return;
+        const hit =
+          sourceLocationFromAst(source, result.ok ? result.diagram : null, anchors) ?? sourceLocationForElement(source, anchors);
+        if (hit) revealEditorLine(hit.line, hit.column);
+      })
+      .catch(() => undefined);
+  };
   const showInspectedInCode = () => {
     if (!inspection) return;
     const range = tagLineRange(latestCodeRef.current, inspection.target.ref);
@@ -1472,17 +1489,14 @@ export function EditorPage() {
     }
     const root = previewCanvasRef.current;
     const element = root ? previewElements(root, inspection.target)[0] : undefined;
-    const hit = element ? sourceLocationForElement(latestCodeRef.current, anchorsFromElement(element)) : null;
-    if (hit) revealEditorLine(hit.line, hit.column);
+    if (element) revealSourceOf(anchorsFromElement(element));
   };
   const followPreviewClick = (event: { target: EventTarget | null; preventDefault: () => void }) => {
     if (previewGestures.dragged()) return;
     const raw = clickTargetOnElement(code, event.target);
     if (!raw) {
       inspectClick(event.target);
-      const hit = sourceLocationForElement(code, anchorsFromElement(event.target));
-      if (!hit) return;
-      revealEditorLine(hit.line, hit.column);
+      revealSourceOf(anchorsFromElement(event.target));
       return;
     }
     event.preventDefault();
@@ -2086,7 +2100,8 @@ export function EditorPage() {
               <AppearanceSelect
                 label="Theme"
                 value={info.theme ?? ""}
-                emptyLabel="App default (dark)"
+                emptyLabel="App default"
+                emptyTitle="App default (classic dark)"
                 options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(theme) => commitInfo({ theme })}
@@ -2095,10 +2110,8 @@ export function EditorPage() {
                 label="Look"
                 value={info.look ?? ""}
                 emptyLabel="Engine default"
-                options={MERMAID_LOOKS.map((look) => [
-                  look,
-                  look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic",
-                ])}
+                options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
+                valueLabel={lookLabel}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(look) => commitInfo({ look })}
               />
@@ -2106,7 +2119,8 @@ export function EditorPage() {
                 label="Layout"
                 value={info.layout ?? ""}
                 emptyLabel="Engine default"
-                options={MERMAID_LAYOUTS.map((layout) => [layout, layout === "elk" ? "ELK" : "Dagre"])}
+                options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
+                valueLabel={layoutLabel}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(layout) => commitInfo({ layout })}
               />
@@ -2544,31 +2558,43 @@ function AppearanceSelect({
   options,
   disabled,
   onChange,
+  valueLabel = (text: string) => text,
+  emptyTitle,
 }: {
   label: string;
   value: string;
   emptyLabel: string;
+  /** Longer name for the empty choice, shown as the menu's tooltip. */
+  emptyTitle?: string;
   options: [string, string][];
   disabled: boolean;
   onChange: (value: string | null) => void;
+  /** Name for a value the file holds that is not one of the options, such as a Mermaid 12 `neo` look. */
+  valueLabel?: (value: string) => string;
 }) {
   const known = new Set(options.map(([option]) => option));
   const labels = [emptyLabel, ...options.map(([, text]) => text)];
-  if (value && !known.has(value)) labels.push(value);
+  if (value && !known.has(value)) labels.push(valueLabel(value));
   const longest = labels.reduce((max, text) => Math.max(max, text.length), 1);
+  const current = !value
+    ? (emptyTitle ?? emptyLabel)
+    : (options.find(([option]) => option === value)?.[1] ?? valueLabel(value));
   return (
     <label>
       {label}{" "}
       <select
         className="preview-appearance-select"
         aria-label={label}
+        title={`${label}: ${current}`}
         value={value}
         disabled={disabled}
         style={{ width: `calc(${longest}ch + 1.75rem)` }}
         onChange={(event) => onChange(event.target.value || null)}
       >
-        <option value="">{emptyLabel}</option>
-        {value && !known.has(value) ? <option value={value}>{value}</option> : null}
+        <option value="" title={emptyTitle}>
+          {emptyLabel}
+        </option>
+        {value && !known.has(value) ? <option value={value}>{valueLabel(value)}</option> : null}
         {options.map(([option, text]) => (
           <option key={option} value={option}>
             {text}

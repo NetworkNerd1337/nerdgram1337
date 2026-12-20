@@ -46,12 +46,11 @@ describe("html export background", () => {
     return { svg: await saved[0]!.text(), html: await saved[1]!.text() };
   }
 
-  it("uses the dark theme page when a real Mermaid stylesheet leads with an edge-label background", async () => {
-    mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose", fontFamily: "sans-serif" });
-    const rendered = await mermaid.render("share-dark-real", "flowchart LR\n  A[Core] --> B[Edge]");
-    expect(rendered.svg).toContain("<style");
-    expect(rendered.svg).toMatch(/background(?:-color)?\s*:\s*(?:hsl|rgba)\(/i);
-    const page = sharePageBackground("dark");
+  it("uses the dark theme page for a real Mermaid drawing, not an edge-label background", async () => {
+    mermaid.initialize({ startOnLoad: false, theme: "classic-dark", securityLevel: "loose" });
+    const rendered = await mermaid.render("share-dark-real", "flowchart LR\n  A[Core] -->|Gi0/1| B[Edge]");
+    expect(rendered.svg).toContain('class="edgeLabel"');
+    const page = sharePageBackground("classic-dark");
     const html = buildShareHtml({ title: "Share", svg: rendered.svg, background: page, foreground: "#f4f6f8" });
     expect(page).toBe("#333333");
     const pageStyle = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
@@ -69,7 +68,7 @@ describe("html export background", () => {
       },
       revokeObjectURL: () => undefined,
     }));
-    await exportDiagram(svg, "Share", "html", { theme: "dark" });
+    await exportDiagram(svg, "Share", "html", { theme: "classic-dark" });
     const exported = await saved[0]!.text();
     const exportedStyle = exported.slice(exported.indexOf("<style>"), exported.indexOf("</style>"));
     expect(exportedStyle).toContain("background: #333333");
@@ -79,7 +78,7 @@ describe("html export background", () => {
   });
 
   it("passes the theme background the svg export paints, not the edge-label chip", async () => {
-    const dark = await capture("dark");
+    const dark = await capture("classic-dark");
     expect(dark.svg).toContain("#333333");
     expect(dark.html).toContain("background: #333333");
     expect(dark.html).toContain("color: #f4f6f8");
@@ -87,5 +86,7 @@ describe("html export background", () => {
     expect(light.svg).toContain("#ffffff");
     expect(light.html).toContain("background: #ffffff");
     expect(light.html).toContain("color: #1b1e27");
+    const navy = await capture("dark");
+    expect(navy.html).toContain("background: #13141f");
   });
 });

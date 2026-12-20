@@ -85,11 +85,13 @@ describe("share html", () => {
   });
 
   it("uses the theme page color, including a hex theme variable, and not an edge-label chip", () => {
-    expect(sharePageBackground("dark")).toBe("#333333");
+    expect(sharePageBackground("classic-dark")).toBe("#333333");
+    expect(sharePageBackground("dark")).toBe("#13141f");
+    expect(sharePageBackground("my-dark-pack")).toBe("#333333");
     expect(sharePageBackground("forest")).toBe("#ffffff");
     expect(sharePageBackground(undefined)).toBe("#ffffff");
     expect(sharePageBackground("dark", { background: "#112233" })).toBe("#112233");
-    expect(sharePageBackground("dark", { background: "hsl(0, 0%, 34.4%)" })).toBe("#333333");
+    expect(sharePageBackground("classic-dark", { background: "hsl(0, 0%, 34.4%)" })).toBe("#333333");
   });
 
   it("fits wide, tall, and small diagrams inside the window and centres both axes", () => {

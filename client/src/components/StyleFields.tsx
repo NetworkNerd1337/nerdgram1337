@@ -3,6 +3,8 @@ import { FontFamilyField } from "./FontFamilyField";
 import {
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -56,7 +58,7 @@ export function StyleFields({
           disabled={disabled}
           onChange={(event) => onChange({ ...style, theme: event.target.value || null })}
         >
-          <option value="">App default (dark)</option>
+          <option value="">App default (classic dark)</option>
           {style.theme && !MERMAID_THEMES.includes(style.theme as (typeof MERMAID_THEMES)[number]) ? (
             <option value={style.theme}>{style.theme}</option>
           ) : null}
@@ -76,9 +78,12 @@ export function StyleFields({
           onChange={(event) => onChange({ ...style, look: event.target.value || null })}
         >
           <option value="">Engine default</option>
+          {style.look && !(MERMAID_LOOKS as readonly string[]).includes(style.look) ? (
+            <option value={style.look}>{lookLabel(style.look)}</option>
+          ) : null}
           {MERMAID_LOOKS.map((look) => (
             <option key={look} value={look}>
-              {look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic"}
+              {lookLabel(look)}
             </option>
           ))}
         </select>
@@ -107,9 +112,12 @@ export function StyleFields({
           onChange={(event) => onChange({ ...style, layout: event.target.value || null })}
         >
           <option value="">Engine default</option>
+          {style.layout && !(MERMAID_LAYOUTS as readonly string[]).includes(style.layout) ? (
+            <option value={style.layout}>{layoutLabel(style.layout)}</option>
+          ) : null}
           {MERMAID_LAYOUTS.map((layout) => (
             <option key={layout} value={layout}>
-              {layout === "elk" ? "ELK" : "Dagre"}
+              {layoutLabel(layout)}
             </option>
           ))}
         </select>
@@ -194,17 +202,6 @@ export function StyleFields({
           </button>
         </div>
       </fieldset>
-      <label>
-        Theme CSS
-        <textarea
-          rows={3}
-          aria-label="Preset theme CSS"
-          spellCheck={false}
-          value={style.themeCSS ?? ""}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...style, themeCSS: event.target.value || null })}
-        />
-      </label>
       <fieldset className="info-group" disabled={disabled}>
         <legend>ELK options</legend>
         <label className="info-check">

@@ -29,6 +29,8 @@
         "jspdf",
         "markmap-lib",
         "markmap-view",
+        "@mermaid-js/layout-elk",
+        "@mermaid-js/plugin-hand-drawn",
         "mermaid",
         "react",
         "react-dom",
@@ -58,6 +60,8 @@
         "express",
         "express-rate-limit",
         "isomorphic-git",
+        "@mermaid-js/layout-elk",
+        "@mermaid-js/plugin-hand-drawn",
         "mermaid",
         "puppeteer",
         "turndown",
@@ -81,6 +85,8 @@
     },
     "cli/package.json": {
       "dependencies": [
+        "@mermaid-js/layout-elk",
+        "@mermaid-js/plugin-hand-drawn",
         "@modelcontextprotocol/sdk",
         "cheerio",
         "mermaid",

@@ -4,6 +4,9 @@ import {
   diagramConfigKey,
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
+  isElkLayout,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -279,7 +282,7 @@ export function DiagramInfoPanel({
       <SelectField
         label="Theme"
         value={info.theme ?? ""}
-        emptyLabel="App default (dark)"
+        emptyLabel="App default (classic dark)"
         options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
         disabled={locked}
         onChange={(theme) => commit({ theme })}
@@ -288,7 +291,8 @@ export function DiagramInfoPanel({
         label="Look"
         value={info.look ?? ""}
         emptyLabel="Engine default"
-        options={MERMAID_LOOKS.map((look) => [look, look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic"])}
+        options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
+        valueLabel={lookLabel}
         disabled={locked}
         onChange={(look) => commit({ look })}
       />
@@ -311,7 +315,8 @@ export function DiagramInfoPanel({
         label="Layout"
         value={info.layout ?? ""}
         emptyLabel="Engine default"
-        options={MERMAID_LAYOUTS.map((layout) => [layout, layout === "elk" ? "ELK" : "Dagre"])}
+        options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
+        valueLabel={layoutLabel}
         disabled={locked}
         onChange={(layout) => commit({ layout })}
       />
@@ -386,18 +391,7 @@ export function DiagramInfoPanel({
           );
         })}
       </fieldset>
-      <label>
-        Theme CSS
-        <textarea
-          rows={3}
-          value={info.themeCSS ?? ""}
-          disabled={locked}
-          aria-label="Theme CSS"
-          spellCheck={false}
-          onChange={(event) => commit({ themeCSS: event.target.value })}
-        />
-      </label>
-      {info.layout !== "dagre" && (
+      {(!info.layout || isElkLayout(info.layout)) && (
         <fieldset className="info-group" disabled={locked}>
           <legend>ELK options</legend>
           <label className="info-check">
@@ -429,6 +423,7 @@ function SelectField({
   options,
   disabled,
   onChange,
+  valueLabel = (text: string) => text,
 }: {
   label: string;
   value: string;
@@ -436,6 +431,8 @@ function SelectField({
   options: [string, string][];
   disabled: boolean;
   onChange: (value: string | null) => void;
+  /** Name for a value the file holds that is not one of the options, such as a Mermaid 12 `neo` look. */
+  valueLabel?: (value: string) => string;
 }) {
   const known = new Set(options.map(([option]) => option));
   return (
@@ -448,7 +445,7 @@ function SelectField({
         onChange={(event) => onChange(event.target.value || null)}
       >
         <option value="">{emptyLabel}</option>
-        {value && !known.has(value) ? <option value={value}>{value}</option> : null}
+        {value && !known.has(value) ? <option value={value}>{valueLabel(value)}</option> : null}
         {options.map(([option, text]) => (
           <option key={option} value={option}>
             {text}
