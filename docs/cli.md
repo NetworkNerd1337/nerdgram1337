@@ -89,6 +89,7 @@ nerdgram generate --path Campus.mmd --data docs/samples/campus-links.csv
 nerdgram generate --path Core.mmd --data docs/samples/neighbors/cisco-ios-cdp.cdp --format cdp
 nerdgram generate --path Core.mmd --data docs/samples/neighbors/cisco-ios-lldp.lldp --format lldp
 nerdgram generate --path Edge.mmd --data docs/samples/neighbors/lldpd.json --format lldp --local-device edge
+nerdgram generate --path Core.mmd --data docs/samples/neighbors/cisco-ios-cdp.cdp --format cdp --lens-tags
 nerdgram generate --path Campus-L3.mmd --data docs/samples/network/campus.network.json --format network --view l3
 nerdgram generate --path Campus-L2.mmd --data docs/samples/network/campus.network.json --format network --view l2 --group-by site
 nerdgram convert netbox docs/samples/translators/netbox/campus.json -o campus.network.json
@@ -185,7 +186,7 @@ nerdgram refresh Network/Core.mmd --data docs/samples/neighbors/cisco-ios-cdp.cd
 
 `generate` is `POST /api/v1/generate/upsert`. The first run creates the diagram. The next run of the same path updates the generated block and the data file beside it. Notes outside the generated markers stay. `--create-only` is `POST /api/v1/generate` and returns **409** when the path already exists. `refresh` is `POST /api/v1/generate/refresh` with `save: true`, and with `writeData: true` when `--data` is set. `format` on refresh comes from the diagram, so the new file has to match the format `generate` stored.
 
-CDP and LLDP use `--format cdp` or `--format lldp`, `--group-by platform|capability`, and `--local-device` when the paste has no prompt. A Cisco routing table uses `--format route`. ARP and MAC tables use `--format arpmac`. `--hosts` is `ports`, `port-counts`, or `vlan-counts` for either. `--local-device` names a paste that has no prompt. The paste is still at most 4 MiB. Network JSON uses `--format network` and `--view l3`, `--view l2`, or `--view layered`. `--include-down` draws shutdown and down interfaces. `--vlan` keeps Layer 2 links that carry that VLAN.
+CDP and LLDP use `--format cdp` or `--format lldp`, `--group-by platform|capability`, and `--local-device` when the paste has no prompt. `--lens-tags` writes `l1`, `l2`, and `l3` tags from the reported capabilities and turns layers on, as in [Tag for lenses](generate-from-data.md#tag-for-lenses). A Cisco routing table uses `--format route`. ARP and MAC tables use `--format arpmac`. `--hosts` is `ports`, `port-counts`, or `vlan-counts` for either. `--local-device` names a paste that has no prompt. The paste is still at most 4 MiB. Network JSON uses `--format network` and `--view l3`, `--view l2`, or `--view layered`. `--include-down` draws shutdown and down interfaces. `--vlan` keeps Layer 2 links that carry that VLAN.
 
 `--group-by` is `vrf` for Layer 3, or `site`, `role`, or `platform` for Layer 2. Refresh does not take `--view`. The view and the options are already in the diagram. The same HTTP calls are in [One call builds the whole diagram](api.md#one-call-builds-the-whole-diagram). The format is described in [Layer 3 and Layer 2 from network data](generate-from-data.md#network-data-json).
 

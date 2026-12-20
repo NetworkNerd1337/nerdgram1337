@@ -3,6 +3,7 @@ import { extensionForFormat, isDataFileName } from "./dataFiles.js";
 import { trimSlashes } from "./trim.js";
 import { clickTargetKind, resolveDiagramTarget } from "./diagramLinks.js";
 import { matchFrontMatter, type FrontMatterMatch } from "./frontMatter.js";
+import { addElementTags } from "./diagramTags.js";
 import { detectNeighborKind, parseNeighborSource } from "./neighbors/index.js";
 import type { NormalizedNeighbor } from "./neighbors/types.js";
 import { importNetworkFormat } from "./network/import.js";
@@ -154,6 +155,11 @@ export type DataSourceConfig = {
   groupBy?: GroupBy | NetworkGroupBy;
   /** Fallback hostname when neighbor output, or embedded CDP or LLDP, has no CLI prompt. */
   localDevice?: string;
+  /**
+   * CDP and LLDP. Write `l1`, `l2`, and `l3` tag lines from the reported
+   * capabilities, and turn layers on, so lenses work. Refresh writes them again.
+   */
+  lensTags?: boolean;
   /** Set for network data. Refresh builds the same view. */
   view?: NetworkView;
   /** Network data. Down and shutdown interfaces are excluded unless this is true. */
@@ -188,6 +194,8 @@ export type ImportInput = {
   edgesFile?: string;
   localDevice?: string;
   groupBy?: string;
+  /** CDP and LLDP. Write lens tags from capabilities. */
+  lensTags?: boolean;
   /** Network data. `l3` or `l2`. */
   view?: string;
   includeDown?: boolean;
@@ -490,7 +498,7 @@ export function renderNewDiagram(options: {
   if (options.title) doc.set("title", options.title);
   if (options.description) doc.setIn(["nerdgram", "description"], options.description);
   doc.setIn(["nerdgram", "source"], sourceToPlain(options.source));
-  if (options.source.view === "layered") doc.setIn(["nerdgram", "layers"], true);
+  if (options.source.view === "layered" || options.source.lensTags) doc.setIn(["nerdgram", "layers"], true);
   const block = wrapGenerated(options.body ?? generateBody(options.model, options.source));
   return fence(doc, `\n${block}`);
 }
@@ -501,9 +509,108 @@ export function renderRefresh(existing: string, model: GraphModel, source: DataS
     throw dataFail(400, `Refresh left the file alone. ${loaded.error}`, "invalid");
   }
   loaded.doc.setIn(["nerdgram", "source"], sourceToPlain(source));
+  if (source.lensTags) loaded.doc.setIn(["nerdgram", "layers"], true);
   const recomposed = fence(loaded.doc, loaded.body, loaded.bom);
-  return spliceGenerated(recomposed, wrapGenerated(generateBody(model, source)));
+  const kept = handTagsInGenerated(existing, source, model);
+  const spliced = spliceGenerated(recomposed, wrapGenerated(generateBody(model, source)));
+  return kept.length > 0 ? keepHandTags(spliced, kept) : spliced;
 }
+
+/** Tags the generator writes for a CDP or LLDP diagram with lens tags. */
+const NEIGHBOR_LENS_TAGS = new Set(["l1", "l2", "l3"]);
+
+/**
+ * Tags inside the generated block that the generator did not write, so
+ * refresh keeps them. A tag added in the inspector or with `nerdgram tags`
+ * can land inside the block, after the last generated tag line. For the
+ * layered network view the generator owns every tag in the block. For CDP
+ * and LLDP it owns `l1`, `l2`, and `l3`. Other data writes no tags, so every
+ * tag in its block is kept. A tag for an element the new data no longer has
+ * is dropped with the element.
+ */
+function handTagsInGenerated(existing: string, source: DataSourceConfig, model: GraphModel): { ref: string; tags: string[] }[] {
+  if (source.format === "network") return [];
+  const inner = extractGenerated(existing);
+  if (!inner) return [];
+  const owned = source.format === "cdp" || source.format === "lldp" ? NEIGHBOR_LENS_TAGS : null;
+  const refs = new Set(model.nodes.map((node) => node.id));
+  const seen = new Map<string, number>();
+  for (const edge of model.edges) {
+    const pair = `${edge.source}>${edge.target}`;
+    const index = seen.get(pair) ?? 0;
+    seen.set(pair, index + 1);
+    refs.add(`${pair}#${index}`);
+  }
+  const kept = new Map<string, string[]>();
+  for (const line of inner.split(/\r?\n/)) {
+    const match = /^\s*%%[ \t]+nerdgram:tag[ \t]+(\S+)((?:[ \t]+\S+)*)[ \t]*$/.exec(line);
+    if (!match) continue;
+    const ref = match[1] ?? "";
+    if (!refs.has(ref)) continue;
+    const tags = (match[2] ?? "").trim().split(/\s+/).filter((tag) => tag && !owned?.has(tag));
+    if (tags.length === 0) continue;
+    const list = kept.get(ref) ?? [];
+    for (const tag of tags) if (!list.includes(tag)) list.push(tag);
+    kept.set(ref, list);
+  }
+  return [...kept].map(([ref, tags]) => ({ ref, tags }));
+}
+
+/** Put kept hand tags back after a refresh. A tag the element already carries is skipped. */
+function keepHandTags(source: string, kept: readonly { ref: string; tags: string[] }[]): string {
+  let next = source;
+  for (const item of kept) next = addElementTags(next, item.ref, item.tags).source;
+  return next;
+}
+
+type NeighborRole = { switching: boolean; routing: boolean; known: boolean };
+
+/** Capabilities a CDP or LLDP device reported, from either end of any link. */
+function neighborRoles(links: readonly NormalizedNeighbor[]): Map<string, NeighborRole> {
+  const roles = new Map<string, NeighborRole>();
+  const note = (name: string, capability: string) => {
+    const key = name.trim().toLowerCase();
+    const role = roles.get(key) ?? { switching: false, routing: false, known: false };
+    const words = capability.split(/,\s*/).filter(Boolean);
+    if (words.length > 0) role.known = true;
+    if (words.includes("Switch")) role.switching = true;
+    if (words.includes("Router") || words.includes("Firewall")) role.routing = true;
+    roles.set(key, role);
+  };
+  for (const link of links) {
+    note(link.localDevice, link.localCapability);
+    note(link.remoteDevice, link.remoteCapability);
+  }
+  return roles;
+}
+
+/**
+ * Lens tags for a CDP or LLDP model. Every node and link is `l1`: a neighbor
+ * is a physical link. A node gets `l2` when it reports Switch (or Bridge) and
+ * `l3` when it reports Router or Firewall. A link gets `l2` when every end
+ * whose capability is known switches, and `l3` when every such end routes.
+ * A link with no known end stays `l1` only.
+ */
+function withNeighborLensTags(model: GraphModel, links: readonly NormalizedNeighbor[]): GraphModel {
+  const roles = neighborRoles(links);
+  const byId = new Map(model.nodes.map((node) => [node.id, roles.get(node.label.trim().toLowerCase())] as const));
+  const nodes = model.nodes.map((node) => {
+    const role = byId.get(node.id);
+    const tags = ["l1"];
+    if (role?.switching) tags.push("l2");
+    if (role?.routing) tags.push("l3");
+    return { ...node, tags };
+  });
+  const edges = model.edges.map((edge) => {
+    const ends = [byId.get(edge.source), byId.get(edge.target)].filter((role): role is NeighborRole => role?.known === true);
+    const tags = ["l1"];
+    if (ends.length > 0 && ends.every((role) => role.switching)) tags.push("l2");
+    if (ends.length > 0 && ends.every((role) => role.routing)) tags.push("l3");
+    return { ...edge, tags };
+  });
+  return { nodes, edges };
+}
+
 
 export function generateBody(model: GraphModel, options: { direction: FlowDirection; grouping: boolean }): string {
   const lines: string[] = [`flowchart ${options.direction}`];
@@ -1119,9 +1226,11 @@ function importNeighborFormat(input: ImportInput, format: "cdp" | "lldp", text: 
   const errors = [...parsed.errors];
   const warnings = [...parsed.warnings];
   let model: GraphModel = { nodes: [], edges: [] };
+  const lensTags = input.lensTags === true;
   if (errors.length === 0) {
     const rows = neighborRows(parsed.links, grouping, groupBy);
     model = buildModel("links", rows.table, rows.mapping, null, {}, errors, warnings);
+    if (lensTags) model = withNeighborLensTags(model, parsed.links);
   }
   if (errors.length === 0 && model.nodes.length === 0 && model.edges.length === 0) {
     errors.push({ row: 0, message: "No nodes or links were found." });
@@ -1139,6 +1248,7 @@ function importNeighborFormat(input: ImportInput, format: "cdp" | "lldp", text: 
     groupBy,
   };
   if (localDevice) source.localDevice = localDevice;
+  if (lensTags) source.lensTags = true;
   const mermaid =
     errors.length === 0
       ? renderNewDiagram({
@@ -1883,6 +1993,7 @@ function sourceToPlain(source: DataSourceConfig): Record<string, unknown> {
   if (source.edgesMapping && Object.keys(source.edgesMapping).length > 0) plain.edgesMapping = source.edgesMapping;
   if (source.groupBy) plain.groupBy = source.groupBy;
   if (source.localDevice) plain.localDevice = source.localDevice;
+  if (source.lensTags && (source.format === "cdp" || source.format === "lldp")) plain.lensTags = true;
   if (source.hosts) plain.hosts = source.hosts;
   if (source.routeReader) plain.routeReader = source.routeReader;
   if (source.format === "network") {
@@ -1950,6 +2061,7 @@ function configFromPlain(block: Record<string, unknown>): DataSourceConfig | nul
   if (typeof block.localDevice === "string" && block.localDevice.trim()) {
     config.localDevice = block.localDevice.trim();
   }
+  if ((block.format === "cdp" || block.format === "lldp") && block.lensTags === true) config.lensTags = true;
   if (block.format === "route" || block.format === "arpmac") {
     if (block.hosts != null && block.hosts !== "") {
       if (block.hosts !== "ports" && block.hosts !== "port-counts" && block.hosts !== "vlan-counts") return null;

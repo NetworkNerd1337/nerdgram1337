@@ -163,6 +163,10 @@ export function importInputFromBody(body: Record<string, unknown>): ImportInput 
     if (typeof body.includeDown !== "boolean") throw dataFail(400, "includeDown must be a boolean.", "invalid");
     input.includeDown = body.includeDown;
   }
+  if (body.lensTags != null) {
+    if (typeof body.lensTags !== "boolean") throw dataFail(400, "lensTags must be a boolean.", "invalid");
+    input.lensTags = body.lensTags;
+  }
   if (body.vlan != null) {
     if (typeof body.vlan !== "number" || !Number.isInteger(body.vlan)) {
       throw dataFail(400, "vlan must be an integer from 1 to 4094.", "invalid");
@@ -382,6 +386,7 @@ export async function refreshGeneratedDiagram(input: RefreshGeneratedInput): Pro
     includeDown: config.includeDown,
     vlan: config.vlan,
     hosts: config.hosts,
+    lensTags: config.lensTags,
   });
   if (imported.errors.length > 0) {
     throw dataFail(400, fixListedMessage(imported.format, "refreshing"), "invalid", { errors: imported.errors });
@@ -405,6 +410,7 @@ export async function refreshGeneratedDiagram(input: RefreshGeneratedInput): Pro
     view: config.view,
     includeDown: config.includeDown,
     vlan: config.vlan,
+    lensTags: config.lensTags,
   });
   if (input.writeData) {
     await writeDataFile(config.file, text);

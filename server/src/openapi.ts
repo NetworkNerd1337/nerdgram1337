@@ -707,6 +707,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
               "Every group-by value. CDP and LLDP use platform (the default) or capability. Network Layer 3 uses vrf. Network Layer 2 uses site, role, or platform.",
           },
           localDevice: { type: "string", description: "Hostname when CDP, LLDP, or a routing table has no CLI prompt." },
+          lensTags: { type: "boolean", description: "CDP and LLDP. Tag every device and link l1, and add l2 and l3 from the reported capabilities, so lenses work. Turns layers on. Refresh writes the tags again. Defaults to false." },
           hosts: {
             type: "string",
             enum: ["ports", "port-counts", "vlan-counts"],
