@@ -1,3 +1,4 @@
+import { flowchartStatements } from "../../../server/src/diagramLint.ts";
 import { metaTextForNode, type NodeMeta } from "./nodeMeta";
 import { centerViewOn, type Point, type Size } from "./viewTransform";
 
@@ -10,21 +11,42 @@ export type NodeMatch = {
 
 const IP = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 
+/**
+ * Every node of a flowchart with the label it is drawn with, in the order they
+ * first appear. Read from the same statements the IP labels and lenses use, so
+ * `A[x] --> B[y]`, chains, `&` groups, and `-- text -->` links all count. The
+ * first shape written for an id gives its label, as in Mermaid.
+ */
 export function flowchartNodes(source: string): NodeMatch[] {
+  const statements = flowchartStatements(source);
+  if (!statements) return [];
   const labels = new Map<string, string>();
-  for (const raw of source.split(/\r?\n/)) {
-    const line = raw.trim();
-    const quoted = line.match(/^([A-Za-z_][\w-]*)\s*\[\s*"([^"]*)"\s*\]/);
-    const plain = line.match(/^([A-Za-z_][\w-]*)\s*\[\s*([^\]"]+)\s*\]/);
-    const hit = quoted ?? plain;
-    if (hit?.[1]) labels.set(hit[1], (hit[2] ?? hit[1]).trim());
-    const linked = line.match(
-      /^([A-Za-z_][\w-]*)\s+(?:-->|---|-\.->|==>|--o|--x)\s*(?:\|"[^"]*"\|\s*)?([A-Za-z_][\w-]*)/,
-    );
-    if (linked?.[1] && !labels.has(linked[1])) labels.set(linked[1], linked[1]);
-    if (linked?.[2] && !labels.has(linked[2])) labels.set(linked[2], linked[2]);
+  for (const statement of statements) {
+    for (const group of statement.groups) {
+      for (const node of group) {
+        const shape = node.shape;
+        const written =
+          shape && shape.labelFrom != null && shape.labelTo != null
+            ? cleanLabel(source.slice(shape.labelFrom, shape.labelTo))
+            : "";
+        const current = labels.get(node.id);
+        if (current === undefined || (current === node.id && written)) {
+          labels.set(node.id, written || node.id);
+        }
+      }
+    }
   }
   return [...labels.entries()].map(([id, label]) => ({ id, label }));
+}
+
+/** `"Core"`, `` "`**Core**`" ``, and `Core<br/>switch` read as the words shown. */
+function cleanLabel(raw: string): string {
+  let text = raw.trim();
+  const quoted = /^"([\s\S]*)"$/.exec(text);
+  if (quoted) text = (quoted[1] ?? "").trim();
+  const markdown = /^`([\s\S]*)`$/.exec(text);
+  if (markdown) text = (markdown[1] ?? "").replace(/[*_]/g, "").trim();
+  return text.replace(/<br\s*\/?>/gi, " ").replace(/\s+/g, " ").trim();
 }
 
 export function matchNodes(nodes: readonly NodeMatch[], query: string, meta: readonly NodeMeta[] = []): NodeMatch[] {

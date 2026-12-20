@@ -251,7 +251,7 @@ const TOOLS: ToolDef[] = [
       path: z.string().optional().describe("Saved diagram to render."),
       source: z.string().optional().describe("Mermaid source to render without reading a file."),
       format: z.enum(["svg", "png"]).describe("svg returns {format, svg}. png returns {format, path, uri}."),
-      background: z.string().optional().describe("CSS hex background color."),
+      background: z.string().optional().describe("PNG page color as a hex color, such as #ffffff. Omit for the theme's own page color."),
       lens: z
         .enum(["physical", "switching", "routing", "wan", "everything"])
         .optional()

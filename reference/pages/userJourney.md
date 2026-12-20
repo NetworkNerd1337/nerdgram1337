@@ -11,10 +11,6 @@
 
 Mermaid can render user journey diagrams:
 
-##### Code:
-
-mermaid
-
 ```
 journey
     title My working day
@@ -27,7 +23,7 @@ journey
       Sit down: 5: Me
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Each user journey is split into sections, these describe the part of the task the user is trying to complete.
 

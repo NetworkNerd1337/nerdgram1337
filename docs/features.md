@@ -855,7 +855,7 @@ Lucid is the CSV of shape data (File, Export, CSV of shape data) or the Lucid JS
 
 Visio is a `.vsdx` file, a zip of XML. Each page's shapes become nodes and the Connects section becomes edges, with the connector text as the label. A group becomes a subgraph. Exact positions, colors, and stencil art are dropped, and NerdGram lays the diagram out. A file with more than one page can come in as one diagram per page, or you pick a page. A shape with no text, a connector with no ends, and anything else that cannot be mapped is listed in the dialog. A connector with one free end is a stub labelled `unconnected`, and the connector text stays on the edge. The dialog says the line is missing one end.
 
-A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
+A diagram of about 200 nodes, or a hub of 50 leaf neighbors, offers **Default rank**, **Compact hub layout**, or **Radial hub layout** before the file is saved. Those choices appear only when the diagram is the hub and its leaves. On a hub that large, the note says Default rank is one long column and that Compact or Radial stays readable. Older binary `.vsd` and `.vss` files are refused: save them as `.vsdx` in Visio. Samples are [lucid-campus.csv](samples/imports/lucid-campus.csv), [lucid-campus.json](samples/imports/lucid-campus.json), and [visio-campus.vsdx](samples/imports/visio-campus.vsdx).
 
 #### Name already taken
 
@@ -1025,7 +1025,7 @@ flowchart LR
 
 ### Diagram info
 
-**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged.
+**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. The grid and rings are spaced by the size of the drawn nodes, so no node sits on another and none is cut off at the edge. Unset, the rank layout is unchanged. The grid and rings apply only when the diagram is the hub and its leaves. A diagram with a subgraph, or with any other node, such as an uplink, keeps the rank layout, so nothing is drawn on top of the hub.
 
 The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined.
 
@@ -2231,11 +2231,17 @@ NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can 
 
 ### Sync
 
-While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and the linked `/syntax/*.html` diagram pages, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
+While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
 
 ```bash
 npm run sync:reference --prefix server
 ```
+
+The mirror is the whole Mermaid 13 syntax reference. A sync reads the sidebar of the syntax reference page on mermaid.js.org and copies every page in its **Getting started**, **Diagram syntax**, and **Customization** sections, in the site's order. A page Mermaid adds to one of those sections is picked up by the next sync. The table of contents in NerdGram1337 shows the same three sections. Install, integration, contributing, and release pages are not syntax and are not copied. If the sidebar cannot be read, such as after a site redesign, the sync uses the page list built into NerdGram1337.
+
+A page that drops its connection or answers with a server error is tried up to three times. A page that still fails stops the sync, and the copy you have stays in place, so a sync never leaves a page out. A page the site no longer has (404) is left out. A note saved on a diagram page keeps working after a sync, because those pages keep their names, such as `flowchart`.
+
+The pages are Mermaid's own text, so they cover everything Mermaid 13 offers. NerdGram1337 bundles every theme on the **Themes** page, the hand-drawn look, and the `layered` and ELK layouts. **Grid Layout**, `layout: tidy-tree`, and **TeX Math** need plugins NerdGram1337 does not bundle, so those pages describe features that do not draw here. The **Configuration Reference** page is a search tool on the site. The mirror keeps the options it shows when it opens, the global options with their defaults. Use the site, while online, to search every option. The themes, looks, and layouts that work here are in [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13).
 
 Mirrored content is from the Mermaid documentation (MIT License). Each page keeps attribution and a link back to its source on [mermaid.js.org](https://mermaid.js.org/).
 

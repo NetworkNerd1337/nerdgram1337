@@ -7,10 +7,6 @@
 
 # Wardley Maps (v11.14.0+) [​](#wardley-maps-v11-14-0)
 
-WARNING
-
-Wardley maps are in beta. Diagrams start with the `wardley-beta` keyword, and the syntax may still change in a backwards-incompatible way before it is declared stable.
-
 > Wardley Maps are visual representations of business strategy that map value chains and component evolution. They help identify strategic opportunities, dependencies, and guide technology decisions.
 
 ## Introduction [​](#introduction)
@@ -29,12 +25,8 @@ This dual positioning enables strategic analysis of:
 
 ## Basic Example [​](#basic-example)
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Tea Shop Value Chain
 
 anchor Business [0.95, 0.63]
@@ -56,27 +48,15 @@ evolve Power 0.89
 note "Standardising power allows Kettles to evolve faster" [0.30, 0.49]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
 ### Diagram Declaration [​](#diagram-declaration)
 
-Every Wardley diagram starts with the `wardley-beta` keyword:
+Every Wardley diagram starts with the `wardley` keyword (available from v13; earlier versions require `wardley-beta`, which still works as an alias):
 
-##### Code:
-
-mermaid
-
-```
-wardley-beta
-title Your Map Title
-size [1100, 600]
-```
-
-Ctrl + Enter|Run ▶
-
--   `wardley-beta` - Required diagram type identifier (beta release)
+-   `wardley` - Required diagram type identifier (earlier versions require `wardley-beta`, which still works as an alias)
 -   `title` - Optional title displayed at top
 -   `size` - Optional canvas dimensions in pixels (default: `[1100, 600]`)
 
@@ -88,21 +68,6 @@ Ctrl + Enter|Run ▶
 -   **Second value (Evolution)**: 0.0-1.0 (left to right) - X-axis position
 
 This is **opposite** of typical (x, y) notation!
-
-##### Code:
-
-mermaid
-
-```
-wardley-beta
-title Coordinate Examples
-
-component Infrastructure [0.30, 0.20]        %% Low visibility, low evolution
-component Product [0.70, 0.60]               %% High visibility, mid evolution
-component User Need [0.90, 0.95]             %% High visibility, high evolution
-```
-
-Ctrl + Enter|Run ▶
 
 ### Components and Anchors [​](#components-and-anchors)
 
@@ -118,12 +83,8 @@ component Name [visibility, evolution] (decorator)
 
 Example:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Components
 
 component API [0.60, 0.70]
@@ -131,16 +92,12 @@ component Database [0.40, 0.85] label [-50, 10]
 component "Custom Service" [0.55, 0.35]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Names may contain hyphens (`real-time processing`, `end-user`) without quoting. Quote a name only if it begins with a non-letter or contains a character the grammar does not otherwise accept.
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Hyphenated Names
 
 component real-time processing [0.55, 0.40]
@@ -149,18 +106,14 @@ component end-user [0.90, 0.95]
 end-user -> real-time processing
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Anchors [​](#anchors)
 
 Anchors represent users or customers with bold labels:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Anchors
 
 anchor Customer [0.90, 0.95]
@@ -172,7 +125,7 @@ Customer -> Service
 Business -> Service
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Decorators [​](#decorators)
 
@@ -180,12 +133,8 @@ Ctrl + Enter|Run ▶
 
 Mark components resistant to change:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Inertia
 
 component Legacy System [0.45, 0.40] (inertia)
@@ -194,7 +143,7 @@ component New Platform [0.65, 0.45]
 Legacy System -> New Platform
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Source Strategy [​](#source-strategy)
 
@@ -205,12 +154,8 @@ Indicate build/buy/outsource decisions:
 -   `(outsource)` - Square symbol
 -   `(market)` - Circle symbol
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Sourcing Strategy
 
 anchor Customer [0.80, 0.95]
@@ -225,7 +170,7 @@ Custom App -> Managed Service
 Off-the-shelf Tool -> Cloud Platform
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Links and Dependencies [​](#links-and-dependencies)
 
@@ -244,12 +189,8 @@ A +'text'> B        %% Labeled flow
 
 Example:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Link Types
 
 component User [0.90, 0.95]
@@ -265,7 +206,7 @@ API +<> Cache
 Cache +'backup'> Database
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Evolution and Movement [​](#evolution-and-movement)
 
@@ -273,12 +214,8 @@ Ctrl + Enter|Run ▶
 
 Show component evolution with red dashed arrows:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Evolution
 
 component Database [0.40, 0.50]
@@ -290,7 +227,7 @@ evolve Database 0.75
 evolve API 0.80
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Trend Indicators [​](#trend-indicators)
 
@@ -308,12 +245,8 @@ Note: Trends use standard (x, y) order, not \[visibility, evolution\]!
 
 Pipeline components share visibility and only vary by evolution:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Pipeline Evolution
 
 component Database [0.40, 0.60]
@@ -326,18 +259,14 @@ pipeline Database {
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Custom Evolution Stages [​](#custom-evolution-stages)
 
 Define custom axis labels:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Custom Stages
 
 evolution Unmodelled -> Divergent -> Convergent -> Modelled
@@ -347,16 +276,12 @@ component Analysis [0.45, 0.50]
 component Reports [0.75, 0.70]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Dual Labels [​](#dual-labels)
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Dual Label Stages
 
 evolution Genesis / Concept -> Custom / Emerging -> Product / Converging -> Commodity / Accepted
@@ -367,18 +292,14 @@ component Product [0.65, 0.70]
 component Utility [0.95, 0.90]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Custom Stage Widths [​](#custom-stage-widths)
 
 Specify custom boundary widths using `@` notation:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Custom Widths
 
 evolution Genesis@0.2 -> Custom@0.4 -> Product@0.75 -> Commodity@1.0
@@ -389,7 +310,7 @@ component Product [0.65, 0.65]
 component Utility [0.60, 0.90]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Annotations and Notes [​](#annotations-and-notes)
 
@@ -403,12 +324,8 @@ note "text" [visibility, evolution]
 
 > **Note**: Text must be enclosed in quotes.
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Notes
 
 component API [0.60, 0.70]
@@ -420,7 +337,7 @@ note "Critical decision point" [0.65, 0.55]
 note "High risk area" [0.40, 0.35]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Numbered Annotations [​](#numbered-annotations)
 
@@ -433,12 +350,8 @@ annotation number,[x, y] "text"
 
 > **Note**: Annotation text must be enclosed in quotes.
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Annotations
 
 component API [0.60, 0.70]
@@ -454,7 +367,7 @@ annotation 2,[0.50, 0.50] "Performance layer"
 annotation 3,[0.40, 0.35] "Data persistence"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Visual Elements [​](#visual-elements)
 
@@ -462,12 +375,8 @@ Ctrl + Enter|Run ▶
 
 Forces affecting evolution:
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Forces
 
 component Legacy [0.20, 0.85]
@@ -481,7 +390,7 @@ accelerator "AI Adoption" [0.55, 0.25]
 deaccelerator "Legacy Constraints" [0.15, 0.75]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Advanced Features [​](#advanced-features)
 
@@ -499,26 +408,10 @@ Negative X moves left, positive X moves right. Negative Y moves up, positive Y m
 
 ### Custom Canvas Size [​](#custom-canvas-size)
 
-##### Code:
-
-mermaid
-
-```
-wardley-beta
-title Custom Size
-size [800, 1000]
-```
-
-Ctrl + Enter|Run ▶
-
 ## Complete Example [​](#complete-example)
 
-##### Code:
-
-mermaid
-
 ```
-wardley-beta
+wardley
 title Software Platform Strategy
 size [1100, 800]
 
@@ -556,7 +449,7 @@ note "Build mobile-first experience" [0.85, 0.90]
 note "Migrate to cloud-native database" [0.60, 0.50]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
@@ -579,9 +472,9 @@ Example
 
 Diagram
 
-`wardley-beta`
+`wardley`
 
-`wardley-beta`
+`wardley`
 
 Title
 
@@ -663,4 +556,4 @@ See evolution examples above
 
 ## Limitations [​](#limitations)
 
--   Handdrawn/rough mode (`look: handDrawn`) is not currently supported for Wardley Maps. The diagram uses a custom D3 renderer rather than the shared shape system.
+-   Hand-drawn/rough mode (`handDrawn: true`) is not currently supported for Wardley Maps. The diagram uses a custom D3 renderer rather than the shared shape system.

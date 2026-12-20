@@ -39,6 +39,29 @@ function fakeSvg(ids: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9000 400" style="max-width: 9000px;">${nodes}${edges}</svg>`;
 }
 
+/** Node boxes of a rendered SVG that overlap each other or run past the viewBox. */
+function drawnOverlaps(svg: string): string[] {
+  const view = svg.match(/<svg\b[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/)?.slice(1).map(Number) ?? [];
+  const [vx = 0, vy = 0, vw = 0, vh = 0] = view;
+  const boxes = [...svg.matchAll(/<g class="node[^"]*" data-id="([^"]+)"[^>]*transform="translate\(([-\d.]+), ?([-\d.]+)\)"><rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(
+    (match) => {
+      const [, id, tx, ty, rx, ry, w, h] = match;
+      const left = Number(tx) + Number(rx);
+      const top = Number(ty) + Number(ry);
+      return { id: id!, left, top, right: left + Number(w), bottom: top + Number(h) };
+    },
+  );
+  const problems: string[] = [];
+  if (boxes.length === 0) problems.push("no node boxes found");
+  for (const [index, a] of boxes.entries()) {
+    if (a.left < vx || a.top < vy || a.right > vx + vw || a.bottom > vy + vh) problems.push(`${a.id} outside the picture`);
+    for (const b of boxes.slice(index + 1)) {
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) problems.push(`${a.id} overlaps ${b.id}`);
+    }
+  }
+  return problems;
+}
+
 describe("hub layout", () => {
   afterAll(async () => {
     await closeRenderer();
@@ -69,10 +92,61 @@ describe("hub layout", () => {
     }
   });
 
+  it("keeps every box apart for wide, tall, and square nodes at any spoke count", () => {
+    const boxes = [
+      { width: 180, height: 48 },
+      { width: 60, height: 160 },
+      { width: 160, height: 160 },
+    ];
+    for (const box of boxes) {
+      for (const mode of ["compact", "radial"] as const) {
+        for (const count of [8, 9, 10, 12, 17, 24, 40, 75]) {
+          const placed = placeHubSpokes(count, mode, box);
+          const points = [placed.hub, ...placed.spokes];
+          for (const [index, a] of points.entries()) {
+            for (const b of points.slice(index + 1)) {
+              const apart = Math.abs(a.x - b.x) >= box.width || Math.abs(a.y - b.y) >= box.height;
+              expect(apart, `${mode} ${count} ${box.width}x${box.height}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("draws a small radial or compact hub with no node over another and none cut off", async () => {
+    for (const mode of ["radial", "compact"] as const) {
+      for (const count of [8, 10, 13]) {
+        const rendered = await renderDiagram({ source: hubSource(mode, count), format: "svg" });
+        expect(drawnOverlaps(rendered.body.toString("utf8")), `${mode} ${count}`).toEqual([]);
+      }
+    }
+  });
+
   it("does not move a diagram that is not a hub, even when the setting is on", () => {
     const source = `---\nnerdgram:\n  hubLayout: radial\n---\nflowchart LR\n  A --> B\n  B --> C\n`;
     const svg = `<svg viewBox="0 0 10 10"><g class="node default" id="diagram-flowchart-A-0" transform="translate(1, 1)"></g></svg>`;
     expect(relayoutHubSvg(svg, source)).toBe(svg);
+  });
+
+  it("keeps the rank layout when a subgraph or another node would overlap the grid or rings", () => {
+    const ids = ["hub", ...Array.from({ length: 8 }, (_, index) => `s${index + 1}`)];
+    const svg = fakeSvg13(ids);
+    // The hub or a leaf inside a subgraph box.
+    for (const member of ["hub", "s3"]) {
+      const source = `${hubSource("radial", 8)}  subgraph Site[Branch site]\n    ${member}\n  end\n`;
+      expect(relayoutHubSvg(svg, source)).toBe(svg);
+    }
+    // A subgraph apart from the hub, an uplink chain, and a lone node.
+    const others = [
+      `${hubSource("radial", 8)}  subgraph Lab\n    other1 --> other2\n  end\n`,
+      `${hubSource("compact", 8)}  wan --> edge --> hub\n`,
+      `${hubSource("compact", 8)}  spare["Spare"]\n`,
+    ];
+    for (const source of others) expect(relayoutHubSvg(svg, source)).toBe(svg);
+    // Only the hub and its leaves, with styling lines, still moves.
+    const styled = `${hubSource("radial", 8)}  classDef core fill:#333\n  class hub core\n  style s1 stroke:#999\n`;
+    expect(relayoutHubSvg(svg, styled)).not.toBe(svg);
   });
 
   it("moves spoke nodes and the picture bounds when the file asks for a compact hub", () => {
@@ -116,9 +190,7 @@ describe("hub layout", () => {
     const height = Number(box?.[4]);
     expect(width).toBeGreaterThan(200);
     expect(Math.max(width, height) / Math.min(width, height)).toBeLessThan(1.6);
-    const placed = placeHubSpokes(24, "radial");
-    const hubAt = svg.match(/<g class="node[^"]*" data-id="hub"[^>]*transform="translate\(([-\d.]+), ([-\d.]+)\)"/);
-    expect(hubAt?.slice(1).map(Number)).toEqual([Math.round(placed.hub.x), Math.round(placed.hub.y)]);
+    expect(drawnOverlaps(svg)).toEqual([]);
     expect(svg).not.toContain('class="marker"');
     const plain = await renderDiagram({ source: hubSource(null, 24), format: "svg" });
     const plainBox = plain.body.toString("utf8").match(/viewBox="(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);

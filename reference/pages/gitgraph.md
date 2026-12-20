@@ -1,7 +1,7 @@
 <!-- Source: https://mermaid.js.org/syntax/gitgraph.html -->
 <!-- License: MIT (Mermaid documentation) -->
 
-# Git Graph
+# GitGraph (Git) Diagram
 
 > Offline mirror for NerdGram1337. Upstream: [https://mermaid.js.org/syntax/gitgraph.html](https://mermaid.js.org/syntax/gitgraph.html)
 
@@ -12,10 +12,6 @@
 These kind of diagram are particularly helpful to developers and devops teams to share their Git branching strategies. For example, it makes it easier to visualize how git flow works.
 
 Mermaid can render Git diagrams
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -34,7 +30,7 @@ gitGraph
    commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In Mermaid, we support the basic git operations like:
 
@@ -59,10 +55,6 @@ You make use of **_commit_** keyword to register a commit on the current branch.
 
 A simple gitgraph showing three commits on the default (**_main_**) branch:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph
        commit
@@ -70,7 +62,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 If you look closely at the previous example, you can see the default branch `main` along with three commits. Also, notice that by default each commit has been given a unique & random ID. What if you wanted to give your own custom ID to a commit? Yes, it is possible to do that with Mermaid.
 
@@ -80,10 +72,6 @@ For a given commit you may specify a custom ID at the time of declaring it using
 
 Let us see how this works with the help of the following diagram:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph
        commit id: "Alpha"
@@ -91,7 +79,7 @@ mermaid
        commit id: "Gamma"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, we have given our custom IDs to the commits.
 
@@ -109,10 +97,6 @@ NOTE: If no commit type is specified, `NORMAL` is picked as default.
 
 Let us see how these different commit type look with the help of the following diagram:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph
        commit id: "Normal"
@@ -123,7 +107,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, we have specified different types to each commit. Also, see how we have included both `id` and `type` together at the time of declaring our commits.
 
@@ -132,10 +116,6 @@ In this example, we have specified different types to each commit. Also, see how
 For a given commit you may decorate it as a **tag**, similar to the concept of tags or release version in git world. You can attach a custom tag at the time of declaring a commit using the `tag` attribute, followed by `:` and your custom value within `""` quote. For example: `commit tag: "your_custom_tag"`
 
 Let us see how this works with the help of the following diagram:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph
@@ -148,7 +128,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, we have given custom tags to the commits. Also, see how we have combined all these attributes in a single commit declaration. You can mix-match these attributes as you like.
 
@@ -160,10 +140,6 @@ When Mermaid, reads the `branch` keyword, it creates a new branch and sets it as
 
 Let see this in an example:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph
        commit
@@ -174,7 +150,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, see how we started with default `main` branch, and pushed two commits on that. Then we created the `develop` branch, and all commits afterwards are put on the `develop` branch as it became the current branch.
 
@@ -185,10 +161,6 @@ In Mermaid, in order to switch to an existing branch, you make use of the `check
 When Mermaid, reads the `checkout` keyword, it finds the given branch and sets it as the current branch. Equivalent to checking out a branch in the Git world.
 
 Let see modify our previous example:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph
@@ -203,7 +175,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, see how we started with default `main` branch, and pushed two commits on that. Then we created the `develop` branch, and all three commits afterwards are put on the `develop` branch as it became the current branch. After this we made use of the `checkout` keyword to set the current branch as `main`, and all commit that follow are registered against the current branch, i.e. `main`.
 
@@ -216,10 +188,6 @@ Usage example: `merge develop`
 When Mermaid, reads the `merge` keyword, it finds the given branch and its head commit (the last commit on that branch), and joins it with the head commit on the **current branch**. Each merge results in a **_merge commit_**, represented in the diagram with **filled double circle**.
 
 Let us modify our previous example to merge our two branches:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph
@@ -237,7 +205,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, see how we started with default `main` branch, and pushed two commits on that. Then we created the `develop` branch, and all three commits afterwards are put on the `develop` branch as it became the current branch. After this we made use of the `checkout` keyword to set the current branch as `main`, and all commits that follow are registered against the current branch, i.e. `main`. After this we merge the `develop` branch onto the current branch `main`, resulting in a merge commit. Since the current branch at this point is still `main`, the last two commits are registered against that.
 
@@ -250,10 +218,6 @@ You can also decorate your merge with similar attributes as you did for the comm
 And you can choose to use none, some or all of these attributes together. For example: `merge develop id: "my_custom_id" tag: "my_custom_tag" type: REVERSE`
 
 Let us see how this works with the help of the following diagram:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph
@@ -280,7 +244,7 @@ mermaid
        commit id: "9"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Cherry Pick commit from another branch [​](#cherry-pick-commit-from-another-branch)
 
@@ -302,10 +266,6 @@ A few important rules to note here are:
 
 Let see an example:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph
         commit id: "ZERO"
@@ -326,7 +286,7 @@ mermaid
         commit id:"C"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## GitGraph specific configuration options [​](#gitgraph-specific-configuration-options)
 
@@ -345,10 +305,6 @@ Let's look at them one by one.
 Sometimes you may want to hide the branch names and lines from the diagram. You can do this by using the `showBranches` keyword. By default its value is `true`. You can set it to `false` using directives.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -402,7 +358,7 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Commit labels Layout: Rotated or Horizontal [​](#commit-labels-layout-rotated-or-horizontal)
 
@@ -413,10 +369,6 @@ The other option is **horizontal**, which means the labels are placed below the 
 You can change the layout of the commit labels by using the `rotateCommitLabel` keyword in the directive. It defaults to `true`, which means the commit labels are rotated.
 
 Usage example: Rotated commit labels
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -443,13 +395,9 @@ gitGraph
   commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Usage example: Horizontal commit labels
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -476,17 +424,13 @@ gitGraph
   commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Hiding commit labels [​](#hiding-commit-labels)
 
 Sometimes you may want to hide the commit labels from the diagram. You can do this by using the `showCommitLabel` keyword. By default its value is `true`. You can set it to `false` using directives.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -541,17 +485,13 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Customizing main branch name [​](#customizing-main-branch-name)
 
 Sometimes you may want to customize the name of the main/default branch. You can do this by using the `mainBranchName` keyword. By default its value is `main`. You can set it to any string using directives.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -585,7 +525,7 @@ config:
         commit type:REVERSE id:"SanFrancisco"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Look at the imaginary railroad map created using Mermaid. Here, we have changed the default main branch name to `MetroLine1`.
 
@@ -605,10 +545,6 @@ To fully control the order of all the branches, you must define `order` for all 
 
 Usage example:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -623,18 +559,13 @@ config:
       branch test1 order: 3
       branch test2 order: 2
       branch test3 order: 1
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Look at the diagram, all the branches are following the order defined.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -652,10 +583,9 @@ config:
       branch test2
       branch test3
       branch test4 order: 1
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Look at the diagram, here, all the branches without a specified order are drawn in their order of definition. Then, `test4` branch is drawn because the order of `1`. Then, `main` branch is drawn because the order of `2`. And, lastly `test1`is drawn because the order of `3`.
 
@@ -677,10 +607,6 @@ However, you can set this explicitly with `LR:` after `gitGraph`.
 
 Usage example:
 
-##### Code:
-
-mermaid
-
 ```
     gitGraph LR:
        commit
@@ -696,7 +622,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Top to Bottom (`TB:`) [​](#top-to-bottom-tb)
 
@@ -705,10 +631,6 @@ In `TB` (**Top-to-Bottom**) orientation, the commits run from top to bottom of t
 To orient the graph this way, you need to add `TB:` after gitGraph.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph TB:
@@ -725,7 +647,7 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Bottom to Top (`BT:`) (v11.0.0+) [​](#bottom-to-top-bt-v11-0-0)
 
@@ -734,10 +656,6 @@ In `BT` (**Bottom-to-Top**) orientation, the commits run from bottom to top of t
 To orient the graph this way, you need to add `BT:` after gitGraph.
 
 Usage example:
-
-##### Code:
-
-mermaid
 
 ```
     gitGraph BT:
@@ -754,17 +672,13 @@ mermaid
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Parallel commits (v10.8.0+) [​](#parallel-commits-v10-8-0)
 
 Commits in Mermaid display temporal information in gitgraph by default. For example if two commits are one commit away from its parent, the commit that was made earlier is rendered closer to its parent. You can turn this off by enabling the `parallelCommits` flag.
 
 ### Temporal Commits (default, `parallelCommits: false`) [​](#temporal-commits-default-parallelcommits-false)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -782,13 +696,9 @@ gitGraph:
   commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Parallel commits (`parallelCommits: true`) [​](#parallel-commits-parallelcommits-true)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -806,7 +716,7 @@ gitGraph:
   commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Themes [​](#themes)
 
@@ -814,25 +724,23 @@ Mermaid supports a bunch of pre-defined themes which you can use to find the rig
 
 The following are the different pre-defined theme options:
 
--   `redux-color` (the default)
+-   `default` (the default)
+-   `dark`
+-   `redux-color`
 -   `redux-dark-color`
 -   `redux`
 -   `redux-dark`
--   `default`
+-   `classic`
+-   `classic-dark`
 -   `neutral`
--   `dark`
 -   `forest`
 -   `neo`
 -   `neo-dark`
 -   `base`
 
-**NOTE**: To change theme you can either use the `initialize` call or _directives_. Learn more about [directives](https://mermaid.js.org/config/directives.html) Let's put a few of them to use, and see how our sample diagram looks in different themes:
+**NOTE**: Change themes via `mermaid.initialize({ theme })` or YAML frontmatter `config:` — see [Configuration](https://mermaid.js.org/config/configuration.html). Let's put a few of them to use, and see how our sample diagram looks in different themes:
 
 ### Base Theme [​](#base-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -884,13 +792,9 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Forest Theme [​](#forest-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -942,13 +846,9 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### The `default` Theme [​](#the-default-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -1000,13 +900,9 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Dark Theme [​](#dark-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -1058,13 +954,9 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Neutral Theme [​](#neutral-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -1116,25 +1008,21 @@ config:
         merge release
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Customize using Theme Variables [​](#customize-using-theme-variables)
 
 Mermaid allows you to customize your diagram using theme variables which govern the look and feel of various elements of the diagram.
 
-For understanding let us take a sample diagram with theme `default`, the default values of the theme variables is picked automatically from the theme. Later on we will see how to override the default values of the theme variables.
+For understanding let us take a sample diagram with theme `classic`, the default values of the theme variables is picked automatically from the theme. Later on we will see how to override the default values of the theme variables.
 
-See how the `default` theme is used to set the colors for the branches:
-
-##### Code:
-
-mermaid
+See how the `classic` theme is used to set the colors for the branches:
 
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
 ---
        gitGraph
        commit
@@ -1150,7 +1038,7 @@ config:
        commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 > #### IMPORTANT: [​](#important)
 > 
@@ -1166,15 +1054,11 @@ Example:
 
 Now let's override the default values for the `git0` to `git3` variables:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
       'git0': '#ff0000'
       'git1': '#00ff00'
@@ -1197,10 +1081,9 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the branch colors are changed to the values specified in the theme variables.
 
@@ -1208,19 +1091,15 @@ See how the branch colors are changed to the values specified in the theme varia
 
 You can customize the branch label colors using the `gitBranchLabel0` to `gitBranchLabel7` theme variables. Mermaid allows you to set the colors for up-to 8 branches, where `gitBranchLabel0` variable will drive the value of the first branch label, `gitBranchLabel1` will drive the value of the second branch label and so on.
 
-Lets see how the `default` theme is used to set the colors for the branch labels:
+Lets see how the `classic` theme is used to set the colors for the branch labels:
 
 Now let's override the default values for the `gitBranchLabel0` to `gitBranchLabel2` variables:
-
-##### Code:
-
-mermaid
 
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     'gitBranchLabel0': '#ffffff'
     'gitBranchLabel1': '#ffffff'
@@ -1248,7 +1127,7 @@ config:
     commit
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Here, you can see that `branch8` and `branch9` colors and the styles are being picked from branch at index position `0` (`main`) and `1`(`branch1`) respectively, i.e., **branch themeVariables are repeated cyclically**.
 
@@ -1258,15 +1137,11 @@ You can customize commit using the `commitLabelColor` and `commitLabelBackground
 
 Example: Now let's override the default values for the `commitLabelColor` to `commitLabelBackground` variables:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     commitLabelColor: '#ff0000'
     commitLabelBackground: '#00ff00'
@@ -1283,10 +1158,9 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the commit label color and background color are changed to the values specified in the theme variables.
 
@@ -1296,15 +1170,11 @@ You can customize commit using the `commitLabelFontSize` theme variables for cha
 
 Example: Now let's override the default values for the `commitLabelFontSize` variable:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     commitLabelColor: '#ff0000'
     commitLabelBackground: '#00ff00'
@@ -1322,10 +1192,9 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the commit label font size changed.
 
@@ -1335,15 +1204,11 @@ You can customize commit using the `tagLabelFontSize` theme variables for changi
 
 Example: Now let's override the default values for the `tagLabelFontSize` variable:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     commitLabelColor: '#ff0000'
     commitLabelBackground: '#00ff00'
@@ -1361,10 +1226,9 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the tag label font size changed.
 
@@ -1372,15 +1236,11 @@ See how the tag label font size changed.
 
 You can customize tag using the `tagLabelColor`,`tagLabelBackground` and `tagLabelBorder` theme variables for changes in the tag label color,tag label background color and tag label border respectively. Example: Now let's override the default values for the `tagLabelColor`, `tagLabelBackground` and to `tagLabelBorder` variables:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     tagLabelColor: '#ff0000'
     tagLabelBackground: '#00ff00'
@@ -1398,10 +1258,9 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the tag colors are changed to the values specified in the theme variables.
 
@@ -1413,15 +1272,11 @@ Example:
 
 Now let's override the default values for the `git0` to `git3` variables:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     'gitInv0': '#ff0000'
 ---
@@ -1437,9 +1292,8 @@ config:
        commit
        branch featureA
        commit
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the highlighted commit color on the first branch is changed to the value specified in the theme variable `gitInv0`.

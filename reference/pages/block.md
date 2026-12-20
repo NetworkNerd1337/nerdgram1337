@@ -9,10 +9,6 @@
 
 ## Introduction to Block Diagrams [​](#introduction-to-block-diagrams)
 
-##### Code:
-
-mermaid
-
 ```
 block
 columns 1
@@ -30,7 +26,7 @@ columns 1
   style B fill:#969,stroke:#333,stroke-width:4px
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Definition and Purpose [​](#definition-and-purpose)
 
@@ -69,16 +65,12 @@ At its core, a block diagram consists of blocks representing different entities 
 
 **Example - Simple Block Diagram**: To create a simple block diagram with three blocks labeled 'a', 'b', and 'c', the syntax is as follows:
 
-##### Code:
-
-mermaid
-
 ```
 block
   a b c
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This example will produce a horizontal sequence of three blocks. Each block is automatically spaced and aligned for optimal readability.
 
@@ -90,17 +82,13 @@ While simple block diagrams are linear and straightforward, more complex systems
 
 **Example - Multi-Column Diagram:** In scenarios where you need to distribute blocks across multiple columns, you can specify the number of columns and arrange the blocks accordingly. Here's how to create a block diagram with three columns and four blocks, where the fourth block appears in a second row:
 
-##### Code:
-
-mermaid
-
 ```
 block
   columns 3
   a b c d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This syntax instructs Mermaid to arrange the blocks 'a', 'b', 'c', and 'd' across three columns, wrapping to the next row as needed. This feature is particularly useful for representing layered or multi-tiered systems, such as network layers or hierarchical structures.
 
@@ -118,17 +106,13 @@ In more complex diagrams, you may need blocks that span multiple columns to emph
 
 **Example - Block Spanning Multiple Columns**: To create a block diagram where one block spans across two columns, you can specify the desired width for each block:
 
-##### Code:
-
-mermaid
-
 ```
 block
   columns 3
   a["A label"] b:2 c:2 d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, the block labeled "A labels" spans one column, while blocks 'b', 'c' span 2 columns, and 'd' is again allocated its own column. This flexibility in block sizing is crucial for accurately representing systems with components of varying significance or size.
 
@@ -140,10 +124,6 @@ Composite blocks, or blocks within blocks, are an advanced feature in Mermaid's 
 
 **Example - Composite Blocks:** Creating a composite block involves defining a parent block and then nesting other blocks within it. Here's how to define a composite block with nested elements:
 
-##### Code:
-
-mermaid
-
 ```
 block
     block
@@ -152,7 +132,7 @@ block
     A["A: I am a wide one"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this syntax, 'D' is a nested block within a larger parent block. This feature is particularly useful for depicting complex structures, such as a server with multiple services or a department within a larger organizational framework.
 
@@ -163,10 +143,6 @@ In this syntax, 'D' is a nested block within a larger parent block. This feature
 Mermaid also allows for dynamic adjustment of column widths based on the content of the blocks. The width of the columns is determined by the widest block in the column, ensuring that the diagram remains balanced and readable.
 
 **Example - Dynamic Column Widths:** In diagrams with varying block sizes, Mermaid automatically adjusts the column widths to fit the largest block in each column. Here's an example:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -183,15 +159,11 @@ block
   end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This example demonstrates how Mermaid dynamically adjusts the width of the columns to accommodate the widest block, in this case, 'a' and the composite block 'e'. This dynamic adjustment is essential for creating visually balanced and easy-to-understand diagrams.
 
 **Merging Blocks Horizontally:** In scenarios where you need to stack blocks horizontally, you can use column width to accomplish the task. Blocks can be arranged vertically by putting them in a single column. Here is how you can create a block diagram in which 4 blocks are stacked on top of each other:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -201,7 +173,7 @@ block
   end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, the width of the merged block dynamically adjusts to the width of the largest child block.
 
@@ -219,76 +191,56 @@ Mermaid supports a range of block shapes to suit different diagramming needs, fr
 
 To create a block with round edges, which can be used to represent a softer or more flexible component:
 
-##### Code:
-
-mermaid
-
 ```
 block
     id1("This is the text in the box")
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Stadium-Shaped Block [​](#example-stadium-shaped-block)
 
 A stadium-shaped block, resembling an elongated circle, can be used for components that are process-oriented:
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1(["This is the text in the box"])
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Subroutine Shape [​](#example-subroutine-shape)
 
 For representing subroutines or contained processes, a block with double vertical lines is useful:
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1[["This is the text in the box"]]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Cylindrical Shape [​](#example-cylindrical-shape)
 
 The cylindrical shape is ideal for representing databases or storage components:
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1[("Database")]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Circle Shape [​](#example-circle-shape)
 
 A circle can be used for centralized or pivotal components:
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1(("This is the text in the circle"))
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Asymmetric, Rhombus, and Hexagon Shapes [​](#example-asymmetric-rhombus-and-hexagon-shapes)
 
@@ -296,50 +248,34 @@ For decision points, use a rhombus, and for unique or specialized processes, asy
 
 **Asymmetric**
 
-##### Code:
-
-mermaid
-
 ```
 block
   id1>"This is the text in the box"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 **Rhombus**
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1{"This is the text in the box"}
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 **Hexagon**
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1{{"This is the text in the box"}}
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Parallelogram and Trapezoid Shapes [​](#example-parallelogram-and-trapezoid-shapes)
 
 Parallelogram and trapezoid shapes are perfect for inputs/outputs and transitional processes:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -349,22 +285,18 @@ block
   B[\"Go shopping"/]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Double Circle [​](#example-double-circle)
 
 For highlighting critical or high-priority components, a double circle can be effective:
-
-##### Code:
-
-mermaid
 
 ```
 block
     id1((("This is the text in the circle")))
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Block Arrows and Space Blocks [​](#block-arrows-and-space-blocks)
 
@@ -373,10 +305,6 @@ Mermaid also offers unique shapes like block arrows and space blocks for directi
 #### Example - Block Arrows [​](#example-block-arrows)
 
 Block arrows can visually indicate direction or flow within a process:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -389,15 +317,11 @@ block
   blockArrowId7<["Label"]>(x, down)
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Space Blocks [​](#example-space-blocks)
 
 Space blocks can be used to create intentional empty spaces in the diagram, which is useful for layout and readability:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -406,20 +330,16 @@ block
   c   d   e
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 or
-
-##### Code:
-
-mermaid
 
 ```
 block
   ida space:3 idb idc
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Note that you can set how many columns the space block occupied using the number notation `space:num` where num is a number indicating the num columns width. You can also use `space` which defaults to one column.
 
@@ -441,17 +361,13 @@ The most fundamental aspect of connecting blocks is the use of arrows or links. 
 
 A simple link with an arrow can be created to show direction or flow from one block to another:
 
-##### Code:
-
-mermaid
-
 ```
 block
   A space B
   A-->B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This example illustrates a direct connection from block 'A' to block 'B', using a straightforward arrow.
 
@@ -463,25 +379,17 @@ In addition to connecting blocks, it's often necessary to describe or label the 
 
 Example - Text with Links To add text to a link, the syntax includes the text within the link definition:
 
-##### Code:
-
-mermaid
-
 ```
 block
   A space:2 B
   A-- "X" -->B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This example show how to add descriptive text to the links, enhancing the information conveyed by the diagram.
 
 Example - Edges and Styles:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -500,7 +408,7 @@ columns 1
   style B fill:#939,stroke:#333,stroke-width:4px
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## 6\. Styling and Customization [​](#_6-styling-and-customization)
 
@@ -514,10 +422,6 @@ Mermaid enables detailed styling of individual blocks, allowing you to apply var
 
 To apply custom styles to a block, you can use the `style` keyword followed by the block identifier and the desired CSS properties:
 
-##### Code:
-
-mermaid
-
 ```
 block
   id1 space id2
@@ -526,17 +430,13 @@ block
   style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Class Styling [​](#class-styling)
 
 Mermaid enables applying styling to classes, which could make styling easier if you want to apply a certain set of styles to multiple elements, as you could just link those elements to a class.
 
 #### Example - Styling a Single Class [​](#example-styling-a-single-class)
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -547,7 +447,7 @@ block
   style B fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this example, a class named 'blue' is defined and applied to block 'A', while block 'B' receives individual styling. This demonstrates the flexibility of Mermaid in applying both shared and unique styles within the same diagram.
 
@@ -565,34 +465,11 @@ Combining the elements of structure, linking, and styling, we can create compreh
 
 Illustrating a simple software system architecture with interconnected components:
 
-##### Code:
-
-mermaid
-
-```
-block
-  columns 3
-  Frontend blockArrowId6<[" "]>(right) Backend
-  space:2 down<[" "]>(down)
-  Disk left<[" "]>(left) Database[("Database")]
-
-  classDef front fill:#696,stroke:#333;
-  classDef back fill:#969,stroke:#333;
-  class Frontend front
-  class Backend,Database back
-```
-
-Ctrl + Enter|Run ▶
-
 This example shows a basic architecture with a frontend, backend, and database. The blocks are styled to differentiate between types of components.
 
 #### Example - Business Process Flow [​](#example-business-process-flow)
 
 Representing a business process flow with decision points and multiple stages:
-
-##### Code:
-
-mermaid
 
 ```
 block
@@ -607,7 +484,7 @@ block
   style End fill:#696;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 These practical examples and scenarios underscore the utility of Mermaid block diagrams in simplifying and effectively communicating complex information across various domains.
 
@@ -632,25 +509,17 @@ block
 
 **Correction**: Ensure that links between blocks are correctly specified with arrows (--> or ---) to define the direction and type of connection. Also remember that one of the fundamentals for block diagram is to give the author full control of where the boxes are positioned so in the example you need to add a space between the boxes:
 
-##### Code:
-
-mermaid
-
 ```
 block
   A space B
   A --> B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Example - Misplaced Styling [​](#example-misplaced-styling)
 
 Applying styles in the wrong context or with incorrect syntax can lead to blocks not being styled as intended:
-
-##### Code:
-
-mermaid
 
 ```
   block
@@ -658,22 +527,17 @@ mermaid
     style A fill#969;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 **Correction:** Correct the syntax by ensuring proper separation of style properties with commas and using the correct CSS property format:
-
-##### Code:
-
-mermaid
 
 ```
 block
   A
   style A fill:#969,stroke:#333;
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Tips for Complex Diagram Structures [​](#tips-for-complex-diagram-structures)
 

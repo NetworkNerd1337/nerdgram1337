@@ -609,6 +609,7 @@ export const api = {
           title: string;
           sourceUrl: string;
           filename: string;
+          group?: string;
         }[];
       };
       pages: {
@@ -616,6 +617,7 @@ export const api = {
         title: string;
         sourceUrl: string;
         filename: string;
+        group?: string;
       }[];
     }>("/api/reference"),
   referencePage: (id: string) =>
@@ -1163,6 +1165,7 @@ export const api = {
           title: string;
           sourceUrl: string;
           filename: string;
+          group?: string;
         }[];
       };
       pages: {
@@ -1170,6 +1173,7 @@ export const api = {
         title: string;
         sourceUrl: string;
         filename: string;
+        group?: string;
       }[];
     }>("/api/reference/sync", { method: "POST" }),
   listCableMaps: () =>

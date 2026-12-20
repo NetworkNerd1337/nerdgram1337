@@ -9,7 +9,11 @@ export type ReferencePageMeta = {
   title: string;
   sourceUrl: string;
   filename: string;
+  /** Sidebar section on mermaid.js.org, such as "Diagram syntax". Older mirrors have none. */
+  group?: string;
 };
+
+export type ReferenceSource = { id: string; sourceUrl: string; title: string; group?: string };
 
 export type ReferenceManifest = {
   lastSyncedAt: string | null;
@@ -54,56 +58,123 @@ export function rewriteReferenceLinks(markdown: string): string {
   return next;
 }
 
-/** Allowlisted docs pages: intro syntax reference + all syntax diagram pages. */
-export const REFERENCE_SOURCES: { id: string; sourceUrl: string; title: string }[] = [
-  {
-    id: "syntax-reference",
-    sourceUrl: `${BASE}/intro/syntax-reference.html`,
-    title: "Diagram Syntax Reference",
-  },
-  { id: "flowchart", sourceUrl: `${BASE}/syntax/flowchart.html`, title: "Flowchart" },
-  {
-    id: "sequenceDiagram",
-    sourceUrl: `${BASE}/syntax/sequenceDiagram.html`,
-    title: "Sequence Diagram",
-  },
-  { id: "classDiagram", sourceUrl: `${BASE}/syntax/classDiagram.html`, title: "Class Diagram" },
-  { id: "stateDiagram", sourceUrl: `${BASE}/syntax/stateDiagram.html`, title: "State Diagram" },
-  {
-    id: "entityRelationshipDiagram",
-    sourceUrl: `${BASE}/syntax/entityRelationshipDiagram.html`,
-    title: "Entity Relationship Diagram",
-  },
-  { id: "userJourney", sourceUrl: `${BASE}/syntax/userJourney.html`, title: "User Journey" },
-  { id: "gantt", sourceUrl: `${BASE}/syntax/gantt.html`, title: "Gantt" },
-  { id: "pie", sourceUrl: `${BASE}/syntax/pie.html`, title: "Pie Chart" },
-  { id: "quadrantChart", sourceUrl: `${BASE}/syntax/quadrantChart.html`, title: "Quadrant Chart" },
-  { id: "requirementDiagram", sourceUrl: `${BASE}/syntax/requirementDiagram.html`, title: "Requirement Diagram" },
-  { id: "gitgraph", sourceUrl: `${BASE}/syntax/gitgraph.html`, title: "Git Graph" },
-  { id: "c4", sourceUrl: `${BASE}/syntax/c4.html`, title: "C4 Diagram" },
-  { id: "mindmap", sourceUrl: `${BASE}/syntax/mindmap.html`, title: "Mindmap" },
-  { id: "timeline", sourceUrl: `${BASE}/syntax/timeline.html`, title: "Timeline" },
-  { id: "zenuml", sourceUrl: `${BASE}/syntax/zenuml.html`, title: "ZenUML" },
-  { id: "sankey", sourceUrl: `${BASE}/syntax/sankey.html`, title: "Sankey" },
-  { id: "xyChart", sourceUrl: `${BASE}/syntax/xyChart.html`, title: "XY Chart" },
-  { id: "block", sourceUrl: `${BASE}/syntax/block.html`, title: "Block Diagram" },
-  { id: "packet", sourceUrl: `${BASE}/syntax/packet.html`, title: "Packet" },
-  { id: "kanban", sourceUrl: `${BASE}/syntax/kanban.html`, title: "Kanban" },
-  { id: "architecture", sourceUrl: `${BASE}/syntax/architecture.html`, title: "Architecture" },
-  { id: "radar", sourceUrl: `${BASE}/syntax/radar.html`, title: "Radar" },
-  { id: "treemap", sourceUrl: `${BASE}/syntax/treemap.html`, title: "Treemap" },
-  { id: "treeView", sourceUrl: `${BASE}/syntax/treeView.html`, title: "Tree View" },
-  { id: "ishikawa", sourceUrl: `${BASE}/syntax/ishikawa.html`, title: "Ishikawa" },
-  { id: "venn", sourceUrl: `${BASE}/syntax/venn.html`, title: "Venn" },
-  { id: "wardley", sourceUrl: `${BASE}/syntax/wardley.html`, title: "Wardley" },
-  { id: "railroad", sourceUrl: `${BASE}/syntax/railroad.html`, title: "Railroad" },
-  { id: "swimlanes", sourceUrl: `${BASE}/syntax/swimlanes.html`, title: "Swimlanes" },
-  { id: "usecase", sourceUrl: `${BASE}/syntax/usecase.html`, title: "Use Case" },
-  { id: "cynefin", sourceUrl: `${BASE}/syntax/cynefin.html`, title: "Cynefin" },
-  { id: "eventmodeling", sourceUrl: `${BASE}/syntax/eventmodeling.html`, title: "Event Modeling" },
-  { id: "agentflow", sourceUrl: `${BASE}/syntax/agentflow.html`, title: "Agent Flow" },
-  { id: "all-examples", sourceUrl: `${BASE}/syntax/all-examples.html`, title: "All Examples" },
+/** The syntax reference page. Its sidebar lists every page the sync copies. */
+export const REFERENCE_INDEX_URL = `${BASE}/intro/syntax-reference.html`;
+
+/**
+ * Sidebar sections on mermaid.js.org that make up the syntax reference.
+ * Install, integrations, contributing, releases, and the Agentflow tutorials
+ * are not syntax and are left out.
+ */
+export const REFERENCE_GROUPS = ["Getting started", "Diagram syntax", "Customization"] as const;
+
+/**
+ * Used when the live sidebar cannot be read, such as after a site redesign.
+ * Mirrors the Mermaid 13 sidebar for those sections.
+ */
+export const REFERENCE_SOURCES: ReferenceSource[] = [
+  { id: "intro", sourceUrl: `${BASE}/intro/`, title: "Quickstart", group: REFERENCE_GROUPS[0] },
+  { id: "syntax-reference", sourceUrl: `${BASE}/intro/syntax-reference.html`, title: "Syntax Basics", group: REFERENCE_GROUPS[0] },
+  { id: "common-label-handling", sourceUrl: `${BASE}/intro/common-label-handling.html`, title: "Common Label Handling", group: REFERENCE_GROUPS[0] },
+  { id: "embedded-diagrams", sourceUrl: `${BASE}/syntax/embedded-diagrams.html`, title: "Embedded Diagrams", group: REFERENCE_GROUPS[0] },
+  { id: "all-examples", sourceUrl: `${BASE}/syntax/all-examples.html`, title: "Examples Gallery", group: REFERENCE_GROUPS[0] },
+  { id: "flowchart", sourceUrl: `${BASE}/syntax/flowchart.html`, title: "Flowchart", group: REFERENCE_GROUPS[1] },
+  { id: "sequenceDiagram", sourceUrl: `${BASE}/syntax/sequenceDiagram.html`, title: "Sequence Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "classDiagram", sourceUrl: `${BASE}/syntax/classDiagram.html`, title: "Class Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "stateDiagram", sourceUrl: `${BASE}/syntax/stateDiagram.html`, title: "State Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "entityRelationshipDiagram", sourceUrl: `${BASE}/syntax/entityRelationshipDiagram.html`, title: "Entity Relationship Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "agentflow", sourceUrl: `${BASE}/syntax/agentflow.html`, title: "Agentflow", group: REFERENCE_GROUPS[1] },
+  { id: "architecture", sourceUrl: `${BASE}/syntax/architecture.html`, title: "Architecture", group: REFERENCE_GROUPS[1] },
+  { id: "block", sourceUrl: `${BASE}/syntax/block.html`, title: "Block Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "c4", sourceUrl: `${BASE}/syntax/c4.html`, title: "C4 Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "cynefin", sourceUrl: `${BASE}/syntax/cynefin.html`, title: "Cynefin", group: REFERENCE_GROUPS[1] },
+  { id: "eventmodeling", sourceUrl: `${BASE}/syntax/eventmodeling.html`, title: "Event Modeling", group: REFERENCE_GROUPS[1] },
+  { id: "gantt", sourceUrl: `${BASE}/syntax/gantt.html`, title: "Gantt", group: REFERENCE_GROUPS[1] },
+  { id: "gitgraph", sourceUrl: `${BASE}/syntax/gitgraph.html`, title: "GitGraph (Git) Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "ishikawa", sourceUrl: `${BASE}/syntax/ishikawa.html`, title: "Ishikawa", group: REFERENCE_GROUPS[1] },
+  { id: "json", sourceUrl: `${BASE}/syntax/json.html`, title: "JSON & YAML", group: REFERENCE_GROUPS[1] },
+  { id: "kanban", sourceUrl: `${BASE}/syntax/kanban.html`, title: "Kanban", group: REFERENCE_GROUPS[1] },
+  { id: "mindmap", sourceUrl: `${BASE}/syntax/mindmap.html`, title: "Mindmaps", group: REFERENCE_GROUPS[1] },
+  { id: "packet", sourceUrl: `${BASE}/syntax/packet.html`, title: "Packet", group: REFERENCE_GROUPS[1] },
+  { id: "pie", sourceUrl: `${BASE}/syntax/pie.html`, title: "Pie Chart", group: REFERENCE_GROUPS[1] },
+  { id: "quadrantChart", sourceUrl: `${BASE}/syntax/quadrantChart.html`, title: "Quadrant Chart", group: REFERENCE_GROUPS[1] },
+  { id: "radar", sourceUrl: `${BASE}/syntax/radar.html`, title: "Radar", group: REFERENCE_GROUPS[1] },
+  { id: "railroad", sourceUrl: `${BASE}/syntax/railroad.html`, title: "Railroad", group: REFERENCE_GROUPS[1] },
+  { id: "requirementDiagram", sourceUrl: `${BASE}/syntax/requirementDiagram.html`, title: "Requirement Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "sankey", sourceUrl: `${BASE}/syntax/sankey.html`, title: "Sankey", group: REFERENCE_GROUPS[1] },
+  { id: "swimlanes", sourceUrl: `${BASE}/syntax/swimlanes.html`, title: "Swimlanes Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "timeline", sourceUrl: `${BASE}/syntax/timeline.html`, title: "Timeline", group: REFERENCE_GROUPS[1] },
+  { id: "treemap", sourceUrl: `${BASE}/syntax/treemap.html`, title: "Treemap", group: REFERENCE_GROUPS[1] },
+  { id: "treeView", sourceUrl: `${BASE}/syntax/treeView.html`, title: "TreeView", group: REFERENCE_GROUPS[1] },
+  { id: "usecase", sourceUrl: `${BASE}/syntax/usecase.html`, title: "Use Case Diagram", group: REFERENCE_GROUPS[1] },
+  { id: "userJourney", sourceUrl: `${BASE}/syntax/userJourney.html`, title: "User Journey", group: REFERENCE_GROUPS[1] },
+  { id: "venn", sourceUrl: `${BASE}/syntax/venn.html`, title: "Venn", group: REFERENCE_GROUPS[1] },
+  { id: "wardley", sourceUrl: `${BASE}/syntax/wardley.html`, title: "Wardley", group: REFERENCE_GROUPS[1] },
+  { id: "xyChart", sourceUrl: `${BASE}/syntax/xyChart.html`, title: "XY Chart", group: REFERENCE_GROUPS[1] },
+  { id: "zenuml", sourceUrl: `${BASE}/syntax/zenuml.html`, title: "ZenUML", group: REFERENCE_GROUPS[1] },
+  { id: "config-plugins", sourceUrl: `${BASE}/config/plugins.html`, title: "Plugins & Layouts", group: REFERENCE_GROUPS[2] },
+  { id: "grid-layout", sourceUrl: `${BASE}/syntax/grid-layout.html`, title: "Grid Layout", group: REFERENCE_GROUPS[2] },
+  { id: "config-math", sourceUrl: `${BASE}/config/math.html`, title: "TeX Math", group: REFERENCE_GROUPS[2] },
+  { id: "config-configuration", sourceUrl: `${BASE}/config/configuration.html`, title: "Configuration", group: REFERENCE_GROUPS[2] },
+  { id: "config-schema-docs-config", sourceUrl: `${BASE}/config/schema-docs/config.html`, title: "Configuration Reference", group: REFERENCE_GROUPS[2] },
+  { id: "config-theming", sourceUrl: `${BASE}/config/theming.html`, title: "Themes", group: REFERENCE_GROUPS[2] },
+  { id: "config-fonts", sourceUrl: `${BASE}/config/fonts.html`, title: "Fonts", group: REFERENCE_GROUPS[2] },
 ];
+
+const PAGE_PATH = /^\/(?:intro|syntax|config)\/(?:[A-Za-z0-9-]+\/)*(?:[A-Za-z0-9-]+\.html)?$/;
+
+/**
+ * Page id from a docs path. A diagram page keeps its file name, such as
+ * `flowchart`, so notes saved under an older mirror still match. A config page
+ * is prefixed with `config-`, and the Quickstart at `/intro/` is `intro`.
+ */
+export function referencePageId(pathname: string): string | null {
+  if (!PAGE_PATH.test(pathname)) return null;
+  const parts = pathname.replace(/\.html$/, "").split("/").filter(Boolean);
+  const [section, ...rest] = parts;
+  if (rest.length === 0) return section === "intro" ? "intro" : null;
+  const name = rest.join("-");
+  return section === "config" ? `config-${name}` : name;
+}
+
+/**
+ * Read the syntax reference sections of the mermaid.js.org sidebar, in the
+ * site's order. Only pages on mermaid.js.org under /intro/, /syntax/, or
+ * /config/ are kept. Returns null when the sidebar does not look like the
+ * docs site, so the caller can use REFERENCE_SOURCES.
+ */
+export function discoverReferenceSources(html: string): ReferenceSource[] | null {
+  const $ = cheerio.load(html);
+  const sources: ReferenceSource[] = [];
+  const seen = new Set<string>();
+  const wanted = new Set<string>(REFERENCE_GROUPS);
+  $(".VPSidebar section.VPSidebarItem.level-0").each((_, section) => {
+    const heading = $(section).children(".item").find("h2.text, p.text").first().text().replace(/\s+/g, " ").trim();
+    if (!wanted.has(heading)) return;
+    $(section)
+      .find("a[href]")
+      .each((__, link) => {
+        let url: URL;
+        try {
+          url = new URL($(link).attr("href") ?? "", BASE);
+        } catch {
+          return;
+        }
+        if (url.origin !== BASE) return;
+        const id = referencePageId(url.pathname);
+        if (!id || seen.has(id)) return;
+        const label = $(link).find(".text").first().clone();
+        label.find(".VPBadge").remove();
+        const title = (label.text() || $(link).text()).replace(/\s+/g, " ").trim();
+        if (!title) return;
+        seen.add(id);
+        sources.push({ id, sourceUrl: `${BASE}${url.pathname}`, title, group: heading });
+      });
+  });
+  const ids = new Set(sources.map((source) => source.id));
+  if (!ids.has("syntax-reference") || !ids.has("flowchart") || sources.length < 10) return null;
+  return sources;
+}
 
 const OVERRIDES_FILE = "syntax-overrides.json";
 
@@ -388,17 +459,46 @@ function extractMainHtml(html: string): { title: string; html: string } {
   return { title, html: main };
 }
 
+const FETCH_ATTEMPTS = 3;
+const FETCH_RETRY_MS = 400;
+
+function retryable(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/**
+ * Fetch one docs page. A dropped connection or a 5xx is tried again, so a
+ * passing network blip does not leave a page out of the mirror. A 404 is not
+ * retried.
+ */
 async function fetchPage(sourceUrl: string): Promise<string> {
-  const res = await fetch(sourceUrl, {
-    headers: {
-      "User-Agent": "NerdGram1337-syntax-sync/1.0 (+https://github.com/NetworkNerd1337/NerdGram1337)",
-      Accept: "text/html",
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${sourceUrl} (${res.status})`);
+  let lastError: Error | null = null;
+  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
+    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, FETCH_RETRY_MS * (attempt - 1)));
+    let res: Response;
+    try {
+      res = await fetch(sourceUrl, {
+        headers: {
+          "User-Agent": "NerdGram1337-syntax-sync/1.0 (+https://github.com/NetworkNerd1337/NerdGram1337)",
+          Accept: "text/html",
+        },
+      });
+    } catch (err) {
+      lastError = new Error(`Failed to fetch ${sourceUrl} (${err instanceof Error ? err.message : String(err)})`);
+      continue;
+    }
+    if (res.ok) {
+      try {
+        return await res.text();
+      } catch (err) {
+        lastError = new Error(`Failed to read ${sourceUrl} (${err instanceof Error ? err.message : String(err)})`);
+        continue;
+      }
+    }
+    lastError = new Error(`Failed to fetch ${sourceUrl} (${res.status})`);
+    if (!retryable(res.status)) break;
   }
-  return res.text();
+  throw lastError ?? new Error(`Failed to fetch ${sourceUrl}`);
 }
 
 async function pathExists(p: string): Promise<boolean> {
@@ -431,9 +531,19 @@ export async function syncReference(): Promise<ReferenceManifest> {
   const pages: ReferencePageMeta[] = [];
   const errors: string[] = [];
 
-  for (const source of REFERENCE_SOURCES) {
+  // The syntax reference page comes first: its sidebar lists the pages to copy.
+  let indexHtml: string | null = null;
+  try {
+    indexHtml = await fetchPage(REFERENCE_INDEX_URL);
+  } catch (err) {
+    errors.push(`syntax-reference: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const sources = (indexHtml ? discoverReferenceSources(indexHtml) : null) ?? REFERENCE_SOURCES;
+
+  for (const source of sources) {
+    if (source.sourceUrl === REFERENCE_INDEX_URL && !indexHtml) continue;
     try {
-      const html = await fetchPage(source.sourceUrl);
+      const html = source.sourceUrl === REFERENCE_INDEX_URL && indexHtml ? indexHtml : await fetchPage(source.sourceUrl);
       const extracted = extractMainHtml(html);
       const markdownBody = turndown.turndown(extracted.html).trim();
       const title = source.title || extracted.title;
@@ -458,17 +568,15 @@ export async function syncReference(): Promise<ReferenceManifest> {
         title,
         sourceUrl: source.sourceUrl,
         filename,
+        ...(source.group ? { group: source.group } : {}),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // Skip optional pages that 404 (e.g. canvas may not exist); fail hard if core pages fail
-      if (source.id === "syntax-reference" || source.id === "flowchart") {
-        errors.push(`${source.id}: ${message}`);
-      } else if (message.includes("(404)")) {
-        continue;
-      } else {
-        errors.push(`${source.id}: ${message}`);
-      }
+      // A page the site no longer has (404) is left out. Any other failure,
+      // after the retries in fetchPage, stops the sync so the mirror is never
+      // left with a page missing.
+      if (message.includes("(404)") && source.id !== "syntax-reference" && source.id !== "flowchart") continue;
+      errors.push(`${source.id}: ${message}`);
     }
   }
 
@@ -484,10 +592,10 @@ export async function syncReference(): Promise<ReferenceManifest> {
     );
   }
 
-  if (errors.length > 0 && pages.length < 5) {
+  if (errors.length > 0) {
     await rmrf(stagingRoot);
     throw Object.assign(
-      new Error(`Sync failed with too many errors; existing library left unchanged. ${errors.join("; ")}`),
+      new Error(`Sync failed; existing library left unchanged. Could not copy ${errors.join("; ")}`),
       { status: 502 },
     );
   }

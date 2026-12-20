@@ -54,13 +54,26 @@ function measureSvg(svg: SVGSVGElement): { width: number; height: number } {
   return { width, height };
 }
 
+/**
+ * Top-left of the drawing area. Mermaid often draws above or left of zero,
+ * such as a title at `viewBox="0 -50 …"`, so the background starts there.
+ */
+function viewBoxOrigin(svg: SVGSVGElement): { x: number; y: number } {
+  const parts = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+  if (parts.length !== 4 || !parts.every(Number.isFinite) || parts[2]! <= 0 || parts[3]! <= 0) {
+    return { x: 0, y: 0 };
+  }
+  return { x: parts[0]!, y: parts[1]! };
+}
+
 function paintBackground(svg: SVGSVGElement, color: string | null): SVGSVGElement {
   const clone = cloneSvg(svg);
   if (!color) return clone;
   const { width, height } = measureSvg(clone);
+  const origin = viewBoxOrigin(clone);
   const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  rect.setAttribute("x", "0");
-  rect.setAttribute("y", "0");
+  rect.setAttribute("x", String(origin.x));
+  rect.setAttribute("y", String(origin.y));
   rect.setAttribute("width", String(width));
   rect.setAttribute("height", String(height));
   rect.setAttribute("fill", color);

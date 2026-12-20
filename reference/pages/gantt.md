@@ -21,10 +21,6 @@ A Gantt chart is useful for tracking the amount of time it would take before a p
 
 Mermaid can render Gantt diagrams as SVG, PNG or a MarkDown link that can be pasted into docs.
 
-##### Code:
-
-mermaid
-
 ```
 gantt
     title A Gantt Diagram
@@ -37,13 +33,9 @@ gantt
         another task    :24d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
-
-##### Code:
-
-mermaid
 
 ```
 gantt
@@ -78,7 +70,7 @@ gantt
     Add another diagram to demo page    :48h
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Tasks are by default sequential. A task start date defaults to the end date of the preceding task.
 
@@ -216,7 +208,7 @@ Start date of previously specified task `otherTaskID`
 
 n/a
 
-INFO
+NOTE
 
 Support for keyword `until` was added in (v10.9.0+). This can be used to define a task which is running until some other specific task or milestone starts.
 
@@ -282,10 +274,6 @@ Decimal values are also supported (e.g., `1.5d`). Invalid duration tokens (e.g.,
 
 For simplicity, the table does not show the use of multiple tasks listed with the `after` keyword. Here is an example of how to use it and how it's interpreted:
 
-##### Code:
-
-mermaid
-
 ```
 gantt
     apple :a, 2017-07-20, 1w
@@ -294,7 +282,7 @@ gantt
     kiwi   :d, 2017-07-20, until b c
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Title [​](#title)
 
@@ -316,13 +304,9 @@ gantt
     excludes 01-05-2025
 ```
 
-#### Weekend (v\\11.0.0+) [​](#weekend-v-11-0-0)
+#### Weekend (v11.0.0+) [​](#weekend-v11-0-0)
 
 When excluding weekends, it is possible to configure the weekends to be either Friday and Saturday or Saturday and Sunday. By default weekends are Saturday and Sunday. To define the weekend start day, there is an _optional_ attribute `weekend` that can be added in a new line followed by either `friday` or `saturday`.
-
-##### Code:
-
-mermaid
 
 ```
 gantt
@@ -335,7 +319,7 @@ gantt
         Another task    :after a1, 20d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Section statements [​](#section-statements)
 
@@ -347,10 +331,6 @@ To do so, start a line with the `section` keyword and give it a name. (Note that
 
 You can add milestones to the diagrams. Milestones differ from tasks as they represent a single instant in time and are identified by the keyword `milestone`. Below is an example on how to use milestones. As you may notice, the exact location of the milestone is determined by the initial date for the milestone and the "duration" of the task this way: _initial date_+_duration_/2.
 
-##### Code:
-
-mermaid
-
 ```
 gantt
     dateFormat HH:mm
@@ -361,15 +341,11 @@ gantt
     Final milestone : milestone, m2, 18:08, 4m
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Vertical Markers [​](#vertical-markers)
 
 The `vert` keyword lets you add vertical lines to your Gantt chart, making it easy to highlight important dates like deadlines, events, or checkpoints. These markers extend across the entire chart and are positioned based on the date you provide. Unlike milestones, vertical markers don’t take up a row. They’re purely visual reference points that help break up the timeline and make important moments easier to spot.
-
-##### Code:
-
-mermaid
 
 ```
 gantt
@@ -381,7 +357,7 @@ gantt
     Final vert : vert, v2, 17:58, 4m
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Setting dates [​](#setting-dates)
 
@@ -655,19 +631,26 @@ javascript
 
 More info in: [https://github.com/d3/d3-time#interval\_every](https://github.com/d3/d3-time#interval_every)
 
-Week-based `tickInterval`s start the week on sunday by default. If you wish to specify another weekday on which the `tickInterval` should start, use the `weekday` option:
-
-##### Code:
-
-mermaid
+Week-based `tickInterval`s start the week on sunday by default. If you wish to specify another weekday on which the `tickInterval` should start, use the `weekday` option. In this chart, which starts on a Saturday, the weekly ticks fall on Mondays:
 
 ```
 gantt
+  title A Gantt Diagram
+  dateFormat   YYYY-MM-DD
+  axisFormat   %m-%d
   tickInterval 1week
-  weekday monday
+  weekday      monday
+  excludes     weekends
+
+  section Section
+  A task           : a1, 2022-10-01, 30d
+  Another task     : after a1, 20d
+  section Another
+  Task in sec      : 2022-10-20, 12d
+  another task     : 24d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 WARNING
 
@@ -676,10 +659,6 @@ WARNING
 ## Output in compact mode [​](#output-in-compact-mode)
 
 The compact mode allows you to display multiple tasks in the same row. Compact mode can be enabled for a gantt chart by setting the display mode of the graph via preceding YAML settings.
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -695,30 +674,11 @@ gantt
     Another one      :a3, 2014-02-10, 20d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Comments [​](#comments)
 
 Comments can be entered within a gantt chart, which will be ignored by the parser. Comments need to be on their own line and must be prefaced with `%%` (double percent signs). Any text after the start of the comment to the next newline will be treated as a comment, including any diagram syntax.
-
-##### Code:
-
-mermaid
-
-```
-gantt
-    title A Gantt Diagram
-    %% This is a comment
-    dateFormat YYYY-MM-DD
-    section Section
-        A task          :a1, 2014-01-01, 30d
-        Another task    :after a1, 20d
-    section Another
-        Task in Another :2014-01-12, 12d
-        another task    :24d
-```
-
-Ctrl + Enter|Run ▶
 
 ## Styling [​](#styling)
 
@@ -871,7 +831,9 @@ Adjusts how far down the graph ended. Wide borders styles with css could generat
 
 ## Interaction [​](#interaction)
 
-It is possible to bind a click event to a task. The click can lead to either a javascript callback or to a link which will be opened in the current browser tab. **Note**: This functionality is disabled when using `securityLevel='strict'` and enabled when using `securityLevel='loose'`.
+Clicking a task bar or its label can open a link or run a JavaScript callback. Callbacks require the interactions plugin and `securityLevel: 'loose'`. They also work when the HTML labels plugin displays the task label.
+
+With `securityLevel: 'strict'`, `click … href` links work without the interactions plugin. In v13, `'sandbox'` is no longer supported and falls back to `'strict'` with a warning.
 
 ```
 click taskId call callback(arguments)
@@ -921,10 +883,6 @@ html
 
 ### Bar chart (using gantt chart) [​](#bar-chart-using-gantt-chart)
 
-##### Code:
-
-mermaid
-
 ```
 gantt
     title Git Issues - days since last update
@@ -942,34 +900,26 @@ gantt
     5    : 0, 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Timeline (with comments, CSS, config in frontmatter) [​](#timeline-with-comments-css-config-in-frontmatter)
-
-##### Code:
-
-mermaid
+### Timeline (with comments, theme variables, config in frontmatter) [​](#timeline-with-comments-theme-variables-config-in-frontmatter)
 
 ```
 ---
-    # Frontmatter config, YAML comments
-    title: Ignored if specified in chart
-    displayMode: compact     #gantt specific setting but works at this level too
-    config:
-#        theme: forest
-#        themeCSS: " #item36 { fill: CadetBlue } "
-        themeCSS: " // YAML supports multiline strings using a newline markers: \n
-            #item36 { fill: CadetBlue }       \n
-
-            // Custom marker workaround CSS from forum (below)    \n
-            rect[id^=workaround] { height: calc(100% - 50px) ; transform: translate(9px, 25px); y: 0; width: 1.5px; stroke: none; fill: red; }   \n
-            text[id^=workaround] { fill: red; y: 100%; font-size: 15px;}
-        "
-        gantt:
-            useWidth: 400
-            rightPadding: 0
-            topAxis: true  #false
-            numberSectionStyles: 2
+# Frontmatter config, YAML comments
+title: Ignored if specified in chart
+displayMode: compact # gantt specific setting but works at this level too
+config:
+  # theme: forest
+  themeVariables:
+    activeTaskBkgColor: CadetBlue # the `active` task (item36)
+    activeTaskBorderColor: CadetBlue
+    vertLineColor: red # the `vert` markers
+  gantt:
+    useWidth: 400
+    rightPadding: 0
+    topAxis: true # false
+    numberSectionStyles: 2
 ---
 gantt
     title Timeline - Gantt Sampler
@@ -981,13 +931,13 @@ gantt
     section Issue19062
     71   :            item71, 1900, 1930
     section Issue19401
-    36   :            item36, 1913, 1935
+    36   : active,    item36, 1913, 1935
     section Issue1300
     94   :            item94, 1910, 1915
     5    :            item5,  1920, 1925
     0    : milestone, item0,  1918, 1s
-    9    : vert,              1906, 1s   %% not yet official
-    64   : workaround,        1923, 1s   %% custom CSS object https://github.com/mermaid-js/mermaid/issues/3250
+    9    : vert,              1906, 1s
+    64   : vert,              1923, 1s
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

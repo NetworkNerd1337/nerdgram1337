@@ -11,10 +11,6 @@
 
 Mermaid can render Pie Chart diagrams.
 
-##### Code:
-
-mermaid
-
 ```
 pie title Pets adopted by volunteers
     "Dogs" : 386
@@ -22,7 +18,7 @@ pie title Pets adopted by volunteers
     "Rats" : 15
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
@@ -56,10 +52,6 @@ By setting `highlightSlice` parameter on config, you can highlight specific slic
 
 ## Example [​](#example)
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -78,7 +70,7 @@ pie showData
     "Iron" :  5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
