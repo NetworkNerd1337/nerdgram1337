@@ -33,6 +33,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** Tests now cover every export format (SVG, PNG, transparent PNG, JPG, PDF, and HTML), the export render of each diagram kind, and the server SVG and PNG renders that the API, the CLI, and MCP use.
 - **Fixed:** Find in the preview and in Present (Ctrl+F) finds every node of a flowchart by its label. A node written after another node's shape, as in `Core[Core] --> Atlanta[Atlanta]`, or at the end of a chain or an `&` group, was not found, and a node defined on the right of a link could not be found by its label.
 - **Fixed:** Hub layout keeps the rank layout when the diagram has a subgraph or any node besides the hub and its leaves. The grid or rings had drawn those nodes and subgraph boxes on top of the hub, or cut them off. Import and From data offer Compact and Radial only when they would apply.
+- **Fixed:** Radial rings no longer draw leaves on top of the hub or of each other, and nodes at the edge of a Compact grid or Radial rings picture are no longer cut off. Both layouts are now spaced by the size of the drawn nodes.
 
 ## 3.2.10 "Sextant" - 2026-12-19
 

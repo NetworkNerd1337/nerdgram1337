@@ -1025,7 +1025,7 @@ flowchart LR
 
 ### Diagram info
 
-**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. Unset, the rank layout is unchanged. The grid and rings apply only when the diagram is the hub and its leaves. A diagram with a subgraph, or with any other node, such as an uplink, keeps the rank layout, so nothing is drawn on top of the hub.
+**Diagram info** in the editor edits the title, description, notes, and tags, and sets the theme, look, layout, and font. On a flowchart it also sets **Hub layout**. **Compact grid** or **Radial rings** is stored as `nerdgram.hubLayout` in the file. A hub with many leaf neighbors then draws roughly square in the preview, in Present, and in SVG and PNG export. The grid and rings are spaced by the size of the drawn nodes, so no node sits on another and none is cut off at the edge. Unset, the rank layout is unchanged. The grid and rings apply only when the diagram is the hub and its leaves. A diagram with a subgraph, or with any other node, such as an uplink, keeps the rank layout, so nothing is drawn on top of the hub.
 
 The tag field is a combobox. As you type, it suggests tags already used in the workspace, up to about eight. A prefix match comes before a match later in the word, and a more-used tag comes before a rarer one. Matching ignores case, and the matching letters are underlined.
 
