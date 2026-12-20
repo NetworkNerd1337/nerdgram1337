@@ -42,7 +42,10 @@
   },
   "dependencies": {
     "@mermaid-js/layout-elk": "^13.0.0",
+    "@mermaid-js/layout-grid": "^13.0.0",
+    "@mermaid-js/layout-tidy-tree": "^13.0.0",
     "@mermaid-js/plugin-hand-drawn": "^13.0.0",
+    "@mermaid-js/plugin-math": "^13.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "cheerio": "^1.2.0",
     "mermaid": "^13.0.0",

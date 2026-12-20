@@ -72,6 +72,8 @@ const LAYOUT_LABELS: Record<string, string> = {
   "elk.force": "ELK force",
   "elk.mrtree": "ELK tree",
   "elk.radial": "ELK radial",
+  grid: "Grid",
+  "tidy-tree": "Tidy tree",
 };
 
 export function layoutLabel(layout: string): string {

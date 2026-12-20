@@ -1054,7 +1054,7 @@ NerdGram bundles Mermaid 13. Its built-in themes are `default`, `dark`, `auto`, 
 - `default` and `dark` are Mermaid 13's new themes. `classic` and `classic-dark` are the themes Mermaid 12 called `default` and `dark`. A file that sets `theme: default` or `theme: dark` draws with the new look. Set `classic` or `classic-dark` to keep the old one.
 - `auto` follows the light or dark setting of the computer that draws the diagram.
 - Looks are `classic` and `handDrawn`. Mermaid 13 has no `neo` look. A file that still sets `look: neo` and no theme is drawn with the `neo-dark` theme, the Neo theme on NerdGram's dark default, and a warning suggests setting `theme: neo` (or `neo-dark`) instead. A theme in the file wins. The menu shows that value as **Neo (Mermaid 12)** until you change it.
-- Layouts are `layered` (Mermaid's default), `elk`, `elk.stress`, `elk.force`, `elk.mrtree`, and `elk.radial`. `dagre` still works and is shown as **Layered (dagre)**. The ELK options in Diagram info show for every `elk` layout.
+- Layouts are `layered` (Mermaid's default), `grid`, `tidy-tree`, `elk`, `elk.stress`, `elk.force`, `elk.mrtree`, and `elk.radial`. `tidy-tree` is for mindmaps. `dagre` still works and is shown as **Layered (dagre)**. The ELK options in Diagram info show for every `elk` layout.
 - Flowchart curves add `rounded`.
 
 ### Dashboard create row
@@ -2241,7 +2241,7 @@ The mirror is the whole Mermaid 13 syntax reference. A sync reads the sidebar of
 
 A page that drops its connection or answers with a server error is tried up to three times. A page that still fails stops the sync, and the copy you have stays in place, so a sync never leaves a page out. A page the site no longer has (404) is left out. A note saved on a diagram page keeps working after a sync, because those pages keep their names, such as `flowchart`.
 
-The pages are Mermaid's own text, so they cover everything Mermaid 13 offers. NerdGram1337 bundles every theme on the **Themes** page, the hand-drawn look, and the `layered` and ELK layouts. **Grid Layout**, `layout: tidy-tree`, and **TeX Math** need plugins NerdGram1337 does not bundle, so those pages describe features that do not draw here. The **Configuration Reference** page is a search tool on the site. The mirror keeps the options it shows when it opens, the global options with their defaults. Use the site, while online, to search every option. The themes, looks, and layouts that work here are in [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13).
+The pages are Mermaid's own text, so they cover everything Mermaid 13 offers. NerdGram1337 bundles every theme on the **Themes** page, the hand-drawn look, **TeX Math**, and the `layered`, `grid`, `tidy-tree`, and ELK layouts. All of them draw here, with no network. The **Configuration Reference** page is a search tool on the site. The mirror keeps the options it shows when it opens, the global options with their defaults. Use the site, while online, to search every option. The themes, looks, and layouts that work here are in [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13).
 
 Mirrored content is from the Mermaid documentation (MIT License). Each page keeps attribution and a link back to its source on [mermaid.js.org](https://mermaid.js.org/).
 

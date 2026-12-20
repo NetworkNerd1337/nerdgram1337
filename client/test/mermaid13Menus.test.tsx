@@ -64,7 +64,7 @@ describe("Diagram info Mermaid 13 menus", () => {
     const themes = [...select("Theme").options].map((option) => option.value);
     expect(themes).toEqual(expect.arrayContaining(["classic", "classic-dark", "auto", "neo-dark"]));
     const layouts = [...select("Layout").options].map((option) => option.value);
-    expect(layouts).toEqual(["", "layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial"]);
+    expect(layouts).toEqual(["", "layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial", "grid", "tidy-tree"]);
     expect([...select("Look").options].map((option) => option.value)).toEqual(["", "classic", "handDrawn"]);
     expect(document.body.textContent).not.toMatch(/Theme CSS/);
   });

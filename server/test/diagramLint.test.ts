@@ -247,9 +247,9 @@ describe("front matter", () => {
     const empty = byRule('---\nconfig:\n  themeCSS: ""\n---\nflowchart LR\n  A --> B\n', "front-matter");
     expect(empty).toEqual([]);
 
-    const layout = byRule("---\nconfig:\n  layout: grid\n---\nflowchart LR\n  A --> B\n", "front-matter");
+    const layout = byRule("---\nconfig:\n  layout: spiral\n---\nflowchart LR\n  A --> B\n", "front-matter");
     expect(layout).toHaveLength(1);
-    expect(layout[0]?.message).toMatch(/not layered, elk, or an elk\.\* layout/);
+    expect(layout[0]?.message).toMatch(/not layered, grid, tidy-tree, elk, or an elk\.\* layout/);
   });
 });
 

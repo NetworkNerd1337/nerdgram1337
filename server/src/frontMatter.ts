@@ -46,8 +46,8 @@ export const MERMAID_LOOKS = ["classic", "handDrawn"] as const;
 /** Mermaid 12 looks a file can still carry. NerdGram draws `neo` with the Neo theme. */
 export const LEGACY_MERMAID_LOOKS = ["neo"] as const;
 
-/** Layout engines: Mermaid's built-in layered layout, and ELK's. */
-export const MERMAID_LAYOUTS = ["layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial"] as const;
+/** Layout engines: Mermaid's built-in layered layout, ELK's, and the grid and tidy-tree plugins. */
+export const MERMAID_LAYOUTS = ["layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial", "grid", "tidy-tree"] as const;
 
 /** Mermaid 12 layout names a file can still carry. Mermaid 13 reads `dagre` as `layered`. */
 export const LEGACY_MERMAID_LAYOUTS = ["dagre"] as const;

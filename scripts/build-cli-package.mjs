@@ -99,7 +99,17 @@ await esbuild.build({
 });
 
 const entry = readFileSync(join(outdir, "cli.js"), "utf8");
-const startup = ["puppeteer", "mermaid", "@mermaid-js/plugin-hand-drawn", "@mermaid-js/layout-elk", "cheerio", "yaml"];
+const startup = [
+  "puppeteer",
+  "mermaid",
+  "@mermaid-js/plugin-hand-drawn",
+  "@mermaid-js/plugin-math",
+  "@mermaid-js/layout-elk",
+  "@mermaid-js/layout-grid",
+  "@mermaid-js/layout-tidy-tree",
+  "cheerio",
+  "yaml",
+];
 const leaked = startup.filter((name) => new RegExp(`from ["']${name}["']`).test(entry));
 if (leaked.length > 0) {
   console.error(`cli/dist/cli.js imports ${leaked.join(", ")} at startup. nerdgram --help has to run before those load.`);
