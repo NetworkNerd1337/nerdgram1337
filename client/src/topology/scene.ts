@@ -4,6 +4,11 @@ import { labelSize, labelSpriteScale, labelText, placeLabels, LABEL_FONT, type L
 import { curvePoints, pointAlong, relativeLuminance, TOPO_BUNDLE_VAR, TOPO_CARD_LINE_VAR, TOPO_FLOOR_VAR, TOPO_LINK_VAR, TOPO_RING_VAR, usedThemeColor, type DeviceRole } from "./look";
 import { drawingBufferSize, drawingPixelRatio } from "./viewport";
 
+/** A device a lens leaves out, as faint as a dimmed node in the editor preview. */
+const LENS_DIM_OPACITY = 0.22;
+/** Its name card stays a little stronger, so the layout still reads. */
+const LENS_DIM_LABEL_OPACITY = 0.35;
+
 export type SceneNode = { id: string; name: string; color: string; source: boolean; role: DeviceRole };
 export type SceneLink = {
   localDevice: string;
@@ -11,6 +16,8 @@ export type SceneLink = {
   localPort: string;
   remotePort: string;
   offset: number;
+  /** The link's ID, so a lens can dim it. */
+  id?: string;
 };
 
 export type SceneHandle = {
@@ -27,6 +34,8 @@ export type SceneHandle = {
   setShortNames: (on: boolean) => void;
   setSelection: (id: string) => void;
   setHighlight: (ids: string[]) => void;
+  /** Dim the devices and links a lens leaves out. Empty lists show everything. */
+  setDimmed: (devices: string[], links: string[]) => void;
   setTopView: () => void;
   setColors: (background: string, line: string, ink: string, card: string, nodes: SceneNode[]) => void;
   dispose: () => void;
@@ -169,6 +178,7 @@ export async function mountTopologyScene(
   placeLabelHeights(meshes, "", true);
 
   const linkDraw: {
+    id: string;
     local: string;
     remote: string;
     bundled: boolean;
@@ -221,7 +231,7 @@ export async function mountTopologyScene(
       pulse.visible = false;
       pulse.renderOrder = PULSE_RENDER_ORDER;
       scene.add(pulse);
-      linkDraw.push({ local: link.localDevice, remote: link.remoteDevice, bundled, pulse, curve });
+      linkDraw.push({ id: link.id ?? "", local: link.localDevice, remote: link.remoteDevice, bundled, pulse, curve });
       const port = labelSprite(THREE, `${link.localPort} – ${link.remotePort}`, themeInk, themeCard, nodes.length);
       const mid = pointAlong(curve, 0.5);
       port.sprite.position.set(mid.x, mid.y + 0.16, mid.z);
@@ -237,6 +247,8 @@ export async function mountTopologyScene(
   let shortNames = false;
   let selectedId = "";
   let highlighted = new Set<string>();
+  let lensDevices = new Set<string>();
+  let lensLinks = new Set<string>();
   let hoverId = "";
   let labelsOn = true;
   let fitLimits = framed;
@@ -286,9 +298,10 @@ export async function mountTopologyScene(
     const bundleBright: number[] = [];
     const bundleDim: number[] = [];
     for (const link of linkDraw) {
-      const involved = highlighted.size > 0
+      const outside = lensLinks.has(link.id);
+      const involved = !outside && highlighted.size > 0
         ? highlighted.has(link.local) && highlighted.has(link.remote)
-        : !selectedId || link.local === selectedId || link.remote === selectedId;
+        : !outside && (!selectedId || link.local === selectedId || link.remote === selectedId);
       const dest = link.bundled ? (involved ? bundleBright : bundleDim) : involved ? bright : dim;
       appendLinkBeam(dest, link.curve, linkRadius);
     }
@@ -324,6 +337,25 @@ export async function mountTopologyScene(
   };
   const repaintLabels = (ink: string, card: string) => {
     for (const id of meshes.keys()) paintNode(id, ink, card, id === hoverId);
+  };
+  /** Node opacity: a lens dims what it leaves out, and a trace fades what is off the path. */
+  const fadeNodes = () => {
+    for (const [nodeId, item] of meshes) {
+      const outside = lensDevices.has(nodeId);
+      const traced = highlighted.has(nodeId);
+      const opacity = outside ? LENS_DIM_OPACITY : highlighted.size === 0 || traced ? 1 : 0.4;
+      const material = item.mesh.material;
+      if (material instanceof THREE.MeshStandardMaterial) {
+        material.opacity = opacity;
+        material.transparent = opacity < 1;
+      }
+      const pad = item.pad.material;
+      if (pad instanceof THREE.MeshBasicMaterial) pad.opacity = outside ? 0.38 * LENS_DIM_OPACITY : 0.38;
+      item.sprite.material.opacity = outside ? LENS_DIM_LABEL_OPACITY : 1;
+    }
+  };
+  const showPulses = () => {
+    for (const link of linkDraw) link.pulse.visible = pulses && !lensLinks.has(link.id);
   };
   const markChassis = (id: string, hot: boolean) => {
     const item = meshes.get(id);
@@ -521,7 +553,7 @@ export async function mountTopologyScene(
         dimMaterial.opacity = 0.38;
         dimBundleMaterial.opacity = 0.38;
       }
-      for (const link of linkDraw) link.pulse.visible = on;
+      showPulses();
     },
     setShortNames: (on) => {
       shortNames = on;
@@ -568,10 +600,16 @@ export async function mountTopologyScene(
         if (material instanceof THREE.MeshStandardMaterial) {
           material.emissive = new THREE.Color(traced ? accent : item.color);
           material.emissiveIntensity = traced ? 0.7 : item.source ? 0.22 : 0.04;
-          material.opacity = highlighted.size === 0 || traced ? 1 : 0.4;
-          material.transparent = highlighted.size > 0 && !traced;
         }
       }
+      fadeNodes();
+      rebuildLinks();
+    },
+    setDimmed: (devices, links) => {
+      lensDevices = new Set(devices);
+      lensLinks = new Set(links);
+      fadeNodes();
+      showPulses();
       rebuildLinks();
     },
     setTopView: () => {

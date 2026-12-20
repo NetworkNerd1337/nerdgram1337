@@ -23,6 +23,7 @@ vi.mock("../src/api", async () => {
     api: {
       ...actual.api,
       topology,
+      readFile: vi.fn(async () => ({ path: "Lab.mmd", name: "Lab.mmd", content: "", mtimeMs: 0, size: 0, hash: "" })),
       tree: vi.fn(async () => ({ tree: [] })),
       bookmarks: vi.fn(async () => ({ version: 1, items: [] })),
       templates: vi.fn(async () => ({ templates: [] })),

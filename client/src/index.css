@@ -9206,6 +9206,13 @@ path.is-inspected {
   margin-left: auto;
   flex-wrap: nowrap;
 }
+/* The lens row under the toolbar: the same control as the editor preview's. */
+.topology-lens {
+  flex: none;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-elevated);
+}
 .topology-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -9422,6 +9429,10 @@ path.is-inspected {
 .topology-link.is-dim,
 .topology-flat .is-dim {
   opacity: 0.28;
+}
+/* A lens leaves these out. As faint as a dimmed node in the editor preview. */
+.topology-flat .is-lens-dim {
+  opacity: 0.22;
 }
 .topology-hit {
   fill: transparent;
