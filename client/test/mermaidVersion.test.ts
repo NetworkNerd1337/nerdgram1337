@@ -9,6 +9,7 @@ describe("mermaid engine version", () => {
   it("reads the installed mermaid package and hides a missing version", () => {
     const installed = (require("mermaid/package.json") as { version: string }).version;
     expect(bundledMermaidVersion()).toBe(installed);
+    expect(installed.split(".")[0]).toBe("13");
     expect(mermaidEngineLabel()).toBe(`Mermaid ${installed}`);
     expect(mermaidEngineReleaseUrl()).toBe(
       `https://github.com/mermaid-js/mermaid/releases/tag/${encodeURIComponent(`mermaid@${installed}`)}`,

@@ -3,12 +3,39 @@ import {
   applyDiagramPatch,
   diagramInitConfig,
   diagramSearchRank,
+  isElkLayout,
+  layoutLabel,
+  lookLabel,
   parseDiagram,
+  themeLabel,
   thumbnailCacheKey,
   MERMAID_MAX_EDGES,
   MERMAID_MAX_TEXT_SIZE,
 } from "../src/lib/frontMatter";
 import { commentEdit, toggleCommentLines } from "../src/lib/mermaidComments";
+import { LEGACY_MERMAID_LAYOUTS, LEGACY_MERMAID_LOOKS, MERMAID_LAYOUTS, MERMAID_LOOKS, MERMAID_THEMES } from "../../server/src/frontMatter";
+
+describe("Mermaid 13 menu labels", () => {
+  it("names every theme, look, and layout the menus offer, and the Mermaid 12 values a file can keep", () => {
+    for (const theme of MERMAID_THEMES) expect(themeLabel(theme)).not.toBe("");
+    expect(themeLabel("classic-dark")).toBe("Classic dark");
+    expect(themeLabel("auto")).toBe("Auto (light or dark)");
+    for (const look of [...MERMAID_LOOKS, ...LEGACY_MERMAID_LOOKS]) expect(lookLabel(look)).not.toBe(look);
+    expect(lookLabel("neo")).toBe("Neo (Mermaid 12)");
+    for (const layout of [...MERMAID_LAYOUTS, ...LEGACY_MERMAID_LAYOUTS]) expect(layoutLabel(layout)).not.toBe(layout);
+    expect(layoutLabel("dagre")).toBe("Layered (dagre)");
+    expect(layoutLabel("elk.mrtree")).toBe("ELK tree");
+    expect(layoutLabel("custom")).toBe("custom");
+  });
+
+  it("treats elk and every elk.* layout as ELK", () => {
+    expect(isElkLayout("elk")).toBe(true);
+    expect(isElkLayout("elk.radial")).toBe(true);
+    expect(isElkLayout("layered")).toBe(false);
+    expect(isElkLayout("dagre")).toBe(false);
+    expect(isElkLayout(null)).toBe(false);
+  });
+});
 
 const BODY = "flowchart LR\n  Internet --> Firewall\n";
 const CRLF_BODY = "flowchart LR\r\n  Internet --> Firewall\r\n";

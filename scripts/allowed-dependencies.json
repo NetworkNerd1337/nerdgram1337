@@ -85,6 +85,8 @@
     },
     "cli/package.json": {
       "dependencies": [
+        "@mermaid-js/layout-elk",
+        "@mermaid-js/plugin-hand-drawn",
         "@modelcontextprotocol/sdk",
         "cheerio",
         "mermaid",

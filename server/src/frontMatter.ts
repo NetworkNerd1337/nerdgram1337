@@ -15,11 +15,18 @@ import { layersLockMessage } from "./diagramLayers.js";
  * under `nerdgram` with description, notes, and tags.
  */
 
-/** Themes registered by mermaid 12.3 (`themes_default`). */
+/**
+ * Themes built into Mermaid 13. `default` and `dark` are the Mermaid 13 look.
+ * `classic` and `classic-dark` are Mermaid 12's `default` and `dark`. `auto`
+ * follows the viewer's light or dark setting.
+ */
 export const MERMAID_THEMES = [
   "default",
-  "neutral",
   "dark",
+  "auto",
+  "classic",
+  "classic-dark",
+  "neutral",
   "forest",
   "base",
   "neo",
@@ -30,9 +37,20 @@ export const MERMAID_THEMES = [
   "redux-dark-color",
 ] as const;
 
-export const MERMAID_LOOKS = ["classic", "handDrawn", "neo"] as const;
+/**
+ * Looks NerdGram offers. Mermaid 13 takes geometry from the theme, so
+ * `handDrawn` is the look that changes a drawing; `classic` is the default.
+ */
+export const MERMAID_LOOKS = ["classic", "handDrawn"] as const;
 
-export const MERMAID_LAYOUTS = ["elk", "dagre"] as const;
+/** Mermaid 12 looks a file can still carry. NerdGram draws `neo` with the Neo theme. */
+export const LEGACY_MERMAID_LOOKS = ["neo"] as const;
+
+/** Layout engines: Mermaid's built-in layered layout, and ELK's. */
+export const MERMAID_LAYOUTS = ["layered", "elk", "elk.stress", "elk.force", "elk.mrtree", "elk.radial"] as const;
+
+/** Mermaid 12 layout names a file can still carry. Mermaid 13 reads `dagre` as `layered`. */
+export const LEGACY_MERMAID_LAYOUTS = ["dagre"] as const;
 
 export const FLOWCHART_CURVES = [
   "basis",
@@ -47,6 +65,7 @@ export const FLOWCHART_CURVES = [
   "step",
   "stepAfter",
   "stepBefore",
+  "rounded",
 ] as const;
 
 export const ELK_NODE_PLACEMENTS = [
