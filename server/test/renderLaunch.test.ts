@@ -51,7 +51,7 @@ describe("renderer launch", () => {
     delete process.env.NERDGRAM_CHROME_DUMPIO;
     launch.mockResolvedValue(fakeBrowser());
     try {
-      await renderDiagram({ source: SOURCE, format: "svg" }).catch(() => undefined);
+      await renderDiagram({ source: SOURCE, format: "png" }).catch(() => undefined);
       expect(launch).toHaveBeenCalledTimes(1);
       expect(launch.mock.calls[0][0]).toMatchObject({ headless: "shell", timeout: 30_000, dumpio: false });
       expect(launch.mock.calls[0][0].executablePath).toBeUndefined();
@@ -69,7 +69,7 @@ describe("renderer launch", () => {
     delete process.env.NERDGRAM_INSTALL;
     launch.mockResolvedValue(fakeBrowser());
     try {
-      await renderDiagram({ source: SOURCE, format: "svg" }).catch(() => undefined);
+      await renderDiagram({ source: SOURCE, format: "png" }).catch(() => undefined);
       expect(launch).toHaveBeenCalledWith(
         expect.objectContaining({
           headless: true,
@@ -91,7 +91,7 @@ describe("renderer launch", () => {
     launch.mockRejectedValue(new Error("rosetta error: failed to open elf at /lib64/ld-linux-x86-64.so.2"));
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      await expect(renderDiagram({ source: SOURCE, format: "svg" })).rejects.toMatchObject({
+      await expect(renderDiagram({ source: SOURCE, format: "png" })).rejects.toMatchObject({
         status: 503,
         code: "renderer",
         message: "The diagram renderer could not start.",

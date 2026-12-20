@@ -1,6 +1,6 @@
 export {
-  frontMatterLineShift,
-  isMermaidEnvironmentError,
+  isMermaidSyntaxError,
+  isUnsupportedDiagramError,
   locateParseError,
   settingsBlockHidesSyntaxError,
   type ParseLocation,

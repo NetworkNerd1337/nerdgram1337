@@ -5,7 +5,6 @@ import {
   diagramSearchRank,
   parseDiagram,
   thumbnailCacheKey,
-  DEFAULT_FONT_FAMILY,
   MERMAID_MAX_EDGES,
   MERMAID_MAX_TEXT_SIZE,
 } from "../src/lib/frontMatter";
@@ -25,11 +24,10 @@ describe("client front matter helper", () => {
     expect(diagramInitConfig(source, "dark")).toEqual({
       startOnLoad: false,
       securityLevel: "loose",
-      suppressErrorRendering: true,
-      theme: "dark",
-      fontFamily: DEFAULT_FONT_FAMILY,
-      maxTextSize: MERMAID_MAX_TEXT_SIZE,
-      maxEdges: MERMAID_MAX_EDGES,
+      deterministic: true,
+      theme: "classic-dark",
+      flowchart: { curve: "basis" },
+      limits: { maxSourceLength: MERMAID_MAX_TEXT_SIZE, maxEdges: MERMAID_MAX_EDGES },
     });
   });
 

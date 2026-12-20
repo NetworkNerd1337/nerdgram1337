@@ -3,18 +3,32 @@ import { lintDiagramSource, mermaidSyntaxDiagnostic } from "../src/mermaidSyntax
 import { locateParseError } from "../src/parseError.js";
 
 describe("parse error lines", () => {
-  it("uses the parser location instead of the caret line in the message", () => {
+  it("uses the error's offset and short message, not the code frame", () => {
     const source = "flowchart LR\n  A -->\n";
     const located = locateParseError(
       {
-        message: "Parse error on line 4:\nExpecting 'NODE_STRING', got 'EOF'",
-        hash: { token: "EOF", loc: { first_line: 2, last_line: 2, first_column: 3, last_column: 8 } },
+        message: "Error at line 2, column 3: Expected a node id.\n2 |   A -->\n  |   ^^^",
+        code: "SYNTAX",
+        line: 2,
+        column: 3,
+        offset: 15,
+        length: 5,
+        shortMessage: "Expected a node id.",
       },
       source,
     );
     expect(located.line).toBe(2);
-    expect(located.column).toBe(4);
-    expect(source.slice(located.from, located.to)).toContain("-->");
+    expect(located.column).toBe(3);
+    expect(source.slice(located.from, located.to)).toBe("A -->");
+    expect(located.message).toBe("Line 2, column 3: Expected a node id.");
+  });
+
+  it("reads the line and column from the message when the error has no offset", () => {
+    const source = "flowchart LR\n  A -->\n";
+    const located = locateParseError(new Error("Error at line 2, column 8: Expected a node id."), source);
+    expect(located.line).toBe(2);
+    expect(located.column).toBe(8);
+    expect(located.message).toBe("Line 2, column 8: Expected a node id.");
   });
 
   it("adds the front matter lines Mermaid strips before parsing", async () => {

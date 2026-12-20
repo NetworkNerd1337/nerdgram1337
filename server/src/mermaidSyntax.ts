@@ -1,14 +1,10 @@
 import mermaid from "mermaid";
 import { lintDiagram, type LintDiagnostic, type LintOptions } from "./diagramLint.js";
 import { linkedDataDiagnostics, linkedUse, linksAnyDocument, loadLinkedDocs, type LinkedDocLoader } from "./linkedDataLint.js";
-import { isMermaidEnvironmentError, locateParseError, settingsBlockHidesSyntaxError } from "./parseError.js";
+import { isMermaidSyntaxError, isUnsupportedDiagramError, locateParseError, settingsBlockHidesSyntaxError } from "./parseError.js";
 import { omitMutedWarnings } from "./warningMute.js";
 
-/**
- * Syntax errors from Mermaid's parser, as error diagnostics.
- * A clean diagram still throws in Node once parsing is finished, because
- * Mermaid then touches DOMPurify. That is not a syntax error.
- */
+/** Syntax errors from Mermaid's parser, as error diagnostics. Mermaid 13 parses in Node without a DOM. */
 const EMPTY_DIAGNOSTIC: LintDiagnostic = {
   ruleId: "empty",
   severity: "warning",
@@ -29,9 +25,7 @@ export async function mermaidSyntaxDiagnostic(source: string): Promise<LintDiagn
     await mermaid.parse(source);
     return null;
   } catch (error) {
-    if (isMermaidEnvironmentError(error)) return null;
-    const message = error instanceof Error ? error.message : String(error);
-    if (/no diagram type detected/i.test(message)) {
+    if (isUnsupportedDiagramError(error)) {
       return {
         ruleId: "no-diagram-type",
         severity: "error",
@@ -43,12 +37,7 @@ export async function mermaidSyntaxDiagnostic(source: string): Promise<LintDiagn
         fixes: [],
       };
     }
-    const hash =
-      error && typeof error === "object" && "hash" in error
-        ? (error as { hash?: { loc?: { first_line?: number } } }).hash
-        : undefined;
-    const hasLocation = typeof hash?.loc?.first_line === "number" && hash.loc.first_line > 0;
-    if (!hasLocation && !/parse error on line/i.test(message)) return null;
+    if (!isMermaidSyntaxError(error)) return null;
     const located = locateParseError(error, source);
     return {
       ruleId: "parse",

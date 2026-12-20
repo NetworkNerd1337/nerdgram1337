@@ -1,8 +1,9 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
-import puppeteer, { Page } from "puppeteer";
+import mermaid from "mermaid";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import puppeteer from "puppeteer";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { main } from "../src/cli.js";
@@ -23,6 +24,10 @@ describe("rendered SVG", () => {
     expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><p>line one<br>line two</p></svg>`)).toMatch(/br/);
     expect(svgXmlError(`<html><body><parsererror>bad</parsererror></body></html>`)).toMatch(/well-formed/);
     expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><p>line one<br/>line two</p></svg>`)).toBeNull();
+    // Node has no DOM parser, so the tag balance check answers.
+    expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><g><text>cut</g></text></svg>`)).toMatch(/mismatch/);
+    expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><g>`)).toMatch(/well-formed/);
+    expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><!-- <g> --><g a="1>2"/><text>a &lt; b</text></svg>`)).toBeNull();
   });
 
   it("keeps every line of a multi-line edge label and stays well-formed XML", async () => {
@@ -32,17 +37,16 @@ describe("rendered SVG", () => {
     expect(svg).toContain("line one");
     expect(svg).toContain("line two");
     expect(svg).toContain("line three");
-    expect(svg).toContain("data-nerdgram-pad");
-    expect(svg).toMatch(/<p[^>]*padding:0 6px/);
-    expect(svg).not.toMatch(/<span[^>]*edgeLabel[^>]*padding/);
+    // Mermaid 13 draws the label as SVG text in its own padded box.
+    expect(svg).toMatch(/<g class="edgeLabel"[^>]*>\s*<rect\b/);
+    expect(svg).not.toContain("foreignObject");
     expect(svg).not.toMatch(/<br(?![^>]*\/>)/i);
 
     const clicked = await renderDiagram({ source: click, format: "svg" });
     const clickSvg = clicked.body.toString("utf8");
     expect(svgXmlError(clickSvg)).toBeNull();
-    expect(clickSvg).toContain("xmlns:xlink");
+    expect(clickSvg).toContain('<a href="https://example.com">');
     expect(clickSvg).toContain("Gi0/1");
-    expect(clickSvg).toContain("data-nerdgram-pad");
   });
 
   it("returns a rendered diagram with no script element", async () => {
@@ -91,7 +95,7 @@ describe("rendered SVG", () => {
       await temp.cleanup();
     }
 
-    const broken = `<svg xmlns="http://www.w3.org/2000/svg"><p>line one<br>line two</p></svg>`;
+    const broken = `<svg xmlns="http://www.w3.org/2000/svg"><g><text>line one</g></text></svg>`;
     const restore = stubRendererSvg(broken);
     try {
       const badOut = path.join(dir, "Broken.svg");
@@ -183,8 +187,7 @@ describe("rendered SVG", () => {
       expect(plain, name).toContain("line one");
       expect(plain, name).toContain("line two");
       expect(plain, name).toContain("line three");
-      expect(svg, name).toContain("data-nerdgram-pad");
-      expect(svg, name).not.toMatch(/<span[^>]*edgeLabel[^>]*padding/);
+      expect(svg, name).not.toContain("foreignObject");
       expect(svg, name).not.toMatch(/<br(?![^>]*\/>)/i);
       const inset = await labelInset(svg, "2001:db8::1/128");
       expect(inset, name).toBeGreaterThanOrEqual(12);
@@ -196,18 +199,8 @@ describe("rendered SVG", () => {
 
 /** Replace the SVG Mermaid returns, before the well-formed check. */
 function stubRendererSvg(svg: string): () => void {
-  const proto = Page.prototype as unknown as {
-    evaluate: (pageFunction: unknown, ...args: unknown[]) => Promise<unknown>;
-  };
-  const original = proto.evaluate;
-  proto.evaluate = async function (this: Page, pageFunction: unknown, ...args: unknown[]) {
-    const source = typeof pageFunction === "function" ? Function.prototype.toString.call(pageFunction) : "";
-    if (source.includes("padEdgeLabelSvg")) return { ok: true, svg };
-    return original.call(this, pageFunction, ...args);
-  };
-  return () => {
-    proto.evaluate = original;
-  };
+  const spy = vi.spyOn(mermaid, "render").mockResolvedValue({ svg } as Awaited<ReturnType<typeof mermaid.render>>);
+  return () => spy.mockRestore();
 }
 
 async function labelInset(svg: string, needle: string): Promise<number> {

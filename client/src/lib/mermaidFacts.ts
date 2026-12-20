@@ -1,107 +1,111 @@
 import type { AstFacts } from "../../../server/src/diagramLint.ts";
 
 /**
- * Read the node and edge lists Mermaid keeps after a successful parse.
- * Flowchart, sequence, and state diagrams expose those lists on the diagram
- * database. Other diagram types, and a database this version doesn't
+ * Read the node and edge lists from Mermaid's parsed model, the value
+ * `mermaid.prepare(text)` returns. Flowchart, sequence, and state diagrams
+ * have those lists. Other diagram types, and a model this version doesn't
  * recognize, return null so the text rules stand on their own.
  */
-export function readAstFacts(diagram: unknown): AstFacts | null {
-  if (!diagram || typeof diagram !== "object" || !("db" in diagram)) return null;
-  const db = (diagram as { db?: unknown }).db;
-  if (!db || typeof db !== "object") return null;
-  const kind = diagramKind(diagram);
-  if (kind === "flowchart") return flowchartFacts(db);
-  if (kind === "sequence") return sequenceFacts(db);
-  if (kind === "state") return stateFacts(db);
+export function readAstFacts(prepared: unknown): AstFacts | null {
+  if (!prepared || typeof prepared !== "object") return null;
+  const model = modelOf(prepared);
+  if (!model) return null;
+  const kind = diagramKind(prepared);
+  if (kind === "flowchart") return flowchartFacts(model);
+  if (kind === "sequence") return sequenceFacts(model);
+  if (kind === "state") return stateFacts(model);
   return null;
 }
 
-function diagramKind(diagram: object): AstFacts["kind"] {
-  const type = "type" in diagram && typeof diagram.type === "string" ? diagram.type.toLowerCase() : "";
+function modelOf(prepared: object): Record<string, unknown> | null {
+  const parse = (prepared as { parse?: unknown }).parse;
+  if (!parse || typeof parse !== "object") return null;
+  const model = (parse as { model?: unknown }).model;
+  return model && typeof model === "object" ? (model as Record<string, unknown>) : null;
+}
+
+function diagramKind(prepared: object): AstFacts["kind"] {
+  const raw = (prepared as { diagramType?: unknown }).diagramType;
+  const type = typeof raw === "string" ? raw.toLowerCase() : "";
   if (type.includes("flowchart") || type === "graph") return "flowchart";
   if (type.includes("sequence")) return "sequence";
   if (type.includes("state")) return "state";
   return "other";
 }
 
-function flowchartFacts(db: object): AstFacts | null {
-  const vertices = call(db, "getVertices");
-  const edges = call(db, "getEdges");
-  const nodes = mapValues(vertices).flatMap((value) => {
-    if (!value || typeof value !== "object" || !("id" in value) || typeof value.id !== "string") return [];
-    const text = "text" in value && typeof value.text === "string" ? value.text : null;
-    return [{ id: value.id, label: text && text !== value.id ? text : null }];
-  });
-  const links = listValues(edges).flatMap((value) => {
-    if (!value || typeof value !== "object") return [];
-    const start = "start" in value && typeof value.start === "string" ? value.start : null;
-    const end = "end" in value && typeof value.end === "string" ? value.end : null;
-    if (!start || !end) return [];
-    return [{ from: start, to: end }];
-  });
-  if (nodes.length === 0 && links.length === 0) return null;
-  return { kind: "flowchart", nodes, edges: links };
-}
-
-function sequenceFacts(db: object): AstFacts | null {
-  const actors = mapValues(call(db, "getActors"));
-  const messages = listValues(call(db, "getMessages"));
-  const nodes = actors.flatMap((value) => {
-    if (!value || typeof value !== "object") return [];
-    const id = stringField(value, "name") ?? stringField(value, "id");
+function flowchartFacts(model: Record<string, unknown>): AstFacts | null {
+  const nodes = list(model.vertices).flatMap((value) => {
+    const id = stringField(value, "id");
     if (!id) return [];
-    const description = value && typeof value === "object" && "description" in value ? value.description : null;
-    const alias =
-      description && typeof description === "object" && "text" in description && typeof description.text === "string"
-        ? description.text
-        : null;
-    return [{ id, label: alias && alias !== id ? alias : id }];
+    const text = stringField(value, "text");
+    return [{ id, label: text && text !== id ? text : null }];
   });
-  const edges = messages.flatMap((value) => {
-    const from = stringField(value, "from");
-    const to = stringField(value, "to");
+  const edges = list(model.edges).flatMap((value) => {
+    const from = stringField(value, "start");
+    const to = stringField(value, "end");
     if (!from || !to) return [];
     return [{ from, to }];
   });
   if (nodes.length === 0 && edges.length === 0) return null;
+  return { kind: "flowchart", nodes, edges };
+}
+
+function sequenceFacts(model: Record<string, unknown>): AstFacts | null {
+  const nodes = list(model.participants).flatMap((value) => {
+    const id = stringField(value, "id");
+    if (!id) return [];
+    const label = stringField(value, "label");
+    return [{ id, label: label && label !== id ? label : id }];
+  });
+  const edges: { from: string; to: string }[] = [];
+  collectMessages(model.statements, edges, 0);
+  if (nodes.length === 0 && edges.length === 0) return null;
   return { kind: "sequence", nodes, edges };
 }
 
-function stateFacts(db: object): AstFacts | null {
-  const states = mapValues(call(db, "getStates"));
-  const relations = listValues(call(db, "getRelations"));
-  const nodes = states.flatMap((value) => {
+/** Messages sit at the top level and in the sections of loop, alt, opt, par, and other blocks. */
+function collectMessages(value: unknown, out: { from: string; to: string }[], depth: number): void {
+  if (depth > 32) return;
+  for (const item of list(value)) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (record.kind === "message") {
+      const from = stringField(record, "from");
+      const to = stringField(record, "to");
+      if (from && to) out.push({ from, to });
+      continue;
+    }
+    for (const child of Object.values(record)) {
+      if (Array.isArray(child)) collectMessages(child, out, depth + 1);
+    }
+  }
+}
+
+function stateFacts(model: Record<string, unknown>): AstFacts | null {
+  const pseudo = new Set<string>();
+  const nodes = list(model.states).flatMap((value) => {
     const id = stringField(value, "id");
-    if (!id || id === "[*]") return [];
-    const descriptions = value && typeof value === "object" && "descriptions" in value ? value.descriptions : null;
+    if (!id) return [];
+    const kind = stringField(value, "kind");
+    if (id === "[*]" || kind === "start" || kind === "end") {
+      pseudo.add(id);
+      return [];
+    }
+    const descriptions = value && typeof value === "object" ? (value as { descriptions?: unknown }).descriptions : null;
     const label = Array.isArray(descriptions) && typeof descriptions[0] === "string" ? descriptions[0] : null;
     return [{ id, label }];
   });
-  const edges = relations.flatMap((value) => {
-    const from = stringField(value, "id1");
-    const to = stringField(value, "id2");
-    if (!from || !to || from === "[*]" || to === "[*]") return [];
+  const edges = list(model.transitions).flatMap((value) => {
+    const from = stringField(value, "from");
+    const to = stringField(value, "to");
+    if (!from || !to || pseudo.has(from) || pseudo.has(to)) return [];
     return [{ from, to }];
   });
   if (nodes.length === 0 && edges.length === 0) return null;
   return { kind: "state", nodes, edges };
 }
 
-function call(db: object, name: string): unknown {
-  const fn = (db as Record<string, unknown>)[name];
-  if (typeof fn !== "function") return null;
-  return fn.call(db);
-}
-
-function mapValues(value: unknown): unknown[] {
-  if (!value) return [];
-  if (value instanceof Map) return [...value.values()];
-  if (typeof value === "object" && !Array.isArray(value)) return Object.values(value);
-  return [];
-}
-
-function listValues(value: unknown): unknown[] {
+function list(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
   if (value instanceof Map) return [...value.values()];
   return [];

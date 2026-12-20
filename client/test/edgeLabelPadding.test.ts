@@ -64,31 +64,27 @@ describe("edge label padding", () => {
     expect(doc.querySelector("g.label")?.getAttribute("transform")).toBe("translate(-40, -8)");
   });
 
-  it("pads a rendered preview and an SVG export without changing the label", async () => {
+  it("draws a rendered edge label in a padded box in the preview and the SVG export", async () => {
     installTextBox();
     const source = "flowchart LR\n  Core[Core] -->|Gi0/1/0 – Gi1/0/51| Dist[Dist]\n";
     const preview = await renderMermaid(source, "dark");
     const exported = await renderForExport(source, "neutral");
-    const previewDoc = new DOMParser().parseFromString(preview.svg, "image/svg+xml");
-    const exportDoc = new DOMParser().parseFromString(exported, "image/svg+xml");
-    const previewLabel = previewDoc.querySelector("g.edgeLabel");
-    const exportLabel = exportDoc.querySelector("g.edgeLabel");
-    expect(previewLabel?.textContent).toContain("Gi0/1/0");
-    expect(previewLabel?.textContent).toContain("Gi1/0/51");
-    expect(exportLabel?.textContent).toContain("Gi0/1/0");
-    expect(exportLabel?.textContent).toContain("Gi1/0/51");
-    expect(previewLabel?.getAttribute("data-nerdgram-pad")).toBe("1");
-    expect(exportLabel?.getAttribute("data-nerdgram-pad")).toBe("1");
-    const previewSpan = previewDoc.querySelector("g.edgeLabel span.edgeLabel");
-    expect(previewSpan?.getAttribute("style") ?? "").not.toContain("padding");
-    const padded = [...previewDoc.querySelectorAll("g.edgeLabel [style]")].find((el) =>
-      (el.getAttribute("style") ?? "").includes("padding:0 6px"),
-    );
-    expect(padded?.localName === "p" || padded?.classList.contains("labelBkg")).toBe(true);
-    const rect = exportDoc.querySelector("g.edgeLabel rect");
-    const width = Number.parseFloat(rect?.getAttribute("width") ?? "0");
-    const textWidth = Math.max(8, (exportLabel?.textContent ?? "").trim().length * 7);
-    expect(width).toBeGreaterThanOrEqual(textWidth + 12 - 1);
+    for (const svg of [preview.svg, exported]) {
+      expect(svgXmlError(svg)).toBeNull();
+      expect(svg).not.toContain("<foreignObject");
+      const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+      const label = doc.querySelector("g.edgeLabel");
+      expect(label?.textContent).toContain("Gi0/1/0");
+      expect(label?.textContent).toContain("Gi1/0/51");
+      const rect = label?.querySelector("rect");
+      const text = label?.querySelector("text");
+      const width = Number.parseFloat(rect?.getAttribute("width") ?? "0");
+      const x = Number.parseFloat(rect?.getAttribute("x") ?? "0");
+      const centre = Number.parseFloat(text?.getAttribute("x") ?? "0");
+      const chars = (text?.textContent ?? "").trim().length;
+      expect(width).toBeGreaterThanOrEqual(chars * 6 + 12);
+      expect(Math.abs(x + width / 2 - centre)).toBeLessThan(1);
+    }
   }, 30_000);
 
   it("keeps every line of a multi-line edge label and does not pad the inline span", () => {
@@ -156,7 +152,7 @@ describe("edge label padding", () => {
     expect(foreign?.getAttribute("height")).toBe("48");
   });
 
-  it("keeps inner padding on a long IPv6 node label in the preview and the export", async () => {
+  it("keeps room around a long IPv6 node label in the preview and the export", async () => {
     installTextBox();
     const source = "flowchart LR\n  core[\"Lo0 2001:db8::1/128\"] -->|Gi0/1| guest[Short]\n";
     for (const theme of ["dark", "default"]) {
@@ -166,8 +162,7 @@ describe("edge label padding", () => {
         expect(svgXmlError(svg)).toBeNull();
         expect(svg).toContain("Lo0 2001:db8::1/128");
         expect(svg).toContain("Gi0/1");
-        expect(svg).toContain("data-nerdgram-pad");
-        expect(svg).not.toMatch(/<span[^>]*edgeLabel[^>]*padding/);
+        expect(svg).not.toContain("<foreignObject");
         const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
         const node = [...doc.querySelectorAll("g.node")].find((item) => (item.textContent ?? "").includes("2001:db8::1/128"));
         const rect = node?.querySelector("rect");

@@ -15,7 +15,6 @@ import {
   parseDiagram,
   thumbnailCacheKey,
   FALLBACK_THEME,
-  DEFAULT_FONT_FAMILY,
   MERMAID_MAX_EDGES,
   MERMAID_MAX_TEXT_SIZE,
 } from "../src/frontMatter.js";
@@ -49,14 +48,14 @@ describe("front matter parsing", () => {
     expect(diagramInitConfig(source, "dark")).toEqual({
       startOnLoad: false,
       securityLevel: "loose",
-      suppressErrorRendering: true,
-      theme: "dark",
-      fontFamily: DEFAULT_FONT_FAMILY,
-      maxTextSize: MERMAID_MAX_TEXT_SIZE,
-      maxEdges: MERMAID_MAX_EDGES,
+      deterministic: true,
+      theme: "classic-dark",
+      flowchart: { curve: "basis" },
+      limits: { maxSourceLength: MERMAID_MAX_TEXT_SIZE, maxEdges: MERMAID_MAX_EDGES },
     });
+    expect(diagramInitConfig(source, "default").theme).toBe("classic");
     const room = withNodeLabelRoom(diagramInitConfig(source, "dark"));
-    expect(room.flowchart).toEqual({ wrappingWidth: NODE_LABEL_WRAP_WIDTH });
+    expect(room.flowchart).toEqual({ curve: "basis", wrappingWidth: NODE_LABEL_WRAP_WIDTH });
     const chosen = withNodeLabelRoom({
       ...diagramInitConfig(source, "dark"),
       flowchart: { curve: "basis", wrappingWidth: 80 },
@@ -228,10 +227,18 @@ describe("front matter parsing", () => {
     const forest = `---\nconfig:\n  theme: forest\n  look: handDrawn\n  securityLevel: strict\n---\n${BODY}`;
     const init = diagramInitConfig(forest, FALLBACK_THEME);
     expect(init.theme).toBe("forest");
-    expect(init.look).toBe("handDrawn");
+    expect(init.look).toBeUndefined();
+    expect(init.handDrawn).toBe(true);
     expect(init.securityLevel).toBe("loose");
-    expect(init.maxTextSize).toBe(MERMAID_MAX_TEXT_SIZE);
-    expect(init.maxEdges).toBe(MERMAID_MAX_EDGES);
+    expect(init.limits).toEqual({ maxSourceLength: MERMAID_MAX_TEXT_SIZE, maxEdges: MERMAID_MAX_EDGES });
+
+    const neo = `---\nconfig:\n  look: neo\n---\n${BODY}`;
+    expect(diagramInitConfig(neo, "dark").theme).toBe("neo-dark");
+    expect(diagramInitConfig(neo, "default").theme).toBe("neo");
+    const neoForest = `---\nconfig:\n  look: neo\n  theme: forest\n---\n${BODY}`;
+    expect(diagramInitConfig(neoForest, "dark").theme).toBe("forest");
+    const curved = `---\nconfig:\n  flowchart:\n    curve: linear\n    htmlLabels: true\n---\n${BODY}`;
+    expect(diagramInitConfig(curved, "dark").flowchart).toEqual({ curve: "linear" });
 
     const scoped = `---\nconfig:\n  theme: dark\n  flowchart:\n    theme: forest\n---\n${BODY}`;
     expect(diagramInitConfig(scoped, "dark").theme).toBe("forest");
@@ -240,14 +247,14 @@ describe("front matter parsing", () => {
   it("does not let front matter or an init directive raise the Mermaid limits", () => {
     const raised = `---\nconfig:\n  theme: forest\n  maxTextSize: 99999999\n  maxEdges: 99999\n---\n${BODY}`;
     const fromMatter = diagramInitConfig(raised, "dark");
-    expect(fromMatter.maxTextSize).toBe(MERMAID_MAX_TEXT_SIZE);
-    expect(fromMatter.maxEdges).toBe(MERMAID_MAX_EDGES);
+    expect(fromMatter.maxTextSize).toBeUndefined();
+    expect(fromMatter.maxEdges).toBeUndefined();
+    expect(fromMatter.limits).toEqual({ maxSourceLength: MERMAID_MAX_TEXT_SIZE, maxEdges: MERMAID_MAX_EDGES });
     expect(fromMatter.theme).toBe("forest");
 
     const directive = `%%{init: {"maxTextSize": 99999999, "maxEdges": 99999, "theme": "forest"}}%%\n${BODY}`;
     const fromDirective = diagramInitConfig(directive, "dark");
-    expect(fromDirective.maxTextSize).toBe(MERMAID_MAX_TEXT_SIZE);
-    expect(fromDirective.maxEdges).toBe(MERMAID_MAX_EDGES);
+    expect(fromDirective.limits).toEqual({ maxSourceLength: MERMAID_MAX_TEXT_SIZE, maxEdges: MERMAID_MAX_EDGES });
   });
 
   it("changes the thumbnail cache key when only the theme, look, layout, or title changes", () => {

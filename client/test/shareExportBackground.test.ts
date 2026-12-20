@@ -46,11 +46,10 @@ describe("html export background", () => {
     return { svg: await saved[0]!.text(), html: await saved[1]!.text() };
   }
 
-  it("uses the dark theme page when a real Mermaid stylesheet leads with an edge-label background", async () => {
-    mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose", fontFamily: "sans-serif" });
-    const rendered = await mermaid.render("share-dark-real", "flowchart LR\n  A[Core] --> B[Edge]");
-    expect(rendered.svg).toContain("<style");
-    expect(rendered.svg).toMatch(/background(?:-color)?\s*:\s*(?:hsl|rgba)\(/i);
+  it("uses the dark theme page for a real Mermaid drawing, not an edge-label background", async () => {
+    mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose" });
+    const rendered = await mermaid.render("share-dark-real", "flowchart LR\n  A[Core] -->|Gi0/1| B[Edge]");
+    expect(rendered.svg).toContain('class="edgeLabel"');
     const page = sharePageBackground("dark");
     const html = buildShareHtml({ title: "Share", svg: rendered.svg, background: page, foreground: "#f4f6f8" });
     expect(page).toBe("#333333");
