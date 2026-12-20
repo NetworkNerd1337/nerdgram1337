@@ -38,6 +38,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** The syntax reference is now the whole Mermaid 13 syntax reference: 46 pages, up from 35, grouped under **Getting started**, **Diagram syntax**, and **Customization** as on mermaid.js.org. New pages include **Quickstart**, **Common Label Handling**, **Embedded Diagrams**, **JSON & YAML**, **Themes**, **Configuration**, and **Fonts**. **Sync Syntax Reference** reads the page list from the site's sidebar, so a page Mermaid adds is copied by the next sync. (#898)
 - **Fixed:** **Sync Syntax Reference** and `npm run sync:reference` try a page again after a dropped connection or a server error. A page that still fails stops the sync and keeps the copy you have, instead of leaving that page out of the mirror. (#898)
 - **Fixed:** The 15 shipped templates that set `theme: default` or `theme: dark` now set `classic` or `classic-dark`, so a diagram made from them keeps the look the template was written with. Mermaid 13 gave `default` and `dark` new designs. Diagrams already made from these templates are not changed. See [Upgrading to Mermaid 13](docs/upgrading.md#upgrading-to-mermaid-13) (#913).
+- **Fixed:** A 3.2.10 install that shares a data folder with this release no longer resets the style presets when one uses a Mermaid 13 theme. The preset file moves to `schemaVersion` 2 after a backup, and an older install leaves it unchanged and asks to be upgraded (#916).
 
 ## 3.2.10 "Sextant" - 2026-12-19
 
