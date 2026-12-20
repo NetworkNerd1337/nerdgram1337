@@ -359,18 +359,19 @@ function HubChoice({
     <fieldset className="import-hub">
       <legend>Large diagram</legend>
       <p>{advice.message}</p>
-      {(
-        [
-          ["", "Default rank"],
-          ["compact", "Compact hub layout"],
-          ["radial", "Radial hub layout"],
-        ] as const
-      ).map(([id, label]) => (
-        <label key={id || "default"} className="import-choice">
-          <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} />
-          {label}
-        </label>
-      ))}
+      {advice.hubLayout &&
+        (
+          [
+            ["", "Default rank"],
+            ["compact", "Compact hub layout"],
+            ["radial", "Radial hub layout"],
+          ] as const
+        ).map(([id, label]) => (
+          <label key={id || "default"} className="import-choice">
+            <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} />
+            {label}
+          </label>
+        ))}
     </fieldset>
   );
 }

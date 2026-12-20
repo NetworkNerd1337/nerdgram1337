@@ -450,11 +450,12 @@ describe("translator picker", () => {
   });
 
   it("puts each large-diagram radio on the same row as its label", () => {
+    const leaves = Array.from({ length: 60 }, (_, index) => `hub --> a${index}`).join("\n");
     const state: WizardState = {
       ...initialWizardState("Sites"),
       step: "preview",
-      mermaid: "flowchart LR\nhub --> a",
-      counts: { nodes: 200, edges: 1, groups: 0 },
+      mermaid: `flowchart LR\n${leaves}`,
+      counts: { nodes: 61, edges: 60, groups: 0 },
       diagramName: "Big",
     };
     act(() => {
@@ -477,6 +478,25 @@ describe("translator picker", () => {
       expect(label.firstElementChild).toBe(input);
       expect(label.classList.contains("generate-choice")).toBe(true);
     }
+  });
+
+  it("offers no hub layout when the large diagram is not only a hub and its leaves", () => {
+    const state: WizardState = {
+      ...initialWizardState("Sites"),
+      step: "preview",
+      mermaid: "flowchart LR\nhub --> a",
+      counts: { nodes: 200, edges: 1, groups: 0 },
+      diagramName: "Big",
+    };
+    act(() => {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      root = createRoot(host);
+      root.render(<GenerateWizard state={state} dispatch={() => undefined} busy={false} onInspect={() => undefined} onCreate={() => undefined} />);
+    });
+    const fieldset = document.querySelector("fieldset.generate-large");
+    expect(fieldset?.textContent).toMatch(/200 nodes/);
+    expect(fieldset?.querySelectorAll("input")).toHaveLength(0);
   });
 
   it("converts paste and upload, and shows mapper warnings before save", async () => {
