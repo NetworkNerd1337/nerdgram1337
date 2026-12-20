@@ -6,7 +6,12 @@ export type HubLayoutMode = "compact" | "radial";
 export type Point = { x: number; y: number };
 
 const HUB_MIN_SPOKES = 8;
-const CELL = 200;
+/** Space between two node boxes in the grid or the rings. */
+const GAP = 40;
+/** The node size used when the drawing gives none. With GAP, a 200-unit cell. */
+const DEFAULT_BOX: Box = { width: 160, height: 160 };
+
+export type Box = { width: number; height: number };
 
 export function readHubLayout(source: string): HubLayoutMode | null {
   const value = parseDiagram(source).hubLayout;
@@ -17,20 +22,27 @@ export function readHubLayout(source: string): HubLayoutMode | null {
 /**
  * Positions for a hub and its leaf neighbors. Compact fills a grid with the
  * hub in the middle. Radial puts the hub at the center of one or more rings.
- * Both stay close to square.
+ * Both stay close to square, and no two boxes of the given size overlap.
  */
-export function placeHubSpokes(spokeCount: number, mode: HubLayoutMode): { hub: Point; spokes: Point[] } {
-  const raw = mode === "radial" ? placeRadial(spokeCount) : placeCompact(spokeCount);
+export function placeHubSpokes(
+  spokeCount: number,
+  mode: HubLayoutMode,
+  box: Box = DEFAULT_BOX,
+): { hub: Point; spokes: Point[] } {
+  const raw = mode === "radial" ? placeRadial(spokeCount, box) : placeCompact(spokeCount, box);
   return shiftIntoView(raw);
 }
 
-function placeCompact(count: number): { hub: Point; spokes: Point[] } {
-  const cols = Math.max(1, Math.ceil(Math.sqrt(count + 1)));
+function placeCompact(count: number, box: Box): { hub: Point; spokes: Point[] } {
+  const cellX = box.width + GAP;
+  const cellY = box.height + GAP;
+  // Wide boxes get fewer columns, so the picture, not the grid, is square.
+  const cols = Math.max(1, Math.ceil(Math.sqrt(((count + 1) * cellY) / cellX)));
   const rows = Math.max(1, Math.ceil((count + 1) / cols));
   const cells: Point[] = [];
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      cells.push({ x: col * CELL, y: row * CELL });
+      cells.push({ x: col * cellX, y: row * cellY });
     }
   }
   const center = Math.floor(cells.length / 2);
@@ -39,14 +51,18 @@ function placeCompact(count: number): { hub: Point; spokes: Point[] } {
   return { hub, spokes };
 }
 
-function placeRadial(count: number): { hub: Point; spokes: Point[] } {
+function placeRadial(count: number, box: Box): { hub: Point; spokes: Point[] } {
+  // Rings step by the larger side, so a ring clears the hub and the ring
+  // inside it. Neighbors on a ring sit a box width apart along the ring.
+  const step = Math.max(box.width, box.height) + GAP;
+  const spacing = box.width + GAP;
   const spokes: Point[] = [];
   let placed = 0;
   let ring = 0;
   while (placed < count) {
     ring += 1;
-    const radius = CELL * ring * 0.85;
-    const capacity = Math.max(8, Math.floor((2 * Math.PI * radius) / (CELL * 0.9)));
+    const radius = step * ring;
+    const capacity = Math.max(6, Math.floor((2 * Math.PI * radius) / spacing));
     const take = Math.min(capacity, count - placed);
     for (let index = 0; index < take; index += 1) {
       const angle = (2 * Math.PI * index) / take - Math.PI / 2;
@@ -54,7 +70,32 @@ function placeRadial(count: number): { hub: Point; spokes: Point[] } {
     }
     placed += take;
   }
-  return { hub: { x: 0, y: 0 }, spokes };
+  return spreadApart({ hub: { x: 0, y: 0 }, spokes }, box);
+}
+
+/** True when two boxes of this size, centered on these points, are closer than GAP. */
+function boxesOverlap(a: Point, b: Point, box: Box): boolean {
+  return Math.abs(a.x - b.x) < box.width + GAP - 0.5 && Math.abs(a.y - b.y) < box.height + GAP - 0.5;
+}
+
+function anyOverlap(points: readonly Point[], box: Box): boolean {
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      if (boxesOverlap(points[i]!, points[j]!, box)) return true;
+    }
+  }
+  return false;
+}
+
+/** Grow the rings from the hub until no two boxes overlap. */
+function spreadApart(layout: { hub: Point; spokes: Point[] }, box: Box): { hub: Point; spokes: Point[] } {
+  let scale = 1;
+  const at = (point: Point): Point => ({ x: point.x * scale, y: point.y * scale });
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (!anyOverlap([layout.hub, ...layout.spokes].map(at), box)) break;
+    scale *= 1.1;
+  }
+  return { hub: at(layout.hub), spokes: layout.spokes.map(at) };
 }
 
 function shiftIntoView(layout: { hub: Point; spokes: Point[] }): { hub: Point; spokes: Point[] } {
@@ -177,6 +218,52 @@ function nodeTagAt(svg: string, nodeId: string): { start: number; end: number } 
   return null;
 }
 
+/** The drawn size of a node: its first rect, polygon, circle, or ellipse. Null when there is none. */
+function nodeBox(svg: string, nodeId: string): Box | null {
+  const at = nodeTagAt(svg, nodeId);
+  if (!at) return null;
+  const next = svg.indexOf('class="node', at.end);
+  const inner = svg.slice(at.end, next < 0 ? at.end + 4000 : next);
+  const shape = /<(rect|polygon|circle|ellipse)\b[^>]*>/.exec(inner);
+  if (!shape) return null;
+  const tag = shape[0];
+  const attr = (name: string): number => Number(new RegExp(`\\s${name}="(-?[\\d.]+)"`).exec(tag)?.[1] ?? NaN);
+  let width = NaN;
+  let height = NaN;
+  if (shape[1] === "rect") {
+    width = attr("width");
+    height = attr("height");
+  } else if (shape[1] === "circle") {
+    width = height = attr("r") * 2;
+  } else if (shape[1] === "ellipse") {
+    width = attr("rx") * 2;
+    height = attr("ry") * 2;
+  } else {
+    const values = (/\spoints="([^"]*)"/.exec(tag)?.[1] ?? "").trim().split(/[\s,]+/).map(Number);
+    const xs = values.filter((_, index) => index % 2 === 0);
+    const ys = values.filter((_, index) => index % 2 === 1);
+    if (xs.length > 0 && ys.length > 0 && values.every(Number.isFinite)) {
+      width = Math.max(...xs) - Math.min(...xs);
+      height = Math.max(...ys) - Math.min(...ys);
+    }
+  }
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+/** The largest drawn box among these nodes, or the default when none is drawn. */
+function largestBox(svg: string, ids: readonly string[]): Box {
+  let width = 0;
+  let height = 0;
+  for (const id of ids) {
+    const box = nodeBox(svg, id);
+    if (!box) continue;
+    width = Math.max(width, box.width);
+    height = Math.max(height, box.height);
+  }
+  return width > 0 && height > 0 ? { width, height } : DEFAULT_BOX;
+}
+
 function replaceNodeTranslate(svg: string, nodeId: string, point: Point): string {
   const at = nodeTagAt(svg, nodeId);
   if (!at) return svg;
@@ -231,7 +318,7 @@ function moveEdgeLabel(svg: string, from: string, to: string, middle: Point): st
   return svg;
 }
 
-function setViewBox(svg: string, points: readonly Point[]): string {
+function setViewBox(svg: string, points: readonly Point[], box: Box): string {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -242,11 +329,13 @@ function setViewBox(svg: string, points: readonly Point[]): string {
     maxX = Math.max(maxX, point.x);
     maxY = Math.max(maxY, point.y);
   }
-  const pad = 80;
-  const x = Math.round(minX - pad);
-  const y = Math.round(minY - pad);
-  const width = Math.round(maxX - minX + pad * 2);
-  const height = Math.round(maxY - minY + pad * 2);
+  // Half a box past each outer center, plus the gap, keeps every node inside.
+  const padX = box.width / 2 + GAP;
+  const padY = box.height / 2 + GAP;
+  const x = Math.round(minX - padX);
+  const y = Math.round(minY - padY);
+  const width = Math.round(maxX - minX + padX * 2);
+  const height = Math.round(maxY - minY + padY * 2);
   return svg.replace(/^(<svg\b[^>]*?)viewBox="[^"]+"/, `$1viewBox="${x} ${y} ${width} ${height}"`).replace(
     /^(<svg\b[^>]*?style="[^"]*?)max-width:\s*[0-9.]+px/,
     `$1max-width: ${width}px`,
@@ -279,7 +368,8 @@ export function relayoutHubSvg(svg: string, source: string): string {
   // Other nodes and subgraph boxes keep their rank positions, so such a
   // diagram keeps the rank layout rather than draw them over the hub.
   if (!onlyHubAndLeaves(source, shape)) return svg;
-  const placed = placeHubSpokes(shape.spokes.length, mode);
+  const box = largestBox(svg, [shape.hub, ...shape.spokes]);
+  const placed = placeHubSpokes(shape.spokes.length, mode, box);
   const byId = new Map<string, Point>([[shape.hub, placed.hub]]);
   shape.spokes.forEach((id, index) => {
     const point = placed.spokes[index];
@@ -294,5 +384,5 @@ export function relayoutHubSvg(svg: string, source: string): string {
     next = replaceEdge(next, shape.hub, spoke, `M${Math.round(from.x)},${Math.round(from.y)} L${Math.round(to.x)},${Math.round(to.y)}`);
     next = moveEdgeLabel(next, shape.hub, spoke, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
   }
-  return setViewBox(next, [...byId.values()]);
+  return setViewBox(next, [...byId.values()], box);
 }
