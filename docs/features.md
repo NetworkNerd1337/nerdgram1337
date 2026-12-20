@@ -378,7 +378,9 @@ When a lens other than **Everything**, or a finer **View**, is showing, two more
 - **Present this lens** sits next to **Present** on the preview toolbar. It opens Present on that view. A caption under the title names it, such as **WAN lens. Parts outside it are dimmed.** or **View: VLAN 10 · Users. Parts outside it are dimmed.** A diagram that Present opens through a link draws in full. Plain **Present**, **F5**, and the command palette still open the full diagram.
 - **Use current lens**, at the top of the editor's **Export** menu, is a checkbox that names the lens. It is off each time the editor opens. Checking it keeps the menu open. While it is on, SVG, PNG, the transparent PNG, JPG, PDF, and HTML draw the lens view. The title adds the lens, such as **Campus (WAN lens)**, and so does the file name, written the way every export writes it: `Campus_WAN_lens_.svg`. An SVG keeps the caption as its description, and an HTML file shows it after the diagram's description. **Mermaid with labels** and the lab exports keep the full file.
 
-With **Everything** showing and no finer view, neither control is shown. The dashboard thumbnail and **Share** on a card always draw the full diagram. The editor's Export menu has no Print. Use PDF, or print the HTML file, for a printed copy.
+With **Everything** showing and no finer view, neither control is shown. The dashboard thumbnail and **Share** on a card always draw the full diagram.
+
+Scripts and agents draw the same views without the editor. `lens` and `view` on [`/api/v1/render`](api.md#render-a-lens-or-view), `--lens` and `--view` on [`nerdgram render`](cli.md), and the same arguments on the [`nerdgram_render`](mcp.md) MCP tool dim what the view leaves out, narrow the labels to the lens, and caption the SVG the same way. They name the lens or view in the request, so the lens stored in a browser does not matter. A finer view is named by its tag, such as `VLAN 10`, without the IP plan's VLAN name. The editor's Export menu has no Print. Use PDF, or print the HTML file, for a printed copy.
 
 ### Inspector
 

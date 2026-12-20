@@ -74,7 +74,7 @@ const GLOBAL_FLAGS = new Set(["json", "quiet", "help", "url", "token", "version"
 
 /** Flags a command accepts besides the global ones. An unknown flag is a usage error. */
 const COMMAND_FLAGS: Record<string, readonly string[]> = {
-  render: ["output", "server"],
+  render: ["output", "server", "lens", "view"],
   cluster: ["accept", "output"],
   list: ["limit", "cursor"],
   search: ["limit", "cursor", "all"],
@@ -132,7 +132,7 @@ const MAX_POSITIONALS: Record<string, number> = {
 const HELP = `nerdgram — automation client for NerdGram1337
 
 Usage
-  nerdgram render <file|path> -o out.svg|png|html
+  nerdgram render <file|path> -o out.svg|png|html [--lens id] [--view id]
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder] [--limit n] [--cursor token]
   nerdgram search <query> [--limit n] [--cursor token] [--all]
@@ -197,6 +197,10 @@ Flags
                   {"ok":false,"error","status","code"} on stdout. status is
                   an HTTP status or null. code is set when one is known.
   --output, -o    Write the result to this file or directory.
+  --lens          render. One lens: physical, switching, routing, wan, or
+                  everything. Dims the rest and draws only its labels.
+  --view          render. One view: l1, l2, l3, circuits, vlan:<id>,
+                  vrf:<name>, site:<name>, or subnet:<prefix>.
   --direction     generate. Flowchart direction: TD, TB, LR, RL, or BT.
   --title         generate. Title stored on the diagram.
   --no-update-links
@@ -612,7 +616,7 @@ async function callApi(
   method: string,
   apiPath: string,
   body?: unknown,
-): Promise<{ status: number; json: unknown; bytes: Buffer; contentType: string }> {
+): Promise<{ status: number; json: unknown; bytes: Buffer; contentType: string; view: string | null }> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined || method !== "GET") headers["Content-Type"] = "application/json";
@@ -644,7 +648,14 @@ async function callApi(
     const message = rows.length > 0 ? `${summary}\n${rows.join("\n")}` : summary;
     throw new CliError(message, response.status, record);
   }
-  return { status: response.status, json, bytes, contentType };
+  const viewHeader = response.headers.get("x-nerdgram-view");
+  let view: string | null = null;
+  try {
+    view = viewHeader ? decodeURIComponent(viewHeader) : null;
+  } catch {
+    view = null;
+  }
+  return { status: response.status, json, bytes, contentType, view };
 }
 
 function formatOf(output: string): RenderFormat | "html" {
@@ -679,22 +690,34 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
     );
   }
   const local = onDisk && (outputFormat === "html" || !server);
+  const lensRequest = { lens: flagString(parsed.flags, "lens"), view: flagString(parsed.flags, "view") };
+  let viewName: string | null = null;
   let bytes: Buffer;
-  if (outputFormat === "html") {
+  if (outputFormat === "html" || local) {
     const source = onDisk ? await fs.readFile(target, "utf8") : await workspaceSource(parsed, io, target);
+    const { planLensRender } = await import("./diagramLens.js");
+    const planned = planLensRender(source, lensRequest);
+    if (!planned.ok) throw new CliError(planned.error);
+    const plan = planned.plan;
+    viewName = plan?.name ?? null;
+    const lens = plan ? { lens: { dim: plan.dim, caption: plan.caption } } : {};
     const { renderDiagram } = await loadRender();
-    const rendered = await renderDiagram({ source, format: "svg", textLabels: true });
-    bytes = Buffer.from(await shareHtml(rendered.body.toString("utf8"), source, target), "utf8");
-  } else if (local) {
-    const source = await fs.readFile(target, "utf8");
-    const { renderDiagram } = await loadRender();
-    const rendered = await renderDiagram({ source, format });
-    bytes = rendered.body;
+    if (outputFormat === "html") {
+      const rendered = await renderDiagram({ source, format: "svg", textLabels: true, ...lens });
+      bytes = Buffer.from(await shareHtml(rendered.body.toString("utf8"), source, target), "utf8");
+    } else {
+      bytes = (await renderDiagram({ source, format, ...lens })).body;
+    }
   } else {
     const { base, token } = configOf(parsed.flags, io.env);
     let result: Awaited<ReturnType<typeof callApi>>;
     try {
-      result = await callApi(base, requireToken(token), "POST", "/api/v1/render", { path: target, format });
+      result = await callApi(base, requireToken(token), "POST", "/api/v1/render", {
+        path: target,
+        format,
+        ...(lensRequest.lens ? { lens: lensRequest.lens } : {}),
+        ...(lensRequest.view ? { view: lensRequest.view } : {}),
+      });
     } catch (err) {
       if (err instanceof CliError && err.status === 404) {
         throw new CliError(
@@ -705,10 +728,16 @@ async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
       throw err;
     }
     bytes = result.bytes;
+    viewName = result.view;
   }
   await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
   await fs.writeFile(output, bytes);
-  writeOut(io, isJson(parsed.flags), { output, format: outputFormat, bytes: bytes.length, offline: local }, `Wrote ${output}`);
+  writeOut(
+    io,
+    isJson(parsed.flags),
+    { output, format: outputFormat, bytes: bytes.length, offline: local, ...(viewName ? { view: viewName } : {}) },
+    viewName ? `Wrote ${output} (${viewName})` : `Wrote ${output}`,
+  );
 }
 
 async function workspaceSource(parsed: Parsed, io: Io, target: string): Promise<string> {

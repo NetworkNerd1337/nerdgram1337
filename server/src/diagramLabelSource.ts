@@ -5,9 +5,11 @@
 import { normalizeWorkspacePath } from "./diagramLinks.js";
 import { readCableMap } from "./cableMap/store.js";
 import { readCircuitInventory } from "./circuits/store.js";
-import { bakeDiagramLabels, withDiagramLabels, type LabelDocuments } from "./diagramLabels.js";
+import { bakeDiagramLabels, withDiagramLabels, type LabelDocuments, type LabelShow } from "./diagramLabels.js";
 import { httpFail } from "./storage.js";
+import { planLensRender, type LensRenderPlan } from "./diagramLens.js";
 import { parseDiagram } from "./frontMatter.js";
+import { renderDiagram, type RenderFormat, type RenderOutput } from "./renderDiagram.js";
 import { readIpPlan } from "./ipplans/store.js";
 
 /** Read each path. A missing or unreadable document is skipped: the editor's checks report it, not a render. */
@@ -33,11 +35,16 @@ async function labelDocuments(source: string): Promise<LabelDocuments> {
   };
 }
 
-/** The source to render, with the labels the diagram turns on. Only the documents those labels need are read. */
-export async function sourceWithDiagramLabels(source: string): Promise<string> {
+/**
+ * The source to render, with the labels the diagram turns on. Only the
+ * documents those labels need are read. `show` narrows the label kinds to a
+ * lens's, the same as the editor preview.
+ */
+export async function sourceWithDiagramLabels(source: string, show?: LabelShow | null): Promise<string> {
   const parsed = parseDiagram(source);
   if (!parsed.ipLabels && !parsed.cableLabels && !parsed.circuitLabels) return source;
-  return withDiagramLabels(source, await labelDocuments(source));
+  const documents = await labelDocuments(source);
+  return withDiagramLabels(source, show ? { ...documents, show } : documents);
 }
 
 /**
@@ -51,4 +58,26 @@ export async function sourceWithBakedLabels(source: string): Promise<string> {
   const baked = bakeDiagramLabels(source, await labelDocuments(source));
   if (!baked.ok) throw httpFail(400, baked.error, "invalid");
   return baked.source;
+}
+
+/**
+ * Render a diagram's source with its labels, whole or as one lens or view,
+ * for `/api/v1/render` and the `nerdgram_render` MCP tool. A lens or view the
+ * diagram cannot show is a 400 that says what it can show.
+ */
+export async function renderWithLabels(
+  raw: string,
+  input: { format: RenderFormat; background?: string; lens?: string; view?: string },
+): Promise<{ rendered: RenderOutput; plan: LensRenderPlan | null }> {
+  const planned = planLensRender(raw, { lens: input.lens, view: input.view });
+  if (!planned.ok) throw httpFail(400, planned.error, "invalid");
+  const plan = planned.plan;
+  const source = await sourceWithDiagramLabels(raw, plan?.labels);
+  const rendered = await renderDiagram({
+    source,
+    format: input.format,
+    background: input.background,
+    ...(plan ? { lens: { dim: plan.dim, caption: plan.caption } } : {}),
+  });
+  return { rendered, plan };
 }

@@ -5,11 +5,11 @@ import { readAstFacts } from "./mermaidFacts";
 import { diagramConfigKey, parseDiagram } from "./frontMatter";
 import { choiceAvailable, markLayerPreview, readLayerChoice, shownFor } from "./layerPreview";
 import { effectiveLens, lensById, type LensId } from "./lenses";
+import { DIM_OPACITY, lensCaption } from "../../../server/src/diagramLens.ts";
 import { inspectMermaid } from "./mermaidRender";
 import { isFineChoice, viewButtonText, viewGroups } from "./viewPicker";
 
-/** How much a dimmed element shows, the same as the preview's `.is-dimmed`. */
-export const DIM_OPACITY = "0.22";
+export { DIM_OPACITY, lensCaption };
 
 /**
  * The view the editor preview shows, for Present this lens and Use current lens.
@@ -41,11 +41,6 @@ export function currentLensOutput(path: string, source: string, storedLens: Lens
   if (lens === "everything" && choice.kind === "all") return null;
   const name = isFineChoice(choice) ? viewButtonText(choice, viewGroups(tags, catalog)) : `${lensById(lens).name} lens`;
   return { lens, choice, labels: lensById(lens).labels, name };
-}
-
-/** The line a presented or exported view carries, so a reader knows parts are dimmed. */
-export function lensCaption(output: Pick<LensOutput, "name">): string {
-  return `${output.name}. Parts outside it are dimmed.`;
 }
 
 /** File names say which view they hold: `Core` becomes `Core (WAN lens)`. */

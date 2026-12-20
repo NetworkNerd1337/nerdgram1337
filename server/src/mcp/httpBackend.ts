@@ -140,6 +140,8 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
         ...(input.source != null ? { source: input.source } : {}),
         format: input.format,
         ...(input.background != null ? { background: input.background } : {}),
+        ...(input.lens != null ? { lens: input.lens } : {}),
+        ...(input.view != null ? { view: input.view } : {}),
       });
       if (input.format === "svg") return { format: "svg", svg: result.bytes.toString("utf8") };
       return { format: "png", png: result.bytes };

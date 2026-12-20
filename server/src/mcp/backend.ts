@@ -29,6 +29,10 @@ export type RenderArgs = {
   source?: string;
   format: RenderFormat;
   background?: string;
+  /** physical, switching, routing, wan, or everything. */
+  lens?: string;
+  /** l1, l2, l3, circuits, vlan:<id>, vrf:<name>, site:<name>, or subnet:<prefix>. */
+  view?: string;
 };
 
 export type DocumentListArgs = { kind: ToolKind; q?: string; folder?: string; limit?: number; cursor?: string };

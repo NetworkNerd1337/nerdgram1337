@@ -23,7 +23,7 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_get: ["path", "bakeLabels"],
   nerdgram_export: ["path"],
   nerdgram_lint: ["path", "source"],
-  nerdgram_render: ["path", "source", "format", "background"],
+  nerdgram_render: ["path", "source", "format", "background", "lens", "view"],
   nerdgram_history: ["path", "limit", "cursor"],
   nerdgram_diff: ["path", "from", "to"],
   nerdgram_create: ["path", "content"],

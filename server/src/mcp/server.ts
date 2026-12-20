@@ -246,12 +246,20 @@ const TOOLS: ToolDef[] = [
     title: "Render a diagram",
     annotations: readHints,
     description:
-      "Render a saved diagram or Mermaid source. format is svg or png. Send path or source, not both. The result is JSON and structuredContent. svg is {format, svg}. png is {format, path, uri} plus a resource link, not base64. background is a CSS hex color. More than 30 renders a minute for one token is refused.",
+      "Render a saved diagram or Mermaid source. format is svg or png. Send path or source, not both. The result is JSON and structuredContent. svg is {format, svg}. png is {format, path, uri} plus a resource link, not base64. background is a CSS hex color. lens or view draws one lens or view of a flowchart with layers on, as the editor exports it: the nodes and links outside it are dimmed, a lens draws only its own labels, and the SVG desc says which view it is. nerdgram_tags lists the tags that views come from. A lens or view the diagram has nothing for is an error that lists the ones it has. More than 30 renders a minute for one token is refused.",
     inputSchema: {
       path: z.string().optional().describe("Saved diagram to render."),
       source: z.string().optional().describe("Mermaid source to render without reading a file."),
       format: z.enum(["svg", "png"]).describe("svg returns {format, svg}. png returns {format, path, uri}."),
       background: z.string().optional().describe("CSS hex background color."),
+      lens: z
+        .enum(["physical", "switching", "routing", "wan", "everything"])
+        .optional()
+        .describe("Draw one lens: physical (l1, cable labels), switching (l2, VLAN labels), routing (l3, IP labels), wan (links with a circuit, circuit labels), or everything."),
+      view: z
+        .string()
+        .optional()
+        .describe("Draw one view: l1, l2, l3, circuits, vlan:<id>, vrf:<name>, site:<name>, or subnet:<prefix>. With lens, a finer view inside that lens."),
     },
     run: async (backend, args) => {
       try {
@@ -260,6 +268,8 @@ const TOOLS: ToolDef[] = [
           source: typeof args.source === "string" ? args.source : undefined,
           format: args.format === "png" ? "png" : "svg",
           background: typeof args.background === "string" ? args.background : undefined,
+          lens: typeof args.lens === "string" ? args.lens : undefined,
+          view: typeof args.view === "string" ? args.view : undefined,
         });
         if (rendered.format === "svg") {
           const structured = { format: "svg", svg: rendered.svg };
