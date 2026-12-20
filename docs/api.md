@@ -221,6 +221,10 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/render" \
   -o Welcome.svg
 ```
 
+### PNG page color
+
+A PNG is drawn on the diagram theme's own page color, the same color an editor export uses: `#333333` for `classic-dark`, `neo-dark`, and the app default, `#13141f` for `dark`, `#f4f4f4` for `classic`, and `#ffffff` for the light themes. A hex `themeVariables.background` in the diagram's front matter wins over the theme. `background` sets the page color instead, as a hex color such as `#ffffff`. Anything else is a **400**. `background` changes only a PNG. An SVG is returned as Mermaid draws it.
+
 ### Render a lens or view
 
 `lens` and `view` on `GET` and `POST /api/v1/render` draw one [lens](features.md#lenses-and-the-layer-picker) of a flowchart with layers on, the way **Use current lens** exports it from the editor. The nodes and links outside the view keep their place and get `opacity="0.22"`, link labels included. A lens draws only its own labels. The SVG starts with a `<desc>` caption such as `Switching lens. Parts outside it are dimmed.`, and the `X-NerdGram-View` response header carries the view's name, URL-encoded. A PNG is drawn from that SVG. The file is not changed.

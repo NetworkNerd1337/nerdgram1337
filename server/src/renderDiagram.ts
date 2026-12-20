@@ -3,10 +3,11 @@ import puppeteer from "puppeteer";
 import { padEdgeLabelSvg, svgXmlError } from "./edgeLabelPadding.js";
 import { DIM_OPACITY, dimDrawnSvg, type LensDim } from "./diagramLens.js";
 import { mermaidMarkup } from "./mermaidMarkup.js";
-import { diagramInitConfig, isDarkMermaidTheme, withNodeLabelRoom } from "./frontMatter.js";
+import { diagramInitConfig, withNodeLabelRoom } from "./frontMatter.js";
 import { relayoutHubSvg } from "./hubLayout.js";
 import { nodeMermaid } from "./mermaidNode.js";
 import { isMermaidSyntaxError, locateParseError } from "./parseError.js";
+import { sharePageBackground } from "./shareHtml.js";
 import { httpFail } from "./storage.js";
 import { sanitizeThumbnailSvg } from "./thumbnails.js";
 
@@ -34,7 +35,10 @@ export type RenderFormat = "svg" | "png";
 export type RenderInput = {
   source: string;
   format: RenderFormat;
-  /** CSS hex color. Anything else is rejected. */
+  /**
+   * PNG page color, a CSS hex color. Anything else is rejected. Omitted, the
+   * theme's own page color is used, the same as an editor export.
+   */
   background?: string;
   /**
    * Draw one lens or view: dim the nodes and links outside it and put the
@@ -48,9 +52,6 @@ export type RenderOutput = {
   contentType: string;
   body: Buffer;
 };
-
-const DARK_BACKGROUND = "#1b1e27";
-const LIGHT_BACKGROUND = "#ffffff";
 
 let browserPromise: Promise<Browser> | null = null;
 let chain: Promise<unknown> = Promise.resolve();
@@ -162,9 +163,13 @@ function assertSource(source: string): string {
   return source;
 }
 
-function assertBackground(value: string | undefined, theme: unknown): string {
+function assertBackground(value: string | undefined, init: Record<string, unknown>): string {
   if (value == null || value === "") {
-    return isDarkMermaidTheme(typeof theme === "string" ? theme : null) ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+    const variables = init.themeVariables;
+    return sharePageBackground(
+      typeof init.theme === "string" ? init.theme : null,
+      variables && typeof variables === "object" && !Array.isArray(variables) ? (variables as Record<string, unknown>) : null,
+    );
   }
   if (typeof value !== "string" || !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)) {
     throw httpFail(400, "background must be a hex color", "invalid");
@@ -271,8 +276,7 @@ async function renderOnce(input: RenderInput): Promise<RenderOutput> {
   if (input.format !== "svg" && input.format !== "png") {
     throw httpFail(400, "format must be svg or png", "invalid");
   }
-  const theme = diagramInitConfig(source).theme;
-  const background = assertBackground(input.background, theme);
+  const background = assertBackground(input.background, diagramInitConfig(source));
   let svg: string;
   try {
     svg = relayoutHubSvg(await draw(source), source);

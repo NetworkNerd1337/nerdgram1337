@@ -79,20 +79,35 @@ describe("server render of every diagram kind", () => {
     }, 30_000);
   }
 
-  it("draws a PNG on the light or dark page the theme picks, or the background asked for", async () => {
+  it("draws a PNG on the theme's own page color, as the editor export does, or the background asked for", async () => {
     // No theme in the file: the app default, classic dark.
     const plain = pngCorner((await renderDiagram({ source: KINDS.flowchart!, format: "png" })).body);
     expect(plain.width).toBeGreaterThan(50);
     expect(plain.height).toBeGreaterThan(50);
-    expect(plain.corner).toBe("#1b1e27");
+    expect(plain.corner).toBe("#333333");
 
-    const lightSource = `---\nconfig:\n  theme: forest\n---\n${KINDS.er}`;
-    expect(pngCorner((await renderDiagram({ source: lightSource, format: "png" })).body).corner).toBe("#ffffff");
+    const pages: Array<[string, string]> = [
+      ["forest", "#ffffff"],
+      ["dark", "#13141f"],
+      ["classic", "#f4f4f4"],
+      ["neo-dark", "#333333"],
+    ];
+    for (const [theme, page] of pages) {
+      const source = `---\nconfig:\n  theme: ${theme}\n---\n${KINDS.er}`;
+      expect(pngCorner((await renderDiagram({ source, format: "png" })).body).corner, theme).toBe(page);
+    }
 
-    const darkSource = `---\nconfig:\n  theme: dark\n---\n${KINDS.er}`;
-    expect(pngCorner((await renderDiagram({ source: darkSource, format: "png" })).body).corner).toBe("#1b1e27");
+    // A hex themeVariables.background wins over the theme's page color.
+    const painted = `---\nconfig:\n  theme: base\n  themeVariables:\n    background: "#2a3b4c"\n---\n${KINDS.er}`;
+    expect(pngCorner((await renderDiagram({ source: painted, format: "png" })).body).corner).toBe("#2a3b4c");
 
-    const asked = pngCorner((await renderDiagram({ source: KINDS.sequence!, format: "png", background: "#123456" })).body);
+    // Anything else in themeVariables.background is not used as the page.
+    const named = `---\nconfig:\n  theme: dark\n  themeVariables:\n    background: "red"\n---\n${KINDS.er}`;
+    expect(pngCorner((await renderDiagram({ source: named, format: "png" })).body).corner).toBe("#13141f");
+
+    const asked = pngCorner((await renderDiagram({ source: painted, format: "png", background: "#123456" })).body);
     expect(asked.corner).toBe("#123456");
-  }, 90_000);
+    const old = pngCorner((await renderDiagram({ source: KINDS.sequence!, format: "png", background: "#1b1e27" })).body);
+    expect(old.corner).toBe("#1b1e27");
+  }, 180_000);
 });

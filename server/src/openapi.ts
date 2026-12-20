@@ -662,7 +662,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         path: { type: "string" },
         source: { type: "string" },
         format: { type: "string", enum: ["svg", "png"] },
-        background: { type: "string", description: "Hex color, such as #ffffff." },
+        background: { type: "string", description: "PNG page color as a hex color, such as #ffffff. Omit for the theme's own page color, the same as an editor export." },
         lens: { type: "string", enum: ["physical", "switching", "routing", "wan", "everything"], description: "Draw one lens: physical, switching, routing, wan, or everything. Dims the nodes and links outside it and draws only its labels, as the editor export does. Needs a flowchart with layers on." },
         view: { type: "string", description: "Draw one view: l1, l2, l3, circuits, vlan:<id>, vrf:<name>, site:<name>, or subnet:<prefix>. With lens, a finer view inside that lens. A view the diagram has nothing tagged for is a 400 that lists the views it has." },
       }, ["format"]);
@@ -1025,7 +1025,7 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       return [
         { ...pathQuery, required: true },
         { name: "format", in: "query", required: true, schema: { type: "string", enum: ["svg", "png"] } },
-        { name: "background", in: "query", schema: { type: "string" } },
+        { name: "background", in: "query", schema: { type: "string" }, description: "PNG page color as a hex color, such as #ffffff. Omit for the theme's own page color, the same as an editor export." },
         { name: "lens", in: "query", schema: { type: "string", enum: ["physical", "switching", "routing", "wan", "everything"] }, description: "Draw one lens: physical, switching, routing, wan, or everything. Dims the nodes and links outside it and draws only its labels, as the editor export does. Needs a flowchart with layers on." },
         { name: "view", in: "query", schema: { type: "string" }, description: "Draw one view: l1, l2, l3, circuits, vlan:<id>, vrf:<name>, site:<name>, or subnet:<prefix>. With lens, a finer view inside that lens. A view the diagram has nothing tagged for is a 400 that lists the views it has." },
       ];
