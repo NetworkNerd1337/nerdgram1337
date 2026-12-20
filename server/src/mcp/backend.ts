@@ -11,6 +11,7 @@ export type GenerateArgs = {
   direction?: string;
   groupBy?: string;
   localDevice?: string;
+  lensTags?: boolean;
   hosts?: string;
   title?: string;
   edgesText?: string;

@@ -217,7 +217,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_move` | **`from`**, `toFolder` (empty is the root), `updateLinks` (default true) | The new `path`, `updated`, `skippedLocked`, and the `dataFiles` that moved |
 | `nerdgram_duplicate` | **`path`**, `to`, `copyData` (required when a sibling data file exists) | The copy's `path`, its `type`, and `dataFiles` |
 | `nerdgram_trash` | **`path`**, `deleteData` (required when a sibling data file exists), `confirmLinks` (default true) | `path` and `trashed` |
-| `nerdgram_generate` | **`path`**, **`data`**, **`format`**, `view`, `includeDown`, `vlan`, `direction`, `groupBy`, `localDevice`, `hosts`, `title`, `edgesText`, `storeData` (default true) | `path`, `dataPath`, `mermaid`, `counts`, and `warnings` |
+| `nerdgram_generate` | **`path`**, **`data`**, **`format`**, `view`, `includeDown`, `vlan`, `direction`, `groupBy`, `localDevice`, `lensTags` (CDP and LLDP), `hosts`, `title`, `edgesText`, `storeData` (default true) | `path`, `dataPath`, `mermaid`, `counts`, and `warnings` |
 | `nerdgram_upsert` | The same as `nerdgram_generate` | The same as generate, and `created` true or false |
 | `nerdgram_refresh` | **`path`**, `data` (omit to reread the stored file), `edgesText` | `path`, `mermaid`, the `diff`, `counts`, `warnings`, `saved`, and the new `hash` |
 | `nerdgram_replace_preview` | **`find`**, **`replace`**, `matchCase`, `wholeWord`, `regex`, `includeFrontMatter`, `scope` (`folder`, `recursive`, `paths`) | `files`, each with `path`, `hash`, and `matches`, and `totals` |

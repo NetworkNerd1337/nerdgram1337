@@ -68,6 +68,8 @@ export type WizardState = {
   includeDown: boolean;
   vlan: string;
   localDevice: string;
+  /** CDP and LLDP. Write l1, l2, and l3 tags from capabilities so lenses work. */
+  lensTags: boolean;
   diagramName: string;
   folder: string;
   title: string;
@@ -98,6 +100,7 @@ export type WizardAction =
   | { type: "groupBy"; groupBy: WizardGroupBy }
   | { type: "view"; view: NetworkView }
   | { type: "includeDown"; includeDown: boolean }
+  | { type: "lensTags"; lensTags: boolean }
   | { type: "vlan"; vlan: string }
   | { type: "shape"; shape: WizardState["shape"] }
   | { type: "mapping"; field: string; column: string }
@@ -133,6 +136,7 @@ export function initialWizardState(folder = ""): WizardState {
     includeDown: false,
     vlan: "",
     localDevice: "",
+    lensTags: false,
     diagramName: "",
     folder,
     title: "",
@@ -223,6 +227,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       };
     case "includeDown":
       return { ...state, includeDown: action.includeDown, fatal: null };
+    case "lensTags":
+      return { ...state, lensTags: action.lensTags, fatal: null };
     case "vlan":
       return { ...state, vlan: action.vlan, fatal: null };
     case "shape":
@@ -343,6 +349,7 @@ export function previewRequest(state: WizardState): {
   localDevice?: string;
   view?: NetworkView;
   includeDown?: boolean;
+  lensTags?: boolean;
   vlan?: number;
   title: string;
   sourceFile: string;
@@ -364,6 +371,7 @@ export function previewRequest(state: WizardState): {
     localDevice: state.localDevice.trim() || undefined,
     view: network ? state.view : undefined,
     includeDown: network ? state.includeDown : undefined,
+    lensTags: isNeighborSource(state) && state.lensTags ? true : undefined,
     vlan,
     title: state.title.trim() || state.diagramName.trim() || "Diagram",
     sourceFile: dataFilePath(state),

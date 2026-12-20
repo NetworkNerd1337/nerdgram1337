@@ -108,6 +108,7 @@ const generateFields = {
   direction: z.string().optional().describe("Mermaid flowchart direction, such as LR or TB."),
   groupBy: z.string().optional().describe("cdp and lldp: platform or capability. network l3: vrf. network l2: site, role, or platform."),
   localDevice: z.string().optional().describe("Local device name when a CDP, LLDP, or routing-table paste has no prompt."),
+  lensTags: z.boolean().optional().describe("cdp and lldp: tag every device and link l1, and add l2 and l3 from the reported capabilities, so lenses work. Turns layers on. Off by default. Ignored for other formats."),
   hosts: z
     .enum(["ports", "port-counts", "vlan-counts"])
     .optional()

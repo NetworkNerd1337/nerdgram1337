@@ -316,6 +316,18 @@ export function GenerateWizard({
                 <option value="platform">Platform</option>
                 <option value="capability">Capability</option>
               </select>
+              <label className="generate-check" htmlFor="generate-lens-tags">
+                <input
+                  id="generate-lens-tags"
+                  type="checkbox"
+                  checked={state.lensTags}
+                  onChange={(event) => dispatch({ type: "lensTags", lensTags: event.target.checked })}
+                />
+                Tag for lenses
+              </label>
+              <p className="generate-hint">
+                Tags every device and link l1, and adds l2 for switches and l3 for routers and firewalls, from the reported capabilities. Turns layers on, so the Physical, Switching, and Routing lenses work. Refresh writes the tags again.
+              </p>
             </>
           ) : network ? (
             <NetworkOptions state={state} dispatch={dispatch} />

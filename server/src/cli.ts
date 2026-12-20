@@ -57,6 +57,7 @@ const BOOL_FLAGS = new Set([
   "with-data",
   "keep-data",
   "include-down",
+  "lens-tags",
   "create-only",
   "version",
   "v",
@@ -86,7 +87,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   move: ["no-update-links"],
   duplicate: ["copy-data", "share-data"],
   delete: ["with-data", "keep-data"],
-  generate: ["path", "data", "format", "view", "group-by", "vlan", "create-only", "shape", "direction", "title", "local-device", "hosts", "include-down"],
+  generate: ["path", "data", "format", "view", "group-by", "vlan", "create-only", "shape", "direction", "title", "local-device", "hosts", "include-down", "lens-tags"],
   convert: ["output"],
   refresh: ["data", "path", "view"],
   diff: ["from", "to", "format", "output"],
@@ -201,6 +202,8 @@ Flags
   --no-update-links
                   rename and move. Leave click targets unchanged.
   --include-down  Network data. Draw shutdown and down interfaces. Off by default.
+  --lens-tags     generate. CDP and LLDP. Tag devices and links l1, l2, and l3
+                  from the reported capabilities, so lenses work.
   --create-only   Create the diagram and return 409 when the path exists.
                   Without this flag, generate creates the diagram or updates
                   the generated block and the data file beside it.
@@ -1276,6 +1279,7 @@ async function generateCommand(parsed: Parsed, io: Io): Promise<void> {
     hosts: flagString(parsed.flags, "hosts"),
     view,
     ...(parsed.flags.get("include-down") === true ? { includeDown: true } : {}),
+    ...(parsed.flags.get("lens-tags") === true ? { lensTags: true } : {}),
     ...(vlanText != null ? { vlan: Number(vlanText) } : {}),
   });
   const body = result.json as { path: string; dataPath?: string; created?: boolean; counts?: unknown };

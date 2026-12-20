@@ -101,6 +101,27 @@ nerdgram generate --path Core.mmd --data docs/samples/neighbors/cisco-ios-cdp.cd
 nerdgram generate --path Edge.mmd --data docs/samples/neighbors/lldpd.json --format lldp --local-device edge
 ```
 
+### Tag for lenses
+
+**Tag for lenses**, on the **Options** step for Cisco CDP and LLDP neighbors, writes `l1`, `l2`, and `l3` tags so the [lenses](features.md#lenses-and-the-layer-picker) work on the new diagram. It is off by default. It reads the capabilities each neighbor reports, the enabled ones when LLDP lists both:
+
+| Element | Tags |
+| --- | --- |
+| Every device | `l1` |
+| A device that reports Switch or Bridge | `l2` as well |
+| A device that reports Router or Firewall | `l3` as well |
+| Every link | `l1` |
+| A link where every end with a known capability switches | `l2` as well |
+| A link where every end with a known capability routes | `l3` as well |
+
+The local device's own capability is known only when another device in the paste reports it as a neighbor. Paste the output from both ends to tag it. A device with no reported capability, and a link with no known end, keep `l1` only. The diagram gets `layers: true`, and the option is stored as `lensTags: true` under `source:` in the front matter.
+
+**Refresh from data** writes the `l1`, `l2`, and `l3` tags again from the new output. Other tags you add stay, such as `site:north`, a `cable:` tag, or a free tag, as long as the device or link is still in the data. A device that drops out of the data takes its tags with it. `device:` tags are not written. Link a [rack elevation](features.md#rack-elevations) and tag devices in the [inspector](features.md#inspector) for those.
+
+```bash
+nerdgram generate --path Core.mmd --data docs/samples/neighbors/cisco-ios-cdp.cdp --format cdp --lens-tags
+```
+
 ## Routing tables
 
 Layer 3 and layer 2 are separate sources. A paste that contains both still works under **Routing (L3)**, and the preview says so.
