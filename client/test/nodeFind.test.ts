@@ -21,6 +21,43 @@ describe("node find", () => {
     expect(matchNodes(nodes, "10.1.1.1").map((node) => node.id)).toEqual(["sw1"]);
   });
 
+  it("lists every node on a line, with the label it is drawn with", () => {
+    const source = [
+      "---",
+      "title: WAN",
+      "---",
+      "flowchart LR",
+      "  Core[Core] --> Atlanta[Atlanta]",
+      "  Core --> Remote[Remote site]",
+      "  Remote -- MPLS --> Hub((Hub)) --> Cloud",
+      '  Edge1["`**Edge** one`"] & Edge2[Edge<br/>two] --> Core',
+      "  click Atlanta \"https://example.test\"",
+      "  subgraph Site[Branch site]",
+      "    Lan",
+      "  end",
+    ].join("\n");
+    const nodes = flowchartNodes(source);
+    expect(nodes).toEqual([
+      { id: "Core", label: "Core" },
+      { id: "Atlanta", label: "Atlanta" },
+      { id: "Remote", label: "Remote site" },
+      { id: "Hub", label: "Hub" },
+      { id: "Cloud", label: "Cloud" },
+      { id: "Edge1", label: "Edge one" },
+      { id: "Edge2", label: "Edge two" },
+      { id: "Lan", label: "Lan" },
+    ]);
+    expect(matchNodes(nodes, "atlanta").map((node) => node.id)).toEqual(["Atlanta"]);
+    expect(matchNodes(nodes, "site").map((node) => node.id)).toEqual(["Remote"]);
+    expect(matchNodes(nodes, "edge").map((node) => node.id)).toEqual(["Edge1", "Edge2"]);
+  });
+
+  it("keeps the first label written for a node, and lists nothing outside a flowchart", () => {
+    const source = ["flowchart TB", "  A --> B", "  B[Border router] --> C", "  B[Other] --> D"].join("\n");
+    expect(flowchartNodes(source).find((node) => node.id === "B")?.label).toBe("Border router");
+    expect(flowchartNodes("sequenceDiagram\n  A->>B: hi\n")).toEqual([]);
+  });
+
   it("steps to the next and previous match", () => {
     expect(stepMatch(0, 1, 3)).toBe(1);
     expect(stepMatch(2, 1, 3)).toBe(0);

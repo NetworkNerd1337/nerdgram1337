@@ -31,6 +31,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** Clicking a shape in the preview again goes to where the node is defined, such as its label, its ER attribute block, or its class block, not an earlier bare mention on an edge line. Mermaid 13 names a node's first mention, so this broke with the upgrade.
 - **Fixed:** SVG and PDF exports paint the background over the whole drawing. A drawing that starts above or left of zero, such as one with a title or a sequence diagram, had an unpainted band where the title sits, which showed in a PDF and in drawing programs.
 - **Changed:** Tests now cover every export format (SVG, PNG, transparent PNG, JPG, PDF, and HTML), the export render of each diagram kind, and the server SVG and PNG renders that the API, the CLI, and MCP use.
+- **Fixed:** Find in the preview and in Present (Ctrl+F) finds every node of a flowchart by its label. A node written after another node's shape, as in `Core[Core] --> Atlanta[Atlanta]`, or at the end of a chain or an `&` group, was not found, and a node defined on the right of a link could not be found by its label.
 
 ## 3.2.10 "Sextant" - 2026-12-19
 
