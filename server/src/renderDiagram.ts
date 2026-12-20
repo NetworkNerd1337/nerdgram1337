@@ -3,6 +3,7 @@ import type { Browser, Page } from "puppeteer";
 import puppeteer from "puppeteer";
 import { padEdgeLabelBoxes, padEdgeLabelSvg, repairSvgMarkup, svgXmlError } from "./edgeLabelPadding.js";
 import { DIM_OPACITY, dimDrawnSvg, type LensDim } from "./diagramLens.js";
+import { mermaidMarkup } from "./mermaidMarkup.js";
 import { diagramInitConfig, withNodeLabelRoom } from "./frontMatter.js";
 import { relayoutHubSvg } from "./hubLayout.js";
 import { locateParseError } from "./parseError.js";
@@ -295,7 +296,7 @@ async function dimOnPage(page: Page, svg: string, lens: { dim: LensDim; caption:
         "dim",
         "opacity",
         "caption",
-        `var __name = function (target) { return target; };\n${dimSource}\nreturn dimDrawnSvg(doc, dim, opacity, caption);`,
+        `var __name = function (target) { return target; };\n${dimSource}\nreturn dimDrawnSvg(doc, dim, opacity, caption, mermaidMarkup());`,
       ) as (doc: Document, dim: LensDim, opacity: string, caption: string) => void;
       const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
       apply(doc, dim, opacity, caption);
@@ -305,7 +306,7 @@ async function dimOnPage(page: Page, svg: string, lens: { dim: LensDim; caption:
     lens.dim,
     DIM_OPACITY,
     lens.caption,
-    dimDrawnSvg.toString(),
+    `${mermaidMarkup.toString()}\n${dimDrawnSvg.toString()}`,
   );
 }
 

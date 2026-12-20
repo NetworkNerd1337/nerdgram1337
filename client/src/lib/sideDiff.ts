@@ -4,6 +4,10 @@
  * From. Changed and unchanged items are on both.
  */
 
+import { mermaidMarkup } from "../../../server/src/mermaidMarkup.ts";
+
+const markup = mermaidMarkup();
+
 export type DiffStatus = "added" | "removed" | "changed" | "same";
 
 export type SideDiffModel = {
@@ -44,10 +48,6 @@ export function edgeStatus(side: "from" | "to", edge: EdgeRef, model: SideDiffMo
   return "same";
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function knownNodeIds(model: SideDiffModel): string[] {
   const ids = [
     ...(model.nodes?.added ?? []),
@@ -61,30 +61,21 @@ function knownEdges(model: SideDiffModel): EdgeRef[] {
   return [...(model.edges?.added ?? []), ...(model.edges?.removed ?? []), ...(model.edges?.changed ?? [])];
 }
 
-/**
- * Mermaid flowchart ids look like `flowchart-<id>-0` or `L_<from>_<to>_<index>`.
- * A render prefixes them, for example `nerdgram-4-flowchart-<id>-0`.
- */
+/** The flowchart node a drawn `g.node` stands for. See server/src/mermaidMarkup.ts. */
 export function nodeIdFromElement(element: Element, known: string[]): string | null {
-  const dataId = element.getAttribute("data-id");
-  if (dataId) return dataId;
-  const raw = element.getAttribute("id") ?? "";
-  if (!raw) return null;
-  if (known.includes(raw)) return raw;
-  const hits = known.filter((id) => new RegExp(`(?:^|-)${escapeRegExp(`flowchart-${id}`)}-\\d+$`).test(raw));
-  hits.sort((left, right) => right.length - left.length);
-  if (hits[0]) return hits[0];
-  const generic = raw.match(/(?:^|-)flowchart-(.+)-\d+$/);
-  return generic?.[1] ?? null;
+  return markup.nodeIdOf(element, known);
 }
 
 function edgeFromElement(element: Element, model: SideDiffModel): EdgeRef | null {
-  const id = element.getAttribute("id") ?? "";
-  if (!id) return null;
+  const names = [markup.edgeIdOf(element), element.getAttribute("id") ?? ""].filter(Boolean);
+  if (names.length === 0) return null;
   for (const edge of knownEdges(model)) {
     const solid = `L_${edge.from}_${edge.to}_${edge.index}`;
     const dashed = `L-${edge.from}-${edge.to}-${edge.index}`;
-    if (id === solid || id === dashed || id.endsWith(`-${solid}`) || id.endsWith(`-${dashed}`)) return edge;
+    const hit = names.some(
+      (id) => id === solid || id === dashed || id.endsWith(`-${solid}`) || id.endsWith(`-${dashed}`),
+    );
+    if (hit) return edge;
   }
   return null;
 }
@@ -119,9 +110,9 @@ export function prepareSideSvg(svg: string, side: "from" | "to", model: SideDiff
     if (!id) continue;
     paint(node, nodeStatus(side, id, model));
   }
-  for (const path of doc.querySelectorAll("path.flowchart-link, g.edgePath")) {
+  for (const path of [...markup.edges(doc), ...doc.querySelectorAll("g.edgePath")]) {
     const edge = edgeFromElement(path, model);
-    const status = edge ? edgeStatus(side, edge, model) : path.getAttribute("id") ? "same" : null;
+    const status = edge ? edgeStatus(side, edge, model) : path.getAttribute("id") || markup.edgeIdOf(path) ? "same" : null;
     paint(path, status);
     const parent = path.parentElement;
     if (parent?.classList.contains("edgePath")) paint(parent, status);

@@ -1,10 +1,14 @@
 import { extractClickLinks, libraryLinkMark } from "../../../server/src/diagramLinks.ts";
+import { mermaidMarkup } from "../../../server/src/mermaidMarkup.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LINK_PATH = "M-3.2 1.4h2.1a1.7 1.7 0 0 0 0-3.4H-3.2M3.2-1.4H1.1a1.7 1.7 0 0 0 0 3.4H3.2";
 
+const markup = mermaidMarkup();
+
+/** A click names the node id. Mermaid 12 may also draw it as a bare `<id>-<n>`. */
 function nodeMatches(element: Element, nodeId: string): boolean {
-  if (element.getAttribute("data-id") === nodeId) return true;
+  if (markup.isNode(element, nodeId)) return true;
   const id = element.getAttribute("id") ?? "";
   if (!id || !nodeId) return false;
   if (id === nodeId) return true;
