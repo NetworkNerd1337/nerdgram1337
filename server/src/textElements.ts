@@ -555,7 +555,7 @@ function extractQuadrantLine(line: string, lineNo: number, push: Push): boolean 
 }
 
 function extractBlockLine(line: string, lineNo: number, labeled: Set<string>, push: Push): boolean {
-  if (/^(?:columns|block-beta)\b/i.test(line.trim())) return true;
+  if (/^(?:columns\b|block(?:-beta)?(?=\s|$))/i.test(line.trim())) return true;
   return extractFlowLine(line, lineNo, labeled, push);
 }
 
