@@ -135,6 +135,9 @@ describe("bundled templates render", () => {
         expect(parsed.malformed, name).toBe(false);
         expect(parsed.theme, name).toBeTruthy();
         expect(MERMAID_THEMES, name).toContain(parsed.theme);
+        // Mermaid 13 gave `default` and `dark` new designs. Shipped starters keep
+        // the look they were written with through `classic` and `classic-dark`.
+        expect(["default", "dark"], name).not.toContain(parsed.theme);
         expect(diagramInitConfig(source).theme, name).toBe(parsed.theme);
         let rendered: { svg: string };
         try {
