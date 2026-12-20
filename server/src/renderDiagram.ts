@@ -1,22 +1,22 @@
-import { createRequire } from "node:module";
 import type { Browser, Page } from "puppeteer";
 import puppeteer from "puppeteer";
-import { padEdgeLabelBoxes, padEdgeLabelSvg, repairSvgMarkup, svgXmlError } from "./edgeLabelPadding.js";
+import { padEdgeLabelSvg, svgXmlError } from "./edgeLabelPadding.js";
 import { DIM_OPACITY, dimDrawnSvg, type LensDim } from "./diagramLens.js";
 import { mermaidMarkup } from "./mermaidMarkup.js";
-import { diagramInitConfig, withNodeLabelRoom } from "./frontMatter.js";
+import { diagramInitConfig, isDarkMermaidTheme, withNodeLabelRoom } from "./frontMatter.js";
 import { relayoutHubSvg } from "./hubLayout.js";
-import { locateParseError } from "./parseError.js";
+import { nodeMermaid } from "./mermaidNode.js";
+import { isMermaidSyntaxError, locateParseError } from "./parseError.js";
 import { httpFail } from "./storage.js";
 import { sanitizeThumbnailSvg } from "./thumbnails.js";
 
 /**
  * Server-side Mermaid rendering.
  *
- * A DOM emulator (happy-dom) can parse Mermaid, but text measurement comes
- * back as a guess and the layout collapses. Puppeteer's chrome-headless-shell
- * is the same engine family as the editor, so SVG and PNG match what the
- * preview draws. The shell is smaller than full Chrome; the amd64 image still
+ * Mermaid 13 draws an SVG in Node with no DOM, using the same font tables
+ * the editor uses, so the SVG matches the preview. Puppeteer's
+ * chrome-headless-shell is started only to make a PNG and to dim a lens,
+ * which needs a DOM. The shell is smaller than full Chrome; the amd64 image still
  * grows by that browser plus the libraries it links. Chrome for Testing does
  * not publish a linux-arm64 shell, so the arm64 image sets
  * `PUPPETEER_EXECUTABLE_PATH` to Debian's chromium and this launcher uses that
@@ -25,8 +25,6 @@ import { sanitizeThumbnailSvg } from "./thumbnails.js";
  * `securityLevel` is forced to `strict` and the SVG is passed through the
  * same sanitizer as cached thumbnails. A diagram directive cannot turn that off.
  */
-
-const require = createRequire(import.meta.url);
 
 export const MAX_RENDER_SOURCE_CHARS = 512 * 1024;
 export const MAX_RENDER_SVG_CHARS = 8_000_000;
@@ -38,12 +36,6 @@ export type RenderInput = {
   format: RenderFormat;
   /** CSS hex color. Anything else is rejected. */
   background?: string;
-  /**
-   * Draw labels as SVG text. The HTML share file needs this: Mermaid's
-   * default HTML labels live in `foreignObject`, and that element is removed
-   * before the file is saved.
-   */
-  textLabels?: boolean;
   /**
    * Draw one lens or view: dim the nodes and links outside it and put the
    * caption in the SVG `<desc>`. From `planLensRender`.
@@ -70,10 +62,6 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
     () => undefined,
   );
   return run;
-}
-
-function mermaidScript(): string {
-  return require.resolve("mermaid/dist/mermaid.min.js");
 }
 
 function wantsNoSandbox(): boolean {
@@ -176,7 +164,7 @@ function assertSource(source: string): string {
 
 function assertBackground(value: string | undefined, theme: unknown): string {
   if (value == null || value === "") {
-    return typeof theme === "string" && theme.toLowerCase().includes("dark") ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+    return isDarkMermaidTheme(typeof theme === "string" ? theme : null) ? DARK_BACKGROUND : LIGHT_BACKGROUND;
   }
   if (typeof value !== "string" || !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)) {
     throw httpFail(400, "background must be a hex color", "invalid");
@@ -189,102 +177,25 @@ function plainError(err: unknown): string {
   return message.replace(/\s+/g, " ").trim().slice(0, 400) || "Mermaid could not render that diagram.";
 }
 
-const TEXT_LABEL_KEYS = [
-  "flowchart",
-  "sequence",
-  "class",
-  "state",
-  "er",
-  "journey",
-  "requirement",
-  "gitGraph",
-  "mindmap",
-  "timeline",
-  "quadrantChart",
-  "c4",
-  "block",
-  "architecture",
-  "kanban",
-];
+/** Per-render config: written-out colors, so a PNG, a PDF, or a drawing program shows them. */
+const STATIC_COLOR_OUTPUT = { output: { cssVariables: false } };
 
-/** Top-level `htmlLabels` and each diagram block. A file that turns HTML labels on is overridden. */
-function withTextLabels(config: Record<string, unknown>): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...config, htmlLabels: false };
-  for (const key of TEXT_LABEL_KEYS) {
-    const current = next[key];
-    const block =
-      current && typeof current === "object" && !Array.isArray(current)
-        ? { ...(current as Record<string, unknown>) }
-        : {};
-    block.htmlLabels = false;
-    next[key] = block;
-  }
-  return next;
-}
-
-async function draw(page: Page, source: string, background: string, textLabels = false): Promise<string> {
-  const init = textLabels
-    ? withTextLabels(withNodeLabelRoom(diagramInitConfig(source)))
-    : withNodeLabelRoom(diagramInitConfig(source));
-  init.startOnLoad = false;
+/**
+ * Draw the SVG in this process. Mermaid 13 needs no DOM, and with
+ * `deterministic` on it lays text out with its font tables, as the editor does.
+ */
+async function draw(source: string): Promise<string> {
+  const init = withNodeLabelRoom(diagramInitConfig(source));
   init.securityLevel = "strict";
-  init.suppressErrorRendering = true;
-  const config = JSON.parse(JSON.stringify(init)) as Record<string, unknown>;
-  await page.setContent(
-    "<!doctype html><html><head><meta charset='utf-8'></head><body style='margin:0'><div id='out'></div></body></html>",
-    { waitUntil: "domcontentloaded" },
-  );
-  await page.addScriptTag({ path: mermaidScript() });
-  const drawn = await page.evaluate(
-    async (code: string, mermaidConfig: Record<string, unknown>, fill: string, padSource: string) => {
-      const padSvg = new Function(
-        "svg",
-        `var __name = function (target) { return target; };\n${padSource}\nreturn padEdgeLabelSvg(svg);`,
-      ) as (svg: string) => string;
-      const api = (window as unknown as { mermaid?: { initialize: (config: unknown) => void; render: (id: string, text: string) => Promise<{ svg: string }> } }).mermaid;
-      if (!api) return { ok: false as const, message: "Mermaid did not load", loc: null, token: undefined };
-      document.body.style.background = fill;
-      api.initialize(mermaidConfig);
-      try {
-        const rendered = await api.render("nerdgram-render", code);
-        return { ok: true as const, svg: padSvg(rendered.svg) };
-      } catch (err) {
-        const hash =
-          err && typeof err === "object" && "hash" in err
-            ? (err as { hash?: { loc?: { first_line?: number; last_line?: number; first_column?: number; last_column?: number }; token?: unknown } }).hash
-            : undefined;
-        const loc = hash?.loc;
-        return {
-          ok: false as const,
-          message: err instanceof Error ? err.message : String(err),
-          loc:
-            loc && typeof loc.first_line === "number"
-              ? {
-                  first_line: loc.first_line,
-                  last_line: typeof loc.last_line === "number" ? loc.last_line : undefined,
-                  first_column: typeof loc.first_column === "number" ? loc.first_column : undefined,
-                  last_column: typeof loc.last_column === "number" ? loc.last_column : undefined,
-                }
-              : null,
-          token: typeof hash?.token === "string" ? hash.token : undefined,
-        };
-      }
-    },
-    source,
-    config,
-    background,
-    `${repairSvgMarkup.toString()}\n${padEdgeLabelBoxes.toString()}\n${padEdgeLabelSvg.toString()}`,
-  );
-  if (!drawn.ok) {
-    const parsed = drawn.loc != null || /parse error on line/i.test(drawn.message);
-    if (!parsed) throw httpFail(400, plainError(drawn.message), "invalid");
-    const located = locateParseError(
-      { message: drawn.message, hash: { loc: drawn.loc ?? undefined, token: drawn.token } },
-      source,
-    );
-    throw httpFail(400, located.message, "invalid");
+  const mermaid = await nodeMermaid();
+  mermaid.initialize(init as Parameters<typeof mermaid.initialize>[0]);
+  try {
+    const rendered = await mermaid.render("nerdgram-render", source, { config: STATIC_COLOR_OUTPUT });
+    return padEdgeLabelSvg(rendered.svg);
+  } catch (err) {
+    if (isMermaidSyntaxError(err)) throw httpFail(400, locateParseError(err, source).message, "invalid");
+    throw httpFail(400, plainError(err), "invalid");
   }
-  return drawn.svg;
 }
 
 /** Dim a lens's hidden elements in the drawn SVG, in the page, where a DOM parser is. */
@@ -362,24 +273,31 @@ async function renderOnce(input: RenderInput): Promise<RenderOutput> {
   }
   const theme = diagramInitConfig(source).theme;
   const background = assertBackground(input.background, theme);
+  let svg: string;
+  try {
+    svg = relayoutHubSvg(await draw(source), source);
+  } catch (err) {
+    if (err && typeof err === "object" && "status" in err) throw err;
+    throw httpFail(400, plainError(err), "invalid");
+  }
+  const cleaned = sanitizeThumbnailSvg(svg).trim();
+  if (!cleaned.includes("<svg") || cleaned.length > MAX_RENDER_SVG_CHARS) {
+    throw httpFail(400, "Mermaid could not render that diagram.", "invalid");
+  }
+  if (/<script[\s>/]/i.test(cleaned)) {
+    throw httpFail(400, "Rendered SVG was rejected.", "invalid");
+  }
+  const quickError = svgXmlError(cleaned);
+  if (quickError) throw httpFail(500, quickError, "invalid");
+  // Chrome is needed only to dim a lens or to make a PNG.
+  if (input.format === "svg" && !input.lens) {
+    return { format: "svg", contentType: "image/svg+xml; charset=utf-8", body: Buffer.from(cleaned, "utf8") };
+  }
   const current = await browser();
   const page = await current.newPage();
   page.setDefaultTimeout(boundedInt("NERDGRAM_RENDER_TIMEOUT_MS", 20_000, 600_000));
   try {
-    let svg: string;
-    try {
-      svg = relayoutHubSvg(await draw(page, source, background, input.textLabels === true), source);
-    } catch (err) {
-      throw httpFail(400, plainError(err), "invalid");
-    }
-    const cleaned = sanitizeThumbnailSvg(svg).trim();
-    if (!cleaned.includes("<svg") || /syntax error/i.test(cleaned) || cleaned.length > MAX_RENDER_SVG_CHARS) {
-      throw httpFail(400, "Mermaid could not render that diagram.", "invalid");
-    }
-    if (/<script[\s>/]/i.test(cleaned)) {
-      throw httpFail(400, "Rendered SVG was rejected.", "invalid");
-    }
-    const markupError = svgXmlError(cleaned) ?? (await xmlErrorOnPage(page, cleaned));
+    const markupError = await xmlErrorOnPage(page, cleaned);
     if (markupError) throw httpFail(500, markupError, "invalid");
     const drawn = input.lens ? await dimOnPage(page, cleaned, input.lens) : cleaned;
     if (drawn.length > MAX_RENDER_SVG_CHARS) throw httpFail(400, "Mermaid could not render that diagram.", "invalid");

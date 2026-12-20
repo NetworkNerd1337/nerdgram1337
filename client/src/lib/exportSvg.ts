@@ -1,45 +1,11 @@
 /**
- * Export helpers that do not need a live diagram. PDF and SVG exports prefer
- * real SVG text (`htmlLabels: false`) so a drawing program can show the
- * labels. PNG and JPG use the editor SVG and paint the theme background.
+ * Export helpers that do not need a live diagram. Mermaid 13 draws every
+ * label as SVG text. Exports ask for written-out colors so files read the
+ * same outside a browser. PNG and JPG paint the theme background.
  */
 
-const HTML_LABEL_KEYS = [
-  "flowchart",
-  "sequence",
-  "class",
-  "state",
-  "er",
-  "journey",
-  "requirement",
-  "gitGraph",
-  "mindmap",
-  "timeline",
-  "quadrantChart",
-  "c4",
-  "block",
-  "architecture",
-  "kanban",
-];
-
-export function withSvgTextLabels(config: Record<string, unknown>): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...config };
-  for (const key of HTML_LABEL_KEYS) {
-    const current = next[key];
-    const block =
-      current && typeof current === "object" && !Array.isArray(current)
-        ? { ...(current as Record<string, unknown>) }
-        : {};
-    block.htmlLabels = false;
-    next[key] = block;
-  }
-  return next;
-}
-
-/** HTML share only. SVG export and the editor preview keep Mermaid's HTML labels. */
-export function withShareTextLabels(config: Record<string, unknown>): Record<string, unknown> {
-  return { ...withSvgTextLabels(config), htmlLabels: false };
-}
+/** Per-render Mermaid config for an export: static colors, no CSS variables. */
+export const STATIC_COLOR_OUTPUT: Record<string, unknown> = { output: { cssVariables: false } };
 
 /**
  * Fill color for an export. A transparent PNG is the only format that stays

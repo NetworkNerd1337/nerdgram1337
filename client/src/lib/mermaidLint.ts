@@ -10,7 +10,7 @@ import {
 import { applyLintFix } from "./lintActions";
 import { readAstFacts } from "./mermaidFacts";
 import { inspectMermaid } from "./mermaidRender";
-import { isMermaidEnvironmentError, locateParseError, settingsBlockHidesSyntaxError } from "./parseError";
+import { locateParseError, settingsBlockHidesSyntaxError } from "./parseError";
 import { omitMutedWarnings } from "../../../server/src/warningMute.ts";
 
 export const LINT_DELAY_MS = 400;
@@ -30,14 +30,14 @@ export type ParseDiagnostic = {
 
 /**
  * Syntax errors come from Mermaid's parser. The other checks are the shared
- * rules, confirmed against Mermaid's diagram database when that parse succeeds.
+ * rules, confirmed against Mermaid's parsed model when that parse succeeds.
  */
 export async function lintMermaidDoc(code: string, options: LintOptions = {}): Promise<ReportedDiagnostic[]> {
   if (!code.trim()) return [];
   const text = lintDiagram(code, options);
   const inspected = await inspectMermaid(code);
   if (!inspected.ok) {
-    if (isMermaidEnvironmentError(inspected.error) || settingsBlockHidesSyntaxError(code)) {
+    if (settingsBlockHidesSyntaxError(code)) {
       return omitMutedWarnings(code, text);
     }
     const located = locateParseError(inspected.error, code);

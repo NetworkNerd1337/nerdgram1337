@@ -10,10 +10,10 @@ describe("Mermaid parse locations", () => {
     const diagnostics = await lintMermaidDoc(source);
     const parseError = diagnostics.find((item) => item.ruleId === "parse");
     expect(parseError?.line).toBe(2);
-    expect(parseError?.column).toBe(4);
-    expect(parseError?.message).toMatch(/Line 2, column 4/);
-    expect(parseError?.message).not.toMatch(/Expecting/);
-    expect(source.slice(parseError?.from, parseError?.to)).toContain("-->");
+    expect(parseError?.column).toBe(8);
+    expect(parseError?.message).toBe("Line 2, column 8: Expected a node id, got the end of the text.");
+    expect(parseError?.message).not.toMatch(/\n|\^/);
+    expect(source.slice(parseError?.from, parseError?.to)).toBe("-->");
   });
 
   it("points a sequence error at the incomplete arrow", async () => {
@@ -21,8 +21,8 @@ describe("Mermaid parse locations", () => {
     const diagnostics = await lintMermaidDoc(source);
     const parseError = diagnostics.find((item) => item.ruleId === "parse");
     expect(parseError?.line).toBe(2);
-    expect(parseError?.column).toBe(8);
-    expect(source.slice(parseError?.from, parseError?.to)).toBe("->>");
+    expect(parseError?.message).toMatch(/^Line 2, column \d+: Expected a participant id/);
+    expect(source.slice(parseError?.from, parseError?.to)).toBe("Alice->>");
   });
 
   it("keeps text warnings when Mermaid's database cannot be read in this runtime", async () => {
@@ -95,16 +95,17 @@ describe("diagram checks for more diagram types", () => {
 });
 
 describe("diagram database", () => {
-  it("reads flowchart vertices and edges when Mermaid exposes them", () => {
+  it("reads flowchart vertices and edges from Mermaid's parsed model", () => {
     const facts = readAstFacts({
-      type: "flowchart",
-      db: {
-        getVertices: () =>
-          new Map([
-            ["A", { id: "A", text: "Start" }],
-            ["B", { id: "B", text: "B" }],
-          ]),
-        getEdges: () => [{ start: "A", end: "B" }],
+      diagramType: "flowchart-v2",
+      parse: {
+        model: {
+          vertices: [
+            { id: "A", text: "Start" },
+            { id: "B", text: "B" },
+          ],
+          edges: [{ id: "L_A_B_0", start: "A", end: "B" }],
+        },
       },
     });
     expect(facts).toEqual({
@@ -118,26 +119,27 @@ describe("diagram database", () => {
   });
 
   it("returns null when the database is not one of the supported diagrams", () => {
-    expect(readAstFacts({ type: "pie", db: {} })).toBeNull();
+    expect(readAstFacts({ diagramType: "pie", parse: { model: {} } })).toBeNull();
     expect(readAstFacts(null)).toBeNull();
   });
 });
 
 describe("locateParseError", () => {
-  it("uses the parser location instead of the caret diagram's line count", () => {
+  it("uses the error's offset, not the code frame in its message", () => {
     const source = "flowchart LR\n  A -->\n";
     const located = locateParseError(
       {
-        message: "Parse error on line 4:\nExpecting 'NODE_STRING', got 'EOF'",
-        hash: {
-          token: "EOF",
-          loc: { first_line: 2, last_line: 4, first_column: 3, last_column: 0 },
-        },
+        message: "Error at line 2, column 8: Expected a node id, got the end of the text.\n2 |   A -->\n  |        ^",
+        code: "SYNTAX",
+        offset: 20,
+        length: 0,
+        shortMessage: "Expected a node id, got the end of the text.",
       },
       source,
     );
     expect(located.line).toBe(2);
-    expect(located.column).toBe(4);
-    expect(located.message).toMatch(/end of the diagram/);
+    expect(located.column).toBe(8);
+    expect(source.slice(located.from, located.to)).toBe("-->");
+    expect(located.message).toBe("Line 2, column 8: Expected a node id, got the end of the text.");
   });
 });

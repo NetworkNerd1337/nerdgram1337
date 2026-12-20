@@ -1,15 +1,31 @@
+import elkLayouts from "@mermaid-js/layout-elk";
+import { handDrawn } from "@mermaid-js/plugin-hand-drawn";
 import mermaid from "mermaid";
 import { padEdgeLabelSvg } from "../../../server/src/edgeLabelPadding.ts";
 import { relayoutHubSvg } from "../../../server/src/hubLayout.ts";
-import { withShareTextLabels, withSvgTextLabels } from "./exportSvg";
+import { STATIC_COLOR_OUTPUT } from "./exportSvg";
 import { diagramInitConfig, FALLBACK_THEME, withNodeLabelRoom } from "./frontMatter";
 import { stripDangerousSvgUrls } from "./svgClickUrls";
 
 let renderSeq = 0;
 let chain: Promise<unknown> = Promise.resolve();
+let plugins: Promise<void> | null = null;
+
+/** Mermaid 13 ships ELK and the hand-drawn look as plugins. Register them once. */
+function registerPlugins(): Promise<void> {
+  plugins ??= Promise.resolve(mermaid.registerPlugins([handDrawn, elkLayouts])).catch((error: unknown) => {
+    plugins = null;
+    throw error;
+  });
+  return plugins;
+}
 
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const run = chain.then(task, task);
+  const ready = async () => {
+    await registerPlugins();
+    return task();
+  };
+  const run = chain.then(ready, ready);
   chain = run.then(
     () => undefined,
     () => undefined,
@@ -45,8 +61,8 @@ export type MermaidInspection =
 
 /**
  * Parse the diagram text Mermaid received, without trimming, so a failure's
- * line and column refer to the editor buffer. Returns the diagram database
- * when Mermaid built one.
+ * line and column refer to the editor buffer. `diagram` is Mermaid's parsed
+ * model, from `mermaid.prepare`.
  */
 export async function inspectMermaid(code: string): Promise<MermaidInspection> {
   return enqueue(async () => {
@@ -54,14 +70,9 @@ export async function inspectMermaid(code: string): Promise<MermaidInspection> {
       return { ok: false, error: new Error("Paste Mermaid markdown to render a diagram.") };
     }
     initializeFor(code, FALLBACK_THEME);
-    const api = (mermaid as { mermaidAPI?: { getDiagramFromText?: (text: string) => Promise<unknown> } }).mermaidAPI;
     try {
-      if (api?.getDiagramFromText) {
-        const diagram = await api.getDiagramFromText(code);
-        return { ok: true, diagram };
-      }
-      await mermaid.parse(code);
-      return { ok: true, diagram: null };
+      const diagram = await mermaid.prepare(code);
+      return { ok: true, diagram };
     } catch (error) {
       return { ok: false, error };
     }
@@ -69,14 +80,8 @@ export async function inspectMermaid(code: string): Promise<MermaidInspection> {
 }
 
 /**
- * Render a diagram. `fallbackTheme` is used only when the file does not set
- * `config.theme` (or a diagram-type theme). Front matter and `%%{init}%%`
- * are applied by initializing with that config before `mermaid.render`, so a
- * file theme wins over the app fallback.
- */
-/**
- * Render a copy for export with SVG text labels. Flowchart HTML labels live
- * in `foreignObject`, which svg2pdf and drawing programs drop.
+ * Render a copy for export. Colors are written out rather than left as CSS
+ * variables, so svg2pdf, a drawing program, and an image viewer show them.
  */
 export async function renderForExport(
   code: string,
@@ -85,11 +90,10 @@ export async function renderForExport(
   return enqueue(async () => {
     const trimmed = code.trim();
     if (!trimmed) throw new Error("Nothing to export yet.");
-    const config = withSvgTextLabels(withNodeLabelRoom(diagramInitConfig(trimmed, fallbackTheme)));
-    mermaid.initialize(config as Parameters<typeof mermaid.initialize>[0]);
+    initializeFor(trimmed, fallbackTheme);
     const id = `nerdgram-export-${++renderSeq}`;
     try {
-      const { svg } = await mermaid.render(id, trimmed);
+      const { svg } = await mermaid.render(id, trimmed, { config: STATIC_COLOR_OUTPUT });
       return relayoutHubSvg(padRenderedSvg(svg), code);
     } finally {
       removeMermaidTemp(id);
@@ -97,33 +101,20 @@ export async function renderForExport(
   });
 }
 
-/**
- * Render for the HTML share file. Labels are SVG text, because the share
- * sanitizer removes `foreignObject`. The preview config is put back afterwards
- * so a later preview does not inherit `htmlLabels: false`.
- */
+/** Render for the HTML share file. Mermaid 13 labels are SVG text, so this is the export render. */
 export async function renderForShare(
   code: string,
   fallbackTheme: string = FALLBACK_THEME,
 ): Promise<string> {
-  return enqueue(async () => {
-    const trimmed = code.trim();
-    if (!trimmed) throw new Error("Nothing to export yet.");
-    const id = `nerdgram-share-${++renderSeq}`;
-    try {
-      const config = withShareTextLabels(withNodeLabelRoom(diagramInitConfig(trimmed, fallbackTheme)));
-      mermaid.initialize(config as Parameters<typeof mermaid.initialize>[0]);
-      const { svg } = await mermaid.render(id, trimmed);
-      return relayoutHubSvg(padRenderedSvg(svg), code);
-    } finally {
-      const restored = withNodeLabelRoom(diagramInitConfig(trimmed || code, fallbackTheme));
-      if (restored.htmlLabels == null) restored.htmlLabels = true;
-      mermaid.initialize(restored as Parameters<typeof mermaid.initialize>[0]);
-      removeMermaidTemp(id);
-    }
-  });
+  return renderForExport(code, fallbackTheme);
 }
 
+/**
+ * Render a diagram. `fallbackTheme` is used only when the file does not set
+ * `config.theme` (or a diagram-type theme). Front matter and `%%{init}%%`
+ * are applied by initializing with that config before `mermaid.render`, so a
+ * file theme wins over the app fallback.
+ */
 export async function renderMermaid(
   code: string,
   fallbackTheme: string = FALLBACK_THEME,
