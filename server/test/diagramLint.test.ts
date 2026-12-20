@@ -238,7 +238,7 @@ describe("front matter", () => {
     const neo = byRule("---\nconfig:\n  look: neo\n---\nflowchart LR\n  A --> B\n", "front-matter");
     expect(neo).toHaveLength(1);
     expect(neo[0]?.message).toMatch(/no neo look/);
-    expect(neo[0]?.message).toMatch(/theme: neo/);
+    expect(neo[0]?.message).toMatch(/neo-dark theme\. Set theme: neo-dark and remove look: neo/);
 
     const css = byRule('---\nconfig:\n  themeCSS: ".node rect { fill: red; }"\n---\nflowchart LR\n  A --> B\n', "front-matter");
     expect(css).toHaveLength(1);

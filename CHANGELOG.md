@@ -41,6 +41,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** A 3.2.10 install that shares a data folder with this release no longer resets the style presets when one uses a Mermaid 13 theme. The preset file moves to `schemaVersion` 2 after a backup, and an older install leaves it unchanged and asks to be upgraded (#916).
 - **Fixed:** After the upgrade to Mermaid 13, the syntax reference no longer shows a copy synced on Mermaid 12. A synced copy is used only when it was made for the bundled Mermaid major version. Otherwise the reference page shows the bundled pages and says why (#917).
 - **Fixed:** `$$…$$` math labels draw again on Mermaid 13, in the editor, exports, the server, the CLI, and MCP. Mermaid 13 moved math into a plugin, which is now bundled. The `grid` and `tidy-tree` layouts are bundled too and are in the **Layout** menu. Nothing loads from the network (#918).
+- **Fixed:** A theme set in a `%%{init}%%` directive now shows in the Theme menu, and the preview, Present, HTML share, and exports use its page color. Picking another theme moves the directive into the front matter, so the change shows. The `look: neo` warning names the theme NerdGram draws, and a Mermaid 12 style preset with `look: neo` applies as that theme (#919).
 
 ## 3.2.10 "Sextant" - 2026-12-19
 

@@ -2,6 +2,8 @@ import { parseDocument } from "yaml";
 import { diagramTargetExists, isDiagramLink, parseClickLine, resolveDiagramTarget } from "./diagramLinks.js";
 import {
   diagramConfigKey,
+  effectiveDiagramTheme,
+  initDirectiveTheme,
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
   matchFrontMatter,
@@ -718,9 +720,11 @@ function lintFrontMatter(source: string): LintDiagnostic[] {
     diagnostics.push(fieldWarning(header, "theme", parsed.theme, `Theme "${parsed.theme}" is not a Mermaid theme.`));
   }
   if (parsed.look === "neo") {
-    diagnostics.push(
-      fieldWarning(header, "look", parsed.look, "Mermaid 13 has no neo look. NerdGram draws this file with the Neo theme. Set theme: neo instead."),
-    );
+    const named = initDirectiveTheme(parsed) ?? parsed.theme;
+    const message = named
+      ? `Mermaid 13 has no neo look, so this file draws with its ${named} theme. Remove look: neo.`
+      : `Mermaid 13 has no neo look. NerdGram draws this file with the ${effectiveDiagramTheme(parsed)} theme. Set theme: ${effectiveDiagramTheme(parsed)} and remove look: neo to keep that picture.`;
+    diagnostics.push(fieldWarning(header, "look", parsed.look, message));
   } else if (parsed.look && !MERMAID_LOOKS.includes(parsed.look as (typeof MERMAID_LOOKS)[number])) {
     diagnostics.push(fieldWarning(header, "look", parsed.look, `Look "${parsed.look}" is not classic or handDrawn.`));
   }

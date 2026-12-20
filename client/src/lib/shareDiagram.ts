@@ -1,6 +1,6 @@
 import { api } from "../api";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
-import { parseDiagram, FALLBACK_THEME, mermaidFallbackTheme } from "./frontMatter";
+import { effectiveDiagramTheme, parseDiagram } from "./frontMatter";
 import { renderForShare } from "./mermaidRender";
 
 /** Same safe download name a diagram share file uses. */
@@ -24,7 +24,7 @@ export async function downloadShareHtml(path: string, title: string): Promise<vo
   const parsed = parseDiagram(file.content);
   const svg = await renderForShare(file.content);
   const heading = parsed.title?.trim() || title || "diagram";
-  const background = sharePageBackground(parsed.theme ?? mermaidFallbackTheme(FALLBACK_THEME), parsed.themeVariables);
+  const background = sharePageBackground(effectiveDiagramTheme(parsed), parsed.themeVariables);
   const html = buildShareHtml({
     title: heading,
     description: parsed.description,

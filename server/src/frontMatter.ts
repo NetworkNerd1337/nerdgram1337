@@ -721,6 +721,30 @@ function withoutKey(value: Record<string, unknown>, key: string): Record<string,
 export const DEFAULT_FLOWCHART_CURVE = "basis";
 
 /**
+ * The theme a `%%{init}%%` directive sets. It wins over the front matter
+ * theme, so the Theme menu cannot change it.
+ */
+export function initDirectiveTheme(parsed: DiagramDocument): string | null {
+  if (parsed.malformed) return null;
+  return appearance(parsed.initConfig, parsed.body, "theme") ?? null;
+}
+
+/**
+ * The theme Mermaid draws a file with: a `%%{init}%%` theme, then the front
+ * matter theme, then `neo` or `neo-dark` for a Mermaid 12 `look: neo`, then
+ * the fallback. The preview page, Present, share, and exports read this, so
+ * their page color matches the drawing.
+ */
+export function effectiveDiagramTheme(parsed: DiagramDocument, fallbackTheme: string = FALLBACK_THEME): string {
+  if (parsed.malformed) return mermaidFallbackTheme(fallbackTheme);
+  const effective = deepMerge(parsed.config, parsed.initConfig);
+  const theme = appearance(effective, parsed.body, "theme");
+  if (theme) return theme;
+  if (appearance(effective, parsed.body, "look") === "neo") return isDarkMermaidTheme(fallbackTheme) ? "neo-dark" : "neo";
+  return mermaidFallbackTheme(fallbackTheme);
+}
+
+/**
  * Config passed to `mermaid.initialize` before render.
  * File `config` wins over the fallback theme. A diagram-type block wins over
  * the root `theme` / `look` / `layout`, which is Mermaid's own order.
@@ -748,12 +772,9 @@ export function diagramInitConfig(
   // Measure text with Mermaid's own font tables, so the browser, the server,
   // and every export lay a diagram out the same way.
   init.deterministic = true;
-  const fileTheme = appearance(effective, parsed.body, "theme");
   const look = appearance(effective, parsed.body, "look");
   delete init.look;
-  if (fileTheme) init.theme = fileTheme;
-  else if (look === "neo") init.theme = isDarkMermaidTheme(fallbackTheme) ? "neo-dark" : "neo";
-  else init.theme = mermaidFallbackTheme(fallbackTheme);
+  init.theme = effectiveDiagramTheme(parsed, fallbackTheme);
   if (look === "handDrawn") init.handDrawn = true;
   const layout = appearance(effective, parsed.body, "layout");
   if (layout) init.layout = layout;
@@ -918,6 +939,12 @@ function applyToDocument(doc: Document, patch: DiagramPatch): void {
  * Malformed YAML is returned untouched so autosave cannot replace it.
  */
 export function applyDiagramPatch(source: string, patch: DiagramPatch): ApplyResult {
+  // A %%{init}%% theme wins over front matter, so a new theme would not show.
+  // Move the directive into front matter first; the drawing is otherwise the same.
+  if ("theme" in patch && initDirectiveTheme(parseDiagram(source))) {
+    const moved = migrateInitDirectives(source);
+    if (moved.ok && moved.migrated) return applyDiagramPatch(moved.source, patch);
+  }
   const text = source.startsWith("\uFEFF") ? source.slice(1) : source;
   if ("layers" in patch && patch.layers !== true) {
     const blocked = layersLockMessage(text);

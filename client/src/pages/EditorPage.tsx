@@ -125,12 +125,13 @@ import {
   diagramConfigKey,
   diagramHeading,
   FALLBACK_THEME,
-  mermaidFallbackTheme,
   layoutLabel,
   lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
+  effectiveDiagramTheme,
+  initDirectiveTheme,
   migrateInitDirectives,
   parseDiagram,
   themeLabel,
@@ -1052,7 +1053,7 @@ export function EditorPage() {
             caption: withLens ? lensCaption(withLens) : undefined,
             description: parsed.description,
             fallbackTheme: FALLBACK_THEME,
-            theme: parsed.theme,
+            theme: effectiveDiagramTheme(parsed),
             themeVariables: parsed.themeVariables,
             transparent,
             isCancelled: () => renderCancel.current,
@@ -1387,8 +1388,7 @@ export function EditorPage() {
     });
   };
   const previewSurface = useMemo(() => {
-    const fallback = mermaidFallbackTheme(FALLBACK_THEME);
-    const theme = info.malformed ? fallback : (info.theme ?? fallback);
+    const theme = effectiveDiagramTheme(info);
     const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
     return {
       "--preview-surface": surface,
@@ -2099,7 +2099,7 @@ export function EditorPage() {
             <div className={`preview-toolbar${previewSingleRow ? " is-single-row" : ""}`}>
               <AppearanceSelect
                 label="Theme"
-                value={info.theme ?? ""}
+                value={initDirectiveTheme(info) ?? info.theme ?? ""}
                 emptyLabel="App default"
                 emptyTitle="App default (classic dark)"
                 options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}

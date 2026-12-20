@@ -10,6 +10,7 @@ import {
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
+  initDirectiveTheme,
   migrateInitDirectives,
   parseDiagram,
   themeLabel,
@@ -281,7 +282,7 @@ export function DiagramInfoPanel({
 
       <SelectField
         label="Theme"
-        value={info.theme ?? ""}
+        value={initDirectiveTheme(info) ?? info.theme ?? ""}
         emptyLabel="App default (classic dark)"
         options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
         disabled={locked}
