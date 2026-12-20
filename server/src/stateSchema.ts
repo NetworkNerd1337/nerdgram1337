@@ -15,21 +15,30 @@ export type StateContract = {
   migrate: (value: unknown, from: number) => unknown;
 };
 
-/** Add schemaVersion and leave the old `version` field alone. That field is the legacy format. */
+/**
+ * Each step only stamps the next schemaVersion and leaves the old `version`
+ * field alone. That field is the legacy format.
+ */
 function stampStep(value: unknown, from: number): unknown {
-  if (from !== 0) return value;
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  return { ...(value as Record<string, unknown>), schemaVersion: CURRENT_SCHEMA };
+  return { ...(value as Record<string, unknown>), schemaVersion: from + 1 };
 }
 
-function contract(id: string, matches: (name: string) => boolean): StateContract {
-  return { id, current: CURRENT_SCHEMA, matches, migrate: stampStep };
+function contract(id: string, matches: (name: string) => boolean, current = CURRENT_SCHEMA): StateContract {
+  return { id, current, matches, migrate: stampStep };
 }
+
+/**
+ * Style presets are schema 2. Mermaid 13 added theme names that 3.2.10 and
+ * earlier reject. Those releases reset a schema 1 file that holds one, and
+ * leave a newer schema alone, so a shared folder keeps its presets.
+ */
+export const STYLE_PRESETS_SCHEMA = 2;
 
 export const STATE_CONTRACTS: StateContract[] = [
   contract("updates.json", (name) => name === "updates.json"),
   contract("api-tokens.json", (name) => name === "api-tokens.json"),
-  contract("style-presets.json", (name) => name === "style-presets.json"),
+  contract("style-presets.json", (name) => name === "style-presets.json", STYLE_PRESETS_SCHEMA),
   contract("favorites.json", (name) => name === "favorites.json"),
   contract("github-sync.json", (name) => name === "github-sync.json"),
   contract("replace/operations.json", (name) => name === "replace/operations.json"),
@@ -82,17 +91,22 @@ export function isNewerSchemaPath(file: string): boolean {
 }
 
 export function isManagedStatePath(absolutePath: string): boolean {
-  const rel = metaRelative(absolutePath);
-  if (!rel) return false;
-  return contractFor(rel) != null;
+  return stateContractForPath(absolutePath) != null;
 }
 
-export function stampSchemaValue(value: unknown): unknown {
+/** The contract for a file under `.meta`, or null for any other path. */
+export function stateContractForPath(absolutePath: string): StateContract | null {
+  const rel = metaRelative(absolutePath);
+  if (!rel) return null;
+  return contractFor(rel);
+}
+
+/** Stamp the contract's current schemaVersion. A newer version is left as it is. */
+export function stampSchemaValue(value: unknown, current = CURRENT_SCHEMA): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const version = schemaVersionOf(value);
-  if (version != null && version > CURRENT_SCHEMA) return value;
-  if (version === CURRENT_SCHEMA) return value;
-  return { ...(value as Record<string, unknown>), schemaVersion: CURRENT_SCHEMA };
+  if (version != null && version >= current) return value;
+  return { ...(value as Record<string, unknown>), schemaVersion: current };
 }
 
 function metaRelative(absolutePath: string): string | null {

@@ -40,6 +40,7 @@ The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where 
 - **Server renders.** The server, `/api/v1/render`, the CLI, and MCP draw SVG in the Node process. A headless browser starts only for PNG and for a render with a lens. A render that used to fail because Chrome would not start now succeeds for SVG.
 - **CLI package.** `npm install -g nerdgram1337` installs Mermaid 13 and its ELK and hand-drawn plugins. Install the CLI again after you upgrade the server.
 - **Shared data folder.** On Mode B in [Team use](team-use.md), upgrade every instance together. An instance on Mermaid 12 draws `theme: dark` with the old dark theme, and it may not draw `classic`, `classic-dark`, `auto`, or the new layout names the way Mermaid 13 does.
+- **Style presets.** The first start on Mermaid 13 copies `.meta/style-presets.json` to `.meta/backups/` and moves it to `schemaVersion` 2. 3.2.10 and earlier leave a newer file alone. On a shared folder, an instance still on 3.2.10 then shows no presets and says that a newer NerdGram wrote the file. It does not change that file, and upgrading it brings the presets back. A preset that uses a Mermaid 13 theme, such as `classic-dark`, cannot be read by 3.2.10 at all.
 
 ## Upgrading to 3.2.10 Sextant
 

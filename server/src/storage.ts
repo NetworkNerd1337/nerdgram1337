@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { dataFileExtension } from "./dataFiles.js";
 import { getMetaPath } from "./paths.js";
-import { isManagedStatePath, isNewerSchemaPath, stampSchemaValue } from "./stateSchema.js";
+import { isNewerSchemaPath, stampSchemaValue, stateContractForPath } from "./stateSchema.js";
 import { trimSlashes } from "./trim.js";
 
 export { trimChar, trimSlashes } from "./trim.js";
@@ -394,7 +394,8 @@ export async function atomicWriteJson(absolutePath: string, value: unknown): Pro
   if (isNewerSchemaPath(absolutePath)) {
     throw Object.assign(new Error("This file was written by a newer NerdGram and was not changed."), { code: "newer-schema" });
   }
-  const stamped = isManagedStatePath(absolutePath) ? stampSchemaValue(value) : value;
+  const contract = stateContractForPath(absolutePath);
+  const stamped = contract ? stampSchemaValue(value, contract.current) : value;
   await atomicWriteText(absolutePath, `${JSON.stringify(stamped, null, 2)}\n`);
 }
 
@@ -426,7 +427,8 @@ export async function writeJsonInPlace(absolutePath: string, value: unknown): Pr
   if (isNewerSchemaPath(absolutePath)) {
     throw Object.assign(new Error("This file was written by a newer NerdGram and was not changed."), { code: "newer-schema" });
   }
-  const stamped = isManagedStatePath(absolutePath) ? stampSchemaValue(value) : value;
+  const contract = stateContractForPath(absolutePath);
+  const stamped = contract ? stampSchemaValue(value, contract.current) : value;
   await writeTextInPlace(absolutePath, `${JSON.stringify(stamped, null, 2)}\n`);
 }
 

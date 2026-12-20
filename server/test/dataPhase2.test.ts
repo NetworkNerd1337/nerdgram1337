@@ -83,6 +83,47 @@ describe("data folder phase 2", () => {
     expect(await fs.readFile(file, "utf8")).toBe(body);
   });
 
+  it("moves style presets to schema 2 after a backup, so 3.2.10 leaves the file alone", async () => {
+    await tempDir();
+    const file = path.join(dir, ".meta", "style-presets.json");
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const preset = {
+      id: "sp0123456789abcdef",
+      name: "Saved on 3.2.10",
+      style: { theme: "forest", look: null },
+    };
+    await fs.writeFile(file, `${JSON.stringify({ version: 1, defaultId: null, presets: [preset], schemaVersion: 1 })}\n`);
+    await ensureDataPrepared();
+    const migrated = JSON.parse(await fs.readFile(file, "utf8")) as { schemaVersion?: number; presets: { name: string }[] };
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.presets.map((item) => item.name)).toEqual(["Saved on 3.2.10"]);
+    const backups = await fs.readdir(path.join(dir, ".meta", "backups"));
+    const backup = backups.find((name) => name.startsWith("1-"));
+    expect(backup).toBeDefined();
+    const saved = JSON.parse(await fs.readFile(path.join(dir, ".meta", "backups", backup ?? "", "style-presets.json"), "utf8")) as { schemaVersion?: number };
+    expect(saved.schemaVersion).toBe(1);
+
+    const created = await request(app())
+      .post("/api/style-presets")
+      .set("Host", HOST)
+      .send({ name: "Mermaid 13 preset", style: { theme: "classic-dark" } });
+    expect(created.status).toBe(201);
+    const written = JSON.parse(await fs.readFile(file, "utf8")) as { schemaVersion?: number; presets: unknown[] };
+    expect(written.schemaVersion).toBe(2);
+    expect(written.presets).toHaveLength(2);
+  });
+
+  it("does not overwrite a style preset file from a newer schema", async () => {
+    await tempDir();
+    const file = path.join(dir, ".meta", "style-presets.json");
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const body = `${JSON.stringify({ version: 1, defaultId: null, presets: [], schemaVersion: 3 })}\n`;
+    await fs.writeFile(file, body);
+    await ensureDataPrepared();
+    expect(await fs.readFile(file, "utf8")).toBe(body);
+    expect(dataHealthReport().issues.some((issue) => issue.code === "newer-schema" && issue.file === "style-presets.json")).toBe(true);
+  });
+
   it("warns when another instance holds a fresh heartbeat and strict mode refuses to start", async () => {
     await tempDir();
     await fs.mkdir(path.join(dir, ".meta"), { recursive: true });

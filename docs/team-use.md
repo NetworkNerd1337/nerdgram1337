@@ -57,7 +57,7 @@ In Mode B, everything stored in the library folder is shared, so the whole team 
 - User templates, in `.templates/`
 - Notes on syntax-reference pages (`.meta/syntax-overrides.json`)
 
-Bookmarks and presets are one file each. If two people edit one of those at the same moment, the last save wins. A diagram save still detects a conflict when the file changed on disk.
+Bookmarks and presets are one file each. If two people edit one of those at the same moment, the last save wins. A diagram save still detects a conflict when the file changed on disk. Keep every install on the same release. An older install leaves a settings file that a newer release wrote, such as the style presets after the Mermaid 13 upgrade, unchanged and shows a warning until it is upgraded. [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13) has the details.
 
 **Dashboard auto-refresh** is off until this browser picks an interval. Turn it on to see diagrams a teammate added, renamed, moved, or trashed, without reloading the page. See [Dashboard refresh](features.md#dashboard-refresh).
 
