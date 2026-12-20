@@ -20,6 +20,7 @@ import {
 import { flowchartStatements } from "./diagramLint.js";
 import { parseDiagram } from "./frontMatter.js";
 import { linkSites } from "./labelEdits.js";
+import { mermaidMarkup, type MermaidMarkup } from "./mermaidMarkup.js";
 
 export type LensId = "physical" | "switching" | "routing" | "wan" | "everything";
 
@@ -246,35 +247,21 @@ function planOrThrow(source: string, request: { lens?: string | null; view?: str
  * its `<desc>`. Opacity is an attribute so the marks survive outside any
  * stylesheet: in an SVG, PNG, PDF, or HTML file.
  *
- * Self-contained on purpose: the renderer passes its source text into the
- * headless browser page, so it may not call anything outside itself.
+ * The renderer passes its source text into the headless browser page, with
+ * `mermaidMarkup`'s, and hands it `markup`. It may call nothing else outside
+ * itself.
  */
 export function dimDrawnSvg(
   doc: { querySelectorAll(selector: string): ArrayLike<Element>; documentElement: Element | null; createElementNS(ns: string, name: string): Element },
   dim: { nodes: readonly string[]; edges: readonly { from: string; to: string; n: number }[] },
   opacity: string,
   caption: string,
+  markup: MermaidMarkup = mermaidMarkup(),
 ): void {
-  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const all = (selector: string) => Array.from(doc.querySelectorAll(selector));
-  const nodes = all(".node");
-  for (const id of dim.nodes) {
-    const pattern = new RegExp(`(?:^|-)${escape(`flowchart-${id}-`)}\\d+$`);
-    nodes.find((node) => pattern.test(node.getAttribute("id") ?? ""))?.setAttribute("opacity", opacity);
-  }
-  const paths = all("path[id]");
-  const labels = all("g.edgeLabel");
+  for (const id of dim.nodes) markup.findNode(doc, id)?.setAttribute("opacity", opacity);
   for (const edge of dim.edges) {
-    const index = edge.n <= 0 ? 0 : edge.n + 1;
-    const needle = `L_${edge.from}_${edge.to}_${index}`;
-    const matches = (value: string) => value === needle || value.endsWith(`-${needle}`);
-    paths.find((path) => matches(path.getAttribute("id") ?? ""))?.setAttribute("opacity", opacity);
-    labels
-      .find((label) => {
-        const marked = label.querySelector("[data-id]");
-        return matches(marked?.getAttribute("data-id") ?? label.getAttribute("data-id") ?? "");
-      })
-      ?.setAttribute("opacity", opacity);
+    markup.findEdge(doc, edge.from, edge.to, edge.n)?.setAttribute("opacity", opacity);
+    markup.findEdgeLabel(doc, edge.from, edge.to, edge.n)?.setAttribute("opacity", opacity);
   }
   const root = doc.documentElement;
   if (root && caption) {

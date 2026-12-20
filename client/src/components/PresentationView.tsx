@@ -45,6 +45,7 @@ import { readSvgSize } from "../lib/svgBox";
 import { backgroundFromSvg, themeBackground } from "../lib/svgBackground";
 import { cssTransform, fitModeLabel, shouldSuggestRotate, ZOOM_STEP, type Size } from "../lib/viewTransform";
 import { lensCaption, lensDimmer, type LensOutput } from "../lib/lensOutput";
+import { previewNode } from "../lib/previewMarks";
 import { choiceId, parseChoiceId } from "../../../server/src/diagramLayers.ts";
 
 const CONTROL_IDLE_MS = 2500;
@@ -164,9 +165,7 @@ export function PresentationView({
     const root = stageRef.current;
     if (!root || !match || !content) return;
     root.querySelectorAll(".node.is-found").forEach((node) => node.classList.remove("is-found"));
-    const node = [...root.querySelectorAll<SVGGElement>(".node")].find((item) =>
-      item.id.includes(`flowchart-${match.id}-`),
-    );
+    const node = previewNode(root, match.id);
     if (!node) return;
     node.classList.add("is-found");
     const moved = node.getAttribute("transform")?.match(/translate\(\s*([-0-9.]+)[,\s]+([-0-9.]+)/);
