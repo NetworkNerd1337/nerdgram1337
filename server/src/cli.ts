@@ -1694,6 +1694,13 @@ function runningLine(lock: InstanceLockSnapshot): string {
   return `NerdGram is running (pid ${lock.pid}, heartbeat ${heartbeatAgeSeconds(lock)}s ago).`;
 }
 
+/** The folder report plus installs on this folder that run another release. */
+async function doctorReport(): Promise<ReturnType<typeof dataHealthReport>> {
+  const { refreshPresence } = await import("./instancePresence.js");
+  await refreshPresence().catch(() => undefined);
+  return dataHealthReport();
+}
+
 function printDoctor(io: Io, report: ReturnType<typeof dataHealthReport>, asJson: boolean, running?: InstanceLockSnapshot): number {
   const code = doctorExit(report.status);
   if (asJson) {
@@ -1823,7 +1830,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
         sameInstall: false,
       }).message,
     });
-    return printDoctor(io, dataHealthReport(), asJson);
+    return printDoctor(io, await doctorReport(), asJson);
   }
   const holder = lock ? lockHolderKind(lock) : "stale";
   if ((repair || restore) && lock && (holder === "local-server" || holder === "other-host")) {
@@ -1833,7 +1840,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
     const fetched = await doctorFromLockPort(lock.port);
     if (fetched) return printRemoteDoctor(io, fetched, asJson);
     await ensureDataPrepared({ claimLock: false });
-    return printDoctor(io, dataHealthReport(), asJson, lock);
+    return printDoctor(io, await doctorReport(), asJson, lock);
   }
   if (lock && holder === "other-host" && !repair && !restore) {
     const fetched = await doctorFromLockPort(lock.port);
@@ -1849,7 +1856,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
       sameInstall: lock.instanceId === identity.instanceId,
     });
     recordDataIssue({ code: "instance-conflict", severity: described.severity, message: described.message });
-    return printDoctor(io, dataHealthReport(), asJson);
+    return printDoctor(io, await doctorReport(), asJson);
   }
   if (restore) {
     try {
@@ -1889,7 +1896,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
     }
     throw err;
   }
-  return printDoctor(io, dataHealthReport(), asJson);
+  return printDoctor(io, await doctorReport(), asJson);
 }
 
 export async function main(argv: string[], io: Partial<Io> = {}): Promise<number> {

@@ -1,5 +1,6 @@
 import { startDiagramLintScan } from "./diagramLintCache.js";
 import { backgroundWritersPaused, releaseInstanceLock } from "./instanceLock.js";
+import { stopPresence } from "./instancePresence.js";
 import { startSyncLoopsIfEnabled, stopSyncForShutdown } from "./sync/engine.js";
 import { drainUpdateWork, startUpdateChecker } from "./updates/service.js";
 
@@ -35,5 +36,6 @@ export async function bootBackgroundTasks(): Promise<void> {
 export async function shutdownBackgroundTasks(): Promise<void> {
   await stopSyncForShutdown();
   await drainUpdateWork();
+  await stopPresence();
   await releaseInstanceLock();
 }

@@ -5,6 +5,7 @@ import { currentBootId } from "./bootId.js";
 import { recordDataIssue } from "./dataHealth.js";
 import { readInstanceBootSync, INSTANCE_LOCK_FRESH_MS } from "./instanceLock.js";
 import { getInstanceIdentity, type InstanceIdentity } from "./instanceConfig.js";
+import { getVersionInfo } from "./updates/versionInfo.js";
 import {
   LOCK_HEARTBEAT_MS,
   LOCK_STALE_MS,
@@ -35,6 +36,8 @@ export type LockRecord = {
   hostname?: string;
   /** This process boot. A later boot of the same install does not keep the lock. */
   bootId?: string;
+  /** Release of the install that holds the lock. Absent on 3.2.10 and earlier. */
+  appVersion?: string;
 };
 
 export { currentBootId };
@@ -88,6 +91,7 @@ function normalizeLock(record: LockRecord): LockRecord {
   const instanceName = optionalText(record.instanceName);
   const hostname = optionalText(record.hostname);
   const bootId = optionalText(record.bootId);
+  const appVersion = optionalText(record.appVersion);
   return {
     path: record.path,
     token: record.token,
@@ -99,6 +103,7 @@ function normalizeLock(record: LockRecord): LockRecord {
     ...(instanceName ? { instanceName } : {}),
     ...(hostname ? { hostname } : {}),
     ...(bootId ? { bootId } : {}),
+    ...(appVersion ? { appVersion } : {}),
   };
 }
 
@@ -286,6 +291,7 @@ function stampIdentity(record: LockRecord, identity: InstanceIdentity): LockReco
     instanceName: identity.instanceName,
     hostname: identity.hostname,
     bootId: currentBootId(),
+    appVersion: getVersionInfo().version,
   };
 }
 
@@ -548,6 +554,7 @@ export async function relocateLocks(
       ...(lock.instanceName ? { instanceName: lock.instanceName } : {}),
       ...(lock.hostname ? { hostname: lock.hostname } : {}),
       ...(lock.bootId ? { bootId: lock.bootId } : {}),
+      ...(lock.appVersion ? { appVersion: lock.appVersion } : {}),
     };
     await fs.rm(lockFile(lock.path), { force: true });
     if (!(await pathExists(lockFile(nextPath)))) {
@@ -561,6 +568,8 @@ export type EditorPresence = {
   instanceName: string;
   hostname: string;
   instanceId: string;
+  /** Empty for a lock written by 3.2.10 or earlier. */
+  appVersion: string;
   acquiredAt: string;
   stale: boolean;
 };
@@ -594,6 +603,7 @@ export async function listEditing(): Promise<EditorPresence[]> {
       instanceName: rowInstanceName(lock, identity),
       hostname: lock.hostname || "",
       instanceId: lock.instanceId || "",
+      appVersion: lock.appVersion || "",
       acquiredAt: lock.acquiredAt,
       stale: lock.stale,
     }))

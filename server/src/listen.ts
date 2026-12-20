@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { createApp, type CreateAppOptions, type ListenPort } from "./app.js";
 import { bootBackgroundTasks, shutdownBackgroundTasks } from "./boot.js";
+import { startPresence } from "./instancePresence.js";
 import { ensureDataRoot } from "./paths.js";
 import { ensureDataPrepared, logStartupSummary, recordDataIssue } from "./dataHealth.js";
 import { rememberInstanceLockPort } from "./instanceLock.js";
@@ -237,6 +238,9 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
           : "NerdGram checked the data folder and a background task could not start. No action is needed unless GitHub sync or update checks stay off. Restart NerdGram if they do.",
     });
   }
+
+  // Each install writes only its own presence file, so this runs while background writers are paused.
+  await startPresence();
 
   return servers;
 }

@@ -6,7 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { Link, MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../src/api";
 import { DataFolderNotes, DataHealthNotice } from "../src/components/DataHealthNotice";
 import type { DataDoctorReport, DataHealthIssue } from "../src/types";
 import { CLOUD_SYNC_DOCS_URL, syncFolderMessage } from "../../server/src/syncFolderHint.ts";
@@ -236,5 +238,76 @@ describe("dialog viewport cap", () => {
     const scrollStart = css.indexOf(".modal-scroll {");
     const scroll = css.slice(scrollStart, css.indexOf("}", scrollStart));
     expect(scroll).toContain("overflow-y: auto");
+  });
+});
+
+describe("data folder banner refresh", () => {
+  let root: Root | null = null;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("checks again when the window gets focus and when the page changes, with no timer", async () => {
+    const clean: DataDoctorReport = { ...report, status: "ok", issues: [] };
+    const mixed: DataDoctorReport = {
+      ...report,
+      issues: [
+        {
+          code: "older-than-peer",
+          severity: "warn",
+          message: "This install runs 3.5.0. Lab bench on this shared folder runs 3.5.1. Every install on a shared folder must run the same release. Upgrade this install to 3.5.1.",
+        },
+      ],
+    };
+    const doctor = vi.spyOn(api, "doctor").mockResolvedValueOnce(clean).mockResolvedValue(mixed);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter initialEntries={["/"]}>
+          <DataHealthNotice />
+          <Link to="/editors">Who's editing</Link>
+        </MemoryRouter>,
+      );
+    });
+    expect(doctor).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".data-health-banner")).toBeNull();
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(doctor).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("found 1 problem");
+    const details = [...document.querySelectorAll("button")].find((item) => item.textContent === "Details");
+    act(() => {
+      details?.click();
+    });
+    expect(document.querySelector("[role=dialog]")?.textContent).toContain("Upgrade this install to 3.5.1.");
+
+    const link = [...document.querySelectorAll("a")].find((item) => item.textContent === "Who's editing");
+    await act(async () => {
+      link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(doctor).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not fetch when the report is given", async () => {
+    const doctor = vi.spyOn(api, "doctor");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(<DataHealthNotice report={report} />);
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(doctor).not.toHaveBeenCalled();
   });
 });

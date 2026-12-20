@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { dismissDataFolder, isDataFolderDismissed, problemIssues, problemSignature } from "../lib/dataFolderNotice";
 import type { DataDoctorReport, DataHealthIssue } from "../types";
@@ -55,10 +56,29 @@ export function DataFolderNotes({ notes }: { notes: readonly DataHealthIssue[] }
   );
 }
 
+/**
+ * Asks for a fresh report when the page changes. Another install on a shared
+ * folder can start or upgrade while this tab is open. There is no timer.
+ */
+function RefetchOnRoute({ onChange }: { onChange: () => void }) {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onChange();
+  }, [pathname, onChange]);
+  return null;
+}
+
 export function DataHealthNotice({ report: given }: { report?: DataDoctorReport | null }) {
   const [fetched, setFetched] = useState<DataDoctorReport | null>(null);
   const [open, setOpen] = useState(false);
   const [dismissedOverride, setDismissedOverride] = useState<string | null>(null);
+  const [check, setCheck] = useState(0);
+  const [requestCheck] = useState(() => () => setCheck((value) => value + 1));
   const report = given !== undefined ? given : fetched;
   useEffect(() => {
     if (given !== undefined) return;
@@ -72,18 +92,33 @@ export function DataHealthNotice({ report: given }: { report?: DataDoctorReport 
     return () => {
       cancelled = true;
     };
-  }, [given]);
+  }, [given, check]);
+  useEffect(() => {
+    if (given !== undefined) return;
+    // Coming back to the tab checks again, so a release change on the shared folder shows up.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") requestCheck();
+    };
+    window.addEventListener("focus", requestCheck);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", requestCheck);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [given, requestCheck]);
 
+  const refetch = given === undefined ? <RefetchOnRoute onChange={requestCheck} /> : null;
   const problems = problemIssues(report?.issues ?? []);
   const signature = problemSignature(report?.issues ?? []);
   const store = browserStore();
   const hidden =
     signature.length > 0 && (dismissedOverride === signature || (store != null && isDataFolderDismissed(store, signature)));
-  if (problems.length === 0 || hidden) return null;
+  if (problems.length === 0 || hidden) return refetch;
   const count = problems.length;
   const files = [...new Set(problems.map((issue) => issue.file).filter((file): file is string => Boolean(file)))];
   return (
     <div className="data-health-banner" role="status">
+      {refetch}
       <p>
         NerdGram checked the data folder and found {count} {count === 1 ? "problem" : "problems"}. You need to do something.
       </p>

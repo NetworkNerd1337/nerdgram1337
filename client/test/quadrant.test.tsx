@@ -122,7 +122,7 @@ describe("quadrant", () => {
   it("lists who is editing, including a stale lock", async () => {
     editors.mockResolvedValue({
       editors: [
-        { path: "Sites/Core.mmd", instanceName: "Lab", hostname: "lab-host", instanceId: "a", acquiredAt: "2026-12-03T12:00:00.000Z", stale: false },
+        { path: "Sites/Core.mmd", instanceName: "Lab", hostname: "lab-host", instanceId: "a", appVersion: "3.5.0", acquiredAt: "2026-12-03T12:00:00.000Z", stale: false },
         { path: "Sites/Edge.mmd", instanceName: "Bench", hostname: "", instanceId: "b", acquiredAt: "2026-12-01T00:00:00.000Z", stale: true },
       ],
     });
@@ -141,6 +141,11 @@ describe("quadrant", () => {
     expect(view.host.textContent).toContain("Lab");
     expect(view.host.textContent).toContain("Stale");
     expect(view.host.textContent).toContain("Editing");
+    const headers = [...view.host.querySelectorAll(".editors-table th")].map((cell) => cell.textContent);
+    expect(headers).toEqual(["File", "Instance", "Release", "Opened", "State"]);
+    const releases = [...view.host.querySelectorAll(".editors-table tbody tr")].map((row) => row.children[2]?.textContent);
+    // A lock from 3.2.10 or earlier records no release.
+    expect(releases).toEqual(["3.5.0", "Older release"]);
   });
 
   it("falls back to 2-D without WebGL, toggles presentation, and refits", async () => {

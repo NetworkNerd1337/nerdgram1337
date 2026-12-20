@@ -44,6 +44,8 @@ Why mixed releases are not supported:
 - An older release can draw the same diagram differently, for example a Mermaid 12 install and a Mermaid 13 install.
 - An older release does not change a settings file that a newer release wrote. It shows a warning and does not let you edit that file until it is upgraded.
 
+Releases after 3.2.10 warn about mixed releases. Each running install writes a small file under `.meta/instances/` with its release and its **Instance name**, and refreshes it every minute. The data folder banner, **Settings > Data folder**, and `nerdgram doctor` name each install on the folder that runs another release and say which install to upgrade. The banner checks again when you come back to the tab or open another page. **Who's editing** shows the release of each install that has a file open. 3.2.10 and earlier do not record their release and cannot show this warning. A newer install names them as an older release instead, from the instance lock or the editor locks they hold.
+
 ## Upgrading to Mermaid 13
 
 The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently. The checks warn about `look: neo`, `themeCSS`, and a layout Mermaid 13 does not know. They do not warn about `theme: default` or `theme: dark`, because those names are still valid and now mean the new designs. See **Themes** below. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
