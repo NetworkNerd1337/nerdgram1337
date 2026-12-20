@@ -41,9 +41,11 @@
     "prepack": "node ../scripts/build-cli-package.mjs"
   },
   "dependencies": {
+    "@mermaid-js/layout-elk": "^13.0.0",
+    "@mermaid-js/plugin-hand-drawn": "^13.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "cheerio": "^1.2.0",
-    "mermaid": "^12.3.0",
+    "mermaid": "^13.0.0",
     "puppeteer": "^25.18.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.6"

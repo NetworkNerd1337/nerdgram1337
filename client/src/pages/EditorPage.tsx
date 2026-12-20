@@ -126,6 +126,8 @@ import {
   diagramHeading,
   FALLBACK_THEME,
   mermaidFallbackTheme,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -2098,7 +2100,7 @@ export function EditorPage() {
               <AppearanceSelect
                 label="Theme"
                 value={info.theme ?? ""}
-                emptyLabel="App default (dark)"
+                emptyLabel="App default (classic dark)"
                 options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(theme) => commitInfo({ theme })}
@@ -2107,10 +2109,7 @@ export function EditorPage() {
                 label="Look"
                 value={info.look ?? ""}
                 emptyLabel="Engine default"
-                options={MERMAID_LOOKS.map((look) => [
-                  look,
-                  look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic",
-                ])}
+                options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(look) => commitInfo({ look })}
               />
@@ -2118,7 +2117,7 @@ export function EditorPage() {
                 label="Layout"
                 value={info.layout ?? ""}
                 emptyLabel="Engine default"
-                options={MERMAID_LAYOUTS.map((layout) => [layout, layout === "elk" ? "ELK" : "Dagre"])}
+                options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(layout) => commitInfo({ layout })}
               />

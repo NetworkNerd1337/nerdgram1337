@@ -3,6 +3,8 @@ import { FontFamilyField } from "./FontFamilyField";
 import {
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -78,7 +80,7 @@ export function StyleFields({
           <option value="">Engine default</option>
           {MERMAID_LOOKS.map((look) => (
             <option key={look} value={look}>
-              {look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic"}
+              {lookLabel(look)}
             </option>
           ))}
         </select>
@@ -109,7 +111,7 @@ export function StyleFields({
           <option value="">Engine default</option>
           {MERMAID_LAYOUTS.map((layout) => (
             <option key={layout} value={layout}>
-              {layout === "elk" ? "ELK" : "Dagre"}
+              {layoutLabel(layout)}
             </option>
           ))}
         </select>
@@ -194,17 +196,6 @@ export function StyleFields({
           </button>
         </div>
       </fieldset>
-      <label>
-        Theme CSS
-        <textarea
-          rows={3}
-          aria-label="Preset theme CSS"
-          spellCheck={false}
-          value={style.themeCSS ?? ""}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...style, themeCSS: event.target.value || null })}
-        />
-      </label>
       <fieldset className="info-group" disabled={disabled}>
         <legend>ELK options</legend>
         <label className="info-check">

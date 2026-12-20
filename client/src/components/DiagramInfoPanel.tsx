@@ -4,6 +4,9 @@ import {
   diagramConfigKey,
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
+  isElkLayout,
+  layoutLabel,
+  lookLabel,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -288,7 +291,7 @@ export function DiagramInfoPanel({
         label="Look"
         value={info.look ?? ""}
         emptyLabel="Engine default"
-        options={MERMAID_LOOKS.map((look) => [look, look === "handDrawn" ? "Hand-drawn" : look === "neo" ? "Neo" : "Classic"])}
+        options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
         disabled={locked}
         onChange={(look) => commit({ look })}
       />
@@ -311,7 +314,7 @@ export function DiagramInfoPanel({
         label="Layout"
         value={info.layout ?? ""}
         emptyLabel="Engine default"
-        options={MERMAID_LAYOUTS.map((layout) => [layout, layout === "elk" ? "ELK" : "Dagre"])}
+        options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
         disabled={locked}
         onChange={(layout) => commit({ layout })}
       />
@@ -386,18 +389,7 @@ export function DiagramInfoPanel({
           );
         })}
       </fieldset>
-      <label>
-        Theme CSS
-        <textarea
-          rows={3}
-          value={info.themeCSS ?? ""}
-          disabled={locked}
-          aria-label="Theme CSS"
-          spellCheck={false}
-          onChange={(event) => commit({ themeCSS: event.target.value })}
-        />
-      </label>
-      {info.layout !== "dagre" && (
+      {(!info.layout || isElkLayout(info.layout)) && (
         <fieldset className="info-group" disabled={locked}>
           <legend>ELK options</legend>
           <label className="info-check">

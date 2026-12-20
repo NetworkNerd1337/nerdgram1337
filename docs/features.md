@@ -248,7 +248,7 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 - If that export returns warnings, a dismissible note lists them after the download. No warnings means no note.
 - Each picture uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu.
 - PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used.
-- SVG, PDF, and HTML are drawn again with SVG text labels so the words are in the file, not only in an HTML label. If that PDF cannot be built, the PDF is the same picture as the PNG.
+- Mermaid 13 draws every label as SVG text, so the words are in the SVG, PDF, and HTML files. Those exports are drawn again with fixed colors in place of theme CSS variables, so the file looks the same in any viewer. If that PDF cannot be built, the PDF is the same picture as the PNG.
 - The HTML file is one page you can send to someone who does not have NerdGram. The dashboard **Share** button writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file.
 
 [Share a diagram](#share-a-diagram) and [Suggest groups](#suggest-groups) are the two 2.5.5 pieces. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
@@ -257,7 +257,7 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 
 ### Pan, zoom, and Fit
 
-The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Neo dark uses Mermaid's `#333` page color. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Theme, Look, and Layout are as wide as their longest choice, and the spare space stays between Preview and Theme. Exports are unchanged, and a transparent PNG stays transparent.
+The preview canvas uses the diagram theme's page color, so a dark theme stays readable when the app is light, and a light theme stays readable when the app is dark. A `themeVariables.background` value, including one from a style preset, wins. Classic dark, Neo dark, and the Redux dark themes use Mermaid's `#333` page color. Mermaid 13's Dark theme uses its navy `#13141f`. The graph-paper grid is tinted for that surface. The preview toolbar and the code pane stay on the app theme. Theme, Look, and Layout are as wide as their longest choice, and the spare space stays between Preview and Theme. Exports are unchanged, and a transparent PNG stays transparent.
 
 The preview pane shows the diagram from the file. Drag anywhere on the picture to pan. The mouse wheel zooms toward the pointer. A trackpad pinch zooms, and a two-finger scroll pans.
 
@@ -1037,7 +1037,7 @@ Enter or a comma with nothing highlighted adds the text you typed. When that tex
 
 The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar.
 
-The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **dark**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
+The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **Classic dark**, the dark theme Mermaid 12 drew. The theme menu calls that choice **App default (classic dark)**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
 
 ### Font family
 
@@ -1049,7 +1049,13 @@ A file that already names one of the presets opens on that preset. Any other val
 
 ### Built-in values
 
-The built-in Mermaid themes are `default`, `neutral`, `dark`, `forest`, `base`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`, and `redux-dark-color`. Looks are `classic`, `handDrawn`, and `neo`. Layouts are `dagre` and `elk`.
+NerdGram bundles Mermaid 13. Its built-in themes are `default`, `dark`, `auto`, `classic`, `classic-dark`, `neutral`, `forest`, `base`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`, and `redux-dark-color`.
+
+- `default` and `dark` are Mermaid 13's new themes. `classic` and `classic-dark` are the themes Mermaid 12 called `default` and `dark`. A file that sets `theme: default` or `theme: dark` draws with the new look. Set `classic` or `classic-dark` to keep the old one.
+- `auto` follows the light or dark setting of the computer that draws the diagram.
+- Looks are `classic` and `handDrawn`. Mermaid 13 has no `neo` look. A file that still sets `look: neo` and no theme is drawn with the `neo-dark` theme, the Neo theme on NerdGram's dark default, and a warning suggests setting `theme: neo` (or `neo-dark`) instead. A theme in the file wins. The menu shows that value as **Neo (Mermaid 12)** until you change it.
+- Layouts are `layered` (Mermaid's default), `elk`, `elk.stress`, `elk.force`, `elk.mrtree`, and `elk.radial`. `dagre` still works and is shown as **Layered (dagre)**. The ELK options in Diagram info show for every `elk` layout.
+- Flowchart curves add `rounded`.
 
 ### Dashboard create row
 
@@ -1063,7 +1069,7 @@ The Syntax Reference Library opens in its own tab and has no back button. Diagra
 
 If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one.
 
-The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 12.3.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
+The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 13.0.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
 
 ### Choosing a file name
 
@@ -1087,7 +1093,7 @@ Description, notes, and tags live under `nerdgram:` because Mermaid has no field
 
 ### What a preset stores
 
-A style preset is a named copy of the style fields in Diagram info: theme, look, hand-drawn seed, layout, font family, theme variables, theme CSS, flowchart curve, ELK options (`mergeEdges` and node placement), and Gantt display. Title, description, notes, and tags stay on the diagram and are not part of a preset.
+A style preset is a named copy of the style fields in Diagram info: theme, look, hand-drawn seed, layout, font family, theme variables, flowchart curve, ELK options (`mergeEdges` and node placement), and Gantt display. Title, description, notes, and tags stay on the diagram and are not part of a preset.
 
 ### Apply and undo
 
@@ -1235,7 +1241,7 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | Unlabeled endpoints | A connection names a node that was never given a label. That is usually a typo. These are not that warning: a link to a subgraph id (`subgraph ID`, `subgraph ID["Label"]`, `subgraph "Title only"`, or a subgraph inside another); a flowchart that mostly uses bare ids, such as `A --> B`, including when one extra node has a label; a dotted `-.->` link. A case-only mismatch, such as `SouthBound` against `Southbound`, still warns, and the message names the closest id when there is one. |
 | Unused classes | A `classDef` is never applied with `class` or `:::`. `classDef default` is treated as used. |
 | Undefined classes | A `class` or `:::` name has no `classDef`. |
-| Front matter | The YAML header cannot be parsed, or a theme, look, layout, curve, ELK placement, title, description, or tag list is not one the file format accepts. |
+| Front matter | The YAML header cannot be parsed, or a theme, look, layout, curve, ELK placement, title, description, or tag list is not one the file format accepts. `look: neo` and a `themeCSS` value also warn, because Mermaid 13 no longer draws either. |
 | Broken diagram links | A `click` target that points at a workspace diagram (`nerdgram:`, `diagram:`, or a relative `.mmd` path) is missing, or the path leaves the workspace. Web links are not checked. |
 | Duplicate classes | The same class name is defined again with a different label. Repeating `class Animal` to add members is left alone. |
 | Undeclared classes | A class diagram relationship names a class that was never declared with `class` or a member line. A diagram that only uses relationships, with no `class` statement and no member line, is left alone. |

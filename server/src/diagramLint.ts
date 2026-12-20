@@ -5,6 +5,7 @@ import {
   ELK_NODE_PLACEMENTS,
   FLOWCHART_CURVES,
   matchFrontMatter,
+  LEGACY_MERMAID_LAYOUTS,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -716,11 +717,23 @@ function lintFrontMatter(source: string): LintDiagnostic[] {
   if (parsed.theme && !known.has(parsed.theme)) {
     diagnostics.push(fieldWarning(header, "theme", parsed.theme, `Theme "${parsed.theme}" is not a Mermaid theme.`));
   }
-  if (parsed.look && !MERMAID_LOOKS.includes(parsed.look as (typeof MERMAID_LOOKS)[number])) {
-    diagnostics.push(fieldWarning(header, "look", parsed.look, `Look "${parsed.look}" is not classic, handDrawn, or neo.`));
+  if (parsed.look === "neo") {
+    diagnostics.push(
+      fieldWarning(header, "look", parsed.look, "Mermaid 13 has no neo look. NerdGram draws this file with the Neo theme. Set theme: neo instead."),
+    );
+  } else if (parsed.look && !MERMAID_LOOKS.includes(parsed.look as (typeof MERMAID_LOOKS)[number])) {
+    diagnostics.push(fieldWarning(header, "look", parsed.look, `Look "${parsed.look}" is not classic or handDrawn.`));
   }
-  if (parsed.layout && !MERMAID_LAYOUTS.includes(parsed.layout as (typeof MERMAID_LAYOUTS)[number])) {
-    diagnostics.push(fieldWarning(header, "layout", parsed.layout, `Layout "${parsed.layout}" is not dagre or elk.`));
+  const layouts = new Set<string>([...MERMAID_LAYOUTS, ...LEGACY_MERMAID_LAYOUTS]);
+  if (parsed.layout && !layouts.has(parsed.layout)) {
+    diagnostics.push(
+      fieldWarning(header, "layout", parsed.layout, `Layout "${parsed.layout}" is not layered, elk, or an elk.* layout.`),
+    );
+  }
+  if (parsed.themeCSS?.trim()) {
+    diagnostics.push(
+      fieldWarning(header, "themeCSS", "", "Mermaid 13 no longer applies themeCSS. Use themeVariables, classDef, or style lines instead."),
+    );
   }
   if (parsed.flowchartCurve && !FLOWCHART_CURVES.includes(parsed.flowchartCurve as (typeof FLOWCHART_CURVES)[number])) {
     diagnostics.push(

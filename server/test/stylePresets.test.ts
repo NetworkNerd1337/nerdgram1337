@@ -117,7 +117,9 @@ describe("style presets", () => {
     expect(parsed.layout).toBe("elk");
     expect(parsed.fontFamily).toBe("IBM Plex Sans");
     expect(parsed.themeVariables.primaryColor).toBe("#112233");
-    expect(parsed.themeCSS).toContain("stroke-width");
+    // Mermaid 13 ignores themeCSS, so a preset that still carries it does not write it.
+    expect(parsed.themeCSS).toBeNull();
+    expect(parseDiagram(contentWithStyle(`---\nconfig:\n  themeCSS: ".node rect { stroke-width: 3px; }"\n---\n${BODY}`, style)).themeCSS).toBeNull();
     expect(parsed.flowchartCurve).toBe("basis");
     expect(parsed.elk.mergeEdges).toBe(true);
     expect(parsed.elk.nodePlacementStrategy).toBe("BRANDES_KOEPF");
