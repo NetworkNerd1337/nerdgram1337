@@ -3,6 +3,8 @@
 # npm updates are grouped so each directory opens one pull request, not one per package.
 # @types/node major updates are ignored in each npm directory that depends on it.
 # Server types stay on Node 22, the minimum supported runtime. Minor and patch updates still open.
+# mermaid major updates are ignored in client and server until the Mermaid 13 migration (issue 884) lands.
+# Mermaid 13 is a rewrite that changes the drawn SVG, so it moves in its own pull request. 12.x updates still open.
 
 version: 2
 updates:
@@ -36,6 +38,9 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - "version-update:semver-major"
+      - dependency-name: "mermaid"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: npm
     directory: /server
@@ -47,5 +52,8 @@ updates:
           - "*"
     ignore:
       - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "mermaid"
         update-types:
           - "version-update:semver-major"
