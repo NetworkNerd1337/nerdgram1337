@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import TurndownService from "turndown";
 import { getMetaPath, REPO_ROOT } from "./paths.js";
@@ -17,6 +18,11 @@ export type ReferenceSource = { id: string; sourceUrl: string; title: string; gr
 
 export type ReferenceManifest = {
   lastSyncedAt: string | null;
+  /**
+   * The Mermaid version installed when the pages were synced. Copies synced
+   * on Mermaid 12 have none.
+   */
+  mermaidVersion?: string;
   attribution: string;
   license: string;
   sources: string[];
@@ -233,24 +239,70 @@ function getManifestPath(root: string): string {
   return path.join(root, "manifest.json");
 }
 
-async function manifestLooksValid(root: string): Promise<boolean> {
+let installedVersion: string | null | undefined;
+
+/** The Mermaid version this server bundles, from its package.json. Null when it cannot be read. */
+export function installedMermaidVersion(): string | null {
+  if (installedVersion !== undefined) return installedVersion;
   try {
-    const raw = await fs.readFile(getManifestPath(root), "utf8");
-    const parsed = JSON.parse(raw) as { pages?: unknown };
-    return Array.isArray(parsed.pages) && parsed.pages.length > 0;
+    const pkg = createRequire(import.meta.url)("mermaid/package.json") as { version?: unknown };
+    installedVersion = typeof pkg.version === "string" ? pkg.version : null;
   } catch {
-    return false;
+    installedVersion = null;
   }
+  return installedVersion;
+}
+
+/** Major version of a version string such as "13.0.0", or null. */
+export function mermaidMajor(version: unknown): number | null {
+  if (typeof version !== "string") return null;
+  const match = /^(\d+)\./.exec(version.trim());
+  return match ? Number(match[1]) : null;
+}
+
+type DataCopyState = { usable: boolean; mermaidVersion: string | null };
+
+async function dataCopyState(root: string): Promise<DataCopyState | null> {
+  let parsed: { pages?: unknown; mermaidVersion?: unknown };
+  try {
+    parsed = JSON.parse(await fs.readFile(getManifestPath(root), "utf8")) as typeof parsed;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed.pages) || parsed.pages.length === 0) return null;
+  const mermaidVersion = typeof parsed.mermaidVersion === "string" ? parsed.mermaidVersion : null;
+  const installed = mermaidMajor(installedMermaidVersion());
+  // A copy with no version was synced on Mermaid 12. When the installed
+  // version cannot be read, keep the synced copy as before.
+  const usable = installed == null || mermaidMajor(mermaidVersion) === installed;
+  return { usable, mermaidVersion };
 }
 
 /**
- * Prefer a synced copy under the data directory when it has a manifest.
- * Otherwise serve the bundled tree at `REPO_ROOT/reference`.
+ * Prefer a synced copy under the data directory when it has a manifest and
+ * was synced for the installed Mermaid major. A copy synced for another
+ * Mermaid major, such as Mermaid 12 docs after an upgrade, is left on disk
+ * and the bundled tree at `REPO_ROOT/reference` is served instead.
  */
 export async function resolveLiveReferenceRoot(): Promise<string> {
   const data = dataReferenceRoot();
-  if (data && (await manifestLooksValid(data))) return data;
+  if (data && (await dataCopyState(data))?.usable) return data;
   return bundledReferenceRoot();
+}
+
+/**
+ * A synced copy that is not served because it documents another Mermaid
+ * major. `mermaidVersion` is null for a copy synced before versions were
+ * recorded, which is Mermaid 12.
+ */
+export type SkippedReferenceSync = { mermaidVersion: string | null; installedVersion: string | null };
+
+export async function skippedReferenceSync(): Promise<SkippedReferenceSync | null> {
+  const data = dataReferenceRoot();
+  if (!data) return null;
+  const state = await dataCopyState(data);
+  if (!state || state.usable) return null;
+  return { mermaidVersion: state.mermaidVersion, installedVersion: installedMermaidVersion() };
 }
 
 function pageFile(root: string, filename: string): string {
@@ -326,9 +378,10 @@ async function writeOverrides(map: Record<string, string>): Promise<void> {
 export async function listReference(): Promise<{
   manifest: ReferenceManifest;
   pages: ReferencePageMeta[];
+  skippedSync: SkippedReferenceSync | null;
 }> {
   const manifest = await readManifest();
-  return { manifest, pages: manifest.pages };
+  return { manifest, pages: manifest.pages, skippedSync: await skippedReferenceSync() };
 }
 
 function assertSafePageId(id: string): string {
@@ -600,8 +653,10 @@ export async function syncReference(): Promise<ReferenceManifest> {
     );
   }
 
+  const mermaidVersion = installedMermaidVersion();
   const manifest: ReferenceManifest = {
     lastSyncedAt: new Date().toISOString(),
+    ...(mermaidVersion ? { mermaidVersion } : {}),
     attribution: ATTRIBUTION,
     license: "MIT",
     sources: pages.map((p) => p.sourceUrl),

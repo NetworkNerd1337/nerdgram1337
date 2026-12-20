@@ -10,6 +10,7 @@ import { pageTitle } from "../lib/pageTitle";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { groupReferencePages } from "../lib/referenceToc";
+import { skippedSyncMessage, type SkippedReferenceSync } from "../lib/referenceSkippedSync";
 
 type PageMeta = {
   id: string;
@@ -38,6 +39,7 @@ export function ReferencePage() {
   usePageTitle(pageTitle("Syntax reference"));
   const [pages, setPages] = useState<PageMeta[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [skippedSync, setSkippedSync] = useState<SkippedReferenceSync | null>(null);
   const [attribution, setAttribution] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [content, setContent] = useState("");
@@ -70,6 +72,7 @@ export function ReferencePage() {
       const data = await api.referenceList();
       setPages(data.pages);
       setLastSyncedAt(data.manifest.lastSyncedAt);
+      setSkippedSync(data.skippedSync ?? null);
       setAttribution(data.manifest.attribution);
       const nextId =
         preferId && data.pages.some((p) => p.id === preferId)
@@ -140,6 +143,7 @@ export function ReferencePage() {
       const data = await api.referenceSync();
       setPages(data.pages);
       setLastSyncedAt(data.manifest.lastSyncedAt);
+      setSkippedSync(null);
       setAttribution(data.manifest.attribution);
       setStatus(
         `Synced ${data.pages.length} pages at ${formatSyncedAt(data.manifest.lastSyncedAt)}`,
@@ -195,6 +199,7 @@ export function ReferencePage() {
         </HeaderActions>
       </header>
       <p className="page-intro">Last synced: {formatSyncedAt(lastSyncedAt)}</p>
+      {skippedSync && <p className="page-intro">{skippedSyncMessage(skippedSync)}</p>}
       <p className="page-intro">
         Cable maps are a separate tool. Their help is on the{" "}
         <DocsLink href="/docs/docs/features.md#cable-maps">Cable map docs</DocsLink>.
