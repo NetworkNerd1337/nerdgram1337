@@ -378,7 +378,9 @@ When a lens other than **Everything**, or a finer **View**, is showing, two more
 - **Present this lens** sits next to **Present** on the preview toolbar. It opens Present on that view. A caption under the title names it, such as **WAN lens. Parts outside it are dimmed.** or **View: VLAN 10 · Users. Parts outside it are dimmed.** A diagram that Present opens through a link draws in full. Plain **Present**, **F5**, and the command palette still open the full diagram.
 - **Use current lens**, at the top of the editor's **Export** menu, is a checkbox that names the lens. It is off each time the editor opens. Checking it keeps the menu open. While it is on, SVG, PNG, the transparent PNG, JPG, PDF, and HTML draw the lens view. The title adds the lens, such as **Campus (WAN lens)**, and so does the file name, written the way every export writes it: `Campus_WAN_lens_.svg`. An SVG keeps the caption as its description, and an HTML file shows it after the diagram's description. **Mermaid with labels** and the lab exports keep the full file.
 
-With **Everything** showing and no finer view, neither control is shown. The dashboard thumbnail and **Share** on a card always draw the full diagram. The editor's Export menu has no Print. Use PDF, or print the HTML file, for a printed copy.
+With **Everything** showing and no finer view, neither control is shown. The dashboard thumbnail and **Share** on a card always draw the full diagram.
+
+Scripts and agents draw the same views without the editor. `lens` and `view` on [`/api/v1/render`](api.md#render-a-lens-or-view), `--lens` and `--view` on [`nerdgram render`](cli.md), and the same arguments on the [`nerdgram_render`](mcp.md) MCP tool dim what the view leaves out, narrow the labels to the lens, and caption the SVG the same way. They name the lens or view in the request, so the lens stored in a browser does not matter. A finer view is named by its tag, such as `VLAN 10`, without the IP plan's VLAN name. The editor's Export menu has no Print. Use PDF, or print the HTML file, for a printed copy.
 
 ### Inspector
 
@@ -436,7 +438,7 @@ A link is in a view when it carries a matching tag. `l1`, `l2`, and `l3` are one
 
 Nodes, links, labels, styles, and every line that is not a tag stay as they were. When every view except L1 is empty, the toggle unlocks. Turning layers off then removes only the `layers` key. A diagram that only has `l1` tags can turn layers off, and those lines stay as comments. Editing the text by hand is not blocked. Removing `layers: true` yourself leaves the tag lines as comments.
 
-The dashboard, thumbnails, Present, and the exports draw the full diagram. The dashboard tag filter and `nerdgram.tags` are unchanged. A diagram generated with a layered view rewrites its tag lines on **Refresh from data**, so a view you cleared can come back and lock the toggle again.
+The dashboard, thumbnails, Present, and the exports draw the full diagram. The dashboard tag filter and `nerdgram.tags` are unchanged. A diagram generated with a layered view, or from CDP or LLDP with [Tag for lenses](generate-from-data.md#tag-for-lenses), rewrites its tag lines on **Refresh from data**, so a view you cleared can come back and lock the toggle again.
 
 ### Link a diagram to an IP plan
 
@@ -1904,7 +1906,7 @@ The divider, the scrolling, the zoom, and the selection stay as they were. **Exi
 
 ### Lenses in the topology view
 
-When the diagram has layers on and at least one tag line, a **Lens** row sits under the toolbar. It has the same lens buttons and **View** picker as the [editor preview](#lenses-and-the-layer-picker). With no tag lines, or with layers off, the row is not shown and every device and link is drawn as before. Generated CDP and LLDP diagrams have no tag lines, so the row appears once you tag nodes or links, in the [inspector](#inspector) or with `nerdgram tags`.
+When the diagram has layers on and at least one tag line, a **Lens** row sits under the toolbar. It has the same lens buttons and **View** picker as the [editor preview](#lenses-and-the-layer-picker). With no tag lines, or with layers off, the row is not shown and every device and link is drawn as before. A CDP or LLDP diagram generated with [Tag for lenses](generate-from-data.md#tag-for-lenses) has `l1`, `l2`, and `l3` tags and layers on, so the row is there from the start. Without that option, the row appears once you tag nodes or links, in the [inspector](#inspector) or with `nerdgram tags`.
 
 Choosing a lens or a finer view dims the devices and links outside it, in 3-D and in 2-D, and in 2-D with WebGL off. The layout does not move and nothing is hidden. A dimmed link has no pulse. The hint after the buttons says how many devices are in the view, such as **2 of 4 devices**.
 

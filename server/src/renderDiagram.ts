@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import type { Browser, Page } from "puppeteer";
 import puppeteer from "puppeteer";
 import { padEdgeLabelBoxes, padEdgeLabelSvg, repairSvgMarkup, svgXmlError } from "./edgeLabelPadding.js";
+import { DIM_OPACITY, dimDrawnSvg, type LensDim } from "./diagramLens.js";
 import { diagramInitConfig, withNodeLabelRoom } from "./frontMatter.js";
 import { relayoutHubSvg } from "./hubLayout.js";
 import { locateParseError } from "./parseError.js";
@@ -42,6 +43,11 @@ export type RenderInput = {
    * before the file is saved.
    */
   textLabels?: boolean;
+  /**
+   * Draw one lens or view: dim the nodes and links outside it and put the
+   * caption in the SVG `<desc>`. From `planLensRender`.
+   */
+  lens?: { dim: LensDim; caption: string };
 };
 
 export type RenderOutput = {
@@ -280,6 +286,29 @@ async function draw(page: Page, source: string, background: string, textLabels =
   return drawn.svg;
 }
 
+/** Dim a lens's hidden elements in the drawn SVG, in the page, where a DOM parser is. */
+async function dimOnPage(page: Page, svg: string, lens: { dim: LensDim; caption: string }): Promise<string> {
+  return page.evaluate(
+    (markup: string, dim: LensDim, opacity: string, caption: string, dimSource: string) => {
+      const apply = new Function(
+        "doc",
+        "dim",
+        "opacity",
+        "caption",
+        `var __name = function (target) { return target; };\n${dimSource}\nreturn dimDrawnSvg(doc, dim, opacity, caption);`,
+      ) as (doc: Document, dim: LensDim, opacity: string, caption: string) => void;
+      const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+      apply(doc, dim, opacity, caption);
+      return new XMLSerializer().serializeToString(doc);
+    },
+    svg,
+    lens.dim,
+    DIM_OPACITY,
+    lens.caption,
+    dimDrawnSvg.toString(),
+  );
+}
+
 async function rasterize(page: Page, svg: string, background: string): Promise<Buffer> {
   await page.setViewport({ width: 1600, height: 1200, deviceScaleFactor: 2 });
   await page.setContent(
@@ -351,10 +380,12 @@ async function renderOnce(input: RenderInput): Promise<RenderOutput> {
     }
     const markupError = svgXmlError(cleaned) ?? (await xmlErrorOnPage(page, cleaned));
     if (markupError) throw httpFail(500, markupError, "invalid");
+    const drawn = input.lens ? await dimOnPage(page, cleaned, input.lens) : cleaned;
+    if (drawn.length > MAX_RENDER_SVG_CHARS) throw httpFail(400, "Mermaid could not render that diagram.", "invalid");
     if (input.format === "svg") {
-      return { format: "svg", contentType: "image/svg+xml; charset=utf-8", body: Buffer.from(cleaned, "utf8") };
+      return { format: "svg", contentType: "image/svg+xml; charset=utf-8", body: Buffer.from(drawn, "utf8") };
     }
-    const png = await rasterize(page, cleaned, background);
+    const png = await rasterize(page, drawn, background);
     if (png.length < 32 || png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
       throw httpFail(500, "The diagram renderer did not produce a PNG.", "renderer");
     }

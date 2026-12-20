@@ -19,6 +19,7 @@ const HOST = "127.0.0.1:8787";
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = "flowchart LR\n  A[Core] --> B[Edge]\n";
 const LABELED = "---\nnerdgram:\n  ipLabels: true\n---\nflowchart LR\n  A --> B\n  %% nerdgram:tag A vlan:10\n";
+const LAYERED = "---\nnerdgram:\n  layers: true\n---\nflowchart LR\n  A --> B\n  A --> C\n  %% nerdgram:tag A l1 l2\n  %% nerdgram:tag B l1 l2\n  %% nerdgram:tag C l1\n  %% nerdgram:tag A>B#0 l1 l2\n  %% nerdgram:tag A>C#0 l1\n";
 
 function app(extra: Parameters<typeof createApp>[0] = {}) {
   return createApp({
@@ -311,6 +312,14 @@ describe("MCP server", () => {
       expect(textOf(svg)).toContain("<svg");
       expect(textOf(svg)).not.toMatch(/"blob"/);
 
+      const lensed = await client.callTool({ name: "nerdgram_render", arguments: { source: LAYERED, format: "svg", lens: "switching" } });
+      expect(lensed.isError).not.toBe(true);
+      expect(textOf(lensed)).toContain("Switching lens. Parts outside it are dimmed.");
+      expect(textOf(lensed)).toContain('opacity=\\"0.22\\"');
+      const missing = await client.callTool({ name: "nerdgram_render", arguments: { source: LAYERED, format: "svg", lens: "wan" } });
+      expect(missing.isError).toBe(true);
+      expect(textOf(missing)).toContain("No link has a circuit tag.");
+
       const conflict = await client.callTool({
         name: "nerdgram_put",
         arguments: { path: "Mcp.mmd", content: "flowchart LR\n  A --> C\n", expectedHash: "stale-hash" },
@@ -413,6 +422,13 @@ describe("MCP server", () => {
       const baked = await client.callTool({ name: "nerdgram_get", arguments: { path: "Labeled.mmd", bakeLabels: true } });
       expect(textOf(baked)).toContain("VLAN 10");
       expect(await fs.readFile(path.join(dir, "Labeled.mmd"), "utf8")).toBe(LABELED);
+      await client.callTool({ name: "nerdgram_create", arguments: { path: "Layered.mmd", content: LAYERED } });
+      const viewed = await client.callTool({ name: "nerdgram_render", arguments: { path: "Layered.mmd", format: "svg", view: "l2" } });
+      expect(viewed.isError, textOf(viewed)).not.toBe(true);
+      expect(textOf(viewed)).toContain("L2 view. Parts outside it are dimmed.");
+      const badView = await client.callTool({ name: "nerdgram_render", arguments: { path: "Layered.mmd", format: "svg", view: "vlan:30" } });
+      expect(badView.isError).toBe(true);
+      expect(textOf(badView)).toContain("Views it has: l1, l2.");
       const onDisk = await fs.readFile(path.join(dir, "Stdio.mmd"), "utf8");
       expect(onDisk).toBe(SOURCE);
     } finally {

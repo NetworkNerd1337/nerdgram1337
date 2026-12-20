@@ -472,6 +472,7 @@ export const api = {
     localDevice?: string;
     view?: "l3" | "l2" | "layered";
     includeDown?: boolean;
+    lensTags?: boolean;
     vlan?: number;
     hosts?: string;
     title?: string;
@@ -510,6 +511,7 @@ export const api = {
     localDevice?: string;
     view?: "l3" | "l2" | "layered";
     includeDown?: boolean;
+    lensTags?: boolean;
     vlan?: number;
     hosts?: string;
     title?: string;

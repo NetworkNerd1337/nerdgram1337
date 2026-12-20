@@ -79,6 +79,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       ...(input.direction != null ? { direction: input.direction } : {}),
       ...(input.groupBy != null ? { groupBy: input.groupBy } : {}),
       ...(input.localDevice != null ? { localDevice: input.localDevice } : {}),
+      ...(input.lensTags != null ? { lensTags: input.lensTags } : {}),
       ...(input.hosts != null ? { hosts: input.hosts } : {}),
       ...(input.title != null ? { title: input.title } : {}),
       ...(input.edgesText != null ? { edgesText: input.edgesText } : {}),
@@ -139,6 +140,8 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
         ...(input.source != null ? { source: input.source } : {}),
         format: input.format,
         ...(input.background != null ? { background: input.background } : {}),
+        ...(input.lens != null ? { lens: input.lens } : {}),
+        ...(input.view != null ? { view: input.view } : {}),
       });
       if (input.format === "svg") return { format: "svg", svg: result.bytes.toString("utf8") };
       return { format: "png", png: result.bytes };

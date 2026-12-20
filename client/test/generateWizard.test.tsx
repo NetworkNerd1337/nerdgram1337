@@ -166,6 +166,13 @@ describe("generate wizard flow", () => {
     expect(document.querySelector("#generate-group-by")).toBeTruthy();
     setValue(document.querySelector<HTMLSelectElement>("#generate-group-by")!, "capability");
     render();
+    const lensTags = document.querySelector<HTMLInputElement>("#generate-lens-tags")!;
+    expect(lensTags.checked).toBe(false);
+    expect(previewRequest(state).lensTags).toBeUndefined();
+    act(() => lensTags.click());
+    render();
+    expect(state.lensTags).toBe(true);
+    expect(previewRequest(state).lensTags).toBe(true);
     const previewButton = [...document.querySelectorAll("button")].find((button) => button.textContent === "Preview");
     previewButton?.click();
     render();
@@ -174,6 +181,8 @@ describe("generate wizard flow", () => {
     expect(state.mermaid).toContain("flowchart LR");
     expect(state.mermaid).toContain('["dist-sw"]');
     expect(state.mermaid).toContain('["Switch"]');
+    expect(state.mermaid).toMatch(/%% nerdgram:tag \S+ l1 l2$/m);
+    expect(state.mermaid).toMatch(/^\s*layers: true$/m);
     expect(canCreate(state)).toBe(false);
     setValue(document.querySelector<HTMLInputElement>("#generate-name")!, "Campus");
     render();
@@ -246,6 +255,7 @@ describe("generate wizard flow", () => {
     expect(canCreate(state)).toBe(true);
     expect(previewRequest(state).format).toBe("network");
     expect(previewRequest(state).view).toBe("l3");
+    expect(previewRequest({ ...state, lensTags: true }).lensTags).toBeUndefined();
     expect(previewRequest(state).groupBy).toBe("vrf");
     expect(previewRequest(state).sourceFile).toBe("Sites/Campus.network.json");
 

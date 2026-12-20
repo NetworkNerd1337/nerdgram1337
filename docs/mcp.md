@@ -141,6 +141,8 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 
 `nerdgram_render` returns JSON in `content` and the same object as `structuredContent`. `format` `svg` is `{format, svg}`. `format` `png` is `{format, path, uri}` plus a resource link. It does not return a base64 image. On `/mcp` the file is on the machine running NerdGram. With `nerdgram mcp` the file is on the machine running the command. Render is limited to 30 calls a minute for each token, the same limit as `POST /api/v1/render`. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on is drawn with them, from the documents it links in the library.
 
+`lens` and `view` on `nerdgram_render` draw one lens or view of a flowchart with layers on, the same as `lens` and `view` on [`/api/v1/render`](api.md#render-a-lens-or-view): the nodes and links outside it are dimmed, a lens draws only its own labels, and the SVG `<desc>` names the view. A lens or view the diagram has nothing tagged for is an error that lists the ones it has. `nerdgram_tags` shows the tags that views come from.
+
 `nerdgram_duplicate` copies to `Name (copy)` when `to` is omitted, then `Name (copy 2)`. `to` is an optional workspace path for the copy. A path that already exists is a conflict and nothing is written.
 
 `nerdgram_replace_preview` writes nothing. `nerdgram_replace_apply` saves each selected diagram, so the previous text is a revision. `nerdgram_trash` moves a diagram, a tool document, or a folder to the trash.
@@ -207,7 +209,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_get` | **`path`**, `bakeLabels` | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size`. With `bakeLabels: true`, `content` has the diagram's IP, cable, and circuit labels written in and the label settings removed, and `labels` is `baked`. The file is not changed |
 | `nerdgram_export` | `path` (omit for the whole workspace) | `files`: every diagram under the folder, with its source |
 | `nerdgram_lint` | `path` or `source`, not both. Omit both to lint the workspace | `diagnostics` for one diagram. For the workspace, `diagrams`, `unreadable`, `muted`, `checked`, and `relinted` |
-| `nerdgram_render` | `path` or `source`, **`format`** (`svg` or `png`), `background` (a hex color) | `{format, svg}`, or `{format, path, uri}` and a resource link for PNG |
+| `nerdgram_render` | `path` or `source`, **`format`** (`svg` or `png`), `background` (a hex color), `lens` (`physical`, `switching`, `routing`, `wan`, or `everything`), `view` (`l1`, `l2`, `l3`, `circuits`, `vlan:<id>`, `vrf:<name>`, `site:<name>`, or `subnet:<prefix>`) | `{format, svg}`, or `{format, path, uri}` and a resource link for PNG |
 | `nerdgram_history` | **`path`**, `limit`, `cursor` | `revisions`, `retention`, `baselineCap`, and `baselineCount` |
 | `nerdgram_diff` | **`path`**, **`from`**, **`to`** (a revision id, a baseline name, or `current`) | `summary`, `counts`, `nodes`, `edges`, `clicks`, `subgraphs`, `text`, and `markdown`. The file is not changed |
 | `nerdgram_create` | **`path`**, **`content`** | `path`, `hash`, `mtimeMs`, `size`, and `revisionId` |
@@ -217,7 +219,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_move` | **`from`**, `toFolder` (empty is the root), `updateLinks` (default true) | The new `path`, `updated`, `skippedLocked`, and the `dataFiles` that moved |
 | `nerdgram_duplicate` | **`path`**, `to`, `copyData` (required when a sibling data file exists) | The copy's `path`, its `type`, and `dataFiles` |
 | `nerdgram_trash` | **`path`**, `deleteData` (required when a sibling data file exists), `confirmLinks` (default true) | `path` and `trashed` |
-| `nerdgram_generate` | **`path`**, **`data`**, **`format`**, `view`, `includeDown`, `vlan`, `direction`, `groupBy`, `localDevice`, `hosts`, `title`, `edgesText`, `storeData` (default true) | `path`, `dataPath`, `mermaid`, `counts`, and `warnings` |
+| `nerdgram_generate` | **`path`**, **`data`**, **`format`**, `view`, `includeDown`, `vlan`, `direction`, `groupBy`, `localDevice`, `lensTags` (CDP and LLDP), `hosts`, `title`, `edgesText`, `storeData` (default true) | `path`, `dataPath`, `mermaid`, `counts`, and `warnings` |
 | `nerdgram_upsert` | The same as `nerdgram_generate` | The same as generate, and `created` true or false |
 | `nerdgram_refresh` | **`path`**, `data` (omit to reread the stored file), `edgesText` | `path`, `mermaid`, the `diff`, `counts`, `warnings`, `saved`, and the new `hash` |
 | `nerdgram_replace_preview` | **`find`**, **`replace`**, `matchCase`, `wholeWord`, `regex`, `includeFrontMatter`, `scope` (`folder`, `recursive`, `paths`) | `files`, each with `path`, `hash`, and `matches`, and `totals` |

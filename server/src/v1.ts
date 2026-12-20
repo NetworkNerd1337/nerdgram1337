@@ -1,7 +1,7 @@
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { importDiagramData } from "./diagramData.js";
-import { sourceWithBakedLabels, sourceWithDiagramLabels } from "./diagramLabelSource.js";
+import { renderWithLabels, sourceWithBakedLabels } from "./diagramLabelSource.js";
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "./diagramDataFiles.js";
 import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
@@ -32,7 +32,7 @@ import {
   schemaIdForRequest,
   withRequestSchemaId,
 } from "./publishedSchemas.js";
-import { createRateLimiter, defaultRenderRate, renderDiagram, type RateLimit, type RenderFormat } from "./renderDiagram.js";
+import { createRateLimiter, defaultRenderRate, type RateLimit, type RenderFormat } from "./renderDiagram.js";
 import * as search from "./search.js";
 import * as historyApi from "./historyApi.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
@@ -434,6 +434,8 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         path: readPath(req.query.path),
         format: readFormat(req.query.format),
         background: optionalString(req.query.background, "background"),
+        lens: optionalString(req.query.lens, "lens"),
+        view: optionalString(req.query.view, "view"),
       });
     }),
     renderDiagram: asyncHandler(async (req, res) => {
@@ -447,6 +449,8 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         source,
         format: readFormat(req.body.format),
         background: optionalString(req.body.background, "background"),
+        lens: optionalString(req.body.lens, "lens"),
+        view: optionalString(req.body.view, "view"),
       });
     }),
     listTranslators: asyncHandler(async (req, res) => {
@@ -803,7 +807,7 @@ async function sendRender(
   req: Request,
   res: Response,
   limiter: ReturnType<typeof createRateLimiter>,
-  input: { path?: string; source?: string; format: RenderFormat; background?: string },
+  input: { path?: string; source?: string; format: RenderFormat; background?: string; lens?: string; view?: string },
 ): Promise<void> {
   const token = (req as AuthedRequest).apiToken;
   if (!token) throw httpFail(401, "Unauthorized", "unauthorized");
@@ -813,8 +817,9 @@ async function sendRender(
     res.status(429).json({ error: "Too many render requests.", code: "rate_limited" });
     return;
   }
-  const source = await sourceWithDiagramLabels(input.source ?? (await store.readFile(input.path || "")).content);
-  const rendered = await renderDiagram({ source, format: input.format, background: input.background });
+  const raw = input.source ?? (await store.readFile(input.path || "")).content;
+  const { rendered, plan } = await renderWithLabels(raw, input);
+  if (plan) res.setHeader("X-NerdGram-View", encodeURIComponent(plan.name));
   res.setHeader("Content-Type", rendered.contentType);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");

@@ -5,7 +5,7 @@ import { lintDiagramSource, unsavableDiagramMessage } from "../mermaidSyntax.js"
 import { readLinkedDoc } from "../linkedDocLoader.js";
 import * as store from "../fsStore.js";
 import { resolveSafePath } from "../paths.js";
-import { createRateLimiter, renderDiagram } from "../renderDiagram.js";
+import { createRateLimiter } from "../renderDiagram.js";
 import { applyReplace, previewReplace } from "../replace.js";
 import * as search from "../search.js";
 import { readListPageValues, slicePage, type ListPage } from "../pageQuery.js";
@@ -24,7 +24,7 @@ import {
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
-import { sourceWithBakedLabels, sourceWithDiagramLabels } from "../diagramLabelSource.js";
+import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
 
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
@@ -70,6 +70,7 @@ function generateBody(input: GenerateArgs): Record<string, unknown> {
     ...(input.direction != null ? { direction: input.direction } : {}),
     ...(input.groupBy != null ? { groupBy: input.groupBy } : {}),
     ...(input.localDevice != null ? { localDevice: input.localDevice } : {}),
+    ...(input.lensTags != null ? { lensTags: input.lensTags } : {}),
     ...(input.hosts != null ? { hosts: input.hosts } : {}),
     ...(input.title != null ? { title: input.title } : {}),
     ...(input.edgesText != null ? { edgesText: input.edgesText } : {}),
@@ -150,8 +151,8 @@ export function createLocalBackend(options: {
       if (!decision.ok) {
         throw httpFail(429, "Too many render requests.", "rate_limited", { retryAfterSec: decision.retryAfterSec });
       }
-      const source = await sourceWithDiagramLabels(input.source ?? (await store.readFile(input.path || "")).content);
-      const rendered = await renderDiagram({ source, format: input.format, background: input.background });
+      const raw = input.source ?? (await store.readFile(input.path || "")).content;
+      const { rendered } = await renderWithLabels(raw, input);
       if (input.format === "svg") return { format: "svg", svg: rendered.body.toString("utf8") };
       return { format: "png", png: rendered.body };
     },

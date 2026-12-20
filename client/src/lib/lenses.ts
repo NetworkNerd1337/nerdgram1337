@@ -1,13 +1,15 @@
 import type { LabelShow } from "../../../server/src/diagramLabels.ts";
 import type { LayerCatalog, LayerChoice } from "../../../server/src/diagramLayers.ts";
+import { isLensId, lensAvailable, lensRule, type LensId } from "../../../server/src/diagramLens.ts";
+
+export { lensAvailable };
+export type { LensId };
 
 /**
  * Lenses pick a layer view and the labels to draw together. A lens is a way
  * of looking at the diagram in the editor preview. It never changes the file:
  * the last lens is kept per diagram in this browser, like the layer view.
  */
-export type LensId = "physical" | "switching" | "routing" | "wan" | "everything";
-
 export type Lens = {
   id: LensId;
   name: string;
@@ -27,53 +29,33 @@ export type Lens = {
 
 export const LENSES: readonly Lens[] = [
   {
-    id: "physical",
-    name: "Physical",
-    view: { kind: "layer", id: "l1" },
-    labels: { ip: false, cable: true, circuit: false },
+    ...lensRule("physical"),
     labelsName: "Cable labels",
     labelKind: "cable",
-    emptyTitle: "Nothing is tagged l1.",
     title: "L1 view with cable labels",
   },
   {
-    id: "switching",
-    name: "Switching",
-    view: { kind: "layer", id: "l2" },
-    labels: { ip: "vlans", cable: false, circuit: false },
+    ...lensRule("switching"),
     labelsName: "VLAN labels",
     labelKind: "ip",
-    emptyTitle: "Nothing is tagged l2.",
     title: "L2 view with VLAN labels",
   },
   {
-    id: "routing",
-    name: "Routing",
-    view: { kind: "layer", id: "l3" },
-    labels: { ip: true, cable: false, circuit: false },
+    ...lensRule("routing"),
     labelsName: "IP labels",
     labelKind: "ip",
-    emptyTitle: "Nothing is tagged l3.",
     title: "L3 view with IP labels",
   },
   {
-    id: "wan",
-    name: "WAN",
-    view: { kind: "circuit" },
-    labels: { ip: false, cable: false, circuit: true },
+    ...lensRule("wan"),
     labelsName: "Circuit labels",
     labelKind: "circuit",
-    emptyTitle: "No link has a circuit tag.",
     title: "Links with a circuit, with circuit labels",
   },
   {
-    id: "everything",
-    name: "Everything",
-    view: { kind: "all" },
-    labels: null,
+    ...lensRule("everything"),
     labelsName: "Labels the file turns on",
     labelKind: null,
-    emptyTitle: "",
     title: "Every node and link, with every label the file turns on",
   },
 ];
@@ -82,20 +64,6 @@ const BY_ID = new Map<LensId, Lens>(LENSES.map((lens) => [lens.id, lens]));
 
 export function lensById(id: LensId): Lens {
   return BY_ID.get(id) ?? LENSES[LENSES.length - 1]!;
-}
-
-function isLensId(value: unknown): value is LensId {
-  return typeof value === "string" && BY_ID.has(value as LensId);
-}
-
-/** Whether the diagram has anything the lens shows. Everything always does. */
-export function lensAvailable(id: LensId, catalog: LayerCatalog): boolean {
-  if (id === "everything") return true;
-  if (!catalog.tagLines) return false;
-  if (id === "physical") return catalog.l1;
-  if (id === "switching") return catalog.l2;
-  if (id === "routing") return catalog.l3;
-  return catalog.circuits;
 }
 
 /** The lens in effect: the stored one when layers are on and it still fits, otherwise Everything. */
