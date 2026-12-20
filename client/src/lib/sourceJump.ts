@@ -111,23 +111,35 @@ export function sourceLocationFromAst(
   prepared: unknown,
   chain: readonly SourceAnchor[],
 ): SourceLocation | null {
-  const index = astIndex(prepared);
-  if (!index) return null;
+  const ast = astIndex(prepared);
+  if (!ast) return null;
   for (const anchor of chain) {
     const id = anchor.dataAst;
     if (!id) continue;
-    const range = index.get(id) ?? index.get(id.replace(/@\d+$/, ""));
+    const base = id.replace(/@\d+$/, "");
+    // A drawn node names its first mention. Its definition, such as
+    // `Atlanta[Atlanta]` after `Core --> Atlanta`, or an `ORDER {` block after a
+    // relationship, is a later occurrence: go there, as Mermaid 12 did.
+    const range = ast.definitions.get(base) ?? ast.index.get(id) ?? ast.index.get(base);
     if (range) return locationAt(source, range.start);
   }
   return null;
 }
 
-function astIndex(prepared: unknown): Map<string, AstRange> | null {
+type AstIndex = {
+  /** First range of each AST id, its name where it has one. */
+  index: Map<string, AstRange>;
+  /** For a node (`n:…`), the first occurrence that defines it: a label, a shape, or a block of members. */
+  definitions: Map<string, AstRange>;
+};
+
+function astIndex(prepared: unknown): AstIndex | null {
   if (!prepared || typeof prepared !== "object") return null;
   const parse = (prepared as { parse?: { ast?: unknown } }).parse;
   const root = parse?.ast;
   if (!root || typeof root !== "object") return null;
   const index = new Map<string, AstRange>();
+  const definitions = new Map<string, AstRange>();
   const stack: unknown[] = [root];
   let visited = 0;
   while (stack.length > 0 && visited < 50_000) {
@@ -135,11 +147,20 @@ function astIndex(prepared: unknown): Map<string, AstRange> | null {
     visited += 1;
     if (!item || typeof item !== "object") continue;
     const node = item as AstNode;
-    const range = rangeOf(node.nameRange) ?? rangeOf(node.range);
-    if (typeof node.id === "string" && range && !index.has(node.id)) index.set(node.id, range);
+    const name = rangeOf(node.nameRange);
+    const whole = rangeOf(node.range);
+    const range = name ?? whole;
+    if (typeof node.id === "string" && range) {
+      if (!index.has(node.id)) index.set(node.id, range);
+      if (node.id.startsWith("n:")) {
+        const base = node.id.replace(/@\d+$/, "");
+        const defines = (Array.isArray(node.children) && node.children.length > 0) || Boolean(name && whole && whole.end > name.end);
+        if (defines && !definitions.has(base)) definitions.set(base, range);
+      }
+    }
     if (Array.isArray(node.children)) for (let i = node.children.length - 1; i >= 0; i -= 1) stack.push(node.children[i]);
   }
-  return index;
+  return { index, definitions };
 }
 
 function rangeOf(value: unknown): AstRange | null {

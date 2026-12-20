@@ -28,6 +28,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Changed:** Mermaid 13 no longer applies `themeCSS`, so the Theme CSS box is gone from Diagram info and style presets. A file that sets `themeCSS`, or `look: neo`, gets a front matter warning that names the replacement, and applying a style preset removes an old `themeCSS` value.
 - **Changed:** `npm install -g nerdgram1337` installs Mermaid 13 with its ELK and hand-drawn plugins, so offline `nerdgram lint` and `render` draw the same picture as the server. An SVG render from the server, the CLI, `/api/v1`, or MCP no longer starts a browser. PNG and lens renders still do.
 - **Changed:** Dependabot opens one grouped pull request for `mermaid` and its `@mermaid-js` plugins, including a major version, so they move together.
+- **Fixed:** Clicking a shape in the preview again goes to where the node is defined, such as its label, its ER attribute block, or its class block, not an earlier bare mention on an edge line. Mermaid 13 names a node's first mention, so this broke with the upgrade.
 
 ## 3.2.10 "Sextant" - 2026-12-19
 

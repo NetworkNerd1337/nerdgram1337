@@ -55,6 +55,30 @@ describe("preview click to source through the Mermaid AST", () => {
     expect(subgraph?.line).toBe(5);
   }, 30_000);
 
+  it("goes to a node's definition, not an earlier bare mention, as Mermaid 12 did", async () => {
+    const flow = "flowchart LR\n  Core[Core] --> Atlanta\n  Core -->|link| Atlanta\n  Atlanta[Atlanta]\n  Plain --> Core\n";
+    const flowHost = await drawn(flow);
+    const atlanta = await jump(flow, flowHost, 'g.node[data-id="Atlanta"] text');
+    expect(atlanta?.line).toBe(4);
+    expect(lineOf(flow, atlanta)).toMatch(/^Atlanta\[Atlanta\]/);
+    // A node that is never labeled keeps its first mention.
+    expect((await jump(flow, flowHost, 'g.node[data-id="Plain"] text'))?.line).toBe(5);
+    document.body.innerHTML = "";
+
+    const er = "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER {\n    int id\n  }\n";
+    const erHost = await drawn(er);
+    const order = await jump(er, erHost, 'g.node[data-ast="n:ORDER"]');
+    expect(order?.line).toBe(3);
+    expect(lineOf(er, order)).toMatch(/^ORDER \{/);
+    expect((await jump(er, erHost, 'g.node[data-ast="n:CUSTOMER"]'))?.line).toBe(2);
+    document.body.innerHTML = "";
+
+    const cls = "classDiagram\n  Animal <|-- Dog\n  class Dog {\n    +bark()\n  }\n";
+    const clsHost = await drawn(cls);
+    expect((await jump(cls, clsHost, 'g.node[data-ast="n:Dog"]'))?.line).toBe(3);
+    expect((await jump(cls, clsHost, 'g.node[data-ast="n:Animal"]'))?.line).toBe(2);
+  }, 30_000);
+
   it("finds a sequence message, a participant, and a note", async () => {
     const source = "sequenceDiagram\n  participant A as Alice\n  A->>B: hello\n  A->>B: again\n  Note right of B: think\n";
     const host = await drawn(source);
