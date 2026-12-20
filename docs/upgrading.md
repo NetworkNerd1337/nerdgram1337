@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrade a shared data folder](#upgrade-a-shared-data-folder)
 - [Upgrading to Mermaid 13](#upgrading-to-mermaid-13)
 - [Upgrading to 3.2.10 Sextant](#upgrading-to-3210-sextant)
 - [Upgrading to 3.2.5 Sextant](#upgrading-to-325-sextant)
@@ -27,6 +28,22 @@ Paths in this document use two placeholders, always in code formatting so GitHub
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
 
+## Upgrade a shared data folder
+
+On a shared data folder, [Mode B in Team use](team-use.md#mode-b-several-instances-on-one-library), every install must run the same release. Different releases on one folder are not supported. This holds for every upgrade, not only the ones below.
+
+1. Tell everyone on the share. Ask them to save and close their diagrams.
+2. Stop every NerdGram that uses the folder: Docker containers, `npm` installs, git clones, and ZIP copies.
+3. Run [the doctor](#check-the-data-folder) on one install.
+4. Upgrade every install to the same release. Pin Docker installs to the same tag, as in [Pin a version](#pin-a-version).
+5. Start them again.
+
+Why mixed releases are not supported:
+
+- An older release does not keep fields a newer release added when it saves a file. For example, 3.0.5 and earlier drop fiber details from a cable map.
+- An older release can draw the same diagram differently, for example a Mermaid 12 install and a Mermaid 13 install.
+- An older release does not change a settings file that a newer release wrote. It shows a warning and does not let you edit that file until it is upgraded.
+
 ## Upgrading to Mermaid 13
 
 The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently. The checks warn about `look: neo`, `themeCSS`, and a layout Mermaid 13 does not know. They do not warn about `theme: default` or `theme: dark`, because those names are still valid and now mean the new designs. See **Themes** below. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
@@ -40,7 +57,7 @@ The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where 
 - **Labels.** Every label is SVG text. SVG, PDF, and HTML exports keep the words in the file, as before. Node sizes can differ by a few pixels from Mermaid 12.
 - **Server renders.** The server, `/api/v1/render`, the CLI, and MCP draw SVG in the Node process. A headless browser starts only for PNG and for a render with a lens. A render that used to fail because Chrome would not start now succeeds for SVG.
 - **CLI package.** `npm install -g nerdgram1337` installs Mermaid 13 and its ELK, grid, tidy-tree, hand-drawn, and math plugins. Install the CLI again after you upgrade the server.
-- **Shared data folder.** On Mode B in [Team use](team-use.md), upgrade every instance together. An instance on Mermaid 12 draws `theme: dark` with the old dark theme, and it may not draw `classic`, `classic-dark`, `auto`, or the new layout names the way Mermaid 13 does.
+- **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder). An instance on Mermaid 12 draws `theme: dark` with the old dark theme, and it may not draw `classic`, `classic-dark`, `auto`, or the new layout names the way Mermaid 13 does.
 - **Syntax reference.** A copy you synced on Mermaid 12 is not shown after the upgrade. The reference page shows the Mermaid 13 pages bundled with NerdGram and says so. **Sync Syntax Reference** replaces your copy with the current Mermaid docs. Your notes on reference pages are kept.
 - **Style presets.** The first start on Mermaid 13 copies `.meta/style-presets.json` to `.meta/backups/` and moves it to `schemaVersion` 2. 3.2.10 and earlier leave a newer file alone. On a shared folder, an instance still on 3.2.10 then shows no presets and says that a newer NerdGram wrote the file. It does not change that file, and upgrading it brings the presets back. A preset that uses a Mermaid 13 theme, such as `classic-dark`, cannot be read by 3.2.10 at all.
 
@@ -50,7 +67,7 @@ The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where 
 
 - A new tool adds its own files to the library: IP and VLAN plans (`.ipplan.json`). An older release does not list them.
 - A diagram can link IP plans, cable maps, circuit inventories, and rack elevations. The links and the label switches are new keys under `nerdgram:` in the front matter: `ipPlans`, `cableMaps`, `circuitInventories`, `rackElevations`, `ipLabels`, `cableLabels`, and `circuitLabels`. Tags stay `%% nerdgram:tag` comment lines. Labels are drawn, not written into the file, unless you use **Write labels into file**.
-- On a shared data folder (Mode B in [Team use](team-use.md)), upgrade every instance. 3.2.5 keeps those front matter keys when it saves a diagram, but it does not draw the labels, list IP plans, or update the links when a linked document is renamed or moved.
+- On a shared data folder, upgrade every install, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder). 3.2.5 keeps those front matter keys when it saves a diagram, but it does not draw the labels, list IP plans, or update the links when a linked document is renamed or moved.
 - `/api/v1` and MCP add routes and tools for tool documents. `nerdgram get` adds `--bake-labels`. Existing routes, tools, and commands work as before.
 
 ## Upgrading to 3.2.5 Sextant
@@ -59,7 +76,7 @@ The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where 
 
 - Three new tools add their own files to the library: circuit inventories (`.circuits.json`), change runbooks (`.runbook.json`), and rack elevations (`.racks.json`). An older release does not list them.
 - A cable map can now hold fiber cable details, splice points, and splices. A map without them is saved the same way as before.
-- On a shared data folder (Mode B in [Team use](team-use.md)), upgrade every instance before anyone edits a cable map with fiber details. An older instance does not know those fields and does not keep them when it saves that map.
+- On a shared data folder, upgrade every install before anyone edits a cable map with fiber details, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder). An older instance does not know those fields and does not keep them when it saves that map.
 - The CLI, `/api/v1`, and MCP are unchanged from 3.0.
 
 ## Upgrading toward 3.0.0 Horizon

@@ -35,6 +35,8 @@ A second browser on this process is "another window on this computer". A save st
 
 Each person runs NerdGram. Point every install at the same folder on an SMB or NFS share.
 
+**Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short.
+
 - In Settings, set Diagram folder to that share. That value is `NERDGRAM_DATA_DIR`. It is stored in the instance file on that computer, not on the share. It applies on the next start.
 - If the shell, a service file, or Docker already set `NERDGRAM_DATA_DIR`, the box is read-only and names the source. In Docker, change the volume mount.
 - Leave `NERDGRAM_STRICT_INSTANCE` unset. When it is `1`, `true`, `yes`, or `on`, NerdGram refuses to start while another copy holds the folder.
@@ -57,7 +59,7 @@ In Mode B, everything stored in the library folder is shared, so the whole team 
 - User templates, in `.templates/`
 - Notes on syntax-reference pages (`.meta/syntax-overrides.json`)
 
-Bookmarks and presets are one file each. If two people edit one of those at the same moment, the last save wins. A diagram save still detects a conflict when the file changed on disk. Keep every install on the same release. An older install leaves a settings file that a newer release wrote, such as the style presets after the Mermaid 13 upgrade, unchanged and shows a warning until it is upgraded. [Upgrading to Mermaid 13](upgrading.md#upgrading-to-mermaid-13) has the details.
+Bookmarks and presets are one file each. If two people edit one of those at the same moment, the last save wins. A diagram save still detects a conflict when the file changed on disk. Every install must run the same release. An older install leaves a settings file that a newer release wrote, such as the style presets after the Mermaid 13 upgrade, unchanged and shows a warning until it is upgraded. [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) has the steps.
 
 **Dashboard auto-refresh** is off until this browser picks an interval. Turn it on to see diagrams a teammate added, renamed, moved, or trashed, without reloading the page. See [Dashboard refresh](features.md#dashboard-refresh).
 
