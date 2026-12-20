@@ -11,10 +11,6 @@
 
 Rendering requirements is straightforward.
 
-##### Code:
-
-mermaid
-
 ```
     requirementDiagram
 
@@ -32,89 +28,15 @@ mermaid
     test_entity - satisfies -> test_req
 ```
 
-Ctrl + Enter|Run ▶
-
-## Default theme, look and layout (v12.0.0+) [​](#default-theme-look-and-layout-v12-0-0)
-
-Requirement diagrams use the `redux-color` theme and the `neo` look by default, and are laid out by [ELK](https://www.eclipse.org/elk/) rather than Dagre. Not every diagram type does — see [Per-diagram defaults](https://mermaid.js.org/config/theming.html#per-diagram-defaults) for the list and for the order in which Mermaid decides.
-
-The same diagram, drawn both ways:
-
-### With the defaults [​](#with-the-defaults)
-
-##### Code:
-
-mermaid
-
-```
-requirementDiagram
-  requirement checkout_req {
-    id: 1
-    text: Orders must be payable online.
-    risk: high
-    verifymethod: test
-  }
-  functionalRequirement payment_req {
-    id: 1.1
-    text: Card payments must be authorised.
-    risk: high
-    verifymethod: test
-  }
-  element checkout_service {
-    type: service
-  }
-  checkout_req - contains -> payment_req
-  checkout_service - satisfies -> payment_req
-```
-
-Ctrl + Enter|Run ▶
-
-### The previous appearance [​](#the-previous-appearance)
-
-Both are only defaults, so anything you set yourself wins. Naming the previous theme and look in a diagram's front matter draws it the way Mermaid did before:
-
-##### Code:
-
-mermaid
-
-```
----
-config:
-  theme: default
-  look: classic
-  layout: dagre
----
-requirementDiagram
-  requirement checkout_req {
-    id: 1
-    text: Orders must be payable online.
-    risk: high
-    verifymethod: test
-  }
-  functionalRequirement payment_req {
-    id: 1.1
-    text: Card payments must be authorised.
-    risk: high
-    verifymethod: test
-  }
-  element checkout_service {
-    type: service
-  }
-  checkout_req - contains -> payment_req
-  checkout_service - satisfies -> payment_req
-```
-
-Ctrl + Enter|Run ▶
-
-Passing the same three keys to `mermaid.initialize()` does it for every diagram on the page, and scoping the theme and look to one diagram type — `mermaid.initialize({ layout: 'dagre', requirement: { theme: 'default', look: 'classic' } })` — does it for that type alone. `layout` is a top-level option, so it applies to every diagram.
+Try editing the code
 
 ## Syntax [​](#syntax)
 
 There are three types of components to a requirement diagram: requirement, element, and relationship.
 
-The grammar for defining each is defined below. Words denoted in angle brackets, such as `<word>`, are enumerated keywords that have options elaborated in a table. `user_defined_...` is use in any place where user input is expected.
+The grammar for defining each is defined below. Words denoted in angle brackets, such as `<word>`, are enumerated keywords that have options elaborated in a table. `user_defined_...` is used in any place where user input is expected.
 
-An important note on user text: all input can be surrounded in quotes or not. For example, both `id: "here is an example"` and `id: here is an example` are both valid. However, users must be careful with unquoted input. The parser will fail if another keyword is detected.
+An important note on user text: all input can be surrounded in quotes or not. For example, both `id: "here is an example"` and `id: here is an example` are valid. However, users must be careful with unquoted input. The parser will fail if another keyword is detected.
 
 ### Requirement [​](#requirement)
 
@@ -167,10 +89,6 @@ In places where user defined text is possible (like names, requirement text, ele
 
 Example:
 
-##### Code:
-
-mermaid
-
 ```
 requirementDiagram
 
@@ -182,7 +100,7 @@ requirement "__test_req__" {
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Relationship [​](#relationship)
 
@@ -209,10 +127,6 @@ Each relationship is labeled in the diagram.
 ## Larger Example [​](#larger-example)
 
 This example uses all features of the diagram.
-
-##### Code:
-
-mermaid
 
 ```
     requirementDiagram
@@ -284,7 +198,7 @@ mermaid
     test_req <- copies - test_entity2
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Direction [​](#direction)
 
@@ -296,10 +210,6 @@ The diagram can be rendered in different directions using the `direction` statem
 -   `RL` - Right to Left
 
 Example:
-
-##### Code:
-
-mermaid
 
 ```
 requirementDiagram
@@ -320,7 +230,7 @@ element test_entity {
 test_entity - satisfies -> test_req
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Styling [​](#styling)
 
@@ -329,10 +239,6 @@ Requirements and elements can be styled using direct styling or classes. As a ru
 ### Direct Styling [​](#direct-styling)
 
 Use the `style` keyword to apply CSS styles directly:
-
-##### Code:
-
-mermaid
 
 ```
 requirementDiagram
@@ -352,15 +258,11 @@ style test_req fill:#ffa,stroke:#000, color: green
 style test_entity fill:#f9f,stroke:#333, color: blue
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Class Definitions [​](#class-definitions)
 
 Define reusable styles using `classDef`:
-
-##### Code:
-
-mermaid
 
 ```
 requirementDiagram
@@ -380,7 +282,7 @@ classDef important fill:#f96,stroke:#333,stroke-width:4px
 classDef test fill:#ffa,stroke:#000
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Default class [​](#default-class)
 
@@ -420,10 +322,6 @@ test_elem:::myClass
 
 ### Combined Example [​](#combined-example)
 
-##### Code:
-
-mermaid
-
 ```
 requirementDiagram
 
@@ -444,4 +342,4 @@ class test_entity important
 style test_entity fill:#f9f,stroke:#333
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

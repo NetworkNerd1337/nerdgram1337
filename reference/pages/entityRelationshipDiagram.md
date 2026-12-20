@@ -13,10 +13,6 @@ Note that practitioners of ER modelling almost always refer to _entity types_ si
 
 Mermaid can render ER diagrams
 
-##### Code:
-
-mermaid
-
 ```
 ---
 title: Order example
@@ -27,17 +23,13 @@ erDiagram
     CUSTOMER }|..|{ DELIVERY-ADDRESS : uses
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Entity names are often capitalised, although there is no accepted standard on this, and it is not required in Mermaid.
 
 Relationships between entities are represented by lines with end markers representing cardinality. Mermaid uses the most popular crow's foot notation. The crow's foot intuitively conveys the possibility of many instances of the entity that it connects to.
 
 ER diagrams can be used for various purposes, ranging from abstract logical models devoid of any implementation details, through to physical models of relational database tables. It can be useful to include attribute definitions on ER diagrams to aid comprehension of the purpose and meaning of entities. These do not necessarily need to be exhaustive; often a small subset of attributes is enough. Mermaid allows them to be defined in terms of their _type_ and _name_.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -59,87 +51,9 @@ erDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 When including attributes on ER diagrams, you must decide whether to include foreign keys as attributes. This probably depends on how closely you are trying to represent relational table structures. If your diagram is a _logical_ model which is not meant to imply a relational implementation, then it is better to leave these out because the associative relationships already convey the way that entities are associated. For example, a JSON data structure can implement a one-to-many relationship without the need for foreign key properties, using arrays. Similarly an object-oriented programming language may use pointers or references to collections. Even for models that are intended for relational implementation, you might decide that inclusion of foreign key attributes duplicates information already portrayed by the relationships, and does not add meaning to entities. Ultimately, it's your choice.
-
-## Default theme, look and layout (v12.0.0+) [​](#default-theme-look-and-layout-v12-0-0)
-
-Entity relationship diagrams use the `redux-color` theme and the `neo` look by default, and are laid out by [ELK](https://www.eclipse.org/elk/) rather than Dagre. Not every diagram type does — see [Per-diagram defaults](https://mermaid.js.org/config/theming.html#per-diagram-defaults) for the list and for the order in which Mermaid decides.
-
-The same diagram, drawn both ways:
-
-### With the defaults [​](#with-the-defaults)
-
-##### Code:
-
-mermaid
-
-```
-erDiagram
-  CUSTOMER ||--o{ ORDER : places
-  ORDER ||--|{ LINE_ITEM : contains
-  PRODUCT ||--o{ LINE_ITEM : "appears in"
-  CUSTOMER {
-    string name
-    string email
-  }
-  ORDER {
-    int id
-    date placedAt
-  }
-  LINE_ITEM {
-    int quantity
-    float price
-  }
-  PRODUCT {
-    string sku
-    string title
-  }
-```
-
-Ctrl + Enter|Run ▶
-
-### The previous appearance [​](#the-previous-appearance)
-
-Both are only defaults, so anything you set yourself wins. Naming the previous theme and look in a diagram's front matter draws it the way Mermaid did before:
-
-##### Code:
-
-mermaid
-
-```
----
-config:
-  theme: default
-  look: classic
-  layout: dagre
----
-erDiagram
-  CUSTOMER ||--o{ ORDER : places
-  ORDER ||--|{ LINE_ITEM : contains
-  PRODUCT ||--o{ LINE_ITEM : "appears in"
-  CUSTOMER {
-    string name
-    string email
-  }
-  ORDER {
-    int id
-    date placedAt
-  }
-  LINE_ITEM {
-    int quantity
-    float price
-  }
-  PRODUCT {
-    string sku
-    string title
-  }
-```
-
-Ctrl + Enter|Run ▶
-
-Passing the same three keys to `mermaid.initialize()` does it for every diagram on the page, and scoping the theme and look to one diagram type — `mermaid.initialize({ layout: 'dagre', er: { theme: 'default', look: 'classic' } })` — does it for that type alone. `layout` is a top-level option, so it applies to every diagram.
 
 ## Syntax [​](#syntax)
 
@@ -172,31 +86,23 @@ Only the `first-entity` part of a statement is mandatory. This makes it possible
 
 Entity names, relationships, and attributes all support unicode text.
 
-##### Code:
-
-mermaid
-
 ```
 erDiagram
     "This ❤ Unicode"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Markdown formatting [​](#markdown-formatting)
 
 Markdown formatting and text is also supported.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
     "This **is** _Markdown_"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Relationship Syntax [​](#relationship-syntax)
 
@@ -348,21 +254,13 @@ optionally to
 
 _non-identifying_
 
-##### Code:
-
-mermaid
-
 ```
 erDiagram
     CAR ||--o{ NAMED-DRIVER : allows
     PERSON }o..o{ NAMED-DRIVER : is
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
 erDiagram
@@ -370,15 +268,11 @@ erDiagram
     PERSON many(0) optionally to 0+ NAMED-DRIVER : is
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Attributes [​](#attributes)
 
 Attributes can be defined for entities by specifying the entity name followed by a block containing multiple `type name` pairs, where a block is delimited by an opening `{` and a closing `}`. The attributes are rendered inside the entity boxes. For example:
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -396,17 +290,13 @@ erDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The `type` values must begin with an alphabetic character and may contain digits, hyphens, underscores, parentheses and square brackets. The `name` values follow a similar format to `type`, but may start with an asterisk as another option to indicate an attribute is a primary key. Other than that, there are no restrictions, and there is no implicit set of valid data types.
 
 #### Optional attribute types (v11.16.0+) [​](#optional-attribute-types-v11-16-0)
 
 Attribute `type` values may end with `?` to indicate an optional or nullable type.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -417,15 +307,11 @@ erDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Entity Name Aliases [​](#entity-name-aliases)
 
 An alias can be added to an entity using square brackets. If provided, the alias will be showed in the diagram instead of the entity name. Alias names follow all of the same rules as entity names.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -439,15 +325,11 @@ erDiagram
     p ||--o| a : has
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Attribute Keys and Comments [​](#attribute-keys-and-comments)
 
 Attributes may also have a `key` or comment defined. Keys can be `PK`, `FK` or `UK`, for Primary Key, Foreign Key or Unique Key (markdown formatting and unicode is not supported for keys). To specify multiple key constraints on a single attribute, separate them with a comma (e.g., `PK, FK`). A `comment` is defined by double quotes at the end of an attribute. Comments themselves cannot have double-quote characters in them.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -473,17 +355,13 @@ erDiagram
     MANUFACTURER only one to zero or more CAR : makes
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Direction [​](#direction)
 
 The direction statement declares the direction of the diagram.
 
 This declares that the diagram is oriented from top to bottom (`TB`). This can be reversed to be oriented from bottom to top (`BT`).
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -506,13 +384,9 @@ erDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This declares that the diagram is oriented from left to right (`LR`). This can be reversed to be oriented from right to left (`RL`).
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -535,7 +409,7 @@ erDiagram
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Possible diagram orientations are:
 
@@ -557,10 +431,6 @@ end
 ```
 
 An example below:
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -585,15 +455,11 @@ erDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 A subgraph always has an `id`, and optionally a `title`.
 
 If the subgraph name is a single word, it is used as both id and title:
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -602,13 +468,9 @@ erDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 If the subgraph identifier contains more than one word, it must be written in `quotes`. In this case, the quoted value is used both as the id and the title.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -617,13 +479,9 @@ erDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 You can also set an explicit id for the subgraph.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -632,9 +490,9 @@ erDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-INFO
+NOTE
 
 Subgraphs are always referenced by their id, never by their title.
 
@@ -647,10 +505,6 @@ This is important when defining relationships involving subgraphs.
 #### Relationships involving subgraphs [​](#relationships-involving-subgraphs)
 
 It is also possible to define relationships to and from subgraphs.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -671,15 +525,11 @@ erDiagram
     title2 ||--|| C2 : links
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Direction in subgraphs [​](#direction-in-subgraphs)
 
 A subgraph can define its own layout direction.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -700,15 +550,11 @@ erDiagram
     B1 ||--|| B2 : links
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Styling a node [​](#styling-a-node)
 
 It is possible to apply specific styles such as a thicker border or a different background color to a node.
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -717,7 +563,7 @@ erDiagram
     style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 It is also possible to attach styles to a list of nodes in one statement:
 
@@ -761,10 +607,6 @@ Multiple classes can be attached at the same time as well:
 
 A shorter form of adding a class is to attach the classname to the node using the `:::`operator as per below:
 
-##### Code:
-
-mermaid
-
 ```
 erDiagram
     direction TB
@@ -783,13 +625,9 @@ erDiagram
     classDef someclass fill:#f96
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This form can be used when declaring relationships between entities:
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -811,7 +649,7 @@ erDiagram
     classDef foobar stroke:#00f
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Similar to the class statement, the shorthand syntax can also apply multiple classes at once:
 
@@ -828,10 +666,6 @@ If a class is named default it will be assigned to all classes without specific 
 ```
 
 > **Note:** Custom styles from style or other class statements take priority and will overwrite the default styles. (e.g. The `default` class gives nodes a background color of pink but the `blue` class will give that node a background color of blue if applied.)
-
-##### Code:
-
-mermaid
 
 ```
 erDiagram
@@ -854,36 +688,32 @@ erDiagram
     classDef foobar stroke:#00f
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
 ### Layout [​](#layout)
 
-The layout of the diagram is handled by [`render()`](https://mermaid.js.org/config/setup/mermaid/interfaces/Mermaid.html#render). The default layout is the ELK (Eclipse Layout Kernel) layout, which suits larger and more-complex diagrams. For more information, see [Customizing ELK Layout](https://mermaid.js.org/intro/syntax-reference.html#customizing-elk-layout).
+The layout of the diagram is handled by [`render()`](https://mermaid.js.org/config/usage.html#api-reference). The default is Mermaid's built-in `layered` engine.
 
-To use the classic Dagre layout instead, set it in your YAML frontmatter's `config`:
+For larger or more complex diagrams you can use the ELK (Eclipse Layout Kernel) layout instead. It is an optional package: install and register `@mermaid-js/layout-elk` (see [Plugins & Layouts](https://mermaid.js.org/config/plugins.html#layouts)), then name the layout in the diagram's YAML frontmatter:
 
 yaml
 
 ```
 ---
 config:
-  layout: dagre
+  layout: elk
 ---
 ```
 
 Your Mermaid code should be similar to the following:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 title: Order example
 config:
-    layout: dagre
+    layout: elk
 ---
 erDiagram
     CUSTOMER ||--o{ ORDER : places
@@ -891,4 +721,4 @@ erDiagram
     CUSTOMER }|..|{ DELIVERY-ADDRESS : uses
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

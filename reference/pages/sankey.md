@@ -15,10 +15,6 @@ The things being connected are called nodes and the connections are called links
 
 This example taken from [observable](https://observablehq.com/@d3/sankey/2?collection=@d3/d3-sankey). It may be rendered a little bit differently, though, in terms of size and colors.
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -97,11 +93,11 @@ Wave,Electricity grid,19.013
 Wind,Electricity grid,289.366
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
-The idea behind syntax is that a user types `sankey` keyword first, then pastes raw CSV below and get the result.
+The idea behind syntax is that a user types `sankey` keyword first, then pastes raw CSV below and gets the result.
 
 It implements CSV standard as [described here](https://www.ietf.org/rfc/rfc4180.txt) with subtle **differences**:
 
@@ -112,10 +108,6 @@ It implements CSV standard as [described here](https://www.ietf.org/rfc/rfc4180.
 
 It is implied that 3 columns inside CSV should represent `source`, `target` and `value` accordingly:
 
-##### Code:
-
-mermaid
-
 ```
 sankey
 
@@ -125,15 +117,11 @@ Electricity grid,Heating and cooling - homes,113.726
 Electricity grid,H2 conversion,27.14
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Empty Lines [​](#empty-lines)
 
 CSV does not support empty lines without comma delimiters by default. But you can add them if needed:
-
-##### Code:
-
-mermaid
 
 ```
 sankey
@@ -145,15 +133,11 @@ Bio-conversion,Solid,280.322
 Bio-conversion,Gas,81.144
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Commas [​](#commas)
 
 If you need to have a comma, wrap it in double quotes:
-
-##### Code:
-
-mermaid
 
 ```
 sankey
@@ -162,15 +146,11 @@ Pumped heat,"Heating and cooling, homes",193.026
 Pumped heat,"Heating and cooling, commercial",70.672
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Double Quotes [​](#double-quotes)
 
-If you need to have double quote, put a pair of them inside quoted string:
-
-##### Code:
-
-mermaid
+If you need to have a double quote, put a pair of them inside quoted string:
 
 ```
 sankey
@@ -179,7 +159,7 @@ Pumped heat,"Heating and cooling, ""homes""",193.026
 Pumped heat,"Heating and cooling, ""commercial""",70.672
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 
@@ -205,11 +185,11 @@ html
 
 ### Links Coloring [​](#links-coloring)
 
-You can adjust links' color by setting `linkColor` to one of those:
+You can adjust links' color by setting `linkColor` to one of these:
 
 -   `source` - link will be of a source node color
 -   `target` - link will be of a target node color
--   `gradient` - link color will be smoothly transient between source and target node colors
+-   `gradient` - link color will smoothly transition between source and target node colors
 -   hex code of color, like `#a1a1a1`
 
 ### Node Alignment [​](#node-alignment)
@@ -228,10 +208,6 @@ You can change how node labels are rendered by setting `labelStyle`:
 -   `legacy` (default) - plain text labels, positioned based on node x-coordinate
 -   `outlined` - labels with a background stroke for improved readability, positioned based on node layer relative to the central node
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -246,7 +222,7 @@ Electricity grid,Industry,342.165
 Electricity grid,Losses,56.691
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Node Width and Padding (v11.15.0+) [​](#node-width-and-padding-v11-15-0)
 
@@ -254,10 +230,6 @@ You can customize the node dimensions:
 
 -   `nodeWidth` - width of the node rectangles in pixels (default: `10`)
 -   `nodePadding` - vertical padding between nodes in pixels (default: `12`)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -274,15 +246,11 @@ Electricity grid,Industry,342.165
 Electricity grid,Losses,56.691
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Custom Node Colors (v11.15.0+) [​](#custom-node-colors-v11-15-0)
 
 You can assign specific colors to nodes using the `nodeColors` map. Nodes not listed will use the default color scheme. Values must be valid CSS colors (hex, `rgb()`, `hsl()`, or named colors).
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -301,4 +269,4 @@ Electricity grid,Industry,342.165
 Electricity grid,Losses,56.691
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

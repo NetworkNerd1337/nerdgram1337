@@ -11,10 +11,6 @@
 
 ## Example [​](#example)
 
-##### Code:
-
-mermaid
-
 ```
 quadrantChart
     title Reach and engagement of campaigns
@@ -32,15 +28,15 @@ quadrantChart
     Campaign F: [0.35, 0.78]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
-INFO
+NOTE
 
 If there are no points available in the chart both **axis** text and **quadrant** will be rendered in the center of the respective quadrant. If there are points **x-axis** labels will rendered from the left of the respective quadrant also they will be displayed at the bottom of the chart, and **y-axis** labels will be rendered at the bottom of the respective quadrant, the quadrant text will render at the top of the respective quadrant.
 
-INFO
+NOTE
 
 For points x and y value min value is 0 and max value is 1.
 
@@ -277,10 +273,6 @@ Title color
 
 ## Example on config and theme [​](#example-on-config-and-theme)
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
@@ -299,7 +291,7 @@ quadrantChart
   quadrant-4 Delete
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Point styling [​](#point-styling)
 
@@ -352,7 +344,7 @@ stroke-color
 
 Border color of the point (useless when stroke-width is not specified)
 
-INFO
+NOTE
 
 Order of preference:
 
@@ -361,10 +353,6 @@ Order of preference:
 3.  Theme styles
 
 ## Example on styling [​](#example-on-styling)
-
-##### Code:
-
-mermaid
 
 ```
 quadrantChart
@@ -386,4 +374,4 @@ quadrantChart
   classDef class3 color: #f00fff, radius : 10
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code

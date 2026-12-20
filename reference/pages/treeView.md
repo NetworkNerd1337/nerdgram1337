@@ -1,15 +1,11 @@
 <!-- Source: https://mermaid.js.org/syntax/treeView.html -->
 <!-- License: MIT (Mermaid documentation) -->
 
-# Tree View
+# TreeView
 
 > Offline mirror for NerdGram1337. Upstream: [https://mermaid.js.org/syntax/treeView.html](https://mermaid.js.org/syntax/treeView.html)
 
 # TreeView Diagram (v11.14.0+) [​](#treeview-diagram-v11-14-0)
-
-WARNING
-
-TreeView diagrams are in beta. Diagrams start with the `treeView-beta` keyword, and the syntax may still change in a backwards-incompatible way before it is declared stable.
 
 ## Introduction [​](#introduction)
 
@@ -17,14 +13,14 @@ A TreeView diagram is used to represent hierarchical data in the form of a direc
 
 ## Syntax [​](#syntax)
 
-The structure of the tree depends only on indentation. Labels can be **bare** (unquoted) or **quoted** (for names containing spaces).
+Diagrams start with the `treeView` keyword (available from v13; earlier versions require `treeView-beta`, which still works as an alias). The structure of the tree depends only on indentation. Labels can be **bare** (unquoted) or **quoted** (for names containing spaces).
 
 -   Directories are indicated by a trailing `/` on the label — they render in bold text.
 -   Icons are hidden by default — enable the built-in file/folder icons with the `showIcons` config option, or set one per node with `icon()`.
 -   Quoted labels (`"my file"`) support spaces in names.
 
 ```
-treeView-beta
+treeView
     my-project/
         src/
             index.js
@@ -35,7 +31,7 @@ treeView-beta
 Quoted labels (backward compatible):
 
 ```
-treeView-beta
+treeView
     "my project"
         "folder with spaces"
             "file.js"
@@ -47,12 +43,8 @@ As an alternative to indentation, you can use box-drawing characters to define t
 
 Both standard (`├──`, `└──`, `│`) and heavy (`┣━━`, `┗━━`, `┃`) Unicode variants are supported.
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
 ├── src/
 │   ├── index.ts
 │   └── utils.ts
@@ -60,16 +52,12 @@ treeView-beta
 └── README.md
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 All annotations work the same way — just append them after the label:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
 ├── src/
 │   ├── App.tsx :::highlight icon(logos:react) ## main component
 │   └── index.ts ## entry point
@@ -78,16 +66,12 @@ treeView-beta
 └── package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Depth is inferred from the column position of the branch character, so deeper nesting works naturally:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
 ├── packages/
 │   ├── mermaid/
 │   │   ├── src/
@@ -99,9 +83,11 @@ treeView-beta
 └── README.md
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-> **Note:** If a parse error occurs, line numbers in the error message refer to your original input. Tab characters are automatically expanded to spaces.
+NOTE
+
+If a parse error occurs, line numbers in the error message refer to your original input. Tab characters are automatically expanded to spaces.
 
 ## Annotations [​](#annotations)
 
@@ -109,45 +95,33 @@ Ctrl + Enter|Run ▶
 
 Annotate a node with `:::className` to apply a CSS class. A built-in `highlight` class is provided:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
     src/
         App.tsx :::highlight
         index.js
     package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Inline descriptions with `##` [​](#inline-descriptions-with)
 
 Add a visible description after `##` — rendered next to the label in italic:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
     src/
         index.js ## app entry point
         config.ts ## runtime configuration
     package.json ## project manifest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Icons [​](#icons)
 
 Icons are hidden by default. Set the `showIcons` config option to `true` to show the built-in icons — `file` for files and `folder` for directories:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -155,21 +129,17 @@ config:
   treeView:
     showIcons: true
 ---
-treeView-beta
+treeView
     src/
         index.js
     package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### File-type icons via config maps [​](#file-type-icons-via-config-maps)
 
-Mermaid ships no filename/extension mapping — file-type icons are fully user-configured through the `filenameIcons` and `extensionIcons` config options, using icons from a registered [icon pack](https://mermaid.js.org/config/icons.html) such as [material-icon-theme](https://icon-sets.iconify.design/material-icon-theme/). Values are resolved like `icon()` references — `pack:name` is used as-is, unprefixed names resolve via `defaultIconPack`, and `none` hides the icon for matching files. Directories and unmapped files keep the built-in `folder`/`file` icons:
-
-##### Code:
-
-mermaid
+Mermaid ships no filename/extension mapping — file-type icons are fully user-configured through the `filenameIcons` and `extensionIcons` config options, using icons from a registered [icon pack](https://mermaid.js.org/config/plugins.html#icons) such as [material-icon-theme](https://icon-sets.iconify.design/material-icon-theme/). Values are resolved like `icon()` references — `pack:name` is used as-is, unprefixed names resolve via `defaultIconPack`, and `none` hides the icon for matching files. Directories and unmapped files keep the built-in `folder`/`file` icons:
 
 ```
 ---
@@ -184,7 +154,7 @@ config:
       .tsx: react-ts
       .txt: none
 ---
-treeView-beta
+treeView
     src/
         App.tsx
         utils.ts
@@ -193,39 +163,31 @@ treeView-beta
     README.md
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Icon overrides with icon() [​](#icon-overrides-with-icon)
 
-Set a node's icon explicitly with `icon(name)`, where `name` is any icon from a registered [icon pack](https://mermaid.js.org/config/icons.html), referenced as `pack:name`. Explicit icons always render, even when `showIcons` is off:
-
-##### Code:
-
-mermaid
+Set a node's icon explicitly with `icon(name)`, where `name` is any icon from a registered [icon pack](https://mermaid.js.org/config/plugins.html#icons), referenced as `pack:name`. Explicit icons always render, even when `showIcons` is off:
 
 ```
-treeView-beta
+treeView
     src/
         App.tsx icon(logos:react)
         index.js
     package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 When `defaultIconPack` is set, unprefixed names resolve in that pack — `icon(rust)` becomes shorthand for `icon(material-icon-theme:rust)`. The built-in `file` and `folder` icons can always be referenced without a prefix, e.g. `icon(folder)`.
 
-INFO
+NOTE
 
-Icon packs are not bundled with Mermaid — they must be registered with `registerIconPacks` by the site embedding the diagram. See [registering icon packs](https://mermaid.js.org/config/icons.html). An unregistered icon renders as a question mark.
+Icon packs are not bundled with Mermaid — they must be registered with `registerIconPacks` by the site embedding the diagram. See [registering icon packs](https://mermaid.js.org/config/plugins.html#icons). An unregistered icon renders as a question mark.
 
 #### Hiding icons [​](#hiding-icons)
 
 When `showIcons` is enabled, use `icon()` or `icon(none)` to hide the icon of a single node:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -233,24 +195,20 @@ config:
   treeView:
     showIcons: true
 ---
-treeView-beta
+treeView
     src/
         index.js icon(none)
     package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Combined annotations [​](#combined-annotations)
 
 Annotations can be combined in any order:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
     my-project/
         src/
             App.tsx :::highlight icon(logos:react) ## main component
@@ -260,14 +218,14 @@ treeView-beta
         package.json
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Comments [​](#comments)
 
 Use `%%` for invisible comments (standard Mermaid convention):
 
 ```
-treeView-beta
+treeView
     %% Generated files — do not edit
     src/
         generated/
@@ -278,30 +236,22 @@ treeView-beta
 
 Basic with quoted labels:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
     "packages"
         "mermaid"
             "src"
         "parser"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Unicode and emoji in labels:
 
 Labels are rendered exactly as written — unicode characters and consecutive spaces are preserved. Since the built-in icons are hidden by default, emoji make handy inline icons:
 
-##### Code:
-
-mermaid
-
 ```
-treeView-beta
+treeView
     🚀 rocket-app/
         📦 packages/
             🎨 ui/
@@ -311,13 +261,9 @@ treeView-beta
         ⚙️ config.yaml
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 With custom config:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -331,14 +277,14 @@ config:
             labelColor: '#FF0000'
             lineColor: '#00FF00'
 ---
-treeView-beta
+treeView
     "packages"
         "mermaid"
             "src"
         "parser"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Config Variables [​](#config-variables)
 
@@ -408,40 +354,46 @@ labelFontSize
 
 Font size of the label
 
-'16px'
+`'16px'`
 
 labelColor
 
 Color of the label
 
-'black'
+Theme `textColor` (`'black'` in light classic/redux)
+
+dirLabelColor
+
+Color of directory labels (trailing `/`)
+
+`#2f3391` / `#b9bcff` in default/dark; else `labelColor`
 
 lineColor
 
-Color of the line
+Color of the connector lines
 
-'black'
+Theme `nodeBorder` / `lineColor` (`'black'` in light)
 
 iconColor
 
 Color of icons (applies to icons that use `currentColor`)
 
-'#546e7a'
+`'#546e7a'` (`'#90a4ae'` in dark themes)
 
 descriptionColor
 
 Color of `##` description text
 
-'#6a9955'
+`'#6a9955'`
 
 highlightBg
 
 Highlight background fill
 
-rgba(255,193,7,0.15)
+`rgba(255, 193, 7, 0.15)`
 
 highlightStroke
 
 Highlight border stroke
 
-#ffc107
+`#ffc107`

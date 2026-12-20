@@ -11,34 +11,7 @@ Ishikawa diagrams are used to represent causes of a specific event (or a problem
 
 ## Syntax [​](#syntax)
 
-##### Code:
-
-mermaid
-
-```
-ishikawa-beta
-    Blurry Photo
-    Process
-        Out of focus
-        Shutter speed too slow
-        Protective film not removed
-        Beautification filter applied
-    User
-        Shaky hands
-    Equipment
-        LENS
-            Inappropriate lens
-            Damaged lens
-            Dirty lens
-        SENSOR
-            Damaged sensor
-            Dirty sensor
-    Environment
-        Subject moved too quickly
-        Too dark
-```
-
-Ctrl + Enter|Run ▶
+Diagrams start with the `ishikawa` keyword (`ishikawa-beta` still works as an alias).
 
 -   The first line is the event (problem) of the diagram.
 -   Subsequent lines are causes of the event.

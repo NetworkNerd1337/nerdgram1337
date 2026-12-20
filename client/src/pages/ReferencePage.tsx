@@ -9,12 +9,14 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+import { groupReferencePages } from "../lib/referenceToc";
 
 type PageMeta = {
   id: string;
   title: string;
   sourceUrl: string;
   filename: string;
+  group?: string;
 };
 
 function formatSyncedAt(iso: string | null): string {
@@ -128,6 +130,8 @@ export function ReferencePage() {
     );
   }, [pages, search]);
 
+  const sections = useMemo(() => groupReferencePages(filtered), [filtered]);
+
   const handleSync = async () => {
     setSyncing(true);
     setStatus(null);
@@ -221,19 +225,26 @@ export function ReferencePage() {
           ) : filtered.length === 0 ? (
             <p className="reference-hint">No topics match that search.</p>
           ) : (
-            <ul className="reference-toc-list">
-              {filtered.map((page) => (
-                <li key={page.id}>
-                  <button
-                    type="button"
-                    className={`nav-link${selectedId === page.id ? " active" : ""}`}
-                    onClick={() => setSelectedId(page.id)}
-                  >
-                    {page.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            sections.map((section) => (
+              <div className="reference-toc-section" key={section.group ?? "pages"}>
+                {section.group ? (
+                  <h2 className="sidebar-section-title reference-toc-heading">{section.group}</h2>
+                ) : null}
+                <ul className="reference-toc-list" aria-label={section.group ?? "Syntax topics"}>
+                  {section.pages.map((page) => (
+                    <li key={page.id}>
+                      <button
+                        type="button"
+                        className={`nav-link${selectedId === page.id ? " active" : ""}`}
+                        onClick={() => setSelectedId(page.id)}
+                      >
+                        {page.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
           )}
         </aside>
 

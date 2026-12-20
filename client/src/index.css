@@ -4733,6 +4733,16 @@ button.status-pill {
   gap: 0.2rem;
 }
 
+/* Section titles reuse .sidebar-section-title; line them up with the page links. */
+.reference-toc .reference-toc-heading {
+  margin: 1.1rem 0 0;
+  padding-left: 0.55rem;
+}
+
+.reference-toc .reference-toc-heading + .reference-toc-list {
+  margin-top: 0.35rem;
+}
+
 .reference-hint {
   color: var(--ink-soft);
   font-size: 0.88rem;

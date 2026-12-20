@@ -11,10 +11,6 @@
 
 Mermaid can render sequence diagrams.
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     Alice->>John: Hello John, how are you?
@@ -22,90 +18,19 @@ sequenceDiagram
     Alice-)John: See you later!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-INFO
+NOTE
 
 A note on nodes, the word "end" could potentially break the diagram, due to the way that the mermaid language is scripted.
 
 If unavoidable, one must use parentheses(), quotation marks "", or brackets {},\[\], to enclose the word "end". i.e : (end), \[end\], {end}.
-
-## Default theme and look (v12.0.0+) [​](#default-theme-and-look-v12-0-0)
-
-Sequence diagrams use the `redux-color` theme and the `neo` look by default. Not every diagram type does — see [Per-diagram defaults](https://mermaid.js.org/config/theming.html#per-diagram-defaults) for the list and for the order in which Mermaid decides.
-
-The same diagram, drawn both ways:
-
-### With the defaults [​](#with-the-defaults)
-
-##### Code:
-
-mermaid
-
-```
-sequenceDiagram
-  autonumber
-  actor Customer
-  participant Web as Web app
-  participant API as API gateway
-  participant Bank
-  Customer->>Web: Place order
-  Web->>API: POST /orders
-  activate API
-  API->>Bank: Authorise payment
-  Bank-->>API: Approved
-  API-->>Web: 201 Created
-  deactivate API
-  Web-->>Customer: Order confirmed
-  Note over Customer,Bank: One order, one transaction
-```
-
-Ctrl + Enter|Run ▶
-
-### The previous appearance [​](#the-previous-appearance)
-
-Both are only defaults, so anything you set yourself wins. Naming the previous theme and look in a diagram's front matter draws it the way Mermaid did before:
-
-##### Code:
-
-mermaid
-
-```
----
-config:
-  theme: default
-  look: classic
----
-sequenceDiagram
-  autonumber
-  actor Customer
-  participant Web as Web app
-  participant API as API gateway
-  participant Bank
-  Customer->>Web: Place order
-  Web->>API: POST /orders
-  activate API
-  API->>Bank: Authorise payment
-  Bank-->>API: Approved
-  API-->>Web: 201 Created
-  deactivate API
-  Web-->>Customer: Order confirmed
-  Note over Customer,Bank: One order, one transaction
-```
-
-Ctrl + Enter|Run ▶
-
-Passing the same two keys to `mermaid.initialize()` does it for every diagram on the page, and scoping them to one diagram type — `mermaid.initialize({ sequence: { theme: 'default', look: 'classic' } })` — does it for that type alone.
 
 ## Syntax [​](#syntax)
 
 ### Participants [​](#participants)
 
 The participants can be defined implicitly as in the first example on this page. The participants or actors are rendered in order of appearance in the diagram source text. Sometimes you might want to show the participants in a different order than how they appear in the first message. It is possible to specify the actor's order of appearance by doing the following:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -115,15 +40,11 @@ sequenceDiagram
     Alice->>Bob: Hi Bob
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Actors [​](#actors)
 
 If you specifically want to use the actor symbol instead of a rectangle with text you can do so by using actor statements as per below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -133,15 +54,11 @@ sequenceDiagram
     Bob->>Alice: Hi Alice
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Boundary [​](#boundary)
 
 If you want to use the boundary symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -151,15 +68,11 @@ sequenceDiagram
     Bob->>Alice: Response to boundary
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Control [​](#control)
 
 If you want to use the control symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -169,15 +82,11 @@ sequenceDiagram
     Bob->>Alice: Control response
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Entity [​](#entity)
 
 If you want to use the entity symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -187,15 +96,11 @@ sequenceDiagram
     Bob->>Alice: Entity response
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Database [​](#database)
 
 If you want to use the database symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -205,15 +110,11 @@ sequenceDiagram
     Bob->>Alice: DB result
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Collections [​](#collections)
 
 If you want to use the collections symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -223,15 +124,11 @@ sequenceDiagram
     Bob->>Alice: Collections response
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Queue [​](#queue)
 
 If you want to use the queue symbol for a participant, use the JSON configuration syntax as shown below.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -241,7 +138,7 @@ sequenceDiagram
     Bob->>Alice: Queue response
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Aliases [​](#aliases)
 
@@ -251,10 +148,6 @@ The actor can have a convenient identifier and a descriptive label. Aliases can 
 
 You can define an alias using the `as` keyword after the participant declaration:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     participant A as Alice
@@ -263,13 +156,9 @@ sequenceDiagram
     J->>A: Great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The external alias syntax also works with participant stereotype configurations, allowing you to combine type specification with aliases:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -282,15 +171,11 @@ sequenceDiagram
     Svc-->>API: Token
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Inline Alias Syntax [​](#inline-alias-syntax)
 
 Alternatively, you can define an alias directly inside the configuration object using the `"alias"` field. This works with both `participant` and `actor` keywords:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -303,15 +188,11 @@ sequenceDiagram
     Auth-->>API: Access token
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Alias Precedence [​](#alias-precedence)
 
 When both inline alias (in the configuration object) and external alias (using `as` keyword) are provided, the **external alias takes precedence**:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -321,7 +202,7 @@ sequenceDiagram
     DB-->>API: Result
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In the example above, "External Name" and "External DB" will be displayed, not "Internal Name" and "Internal DB".
 
@@ -335,10 +216,6 @@ A --> B: Hello
 ```
 
 Create directives support actor/participant distinction and aliases. The sender or the recipient of a message can be destroyed but only the recipient can be created.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -354,13 +231,13 @@ sequenceDiagram
     Bob->>Alice: I agree
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Grouping / Box [​](#grouping-box)
 
 The actor(s) can be grouped in vertical boxes. You can define a color (if not, it will be transparent) and/or a descriptive label using the following notation:
 
-INFO
+NOTE
 
 For colored boxes, the color value must be placed **before** the optional description.
 
@@ -389,7 +266,7 @@ WARNING
 
 **Hex colors** (e.g., `#ff0000`) are currently **not supported** as the `#` character is interpreted as comment syntax.
 
-INFO
+NOTE
 
 If your group name is a color you can force the color to be transparent:
 
@@ -399,13 +276,9 @@ box transparent Aqua
 end
 ```
 
-##### Code:
-
-mermaid
-
 ```
     sequenceDiagram
-    box Purple Alice & John
+    box rgba(147, 112, 219, 0.2) Alice & John
     participant A
     participant J
     end
@@ -419,11 +292,11 @@ mermaid
     B->>C: Hello Charley, how are you?
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Messages [​](#messages)
 
-Messages can be of two displayed either solid or with a dotted line.
+Messages can be displayed either with a solid or a dotted line.
 
 ```
 [Actor][Arrow][Actor]:Message text
@@ -431,7 +304,7 @@ Messages can be of two displayed either solid or with a dotted line.
 
 Lines can be solid or dotted, and can end with various types of arrowheads, crosses, or open arrows.
 
-#### Supported Arrow Types [​](#supported-arrow-types)
+### Supported Arrow Types [​](#supported-arrow-types)
 
 **Standard Arrow Types**
 
@@ -477,7 +350,7 @@ Solid line with an open arrow at the end (async)
 
 `--)`
 
-Dotted line with a open arrow at the end (async)
+Dotted line with an open arrow at the end (async)
 
 **Half-Arrows (v11.12.3+)**
 
@@ -513,11 +386,11 @@ Solid line with reverse top half arrowhead
 
 Dotted line with reverse top half arrowhead
 
-`\\-`
+`\|-`
 
 Solid line with reverse bottom half arrowhead
 
-`\\--`
+`\|--`
 
 Dotted line with reverse bottom half arrowhead
 
@@ -559,11 +432,7 @@ Mermaid sequence diagrams support **central lifeline connections** using a `()`.
 
 To indicate a central connection, append `()` to the arrow syntax.
 
-#### Basic Syntax [​](#basic-syntax)
-
-##### Code:
-
-mermaid
+### Basic Syntax [​](#basic-syntax)
 
 ```
 sequenceDiagram
@@ -574,15 +443,11 @@ sequenceDiagram
     John()->>()Alice: Great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Activations [​](#activations)
 
 It is possible to activate and deactivate an actor. (de)activation can be dedicated declarations:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -592,13 +457,9 @@ sequenceDiagram
     deactivate John
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 There is also a shortcut notation by appending `+`/`-` suffix to the message arrow:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -606,13 +467,9 @@ sequenceDiagram
     John-->>-Alice: Great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Activations can be stacked for same actor:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -622,7 +479,7 @@ sequenceDiagram
     John-->>-Alice: I feel great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Notes [​](#notes)
 
@@ -630,23 +487,15 @@ It is possible to add notes to a sequence diagram. This is done by the notation 
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     participant John
     Note right of John: Text in note
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 It is also possible to create notes spanning two participants:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -654,15 +503,11 @@ sequenceDiagram
     Note over Alice,John: A typical interaction
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Line breaks [​](#line-breaks)
 
 Line break can be added to Note and Message:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -670,13 +515,9 @@ sequenceDiagram
     Note over Alice,John: A typical interaction<br/>But now in two lines
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-Line breaks in Actor names requires aliases:
-
-##### Code:
-
-mermaid
+Line breaks in Actor names require aliases:
 
 ```
 sequenceDiagram
@@ -685,7 +526,7 @@ sequenceDiagram
     Note over Alice,John: A typical interaction<br/>But now in two lines
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Loops [​](#loops)
 
@@ -699,10 +540,6 @@ end
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     Alice->John: Hello John, how are you?
@@ -711,7 +548,7 @@ sequenceDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Alt [​](#alt)
 
@@ -735,10 +572,6 @@ end
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     Alice->>Bob: Hello Bob, how are you?
@@ -752,7 +585,7 @@ sequenceDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Parallel [​](#parallel)
 
@@ -772,10 +605,6 @@ end
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     par Alice to Bob
@@ -787,13 +616,9 @@ sequenceDiagram
     John-->>Alice: Hi Alice!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 It is also possible to nest parallel blocks.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -809,11 +634,11 @@ sequenceDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Critical Region [​](#critical-region)
 
-It is possible to show actions that must happen automatically with conditional handling of circumstances.
+It is possible to show actions that must happen atomically with conditional handling of circumstances.
 
 This is done by the notation
 
@@ -829,10 +654,6 @@ end
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     critical Establish a connection to the DB
@@ -844,13 +665,9 @@ sequenceDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 It is also possible to have no options at all
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -859,7 +676,7 @@ sequenceDiagram
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This critical block can also be nested, equivalently to the `par` statement as seen above.
 
@@ -877,10 +694,6 @@ end
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     Consumer-->API: Book something
@@ -891,7 +704,7 @@ sequenceDiagram
     API-->BillingService: Start billing process
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Background Highlighting [​](#background-highlighting)
 
@@ -919,19 +732,15 @@ end
 
 See the examples below:
 
-##### Code:
-
-mermaid
-
 ```
 sequenceDiagram
     participant Alice
     participant John
 
-    rect rgb(191, 223, 255)
+    rect rgba(100, 149, 237, 0.2)
     note right of Alice: Alice calls John.
     Alice->>+John: Hello John, how are you?
-    rect rgb(200, 150, 255)
+    rect rgba(155, 89, 182, 0.2)
     Alice->>+John: John, can you hear me?
     John-->>-Alice: Hi Alice, I can hear you!
     end
@@ -939,18 +748,13 @@ sequenceDiagram
     end
     Alice ->>+ John: Did you want to go to the game tonight?
     John -->>- Alice: Yeah! See you there.
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Comments [​](#comments)
 
 Comments can be entered within a sequence diagram, which will be ignored by the parser. Comments need to be on their own line, and must be prefaced with `%%` (double percent signs). Any text after the start of the comment to the next newline will be treated as a comment, including any diagram syntax
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -959,15 +763,11 @@ sequenceDiagram
     John-->>Alice: Great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Entity codes to escape characters [​](#entity-codes-to-escape-characters)
 
 It is possible to escape characters using the syntax exemplified here.
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -975,13 +775,13 @@ sequenceDiagram
     B->>A: I #9829; you #infin; times more!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Numbers given are base 10, so `#` can be encoded as `#35;`. It is also supported to use HTML character names.
 
 Because semicolons can be used instead of line breaks to define the markup, you need to use `#59;` to include a semicolon in message text.
 
-## sequenceNumbers [​](#sequencenumbers)
+## Sequence Numbers [​](#sequencenumbers)
 
 It is possible to get a sequence number attached to each arrow in a sequence diagram. This can be configured when adding mermaid to the website as shown below:
 
@@ -994,10 +794,6 @@ html
 ```
 
 It can also be turned on via the diagram code as in the diagram:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -1012,7 +808,7 @@ sequenceDiagram
     Bob-->>John: Jolly good!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Start and Increment values (v11.15.0+) [​](#start-and-increment-values-v11-15-0)
 
@@ -1028,15 +824,15 @@ autonumber <start> <increment>
 
 Actors can have popup-menus containing individualized links to external pages. For example, if an actor represented a web service, useful links might include a link to the service health dashboard, repo containing the code for the service, or a wiki page describing the service.
 
+NOTE
+
+In Mermaid v13, actor popup menus require registering `@mermaid-js/plugin-interactions` and setting `securityLevel: 'loose'`. See [Plugins](https://mermaid.js.org/config/plugins.html#math) for setup details.
+
 This can be configured by adding one or more link lines with the format:
 
 ```
 link <actor>: <link-label> @ <link-url>
 ```
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -1051,9 +847,9 @@ sequenceDiagram
     Alice-)John: See you later!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-#### Advanced Menu Syntax [​](#advanced-menu-syntax)
+### Advanced Menu Syntax [​](#advanced-menu-syntax)
 
 There is an advanced syntax that relies on JSON formatting. If you are comfortable with JSON format, then this exists as well.
 
@@ -1064,10 +860,6 @@ links <actor>: <json-formatted link-name link-url pairs>
 ```
 
 An example is below:
-
-##### Code:
-
-mermaid
 
 ```
 sequenceDiagram
@@ -1080,11 +872,11 @@ sequenceDiagram
     Alice-)John: See you later!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Styling [​](#styling)
 
-Styling of a sequence diagram is done by defining a number of css classes. During rendering these classes are extracted from the file located at src/themes/sequence.scss
+Sequence diagrams can be styled through [themes and theme variables](https://mermaid.js.org/config/theming.html) or by targeting the SVG classes emitted on diagram elements from your page's stylesheet.
 
 ### Classes used [​](#classes-used)
 
@@ -1098,11 +890,11 @@ Styles for the actor box.
 
 actor-top
 
-Styles for the actor figure/ box at the top of the diagram.
+Styles for the actor figure/box at the top of the diagram.
 
 actor-bottom
 
-Styles for the actor figure/ box at the bottom of the diagram.
+Styles for the actor figure/box at the bottom of the diagram.
 
 text.actor
 
@@ -1132,6 +924,10 @@ messageText
 
 Defines styles for the text on the message arrows.
 
+arrowhead
+
+Styles for inline message arrowheads (`<polygon>`/`<polyline>`).
+
 labelBox
 
 Defines styles label to left in a loop.
@@ -1154,25 +950,22 @@ Styles for the note box.
 
 noteText
 
-Styles for the text on in the note boxes.
+Styles for the text in the note boxes.
 
 ### Sample stylesheet [​](#sample-stylesheet)
 
 css
 
 ```
-body {
-  background: white;
-}
-
 .actor {
   stroke: #ccccff;
   fill: #ececff;
 }
+
 text.actor {
   fill: black;
   stroke: none;
-  font-family: Helvetica;
+  font-family: Helvetica, sans-serif;
 }
 
 .actor-line {
@@ -1181,25 +974,24 @@ text.actor {
 
 .messageLine0 {
   stroke-width: 1.5;
-  stroke-dasharray: '2 2';
-  marker-end: 'url(#arrowhead)';
   stroke: black;
 }
 
 .messageLine1 {
   stroke-width: 1.5;
-  stroke-dasharray: '2 2';
+  stroke-dasharray: 2 2;
   stroke: black;
 }
 
-#arrowhead {
+.arrowhead {
   fill: black;
+  stroke: black;
 }
 
 .messageText {
   fill: black;
   stroke: none;
-  font-family: 'trebuchet ms', verdana, arial;
+  font-family: 'trebuchet ms', verdana, arial, sans-serif;
   font-size: 14px;
 }
 
@@ -1211,19 +1003,18 @@ text.actor {
 .labelText {
   fill: black;
   stroke: none;
-  font-family: 'trebuchet ms', verdana, arial;
+  font-family: 'trebuchet ms', verdana, arial, sans-serif;
 }
 
 .loopText {
   fill: black;
   stroke: none;
-  font-family: 'trebuchet ms', verdana, arial;
+  font-family: 'trebuchet ms', verdana, arial, sans-serif;
 }
 
 .loopLine {
   stroke-width: 2;
-  stroke-dasharray: '2 2';
-  marker-end: 'url(#arrowhead)';
+  stroke-dasharray: 2 2;
   stroke: #ccccff;
 }
 
@@ -1235,29 +1026,32 @@ text.actor {
 .noteText {
   fill: black;
   stroke: none;
-  font-family: 'trebuchet ms', verdana, arial;
+  font-family: 'trebuchet ms', verdana, arial, sans-serif;
   font-size: 14px;
 }
 ```
 
 ## Configuration [​](#configuration)
 
-It is possible to adjust the margins for rendering the sequence diagram.
-
-This is done by defining `mermaid.sequenceConfig` or by the CLI to use a json file with the configuration. How to use the CLI is described in the [mermaidCLI](https://mermaid.js.org/config/mermaidCLI.html) page. `mermaid.sequenceConfig` can be set to a JSON string with config parameters or the corresponding object.
+It is possible to adjust the margins and typography for rendering the sequence diagram via `mermaid.initialize({ sequence: { ... } })`, YAML frontmatter `config:`, or a CLI JSON config file. How to use the CLI is described in the [mermaidCLI](https://mermaid.js.org/config/mermaidCLI.html) page.
 
 javascript
 
 ```
-mermaid.sequenceConfig = {
-  diagramMarginX: 50,
-  diagramMarginY: 10,
-  boxTextMargin: 5,
-  noteMargin: 10,
-  messageMargin: 35,
-  mirrorActors: true,
-};
+mermaid.initialize({
+  sequence: {
+    diagramMarginX: 50,
+    diagramMarginY: 10,
+    boxTextMargin: 5,
+    noteMargin: 10,
+    mirrorActors: true,
+  },
+});
 ```
+
+NOTE
+
+The legacy `messageMargin` option is ignored — messages are spaced by `boxMargin` and their label height.
 
 ### Possible configuration parameters: [​](#possible-configuration-parameters)
 
@@ -1271,70 +1065,70 @@ mirrorActors
 
 Turns on/off the rendering of actors below the diagram as well as above it
 
-false
+`true`
 
 bottomMarginAdj
 
 Adjusts how far down the graph ended. Wide borders styles with css could generate unwanted clipping which is why this config param exists.
 
-1
+`1`
 
 actorFontSize
 
 Sets the font size for the actor's description
 
-14
+Theme `fontSize` (`16` by default) or global `fontSize`
 
 actorFontFamily
 
 Sets the font family for the actor's description
 
-"Open Sans", sans-serif
+Theme `fontFamily`
 
 actorFontWeight
 
 Sets the font weight for the actor's description
 
-"Open Sans", sans-serif
+`400`
 
 noteFontSize
 
 Sets the font size for actor-attached notes
 
-14
+Theme `fontSize` (`16` by default) or global `fontSize`
 
 noteFontFamily
 
 Sets the font family for actor-attached notes
 
-"trebuchet ms", verdana, arial
+Theme `fontFamily`
 
 noteFontWeight
 
 Sets the font weight for actor-attached notes
 
-"trebuchet ms", verdana, arial
+`400`
 
 noteAlign
 
 Sets the text alignment for text in actor-attached notes
 
-center
+`'center'`
 
 messageFontSize
 
 Sets the font size for actor<->actor messages
 
-16
+Theme `fontSize` (`16` by default) or global `fontSize`
 
 messageFontFamily
 
 Sets the font family for actor<->actor messages
 
-"trebuchet ms", verdana, arial
+Theme `fontFamily`
 
 messageFontWeight
 
 Sets the font weight for actor<->actor messages
 
-"trebuchet ms", verdana, arial
+`400`

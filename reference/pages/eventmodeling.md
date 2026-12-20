@@ -53,20 +53,6 @@ tf 03 evt ItemAdded
 
 rendering to
 
-##### Code:
-
-mermaid
-
-```
-eventmodeling
-
-tf 01 ui CartUI
-tf 02 cmd AddItem
-tf 03 evt ItemAdded
-```
-
-Ctrl + Enter|Run ▶
-
 Each Time Frame is referenced by a **unique number** in order to distinguish one from another and also to be able to reference it when needed. Depending on the complexity of the diagram it should be enough to have just two digit number or more. Imagine you are typing a BASIC program on your ZX Spectrum always starting with a two digit number, but the order of the numbers does not matter, just the uniqueness in the whole timeline.
 
 Reusing a number for another Time Frame or Reset Frame produces an error. Give each frame its own number before referring to it with `->>`.
@@ -91,10 +77,6 @@ It is possible to provide data examples for individual Time Frames. An Inline Da
 
 Compact version:
 
-##### Code:
-
-mermaid
-
 ```
 eventmodeling
 
@@ -103,13 +85,9 @@ tf 02 cmd AddItem { description: string }
 tf 03 evt ItemAdded { description: string }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Relaxed version:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -119,7 +97,7 @@ timeframe 02 command AddItem { description: string }
 timeframe 03 event ItemAdded { description: string }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Data block [​](#data-block)
 
@@ -128,10 +106,6 @@ If you need to provide more complex data description, you can define the **Data 
 In case the same entity is repeated you need to uniquely identify the data blocks, therefore the Data Block identifier is suffixed with a number.
 
 Compact version:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -161,13 +135,9 @@ data ItemAdded {
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Relaxed version:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -197,7 +167,7 @@ data ItemAdded {
 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Resetting the flow [​](#resetting-the-flow)
 
@@ -206,10 +176,6 @@ By default the diagram builds the relations based on the inference. But modeling
 A reset frame stops the inferred relation from the preceding frame. You can still connect it to a specific earlier frame with `->>`.
 
 Compact version:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -224,13 +190,9 @@ tf 06 cmd ChangeInventory
 tf 07 evt Cart.InventoryChanged
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Relaxed version:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -245,13 +207,9 @@ timeframe 06 command ChangeInventory
 timeframe 07 event Cart.InventoryChanged
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 For example, this read model receives input from `ItemAdded` without inferring a relation from `OtherUI`:
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -261,15 +219,11 @@ tf 02 ui OtherUI
 rf 03 rmo CartItems ->> 01
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Multiple relations [​](#multiple-relations)
 
 There are situations where you need to specify multiple relations for an entity. For example when a **Read Model** is built of multiple **Events**. You can use `->>` token for that.
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -281,17 +235,15 @@ rf 05 evt CartCleared
 tf 01 rmo CartUI ->> 02 ->> 03 ->> 04 ->> 05
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
+
+In this example, all four arrows point to `CartUI`. The outer arrow bends away from the events before joining the others at the read model.
 
 ## Event Modeling patterns [​](#event-modeling-patterns)
 
 This chapter briefly summarizes each Event Modeling pattern.
 
 ### State Change [​](#state-change)
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -301,13 +253,9 @@ tf 02 cmd AddItem
 tf 03 evt ItemAdded
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### State View [​](#state-view)
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -317,13 +265,9 @@ tf 02 rmo CartItems
 tf 04 ui CartUI
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Translation [​](#translation)
-
-##### Code:
-
-mermaid
 
 ```
 eventmodeling
@@ -334,7 +278,7 @@ tf 04 cmd ChangeInventory
 tf 05 evt Cart.InventoryChanged
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Details of the Syntax [​](#details-of-the-syntax)
 
@@ -386,10 +330,6 @@ Inventory.InventoryChanged
 
 **Namespace** is the first part before the `.` of the Entity Identifier. Each combination of the Namespace and Entity type forms new Swimlane. The order how they are specified in the text definition specifies the order of the Swimlanes in the diagram.
 
-##### Code:
-
-mermaid
-
 ```
 eventmodeling
 
@@ -397,7 +337,7 @@ rf 01 evt Inventory.InventoryChanged
 rf 02 evt External.InventoryChanged
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Data block data types [​](#data-block-data-types)
 
@@ -433,3 +373,35 @@ Supported types are:
 -   `md`
 -   `html`
 -   `text`
+
+## Swimlane Layout [​](#swimlane-layout)
+
+By default, Event Modeling diagrams use their built-in horizontal timeline layout. You can also render any Event Modeling diagram with Mermaid's `swimlane` layout engine by setting `layout: swimlane` in YAML frontmatter, which packs frames into columns with vertical lane headers and routes edges orthogonally between lanes.
+
+### Default layout [​](#default-layout)
+
+```
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem { description: string }
+tf 03 evt ItemAdded { description: string }
+```
+
+Try editing the code
+
+### With `layout: swimlane` [​](#with-layout-swimlane)
+
+```
+---
+config:
+  layout: swimlane
+---
+eventmodeling
+
+tf 01 ui CartUI
+tf 02 cmd AddItem { description: string }
+tf 03 evt ItemAdded { description: string }
+```
+
+Try editing the code

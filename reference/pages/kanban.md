@@ -13,17 +13,13 @@ Mermaid’s Kanban diagram allows you to create visual representations of tasks 
 
 A Kanban diagram in Mermaid starts with the kanban keyword, followed by the definition of columns (stages) and tasks within those columns.
 
-##### Code:
-
-mermaid
-
 ```
 kanban
   column1[Column Title]
     task1[Task Description]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Defining Columns [​](#defining-columns)
 
@@ -73,17 +69,13 @@ You can include additional metadata for each task using the @{ ... } syntax. Met
 •	priority: Indicates the urgency of the task. Allowed values: 'Very High', 'High', 'Low' and 'Very Low'
 ```
 
-##### Code:
-
-mermaid
-
 ```
 kanban
 todo[Todo]
   id3[Update Database Function]@{ ticket: MC-2037, assigned: 'knsv', priority: 'High' }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration Options [​](#configuration-options)
 
@@ -104,10 +96,6 @@ When the kanban item has an assigned ticket number the ticket number in the diag
 ## Full Example [​](#full-example)
 
 Below is the full Kanban diagram based on the provided example:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -135,7 +123,7 @@ kanban
     id3[Weird flickering in Firefox]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In conclusion, creating a Kanban diagram in Mermaid is a straightforward process that effectively visualizes your workflow. Start by using the kanban keyword to initiate the diagram. Define your columns with unique identifiers and titles to represent different stages of your project. Under each column, list your tasks—also with unique identifiers—and provide detailed descriptions as needed. Remember that proper indentation is crucial; tasks must be indented under their parent columns to maintain the correct structure.
 

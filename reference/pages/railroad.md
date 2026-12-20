@@ -7,10 +7,6 @@
 
 # Railroad Diagrams (v11.16.0+) [​](#railroad-diagrams-v11-16-0)
 
-WARNING
-
-Railroad diagrams are in beta. Diagrams start with one of the `-beta` keywords below, and the syntax may still change in a backwards-incompatible way before it is declared stable.
-
 > Railroad diagrams (also known as syntax diagrams or grammar diagrams) are a visual representation of context-free grammars. They provide a graphical way to understand and document language syntax, making complex grammar rules easier to comprehend.
 
 Railroad diagrams were first popularized by Niklaus Wirth in his "Pascal User Manual" (1974) and remain widely used today, notably on [JSON.org](https://www.json.org/) for documenting the JSON syntax.
@@ -25,53 +21,51 @@ Notation
 
 EBNF
 
-`railroad-ebnf-beta`
+`railroad-ebnf`
 
 Extended Backus–Naur Form (W3C and ISO 14977 styles)
 
 ABNF
 
-`railroad-abnf-beta`
+`railroad-abnf`
 
 Augmented Backus–Naur Form (RFC 5234)
 
 PEG
 
-`railroad-peg-beta`
+`railroad-peg`
 
 Parsing Expression Grammar
 
 IR (primitives)
 
-`railroad-beta`
+`railroad`
 
 Mermaid's railroad intermediate representation, written as explicit constructors
 
-##### Code:
-
-mermaid
+The bare keywords are available from v13. Earlier versions require the `-beta` variants (`railroad-ebnf-beta`, `railroad-abnf-beta`, `railroad-peg-beta`, and `railroad-beta`), which still work as aliases.
 
 ```
-railroad-ebnf-beta
+railroad-ebnf
 title "Digit Definition"
 
 digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Common Structure [​](#common-structure)
 
 All four diagram types share the same outer structure:
 
--   Start with the diagram-type keyword on the first line (for example `railroad-ebnf-beta`).
+-   Start with the diagram-type keyword on the first line (for example `railroad-ebnf`).
 -   Optionally add a `title` followed by a string.
 -   Optionally add `accTitle:` and `accDescr:` for accessibility metadata.
 -   Define one grammar rule per statement; each rule ends with a semicolon (`;`).
 
 The rule assignment operator and the operators used inside a definition depend on the notation, and are described per type below.
 
-## EBNF (`railroad-ebnf-beta`) [​](#ebnf-railroad-ebnf-beta)
+## EBNF (`railroad-ebnf`) [​](#ebnf-railroad-ebnf)
 
 EBNF (Extended Backus-Naur Form) is the most common notation. Mermaid supports both W3C and ISO 14977 EBNF styles. Rules are written as `rule_name = definition ;` (the `::=` assignment operator is also accepted).
 
@@ -82,17 +76,13 @@ Terminals are literal strings enclosed in quotes; non-terminals are identifiers 
 -   `"text"` or `'text'` - terminal (literal string)
 -   `identifier` - non-terminal (rule reference)
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 letter = "a" | "b" | "c" ;
 identifier = letter ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Sequence (Concatenation) [​](#sequence-concatenation)
 
@@ -101,31 +91,23 @@ Elements appearing one after another define a sequence:
 -   W3C notation: `A B C`
 -   ISO 14977 notation: `A , B , C`
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 greeting = "Hello" " " "World" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Choice (Alternation) [​](#choice-alternation)
 
 The pipe symbol (`|`) indicates alternatives:
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 sign = "+" | "-" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Optional Elements [​](#optional-elements)
 
@@ -134,12 +116,8 @@ Optional elements can appear zero or one time:
 -   W3C notation: `A?`
 -   ISO 14977 notation: `[ A ]`
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 title "Optional Sign"
 
 sign = "+" | "-" ;
@@ -147,7 +125,7 @@ number = sign? digit+ ;
 digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Repetition [​](#repetition)
 
@@ -160,12 +138,8 @@ One or more repetitions:
 
 -   W3C notation: `A+`
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 title "Identifier with Repetition"
 
 identifier = letter ( letter | digit | "_" )* ;
@@ -173,23 +147,19 @@ letter = "a" | "b" | "c" | "d" | "e" ;
 digit = "0" | "1" | "2" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Grouping [​](#grouping)
 
 Parentheses group elements together:
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 expression = term ( ( "+" | "-" ) term )* ;
 term = "number" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Comments [​](#comments)
 
@@ -310,12 +280,8 @@ Exclusion
 
 ### EBNF Examples [​](#ebnf-examples)
 
-##### Code:
-
-mermaid
-
 ```
-railroad-ebnf-beta
+railroad-ebnf
 title "Arithmetic Expression Grammar"
 
 expression = term ( ( "+" | "-" ) term )* ;
@@ -325,14 +291,10 @@ number = digit+ ;
 digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
-railroad-ebnf-beta
+railroad-ebnf
 title "JSON Grammar"
 
 json = element ;
@@ -342,9 +304,9 @@ array = "[" [ element ( "," element )* ] "]" ;
 member = string ":" element ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## ABNF (`railroad-abnf-beta`) [​](#abnf-railroad-abnf-beta)
+## ABNF (`railroad-abnf`) [​](#abnf-railroad-abnf)
 
 ABNF (Augmented Backus-Naur Form, [RFC 5234](https://datatracker.ietf.org/doc/html/rfc5234)) is widely used in IETF specifications. Rules are written as `name = definition ;`.
 
@@ -356,12 +318,8 @@ ABNF (Augmented Backus-Naur Form, [RFC 5234](https://datatracker.ietf.org/doc/ht
 -   Terminals can be quoted strings (`"text"`) or numeric values (`%x41`, `%d65`, `%b1000001`, including ranges like `%x30-39`)
 -   Comments start with `;` and run to the end of the line
 
-##### Code:
-
-mermaid
-
 ```
-railroad-abnf-beta
+railroad-abnf
 title "Email Address"
 
 address = local-part "@" domain ;
@@ -370,14 +328,10 @@ domain = label *( "." label ) ;
 label = 1*( ALPHA / DIGIT / "-" ) ;
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
-railroad-abnf-beta
+railroad-abnf
 title "Phone Number"
 
 phone = [ "+" country-code ] subscriber ;
@@ -385,9 +339,9 @@ country-code = 1*DIGIT ;
 subscriber = 1*( DIGIT / "-" / " " ) ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## PEG (`railroad-peg-beta`) [​](#peg-railroad-peg-beta)
+## PEG (`railroad-peg`) [​](#peg-railroad-peg)
 
 PEG (Parsing Expression Grammar) describes recursive-descent parsers with ordered choice. Rules are written as `Name <- definition ;`.
 
@@ -400,12 +354,8 @@ PEG (Parsing Expression Grammar) describes recursive-descent parsers with ordere
 -   Terminals are quoted strings (`"text"` or `'text'`)
 -   Comments start with `#` and run to the end of the line
 
-##### Code:
-
-mermaid
-
 ```
-railroad-peg-beta
+railroad-peg
 title "Calculator Grammar"
 
 Expression <- Term (("+" / "-") Term)* ;
@@ -415,14 +365,10 @@ Number <- Digit+ ;
 Digit <- "0" / "1" / "2" / "3" / "4" / "5" / "6" / "7" / "8" / "9" ;
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
-railroad-peg-beta
+railroad-peg
 title "Identifiers (keywords excluded)"
 
 Identifier <- !Keyword Letter Letter* ;
@@ -430,11 +376,11 @@ Keyword <- "if" / "else" / "while" ;
 Letter <- "a" / "b" / "c" / "_" ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## IR Primitives (`railroad-beta`) [​](#ir-primitives-railroad-beta)
+## IR Primitives (`railroad`) [​](#ir-primitives-railroad)
 
-The `railroad-beta` keyword uses Mermaid's railroad intermediate representation directly. Instead of a grammar notation, each construct is written as an explicit constructor. This gives you direct control over the rendered structure and is useful when you want a layout that does not map cleanly onto a single grammar notation. Rules are written as `rule_name = expression ;`.
+The `railroad` keyword uses Mermaid's railroad intermediate representation directly. Instead of a grammar notation, each construct is written as an explicit constructor. This gives you direct control over the rendered structure and is useful when you want a layout that does not map cleanly onto a single grammar notation. Rules are written as `rule_name = expression ;`.
 
 Constructor
 
@@ -472,12 +418,8 @@ One or more
 
 Special sequence
 
-##### Code:
-
-mermaid
-
 ```
-railroad-beta
+railroad
 title Expression Grammar
 
 expression = sequence(
@@ -502,7 +444,7 @@ number = oneOrMore(nonterminal("digit")) ;
 digit = choice(terminal("0"), terminal("1"), terminal("2"), terminal("3"), terminal("4"), terminal("5"), terminal("6"), terminal("7"), terminal("8"), terminal("9")) ;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Visual Elements [​](#visual-elements)
 
@@ -521,7 +463,7 @@ Railroad diagrams inherit colors and typography from the active Mermaid theme by
 
 ## Limitations [​](#limitations)
 
--   The hand-drawn look (`look: handDrawn`) is not currently supported for railroad diagrams.
+-   Hand-drawn mode (`handDrawn: true`) is not currently supported for railroad diagrams.
 
 ## Best Practices [​](#best-practices)
 

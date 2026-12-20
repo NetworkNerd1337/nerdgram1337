@@ -38,10 +38,6 @@ packet
 
 ## Examples [​](#examples)
 
-##### Code:
-
-mermaid
-
 ```
 ---
 title: "TCP Packet"
@@ -66,11 +62,7 @@ packet
 192-255: "Data (variable length)"
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
 packet
@@ -82,7 +74,7 @@ title UDP Packet
 64-95: "Data (variable length)"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Details of Syntax [​](#details-of-syntax)
 
@@ -92,10 +84,6 @@ Ctrl + Enter|Run ▶
 ### Bit Numbering Order (v12.0.0+) [​](#bit-numbering-order-v12-0-0)
 
 Rows are numbered from their lowest bit on the left up to their highest bit on the right, which suits network packets. Hardware registers are conventionally drawn the other way round, with the most significant bit on the left and bit 0 on the right. Set `bitOrder: descending` to mirror every row:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -112,7 +100,7 @@ packet
 13-15: "RESERVED"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Only the drawing is mirrored. Fields are still declared lowest bit first (`0-7`, never `7-0`) and keep their width, so the same diagram can be switched between the two conventions by changing `bitOrder` alone.
 
@@ -120,4 +108,4 @@ Each row is mirrored on its own, so a packet wider than `bitsPerRow` reads as a 
 
 ## Configuration [​](#configuration)
 
-Please refer to the [configuration](https://mermaid.js.org/config/schema-docs/config-defs-packet-diagram-config.html) guide for details.
+Please refer to the [configuration](https://mermaid.js.org/config/schema-docs/config.html) guide for details.

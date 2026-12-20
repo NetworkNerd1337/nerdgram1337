@@ -11,10 +11,6 @@
 
 Mermaid can render sequence diagrams with [ZenUML](https://zenuml.com). Note that ZenUML uses a different syntax than the original Sequence Diagram in mermaid.
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     title Demo
@@ -23,17 +19,13 @@ zenuml
     Alice->John: See you later!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Syntax [​](#syntax)
 
 ### Participants [​](#participants)
 
 The participants can be defined implicitly as in the first example on this page. The participants or actors are rendered in order of appearance in the diagram source text. Sometimes you might want to show the participants in a different order than how they appear in the first message. It is possible to specify the actor's order of appearance by doing the following:
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -44,15 +36,11 @@ zenuml
     Bob->Alice: Hi Alice
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Annotators [​](#annotators)
 
 If you specifically want to use symbols instead of just rectangles with text you can do so by using the annotator syntax to declare participants as per below.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -63,17 +51,13 @@ zenuml
     Bob->Alice: Hi Alice
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Here are the available annotators: ![img.png](/assets/zenuml-participant-annotators.CBrJPiSM.png)
 
 ### Aliases [​](#aliases)
 
 The participants can have a convenient identifier and a descriptive label.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -84,7 +68,7 @@ zenuml
     J->A: Great!
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Messages [​](#messages)
 
@@ -99,10 +83,6 @@ Messages can be one of:
 
 You can think of a sync (blocking) method in a programming language.
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     title Sync message
@@ -112,15 +92,11 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Async message [​](#async-message)
 
 You can think of an async (non-blocking) method in a programming language. Fire an event and forget about it.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -128,15 +104,11 @@ zenuml
     Alice->Bob: How are you?
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Creation message [​](#creation-message)
 
 We use `new` keyword to create an object.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -144,15 +116,11 @@ zenuml
     new A2(with, parameters)
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Reply message [​](#reply-message)
 
 There are three ways to express a reply message:
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -172,13 +140,9 @@ zenuml
     A->B: result
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The third way `@return` is rarely used, but it is useful when you want to return to one level up.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -196,15 +160,11 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Nesting [​](#nesting)
 
 Sync messages and Creation messages are naturally nestable with `{}`.
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -214,17 +174,13 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Comments [​](#comments)
 
 It is possible to add comments to a sequence diagram with `// comment` syntax. Comments will be rendered above the messages or fragments. Comments on other places are ignored. Markdown is supported.
 
 See the example below:
-
-##### Code:
-
-mermaid
 
 ```
 zenuml
@@ -235,7 +191,7 @@ zenuml
     BookService.getBook()
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Loops [​](#loops)
 
@@ -256,10 +212,6 @@ while(condition) {
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     Alice->John: Hello John, how are you?
@@ -268,7 +220,7 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Alt [​](#alt)
 
@@ -288,10 +240,6 @@ if(condition1) {
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     Alice->Bob: Hello Bob, how are you?
@@ -302,7 +250,7 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Opt [​](#opt)
 
@@ -318,10 +266,6 @@ opt {
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     Alice->Bob: Hello Bob, how are you?
@@ -331,7 +275,7 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Parallel [​](#parallel)
 
@@ -351,10 +295,6 @@ par {
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     par {
@@ -363,7 +303,7 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Try/Catch/Finally (Break) [​](#try-catch-finally-break)
 
@@ -383,10 +323,6 @@ try {
 
 See the example below:
 
-##### Code:
-
-mermaid
-
 ```
 zenuml
     try {
@@ -399,7 +335,7 @@ zenuml
     }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Integrating with your library/website. [​](#integrating-with-your-library-website)
 
@@ -409,8 +345,8 @@ html
 
 ```
 <script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs';
-  import zenuml from 'https://cdn.jsdelivr.net/npm/@mermaid-js/mermaid-zenuml@1/dist/mermaid-zenuml.esm.min.mjs';
+  import mermaid from '<CDN_URL>/mermaid@<MERMAID_VERSION>/dist/mermaid.esm.min.mjs';
+  import zenuml from '<CDN_URL>/@mermaid-js/mermaid-zenuml@1/dist/mermaid-zenuml.esm.min.mjs';
   await mermaid.registerExternalDiagrams([zenuml]);
 </script>
 ```

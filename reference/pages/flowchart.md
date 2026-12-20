@@ -5,92 +5,71 @@
 
 > Offline mirror for NerdGram1337. Upstream: [https://mermaid.js.org/syntax/flowchart.html](https://mermaid.js.org/syntax/flowchart.html)
 
-# Flowcharts - Basic Syntax [​](#flowcharts-basic-syntax)
+# Flowcharts [​](#flowcharts-basic-syntax)
 
-Flowcharts are composed of **nodes** (geometric shapes) and **edges** (arrows or lines). The Mermaid code defines how nodes and edges are made and accommodates different arrow types, multi-directional arrows, and any linking to and from subgraphs.
+A flowchart maps the steps and decisions in a process. Shapes called **nodes** represent the steps, and arrows called **edges** show the order in which they happen.
 
-WARNING
+In this publishing workflow, the diamond marks a decision. If the editor approves the draft, follow **Yes** to publish it. Otherwise, follow **No** to revise it.
 
-If you are using the word "end" in a Flowchart node, capitalize the entire word or any of the letters (e.g., "End" or "END"), or apply this [workaround](https://github.com/mermaid-js/mermaid/issues/1444#issuecomment-639528897). Typing "end" in all lowercase letters will break the Flowchart.
+```
+flowchart LR
+    draft[Write a draft] --> review{Approved?}
+    review -->|Yes| publish[Publish]
+    review -->|No| revise[Revise]
+```
 
-WARNING
+Try editing the code
 
-If you are using the letter "o" or "x" as the first letter in a connecting Flowchart node, add a space before the letter or capitalize the letter (e.g., "dev--- ops", "dev---Ops").
+What happens after a revision? Add `revise --> review` on a new line in the example above. As you type, the diagram updates to show the draft looping back for another review.
 
-Typing "A---oB" will create a [circle edge](#circle-edge-example).
+## Basic syntax [​](#basic-syntax)
 
-Typing "A---xB" will create a [cross edge](#cross-edge-example).
+Start with `flowchart` and a direction. Use `-->` to connect two node IDs. Put a label between pipes, like `|Yes|`, to describe a path.
 
 ### A node (default) [​](#a-node-default)
 
-##### Code:
-
-mermaid
+A node displays its ID unless you give it a label.
 
 ```
----
-title: Node
----
 flowchart LR
     id
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-INFO
-
-The id is what is displayed in the box.
-
-TIP
-
-Instead of `flowchart` one can also use `graph`.
+You can also use `graph` in place of `flowchart`.
 
 ### A node with text [​](#a-node-with-text)
 
-It is also possible to set text in the box that differs from the id. If this is done several times, it is the last text found for the node that will be used. Also if you define edges for the node later on, you can omit text definitions. The one previously defined will be used when rendering the box.
-
-##### Code:
-
-mermaid
+Put a label in square brackets after the ID. Use the ID to refer to that node again. If you define several labels for the same ID, Mermaid uses the last one.
 
 ```
----
-title: Node with text
----
 flowchart LR
-    id1[This is the text in the box]
+    A[Draft] --> B[Publish]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
+
+Using end as a node
+
+Lowercase `end` closes a subgraph. Use `End` or `END` for a node, or see the [workaround](https://github.com/mermaid-js/mermaid/issues/1444#issuecomment-639528897).
 
 #### Unicode text [​](#unicode-text)
 
 Use `"` to enclose the unicode text.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     id["This ❤ Unicode"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Markdown formatting [​](#markdown-formatting)
 
 Use double quotes and backticks "\` text \`" to enclose the markdown text.
 
-##### Code:
-
-mermaid
-
 ```
----
-config:
-  htmlLabels: false
----
 flowchart LR
     markdown["`This **is** _Markdown_`"]
     newLines["`Line1
@@ -99,312 +78,189 @@ flowchart LR
     markdown --> newLines
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Direction [​](#direction)
 
-This statement declares the direction of the Flowchart.
-
-This declares the flowchart is oriented from top to bottom (`TD` or `TB`).
-
-##### Code:
-
-mermaid
+Use `TD` or `TB` to draw the flowchart from top to bottom.
 
 ```
 flowchart TD
     Start --> Stop
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-This declares the flowchart is oriented from left to right (`LR`).
-
-##### Code:
-
-mermaid
+Use `LR` to draw it from left to right.
 
 ```
 flowchart LR
     Start --> Stop
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-Possible FlowChart orientations are:
+Mermaid supports five direction keywords.
 
 -   TB - Top to bottom
--   TD - Top-down/ same as top to bottom
+-   TD - Top down (same as TB)
 -   BT - Bottom to top
 -   RL - Right to left
 -   LR - Left to right
 
-## Default theme, look and layout (v12.0.0+) [​](#default-theme-look-and-layout-v12-0-0)
+### Spaces and semicolons [​](#graph-declarations-with-spaces-between-vertices-and-link-and-without-semicolon)
 
-Flowcharts use the `redux-color` theme and the `neo` look by default, and are laid out by [ELK](https://www.eclipse.org/elk/) rather than Dagre. Not every diagram type does — see [Per-diagram defaults](https://mermaid.js.org/config/theming.html#per-diagram-defaults) for the list and for the order in which Mermaid decides.
-
-The same diagram, drawn both ways:
-
-### With the defaults [​](#with-the-defaults)
-
-##### Code:
-
-mermaid
+Spaces around links and semicolons at the end of lines are optional. Keep each node ID next to its label, as in `A[Hard edge]`.
 
 ```
 flowchart LR
-  subgraph Client
-    UI[Web app]
-    Cache[(Local cache)]
-  end
-  subgraph Services
-    API[API gateway]
-    Auth[Auth service]
-    Orders[Order service]
-  end
-  subgraph Storage
-    DB[(Orders DB)]
-  end
-  UI --> API
-  UI --> Cache
-  API --> Auth
-  API --> Orders
-  Orders --> DB
-  Auth -. token .-> UI
+    A[Hard edge] -->|Link text| B(Round edge)
+    B --> C{Decision}
+    C -->|One| D[Result one]
+    C -->|Two| E[Result two]
 ```
 
-Ctrl + Enter|Run ▶
-
-### The previous appearance [​](#the-previous-appearance)
-
-Both are only defaults, so anything you set yourself wins. Naming the previous theme and look in a diagram's front matter draws it the way Mermaid did before:
-
-##### Code:
-
-mermaid
-
-```
----
-config:
-  theme: default
-  look: classic
-  layout: dagre
----
-flowchart LR
-  subgraph Client
-    UI[Web app]
-    Cache[(Local cache)]
-  end
-  subgraph Services
-    API[API gateway]
-    Auth[Auth service]
-    Orders[Order service]
-  end
-  subgraph Storage
-    DB[(Orders DB)]
-  end
-  UI --> API
-  UI --> Cache
-  API --> Auth
-  API --> Orders
-  Orders --> DB
-  Auth -. token .-> UI
-```
-
-Ctrl + Enter|Run ▶
-
-Passing the same three keys to `mermaid.initialize()` does it for every diagram on the page, and scoping the theme and look to one diagram type — `mermaid.initialize({ layout: 'dagre', flowchart: { theme: 'default', look: 'classic' } })` — does it for that type alone. `layout` is a top-level option, so it applies to every diagram.
+Try editing the code
 
 ## Node shapes [​](#node-shapes)
 
-### A node with round edges [​](#a-node-with-round-edges)
+### Basic shapes [​](#basic-shapes)
 
-##### Code:
-
-mermaid
+#### A node with round edges [​](#a-node-with-round-edges)
 
 ```
 flowchart LR
     id1(This is the text in the box)
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A stadium-shaped node [​](#a-stadium-shaped-node)
-
-##### Code:
-
-mermaid
+#### A stadium-shaped node [​](#a-stadium-shaped-node)
 
 ```
 flowchart LR
     id1([This is the text in the box])
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A node in a subroutine shape [​](#a-node-in-a-subroutine-shape)
-
-##### Code:
-
-mermaid
+#### A node in a subroutine shape [​](#a-node-in-a-subroutine-shape)
 
 ```
 flowchart LR
     id1[[This is the text in the box]]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A node in a cylindrical shape [​](#a-node-in-a-cylindrical-shape)
-
-##### Code:
-
-mermaid
+#### A node in a cylindrical shape [​](#a-node-in-a-cylindrical-shape)
 
 ```
 flowchart LR
     id1[(Database)]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A node in the form of a circle [​](#a-node-in-the-form-of-a-circle)
-
-##### Code:
-
-mermaid
+#### A node in the form of a circle [​](#a-node-in-the-form-of-a-circle)
 
 ```
 flowchart LR
     id1((This is the text in the circle))
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A node in an asymmetric shape [​](#a-node-in-an-asymmetric-shape)
-
-##### Code:
-
-mermaid
+#### A node in an asymmetric shape [​](#a-node-in-an-asymmetric-shape)
 
 ```
 flowchart LR
     id1>This is the text in the box]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Currently only the shape above is possible and not its mirror. _This might change with future releases._
 
-### A node (rhombus) [​](#a-node-rhombus)
-
-##### Code:
-
-mermaid
+#### A node (rhombus) [​](#a-node-rhombus)
 
 ```
 flowchart LR
     id1{This is the text in the box}
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A hexagon node [​](#a-hexagon-node)
-
-##### Code:
-
-mermaid
+#### A hexagon node [​](#a-hexagon-node)
 
 ```
 flowchart LR
     id1{{This is the text in the box}}
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Parallelogram [​](#parallelogram)
-
-##### Code:
-
-mermaid
+#### Parallelogram [​](#parallelogram)
 
 ```
 flowchart TD
     id1[/This is the text in the box/]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Parallelogram alt [​](#parallelogram-alt)
-
-##### Code:
-
-mermaid
+#### Parallelogram alt [​](#parallelogram-alt)
 
 ```
 flowchart TD
     id1[\This is the text in the box\]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Trapezoid [​](#trapezoid)
-
-##### Code:
-
-mermaid
+#### Trapezoid [​](#trapezoid)
 
 ```
 flowchart TD
     A[/Christmas\]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Trapezoid alt [​](#trapezoid-alt)
-
-##### Code:
-
-mermaid
+#### Trapezoid alt [​](#trapezoid-alt)
 
 ```
 flowchart TD
     B[\Go shopping/]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Double circle [​](#double-circle)
-
-##### Code:
-
-mermaid
+#### Double circle [​](#double-circle)
 
 ```
 flowchart TD
     id1(((This is the text in the circle)))
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## Expanded Node Shapes in Mermaid Flowcharts (v11.3.0+) [​](#expanded-node-shapes-in-mermaid-flowcharts-v11-3-0)
-
-Mermaid introduces 30 new shapes to enhance the flexibility and precision of flowchart creation. These new shapes provide more options to represent processes, decisions, events, data storage visually, and other elements within your flowcharts, improving clarity and semantic meaning.
-
-New Syntax for Shape Definition
-
-Mermaid now supports a general syntax for defining shape types to accommodate the growing number of shapes. This syntax allows you to assign specific shapes to nodes using a clear and flexible format:
+#### Ellipse [​](#ellipse)
 
 ```
-A@{ shape: rect }
+flowchart TD
+    id1(-This is the text in the ellipse-)
 ```
 
-This syntax creates a node A as a rectangle. It renders in the same way as `A["A"]`, or `A`.
+Try editing the code
 
-### Complete List of New Shapes [​](#complete-list-of-new-shapes)
+### Named shapes [​](#expanded-node-shapes-in-mermaid-flowcharts-v11-3-0)
 
-Below is a comprehensive list of the newly introduced shapes and their corresponding semantic meanings, short names, and aliases:
+Since v11.3.0, you can set a node's shape by name. For example, `A@{ shape: rect }` draws the same rectangle as `A["A"]` or `A`.
+
+### Shape reference [​](#complete-list-of-new-shapes)
+
+Scroll horizontally to see all columns →
 
 **Semantic Name**
 
@@ -458,7 +314,7 @@ Cloud
 
 `cloud`
 
-cloud
+Cloud
 
 `cloud`
 
@@ -598,7 +454,7 @@ Disk storage
 
 Display
 
-Curved Trapezoid
+Curv Trapezoid
 
 `curv-trap`
 
@@ -930,13 +786,7 @@ Text Block
 
 Text block
 
-### Example Flowchart with New Shapes [​](#example-flowchart-with-new-shapes)
-
-Here’s an example flowchart that utilizes some of the newly introduced shapes:
-
-##### Code:
-
-mermaid
+### Shape examples [​](#example-flowchart-with-new-shapes)
 
 ```
 flowchart RL
@@ -947,626 +797,438 @@ flowchart RL
     E@{ shape: paper-tape, label: "Paper Records"}
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Process [​](#process)
-
-##### Code:
-
-mermaid
+#### Process [​](#process)
 
 ```
 flowchart TD
     A@{ shape: rect, label: "This is a process" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Event [​](#event)
-
-##### Code:
-
-mermaid
+#### Event [​](#event)
 
 ```
 flowchart TD
     A@{ shape: rounded, label: "This is an event" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Terminal Point (Stadium) [​](#terminal-point-stadium)
-
-##### Code:
-
-mermaid
+#### Terminal Point (Stadium) [​](#terminal-point-stadium)
 
 ```
 flowchart TD
     A@{ shape: stadium, label: "Terminal point" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Subprocess [​](#subprocess)
-
-##### Code:
-
-mermaid
+#### Subprocess [​](#subprocess)
 
 ```
 flowchart TD
     A@{ shape: subproc, label: "This is a subprocess" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Database (Cylinder) [​](#database-cylinder)
-
-##### Code:
-
-mermaid
+#### Database (Cylinder) [​](#database-cylinder)
 
 ```
 flowchart TD
     A@{ shape: cyl, label: "Database" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Start (Circle) [​](#start-circle)
-
-##### Code:
-
-mermaid
+#### Start (Circle) [​](#start-circle)
 
 ```
 flowchart TD
     A@{ shape: circle, label: "Start" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Odd [​](#odd)
-
-##### Code:
-
-mermaid
+#### Odd [​](#odd)
 
 ```
 flowchart TD
     A@{ shape: odd, label: "Odd shape" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Decision (Diamond) [​](#decision-diamond)
-
-##### Code:
-
-mermaid
+#### Decision (Diamond) [​](#decision-diamond)
 
 ```
 flowchart TD
     A@{ shape: diamond, label: "Decision" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Prepare Conditional (Hexagon) [​](#prepare-conditional-hexagon)
-
-##### Code:
-
-mermaid
+#### Prepare Conditional (Hexagon) [​](#prepare-conditional-hexagon)
 
 ```
 flowchart TD
     A@{ shape: hex, label: "Prepare conditional" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Data Input/Output (Lean Right) [​](#data-input-output-lean-right)
-
-##### Code:
-
-mermaid
+#### Data Input/Output (Lean Right) [​](#data-input-output-lean-right)
 
 ```
 flowchart TD
     A@{ shape: lean-r, label: "Input/Output" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Data Input/Output (Lean Left) [​](#data-input-output-lean-left)
-
-##### Code:
-
-mermaid
+#### Data Input/Output (Lean Left) [​](#data-input-output-lean-left)
 
 ```
 flowchart TD
     A@{ shape: lean-l, label: "Output/Input" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Datastore (Top and bottom border) [​](#datastore-top-and-bottom-border)
-
-##### Code:
-
-mermaid
+#### Datastore (Top and bottom border) [​](#datastore-top-and-bottom-border)
 
 ```
 flowchart TD
     A@{ shape: datastore, label: "Datastore" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Priority Action (Trapezoid Base Bottom) [​](#priority-action-trapezoid-base-bottom)
-
-##### Code:
-
-mermaid
+#### Priority Action (Trapezoid Base Bottom) [​](#priority-action-trapezoid-base-bottom)
 
 ```
 flowchart TD
     A@{ shape: trap-b, label: "Priority action" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Manual Operation (Trapezoid Base Top) [​](#manual-operation-trapezoid-base-top)
-
-##### Code:
-
-mermaid
+#### Manual Operation (Trapezoid Base Top) [​](#manual-operation-trapezoid-base-top)
 
 ```
 flowchart TD
     A@{ shape: trap-t, label: "Manual operation" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Stop (Double Circle) [​](#stop-double-circle)
-
-##### Code:
-
-mermaid
+#### Stop (Double Circle) [​](#stop-double-circle)
 
 ```
 flowchart TD
     A@{ shape: dbl-circ, label: "Stop" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Text Block [​](#text-block)
-
-##### Code:
-
-mermaid
+#### Text Block [​](#text-block)
 
 ```
 flowchart TD
     A@{ shape: text, label: "This is a text block" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Card (Notched Rectangle) [​](#card-notched-rectangle)
-
-##### Code:
-
-mermaid
+#### Card (Notched Rectangle) [​](#card-notched-rectangle)
 
 ```
 flowchart TD
     A@{ shape: notch-rect, label: "Card" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Lined/Shaded Process [​](#lined-shaded-process)
-
-##### Code:
-
-mermaid
+#### Lined/Shaded Process [​](#lined-shaded-process)
 
 ```
 flowchart TD
     A@{ shape: lin-rect, label: "Lined process" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Start (Small Circle) [​](#start-small-circle)
-
-##### Code:
-
-mermaid
+#### Start (Small Circle) [​](#start-small-circle)
 
 ```
 flowchart TD
     A@{ shape: sm-circ, label: "Small start" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Stop (Framed Circle) [​](#stop-framed-circle)
-
-##### Code:
-
-mermaid
+#### Stop (Framed Circle) [​](#stop-framed-circle)
 
 ```
 flowchart TD
     A@{ shape: framed-circle, label: "Stop" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Fork/Join (Long Rectangle) [​](#fork-join-long-rectangle)
-
-##### Code:
-
-mermaid
+#### Fork/Join (Long Rectangle) [​](#fork-join-long-rectangle)
 
 ```
 flowchart TD
     A@{ shape: fork, label: "Fork or Join" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Collate (Hourglass) [​](#collate-hourglass)
-
-##### Code:
-
-mermaid
+#### Collate (Hourglass) [​](#collate-hourglass)
 
 ```
 flowchart TD
     A@{ shape: hourglass, label: "Collate" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Comment (Curly Brace) [​](#comment-curly-brace)
-
-##### Code:
-
-mermaid
+#### Comment (Curly Brace) [​](#comment-curly-brace)
 
 ```
 flowchart TD
     A@{ shape: comment, label: "Comment" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Comment Right (Curly Brace Right) [​](#comment-right-curly-brace-right)
-
-##### Code:
-
-mermaid
+#### Comment Right (Curly Brace Right) [​](#comment-right-curly-brace-right)
 
 ```
 flowchart TD
     A@{ shape: brace-r, label: "Comment" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Comment with braces on both sides [​](#comment-with-braces-on-both-sides)
-
-##### Code:
-
-mermaid
+#### Comment with braces on both sides [​](#comment-with-braces-on-both-sides)
 
 ```
 flowchart TD
     A@{ shape: braces, label: "Comment" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Com Link (Lightning Bolt) [​](#com-link-lightning-bolt)
-
-##### Code:
-
-mermaid
+#### Com Link (Lightning Bolt) [​](#com-link-lightning-bolt)
 
 ```
 flowchart TD
     A@{ shape: bolt, label: "Communication link" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Document [​](#document)
-
-##### Code:
-
-mermaid
+#### Document [​](#document)
 
 ```
 flowchart TD
     A@{ shape: doc, label: "Document" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Delay (Half-Rounded Rectangle) [​](#delay-half-rounded-rectangle)
-
-##### Code:
-
-mermaid
+#### Delay (Half-Rounded Rectangle) [​](#delay-half-rounded-rectangle)
 
 ```
 flowchart TD
     A@{ shape: delay, label: "Delay" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Direct Access Storage (Horizontal Cylinder) [​](#direct-access-storage-horizontal-cylinder)
-
-##### Code:
-
-mermaid
+#### Direct Access Storage (Horizontal Cylinder) [​](#direct-access-storage-horizontal-cylinder)
 
 ```
 flowchart TD
     A@{ shape: das, label: "Direct access storage" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Disk Storage (Lined Cylinder) [​](#disk-storage-lined-cylinder)
-
-##### Code:
-
-mermaid
+#### Disk Storage (Lined Cylinder) [​](#disk-storage-lined-cylinder)
 
 ```
 flowchart TD
     A@{ shape: lin-cyl, label: "Disk storage" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Display (Curved Trapezoid) [​](#display-curved-trapezoid)
-
-##### Code:
-
-mermaid
+#### Display (Curved Trapezoid) [​](#display-curved-trapezoid)
 
 ```
 flowchart TD
     A@{ shape: curv-trap, label: "Display" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Divided Process (Divided Rectangle) [​](#divided-process-divided-rectangle)
-
-##### Code:
-
-mermaid
+#### Divided Process (Divided Rectangle) [​](#divided-process-divided-rectangle)
 
 ```
 flowchart TD
     A@{ shape: div-rect, label: "Divided process" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Extract (Small Triangle) [​](#extract-small-triangle)
-
-##### Code:
-
-mermaid
+#### Extract (Small Triangle) [​](#extract-small-triangle)
 
 ```
 flowchart TD
     A@{ shape: tri, label: "Extract" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Internal Storage (Window Pane) [​](#internal-storage-window-pane)
-
-##### Code:
-
-mermaid
+#### Internal Storage (Window Pane) [​](#internal-storage-window-pane)
 
 ```
 flowchart TD
     A@{ shape: win-pane, label: "Internal storage" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Junction (Filled Circle) [​](#junction-filled-circle)
-
-##### Code:
-
-mermaid
+#### Junction (Filled Circle) [​](#junction-filled-circle)
 
 ```
 flowchart TD
     A@{ shape: f-circ, label: "Junction" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Lined Document [​](#lined-document)
-
-##### Code:
-
-mermaid
+#### Lined Document [​](#lined-document)
 
 ```
 flowchart TD
     A@{ shape: lin-doc, label: "Lined document" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Loop Limit (Notched Pentagon) [​](#loop-limit-notched-pentagon)
-
-##### Code:
-
-mermaid
+#### Loop Limit (Notched Pentagon) [​](#loop-limit-notched-pentagon)
 
 ```
 flowchart TD
     A@{ shape: notch-pent, label: "Loop limit" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Manual File (Flipped Triangle) [​](#manual-file-flipped-triangle)
-
-##### Code:
-
-mermaid
+#### Manual File (Flipped Triangle) [​](#manual-file-flipped-triangle)
 
 ```
 flowchart TD
     A@{ shape: flip-tri, label: "Manual file" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Manual Input (Sloped Rectangle) [​](#manual-input-sloped-rectangle)
-
-##### Code:
-
-mermaid
+#### Manual Input (Sloped Rectangle) [​](#manual-input-sloped-rectangle)
 
 ```
 flowchart TD
     A@{ shape: sl-rect, label: "Manual input" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Multi-Document (Stacked Document) [​](#multi-document-stacked-document)
-
-##### Code:
-
-mermaid
+#### Multi-Document (Stacked Document) [​](#multi-document-stacked-document)
 
 ```
 flowchart TD
     A@{ shape: docs, label: "Multiple documents" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Multi-Process (Stacked Rectangle) [​](#multi-process-stacked-rectangle)
-
-##### Code:
-
-mermaid
+#### Multi-Process (Stacked Rectangle) [​](#multi-process-stacked-rectangle)
 
 ```
 flowchart TD
     A@{ shape: processes, label: "Multiple processes" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Paper Tape (Flag) [​](#paper-tape-flag)
-
-##### Code:
-
-mermaid
+#### Paper Tape (Flag) [​](#paper-tape-flag)
 
 ```
 flowchart TD
     A@{ shape: flag, label: "Paper tape" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Stored Data (Bow Tie Rectangle) [​](#stored-data-bow-tie-rectangle)
-
-##### Code:
-
-mermaid
+#### Stored Data (Bow Tie Rectangle) [​](#stored-data-bow-tie-rectangle)
 
 ```
 flowchart TD
     A@{ shape: bow-rect, label: "Stored data" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Summary (Crossed Circle) [​](#summary-crossed-circle)
-
-##### Code:
-
-mermaid
+#### Summary (Crossed Circle) [​](#summary-crossed-circle)
 
 ```
 flowchart TD
     A@{ shape: cross-circ, label: "Summary" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Tagged Document [​](#tagged-document)
-
-##### Code:
-
-mermaid
+#### Tagged Document [​](#tagged-document)
 
 ```
 flowchart TD
     A@{ shape: tag-doc, label: "Tagged document" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Tagged Process (Tagged Rectangle) [​](#tagged-process-tagged-rectangle)
-
-##### Code:
-
-mermaid
+#### Tagged Process (Tagged Rectangle) [​](#tagged-process-tagged-rectangle)
 
 ```
 flowchart TD
     A@{ shape: tag-rect, label: "Tagged process" }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## Special shapes in Mermaid Flowcharts (v11.3.0+) [​](#special-shapes-in-mermaid-flowcharts-v11-3-0)
+### Icons and images [​](#special-shapes-in-mermaid-flowcharts-v11-3-0)
 
 Mermaid also introduces 2 special shapes to enhance your flowcharts: **icon** and **image**. These shapes allow you to include icons and images directly within your flowcharts, providing more visual context and clarity.
 
-### Icon Shape [​](#icon-shape)
+#### Icon Shape [​](#icon-shape)
 
-You can use the `icon` shape to include an icon in your flowchart. To use icons, you need to register the icon pack first. Follow the instructions to [add custom icons](https://mermaid.js.org/config/icons.html). The syntax for defining an icon shape is as follows:
-
-##### Code:
-
-mermaid
+You can use the `icon` shape to include an icon in your flowchart. To use icons, you need to register the icon pack first. Follow the instructions to [add custom icons](https://mermaid.js.org/config/plugins.html#icons). The syntax for defining an icon shape is as follows:
 
 ```
 flowchart TD
     A@{ icon: "fa:user", form: "square", label: "User Icon", pos: "t", h: 60 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-#### Parameters [​](#parameters)
+##### Parameters [​](#parameters)
 
 -   **icon**: The name of the icon from the registered icon pack.
 -   **form**: Specifies the background shape of the icon. If not defined there will be no background to icon. Options include:
@@ -1579,7 +1241,7 @@ Ctrl + Enter|Run ▶
     -   `b`
 -   **h**: The height of the icon. If not defined this will default to 48 which is minimum.
 
-### Image Shape [​](#image-shape)
+#### Image Shape [​](#image-shape)
 
 You can use the `image` shape to include an image in your flowchart. The syntax for defining an image shape is as follows:
 
@@ -1588,7 +1250,7 @@ flowchart TD
     A@{ img: "https://example.com/image.png", label: "Image Label", pos: "t", w: 60, h: 60, constraint: "off" }
 ```
 
-#### Parameters [​](#parameters-1)
+##### Parameters [​](#parameters-1)
 
 -   **img**: The URL of the image to be displayed.
 -   **label**: The text label associated with the image. This can be any string. If not defined, no label will be displayed.
@@ -1603,223 +1265,147 @@ flowchart TD
 
 If you want to resize an image, but keep the same aspect ratio, set `h`, and set `constraint: on` to constrain the aspect ratio. E.g.
 
-##### Code:
-
-mermaid
-
-```
-flowchart TD
-  %% My image with a constrained aspect ratio
-  A@{ img: "https://mermaid.js.org/favicon.svg", label: "My example image label", pos: "t", h: 60, constraint: "on" }
-```
-
-Ctrl + Enter|Run ▶
-
 ## Links between nodes [​](#links-between-nodes)
 
-Nodes can be connected with links/edges. It is possible to have different types of links or attach a text string to a link.
+Use links (also called edges) to connect nodes. You can change the line style, add a label or animate a link.
 
-### A link with arrow head [​](#a-link-with-arrow-head)
+### Link styles [​](#link-styles)
 
-##### Code:
-
-mermaid
+#### A link with arrow head [​](#a-link-with-arrow-head)
 
 ```
 flowchart LR
     A-->B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### An open link [​](#an-open-link)
-
-##### Code:
-
-mermaid
+#### An open link [​](#an-open-link)
 
 ```
 flowchart LR
     A --- B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Text on links [​](#text-on-links)
+Node IDs starting with o or x
 
-##### Code:
+Leave a space after the link, as in `A --- ops`. Without the space, `A---oB` creates a [circle edge](#circle-edge-example) and `A---xB` creates a [cross edge](#cross-edge-example).
 
-mermaid
+#### Text on links [​](#text-on-links)
 
 ```
 flowchart LR
     A-- This is the text! ---B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 or
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     A---|This is the text|B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### A link with arrow head and text [​](#a-link-with-arrow-head-and-text)
-
-##### Code:
-
-mermaid
+#### A link with arrow head and text [​](#a-link-with-arrow-head-and-text)
 
 ```
 flowchart LR
     A-->|text|B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 or
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     A-- text -->B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Dotted link [​](#dotted-link)
-
-##### Code:
-
-mermaid
+#### Dotted link [​](#dotted-link)
 
 ```
 flowchart LR
    A-.->B;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Dotted link with text [​](#dotted-link-with-text)
-
-##### Code:
-
-mermaid
+#### Dotted link with text [​](#dotted-link-with-text)
 
 ```
 flowchart LR
    A-. text .-> B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Thick link [​](#thick-link)
-
-##### Code:
-
-mermaid
+#### Thick link [​](#thick-link)
 
 ```
 flowchart LR
    A ==> B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### Thick link with text [​](#thick-link-with-text)
-
-##### Code:
-
-mermaid
+#### Thick link with text [​](#thick-link-with-text)
 
 ```
 flowchart LR
    A == text ==> B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-### An invisible link [​](#an-invisible-link)
+#### An invisible link [​](#an-invisible-link)
 
 This can be a useful tool in some instances where you want to alter the default positioning of a node.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     A ~~~ B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Chaining of links [​](#chaining-of-links)
 
 It is possible declare many links in the same line as per below:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
    A -- text --> B -- text2 --> C
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 It is also possible to declare multiple nodes links in the same line as per below:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
    a --> b & c--> d
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 You can then describe dependencies in a very expressive way. Like the one-liner below:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TB
     A & B--> C & D
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 If you describe the same diagram using the basic syntax, it will take four lines. A word of warning, one could go overboard with this making the flowchart harder to read in markdown form. The Swedish word `lagom` comes to mind. It means, not too much and not too little. This goes for expressive syntaxes as well.
-
-##### Code:
-
-mermaid
-
-```
-flowchart TB
-    A --> C
-    A --> D
-    B --> C
-    B --> D
-```
-
-Ctrl + Enter|Run ▶
 
 ### Attaching an ID to Edges [​](#attaching-an-id-to-edges)
 
@@ -1829,73 +1415,27 @@ Mermaid now supports assigning IDs to edges, similar to how IDs and metadata can
 
 To give an edge an ID, prepend the edge syntax with the ID followed by an `@` character. For example:
 
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-  A e1@--> B
-```
-
-Ctrl + Enter|Run ▶
-
 In this example, `e1` is the ID of the edge connecting `A` to `B`. You can then use this ID in later definitions or style statements, just like with nodes.
 
-### Turning an Animation On [​](#turning-an-animation-on)
+### Animating links [​](#animating-links)
+
+#### Turning an Animation On [​](#turning-an-animation-on)
 
 Once you have assigned an ID to an edge, you can turn on animations for that edge by defining the edge’s properties:
 
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-  A e1@==> B
-  e1@{ animate: true }
-```
-
-Ctrl + Enter|Run ▶
-
 This tells Mermaid that the edge `e1` should be animated.
 
-### Selecting Type of Animation [​](#selecting-type-of-animation)
+#### Selecting Type of Animation [​](#selecting-type-of-animation)
 
 In the initial version, two animation speeds are supported: `fast` and `slow`. Selecting a specific animation type is a shorthand for enabling animation and setting the animation speed in one go.
 
 **Examples:**
 
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-  A e1@--> B
-  e1@{ animation: fast }
-```
-
-Ctrl + Enter|Run ▶
-
 This is equivalent to `{ animate: true, animation: fast }`.
 
-### Using classDef Statements for Animations [​](#using-classdef-statements-for-animations)
+#### Using classDef Statements for Animations [​](#using-classdef-statements-for-animations)
 
 You can also animate edges by assigning a class to them and then defining animation properties in a `classDef` statement. For example:
-
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-  A e1@--> B
-  classDef animate stroke-dasharray: 9,5,stroke-dashoffset: 900,animation: dash 25s linear infinite;
-  class e1 animate
-```
-
-Ctrl + Enter|Run ▶
 
 In this snippet:
 
@@ -1905,13 +1445,9 @@ In this snippet:
 
 **Note on Escaping Commas:** When setting the `stroke-dasharray` property, remember to escape commas as `\,` since commas are used as delimiters in Mermaid’s style definitions.
 
-### Step-by-step flow animation (v12.3.0+) [​](#step-by-step-flow-animation-v12-3-0)
+#### Step-by-step flow animation (v12.3.0+) [​](#step-by-step-flow-animation-v12-3-0)
 
 Edges can also play in order, which is handy for showing how a request moves through a system. Give an edge a `step` number and a dot travels along it when that step comes up. The dot visits step 1, then step 2, and so on, and starts again after the last step. Edges that share a step number play at the same time.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -1927,17 +1463,13 @@ flowchart LR
   e5@{ step: 5 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 -   Edges without a `step` are drawn as usual, so a diagram with no `step` looks exactly as before.
 -   While its dot travels, the edge is highlighted with a thicker stroke in the edge's colour (v12.3.0+). The highlight has the class `edge-step-highlight`, so it can be restyled with `themeCSS`.
 -   Set `flowchart.stepNumbers: true` (v12.3.0+) to show each edge's step number in a small badge, so the order can be read without watching the animation, in print, or when motion is reduced. It is off by default. The badge sits on the edge clear of labels, nodes, arrowheads and other badges (just beside the edge when it is too short), and is drawn above every edge and moving dot. The badge has the class `edge-step-badge`, so it can be restyled with `themeCSS`. Its size is fixed in diagram units, so when the diagram is scaled down to fit its container (`useMaxWidth`) the badge shrinks with it; set `flowchart.useMaxWidth: false` to keep it full size.
 -   `step` must be a positive whole number (`1`, `2`, `3`, ...). Other values are ignored.
 -   Each step lasts one second by default. Set `flowchart.stepDuration` (in seconds, v12.3.0+) to make the flow faster or slower:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -1952,51 +1484,36 @@ flowchart LR
   e2@{ step: 2 }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 -   When the reader's system asks for reduced motion (`prefers-reduced-motion: reduce`), the dot and the highlight are hidden and the diagram is static.
 -   `step` can be combined with `animate` or `animation` if you also want the edge's dashes to move.
 
-## New arrow types [​](#new-arrow-types)
+## Arrow types [​](#new-arrow-types)
 
-There are new types of arrows supported:
-
--   circle edge
--   cross edge
+Use `o` or `x` at the end of a link to draw a circle or cross.
 
 ### Circle edge example [​](#circle-edge-example)
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     A --o B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Cross edge example [​](#cross-edge-example)
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     A --x B
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
-## Multi directional arrows [​](#multi-directional-arrows)
+### Multidirectional arrows [​](#multi-directional-arrows)
 
 There is the possibility to use multidirectional arrows.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2005,17 +1522,13 @@ flowchart LR
     C x--x D
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Minimum length of a link [​](#minimum-length-of-a-link)
 
 Each node in the flowchart is ultimately assigned to a rank in the rendered graph, i.e. to a vertical or horizontal level (depending on the flowchart orientation), based on the nodes to which it is linked. By default, links can span any number of ranks, but you can ask for any link to be longer than the others by adding extra dashes in the link definition.
 
 In the following example, two extra dashes are added in the link from node _B_ to node _E_, so that it spans two more ranks than regular links:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TD
@@ -2026,15 +1539,11 @@ flowchart TD
     B ---->|No| E[End]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 > **Note** Links may still be made longer than the requested number of ranks by the rendering engine to accommodate other requests.
 
 When the link label is written in the middle of the link, the extra dashes must be added on the right side of the link. The following example is equivalent to the previous one:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TD
@@ -2045,7 +1554,7 @@ flowchart TD
     B -- No ----> E[End]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 For dotted or thick links, the characters to add are equals signs or dots, as summed up in the following table:
 
@@ -2105,35 +1614,27 @@ Dotted with arrow
 
 `-...->`
 
-## Special characters that break syntax [​](#special-characters-that-break-syntax)
+## Special characters [​](#special-characters-that-break-syntax)
 
 It is possible to put text within quotes in order to render more troublesome characters. As in the example below:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
     id1["This is the (text) in the box"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Entity codes to escape characters [​](#entity-codes-to-escape-characters)
 
 It is possible to escape characters using the syntax exemplified here.
-
-##### Code:
-
-mermaid
 
 ```
     flowchart LR
         A["A double quote:#quot;"] --> B["A dec char:#9829;"]
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Numbers given are base 10, so `#` can be encoded as `#35;`. It is also supported to use HTML character names.
 
@@ -2146,10 +1647,6 @@ end
 ```
 
 An example below:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TB
@@ -2165,13 +1662,9 @@ flowchart TB
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 You can also set an explicit id for the subgraph.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TB
@@ -2181,15 +1674,11 @@ flowchart TB
     end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### flowcharts [​](#flowcharts)
 
 With the graphtype flowchart it is also possible to set edges to and from subgraphs as in the flowchart below.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TB
@@ -2208,15 +1697,11 @@ flowchart TB
     two --> c2
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Direction in subgraphs [​](#direction-in-subgraphs)
 
 With the graphtype flowcharts you can use the direction statement to set the direction which the subgraph will render like in this example.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2235,15 +1720,11 @@ flowchart LR
   B1 --> B2
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Limitation [​](#limitation)
 
 If any of a subgraph's nodes are linked to the outside, subgraph direction will be ignored. Instead the subgraph will inherit the direction of the parent graph:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2264,15 +1745,11 @@ flowchart LR
     outside ---> top2
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Collapsible subgraphs (v11.17.0+) [​](#collapsible-subgraphs-v11-17-0)
 
 A subgraph can be collapsed into a single compact node by attaching the metadata `@{ view: collapsed }` to its id. This is useful for hiding the internals of a group while still showing how it connects to the rest of the diagram.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TD
@@ -2285,7 +1762,7 @@ flowchart TD
     one@{ view: collapsed }
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 The metadata is attached with the existing `id@{ ... }` statement syntax, where `id` is the subgraph id (use `subgraph id [Title]` to give a subgraph an explicit id). When a subgraph is collapsed:
 
@@ -2296,19 +1773,11 @@ The metadata is attached with the existing `id@{ ... }` statement syntax, where 
 
 `view: expanded` is the default and renders the subgraph normally, so omitting the metadata (or setting `view: expanded`) keeps the existing behavior.
 
-## Markdown Strings [​](#markdown-strings)
+## Markdown strings [​](#markdown-strings)
 
 The "Markdown Strings" feature enhances flowcharts and mind maps by offering a more versatile string type, which supports text formatting options such as bold and italics, and automatically wraps text within labels.
 
-##### Code:
-
-mermaid
-
 ```
----
-config:
-  htmlLabels: false
----
 flowchart LR
 subgraph "One"
   a("`The **cat**
@@ -2320,7 +1789,7 @@ subgraph "`**Two**`"
 end
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Formatting:
 
@@ -2344,7 +1813,7 @@ graph LR
 
 It is possible to bind a click event to a node, the click can lead to either a javascript callback or to a link which will be opened in a new browser tab.
 
-INFO
+NOTE
 
 This functionality is disabled when using `securityLevel='strict'` and enabled when using `securityLevel='loose'`.
 
@@ -2370,10 +1839,6 @@ html
 
 The tooltip text is surrounded in double quotes. The styles of the tooltip are set by the class `.mermaidTooltip`.
 
-##### Code:
-
-mermaid
-
 ```
 flowchart LR
     A-->B
@@ -2385,17 +1850,13 @@ flowchart LR
     click D href "https://www.github.com" "This is a tooltip for a link"
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 > **Success** The tooltip functionality and the ability to link to urls are available from version 0.5.2.
 
 ?> Due to limitations with how Docsify handles JavaScript callback functions, an alternate working demo for the above code can be viewed at [this jsfiddle](https://jsfiddle.net/yk4h7qou/2/).
 
 Links are opened in the same browser tab/window by default. It is possible to change this by adding a link target to the click definition (`_self`, `_blank`, `_parent` and `_top` are supported):
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2409,7 +1870,7 @@ flowchart LR
     click D href "https://www.github.com" "Open this in a new tab" _blank
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Beginner's tip—a full example using interactive links in a html context:
 
@@ -2446,18 +1907,6 @@ html
 ### Comments [​](#comments)
 
 Comments can be entered within a flow diagram, which will be ignored by the parser. Comments need to be on their own line, and must be prefaced with `%%` (double percent signs). Any text after the start of the comment to the next newline will be treated as a comment, including any flow syntax
-
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-%% this is a comment A -- text --> B{node}
-   A -- text --> B -- text2 --> C
-```
-
-Ctrl + Enter|Run ▶
 
 ## Styling and classes [​](#styling-and-classes)
 
@@ -2503,39 +1952,17 @@ graph LR
 
 You can assign IDs to [edges](#attaching-an-id-to-edges). After assigning an ID you can modify the line style by modifying the edge's `curve` property using the following syntax:
 
-##### Code:
+INFO
 
-mermaid
-
-```
-flowchart LR
-    A e1@==> B
-    A e2@--> C
-    e1@{ curve: linear }
-    e2@{ curve: natural }
-```
-
-Ctrl + Enter|Run ▶
-
-info
-
-```
 Any edge curve style modified at the edge level overrides the diagram level style.
-```
 
-info
+INFO
 
-```
 If the same edge is modified multiple times the last modification will be rendered.
-```
 
 ### Styling a node [​](#styling-a-node)
 
 It is possible to apply specific styles such as a thicker border or a different background color to a node.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2544,7 +1971,7 @@ flowchart LR
     style id2 fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 #### Classes [​](#classes)
 
@@ -2576,23 +2003,15 @@ It is also possible to attach a class to a list of nodes in one statement:
 
 A shorter form of adding a class is to attach the classname to the node using the `:::`operator as per below:
 
-##### Code:
-
-mermaid
-
 ```
 flowchart LR
     A:::someclass --> B
     classDef someclass fill:#f96
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 This form can be used when declaring multiple links between nodes:
-
-##### Code:
-
-mermaid
 
 ```
 flowchart LR
@@ -2602,7 +2021,7 @@ flowchart LR
     classDef foobar stroke:#00f
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### CSS classes [​](#css-classes)
 
@@ -2614,17 +2033,13 @@ Ctrl + Enter|Run ▶
 
 **Working approach — use `classDef` instead:**
 
-##### Code:
-
-mermaid
-
 ```
 flowchart LR
     A:::myStyle --> B
     classDef myStyle fill:#ff0000,stroke:#ffff00,stroke-width:4px
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Default class [​](#default-class)
 
@@ -2634,15 +2049,11 @@ If a class is named default it will be assigned to all classes without specific 
     classDef default fill:#f9f,stroke:#333,stroke-width:4px;
 ```
 
-## Basic support for fontawesome [​](#basic-support-for-fontawesome)
+## Font Awesome icons [​](#basic-support-for-fontawesome)
 
 It is possible to add icons from fontawesome.
 
 The icons are accessed via the syntax fa:#icon class name#.
-
-##### Code:
-
-mermaid
 
 ```
 flowchart TD
@@ -2652,17 +2063,17 @@ flowchart TD
     B-->E(A fa:fa-camera-retro perhaps?)
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 There are two ways to display these FontAwesome icons:
 
 ### Register FontAwesome icon packs (v11.7.0+) [​](#register-fontawesome-icon-packs-v11-7-0)
 
-You can register your own FontAwesome icon pack following the ["Registering icon packs" instructions](https://mermaid.js.org/config/icons.html).
+You can register your own FontAwesome icon pack following the ["Registering icon packs" instructions](https://mermaid.js.org/config/plugins.html#icons).
 
 Supported prefixes: `fa`, `fab`, `fas`, `far`, `fal`, `fad`.
 
-INFO
+NOTE
 
 Note that it will fall back to FontAwesome CSS if FontAwesome packs are not registered.
 
@@ -2701,40 +2112,13 @@ flowchart TD
 
 And trying to render it
 
-##### Code:
-
-mermaid
-
 ```
 flowchart TD
     B["fa:fa-twitter for peace"]
     B-->C["fab:fa-truck-bold a custom icon"]
 ```
 
-Ctrl + Enter|Run ▶
-
-## Graph declarations with spaces between vertices and link and without semicolon [​](#graph-declarations-with-spaces-between-vertices-and-link-and-without-semicolon)
-
--   In graph declarations, the statements also can now end without a semicolon. After release 0.2.16, ending a graph statement with semicolon is just optional. So the below graph declaration is also valid along with the old declarations of the graph.
-    
--   A single space is allowed between vertices and the link. However there should not be any space between a vertex and its text and a link and its text. The old syntax of graph declaration will also work and hence this new feature is optional and is introduced to improve readability.
-    
-
-Below is the new declaration of the graph edges which is also valid along with the old declaration of the graph edges.
-
-##### Code:
-
-mermaid
-
-```
-flowchart LR
-    A[Hard edge] -->|Link text| B(Round edge)
-    B --> C{Decision}
-    C -->|One| D[Result one]
-    C -->|Two| E[Result two]
-```
-
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration [​](#configuration)
 

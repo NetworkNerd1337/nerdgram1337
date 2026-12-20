@@ -9,23 +9,7 @@
 
 "A timeline is a type of diagram used to illustrate a chronology of events, dates, or periods of time. It is usually presented graphically to indicate the passing of time, and it is usually organized chronologically. A basic timeline presents a list of events in chronological order, usually using dates as markers. A timeline can also be used to show the relationship between events, such as the relationship between the events of a person's life" [(Wikipedia)](https://en.wikipedia.org/wiki/Timeline).
 
-### An example of a timeline [​](#an-example-of-a-timeline)
-
-##### Code:
-
-mermaid
-
-```
-timeline
-    title History of Social Media Platform
-    2002 : LinkedIn
-    2004 : Facebook
-         : Google
-    2005 : YouTube
-    2006 : Twitter
-```
-
-Ctrl + Enter|Run ▶
+## An example of a timeline [​](#an-example-of-a-timeline)
 
 ## Syntax [​](#syntax)
 
@@ -35,7 +19,7 @@ After that there is a possibility to add a title to the timeline. This is done b
 
 Then you add the timeline data, where you always start with a time period, followed by a colon and then the text for the event. Optionally you can add a second colon and then the text for the event. So, you can have one or more events per time period.
 
-json
+text
 
 ```
 {time period} : {event}
@@ -43,7 +27,7 @@ json
 
 or
 
-json
+text
 
 ```
 {time period} : {event} : {event}
@@ -51,7 +35,7 @@ json
 
 or
 
-json
+text
 
 ```
 {time period} : {event}
@@ -63,10 +47,6 @@ json
 
 Let us look at the syntax for the example above.
 
-##### Code:
-
-mermaid
-
 ```
 timeline
     title History of Social Media Platform
@@ -76,7 +56,7 @@ timeline
     2006 : Twitter
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 In this way we can use a text outline to generate a timeline diagram. The sequence of time period and events is important, as it will be used to draw the timeline. The first time period will be placed at the left side of the timeline, and the last time period will be placed at the right side of the timeline.
 
@@ -92,10 +72,6 @@ If no section is defined, all time periods will be placed in the default section
 
 Let us look at an example, where we have grouped the time periods in sections.
 
-##### Code:
-
-mermaid
-
 ```
 timeline
     title Timeline of Industrial Revolution
@@ -108,7 +84,7 @@ timeline
         Industry 5.0 : Artificial intelligence, Big data, 3D printing
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 As you can see, the time periods are placed in the sections, and the sections are placed in the order they are defined.
 
@@ -122,10 +98,6 @@ You can also use `<br>` to force a line break.
 
 Let us look at another example, where we have a long time period, and a long event.
 
-##### Code:
-
-mermaid
-
 ```
 timeline
         title England's History Timeline
@@ -136,15 +108,10 @@ timeline
           2300 BC : People arrive from Europe and settle in Britain. <br>They bring farming and metalworking.
                   : New styles of pottery and ways of burying the dead appear.
           2200 BC : The last major building works are completed at Stonehenge.<br> People now bury their dead in stone circles.
-                  : The first metal objects are made in Britain.Some other nice things happen. it is a good time to be alive.
-
+                  : The first metal objects are made in Britain. Some other nice things happen. It is a good time to be alive.
 ```
 
-Ctrl + Enter|Run ▶
-
-##### Code:
-
-mermaid
+Try editing the code
 
 ```
 timeline
@@ -159,15 +126,11 @@ timeline
           Bullet 4 : sub-point 4a : sub-point 4b
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Direction (v11.14.0+) [​](#direction-v11-14-0)
 
 Timeline can change its direction by the keyword after `timeline`.
-
-##### Code:
-
-mermaid
 
 ```
 timeline TD
@@ -180,12 +143,12 @@ timeline TD
       Bullet 4 : sub-point 4a : sub-point 4b
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Possible directions are:
 
 -   `LR`: Left to right (default)
--   `TD`: Top top down.
+-   `TD`: Top to bottom.
 
 ## Styling of time periods and events [​](#styling-of-time-periods-and-events)
 
@@ -195,10 +158,6 @@ However, if there is no section defined, then we have two possibilities:
 
 1.  Style time periods individually, i.e. each time period(and its corresponding events) will have its own color scheme. This is the DEFAULT behavior.
 
-##### Code:
-
-mermaid
-
 ```
     timeline
         title History of Social Media Platform
@@ -206,42 +165,32 @@ mermaid
           2004 : Facebook : Google
           2005 : YouTube
           2006 : Twitter
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 **NOTE**: that there are no sections defined, and each time period and its corresponding events will have its own color scheme.
 
-2.  Disable the multiColor option using the `disableMultiColor` option. This will make all time periods and events follow the same color scheme.
+2.  Disable the multicolor option using the `disableMulticolor` option. This will make all time periods and events follow the same color scheme.
 
-You will need to add this option either via mermaid.initialize function or directives.
+You can set this option via `mermaid.initialize` or YAML frontmatter `config:`.
 
 javascript
 
 ```
 mermaid.initialize({
-        theme: 'base',
-        startOnLoad: true,
-        logLevel: 0,
-        timeline: {
-          disableMulticolor: false,
-        },
-        ...
-        ...
+  startOnLoad: true,
+  timeline: {
+    disableMulticolor: true,
+  },
+});
 ```
 
-let us look at same example, where we have disabled the multiColor option.
-
-##### Code:
-
-mermaid
+Let us look at the same example with `disableMulticolor` enabled.
 
 ```
 ---
 config:
-  logLevel: 'debug'
-  theme: 'base'
   timeline:
     disableMulticolor: true
 ---
@@ -251,16 +200,15 @@ config:
           2004 : Facebook : Google
           2005 : YouTube
           2006 : Twitter
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Customizing Color scheme [​](#customizing-color-scheme)
 
 You can customize the color scheme using the `cScale0` to `cScale11` theme variables, which will change the background colors. Mermaid allows you to set unique colors for up-to 12 sections, where `cScale0` variable will drive the value of the first section or time-period, `cScale1` will drive the value of the second section and so on. In case you have more than 12 sections, the color scheme will start to repeat.
 
-If you also want to change the foreground color of a section, you can do so use theme variables corresponding `cScaleLabel0` to `cScaleLabel11` variables.
+If you also want to change the foreground color of a section, you can do so using the corresponding `cScaleLabel0` to `cScaleLabel11` theme variables.
 
 **NOTE**: Default values for these theme variables are picked from the selected theme. If you want to override the default values, you can use the `initialize` call to add your custom theme variable values.
 
@@ -268,15 +216,11 @@ Example:
 
 Now let's override the default values for the `cScale0` to `cScale2` variables:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   logLevel: 'debug'
-  theme: 'default'
+  theme: 'classic'
   themeVariables:
     cScale0: '#ff0000'
     cScaleLabel0: '#ffffff'
@@ -293,10 +237,9 @@ config:
           2007 : Tumblr
           2008 : Instagram
           2010 : Pinterest
-
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 See how the colors are changed to the values specified in the theme variables.
 
@@ -306,31 +249,32 @@ Mermaid supports a bunch of pre-defined themes which you can use to find the rig
 
 The following are the different pre-defined theme options:
 
--   `redux-color` (the default)
+-   `default` (the default)
+-   `auto`
+-   `dark`
+-   `redux-color`
 -   `redux-dark-color`
 -   `redux`
 -   `redux-dark`
--   `default`
+-   `classic`
+-   `classic-dark`
 -   `neutral`
--   `dark`
 -   `forest`
 -   `neo`
 -   `neo-dark`
 -   `base`
 
-**NOTE**: To change theme you can either use the `initialize` call or _directives_. Learn more about [directives](https://mermaid.js.org/config/directives.html) Let's put a few of them to use, and see how our sample diagram looks in different themes:
+**NOTE**: Change themes via `mermaid.initialize({ theme })` or YAML frontmatter `config:` — see [Configuration](https://mermaid.js.org/config/configuration.html). Let's put a few of them to use, and see how our sample diagram looks in different themes:
 
 ### Base Theme [​](#base-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
 config:
   logLevel: 'debug'
   theme: 'base'
+  timeline:
+    disableMulticolor: true
 ---
     timeline
         title History of Social Media Platform
@@ -343,13 +287,9 @@ config:
           2010 : Pinterest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Forest Theme [​](#forest-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -368,13 +308,9 @@ config:
           2010 : Pinterest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Dark Theme [​](#dark-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -393,13 +329,9 @@ config:
           2010 : Pinterest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### The `default` Theme [​](#the-default-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -418,13 +350,9 @@ config:
           2010 : Pinterest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Neutral Theme [​](#neutral-theme)
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -443,7 +371,7 @@ config:
           2010 : Pinterest
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Integrating with your library/website [​](#integrating-with-your-library-website)
 
@@ -453,8 +381,8 @@ html
 
 ```
 <script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs';
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs';
 </script>
 ```
 
-You can also refer the [implementation in the live editor](https://github.com/mermaid-js/mermaid-live-editor/blob/develop/src/lib/util/mermaid.ts) to see how the async loading is done.
+You can also refer to the [implementation in the live editor](https://github.com/mermaid-js/mermaid-live-editor/blob/develop/src/lib/util/mermaid.ts) to see how the async loading is done.

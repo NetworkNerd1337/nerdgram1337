@@ -22,8 +22,10 @@ Treemap diagrams are particularly useful for:
 
 ## Syntax [​](#syntax)
 
+Diagrams start with the `treemap` keyword (`treemap-beta` still works as an alias).
+
 ```
-treemap-beta
+treemap
 "Section 1"
     "Leaf 1.1": 12
     "Section 1.2"
@@ -46,12 +48,8 @@ Nodes in a treemap are defined using the following syntax:
 
 ### Basic Treemap [​](#basic-treemap)
 
-##### Code:
-
-mermaid
-
 ```
-treemap-beta
+treemap
 "Category A"
     "Item A1": 10
     "Item A2": 20
@@ -60,16 +58,12 @@ treemap-beta
     "Item B2": 25
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Hierarchical Treemap [​](#hierarchical-treemap)
 
-##### Code:
-
-mermaid
-
 ```
-treemap-beta
+treemap
 "Products"
     "Electronics"
         "Phones": 50
@@ -80,16 +74,12 @@ treemap-beta
         "Women's": 40
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Treemap with Styling [​](#treemap-with-styling)
 
-##### Code:
-
-mermaid
-
 ```
-treemap-beta
+treemap
 "Section 1"
     "Leaf 1.1": 12
     "Section 1.2":::class1
@@ -99,10 +89,10 @@ treemap-beta
     "Leaf 2.2": 25
     "Leaf 2.3": 12
 
-classDef class1 fill:red,color:blue,stroke:#FFD600;
+classDef class1 fill:#991b1b,color:#ffffff,stroke:#f59e0b;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Styling and Configuration [​](#styling-and-configuration)
 
@@ -112,12 +102,8 @@ Treemap diagrams can be customized using Mermaid's styling and configuration opt
 
 You can define custom styles for nodes using the `classDef` syntax, which is a standard feature across many Mermaid diagram types:
 
-##### Code:
-
-mermaid
-
 ```
-treemap-beta
+treemap
 "Main"
     "A": 20
     "B":::important
@@ -128,22 +114,18 @@ treemap-beta
 classDef important fill:#f96,stroke:#333,stroke-width:2px;
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Theme Configuration [​](#theme-configuration)
 
 You can customize the colors of your treemap using the theme configuration:
-
-##### Code:
-
-mermaid
 
 ```
 ---
 config:
     theme: 'forest'
 ---
-treemap-beta
+treemap
 "Category A"
     "Item A1": 10
     "Item A2": 20
@@ -152,15 +134,11 @@ treemap-beta
     "Item B2": 25
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ### Diagram Padding [​](#diagram-padding)
 
 You can adjust the padding around the treemap diagram using the `diagramPadding` configuration option:
-
-##### Code:
-
-mermaid
 
 ```
 ---
@@ -168,7 +146,7 @@ config:
   treemap:
     diagramPadding: 200
 ---
-treemap-beta
+treemap
 "Category A"
     "Item A1": 10
     "Item A2": 20
@@ -177,7 +155,7 @@ treemap-beta
     "Item B2": 25
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Configuration Options [​](#configuration-options)
 
@@ -269,17 +247,13 @@ The treemap diagram supports both standard D3 format specifiers and some common 
 
 Example with currency formatting:
 
-##### Code:
-
-mermaid
-
 ```
 ---
 config:
   treemap:
     valueFormat: '$0,0'
 ---
-treemap-beta
+treemap
 "Budget"
     "Operations"
         "Salaries": 700000
@@ -290,21 +264,17 @@ treemap-beta
         "Events": 100000
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 Example with percentage formatting:
-
-##### Code:
-
-mermaid
 
 ```
 ---
 config:
   treemap:
-    valueFormat: '$.1%'
+    valueFormat: '.1%'
 ---
-treemap-beta
+treemap
 "Market Share"
     "Company A": 0.35
     "Company B": 0.25
@@ -312,7 +282,7 @@ treemap-beta
     "Others": 0.25
 ```
 
-Ctrl + Enter|Run ▶
+Try editing the code
 
 ## Common Use Cases [​](#common-use-cases)
 
