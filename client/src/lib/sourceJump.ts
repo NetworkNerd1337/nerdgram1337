@@ -1,9 +1,11 @@
 /**
  * Map a click in the rendered preview back to the source line that defined it.
  *
- * Mermaid writes diagram ids into SVG ids and data attributes. This module
- * reads those and finds the defining line. When the click cannot be tied to
- * one statement, it returns null so the editor stays put.
+ * Mermaid 13 writes the AST id of each drawn statement as `data-ast`, and
+ * `mermaid.prepare()` returns the AST with source ranges.
+ * `sourceLocationFromAst` uses that map first. The id readers below are the
+ * fallback for markup without `data-ast`. When the click cannot be tied to one
+ * statement, both return null so the editor stays put.
  *
  * Id shapes this matches (render prefix such as `nerdgram-1-` is ignored):
  * - flowchart node `flowchart-{id}-{n}`, edge `L_{from}_{to}_{n}`, cluster `{subgraphId}`
@@ -20,6 +22,8 @@ export type SourceAnchor = {
   id: string;
   className: string;
   dataId: string | null;
+  /** Mermaid 13 AST id of the drawn statement, such as `n:core` or `e:core>edge`. */
+  dataAst: string | null;
   dataEt: string | null;
   dataFrom: string | null;
   dataTo: string | null;
@@ -88,7 +92,88 @@ export function anchorsFromElement(target: unknown): SourceAnchor[] {
     current = current.parentElement;
     depth += 1;
   }
+  const partner = astPartner(start, chain);
+  if (partner) chain.push(partner);
   return chain;
+}
+
+type AstRange = { start: number; end: number };
+type AstNode = { id?: unknown; range?: unknown; nameRange?: unknown; children?: unknown };
+
+/**
+ * Find the source of a clicked shape through Mermaid's AST. `prepared` is the
+ * result of `mermaid.prepare(source)` for the same text. A repeated mention
+ * such as `n:A@2` is drawn as its first mention, so the id without `@n` is
+ * tried as well.
+ */
+export function sourceLocationFromAst(
+  source: string,
+  prepared: unknown,
+  chain: readonly SourceAnchor[],
+): SourceLocation | null {
+  const index = astIndex(prepared);
+  if (!index) return null;
+  for (const anchor of chain) {
+    const id = anchor.dataAst;
+    if (!id) continue;
+    const range = index.get(id) ?? index.get(id.replace(/@\d+$/, ""));
+    if (range) return locationAt(source, range.start);
+  }
+  return null;
+}
+
+function astIndex(prepared: unknown): Map<string, AstRange> | null {
+  if (!prepared || typeof prepared !== "object") return null;
+  const parse = (prepared as { parse?: { ast?: unknown } }).parse;
+  const root = parse?.ast;
+  if (!root || typeof root !== "object") return null;
+  const index = new Map<string, AstRange>();
+  const stack: unknown[] = [root];
+  let visited = 0;
+  while (stack.length > 0 && visited < 50_000) {
+    const item = stack.pop();
+    visited += 1;
+    if (!item || typeof item !== "object") continue;
+    const node = item as AstNode;
+    const range = rangeOf(node.nameRange) ?? rangeOf(node.range);
+    if (typeof node.id === "string" && range && !index.has(node.id)) index.set(node.id, range);
+    if (Array.isArray(node.children)) for (let i = node.children.length - 1; i >= 0; i -= 1) stack.push(node.children[i]);
+  }
+  return index;
+}
+
+function rangeOf(value: unknown): AstRange | null {
+  if (!value || typeof value !== "object") return null;
+  const { start, end } = value as { start?: unknown; end?: unknown };
+  return typeof start === "number" && typeof end === "number" && start >= 0 ? { start, end } : null;
+}
+
+function locationAt(source: string, offset: number): SourceLocation {
+  const before = source.slice(0, Math.min(offset, source.length));
+  const lineStart = before.lastIndexOf("\n") + 1;
+  let line = 1;
+  for (let i = 0; i < lineStart; i += 1) if (before.charCodeAt(i) === 10) line += 1;
+  return { line, column: before.length - lineStart };
+}
+
+/**
+ * An edge label, and a few other Mermaid 13 parts, carry the `data-id` of the
+ * statement they belong to but no `data-ast`. Borrow the AST id from the drawn
+ * element with the same `data-id`.
+ */
+function astPartner(start: ElementLike, chain: readonly SourceAnchor[]): SourceAnchor | null {
+  if (chain.some((anchor) => anchor.dataAst)) return null;
+  const host = start as unknown as { closest?: (selector: string) => Element | null };
+  if (typeof host.closest !== "function") return null;
+  const svg = host.closest("svg");
+  if (!svg) return null;
+  for (const anchor of chain) {
+    if (!anchor.dataId) continue;
+    const quoted = anchor.dataId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const partner = svg.querySelector(`[data-ast][data-id="${quoted}"]`);
+    if (partner) return toAnchor(partner as unknown as ElementLike);
+  }
+  return null;
 }
 
 export function sourceLocationForElement(source: string, chain: readonly SourceAnchor[]): SourceLocation | null {
@@ -965,6 +1050,7 @@ function toAnchor(element: ElementLike): SourceAnchor {
     id: element.getAttribute("id") ?? "",
     className: element.getAttribute("class") ?? "",
     dataId: element.getAttribute("data-id"),
+    dataAst: element.getAttribute("data-ast"),
     dataEt: element.getAttribute("data-et"),
     dataFrom: element.getAttribute("data-from"),
     dataTo: element.getAttribute("data-to"),

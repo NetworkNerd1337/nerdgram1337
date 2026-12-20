@@ -36,15 +36,18 @@ const DARK_FOREGROUND = "#f4f6f8";
 export const SHARE_MIN_SCALE = 0.2;
 export const SHARE_MAX_SCALE = 8;
 
-/** Same page colors the browser uses for an SVG or PNG export. Dark matches Mermaid's `#333`. */
+/** Same page colors the browser uses for an SVG or PNG export. */
 const THEME_PAGE: Record<string, string> = {
-  default: "#f4f4f4",
+  default: "#ffffff",
+  dark: "#13141f",
+  auto: "#ffffff",
+  classic: "#f4f4f4",
+  "classic-dark": "#333333",
   neutral: "#ffffff",
-  dark: "#333333",
   forest: "#ffffff",
   base: "#ffffff",
   neo: "#ffffff",
-  "neo-dark": "#141414",
+  "neo-dark": "#333333",
   redux: "#ffffff",
   "redux-dark": "#333333",
   "redux-color": "#ffffff",
@@ -67,7 +70,7 @@ export function sharePageBackground(
   }
   const name = theme?.trim() ?? "";
   if (THEME_PAGE[name]) return THEME_PAGE[name];
-  if (name.toLowerCase().includes("dark")) return THEME_PAGE.dark;
+  if (name.toLowerCase().includes("dark")) return THEME_PAGE["classic-dark"];
   return "#ffffff";
 }
 

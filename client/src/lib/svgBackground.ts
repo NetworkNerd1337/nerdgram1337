@@ -5,15 +5,22 @@
  * chip, not the page.
  */
 
-/** Mermaid's built-in theme page colors. Forest and default are light. */
+/**
+ * Mermaid 13 theme page colors. `classic` and `classic-dark` are Mermaid 12's
+ * `default` and `dark`. `default` and `dark` are the Mermaid 13 look. `auto`
+ * follows the viewer's color scheme, so a file gets the light page.
+ */
 const THEME_BACKGROUNDS: Record<string, string> = {
-  default: "#f4f4f4",
+  default: "#ffffff",
+  dark: "#13141f",
+  auto: "#ffffff",
+  classic: "#f4f4f4",
+  "classic-dark": "#333333",
   neutral: "#ffffff",
-  dark: "#333333",
   forest: "#ffffff",
   base: "#ffffff",
   neo: "#ffffff",
-  "neo-dark": "#141414",
+  "neo-dark": "#333333",
   redux: "#ffffff",
   "redux-dark": "#333333",
   "redux-color": "#ffffff",
@@ -60,8 +67,6 @@ export function themeBackground(
 
 const INK_KEYS = ["primaryTextColor", "textColor", "lineColor", "nodeTextColor"] as const;
 
-/** Mermaid 12.3 paints neo-dark on #333. The export map still says #141414. */
-const NEO_DARK_PAGE = "#333333";
 const DARK_SURFACE = "#333333";
 const LIGHT_SURFACE = "#f4f4f4";
 
@@ -92,8 +97,7 @@ function complementarySurface(theme: string | null | undefined, variables?: Reco
 
 /**
  * Editor preview canvas color. A theme variable or preset background wins.
- * Otherwise the built-in page map is used. Neo dark follows Mermaid's #333,
- * not the export map. This does not read the SVG.
+ * Otherwise the built-in page map is used. This does not read the SVG.
  */
 export function previewCanvasSurface(
   theme: string | null | undefined,
@@ -102,7 +106,6 @@ export function previewCanvasSurface(
   const fromVar = variables?.background;
   if (typeof fromVar === "string" && usableColor(fromVar)) return fromVar.trim();
   const name = theme?.trim() ?? "";
-  if (name === "neo-dark") return NEO_DARK_PAGE;
   return themeBackground(name || null, null) ?? complementarySurface(name || null, variables);
 }
 

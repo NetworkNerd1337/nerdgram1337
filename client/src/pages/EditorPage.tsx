@@ -62,7 +62,7 @@ import { useEditorSplit } from "../hooks/useEditorSplit";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { usePreviewViewport } from "../hooks/usePreviewViewport";
-import { anchorsFromElement, sourceLocationForElement } from "../lib/sourceJump";
+import { anchorsFromElement, sourceLocationForElement, sourceLocationFromAst, type SourceAnchor } from "../lib/sourceJump";
 import { drillForward, drillIndex, trailFromState, withCrumbTitle } from "../lib/drillTrail";
 import { getEditorView, revealEditorLine, revealEditorMatch, runFind, runGotoLine, runReplace } from "../lib/editorCommands";
 import { NodeFindBar } from "../components/NodeFindBar";
@@ -125,6 +125,7 @@ import {
   diagramConfigKey,
   diagramHeading,
   FALLBACK_THEME,
+  mermaidFallbackTheme,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,
   MERMAID_THEMES,
@@ -1384,7 +1385,8 @@ export function EditorPage() {
     });
   };
   const previewSurface = useMemo(() => {
-    const theme = info.malformed ? FALLBACK_THEME : (info.theme ?? FALLBACK_THEME);
+    const fallback = mermaidFallbackTheme(FALLBACK_THEME);
+    const theme = info.malformed ? fallback : (info.theme ?? fallback);
     const surface = previewCanvasSurface(theme, info.malformed ? null : info.themeVariables);
     return {
       "--preview-surface": surface,
@@ -1463,6 +1465,19 @@ export function EditorPage() {
       })
       .catch(() => undefined);
   };
+  /** Move the editor to the statement a preview shape came from: Mermaid's AST first, then the id readers. */
+  const revealSourceOf = (anchors: SourceAnchor[]) => {
+    if (anchors.length === 0) return;
+    const source = latestCodeRef.current;
+    void inspectMermaid(source)
+      .then((result) => {
+        if (latestCodeRef.current !== source) return;
+        const hit =
+          sourceLocationFromAst(source, result.ok ? result.diagram : null, anchors) ?? sourceLocationForElement(source, anchors);
+        if (hit) revealEditorLine(hit.line, hit.column);
+      })
+      .catch(() => undefined);
+  };
   const showInspectedInCode = () => {
     if (!inspection) return;
     const range = tagLineRange(latestCodeRef.current, inspection.target.ref);
@@ -1472,17 +1487,14 @@ export function EditorPage() {
     }
     const root = previewCanvasRef.current;
     const element = root ? previewElements(root, inspection.target)[0] : undefined;
-    const hit = element ? sourceLocationForElement(latestCodeRef.current, anchorsFromElement(element)) : null;
-    if (hit) revealEditorLine(hit.line, hit.column);
+    if (element) revealSourceOf(anchorsFromElement(element));
   };
   const followPreviewClick = (event: { target: EventTarget | null; preventDefault: () => void }) => {
     if (previewGestures.dragged()) return;
     const raw = clickTargetOnElement(code, event.target);
     if (!raw) {
       inspectClick(event.target);
-      const hit = sourceLocationForElement(code, anchorsFromElement(event.target));
-      if (!hit) return;
-      revealEditorLine(hit.line, hit.column);
+      revealSourceOf(anchorsFromElement(event.target));
       return;
     }
     event.preventDefault();

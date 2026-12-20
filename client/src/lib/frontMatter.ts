@@ -18,6 +18,8 @@ export {
   MERMAID_MAX_TEXT_SIZE,
   ELK_NODE_PLACEMENTS,
   FALLBACK_THEME,
+  isDarkMermaidTheme,
+  mermaidFallbackTheme,
   FLOWCHART_CURVES,
   MERMAID_LAYOUTS,
   MERMAID_LOOKS,

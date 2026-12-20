@@ -10,7 +10,7 @@ import { useStageSize } from "../hooks/useStageSize";
 import { useViewGestures } from "../hooks/useViewGestures";
 import { actionForClickTarget, clickTargetOnElement, openExternalLink } from "../lib/diagramClicks";
 import { sessionJump, sessionOpen, sessionStart, sessionSyncRoot, type DrillSession } from "../lib/drillSession";
-import { diagramHeading, FALLBACK_THEME, parseDiagram } from "../lib/frontMatter";
+import { diagramHeading, FALLBACK_THEME, mermaidFallbackTheme, parseDiagram } from "../lib/frontMatter";
 import { presentTitle } from "../lib/pageTitle";
 import { PRESENTATION_NARROW_QUERY, ROTATE_HINT_KEY } from "../lib/presentationLayout";
 import { settingsBlockTooltip } from "../lib/problemText";
@@ -182,11 +182,12 @@ export function PresentationView({
     const svgNode = canvasRef.current?.querySelector("svg");
     if (svgNode instanceof SVGSVGElement && source) applyLinkBadges(svgNode, source, path, knownPaths);
   }, [svg, source, path, knownPaths]);
-  const effectiveTheme = parsed?.malformed ? FALLBACK_THEME : (parsed?.theme ?? FALLBACK_THEME);
+  const fallbackTheme = mermaidFallbackTheme(FALLBACK_THEME);
+  const effectiveTheme = parsed?.malformed ? fallbackTheme : (parsed?.theme ?? fallbackTheme);
   const background =
     backgroundFromSvg(svg) ??
     themeBackground(effectiveTheme, parsed?.themeVariables ?? null) ??
-    themeBackground(FALLBACK_THEME) ??
+    themeBackground(fallbackTheme) ??
     "#333333";
 
   const settingsTitle = parsed?.malformed
