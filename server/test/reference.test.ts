@@ -152,7 +152,10 @@ describe("reference sync layout", () => {
     ]);
     // The index page is fetched once, and nothing outside the three sections.
     expect(fetched.filter((url) => url === REFERENCE_INDEX_URL)).toHaveLength(1);
-    expect(fetched.some((url) => url.includes("/config/usage.html") || url.includes("/community/") || url.includes("example.com"))).toBe(false);
+    // Every fetch is a page on mermaid.js.org, and none is outside those sections.
+    const parsed = fetched.map((url) => new URL(url));
+    expect(new Set(parsed.map((url) => url.origin))).toEqual(new Set(["https://mermaid.js.org"]));
+    expect(parsed.filter((url) => url.pathname === "/config/usage.html" || url.pathname.startsWith("/community/"))).toEqual([]);
     const listed = await listReference();
     expect(listed.pages.find((page) => page.id === "config-theming")?.group).toBe("Customization");
   });
