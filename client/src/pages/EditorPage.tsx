@@ -2100,7 +2100,8 @@ export function EditorPage() {
               <AppearanceSelect
                 label="Theme"
                 value={info.theme ?? ""}
-                emptyLabel="App default (classic dark)"
+                emptyLabel="App default"
+                emptyTitle="App default (classic dark)"
                 options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(theme) => commitInfo({ theme })}
@@ -2110,6 +2111,7 @@ export function EditorPage() {
                 value={info.look ?? ""}
                 emptyLabel="Engine default"
                 options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
+                valueLabel={lookLabel}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(look) => commitInfo({ look })}
               />
@@ -2118,6 +2120,7 @@ export function EditorPage() {
                 value={info.layout ?? ""}
                 emptyLabel="Engine default"
                 options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
+                valueLabel={layoutLabel}
                 disabled={readOnly || info.malformed || !loaded}
                 onChange={(layout) => commitInfo({ layout })}
               />
@@ -2555,31 +2558,43 @@ function AppearanceSelect({
   options,
   disabled,
   onChange,
+  valueLabel = (text: string) => text,
+  emptyTitle,
 }: {
   label: string;
   value: string;
   emptyLabel: string;
+  /** Longer name for the empty choice, shown as the menu's tooltip. */
+  emptyTitle?: string;
   options: [string, string][];
   disabled: boolean;
   onChange: (value: string | null) => void;
+  /** Name for a value the file holds that is not one of the options, such as a Mermaid 12 `neo` look. */
+  valueLabel?: (value: string) => string;
 }) {
   const known = new Set(options.map(([option]) => option));
   const labels = [emptyLabel, ...options.map(([, text]) => text)];
-  if (value && !known.has(value)) labels.push(value);
+  if (value && !known.has(value)) labels.push(valueLabel(value));
   const longest = labels.reduce((max, text) => Math.max(max, text.length), 1);
+  const current = !value
+    ? (emptyTitle ?? emptyLabel)
+    : (options.find(([option]) => option === value)?.[1] ?? valueLabel(value));
   return (
     <label>
       {label}{" "}
       <select
         className="preview-appearance-select"
         aria-label={label}
+        title={`${label}: ${current}`}
         value={value}
         disabled={disabled}
         style={{ width: `calc(${longest}ch + 1.75rem)` }}
         onChange={(event) => onChange(event.target.value || null)}
       >
-        <option value="">{emptyLabel}</option>
-        {value && !known.has(value) ? <option value={value}>{value}</option> : null}
+        <option value="" title={emptyTitle}>
+          {emptyLabel}
+        </option>
+        {value && !known.has(value) ? <option value={value}>{valueLabel(value)}</option> : null}
         {options.map(([option, text]) => (
           <option key={option} value={option}>
             {text}

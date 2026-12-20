@@ -282,7 +282,7 @@ export function DiagramInfoPanel({
       <SelectField
         label="Theme"
         value={info.theme ?? ""}
-        emptyLabel="App default (dark)"
+        emptyLabel="App default (classic dark)"
         options={MERMAID_THEMES.map((theme) => [theme, themeLabel(theme)])}
         disabled={locked}
         onChange={(theme) => commit({ theme })}
@@ -292,6 +292,7 @@ export function DiagramInfoPanel({
         value={info.look ?? ""}
         emptyLabel="Engine default"
         options={MERMAID_LOOKS.map((look) => [look, lookLabel(look)])}
+        valueLabel={lookLabel}
         disabled={locked}
         onChange={(look) => commit({ look })}
       />
@@ -315,6 +316,7 @@ export function DiagramInfoPanel({
         value={info.layout ?? ""}
         emptyLabel="Engine default"
         options={MERMAID_LAYOUTS.map((layout) => [layout, layoutLabel(layout)])}
+        valueLabel={layoutLabel}
         disabled={locked}
         onChange={(layout) => commit({ layout })}
       />
@@ -421,6 +423,7 @@ function SelectField({
   options,
   disabled,
   onChange,
+  valueLabel = (text: string) => text,
 }: {
   label: string;
   value: string;
@@ -428,6 +431,8 @@ function SelectField({
   options: [string, string][];
   disabled: boolean;
   onChange: (value: string | null) => void;
+  /** Name for a value the file holds that is not one of the options, such as a Mermaid 12 `neo` look. */
+  valueLabel?: (value: string) => string;
 }) {
   const known = new Set(options.map(([option]) => option));
   return (
@@ -440,7 +445,7 @@ function SelectField({
         onChange={(event) => onChange(event.target.value || null)}
       >
         <option value="">{emptyLabel}</option>
-        {value && !known.has(value) ? <option value={value}>{value}</option> : null}
+        {value && !known.has(value) ? <option value={value}>{valueLabel(value)}</option> : null}
         {options.map(([option, text]) => (
           <option key={option} value={option}>
             {text}

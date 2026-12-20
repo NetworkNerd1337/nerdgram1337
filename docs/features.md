@@ -1037,7 +1037,7 @@ Enter or a comma with nothing highlighted adds the text you typed. When that tex
 
 The editor header has the same theme, look, and layout controls on the preview toolbar. **Diagram info** itself is the header button, not a second button on that toolbar.
 
-The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **Classic dark**, the dark theme Mermaid 12 drew. The theme menu calls that choice **App default (classic dark)**. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
+The preview, dashboard thumbnails, and the editor's SVG, PNG, JPG, and PDF export use the theme in the file. If the file does not set one, they use **Classic dark**, the dark theme Mermaid 12 drew. Diagram info calls that choice **App default (classic dark)**. The preview toolbar shortens it to **App default**. When the toolbar is narrow, a long choice is cut short there; hover over the menu to see the full name. [Appearance](#appearance) changes the app around the diagram. It does not change this theme.
 
 ### Font family
 

@@ -58,7 +58,7 @@ export function StyleFields({
           disabled={disabled}
           onChange={(event) => onChange({ ...style, theme: event.target.value || null })}
         >
-          <option value="">App default (dark)</option>
+          <option value="">App default (classic dark)</option>
           {style.theme && !MERMAID_THEMES.includes(style.theme as (typeof MERMAID_THEMES)[number]) ? (
             <option value={style.theme}>{style.theme}</option>
           ) : null}
@@ -78,6 +78,9 @@ export function StyleFields({
           onChange={(event) => onChange({ ...style, look: event.target.value || null })}
         >
           <option value="">Engine default</option>
+          {style.look && !(MERMAID_LOOKS as readonly string[]).includes(style.look) ? (
+            <option value={style.look}>{lookLabel(style.look)}</option>
+          ) : null}
           {MERMAID_LOOKS.map((look) => (
             <option key={look} value={look}>
               {lookLabel(look)}
@@ -109,6 +112,9 @@ export function StyleFields({
           onChange={(event) => onChange({ ...style, layout: event.target.value || null })}
         >
           <option value="">Engine default</option>
+          {style.layout && !(MERMAID_LAYOUTS as readonly string[]).includes(style.layout) ? (
+            <option value={style.layout}>{layoutLabel(style.layout)}</option>
+          ) : null}
           {MERMAID_LAYOUTS.map((layout) => (
             <option key={layout} value={layout}>
               {layoutLabel(layout)}
