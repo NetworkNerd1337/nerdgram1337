@@ -152,30 +152,70 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** The opening tag of a drawn node: Mermaid 13 `data-id`, or a Mermaid 12 `flowchart-{id}-{n}` id. */
+function nodeTagAt(svg: string, nodeId: string): { start: number; end: number } | null {
+  const id = escapeRegExp(nodeId);
+  const patterns = [
+    new RegExp(`<g\\b[^>]*\\bclass="node\\b[^"]*"[^>]*\\bdata-id="${id}"[^>]*>`),
+    new RegExp(`<g\\b[^>]*\\bid="[^"]*flowchart-${id}-\\d+"[^>]*>`),
+  ];
+  for (const pattern of patterns) {
+    const found = pattern.exec(svg);
+    if (found) return { start: found.index, end: found.index + found[0].length };
+  }
+  return null;
+}
+
 function replaceNodeTranslate(svg: string, nodeId: string, point: Point): string {
-  const idRe = new RegExp(`id="([^"]*flowchart-${escapeRegExp(nodeId)}-\\d+)"`);
-  const found = idRe.exec(svg);
-  if (!found || found.index < 0) return svg;
-  const tagStart = svg.lastIndexOf("<g", found.index);
-  const tagEnd = svg.indexOf(">", found.index);
-  if (tagStart < 0 || tagEnd < 0) return svg;
-  const tag = svg.slice(tagStart, tagEnd);
-  const next = tag.replace(
+  const at = nodeTagAt(svg, nodeId);
+  if (!at) return svg;
+  const tag = svg.slice(at.start, at.end).replace(
     /transform="translate\([^"]*\)"/,
     `transform="translate(${Math.round(point.x)}, ${Math.round(point.y)})"`,
   );
-  return svg.slice(0, tagStart) + next + svg.slice(tagEnd);
+  return svg.slice(0, at.start) + tag + svg.slice(at.end);
 }
 
+/**
+ * Redraw one hub link as a straight line. Mermaid 13 draws a link as
+ * `<g class="edge" data-id="L_…">` holding the line and a separate arrowhead
+ * path. The arrowhead would stay at the old spot, so it is dropped; the line
+ * ends under the spoke node. Mermaid 12 put `data-id` on the path itself.
+ */
 function replaceEdge(svg: string, from: string, to: string, d: string): string {
   for (const token of [`L_${from}_${to}_`, `L_${to}_${from}_`]) {
     const at = svg.indexOf(`data-id="${token}`);
     if (at < 0) continue;
-    const tagStart = svg.lastIndexOf("<path", at);
+    const tagStart = svg.lastIndexOf("<", at);
     const tagEnd = svg.indexOf(">", at);
     if (tagStart < 0 || tagEnd < 0) continue;
-    const tag = svg.slice(tagStart, tagEnd).replace(/\bd="[^"]*"/, `d="${d}"`);
-    return svg.slice(0, tagStart) + tag + svg.slice(tagEnd);
+    if (svg.startsWith("<path", tagStart)) {
+      const tag = svg.slice(tagStart, tagEnd).replace(/\bd="[^"]*"/, `d="${d}"`);
+      return svg.slice(0, tagStart) + tag + svg.slice(tagEnd);
+    }
+    const groupEnd = svg.indexOf("</g>", tagEnd);
+    if (groupEnd < 0) continue;
+    const inner = svg
+      .slice(tagEnd + 1, groupEnd)
+      .replace(/<path\b[^>]*\bclass="marker\b[^"]*"[^>]*\/>/g, "")
+      .replace(/<path\b[^>]*>/, (path) => path.replace(/\bd="[^"]*"/, `d="${d}"`));
+    return svg.slice(0, tagEnd + 1) + inner + svg.slice(groupEnd);
+  }
+  return svg;
+}
+
+/** Move a Mermaid 13 edge label, drawn at absolute coordinates, to the middle of its redrawn link. */
+function moveEdgeLabel(svg: string, from: string, to: string, middle: Point): string {
+  for (const token of [`L_${from}_${to}_`, `L_${to}_${from}_`]) {
+    const found = new RegExp(`<g class="edgeLabel" data-id="${escapeRegExp(token)}\\d+">`).exec(svg);
+    if (!found) continue;
+    const after = found.index + found[0].length;
+    const rect = /^<rect\b[^>]*\bx="(-?[\d.]+)"[^>]*\by="(-?[\d.]+)"[^>]*\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"/.exec(svg.slice(after));
+    if (!rect) return svg;
+    const dx = Math.round(middle.x - (Number(rect[1]) + Number(rect[3]) / 2));
+    const dy = Math.round(middle.y - (Number(rect[2]) + Number(rect[4]) / 2));
+    const tag = found[0].replace(/>$/, ` transform="translate(${dx}, ${dy})">`);
+    return svg.slice(0, found.index) + tag + svg.slice(after);
   }
   return svg;
 }
@@ -225,6 +265,7 @@ export function relayoutHubSvg(svg: string, source: string): string {
     const to = byId.get(spoke);
     if (!from || !to) continue;
     next = replaceEdge(next, shape.hub, spoke, `M${Math.round(from.x)},${Math.round(from.y)} L${Math.round(to.x)},${Math.round(to.y)}`);
+    next = moveEdgeLabel(next, shape.hub, spoke, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
   }
   return setViewBox(next, [...byId.values()]);
 }

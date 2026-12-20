@@ -16,6 +16,21 @@ function hubSource(mode: "compact" | "radial" | null, spokes = 36): string {
   return `---\nnerdgram:\n  hubLayout: ${mode}\n---\n${body}\n`;
 }
 
+function fakeSvg13(ids: string[]): string {
+  const nodes = ids
+    .map((id, index) => `<g class="node default" data-id="${id}" data-ast="n:${id}" transform="translate(${index * 400},40)"><rect/></g>`)
+    .join("");
+  const edges = ids
+    .slice(1)
+    .map((id) => `<g class="edge flowchart-link" data-id="L_hub_${id}_0"><path d="M0,0L1,1" fill="none"/><path class="marker" d="M1,1L2,2Z"/></g>`)
+    .join("");
+  const labels = ids
+    .slice(1)
+    .map((id) => `<g class="edgeLabel" data-id="L_hub_${id}_0"><rect x="90" y="30" width="20" height="20" rx="6"/><text>${id}</text></g>`)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9000 400" style="max-width:9000px"><g class="edgePaths">${edges}</g><g class="edgeLabels">${labels}</g><g class="nodes">${nodes}</g></svg>`;
+}
+
 function fakeSvg(ids: string[]): string {
   const nodes = ids
     .map((id, index) => `<g class="node default" id="diagram-flowchart-${id}-${index}" transform="translate(${index * 400}, 40)">`)
@@ -75,6 +90,23 @@ describe("hub layout", () => {
     expect(Math.max(width, height) / Math.min(width, height)).toBeLessThan(1.5);
   });
 
+  it("moves Mermaid 13 nodes, links, and link labels, and drops the stale arrowheads", () => {
+    const ids = ["hub", ...Array.from({ length: 8 }, (_, index) => `s${index + 1}`)];
+    const svg = fakeSvg13(ids);
+    const next = relayoutHubSvg(svg, hubSource("compact", 8));
+    const placed = placeHubSpokes(8, "compact");
+    const hub = placed.hub;
+    const first = placed.spokes[0]!;
+    expect(next).toContain(`data-id="hub" data-ast="n:hub" transform="translate(${Math.round(hub.x)}, ${Math.round(hub.y)})"`);
+    expect(next).toContain(`data-id="s1" data-ast="n:s1" transform="translate(${Math.round(first.x)}, ${Math.round(first.y)})"`);
+    expect(next).toContain(`<g class="edge flowchart-link" data-id="L_hub_s1_0"><path d="M${Math.round(hub.x)},${Math.round(hub.y)} L${Math.round(first.x)},${Math.round(first.y)}"`);
+    expect(next).not.toContain('class="marker"');
+    const middle = { x: (hub.x + first.x) / 2, y: (hub.y + first.y) / 2 };
+    expect(next).toContain(
+      `<g class="edgeLabel" data-id="L_hub_s1_0" transform="translate(${Math.round(middle.x - 100)}, ${Math.round(middle.y - 40)})">`,
+    );
+  });
+
   it("renders an opted-in hub as a roughly square picture", async () => {
     const rendered = await renderDiagram({ source: hubSource("radial", 24), format: "svg" });
     const svg = rendered.body.toString("utf8");
@@ -84,6 +116,10 @@ describe("hub layout", () => {
     const height = Number(box?.[4]);
     expect(width).toBeGreaterThan(200);
     expect(Math.max(width, height) / Math.min(width, height)).toBeLessThan(1.6);
+    const placed = placeHubSpokes(24, "radial");
+    const hubAt = svg.match(/<g class="node[^"]*" data-id="hub"[^>]*transform="translate\(([-\d.]+), ([-\d.]+)\)"/);
+    expect(hubAt?.slice(1).map(Number)).toEqual([Math.round(placed.hub.x), Math.round(placed.hub.y)]);
+    expect(svg).not.toContain('class="marker"');
     const plain = await renderDiagram({ source: hubSource(null, 24), format: "svg" });
     const plainBox = plain.body.toString("utf8").match(/viewBox="(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
     const plainWidth = Number(plainBox?.[3]);
