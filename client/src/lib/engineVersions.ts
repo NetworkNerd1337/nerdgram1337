@@ -5,8 +5,7 @@
 
 import { mermaidEngineLabel, mermaidEngineReleaseUrl } from "./mermaidVersion";
 
-declare const __NERDGRAM_MARKMAP_LIB_VERSION__: string | undefined;
-declare const __NERDGRAM_MARKMAP_VIEW_VERSION__: string | undefined;
+declare const __NERDGRAM_MARKMAP_VERSION__: string | undefined;
 declare const __NERDGRAM_THREE_VERSION__: string | undefined;
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -26,22 +25,20 @@ function injected(value: string | undefined): string | null {
   return typeof value === "string" ? clean(value) : null;
 }
 
-export function bundledMarkmapLibVersion(): string | null {
-  return injected(typeof __NERDGRAM_MARKMAP_LIB_VERSION__ === "string" ? __NERDGRAM_MARKMAP_LIB_VERSION__ : undefined);
-}
-
-export function bundledMarkmapViewVersion(): string | null {
-  return injected(typeof __NERDGRAM_MARKMAP_VIEW_VERSION__ === "string" ? __NERDGRAM_MARKMAP_VIEW_VERSION__ : undefined);
+/** `@markmap/view`. `@markmap/core` and `@markmap/render` are pinned to the same version. */
+export function bundledMarkmapVersion(): string | null {
+  return injected(typeof __NERDGRAM_MARKMAP_VERSION__ === "string" ? __NERDGRAM_MARKMAP_VERSION__ : undefined);
 }
 
 export function bundledThreeVersion(): string | null {
   return injected(typeof __NERDGRAM_THREE_VERSION__ === "string" ? __NERDGRAM_THREE_VERSION__ : undefined);
 }
 
-export function markmapEngineReleaseUrl(version: string | null = bundledMarkmapLibVersion()): string | null {
+/** Markmap 1.x does not tag each release on GitHub, so link the npm page for the version. */
+export function markmapEngineReleaseUrl(version: string | null = bundledMarkmapVersion()): string | null {
   const cleaned = clean(version);
   if (!cleaned) return null;
-  return `https://github.com/markmap/markmap/releases/tag/${encodeURIComponent(`markmap-lib@${cleaned}`)}`;
+  return `https://www.npmjs.com/package/@markmap/view/v/${encodeURIComponent(cleaned)}`;
 }
 
 /** three's tags are `r180` for package version `0.180.0`. */
@@ -61,12 +58,8 @@ export function bundledEngineEntries(): EngineEntry[] {
   const entries: EngineEntry[] = [];
   const mermaid = mermaidEngineLabel();
   if (mermaid) entries.push({ term: "Engine", label: mermaid, href: mermaidEngineReleaseUrl() });
-  const lib = bundledMarkmapLibVersion();
-  const view = bundledMarkmapViewVersion();
-  if (lib || view) {
-    const parts = [lib ? `markmap-lib ${lib}` : "", view ? `markmap-view ${view}` : ""].filter(Boolean);
-    entries.push({ term: "Markmap", label: parts.join(" · "), href: markmapEngineReleaseUrl(lib ?? view) });
-  }
+  const markmap = bundledMarkmapVersion();
+  if (markmap) entries.push({ term: "Markmap", label: `Markmap ${markmap}`, href: markmapEngineReleaseUrl(markmap) });
   const three = bundledThreeVersion();
   if (three) entries.push({ term: "Three.js", label: `Three.js ${three}`, href: threeEngineReleaseUrl(three) });
   return entries;

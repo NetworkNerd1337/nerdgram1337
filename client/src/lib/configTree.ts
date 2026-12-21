@@ -3,6 +3,8 @@
  * The paste stays in the browser. It is not saved and it is not sent anywhere.
  */
 
+import type { MapItem } from "./markmapEngine";
+
 export type ConfigFormat = "ios" | "nxos" | "eos" | "junos" | "junos-set";
 
 export type ConfigNode = {
@@ -120,13 +122,14 @@ export function findConfigNode(node: ConfigNode, id: string): ConfigNode | null 
   return null;
 }
 
-export function configToMarkdown(node: ConfigNode, depth = 1): string {
-  const heading = "#".repeat(Math.min(Math.max(depth, 1), 6));
+/**
+ * The map tree for Markmap. A label is the node's first line, cut at 180
+ * characters. It stays plain text: Markmap draws it as SVG text.
+ */
+export function configToMapTree(node: ConfigNode): MapItem {
   const secret = node.masked ? " (secret hidden)" : "";
-  const hit = node.hit ? ' class="config-hit"' : "";
-  const label = escapeConfigText((node.label.split("\n")[0] ?? node.label).slice(0, 180));
-  const line = `${heading} <span data-config-id="${node.id}"${hit}>${label}${secret}</span>`;
-  return [line, ...node.children.map((child) => configToMarkdown(child, depth + 1))].join("\n");
+  const label = `${(node.label.split("\n")[0] ?? node.label).slice(0, 180)}${secret}`;
+  return { id: node.id, label, strong: node.hit === true, children: node.children.map(configToMapTree) };
 }
 
 export function countConfigNodes(node: ConfigNode): number {
@@ -562,11 +565,6 @@ let nextId = 0;
 function node(label: string, lines: string[]): ConfigNode {
   nextId += 1;
   return { id: `c${nextId}`, label, lines, masked: false, children: [] };
-}
-
-/** Config text is shown as a label. Markdown and HTML in it must stay text. */
-export function escapeConfigText(value: string): string {
-  return value.replace(/[&<>"'*_`[\]()!#|~\\]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 
 function maskSnmpBlockCommunity(line: string): { text: string; masked: boolean } {

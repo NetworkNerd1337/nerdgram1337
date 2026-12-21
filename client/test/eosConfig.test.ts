@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { Transformer } from "markmap-lib/no-plugins";
 import { buildConfigRefs, refsToTree } from "../src/lib/configRefs";
-import { offlineConfigHtml } from "../src/lib/configMapTheme";
-import { configToMarkdown, detectConfig, maskLine, parseConfig, type ConfigNode } from "../src/lib/configTree";
+import { toMarkmapTree } from "../src/lib/markmapEngine";
+import { configToMapTree, detectConfig, maskLine, parseConfig, type ConfigNode } from "../src/lib/configTree";
 
 const EOS = readFileSync(new URL("../../docs/samples/configs/eos-spine-leaf.cfg", import.meta.url), "utf8");
 
@@ -48,22 +47,14 @@ describe("Arista EOS config explorer", () => {
     expect(maskLine("enable password ENABLESECRET").text).not.toContain("ENABLESECRET");
     expect(maskLine("radius-server host 192.0.2.12 key RADHOST").text).not.toContain("RADHOST");
     expect(maskLine('ipsec keyring VPN pre-shared-key ascii-text "IKESECRET"').text).not.toContain("IKESECRET");
-    const markdown = configToMarkdown(root);
-    expect(markdown).not.toContain("![");
-    expect(markdown).not.toContain("](https://evil.example");
-    expect(markdown).not.toContain("<img");
-    expect(markdown).not.toContain("<a ");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
-    const rendered = JSON.stringify(new Transformer([]).transform(markdown).root);
+    // Labels are plain text for Markmap's SVG text, so no line becomes an image or a link.
+    const rendered = JSON.stringify(toMarkmapTree(configToMapTree(root)));
+    for (const secret of ["SYNTHHASH", "OPSSECRET", "ENABLESECRET"]) expect(rendered, secret).not.toContain(secret);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
-    expect(rendered).not.toMatch(/<img\b/i);
-    expect(rendered).not.toMatch(/<a[\s>]/i);
-    expect(rendered).not.toMatch(/\s(?:src|href)=["']https?:/i);
-    const html = offlineConfigHtml(rendered, "spine1");
-    expect(html).not.toMatch(/<img\b/i);
-    expect(html).not.toMatch(/<a[\s>]/i);
-    expect(html).not.toMatch(/\s(?:src|href)=["']https?:/i);
+    // Hostile description text stays a plain text run: no image, link, or HTML node.
+    expect(rendered).not.toMatch(/"type":"(?!text"|strong"|heading")/);
   });
 
   it("links EOS policy objects in both directions without false orphans", () => {

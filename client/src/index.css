@@ -9644,9 +9644,6 @@ path.is-inspected {
   border-radius: 8px;
   padding: 0.35rem 0.5rem;
 }
-.config-hit {
-  font-weight: 700;
-}
 .config-view {
   display: inline-flex;
   flex-wrap: wrap;

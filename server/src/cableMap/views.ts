@@ -77,20 +77,26 @@ export function connectionMermaid(doc: CableMapDocument, theme: "light" | "dark"
   return `${lines.join("\n")}\n`;
 }
 
-/** User text in Markmap must be plain. Markdown punctuation cannot become a link or an image. */
-export function escapeHierarchyText(value: string): string {
+/**
+ * A Hierarchy label. Markmap draws it as plain SVG text, so Markdown and HTML
+ * in it stay text. Control characters are dropped: XML cannot hold them.
+ */
+export function hierarchyLabel(value: string): string {
   let next = "";
   for (const char of value) {
     const code = char.charCodeAt(0);
-    if (code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31)) continue;
-    if ("\\`!*_[]()&<>\"'".includes(char)) {
-      next += `&#${code};`;
-      continue;
-    }
+    if (code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31) || code === 127) continue;
     next += char;
   }
-  return next.replace(/:\/\//g, ":&#47;&#47;");
+  return next.trim();
 }
+
+/** One node of the Hierarchy view: building, room, rack, panel, then port. */
+export type HierarchyItem = {
+  id: string;
+  label: string;
+  children: HierarchyItem[];
+};
 
 /** Above this, the live connection view is a plain SVG. Mermaid layout of hundreds of runs is too slow. */
 export const CONNECTION_MERMAID_LIMIT = 48;
@@ -115,45 +121,26 @@ export function connectionFastSvg(doc: CableMapDocument): string {
   return parts.join("");
 }
 
-export function hierarchyMarkdown(doc: CableMapDocument): string {
-  const lines = [`# ${escapeHierarchyText(doc.name) || "Cable plant"}`];
-  const tree = new Map<string, Map<string, Map<string, Map<string, CableRun[]>>>>();
+/** Building, room, rack, panel, and port, as the Hierarchy view draws them. */
+export function hierarchyTree(doc: CableMapDocument): HierarchyItem {
+  const root: HierarchyItem = { id: "h", label: hierarchyLabel(doc.name) || "Cable plant", children: [] };
+  const child = (parent: HierarchyItem, label: string): HierarchyItem => {
+    const found = parent.children.find((item) => item.label === label);
+    if (found) return found;
+    const item: HierarchyItem = { id: `${parent.id}/${parent.children.length}`, label, children: [] };
+    parent.children.push(item);
+    return item;
+  };
   for (const run of doc.runs) {
-    const building = escapeHierarchyText(run.source.building || run.destination.building || "Site");
-    const room = escapeHierarchyText(run.source.room || run.destination.room || "Room");
-    const rack = escapeHierarchyText(run.source.rack || run.destination.rack || "Rack");
-    const panel = escapeHierarchyText(run.source.panel || run.destination.panel || run.destination.outlet || "Panel");
-    const rooms = tree.get(building) ?? new Map();
-    const racks = rooms.get(room) ?? new Map();
-    const panels = racks.get(rack) ?? new Map();
-    const list = panels.get(panel) ?? [];
-    list.push(run);
-    panels.set(panel, list);
-    racks.set(rack, panels);
-    rooms.set(room, racks);
-    tree.set(building, rooms);
+    const building = child(root, hierarchyLabel(run.source.building || run.destination.building || "") || "Site");
+    const room = child(building, hierarchyLabel(run.source.room || run.destination.room || "") || "Room");
+    const rack = child(room, hierarchyLabel(run.source.rack || run.destination.rack || "") || "Rack");
+    const panel = child(rack, hierarchyLabel(run.source.panel || run.destination.panel || run.destination.outlet || "") || "Panel");
+    const port = hierarchyLabel(run.source.port || run.destination.port || run.destination.outlet || "") || "port";
+    panel.children.push({ id: `${panel.id}/${panel.children.length}`, label: `${port} — ${hierarchyLabel(run.label || run.id)}`, children: [] });
   }
-  if (tree.size === 0) {
-    lines.push("## No cable runs yet");
-    return `${lines.join("\n")}\n`;
-  }
-  for (const [building, rooms] of tree) {
-    lines.push(`## ${building}`);
-    for (const [room, racks] of rooms) {
-      lines.push(`### ${room}`);
-      for (const [rack, panels] of racks) {
-        lines.push(`#### ${rack}`);
-        for (const [panel, runs] of panels) {
-          lines.push(`##### ${panel}`);
-          for (const run of runs) {
-            const port = escapeHierarchyText(run.source.port || run.destination.port || run.destination.outlet || "port");
-            lines.push(`###### ${port} — ${escapeHierarchyText(run.label || run.id)}`);
-          }
-        }
-      }
-    }
-  }
-  return `${lines.join("\n")}\n`;
+  if (root.children.length === 0) root.children.push({ id: "h/empty", label: "No cable runs yet", children: [] });
+  return root;
 }
 
 function place(run: CableRun, side: "source" | "destination"): string {

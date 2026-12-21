@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildConfigRefs } from "../src/lib/configRefs";
 import { offlineConfigHtml } from "../src/lib/configMapTheme";
-import { configToMarkdown, detectConfig, maskLine, parseConfig } from "../src/lib/configTree";
+import { configToMapTree, detectConfig, maskLine, parseConfig } from "../src/lib/configTree";
+
+/** Every label the map would draw, as one string. */
+const mapText = (node: Parameters<typeof configToMapTree>[0]) => JSON.stringify(configToMapTree(node));
 
 function names(items: { kind: string; name: string }[]): string[] {
   return items.map((item) => `${item.kind}:${item.name}`).sort();
@@ -248,7 +251,7 @@ daemon TerminAttr
     const shown = parsed.document.root.lines.join("\n");
     expect(shown).not.toContain("OSPFKEY");
     expect(shown).not.toContain("ENROLLTOKEN");
-    const html = offlineConfigHtml(configToMarkdown(parsed.document.root), "leaf1");
+    const html = offlineConfigHtml(mapText(parsed.document.root), "leaf1");
     expect(html).not.toContain("OSPFKEY");
     expect(html).not.toContain("ENROLLTOKEN");
   });

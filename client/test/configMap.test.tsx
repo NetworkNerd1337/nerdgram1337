@@ -4,21 +4,25 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigMap } from "../src/pages/ConfigExplorerPage";
 
-type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void };
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void; svg: () => string };
 
 const fit = vi.hoisted(() => vi.fn(async () => {}));
-const rescale = vi.hoisted(() => vi.fn());
+const zoomBy = vi.hoisted(() => vi.fn());
 const destroy = vi.hoisted(() => vi.fn());
-const createMap = vi.hoisted(() => vi.fn(() => ({ fit, rescale, destroy })));
-const transform = vi.hoisted(() => vi.fn(() => ({ root: {} })));
+const hitAt = vi.hoisted(() => vi.fn((): { kind: string; nodeId?: string } | null => null));
+const toSvg = vi.hoisted(() => vi.fn(() => "<svg>map</svg>"));
+const createMarkmap = vi.hoisted(() =>
+  vi.fn(async () => ({
+    map: { fit, zoomBy, destroy, hitAt, layoutPoint: (x: number, y: number) => [x, y] },
+    engine: { toSvg },
+  })),
+);
 
-vi.mock("markmap-view", () => ({
-  Markmap: { create: createMap },
-}));
-vi.mock("markmap-lib/no-plugins", () => ({
-  Transformer: vi.fn(function _Transformer() {
-    this.transform = transform;
-  }),
+vi.mock("../src/lib/markmapEngine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/markmapEngine")>()),
+  createMarkmap,
 }));
 
 const box = {
@@ -43,10 +47,17 @@ class ResizeObserver {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserver as unknown);
 
-const markdown = "# Router\n- interface GigabitEthernet0/1\n  description uplink\n- interface GigabitEthernet0/2\n  description downlink";
+const tree = {
+  id: "root",
+  label: "Router",
+  children: [
+    { id: "gi1", label: "interface GigabitEthernet0/1", children: [] },
+    { id: "gi2", label: "interface GigabitEthernet0/2", children: [] },
+  ],
+};
 
 const baseProps = {
-  markdown,
+  tree,
   expandLevel: 2,
   themeKey: "light",
   onSelect: vi.fn(),
@@ -87,7 +98,7 @@ describe("ConfigMap", () => {
   it("fits the map to the bounded viewport box on load", async () => {
     await render();
 
-    expect(createMap).toHaveBeenCalled();
+    expect(createMarkmap).toHaveBeenCalled();
     expect(fit).toHaveBeenCalled();
   });
 
@@ -118,9 +129,45 @@ describe("ConfigMap", () => {
     await render();
 
     expect(capturedHandle?.current).not.toBeNull();
-    act(() => capturedHandle!.current!.fit());
+    act(() => {
+      capturedHandle!.current!.fit();
+    });
     expect(fit).toHaveBeenCalled();
-    act(() => capturedHandle!.current!.zoom(1.2));
-    expect(rescale).toHaveBeenCalled();
+    act(() => {
+      capturedHandle!.current!.zoom(1.2);
+    });
+    expect(zoomBy).toHaveBeenCalledWith(1.2);
+    expect(capturedHandle!.current!.svg()).toBe("<svg>map</svg>");
+  });
+
+  it("builds the map from the tree at the chosen expand level", async () => {
+    await render({ expandLevel: 3 });
+    const call = createMarkmap.mock.calls.at(-1) as unknown as [SVGSVGElement, typeof tree, { expandLevel: number }];
+    expect(call[1]).toBe(tree);
+    expect(call[2].expandLevel).toBe(3);
+  });
+
+  it("selects the node under a click, and not a fold circle or empty space", async () => {
+    const onSelect = vi.fn();
+    await render({ onSelect });
+    const svg = document.querySelector(".config-map-svg") as SVGSVGElement;
+    const click = () => act(() => svg.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 20 })));
+
+    hitAt.mockReturnValueOnce({ kind: "node", nodeId: "gi2" });
+    click();
+    expect(onSelect).toHaveBeenLastCalledWith("gi2");
+
+    hitAt.mockReturnValueOnce({ kind: "toggle", nodeId: "gi1" });
+    click();
+    hitAt.mockReturnValueOnce(null);
+    click();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroys the map when it unmounts", async () => {
+    const r = await render();
+    act(() => r.unmount());
+    root = null;
+    expect(destroy).toHaveBeenCalled();
   });
 });

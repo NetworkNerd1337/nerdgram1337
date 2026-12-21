@@ -16,24 +16,17 @@ const workspace = vi.hoisted(() => ({
   loading: false,
 }));
 
-vi.mock("markmap-view", () => ({
-  Markmap: {
-    create: () => ({
-      fit,
-      rescale: vi.fn(),
-      destroy: vi.fn(),
-    }),
-  },
-}));
-
+/** The tree the page last handed to Markmap, as JSON. */
 const transformed = vi.hoisted(() => ({ markdown: "" }));
 
-vi.mock("markmap-lib/no-plugins", () => ({
-  Transformer: class {
-    transform(markdown: string) {
-      transformed.markdown = markdown;
-      return { root: { content: markdown.slice(0, 40), children: [] } };
-    }
+vi.mock("../src/lib/markmapEngine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/markmapEngine")>()),
+  createMarkmap: async (_svg: SVGSVGElement, item: unknown) => {
+    transformed.markdown = JSON.stringify(item);
+    return {
+      map: { fit, zoomBy: vi.fn(), destroy: vi.fn(), hitAt: () => null, layoutPoint: (x: number, y: number) => [x, y] },
+      engine: { toSvg: () => "<svg></svg>" },
+    };
   },
 }));
 
@@ -44,7 +37,7 @@ vi.mock("../src/hooks/useWorkspace", () => ({
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { markmapPalette, offlineConfigHtml } from "../src/lib/configMapTheme";
 import { ConfigExplorerPage } from "../src/pages/ConfigExplorerPage";
-import { bundledEngineEntries, bundledMarkmapLibVersion, bundledThreeVersion } from "../src/lib/engineVersions";
+import { bundledEngineEntries, bundledMarkmapVersion, markmapEngineReleaseUrl, bundledThreeVersion } from "../src/lib/engineVersions";
 import { AboutSummary } from "../src/components/UpdateHost";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -204,15 +197,19 @@ describe("config explorer page", () => {
 
 describe("about engines and attribution", () => {
   it("shows installed Markmap and three.js versions and credits John Capobianco", () => {
-    const lib = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/markmap-lib/package.json"), "utf8")).version as string;
-    const view = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/markmap-view/package.json"), "utf8")).version as string;
+    const markmap = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/@markmap/view/package.json"), "utf8")).version as string;
+    // The three Markmap packages are pinned to one version.
+    for (const name of ["core", "render"]) {
+      expect(JSON.parse(readFileSync(path.join(process.cwd(), `node_modules/@markmap/${name}/package.json`), "utf8")).version).toBe(markmap);
+    }
     const three = JSON.parse(readFileSync(path.join(process.cwd(), "node_modules/three/package.json"), "utf8")).version as string;
-    expect(bundledMarkmapLibVersion()).toBe(lib);
+    expect(bundledMarkmapVersion()).toBe(markmap);
     expect(bundledThreeVersion()).toBe(three);
     const entries = bundledEngineEntries();
     expect(entries.map((entry) => entry.term)).toEqual(expect.arrayContaining(["Engine", "Markmap", "Three.js"]));
-    expect(entries.find((entry) => entry.term === "Markmap")?.label).toContain(`markmap-lib ${lib}`);
-    expect(entries.find((entry) => entry.term === "Markmap")?.label).toContain(`markmap-view ${view}`);
+    expect(entries.find((entry) => entry.term === "Markmap")?.label).toBe(`Markmap ${markmap}`);
+    expect(entries.find((entry) => entry.term === "Markmap")?.href).toBe(`https://www.npmjs.com/package/@markmap/view/v/${markmap}`);
+    expect(markmapEngineReleaseUrl("not a version")).toBeNull();
     expect(entries.find((entry) => entry.term === "Three.js")?.label).toBe(`Three.js ${three}`);
     const html = renderToStaticMarkup(
       createElement(AboutSummary, {

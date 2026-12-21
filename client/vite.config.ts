@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vitest/config";
+import { defineConfig } from "vitest/config";
 import { injectAppearanceBoot } from "./src/lib/appearanceBoot.ts";
 
 const clientRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -18,30 +18,8 @@ function bundledPackageVersion(name: string): string {
   }
 }
 
-/** Keep Markmap's helper module, and drop the remote script host it names. */
-function markmapOffline(): Plugin {
-  const real = path.join(clientRoot, "node_modules/markmap-common/dist/index.mjs");
-  return {
-    name: "markmap-offline",
-    enforce: "pre",
-    resolveId(id) {
-      if (id === "markmap-common") return "\0markmap-common";
-      return null;
-    },
-    load(id) {
-      if (id !== "\0markmap-common") return null;
-      return readFileSync(real, "utf8")
-        .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\//g, "")
-        .replace(/https:\/\/unpkg\.com\//g, "")
-        .replace(/\bjsdelivr\b/g, "local")
-        .replace(/\bunpkg\b/g, "local");
-    },
-  };
-}
-
 export default defineConfig({
   plugins: [
-    markmapOffline(),
     react(),
     {
       name: "appearance-boot",
@@ -70,18 +48,12 @@ export default defineConfig({
   },
   define: {
     __NERDGRAM_MERMAID_VERSION__: JSON.stringify(bundledPackageVersion("mermaid")),
-    __NERDGRAM_MARKMAP_LIB_VERSION__: JSON.stringify(bundledPackageVersion("markmap-lib")),
-    __NERDGRAM_MARKMAP_VIEW_VERSION__: JSON.stringify(bundledPackageVersion("markmap-view")),
+    __NERDGRAM_MARKMAP_VERSION__: JSON.stringify(bundledPackageVersion("@markmap/view")),
     __NERDGRAM_THREE_VERSION__: JSON.stringify(bundledPackageVersion("three")),
   },
   test: {
     environment: "node",
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     fileParallelism: false,
-    server: {
-      deps: {
-        inline: [/markmap-/],
-      },
-    },
   },
 });
