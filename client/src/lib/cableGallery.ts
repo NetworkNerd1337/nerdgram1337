@@ -35,6 +35,8 @@ export type GalleryTemplate = TemplateSummary & {
   kind: "diagram" | "cable" | "circuit" | "runbook" | "racks" | "ipplan";
   preview: readonly string[];
   previewText?: string;
+  /** A user template's saved document, for its thumbnail. Built-in templates build theirs on demand. */
+  document?: unknown;
 };
 
 export function cableGalleryCards(): GalleryTemplate[] {
@@ -95,6 +97,7 @@ export function userCircuitGalleryCards(templates: readonly CircuitTemplateRecor
     kind: "circuit",
     preview: item.summary ?? [],
     previewText: (item.summary ?? []).join("\n"),
+    document: item.document,
   }));
 }
 
@@ -136,6 +139,7 @@ export function userRunbookGalleryCards(templates: readonly RunbookTemplateRecor
     kind: "runbook",
     preview: item.summary ?? [],
     previewText: (item.summary ?? []).join("\n"),
+    document: item.document,
   }));
 }
 
@@ -197,6 +201,7 @@ export function userIpPlanGalleryCards(templates: readonly IpPlanTemplateRecord[
     kind: "ipplan",
     preview: item.summary ?? [],
     previewText: (item.summary ?? []).join("\n"),
+    document: item.document,
   }));
 }
 
@@ -218,7 +223,37 @@ export function userRacksGalleryCards(templates: readonly RacksTemplateRecord[])
     kind: "racks",
     preview: item.summary ?? [],
     previewText: (item.summary ?? []).join("\n"),
+    document: item.document,
   }));
+}
+
+const builtDocuments = new Map<string, unknown>();
+
+/**
+ * The document a built-in tool template makes, for its thumbnail. Built once
+ * per template and kept, so the gallery does not rebuild it on each render.
+ */
+export function builtinToolDocument(template: Pick<GalleryTemplate, "id" | "kind" | "origin">): unknown {
+  if (template.origin !== "builtin" || template.kind === "diagram") return undefined;
+  const key = galleryKey(template);
+  if (builtDocuments.has(key)) return builtDocuments.get(key);
+  const document: unknown =
+    template.kind === "cable"
+      ? cableTemplateById(template.id)
+      : template.kind === "circuit"
+        ? circuitTemplateById(template.id)
+        : template.kind === "runbook"
+          ? runbookTemplateById(template.id)
+          : template.kind === "racks"
+            ? racksTemplateById(template.id)
+            : ipPlanTemplateById(template.id);
+  builtDocuments.set(key, document ?? undefined);
+  return document ?? undefined;
+}
+
+/** The document a tool template's thumbnail is drawn from. */
+export function toolTemplateDocument(template: GalleryTemplate): unknown {
+  return template.document ?? builtinToolDocument(template);
 }
 
 /** Gallery cards of different kinds can share an id, so a pick is kind and id. */

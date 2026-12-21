@@ -1483,27 +1483,34 @@ a.docs-link .docs-link-icon {
   font-size: 0.9rem;
 }
 
-.card-thumb.cable-template-preview {
+/* A tool template has no Mermaid source: its thumbnail is drawn from its document with theme colors. */
+.card-thumb.tool-template-preview {
   background: var(--bg-elevated);
   color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.2rem;
-  padding: 0.9rem 1rem;
-  text-align: left;
+  padding: 0.35rem 0.5rem;
 }
 
-.cable-template-preview p {
+.card-thumb .tool-thumb {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  font-family: var(--font-sans);
+}
+
+.tool-thumb .tool-thumb-mono {
+  font-family: var(--font-mono);
+}
+
+.tool-template-fallback {
   margin: 0;
-  color: var(--ink);
-  font-size: 0.95rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
 }
 
-.cable-template-preview p + p {
-  color: var(--ink-soft);
-  font-size: 0.82rem;
+/* The label shows only when the document has nothing to draw. */
+.tool-thumb + .tool-template-fallback {
+  display: none;
 }
 
 .card-body {
@@ -9107,13 +9114,12 @@ button.breadcrumb-current {
   height: 100%;
 }
 
-.template-row-thumb .cable-template-preview {
-  align-items: center;
-  padding: 0.35rem;
+.template-row-thumb .tool-template-preview {
+  padding: 0.2rem;
   text-align: center;
 }
 
-.template-row-thumb .cable-template-preview p {
+.template-row-thumb .tool-template-fallback {
   font-size: 0.72rem;
 }
 

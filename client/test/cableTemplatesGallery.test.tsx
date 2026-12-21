@@ -9,7 +9,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CABLE_TEMPLATES } from "../../server/src/cableMap/templates.ts";
+import { CABLE_TEMPLATES, cableTemplateById } from "../../server/src/cableMap/templates.ts";
 import { PaletteContext } from "../src/components/commandPaletteContext";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { applyAppearance } from "../src/lib/appearance";
@@ -195,22 +195,24 @@ describe("cable templates in the gallery", () => {
         expect(node.textContent).toContain(item.description);
         expect(node.querySelectorAll(".template-meta")).toHaveLength(1);
         expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[0]);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[1]);
         expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[2]);
-        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[1]);
-        expect(node.querySelector(".cable-template-preview")?.textContent).not.toContain(item.summary[0]);
+        // The thumbnail is a picture of the template's runs, not its summary text.
+        expect(node.querySelector(".tool-template-preview svg.tool-thumb[data-kind='cable']")).toBeTruthy();
+        expect(node.querySelector(".tool-template-preview svg")?.textContent).not.toContain(item.summary[0]);
         expect(node.textContent).not.toContain("Cable maps");
         expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
       }
       await render("/templates?category=Network");
       const diagram = card("Network topology");
       expect(diagram.querySelector("a[href='/templates/present/network-topology']")).toBeTruthy();
-      expect(diagram.querySelector(".cable-template-preview")).toBeNull();
+      expect(diagram.querySelector(".tool-template-preview")).toBeNull();
       act(() => root?.unmount());
       root = null;
       document.body.innerHTML = "";
     }
     const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
-    expect(css).toContain(".card-thumb.cable-template-preview");
+    expect(css).toContain(".card-thumb.tool-template-preview");
     expect(css).toContain("var(--bg-elevated)");
     expect(css).toContain("var(--ink)");
   });
@@ -633,6 +635,41 @@ describe("cable templates in the gallery", () => {
       document.body.innerHTML = "";
     }
     vi.mocked(api.cableTemplates).mockReset();
+  });
+
+  it("draws each tool template's thumbnail in List rows, and keeps the label when a user template has nothing to draw", async () => {
+    vi.mocked(api.cableTemplates).mockResolvedValue({
+      templates: [
+        { id: "user-cable-empty", title: "Empty map", description: "Nothing yet", tags: [], category: "User created", document: {} },
+        { id: "user-cable-riser", title: "My riser", description: "Riser fiber", tags: [], category: "User created", document: cableTemplateById("cable-multi-floor") },
+      ],
+    });
+    localStorage.setItem("nerdgram.templates.view", "list");
+    try {
+      for (const theme of ["light", "dark"] as const) {
+        applyAppearance(theme);
+        await render("/templates?category=Cable%20maps");
+        for (const item of CABLE_TEMPLATES) {
+          const row = card(item.title);
+          const thumb = row.querySelector(".template-row-thumb .tool-template-preview");
+          expect(thumb?.querySelector("svg.tool-thumb[data-kind='cable']")).toBeTruthy();
+          // The small List picture has no text: it is too small to read.
+          expect(thumb?.querySelectorAll("svg text")).toHaveLength(0);
+          expect(row.querySelector(".template-meta")?.textContent).toContain(item.summary[1]);
+        }
+        await render("/templates?category=User%20created");
+        const empty = card("Empty map").querySelector(".tool-template-preview");
+        expect(empty?.querySelector("svg")).toBeNull();
+        expect(empty?.querySelector(".tool-template-fallback")?.textContent).toBe("Cable map");
+        expect(card("My riser").querySelector(".tool-template-preview svg.tool-thumb")).toBeTruthy();
+        act(() => root?.unmount());
+        root = null;
+        document.body.innerHTML = "";
+      }
+    } finally {
+      localStorage.removeItem("nerdgram.templates.view");
+      vi.mocked(api.cableTemplates).mockReset();
+    }
   });
 
   it("filters user cable templates by the User created category", async () => {

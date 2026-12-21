@@ -238,6 +238,7 @@ export function TemplatesPage() {
             error: null,
             source: "",
             origin: "user" as const,
+            document: item.document,
           })),
         );
       },
