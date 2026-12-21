@@ -147,7 +147,7 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 
 `nerdgram_replace_preview` writes nothing. `nerdgram_replace_apply` saves each selected diagram, so the previous text is a revision. `nerdgram_trash` moves a diagram, a tool document, or a folder to the trash.
 
-`nerdgram_find_value` looks for one value in every document kind: an address, a prefix, a VLAN, a circuit ID, a serial number, or a device name. An address matches the subnets that hold it, and a prefix matches the subnets and hosts inside it. Each match says where it is and which field holds it. It reads the library on each call and keeps no index.
+`nerdgram_find_value` looks for one value in every document kind: an address, a prefix, a VLAN, a circuit ID, a serial number, or a device name. An address matches the subnets that hold it, and a prefix matches the subnets and hosts inside it. Each match says where it is and which field holds it, and its `target` names the diagram line, the cable map part, or the tab, row, and field ids. It reads the library on each call and keeps no index.
 
 `nerdgram_list`, `nerdgram_search`, and `nerdgram_history` accept optional `limit` and `cursor`. Omit both and list and history return the full list. Omit both and search returns the same capped list as before, at most 40 hits. Pass `limit` to page every search match. `total` is then the full match count, and `nextCursor` is null on the last page. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`. `nerdgram_history` lists revisions. Each one includes `instanceName`, the configured instance name that saved it, or null when none was set. A diagram keeps the last 100 unnamed revisions, and up to 100 named baselines.
 

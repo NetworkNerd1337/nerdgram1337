@@ -2067,7 +2067,7 @@ The palette lists the actions already in the app: new diagram, paste, folder, im
 
 ### Sidebar search
 
-A 320px page does not scroll sideways. The sidebar search box is labeled **Search**. It matches file names and paths, titles, tags, descriptions, notes, and the visible text in a diagram: node and edge labels, subgraph titles, sequence messages, and similar labels. It does not match a diagram only because the file says `flowchart` or `sequenceDiagram`. Results show the matching text. Opening a result jumps to that line in the editor. The command palette uses the same search. **Names only**, under the search box, limits the dashboard to file names and paths. Diagrams in the trash are not included. The gallery has its own search. Dashboard search does not list the bundled templates.
+A 320px page does not scroll sideways. The sidebar search box is labeled **Search**. It matches file names and paths, titles, tags, descriptions, notes, and the visible text in a diagram: node and edge labels, subgraph titles, sequence messages, and similar labels. It does not match a diagram only because the file says `flowchart` or `sequenceDiagram`. Results show the matching text. Opening a result jumps to that line in the editor. The command palette uses the same search, and also [finds a value](#find-a-value). **Names only**, under the search box, limits the dashboard to file names and paths. Diagrams in the trash are not included. The gallery has its own search. Dashboard search does not list the bundled templates.
 
 Dashboard search pages **Diagrams** and **Cable maps** separately, with the same sizes as the folder lists. The heading count is every match. A new query, **Names only**, or a tag or **Layered only** filter returns to the first page. The old “Showing the first matches.” line is gone. Opening a result leaves the dashboard. Browser Back opens the dashboard again with an empty search box, so that result page is not restored. The command palette and link finder still use the unpaged search, which returns at most 40 hits.
 
@@ -2080,7 +2080,17 @@ Engineers often start from a value, not a document. With **Names only** off, das
 - `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields, including lists such as `10, 30` and ranges such as `20-40`, and `vlan 30` written in text.
 - Anything else, such as a circuit ID, a serial number, an asset tag, or a device name, matches with case ignored.
 
-A cable map card found by a run or a fiber cable opens the cable editor on that match: the schedule filtered to the Cable ID, or **Fiber strands** on that fiber cable. Other cards open the document. Diagrams keep their own text search. The server reads the library on each search and keeps no index. It lists at most 200 documents and 20 matches in each. The same search is `GET /api/v1/find`, `nerdgram find`, and the `nerdgram_find_value` MCP tool, which also look in diagram source lines. See [API](api.md), [CLI](cli.md), and [MCP](mcp.md).
+A card found by its value opens the document on the first match:
+
+- A cable map opens the schedule filtered to the Cable ID, **Fiber strands** on that fiber cable, or **Splices** on that splice point.
+- A circuit inventory, change runbook, rack elevation, or IP and VLAN plan opens the tab and the page that hold the row, with the cursor in the matched field. A match in the change record, **Site**, or **Plan** form opens the group that holds the field.
+- A column the document hides, such as **Serial** on rack devices, shows while you are there. The document's **Columns** choice does not change.
+
+A card found by its file name, path, name, or a tag opens at the top. The link holds the place, so a copied link opens there too. A row that was deleted since then opens the tab and moves nowhere.
+
+The command palette finds values too. Press **Ctrl+K**, or **Cmd+K** on a Mac, and type two or more characters. Each value row shows the document, its kind, the row, the field, and the value, and opens on that match, also when the document is already open. The palette lists at most 12 value rows and 3 for one document, exact matches first. It lists a diagram by value for an address, a prefix, or a VLAN, and opens it on the source line. A diagram that the text search already lists is not repeated.
+
+On the dashboard, diagrams keep their own text search. The server reads the library on each search and keeps no index. It lists at most 200 documents and 20 matches in each. The same search is `GET /api/v1/find`, `nerdgram find`, and the `nerdgram_find_value` MCP tool, which also look in diagram source lines. See [API](api.md), [CLI](cli.md), and [MCP](mcp.md).
 
 ### Replace across diagrams
 

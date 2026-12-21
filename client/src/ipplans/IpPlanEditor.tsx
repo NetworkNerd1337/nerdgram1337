@@ -77,6 +77,7 @@ import {
   ipPlanTitle,
 } from "./download";
 import { PrintSheet } from "../components/PrintSheet";
+import { readOpenAt, useOpenAt, type OpenAt } from "../lib/openAt";
 
 type IpPlanView = "overview" | IpPlanTable | "plan" | "config" | "usage";
 
@@ -95,6 +96,14 @@ const NO_LINKS: string[] = [];
 
 function viewFromParam(value: string | null): IpPlanView {
   return IPPLAN_VIEWS.some((item) => item.id === value) ? (value as IpPlanView) : "overview";
+}
+
+/** The row or plan field a link names. Null for a tab that has neither. */
+function jumpFromLink(place: OpenAt | null): IpPlanJump | null {
+  if (!place) return null;
+  if (place.view === "plan") return place.field ? { table: null, rowId: null, column: place.field } : null;
+  if (!place.row || (place.view !== "subnets" && place.view !== "vlans" && place.view !== "hosts")) return null;
+  return { table: place.view, rowId: place.row, column: place.field };
 }
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
@@ -285,7 +294,11 @@ export function IpPlanEditor({
   const [retagNotice, setRetagNotice] = useState("");
   const [serverOverlap, setServerOverlap] = useState("");
   const [revokePrompt, setRevokePrompt] = useState<SubnetOverlap | null>(null);
-  const [jump, setJump] = useState<IpPlanJump | null>(null);
+  const [jump, setJump] = useState<IpPlanJump | null>(() => jumpFromLink(readOpenAt(searchParams)));
+  const { linkKey } = useOpenAt((place) => {
+    setView(viewFromParam(place.view));
+    setJump(jumpFromLink(place));
+  });
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linked = useLinkedRacks(doc?.rackElevations ?? NO_LINKS);
   const linkedRackContext = useMemo(() => rackHostContext((linked.racks ?? []).map((rack) => rack.document)), [linked.racks]);
@@ -759,8 +772,9 @@ export function IpPlanEditor({
     setJump(target);
   }, []);
 
+  const loaded = doc !== null;
   useEffect(() => {
-    if (!jump) return;
+    if (!jump || !loaded) return;
     const frame = window.requestAnimationFrame(() => {
       let cell: HTMLElement | null = null;
       if (jump.table && jump.rowId) {
@@ -772,7 +786,7 @@ export function IpPlanEditor({
           null;
       } else if (jump.column) {
         cell =
-          [...document.querySelectorAll<HTMLElement>("[data-ipplan-field]")].find((item) => item.dataset.ipplanField === jump.column) ??
+          [...document.querySelectorAll<HTMLElement>("[data-record-field]")].find((item) => item.dataset.recordField === jump.column) ??
           null;
       }
       if (cell) {
@@ -782,7 +796,7 @@ export function IpPlanEditor({
       setJump(null);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [jump, view]);
+  }, [jump, loaded, view]);
 
   const allowOverlap = () => {
     if (!overlapPrompt) return;
@@ -1410,13 +1424,20 @@ export function IpPlanEditor({
                 rackContext={linkedRackContext}
               />
             ) : view === "plan" ? (
-              <IpPlanPlanFields doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} />
+              <IpPlanPlanFields
+                key={linkKey}
+                doc={doc}
+                readOnly={readOnly}
+                openField={jump && !jump.table ? jump.column : ""}
+                onChange={readOnly ? () => undefined : applyEdit}
+              />
             ) : view === "config" ? (
               <IpPlanConfigView doc={doc} stem={visibleStem} />
             ) : view === "usage" ? (
               <IpPlanWhereUsed usage={usage} loading={usageLoading} error={usageError} onRefresh={refreshUsage} />
             ) : (
               <IpPlanTableGrid
+                key={linkKey}
                 doc={doc}
                 table={view}
                 readOnly={readOnly}
@@ -1424,6 +1445,7 @@ export function IpPlanEditor({
                 onRevokeOverlap={readOnly ? undefined : setRevokePrompt}
                 onCellDraft={noteCell}
                 revealRowId={jump?.table === view ? jump.rowId : null}
+                revealColumn={jump?.table === view ? jump.column : ""}
                 nextFreeRequest={view === "subnets" ? nextFreeRequest : null}
                 onNextFreeHandled={clearNextFreeRequest}
                 linkedRacks={linked.racks}

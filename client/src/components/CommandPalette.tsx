@@ -12,6 +12,7 @@ import {
 import { api } from "../api";
 import { DialogHeader } from "./DialogHeader";
 import { searchDiagrams } from "../lib/diagramSearch";
+import { paletteValueHits, wantsValueFind, type PaletteValueHit } from "../lib/valueFindMatches";
 import {
   cableGalleryCards,
   circuitGalleryCards,
@@ -34,6 +35,7 @@ import { HighlightedText } from "./HighlightedText";
 import { PaletteContext, usePaletteControls, type PaletteControls } from "./commandPaletteContext";
 
 const NO_HITS: DiagramSearchHit[] = [];
+const NO_VALUES: PaletteValueHit[] = [];
 
 function shortcutMac(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -215,13 +217,15 @@ function CommandPaletteDialog({
   const [active, setActive] = useState(0);
   const [hits, setHits] = useState<DiagramSearchHit[]>([]);
   const [hitQuery, setHitQuery] = useState("");
+  const [values, setValues] = useState<{ query: string; hits: PaletteValueHit[] }>({ query: "", hits: NO_VALUES });
   const mac = shortcutMac();
   const trimmedQuery = query.trim();
   const diagramHits = trimmedQuery && hitQuery === trimmedQuery ? hits : NO_HITS;
+  const valueHits = trimmedQuery && values.query === trimmedQuery ? values.hits : NO_VALUES;
   const results = useMemo(() => {
     void epoch;
-    return collectCommands({ ...buildContext(query), diagramHits });
-  }, [buildContext, query, diagramHits, epoch]);
+    return collectCommands({ ...buildContext(query), diagramHits, valueHits });
+  }, [buildContext, query, diagramHits, valueHits, epoch]);
 
   useEffect(() => {
     const q = query.trim();
@@ -240,6 +244,16 @@ function CommandPaletteDialog({
           setHitQuery(q);
         },
       );
+      if (!wantsValueFind(q, false)) return;
+      // A failed value search leaves the commands and the diagram results as they are.
+      void Promise.resolve()
+        .then(() => api.findValue(q, { signal: controller.signal }))
+        .then(
+          (result) => {
+            if (!controller.signal.aborted) setValues({ query: q, hits: paletteValueHits(result) });
+          },
+          () => undefined,
+        );
     }, 250);
     return () => {
       controller.abort();
@@ -332,7 +346,7 @@ function CommandPaletteDialog({
           aria-activedescendant={activeId}
           aria-autocomplete="list"
           aria-label="Search commands"
-          placeholder="Search commands and diagrams"
+          placeholder="Search commands, diagrams, and values"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);

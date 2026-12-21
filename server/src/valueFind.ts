@@ -62,6 +62,14 @@ export type FindTarget = {
   cable?: string;
   /** A cable map fiber cable's id: the Fiber strands tab opens on it. */
   fiberCable?: string;
+  /** A cable map splice point's id: the Splices tab opens on it. */
+  splicePoint?: string;
+  /** The editor tab that holds the match, such as `devices`, `steps`, or `subnets`. A circuit inventory has none. */
+  view?: string;
+  /** The id of the matched row. Left out for a field of the change record, site, or plan form. */
+  row?: string;
+  /** The id of the matched column or form field. */
+  field?: string;
 };
 
 export type FindMatch = {
@@ -211,11 +219,17 @@ function* columnFields<T extends Record<string, string>>(
   where: string,
   row: T,
   columns: readonly { id: string; label: string }[],
+  at: { view?: string; row: string },
   vlanIds: readonly string[] = [],
-  target?: FindTarget,
 ): Generator<Field> {
   for (const column of columns) {
-    yield { where, field: column.label, value: row[column.id] ?? "", vlanField: vlanIds.includes(column.id), ...(target ? { target } : {}) };
+    yield {
+      where,
+      field: column.label,
+      value: row[column.id] ?? "",
+      vlanField: vlanIds.includes(column.id),
+      target: { ...at, field: column.id },
+    };
   }
 }
 
@@ -249,36 +263,43 @@ function* cableMapFields(doc: CableMapDocument): Generator<Field> {
   }
   for (const closure of doc.closures ?? []) {
     const where = `Splice point ${closure.label || closure.id}`;
-    yield { where, field: "Label", value: closure.label };
-    yield { where, field: "Location", value: [closure.building, closure.room, closure.location].filter(Boolean).join(" ") };
-    yield { where, field: "Notes", value: closure.notes };
+    const target = { splicePoint: closure.id };
+    yield { where, field: "Label", value: closure.label, target };
+    yield { where, field: "Location", value: [closure.building, closure.room, closure.location].filter(Boolean).join(" "), target };
+    yield { where, field: "Notes", value: closure.notes, target };
   }
 }
 
 function* circuitFields(doc: CircuitInventoryDocument): Generator<Field> {
   for (const circuit of doc.circuits) {
-    yield* columnFields(`Circuit ${circuit.circuitId.trim() || circuit.id}`, circuit, CIRCUIT_COLUMNS, ["vlan"]);
+    yield* columnFields(`Circuit ${circuit.circuitId.trim() || circuit.id}`, circuit, CIRCUIT_COLUMNS, { row: circuit.id }, ["vlan"]);
   }
 }
 
 function* runbookFields(doc: RunbookDocument): Generator<Field> {
-  for (const spec of RECORD_FIELD_SPECS) yield { where: "Change record", field: spec.label, value: doc.fields[spec.id] ?? "" };
+  for (const spec of RECORD_FIELD_SPECS) {
+    yield { where: "Change record", field: spec.label, value: doc.fields[spec.id] ?? "", target: { view: "record", field: spec.id } };
+  }
   const numbers = stepNumbers(doc.steps);
-  for (const step of doc.steps) yield* columnFields(stepLabel(step, numbers), step, STEP_COLUMNS);
+  for (const step of doc.steps) yield* columnFields(stepLabel(step, numbers), step, STEP_COLUMNS, { view: "steps", row: step.id });
 }
 
 function* rackFields(doc: RackElevationDocument): Generator<Field> {
-  for (const spec of SITE_FIELD_SPECS) yield { where: "Site", field: spec.label, value: doc.fields[spec.id] ?? "" };
-  for (const rack of doc.racks) yield* columnFields(`Rack ${rack.name.trim() || rack.id}`, rack, RACK_COLUMNS);
-  for (const device of doc.devices) yield* columnFields(`Device ${device.name.trim() || device.id}`, device, DEVICE_COLUMNS);
-  for (const pdu of doc.pdus) yield* columnFields(`PDU ${pdu.name.trim() || pdu.id}`, pdu, PDU_COLUMNS);
+  for (const spec of SITE_FIELD_SPECS) {
+    yield { where: "Site", field: spec.label, value: doc.fields[spec.id] ?? "", target: { view: "site", field: spec.id } };
+  }
+  for (const rack of doc.racks) yield* columnFields(`Rack ${rack.name.trim() || rack.id}`, rack, RACK_COLUMNS, { view: "racks", row: rack.id });
+  for (const device of doc.devices) yield* columnFields(`Device ${device.name.trim() || device.id}`, device, DEVICE_COLUMNS, { view: "devices", row: device.id });
+  for (const pdu of doc.pdus) yield* columnFields(`PDU ${pdu.name.trim() || pdu.id}`, pdu, PDU_COLUMNS, { view: "pdus", row: pdu.id });
 }
 
 function* ipPlanFields(doc: IpPlanDocument): Generator<Field> {
-  for (const spec of PLAN_FIELD_SPECS) yield { where: "Plan", field: spec.label, value: doc.fields[spec.id] ?? "" };
-  for (const subnet of doc.subnets) yield* columnFields(`Subnet ${subnet.prefix.trim() || subnet.id}`, subnet, SUBNET_COLUMNS, ["vlan"]);
-  for (const vlan of doc.vlans) yield* columnFields(`VLAN ${vlan.vlanId.trim() || vlan.id}`, vlan, VLAN_COLUMNS, ["vlanId"]);
-  for (const host of doc.hosts ?? []) yield* columnFields(`Host ${host.address.trim() || host.id}`, host, HOST_COLUMNS);
+  for (const spec of PLAN_FIELD_SPECS) {
+    yield { where: "Plan", field: spec.label, value: doc.fields[spec.id] ?? "", target: { view: "plan", field: spec.id } };
+  }
+  for (const subnet of doc.subnets) yield* columnFields(`Subnet ${subnet.prefix.trim() || subnet.id}`, subnet, SUBNET_COLUMNS, { view: "subnets", row: subnet.id }, ["vlan"]);
+  for (const vlan of doc.vlans) yield* columnFields(`VLAN ${vlan.vlanId.trim() || vlan.id}`, vlan, VLAN_COLUMNS, { view: "vlans", row: vlan.id }, ["vlanId"]);
+  for (const host of doc.hosts ?? []) yield* columnFields(`Host ${host.address.trim() || host.id}`, host, HOST_COLUMNS, { view: "hosts", row: host.id });
 }
 
 function* diagramFields(source: string): Generator<Field> {

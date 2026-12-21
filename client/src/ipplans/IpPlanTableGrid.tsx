@@ -53,6 +53,7 @@ import {
   type IpPlanTable,
 } from "../../../server/src/ipplans/model.ts";
 import { IPPLAN_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
+import { rowCellSelector } from "../lib/openAt";
 
 /** Columns that hold more than one line. */
 const MULTILINE: ReadonlySet<string> = new Set(["notes"]);
@@ -121,6 +122,7 @@ export function IpPlanTableGrid({
   presenting = false,
   onCellDraft,
   revealRowId,
+  revealColumn = "",
   nextFreeRequest,
   onNextFreeHandled,
   linkedRacks = null,
@@ -137,6 +139,8 @@ export function IpPlanTableGrid({
   onCellDraft?: (table: IpPlanTable, rowId: string, columnId: string, value: string, committed: string) => void;
   /** A row a warning or a prefix link points at. Its page opens so the editor can focus it. */
   revealRowId?: string | null;
+  /** The column to focus in that row. The first cell when it is blank or hidden. */
+  revealColumn?: string;
   /** Open Next free subnet with this block and VRF, such as from the usage map. */
   nextFreeRequest?: { block?: string; vrf: string } | null;
   onNextFreeHandled?: () => void;
@@ -164,7 +168,10 @@ export function IpPlanTableGrid({
     onNextFreeHandled?.();
   }, [nextFreeRequest, onNextFreeHandled, readOnly, table]);
   const rows = tableRows(doc, table);
-  const columns = visibleTableColumns(doc, table);
+  /** A column a link names shows until the page or the Columns choice changes, even when the document hides it. */
+  const [linkedColumn, setLinkedColumn] = useState({ table, id: revealColumn });
+  const hiddenHere = doc.hiddenColumns[table].filter((id) => linkedColumn.table !== table || id !== linkedColumn.id);
+  const columns = visibleTableColumns({ hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenHere } }, table);
   const rackDocs = useMemo(() => (linkedRacks ?? []).map((rack) => rack.document), [linkedRacks]);
   const rackContext = useMemo(() => rackHostContext(rackDocs), [rackDocs]);
   const deviceRacks = useMemo(() => deviceRackPaths(linkedRacks ?? []), [linkedRacks]);
@@ -194,9 +201,10 @@ export function IpPlanTableGrid({
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: IPPLAN_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
   const rowsOf = (item: typeof doc) => tableRows(item, table);
   const { reveal } = rowPager;
+  const revealSelector = revealRowId ? rowCellSelector("data-ipplan-cell", `${table}:${revealRowId}:`, columns, revealColumn) : "";
   useEffect(() => {
-    if (revealRowId) reveal(revealRowId, `[data-ipplan-cell^="${table}:${revealRowId}:"]`);
-  }, [reveal, revealRowId, table]);
+    if (revealRowId) reveal(revealRowId, revealSelector);
+  }, [reveal, revealRowId, revealSelector]);
   /** Save a change, then open the page that holds the added or moved row. */
   const changeAndReveal = (next: typeof doc, id?: string) => {
     onChange(next);
@@ -367,7 +375,7 @@ export function IpPlanTableGrid({
             type="button"
             className="btn"
             onClick={() => {
-              setHiddenDraft(doc.hiddenColumns[table]);
+              setHiddenDraft(hiddenHere);
               setColumnsOpen(true);
             }}
           >
@@ -523,6 +531,7 @@ export function IpPlanTableGrid({
           onClose={() => setColumnsOpen(false)}
           onConfirm={() => {
             onChange({ ...doc, hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenDraft } });
+            setLinkedColumn({ table, id: "" });
             setColumnsOpen(false);
           }}
         >

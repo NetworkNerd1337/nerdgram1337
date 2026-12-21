@@ -186,7 +186,17 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
                   relation: { type: "string", enum: ["equal", "contains", "inside", "text"] },
                   target: {
                     type: "object",
-                    properties: { line: { type: "integer" }, cable: { type: "string" }, fiberCable: { type: "string" } },
+                    description:
+                      "Where the match opens. line is a diagram source line. cable, fiberCable, and splicePoint are parts of a cable map. The other documents give view (the editor tab), row (a row id), and field (a column or form field id).",
+                    properties: {
+                      line: { type: "integer" },
+                      cable: { type: "string" },
+                      fiberCable: { type: "string" },
+                      splicePoint: { type: "string" },
+                      view: { type: "string" },
+                      row: { type: "string" },
+                      field: { type: "string" },
+                    },
                   },
                 },
                 required: ["where", "field", "value", "relation"],

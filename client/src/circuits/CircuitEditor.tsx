@@ -54,6 +54,7 @@ import { CircuitPresent } from "./CircuitPresent";
 import { downloadCircuitCsv, downloadCircuitJson, downloadCircuitPdf } from "./download";
 import { ExportColumnsDialog } from "../components/ExportColumnsDialog";
 import { PrintSheet } from "../components/PrintSheet";
+import { useOpenAt } from "../lib/openAt";
 import { circuitRowsForColumns } from "../../../server/src/circuits/csv.ts";
 import { CIRCUIT_COLUMNS, CIRCUIT_EXPORT_SUGGESTED } from "../../../server/src/circuits/model.ts";
 
@@ -122,6 +123,7 @@ export function CircuitEditor({
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
+  const { openAt, linkKey, clearOpenAt } = useOpenAt();
   // The export waiting on the column dialog, and the columns of a print in progress.
   const [columnExport, setColumnExport] = useState<ColumnExportId | null>(null);
   const [printColumns, setPrintColumns] = useState<string[] | null>(null);
@@ -1038,7 +1040,15 @@ export function CircuitEditor({
           <CircuitPresent doc={doc} title={visibleStem} onExit={() => setPresenting(false)} />
         ) : doc ? (
           <div className={readOnly ? "cable-stage is-readonly" : "cable-stage"}>
-            <CircuitGrid doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : applyEdit} onCellDraft={noteCell} />
+            <CircuitGrid
+              key={linkKey}
+              doc={doc}
+              readOnly={readOnly}
+              onChange={readOnly ? () => undefined : applyEdit}
+              onCellDraft={noteCell}
+              openAt={openAt}
+              onOpened={clearOpenAt}
+            />
           </div>
         ) : null}
         {doc && columnExport ? (

@@ -57,6 +57,7 @@ import {
   runbookTitle,
 } from "./download";
 import { PrintSheet } from "../components/PrintSheet";
+import { useOpenAt } from "../lib/openAt";
 
 type RunbookView = "record" | "steps";
 
@@ -119,6 +120,7 @@ export function RunbookEditor({
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RunbookView>(() => (searchParams.get("view") === "steps" ? "steps" : "record"));
+  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => setView(place.view === "steps" ? "steps" : "record"));
   const onViewKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = RUNBOOK_VIEWS.findIndex((item) => item.id === view);
     let next = index;
@@ -961,14 +963,24 @@ export function RunbookEditor({
             aria-labelledby={`runbook-tab-${view}`}
           >
             {view === "record" ? (
-              <RunbookRecord doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} />
+              <RunbookRecord
+                key={linkKey}
+                doc={doc}
+                readOnly={readOnly}
+                openField={openAt?.view === "record" ? openAt.field : ""}
+                onOpened={clearOpenAt}
+                onChange={readOnly ? () => undefined : setDoc}
+              />
             ) : (
               <StepGrid
+                key={linkKey}
                 doc={doc}
                 readOnly={readOnly}
                 onChange={readOnly ? () => undefined : setDoc}
                 onCellDraft={noteCell}
                 targets={stepTargets}
+                openAt={openAt?.view === "steps" ? openAt : null}
+                onOpened={clearOpenAt}
               />
             )}
           </div>

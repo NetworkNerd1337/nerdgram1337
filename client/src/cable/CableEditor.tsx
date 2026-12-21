@@ -128,11 +128,12 @@ export function CableEditor({
     return typeof state?.fiberCable === "string" ? state.fiberCable : (searchParams.get("fiber") ?? "");
   });
   /** Open in cable map from a circuit's physical path names a Cable ID: open the schedule filtered to it. */
-  const [cableFromNav] = useState(() => {
+  const [cableFromNav, setCableFromNav] = useState(() => {
     const state = location.state as { cableRun?: unknown } | null;
     return typeof state?.cableRun === "string" ? state.cableRun : (searchParams.get("cable") ?? "");
   });
-  const [view, setView] = useState<ViewId>(fiberFromNav ? "strands" : "grid");
+  const [splicePoint, setSplicePoint] = useState(() => searchParams.get("splice") ?? "");
+  const [view, setView] = useState<ViewId>(fiberFromNav ? "strands" : splicePoint ? "splices" : "grid");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
@@ -172,6 +173,26 @@ export function CableEditor({
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
   const [fiberCable, setFiberCable] = useState(fiberFromNav);
+  /** A search result for this same map, followed while it is open, moves to the match. */
+  const [seenLink, setSeenLink] = useState(location.key);
+  const [gridKey, setGridKey] = useState(0);
+  if (seenLink !== location.key) {
+    setSeenLink(location.key);
+    const cable = searchParams.get("cable");
+    const fiber = searchParams.get("fiber");
+    const splice = searchParams.get("splice");
+    if (cable) {
+      setCableFromNav(cable);
+      setGridKey(gridKey + 1);
+      setView("grid");
+    } else if (fiber) {
+      setFiberCable(fiber);
+      setView("strands");
+    } else if (splice) {
+      setSplicePoint(splice);
+      setView("splices");
+    }
+  }
   const circuitDirectory = useCircuitDirectory(view === "strands" || view === "grid");
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linkedRacks = useLinkedRacks(doc?.rackElevations ?? NO_RACK_LINKS);
@@ -180,7 +201,6 @@ export function CableEditor({
     const missing = linkedRacks.missing.map((item) => ({ runId: "", message: `Linked rack elevation ${item} could not be read.` }));
     return [...missing, ...cableRackWarnings(doc, linkedRacks.racks)];
   }, [doc, linkedRacks]);
-  const [splicePoint, setSplicePoint] = useState("");
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   /** The fiber cable or splice point the open fiber tab shows, so an export draws the same one. */
@@ -1064,6 +1084,7 @@ export function CableEditor({
     <>
       {view === "grid" ? (
         <CableGrid
+          key={gridKey}
           doc={doc}
           readOnly={readOnly}
           onChange={readOnly ? () => undefined : applyEdit}

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Modal } from "../components/Modal";
 import {
   CIRCUIT_GROUP_CHOICES,
@@ -29,6 +29,7 @@ import {
   type CircuitInventoryDocument,
 } from "../../../server/src/circuits/model.ts";
 import { CIRCUIT_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
+import { rowCellSelector, type OpenAt } from "../lib/openAt";
 
 /** Suggestions every inventory offers, before the values it already uses. */
 const COLUMN_CHOICES: Partial<Record<CircuitField, readonly string[]>> = {
@@ -72,6 +73,8 @@ export function CircuitGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  openAt = null,
+  onOpened,
 }: {
   doc: CircuitInventoryDocument;
   onChange: (next: CircuitInventoryDocument) => void;
@@ -79,6 +82,9 @@ export function CircuitGrid({
   /** Present hides the edit toolbar and does not write sort changes back. */
   presenting?: boolean;
   onCellDraft?: (circuitId: string, columnId: string, value: string, committed: string) => void;
+  /** The row and column a link names: its page opens and the cell takes focus. */
+  openAt?: OpenAt | null;
+  onOpened?: () => void;
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -92,12 +98,23 @@ export function CircuitGrid({
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPatch, setBulkPatch] = useState<Record<string, string>>({});
   const [hint, setHint] = useState("");
-  const columns = visibleCircuitColumns(doc);
+  /** A column a link names shows until the page or the Columns choice changes, even when the document hides it. */
+  const [linkedColumn, setLinkedColumn] = useState(openAt?.field ?? "");
+  const hiddenHere = doc.hiddenColumns.filter((id) => id !== linkedColumn);
+  const columns = visibleCircuitColumns({ hiddenColumns: hiddenHere });
   const warnings = useMemo(() => validateInventory(doc), [doc]);
   const groups = useMemo(() => groupCircuits(filterCircuits(doc.circuits, filter), group), [doc.circuits, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.circuits), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CIRCUIT_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
   const rowsOf = (item: typeof doc) => item.circuits;
+  const { reveal } = rowPager;
+  const openRow = openAt?.row ?? "";
+  const openSelector = openRow ? rowCellSelector("data-circuit-cell", `${openRow}:`, columns, openAt?.field ?? "") : "";
+  useEffect(() => {
+    if (!openRow) return;
+    reveal(openRow, openSelector);
+    onOpened?.();
+  }, [onOpened, openRow, openSelector, reveal]);
   /** Save a change, then open the page that holds the added or moved row. */
   const changeAndReveal = (next: typeof doc, id?: string) => {
     onChange(next);
@@ -201,7 +218,7 @@ export function CircuitGrid({
             type="button"
             className="btn"
             onClick={() => {
-              setHiddenDraft(doc.hiddenColumns);
+              setHiddenDraft(hiddenHere);
               setColumnsOpen(true);
             }}
           >
@@ -316,6 +333,7 @@ export function CircuitGrid({
           onClose={() => setColumnsOpen(false)}
           onConfirm={() => {
             onChange({ ...doc, hiddenColumns: hiddenDraft });
+            setLinkedColumn("");
             setColumnsOpen(false);
           }}
         >

@@ -1,10 +1,11 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   SITE_GROUPS,
   withSiteField,
   type RackElevationDocument,
   type SiteFieldSpec,
 } from "../../../server/src/racks/model.ts";
+import { focusRecordField } from "../lib/openAt";
 
 const GROUP_OPEN_KEY = "nerdgram.racksSite.closed";
 
@@ -35,16 +36,31 @@ export function RackSite({
   doc,
   readOnly,
   presenting = false,
+  openField = "",
+  onOpened,
   onChange,
 }: {
   doc: RackElevationDocument;
   readOnly: boolean;
   /** Present shows only the fields that have text, with no inputs. */
   presenting?: boolean;
+  /** The field a link names. Its group opens, and the field takes focus. */
+  openField?: string;
+  onOpened?: () => void;
   onChange: (next: RackElevationDocument) => void;
 }) {
   const baseId = useId();
-  const [closed, setClosed] = useState<string[]>(() => (presenting ? [] : readClosed()));
+  const [closed, setClosed] = useState<string[]>(() => {
+    if (presenting) return [];
+    const holder = SITE_GROUPS.find((group) => group.fields.some((spec) => spec.id === openField))?.id;
+    return readClosed().filter((id) => id !== holder);
+  });
+
+  useEffect(() => {
+    if (!openField) return;
+    focusRecordField(openField);
+    onOpened?.();
+  }, [onOpened, openField]);
 
   if (presenting) {
     const groups = SITE_GROUPS.map((group) => ({
@@ -149,6 +165,7 @@ function SiteFieldInput({
       {spec.multiline ? (
         <textarea
           id={id}
+          data-record-field={spec.id}
           rows={4}
           value={value}
           readOnly={readOnly}
@@ -160,6 +177,7 @@ function SiteFieldInput({
       ) : (
         <input
           id={id}
+          data-record-field={spec.id}
           value={value}
           readOnly={readOnly}
           list={listId}

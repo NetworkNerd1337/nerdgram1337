@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FindDocument } from "../../server/src/valueFind.ts";
-import { cableValueSearch, indexValueFind, pickMatchReason, valueMatchReason, wantsValueFind, withValueHits } from "../src/lib/valueFindMatches";
+import { cardValueSearch, indexValueFind, pickMatchReason, paletteValueHits, PALETTE_VALUE_ROWS_PER_DOCUMENT, valueMatchReason, valueSearch, wantsValueFind, withValueHits } from "../src/lib/valueFindMatches";
 
 function doc(partial: Partial<FindDocument>): FindDocument {
   return { kind: "cablemap", path: "Core.cablemap.json", name: "Core", matches: [], more: 0, ...partial };
@@ -52,14 +52,75 @@ describe("value find matches", () => {
     expect(valueMatchReason(undefined, "x")).toBeNull();
   });
 
-  it("links a cable map to the matched Cable ID or fiber cable", () => {
-    expect(cableValueSearch(doc({ matches: [{ where: "Cable C 12", field: "Notes", value: "x", relation: "text", target: { cable: "C 12" } }] }))).toBe(
-      "?cable=C%2012",
-    );
-    expect(cableValueSearch(doc({ matches: [{ where: "Fiber cable F1", field: "Label", value: "F1", relation: "equal", target: { fiberCable: "t1" } }] }))).toBe(
-      "?fiber=t1",
-    );
-    expect(cableValueSearch(doc({ matches: [{ where: "Splice point S1", field: "Label", value: "S1", relation: "equal" }] }))).toBe("");
+  it("links each kind of target to the match", () => {
+    const search = (target: FindDocument["matches"][number]["target"]) =>
+      valueSearch(doc({ matches: [{ where: "A row", field: "Notes", value: "x", relation: "text", ...(target ? { target } : {}) }] }));
+    expect(new URLSearchParams(search({ cable: "C 12&3" })).get("cable")).toBe("C 12&3");
+    expect(search({ fiberCable: "t1" })).toBe("?fiber=t1");
+    expect(search({ splicePoint: "sc1" })).toBe("?splice=sc1");
+    expect(search({ row: "c1", field: "circuitId" })).toBe("?row=c1&field=circuitId");
+    expect(search({ view: "devices", row: "d1", field: "serial" })).toBe("?view=devices&row=d1&field=serial");
+    expect(search({ view: "site", field: "owner" })).toBe("?view=site&field=owner");
+    expect(search(undefined)).toBe("");
+    expect(valueSearch(undefined)).toBe("");
+  });
+
+  it("opens a card on the match only when the card shows a value match", () => {
+    const found = doc({
+      kind: "racks",
+      path: "Row.racks.json",
+      matches: [{ where: "Device sw1", field: "Name", value: "sw1", relation: "equal", target: { view: "devices", row: "d1", field: "name" } }],
+    });
+    expect(cardValueSearch(null, found, "sw1")).toBe("?view=devices&row=d1&field=name");
+    expect(cardValueSearch({ field: "filename" }, found, "sw1")).toBe("");
+    expect(cardValueSearch(null, undefined, "sw1")).toBe("");
+    expect(cardValueSearch(null, found, " ")).toBe("");
+  });
+
+  it("lists palette rows best first, one for each matched row, with a link to it", () => {
+    const at = (row: string, field: string) => ({ view: "devices", row, field });
+    const hits = paletteValueHits({
+      query: "core-sw1",
+      as: "text",
+      truncated: false,
+      documents: [
+        { kind: "diagram", path: "Campus.mmd", name: "Campus", more: 0, matches: [{ where: "Line 2", field: "", value: "core-sw1", relation: "equal", target: { line: 2 } }] },
+        {
+          kind: "racks",
+          path: "Sites/Row A.racks.json",
+          name: "Row A",
+          more: 0,
+          matches: [
+            { where: "Device core-sw1", field: "Notes", value: "was core-sw1-old", relation: "text", target: at("d1", "notes") },
+            { where: "Device core-sw1", field: "Name", value: "core-sw1", relation: "equal", target: at("d1", "name") },
+            ...["d2", "d3", "d4", "d5"].map((id) => ({ where: `Device ${id}`, field: "Notes", value: "near core-sw1", relation: "text" as const, target: at(id, "notes") })),
+          ],
+        },
+      ],
+    });
+    expect(hits).toHaveLength(PALETTE_VALUE_ROWS_PER_DOCUMENT);
+    expect(hits[0]).toMatchObject({
+      title: "Row A",
+      section: "Rack elevation · Device core-sw1 · Name",
+      href: "/tools/racks/edit/Sites/Row A.racks.json?view=devices&row=d1&field=name",
+      snippet: "core-sw1",
+      matchLength: 8,
+    });
+    expect(hits[1]).toMatchObject({ matchStart: 5, matchLength: 8 });
+    expect(paletteValueHits(null)).toEqual([]);
+  });
+
+  it("lists a diagram in the palette for an address, on its source line", () => {
+    const hits = paletteValueHits({
+      query: "10.20.30.7",
+      as: "address",
+      truncated: false,
+      documents: [
+        { kind: "diagram", path: "Campus.mmd", name: "", more: 0, matches: [{ where: "Line 4", field: "", value: "a[10.20.30.0/24]", relation: "contains", target: { line: 4 } }] },
+      ],
+    });
+    // The address is not in the text, so the editor opens on the line without the find panel.
+    expect(hits).toMatchObject([{ title: "Campus", section: "Diagram · Line 4", href: "/edit/Campus.mmd?line=4", matchLength: 0 }]);
   });
 
   it("keeps a name or tag match, and prefers the value match over a content match", () => {
