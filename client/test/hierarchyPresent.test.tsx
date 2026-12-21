@@ -128,7 +128,7 @@ describe("cable hierarchy presentation", () => {
       root?.render(<HierarchyView doc={emptyCableMap("Lab")} themeKey="light" />);
     });
     await settle();
-    expect(host.querySelector("circle")).toBeNull();
+    expect(host.querySelector("[data-node-id]")).toBeNull();
     expect(nanTransforms(host)).toEqual([]);
   });
 
@@ -141,7 +141,7 @@ describe("cable hierarchy presentation", () => {
       root?.render(<HierarchyView doc={emptyCableMap("Lab")} themeKey="light" />);
     });
     await settle();
-    expect(host.querySelector("circle")).toBeTruthy();
+    expect(host.querySelector("[data-node-id]")).toBeTruthy();
     expect(nanTransforms(host)).toEqual([]);
     expect(host.textContent).toContain("Lab");
   });

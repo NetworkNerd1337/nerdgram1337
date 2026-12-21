@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { offlineConfigHtml } from "../src/lib/configMapTheme";
-import { configToMarkdown, detectConfig, maskLine, parseConfig, type ConfigFormat } from "../src/lib/configTree";
+import { configToMapTree, detectConfig, maskLine, parseConfig, type ConfigFormat } from "../src/lib/configTree";
+
+/** Every label the map would draw, as one string. */
+const mapText = (node: Parameters<typeof configToMapTree>[0]) => JSON.stringify(configToMapTree(node));
 
 describe("config explorer edge cases", () => {
   it("treats an EOS device header and other single EOS commands as EOS", () => {
@@ -273,7 +276,7 @@ interface Ethernet1/1
       if (!parsed.ok) continue;
       const shown = parsed.document.root.lines.join("\n");
       expect(shown, format).not.toContain("SEC_");
-      const html = offlineConfigHtml(configToMarkdown(parsed.document.root), "leaf1");
+      const html = offlineConfigHtml(mapText(parsed.document.root), "leaf1");
       expect(html, format).not.toContain("SEC_");
     }
     const junos = parseConfig(`system {
@@ -295,6 +298,6 @@ snmp {
     if (!junos.ok) return;
     const junosText = junos.document.root.lines.join("\n");
     expect(junosText).not.toContain("SEC_");
-    expect(offlineConfigHtml(configToMarkdown(junos.document.root), "leaf1")).not.toContain("SEC_");
+    expect(offlineConfigHtml(mapText(junos.document.root), "leaf1")).not.toContain("SEC_");
   });
 });

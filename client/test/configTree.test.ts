@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { Transformer } from "markmap-lib/no-plugins";
-import { inlineThemeColors, offlineConfigHtml } from "../src/lib/configMapTheme";
-import { configToMarkdown, detectConfig, filterConfigTree, maskLine, parseConfig } from "../src/lib/configTree";
+import { mapItemIds, toMarkmapTree, type MapItem } from "../src/lib/markmapEngine";
+import { configToMapTree, detectConfig, filterConfigTree, maskLine, parseConfig } from "../src/lib/configTree";
 
 const IOS = `hostname edge-rtr
 !
@@ -220,39 +219,59 @@ interface GigabitEthernet0/0
 `);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    const markdown = configToMarkdown(parsed.document.root);
-    expect(markdown).not.toContain("![");
-    expect(markdown).not.toContain("](https://evil.example");
-    expect(markdown).not.toContain("*bold*");
-    expect(markdown).not.toContain("<img");
-    expect(markdown).not.toContain("<a ");
-    const rendered = JSON.stringify(new Transformer([]).transform(markdown).root);
-    expect(rendered).not.toMatch(/<img\b/i);
-    expect(rendered).not.toMatch(/<a[\s>]/i);
-    expect(rendered).not.toMatch(/\s(?:src|href)=["']https?:/i);
-    const html = offlineConfigHtml(rendered, "edge-rtr");
-    expect(html).not.toMatch(/<img\b/i);
-    expect(html).not.toMatch(/<a[\s>]/i);
-    expect(html).not.toMatch(/\s(?:src|href)=["']https?:/i);
-    expect(html).not.toContain("var(--ink)");
-    expect(html).not.toContain("var(--line)");
-    expect(inlineThemeColors(`<circle fill="var(--markmap-circle-open-bg)"></circle>`)).not.toContain("var(--markmap-circle-open-bg)");
+    const tree = configToMapTree(parsed.document.root);
+    const labels = (item: MapItem): string[] => [item.label, ...item.children.flatMap(labels)];
+    // The line is kept as typed: Markmap draws it as text and never parses it.
+    expect(labels(tree).join("\n")).toContain("![x](https://evil.example/pixel.png) [click](https://evil.example/c) *bold*");
+    const kinds = new Set<string>();
+    const walk = (node: ReturnType<typeof toMarkmapTree>) => {
+      const visit = (inline: { type: string; children?: unknown[] }) => {
+        kinds.add(inline.type);
+        for (const child of (inline.children ?? []) as { type: string }[]) visit(child);
+      };
+      for (const inline of node.content) visit(inline as { type: string });
+      for (const child of node.children) walk(child);
+    };
+    walk(toMarkmapTree(tree));
+    expect([...kinds].every((kind) => kind === "text" || kind === "strong")).toBe(true);
+    expect(new Set(mapItemIds(tree)).size).toBe(mapItemIds(tree).length);
+  });
+
+  it("marks search hits bold and notes a hidden secret", () => {
+    const parsed = parseConfig(`hostname edge-rtr
+snmp-server community SYNTHCOMM RO
+interface GigabitEthernet0/0
+ description uplink
+`);
+    if (!parsed.ok) throw new Error("expected a parse");
+    const filtered = filterConfigTree(parsed.document.root, "GigabitEthernet");
+    if (!filtered) throw new Error("expected a match");
+    const tree = configToMapTree(filtered);
+    const all = (item: MapItem): MapItem[] => [item, ...item.children.flatMap(all)];
+    expect(all(tree).some((item) => item.strong && item.label.includes("GigabitEthernet0/0"))).toBe(true);
+    const full = JSON.stringify(configToMapTree(parsed.document.root));
+    expect(full).not.toContain("SYNTHCOMM");
+    expect(full).toContain("(secret hidden)");
+    for (const item of all(configToMapTree(parsed.document.root))) {
+      expect(item.label).not.toContain("\n");
+      expect(item.label.length).toBeLessThanOrEqual(180 + " (secret hidden)".length);
+    }
   });
 
   it("builds the map locally and does not request a script", async () => {
     const parsed = parseConfig(IOS);
     if (!parsed.ok) throw new Error("expected a parse");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
-    const { root } = new Transformer([]).transform(configToMarkdown(parsed.document.root));
+    const root = toMarkmapTree(configToMapTree(parsed.document.root));
     expect(root.content.length).toBeGreaterThan(0);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
     const page = readFileSync(new URL("../src/pages/ConfigExplorerPage.tsx", import.meta.url), "utf8");
-    expect(page).toContain('import("markmap-lib/no-plugins")');
-    expect(page).not.toMatch(/unpkg|jsdelivr|cdn\.jsdelivr/);
-    const { UrlBuilder } = await import("markmap-common");
-    const builder = new UrlBuilder();
-    expect(builder.getFullUrl("markmap-view")).toBe("markmap-view");
-    expect(builder.getFullUrl.toString()).not.toMatch(/jsdelivr|unpkg|cdn\.jsdelivr/i);
+    const engine = readFileSync(new URL("../src/lib/markmapEngine.ts", import.meta.url), "utf8");
+    expect(engine).toContain('import("@markmap/view")');
+    for (const source of [page, engine]) expect(source).not.toMatch(/unpkg|jsdelivr|https?:\/\//);
+    // Markmap 1.x has no remote asset loader to patch out.
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> };
+    expect(Object.keys(pkg.dependencies).filter((name) => name.startsWith("markmap"))).toEqual([]);
   });
 });

@@ -53,6 +53,7 @@ import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchySvg, rackLayout, traceSvg } from "../../../server/src/cableMap/views.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { renderForExport } from "../lib/mermaidRender";
+import { liveMapSvg } from "../lib/markmapEngine";
 import { CableGrid } from "./CableGrid";
 import { CablePresent } from "./CablePresent";
 import { ConnectionView, HierarchyView, RackView, TraceView } from "./CableViews";
@@ -696,9 +697,8 @@ export function CableEditor({
       return paint(await renderForExport(connectionMermaid(doc, resolved)));
     }
     if (view === "hierarchy") {
-      const live = document.querySelector(".cable-hierarchy svg");
-      const raw = live instanceof SVGSVGElement && live.innerHTML.trim() ? framedSvg(live) : hierarchySvg(doc);
-      return paint(raw);
+      // The map on screen, folds included. Without one, the server's static picture.
+      return paint(liveMapSvg(document.querySelector(".cable-hierarchy svg")) ?? hierarchySvg(doc));
     }
     if (view === "trace") {
       if (!traceQuery.trim()) throw new Error("Choose a cable or port to trace before exporting SVG or PNG.");
@@ -1464,22 +1464,6 @@ export function CableEditor({
     </div>
     </div>
   );
-}
-
-function framedSvg(svg: SVGSVGElement): string {
-  const clone = svg.cloneNode(true) as SVGSVGElement;
-  try {
-    const box = svg.getBBox();
-    if (box.width > 2 && box.height > 2) {
-      const pad = 24;
-      clone.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.width + pad * 2} ${box.height + pad * 2}`);
-      clone.setAttribute("width", String(Math.max(640, Math.ceil(box.width + pad * 2))));
-      clone.setAttribute("height", String(Math.max(160, Math.ceil(box.height + pad * 2))));
-    }
-  } catch {
-    // A picture that cannot be measured still gets a frame in labelsAsSvgText.
-  }
-  return new XMLSerializer().serializeToString(clone);
 }
 
 function CableTags({

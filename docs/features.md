@@ -1309,7 +1309,7 @@ A banner, a description, or a comment after the configuration that only mentions
 
 NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
 
-**Export SVG**, **Export HTML**, and a copy of the shown lines use the masked text. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. An open circle's fill is written as a colour, so the file still has that circle outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
+**Export SVG**, **Export HTML**, and a copy of the shown lines use the masked text. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. Every colour is written into the file, with no `var(--…)` left, so lines, text, and open circles look the same outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
 
 ![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
 
@@ -1366,7 +1366,7 @@ Junos `type cmac value` hides the key after `value`, including when that key is 
 
 An all-digit IKE key after `ascii-text` or `hexadecimal` is hidden. A number after `trusted-key`, `ntp … key`, a key-chain `key`, or `authentication-key N` stays visible. On IOS, NX-OS, and EOS the word `type` or `value` after the NTP algorithm is the key, including when a comment follows it.
 
-The Config explorer map sets a pixel width and height only while Markmap is created, then removes them, so a large paste does not log a relative-length error and the map still follows the window. A block comment before a community or a password does not leave that secret visible. A quoted secret keeps its quotes and hides the whole value, including one that contains an escaped quote. `standby 1 authentication md5 key-string 5 KEY` and `vrrp 1 authentication text key-string KEY` hide `KEY`. A `key-string` in the secret slot, and a Junos `authentication-key type`, hide the token after them.
+The Config explorer map follows the window, and a large paste does not log a relative-length error. Labels are drawn as SVG text, so a label is never read as Markdown or HTML. A block comment before a community or a password does not leave that secret visible. A quoted secret keeps its quotes and hides the whole value, including one that contains an escaped quote. `standby 1 authentication md5 key-string 5 KEY` and `vrrp 1 authentication text key-string KEY` hide `KEY`. A `key-string` in the secret slot, and a Junos `authentication-key type`, hide the token after them.
 
 A description that contains `secret`, `password`, `key`, or `key-string` hides the next word, even when the rest of the line is a sentence. `my secret life` hides `life`, because that is the same shape as the command `secret VALUE`, and the next word may be a real password. A description with no secret word stays as written. So does `secret-lab`, and a line that ends on `key` with no value after it.
 
@@ -1399,7 +1399,7 @@ A new map writes `.cablemap.json` to disk right away, in the folder you pick, wi
 
 ### Views
 
-**Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled.
+**Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. An SVG, PNG, PDF, or print of the Hierarchy view shows the folds as they are on screen, with the colours written in.
 
 The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own, in the app theme. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
 

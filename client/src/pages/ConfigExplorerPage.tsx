@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Markmap } from "markmap-view";
+import type { Markmap } from "@markmap/view";
 import { ConfigPlanCheck } from "../components/ConfigPlanCheck";
 import { ConfigPlanDialog } from "../components/ConfigPlanDialog";
 import { EditorDivider } from "../components/EditorDivider";
@@ -25,10 +25,11 @@ import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { fitMarkmapWhenReady, giveMarkmapViewport, inlineThemeColors, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { fitMarkmapWhenReady, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
+import { createMarkmap, mapLook, nodeIdAt, type MapItem } from "../lib/markmapEngine";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
-  configToMarkdown,
+  configToMapTree,
   countConfigNodes,
   filterConfigTree,
   findConfigNode,
@@ -120,7 +121,7 @@ export function ConfigExplorerPage() {
   const refRoot = useMemo(() => (report ? refsToTree(report, direction) : null), [direction, report]);
   const active = view === "references" ? refRoot : root;
   const shown = useMemo(() => (active && query.trim() ? filterConfigTree(active, query) : active), [active, query]);
-  const markdown = useMemo(() => (shown ? configToMarkdown(shown) : ""), [shown]);
+  const mapTree = useMemo(() => (shown ? configToMapTree(shown) : null), [shown]);
   const selectedNode = active && selected ? findConfigNode(active, selected) : null;
 
   useEffect(() => {
@@ -316,9 +317,9 @@ export function ConfigExplorerPage() {
                 onShowLine={showLine}
                 notice={notice}
               />
-            ) : shown ? (
+            ) : mapTree ? (
             <ConfigStage
-              markdown={markdown}
+              tree={mapTree}
               expandLevel={query.trim() ? 6 : level}
               themeKey={resolved}
               onSelect={setSelected}
@@ -363,17 +364,11 @@ export function ConfigExplorerPage() {
   }
 
   function exportMap(kind: "svg" | "html", title: string) {
-    const svg = document.querySelector(".config-map-svg");
-    if (!(svg instanceof SVGElement)) {
+    const markup = mapRef.current?.svg() ?? "";
+    if (!markup) {
       setNotice("Show a map before exporting.");
       return;
     }
-    const copy = svg.cloneNode(true);
-    if (copy instanceof SVGElement) {
-      copy.removeAttribute("width");
-      copy.removeAttribute("height");
-    }
-    const markup = inlineThemeColors(copy instanceof SVGElement ? copy.outerHTML : svg.outerHTML);
     if (kind === "svg") {
       download(`config-explorer.svg`, markup, "image/svg+xml");
       return;
@@ -387,10 +382,15 @@ export function ConfigExplorerPage() {
   }
 }
 
-type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void };
+type ConfigMapHandle = {
+  fit: () => void;
+  zoom: (factor: number) => void;
+  /** A standalone SVG of the map as shown, with its colors written in. */
+  svg: () => string;
+};
 
 function ConfigStage({
-  markdown,
+  tree,
   expandLevel,
   themeKey,
   onSelect,
@@ -398,7 +398,7 @@ function ConfigStage({
   selectedNode,
   notice,
 }: {
-  markdown: string;
+  tree: MapItem;
   expandLevel: number;
   themeKey: string;
   onSelect: (id: string) => void;
@@ -415,7 +415,7 @@ function ConfigStage({
       style={{ "--config-map-width": `${Math.round(split.width)}px` } as CSSProperties}
     >
       <ConfigMap
-        markdown={markdown}
+        tree={tree}
         expandLevel={expandLevel}
         themeKey={themeKey}
         onSelect={onSelect}
@@ -447,13 +447,13 @@ function ConfigStage({
 }
 
 export function ConfigMap({
-  markdown,
+  tree,
   expandLevel,
   themeKey,
   onSelect,
   handleRef,
 }: {
-  markdown: string;
+  tree: MapItem;
   expandLevel: number;
   themeKey: string;
   onSelect: (id: string) => void;
@@ -461,7 +461,6 @@ export function ConfigMap({
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const mapRef = useRef<Markmap | null>(null);
-  const scale = useRef(1);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -469,58 +468,36 @@ export function ConfigMap({
     let dead = false;
     let observer: ResizeObserver | null = null;
     void (async () => {
-      const { Transformer } = await import("markmap-lib/no-plugins");
-      const { Markmap } = await import("markmap-view");
-      if (dead || !svgRef.current) return;
-      // No plugins: the default set can name CDN scripts. This build never asks for them.
-      const { root } = new Transformer([]).transform(markdown);
-      const palette = markmapPalette();
-      giveMarkmapViewport(svgRef.current);
-      const map = Markmap.create(svgRef.current, {
-        autoFit: true,
-        initialExpandLevel: expandLevel,
-        duration: 160,
-        embedGlobalCSS: false,
-        color: (item) => palette[(item.state?.depth ?? 0) % palette.length] ?? palette[0] ?? "#2f6f8f",
-        style: () => configMapCss(),
-      }, root);
-      // d3-zoom has read the pixel size. Drop it so CSS height: 100% can follow the window.
-      svgRef.current.removeAttribute("width");
-      svgRef.current.removeAttribute("height");
+      const { map, engine } = await createMarkmap(svg, tree, { look: mapLook(markmapPalette()), expandLevel });
+      if (dead) {
+        map.destroy();
+        return;
+      }
       mapRef.current = map;
-      scale.current = 1;
-      const fit = (maxScale?: number) => Promise.resolve(void map.fit(maxScale));
+      const fit = () => fitMarkmapWhenReady({ fit: async () => map.fit() }, svg);
       // Fit to the bounded stage box now, and re-fit whenever the box changes
       // (window or sidebar resize), so the tree never lands off-canvas.
-      void fitMarkmapWhenReady({ fit }, svgRef.current);
+      void fit();
       if (typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(() => {
-          if (dead || !svgRef.current || !mapRef.current) return;
-          const currentFit = (maxScale?: number) => Promise.resolve(void mapRef.current!.fit(maxScale));
-          void fitMarkmapWhenReady({ fit: currentFit }, svgRef.current);
+          if (!dead) void fit();
         });
-        observer.observe(svgRef.current);
+        observer.observe(svg);
       }
       handleRef.current = {
-        fit: () => void map.fit(),
-        zoom: (factor) => {
-          scale.current = Math.min(4, Math.max(0.2, scale.current * factor));
-          void map.rescale(scale.current);
-        },
+        fit: () => map.fit(),
+        zoom: (factor) => map.zoomBy(factor),
+        svg: () => engine.toSvg(map),
       };
     })();
     return () => {
       dead = true;
       observer?.disconnect();
-      // A fit Markmap already scheduled can still run once the svg is gone.
-      // Pixel sizes let d3-zoom read its extent there; 100% cannot be resolved.
-      svg.setAttribute("width", "1");
-      svg.setAttribute("height", "1");
       mapRef.current?.destroy();
       mapRef.current = null;
       handleRef.current = null;
     };
-  }, [expandLevel, handleRef, markdown, themeKey]);
+  }, [expandLevel, handleRef, tree, themeKey]);
 
   return (
     <div className="config-map">
@@ -530,19 +507,13 @@ export function ConfigMap({
         role="img"
         aria-label="Configuration map"
         onClick={(event) => {
-          const target = event.target;
-          if (!(target instanceof Element)) return;
-          const id = target.closest("[data-config-id]")?.getAttribute("data-config-id");
+          const map = mapRef.current;
+          if (!map) return;
+          const id = nodeIdAt(map, event.clientX, event.clientY);
           if (id) onSelect(id);
         }}
       />
     </div>
-  );
-}
-
-function configMapCss(): string {
-  return inlineThemeColors(
-    `.config-map-svg .markmap-node text, .config-map-svg .markmap-foreign { fill: var(--ink); color: var(--ink); font-family: var(--font-sans); } .config-map-svg .markmap-link { stroke: var(--line); } .config-hit { font-weight: 700; }`,
   );
 }
 

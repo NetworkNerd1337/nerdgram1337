@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { offlineConfigHtml } from "../src/lib/configMapTheme";
-import { configToMarkdown, filterConfigTree, maskLine, parseConfig, type ConfigFormat } from "../src/lib/configTree";
+import { configToMapTree, filterConfigTree, maskLine, parseConfig, type ConfigFormat } from "../src/lib/configTree";
+
+/** Every label the map would draw, as one string. */
+const mapText = (node: Parameters<typeof configToMapTree>[0]) => JSON.stringify(configToMapTree(node));
 
 const MARK = "••••";
 
@@ -244,7 +247,7 @@ interface Vlan10
       expect(copied, format).not.toMatch(/zqTree/);
       expect(filterConfigTree(parsed.document.root, "zqTreeAuth"), format).toBeNull();
       expect(filterConfigTree(parsed.document.root, "GigabitEthernet0/1"), format).not.toBeNull();
-      const html = offlineConfigHtml(configToMarkdown(parsed.document.root), "edge");
+      const html = offlineConfigHtml(mapText(parsed.document.root), "edge");
       expect(html, format).not.toMatch(/zqTree/);
     }
     const junos = parseConfig(
@@ -257,7 +260,7 @@ interface Vlan10
     expect(copied).not.toContain("zqTreeComm");
     expect(copied).not.toContain("zqTreeFw");
     expect(filterConfigTree(junos.document.root, "zqTreeFw")).toBeNull();
-    expect(offlineConfigHtml(configToMarkdown(junos.document.root), "edge")).not.toMatch(/zqTree/);
+    expect(offlineConfigHtml(mapText(junos.document.root), "edge")).not.toMatch(/zqTree/);
   });
 
   it("hides a secret whose text is a keyword, cipher, length, or type word", () => {

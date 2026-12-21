@@ -11,8 +11,8 @@ import { validateMap } from "../src/cableMap/grid.js";
 import {
   connectionFastSvg,
   connectionMermaid,
-  hierarchyMarkdown,
   hierarchySvg,
+  hierarchyTree,
   rackLayout,
   traceCable,
   traceSvg,
@@ -63,7 +63,7 @@ describe("cable map templates", () => {
       expect(connectionMermaid(doc, "light")).toContain("theme: neutral");
       expect(connectionMermaid(doc, "dark")).toContain("theme: dark");
       expect(connectionFastSvg(doc)).toContain("<svg");
-      expect(hierarchyMarkdown(doc).length).toBeGreaterThan(0);
+      expect(hierarchyTree(doc).children.length).toBeGreaterThan(0);
       expect(hierarchySvg(doc)).toContain("<svg");
       const traced = traceCable(doc, doc.runs[0]!.label);
       expect(traced.warning).toBe("");
