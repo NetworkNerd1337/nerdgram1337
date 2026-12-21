@@ -1,5 +1,3 @@
-import { jsPDF } from "jspdf";
-import { svg2pdf } from "svg2pdf.js";
 import { renderForExport, renderForShare } from "./mermaidRender";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
@@ -137,6 +135,7 @@ async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
     const pageWidth = width + PDF_MARGIN_PT * 2;
     const pageHeight = height + PDF_MARGIN_PT * 2;
     const orientation = pageWidth >= pageHeight ? "landscape" : "portrait";
+    const [{ jsPDF }, { svg2pdf }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
     const pdf = new jsPDF({
       orientation,
       unit: "pt",
@@ -162,6 +161,7 @@ async function canvasToPdfBlob(canvas: HTMLCanvasElement, scale: number): Promis
   const height = Math.max(1, canvas.height / scale);
   const pageWidth = width + PDF_MARGIN_PT * 2;
   const pageHeight = height + PDF_MARGIN_PT * 2;
+  const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({
     orientation: pageWidth >= pageHeight ? "landscape" : "portrait",
     unit: "pt",
