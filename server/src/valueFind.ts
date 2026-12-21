@@ -20,7 +20,8 @@ import {
   type IpPrefix,
 } from "./ipplans/address.js";
 import { HOST_COLUMNS, PLAN_FIELD_SPECS, SUBNET_COLUMNS, VLAN_COLUMNS, type IpPlanDocument } from "./ipplans/model.js";
-import { DEVICE_COLUMNS, PDU_COLUMNS, RACK_COLUMNS, SITE_FIELD_SPECS, type RackElevationDocument } from "./racks/model.js";
+import { portLabel } from "./racks/ports.js";
+import { DEVICE_COLUMNS, PDU_COLUMNS, PORT_COLUMNS, RACK_COLUMNS, SITE_FIELD_SPECS, type RackElevationDocument } from "./racks/model.js";
 import { RECORD_FIELD_SPECS, STEP_COLUMNS, stepLabel, stepNumbers, type RunbookDocument } from "./runbooks/model.js";
 
 /** Document kinds, named as the API names them. */
@@ -290,6 +291,7 @@ function* rackFields(doc: RackElevationDocument): Generator<Field> {
   }
   for (const rack of doc.racks) yield* columnFields(`Rack ${rack.name.trim() || rack.id}`, rack, RACK_COLUMNS, { view: "racks", row: rack.id });
   for (const device of doc.devices) yield* columnFields(`Device ${device.name.trim() || device.id}`, device, DEVICE_COLUMNS, { view: "devices", row: device.id });
+  for (const port of doc.ports) yield* columnFields(`Port ${portLabel(port) || port.id}`, port, PORT_COLUMNS, { view: "ports", row: port.id }, ["vlan", "taggedVlans"]);
   for (const pdu of doc.pdus) yield* columnFields(`PDU ${pdu.name.trim() || pdu.id}`, pdu, PDU_COLUMNS, { view: "pdus", row: pdu.id });
 }
 

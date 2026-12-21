@@ -10711,6 +10711,34 @@ path.is-inspected {
   white-space: nowrap;
   color: var(--ink-soft);
 }
+.rack-ports-button {
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.rack-ports-button:hover {
+  background: var(--accent-soft);
+}
+.add-ports-dialog .cable-field {
+  display: grid;
+  gap: 0.35rem;
+}
+.add-ports-dialog .cable-field :is(input, select) {
+  width: 100%;
+  margin: 0;
+}
+.port-value-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--dialog-gap);
+  margin-bottom: var(--dialog-gap);
+}
 .rack-totals {
   display: grid;
   gap: 0.5rem;

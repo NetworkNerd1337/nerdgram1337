@@ -68,6 +68,7 @@ import {
   racksTitle,
   type ElevationView,
 } from "./download";
+import { AddPortsDialog } from "./AddPortsDialog";
 import { PrintSheet } from "../components/PrintSheet";
 import { useOpenAt } from "../lib/openAt";
 
@@ -78,6 +79,7 @@ const RACK_VIEWS: { id: RackView; label: string }[] = [
   { id: "site", label: "Site" },
   { id: "racks", label: "Racks" },
   { id: "devices", label: "Devices" },
+  { id: "ports", label: "Ports" },
   { id: "pdus", label: "Power" },
 ];
 
@@ -150,7 +152,14 @@ export function RackEditor({
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RackView>(() => viewFromParam(searchParams.get("view")));
-  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => setView(viewFromParam(place.view)));
+  /** The device the Ports tab shows, by row id. Blank shows every device. */
+  const [portDevice, setPortDevice] = useState("");
+  /** The device Add ports opens for. Blank lets the dialog choose, and null is closed. */
+  const [addPortsTo, setAddPortsTo] = useState<string | null>(null);
+  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => {
+    setPortDevice("");
+    setView(viewFromParam(place.view));
+  });
   const [elevationView, setElevationView] = useState<ElevationView>(DEFAULT_ELEVATION_VIEW);
   const onViewKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = RACK_VIEWS.findIndex((item) => item.id === view);
@@ -890,6 +899,10 @@ export function RackEditor({
           setDoc(addRow(doc, "devices"));
           setView("devices");
         },
+        onAddPorts: () => {
+          if (!doc || readOnly) return;
+          setAddPortsTo(view === "ports" ? portDevice : "");
+        },
       }),
     );
   });
@@ -1115,6 +1128,12 @@ export function RackEditor({
                   planWarnings={planWarnings}
                   openAt={openAt?.view === view ? openAt : null}
                   onOpened={clearOpenAt}
+                  portDevice={portDevice}
+                  onPortDevice={(id) => {
+                    setPortDevice(id);
+                    setView("ports");
+                  }}
+                  onAddPorts={setAddPortsTo}
                 />
                 {view === "pdus" ? <RackTotalsTable doc={doc} /> : null}
               </>
@@ -1127,6 +1146,19 @@ export function RackEditor({
             subtitle={racksSubtitle(doc)}
             sections={racksPrintSections(doc, elevationView)}
             onDone={endPrint}
+          />
+        ) : null}
+        {doc && !readOnly && addPortsTo !== null ? (
+          <AddPortsDialog
+            doc={doc}
+            deviceId={addPortsTo}
+            onAdd={(next, id) => {
+              applyEdit(next);
+              setPortDevice(id);
+              setView("ports");
+              setAddPortsTo(null);
+            }}
+            onClose={() => setAddPortsTo(null)}
           />
         ) : null}
         {renamePrompt ? (

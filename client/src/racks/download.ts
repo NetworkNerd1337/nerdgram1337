@@ -3,7 +3,7 @@ import { rackElevationCsvRows, visibleTableRows } from "../../../server/src/rack
 import { elevationRows, rackElevationSvg, type ElevationFace, type ElevationOptions } from "../../../server/src/racks/elevation.ts";
 import {
   DEFAULT_RACKS_NAME,
-  RACK_TABLES,
+  exportTables,
   RACK_TABLE_SPECS,
   filledSiteGroups,
   sitePlace,
@@ -136,10 +136,11 @@ export function elevationPages(doc: RackElevationDocument, view: ElevationView):
 const TABLE_EMPTY: Record<RackTable, string> = {
   racks: "No racks yet.",
   devices: "No devices yet.",
+  ports: "No ports yet.",
   pdus: "No PDUs yet.",
 };
 
-/** The PDF: an elevation page per row, the site record, then the Racks, Devices, and Power tables. */
+/** The PDF: an elevation page per row, the site record, then the Racks, Devices, Ports, and Power tables. */
 export async function downloadRacksPdf(doc: RackElevationDocument, view: ElevationView, stem = doc.name): Promise<void> {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
@@ -174,7 +175,7 @@ export async function downloadRacksPdf(doc: RackElevationDocument, view: Elevati
   }
   const title = racksTitle(doc);
   const record = racksPdfRecord(doc);
-  RACK_TABLES.forEach((table, index) => {
+  exportTables(doc).forEach((table, index) => {
     paintRowsPdf(pdf, visibleTableRows(doc, table), {
       title,
       emptyText: TABLE_EMPTY[table],
@@ -188,7 +189,7 @@ export async function downloadRacksPdf(doc: RackElevationDocument, view: Elevati
 
 /**
  * What Print sends to the printer, whichever tab is open: each row's
- * elevation, then the site record, then the three tables, each on a new page.
+ * elevation, then the site record, then the tables, each on a new page.
  */
 export function racksPrintSections(doc: RackElevationDocument, view: ElevationView): PrintSheetSection[] {
   const pictures: PrintSheetSection[] = elevationPages(doc, view).map((page, index) => ({
@@ -207,7 +208,7 @@ export function racksPrintSections(doc: RackElevationDocument, view: ElevationVi
           pageStart: index === 0 && pictures.length > 0,
         }))
       : [{ heading: "Site", layout: "fields", table: [["Field", "Value"]], emptyText: "No site fields are filled in.", pageStart: pictures.length > 0 }];
-  const tables: PrintSheetSection[] = RACK_TABLES.map((table) => ({
+  const tables: PrintSheetSection[] = exportTables(doc).map((table) => ({
     heading: RACK_TABLE_SPECS[table].label,
     table: visibleTableRows(doc, table),
     pageStart: true,

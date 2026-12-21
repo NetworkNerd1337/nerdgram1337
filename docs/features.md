@@ -115,6 +115,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Rack elevation screen](#rack-elevation-screen)
   - [Site](#site)
   - [Racks, devices, and power](#racks-devices-and-power)
+  - [Device ports](#device-ports)
   - [Elevation](#elevation)
   - [Rack elevation editor](#rack-elevation-editor)
   - [Import a rack table](#import-a-rack-table)
@@ -1638,7 +1639,7 @@ On the dashboard, rack elevations have their own collapsible **Rack elevations**
 
 ### Site
 
-The editor has five tabs: **Elevation**, **Site**, **Racks**, **Devices**, and **Power**. The left and right arrow keys, Home, and End move between them. **Site** has folding groups, the same as a change record.
+The editor has six tabs: **Elevation**, **Site**, **Racks**, **Devices**, **Ports**, and **Power**. The left and right arrow keys, Home, and End move between them. **Site** has folding groups, the same as a change record.
 
 | Group | Fields |
 | --- | --- |
@@ -1651,7 +1652,7 @@ A new rack elevation uses kg, 42U racks, and 208 V. A rack with no height uses t
 
 ### Racks, devices, and power
 
-**Racks**, **Devices**, and **Power** are grids with the same toolbar as the other tools: **Add**, **Copy**, **Duplicate**, **Delete**, **Move up**, **Move down**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group**. **Columns** shows or hides any column. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell.
+**Racks**, **Devices**, **Ports**, and **Power** are grids with the same toolbar as the other tools: **Add**, **Copy**, **Duplicate**, **Delete**, **Move up**, **Move down**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group**. **Columns** shows or hides any column. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell.
 
 | Grid | Columns | Hidden in a new document |
 | --- | --- | --- |
@@ -1663,7 +1664,7 @@ A new rack elevation uses kg, 42U racks, and 208 V. A rack with no height uses t
 - **Face** is Front or Rear. A **Full depth** device shows from both faces.
 - Role suggests Router, Switch, Firewall, Load balancer, Server, Storage, Patch panel, Cable manager, UPS, KVM or console, Optical, Shelf, Blank panel, and Other. Device status suggests Planned, Staged, Active, Failed, Decommissioning, and Offline.
 - A PDU's **Feed** is A, B, or Single, and its **Mounting** is 0U left, 0U right, or Rack mounted. A device's PSU columns name the PDU and outlet each power supply plugs into.
-- Renaming a rack in the Racks grid renames it on its devices and PDUs too.
+- Renaming a rack in the Racks grid renames it on its devices, ports, and PDUs too.
 - Renaming a device that other documents use asks whether to rename it there too. See [Rename a device everywhere](#rename-a-device-everywhere).
 
 Under the Power grid, **Space and power by rack** lists each rack's units used and free, typical power against its budget, the load on feed A and feed B, the watts with no PDU connection, and the weight against the rack's max weight. A PDU is planned to 80% of its rating. A device on two feeds splits its draw between them, and **on failover** shows what one feed carries when the other is lost. A value over its limit is shown in the warning color.
@@ -1679,6 +1680,29 @@ The Devices warnings also check each device's **Management address** against eve
 
 The plans are read when the rack elevation opens and again when the window regains focus, so a plan edited in another tab is seen. Edits to the Devices grid are checked as you type. Neither document is changed. A rack elevation that no plan links shows none of these warnings. In the plan, the matching check is under [Hosts](#hosts).
 
+### Device ports
+
+**Ports** records the ports on a switch, router, firewall, patch panel, server, or any other named device. Each row is one port. Its **Rack** and **Device** say which device it is on. The columns are Rack, Device, Port, Description, Type, Speed, Mode, VLAN, Tagged VLANs, Port channel, PoE, IP address, Status, and Notes. PoE and IP address start hidden. Ports are typed, pasted, or imported. NerdGram does not contact the device.
+
+**Add ports** fills a device from a pattern. Choose the device, type the names, and set a type, speed, mode, VLAN, and status for all of them:
+
+| Pattern | Adds |
+| --- | --- |
+| `Gi1/0/1-48, Te1/1/1-4` | 48 access ports and 4 uplinks |
+| `Gi[1-2]/0/[1-48]` | 48 ports on each member of a two-switch stack |
+| `ge-0/0/0-47` | 48 ports that count from 0 |
+| `1-24` | 24 patch panel ports |
+
+The dialog shows how many ports it adds. A name the device already has is skipped. One pattern adds up to 1,000 ports. **Add one port** adds one, with the next name after the last port.
+
+The Devices grid has a **Ports** column after **Name**. A count opens that device's ports, and a device with none offers **Add ports** when its role usually has ports. On the Ports tab, **Device** shows one device or every device. Rows pasted past the end go on the device that is showing.
+
+Ports stay with their device. Renaming a device, moving it to another rack, or renaming its rack changes its ports too. A deleted device leaves its ports in the grid with a warning, so you can move or delete them.
+
+**VLAN** is the access or native VLAN, from 1 to 4094. **Tagged VLANs** is a list such as `10,20-30`, or `all` or `none`. Warnings name a port with no name or no device, a port listed twice on one device, a device that is not in the Devices grid, and a VLAN that does not read as one. Nothing blocks a save.
+
+A NerdGram release from before device ports drops them when it saves the file. If several installs share one folder, upgrade them all before you record ports.
+
 ### Elevation
 
 **Elevation** draws each row of racks side by side, as you would see them standing in the cold aisle. Each rack has its rails, a unit number on both sides of every unit, and each device drawn at its units and height, colored by role, with its name, model, and units. Patch panels show ports, cable managers show their fingers, and empty units stay open so free space is easy to see. A Planned or Staged device has a dashed outline, a Failed device has a red status light, and two devices that share a unit are outlined in red. Under each rack are its units used, power by feed, and weight.
@@ -1689,20 +1713,20 @@ The plans are read when the rack elevation opens and again when the window regai
 
 The open rack elevation uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to rack elevation**, **More** (Create as template, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. Tags use the same tag box as diagrams and cable maps.
 
-Saving works the same way as a cable map: a new rack elevation is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. When the two versions differ, [Escalate to change runbook](#escalate-to-change-runbook) drafts a runbook with one step per changed rack, device, or PDU. **Present** (F5) shows the elevation read-only, with zoom, Fit, and Title, and the bar switches to the site and each grid. A saved rack elevation is up to 8 MB, 2,000 racks, 20,000 devices, and 5,000 PDUs.
+Saving works the same way as a cable map: a new rack elevation is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. When the two versions differ, [Escalate to change runbook](#escalate-to-change-runbook) drafts a runbook with one step per changed rack, device, port, or PDU. **Present** (F5) shows the elevation read-only, with zoom, Fit, and Title, and the bar switches to the site and each grid. A saved rack elevation is up to 8 MB, 2,000 racks, 20,000 devices, 20,000 ports, and 5,000 PDUs.
 
 ### Import a rack table
 
-**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. A plain table is read as devices. Headers are matched by column name, and common spellings such as `U`, `RU`, `Hostname`, and `Size` are matched too. A device or PDU that names a rack the file does not list adds that rack. A CSV exported from a rack elevation fills the site, racks, devices, and PDUs. A column that matches nothing is listed as skipped. Review shows the first rows and the counts. **Continue** asks for the file name and folder, and nothing is written until you create it.
+**Import CSV** reads a CSV or tab-separated table with a header row, pasted or uploaded as `.csv`, `.tsv`, or `.txt`. A plain table is read as devices. Headers are matched by column name, and common spellings such as `U`, `RU`, `Hostname`, and `Size` are matched too. A device, port, or PDU that names a rack the file does not list adds that rack. A CSV exported from a rack elevation fills the site, racks, devices, ports, and PDUs. A column that matches nothing is listed as skipped. Review shows the first rows and the counts. **Continue** asks for the file name and folder, and nothing is written until you create it.
 
 ### Rack elevation export
 
 **Export** offers CSV, JSON, SVG, PNG, PNG (transparent), JPG, PDF, Print, and **Share (HTML)**. The pictures use the face, row, and rack chosen on the Elevation tab.
 
 - **SVG**, **PNG**, and **JPG** are the elevation picture, `<name>-elevation.svg`. A very tall picture is saved as numbered PNG or JPG pages so it stays readable. **PNG (transparent)** leaves out the page background.
-- **PDF** is a white landscape document. Each row of racks is on its own page, scaled to fit. The site record and the Racks, Devices, and Power tables follow, each on a new page.
+- **PDF** is a white landscape document. Each row of racks is on its own page, scaled to fit. The site record and the Racks, Devices, Ports, and Power tables follow, each on a new page.
 - **Print** prints the same pages, whichever tab is open, and the editor on screen does not change.
-- **CSV** is the whole document in one file, `<name>-racks.csv`: a **Site** section, then **Racks**, **Devices**, and **Power**, each with a title row and a header row. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
+- **CSV** is the whole document in one file, `<name>-racks.csv`: a **Site** section, then **Racks**, **Devices**, **Ports** when there are any, and **PDUs**, each with a title row and a header row. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
 - **Share (HTML)** is one offline HTML file with the row pictures, the site, and the tables. The card **Share** button downloads that same file.
 
 ### Rack elevation templates

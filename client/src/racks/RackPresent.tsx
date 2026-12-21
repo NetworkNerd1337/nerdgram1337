@@ -10,13 +10,14 @@ import { RackTableGrid } from "./RackTableGrid";
 import { RackElevationView, RackSummaryLine, RackTotalsTable } from "./RackElevationView";
 import type { ElevationView } from "./download";
 
-type PresentPart = "elevation" | "site" | "racks" | "devices" | "pdus";
+type PresentPart = "elevation" | "site" | "racks" | "devices" | "ports" | "pdus";
 
 const PARTS: { id: PresentPart; label: string }[] = [
   { id: "elevation", label: "Elevation" },
   { id: "site", label: "Site" },
   { id: "racks", label: "Racks" },
   { id: "devices", label: "Devices" },
+  { id: "ports", label: "Ports" },
   { id: "pdus", label: "Power" },
 ];
 
@@ -126,7 +127,7 @@ export function RackPresent({
         <button type="button" className="btn" aria-label="Fit width" onClick={fitGrid}>
           Fit
         </button>
-        {PARTS.map((item) => (
+        {PARTS.filter((item) => item.id !== "ports" || doc.ports.length > 0).map((item) => (
           <button key={item.id} type="button" className="btn" aria-pressed={part === item.id} onClick={() => setPart(item.id)}>
             {item.label}
           </button>

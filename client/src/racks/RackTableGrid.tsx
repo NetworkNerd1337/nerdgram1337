@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useMemo,
@@ -36,9 +37,11 @@ import {
   visibleTableColumns,
   type RackColumn,
   type RackElevationDocument,
+  type RackPort,
   type RackTable,
   type RackTableRow,
 } from "../../../server/src/racks/model.ts";
+import { portCounts, portDeviceKey, portOnDevice, roleHasPorts } from "../../../server/src/racks/ports.ts";
 import { RACK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 import { rowCellSelector, type OpenAt } from "../lib/openAt";
 
@@ -61,6 +64,15 @@ const BULK_FIELDS: Record<RackTable, { id: string; label: string }[]> = {
     { id: "manufacturer", label: "Manufacturer" },
     { id: "model", label: "Model" },
   ],
+  ports: [
+    { id: "description", label: "Description" },
+    { id: "type", label: "Type" },
+    { id: "speed", label: "Speed" },
+    { id: "mode", label: "Mode" },
+    { id: "vlan", label: "VLAN" },
+    { id: "taggedVlans", label: "Tagged VLANs" },
+    { id: "portChannel", label: "Port channel" },
+  ],
   pdus: [
     { id: "rack", label: "Rack" },
     { id: "feed", label: "Feed" },
@@ -73,11 +85,12 @@ const BULK_FIELDS: Record<RackTable, { id: string; label: string }[]> = {
 const EMPTY_TEXT: Record<RackTable, string> = {
   racks: "No racks yet. Add a rack, or paste rows from a spreadsheet into the first cell.",
   devices: "No devices yet. Add a device, or paste rows from a spreadsheet into the first cell.",
+  ports: "No ports yet. Choose Add ports to fill a device from a pattern such as Gi1/0/1-48, or add one port and paste rows from a spreadsheet into its first cell.",
   pdus: "No PDUs yet. Add a PDU, or paste rows from a spreadsheet into the first cell.",
 };
 
 /**
- * One table of a rack elevation as a grid: Racks, Devices, or PDUs. It has the
+ * One table of a rack elevation as a grid: Racks, Devices, Ports, or PDUs. It has the
  * same tools as the other grids: add, copy, duplicate, delete, move, fill
  * down, bulk edit, columns, filter, and group.
  */
@@ -91,6 +104,9 @@ export function RackTableGrid({
   planWarnings,
   openAt = null,
   onOpened,
+  portDevice = "",
+  onPortDevice,
+  onAddPorts,
 }: {
   doc: RackElevationDocument;
   table: RackTable;
@@ -104,6 +120,12 @@ export function RackTableGrid({
   /** The row and column a link names: its page opens and the cell takes focus. */
   openAt?: OpenAt | null;
   onOpened?: () => void;
+  /** The device whose ports the Ports grid shows, by row id. Blank shows every device. */
+  portDevice?: string;
+  /** Show one device's ports. The Devices grid's port counts use it too. */
+  onPortDevice?: (deviceId: string) => void;
+  /** Open Add ports for a device. Blank lets the dialog choose. */
+  onAddPorts?: (deviceId: string) => void;
 }) {
   const spec = RACK_TABLE_SPECS[table];
   const listId = useId();
@@ -124,9 +146,15 @@ export function RackTableGrid({
   const columns = visibleTableColumns({ hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenHere } }, table);
   const warnings = useMemo(() => validateRackElevation(doc).filter((warning) => warning.table === table), [doc, table]);
   const fromPlans = table === "devices" ? (planWarnings ?? []) : [];
-  const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
+  const device = table === "ports" && portDevice ? doc.devices.find((item) => item.id === portDevice) : undefined;
+  const counts = useMemo(() => portCounts(doc), [doc]);
+  const groups = useMemo(() => {
+    const all = tableRows(doc, table);
+    const shown = device ? all.filter((row) => portOnDevice(row as RackPort, device)) : all;
+    return groupRows(filterRows(table, shown, filter), group);
+  }, [doc, table, filter, group, device]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
-  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RACK_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
+  const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RACK_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}\n${device?.id ?? ""}` });
   const rowsOf = (item: typeof doc) => tableRows(item, table);
   const { reveal } = rowPager;
   const openRow = openAt?.row ?? "";
@@ -169,20 +197,33 @@ export function RackTableGrid({
     if (!spreadsheet) return;
     event.preventDefault();
     const columnIndex = columns.findIndex((item) => item.id === column);
-    onChange(pasteVisibleRows(doc, table, columns.map((item) => item.id), visibleIds(), id, Math.max(0, columnIndex), text));
+    onChange(pasteVisibleRows(doc, table, columns.map((item) => item.id), visibleIds(), id, Math.max(0, columnIndex), text, device ? { rack: device.rack.trim(), device: device.name.trim() } : {}));
   };
 
   const locked = readOnly || presenting;
   const filtered = filter.trim() !== "" && groups.every((item) => item.rows.length === 0) && rows.length > 0;
   const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
   const showUnits = table === "devices";
+  // The port count sits by the device name, where it is on screen without scrolling.
+  const portsAfter = table !== "devices" ? "" : columns.some((column) => column.id === "name") ? "name" : (columns.at(-1)?.id ?? "");
+  const deviceEmpty = Boolean(device) && !filter.trim() && pageRows.length === 0;
 
   return (
     <div className="cable-grid-wrap">
       {presenting ? null : (
         <div className="cable-toolbar" role="toolbar" aria-label={`${spec.label} tools`}>
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => changeAndReveal(addRow(doc, table))}>
-            Add {spec.noun}
+          {table === "ports" ? (
+            <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onAddPorts?.(device?.id ?? "")}>
+              Add ports
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={table === "ports" ? "btn" : "btn btn-primary"}
+            disabled={locked}
+            onClick={() => changeAndReveal(addRow(doc, table, device))}
+          >
+            Add {table === "ports" ? "one port" : spec.noun}
           </button>
           <button
             type="button"
@@ -270,6 +311,24 @@ export function RackTableGrid({
           >
             Columns
           </button>
+          {table === "ports" ? (
+            <label className="cable-inline">
+              Device
+              <select value={device?.id ?? ""} onChange={(event) => {
+                  setSelected([]);
+                  onPortDevice?.(event.target.value);
+                }}>
+                <option value="">Every device</option>
+                {doc.devices
+                  .filter((item) => item.name.trim() && (item.id === portDevice || counts.has(portDeviceKey(item.rack, item.name))))
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {[item.name.trim(), item.rack.trim()].filter(Boolean).join(" · ")} ({counts.get(portDeviceKey(item.rack, item.name)) ?? 0})
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : null}
           <label className="cable-inline">
             Filter
             <input value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={`Filter ${spec.nounPlural}`} />
@@ -288,6 +347,7 @@ export function RackTableGrid({
       )}
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {rows.length === 0 ? <p className="empty-state">{EMPTY_TEXT[table]}</p> : null}
+      {rows.length > 0 && deviceEmpty ? <p className="empty-state">No ports on {device?.name.trim()} yet. Choose Add ports.</p> : null}
       {filtered ? <p className="empty-state">No {spec.nounPlural} match that filter.</p> : null}
       <div className="cable-table-scroll" ref={rowPager.attachScroll}>
         <table className={`cable-table rack-table rack-table-${table}`}>
@@ -299,9 +359,14 @@ export function RackTableGrid({
                 </th>
               )}
               {columns.map((column) => (
-                <th key={column.id} scope="col">
-                  {column.label}
-                </th>
+                <Fragment key={column.id}>
+                  <th scope="col">{column.label}</th>
+                  {column.id === portsAfter ? (
+                    <th scope="col" className="rack-units-col" title="Ports recorded on the Ports tab.">
+                      Ports
+                    </th>
+                  ) : null}
+                </Fragment>
               ))}
               {showUnits ? (
                 <th scope="col" className="rack-units-col" title="Rack units the device covers, worked out from its position and height.">
@@ -324,6 +389,10 @@ export function RackTableGrid({
                   listId={listId}
                   doc={doc}
                   showUnits={showUnits}
+                  portsAfter={portsAfter}
+                  counts={counts}
+                  onPortDevice={onPortDevice}
+                  onAddPorts={onAddPorts}
                   onToggle={toggleSelected}
                   onChange={onChange}
                   onFocus={setFocus}
@@ -459,6 +528,10 @@ function GroupRows({
   listId,
   doc,
   showUnits,
+  portsAfter,
+  counts,
+  onPortDevice,
+  onAddPorts,
   onToggle,
   onChange,
   onFocus,
@@ -476,6 +549,11 @@ function GroupRows({
   listId: string;
   doc: RackElevationDocument;
   showUnits: boolean;
+  /** The column a device's port count follows. Blank in the other tables. */
+  portsAfter: string;
+  counts: ReadonlyMap<string, number>;
+  onPortDevice?: (deviceId: string) => void;
+  onAddPorts?: (deviceId: string) => void;
   onToggle: (id: string, on: boolean) => void;
   onChange: (next: RackElevationDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
@@ -490,7 +568,7 @@ function GroupRows({
     <>
       {groupKey ? (
         <tr className="cable-group">
-          <th colSpan={columns.length + (presenting ? 0 : 1) + (showUnits ? 1 : 0)} scope="colgroup">
+          <th colSpan={columns.length + (presenting ? 0 : 1) + (showUnits ? 1 : 0) + (portsAfter ? 1 : 0)} scope="colgroup">
             {groupKey} ({rows.length})
           </th>
         </tr>
@@ -512,28 +590,73 @@ function GroupRows({
               </td>
             )}
             {columns.map((column) => (
-              <td key={column.id} className={column.id === nameColumn ? "cable-id-cell" : undefined}>
-                <RackCell
-                  key={`${row.id}:${column.id}`}
-                  cellId={`${table}:${row.id}:${column.id}`}
-                  label={`${column.label} for ${name}`}
-                  listId={`${listId}-${column.id}`}
-                  multiline={MULTILINE.has(column.id)}
-                  readOnly={readOnly}
-                  committed={rowFieldValue(row, column.id)}
-                  onDraft={(value) => onCellDraft?.(table, row.id, column.id, value, rowFieldValue(row, column.id))}
-                  onCommit={(value) => onChange(updateRow(doc, table, row.id, column.id, value))}
-                  onFocus={() => onFocus({ id: row.id, column: column.id })}
-                  onPaste={(event) => onPaste(row.id, column.id, event)}
-                  onMove={(rowDelta, colDelta) => onMove(row.id, column.id, rowDelta, colDelta)}
-                />
-              </td>
+              <Fragment key={column.id}>
+                <td className={column.id === nameColumn ? "cable-id-cell" : undefined}>
+                  <RackCell
+                    key={`${row.id}:${column.id}`}
+                    cellId={`${table}:${row.id}:${column.id}`}
+                    label={`${column.label} for ${name}`}
+                    listId={`${listId}-${column.id}`}
+                    multiline={MULTILINE.has(column.id)}
+                    readOnly={readOnly}
+                    committed={rowFieldValue(row, column.id)}
+                    onDraft={(value) => onCellDraft?.(table, row.id, column.id, value, rowFieldValue(row, column.id))}
+                    onCommit={(value) => onChange(updateRow(doc, table, row.id, column.id, value))}
+                    onFocus={() => onFocus({ id: row.id, column: column.id })}
+                    onPaste={(event) => onPaste(row.id, column.id, event)}
+                    onMove={(rowDelta, colDelta) => onMove(row.id, column.id, rowDelta, colDelta)}
+                  />
+                </td>
+                {column.id === portsAfter ? (
+                  <td className="rack-units-col">
+                    <DevicePorts
+                      row={row}
+                      count={counts.get(portDeviceKey(row.rack ?? "", row.name ?? "")) ?? 0}
+                      readOnly={readOnly}
+                      onOpen={presenting ? undefined : onPortDevice}
+                      onAdd={onAddPorts}
+                    />
+                  </td>
+                ) : null}
+              </Fragment>
             ))}
             {showUnits ? <td className="rack-units-col">{deviceUnits(doc, row.id)}</td> : null}
           </tr>
         );
       })}
     </>
+  );
+}
+
+/** A device's port count, which opens its ports, or Add ports when it has none and its role has ports. */
+function DevicePorts({
+  row,
+  count,
+  readOnly,
+  onOpen,
+  onAdd,
+}: {
+  row: RackTableRow;
+  count: number;
+  readOnly: boolean;
+  onOpen?: (deviceId: string) => void;
+  onAdd?: (deviceId: string) => void;
+}) {
+  const name = (row.name ?? "").trim();
+  if (!name) return null;
+  if (count > 0) {
+    if (!onOpen) return <>{count}</>;
+    return (
+      <button type="button" className="rack-ports-button" aria-label={`Show ${count} ${count === 1 ? "port" : "ports"} on ${name}`} onClick={() => onOpen(row.id)}>
+        {count}
+      </button>
+    );
+  }
+  if (readOnly || !onAdd || !roleHasPorts(row.role ?? "")) return null;
+  return (
+    <button type="button" className="rack-ports-button" aria-label={`Add ports to ${name}`} onClick={() => onAdd(row.id)}>
+      Add ports
+    </button>
   );
 }
 

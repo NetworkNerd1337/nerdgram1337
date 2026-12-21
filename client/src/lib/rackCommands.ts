@@ -27,6 +27,7 @@ export type RacksCommandHandlers = {
   onExport: (id: CableExportId) => void;
   onAddRack: () => void;
   onAddDevice: () => void;
+  onAddPorts: () => void;
 };
 
 function racks(ctx: CommandContext): boolean {
@@ -100,6 +101,15 @@ export function racksEditorCommands(handlers: RacksCommandHandlers): PaletteComm
       order: 240.5,
       when: (ctx) => racks(ctx) && !ctx.readOnly,
       run: () => handlers.onAddDevice(),
+    },
+    {
+      id: "racks.addPorts",
+      title: "Add ports to a device",
+      section: "Editor",
+      keywords: ["switch", "interface", "port", "vlan"],
+      order: 240.7,
+      when: (ctx) => racks(ctx) && !ctx.readOnly,
+      run: () => handlers.onAddPorts(),
     },
     {
       id: "racks.createTemplate",
