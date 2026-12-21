@@ -7,7 +7,7 @@ import puppeteer from "puppeteer";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { main } from "../src/cli.js";
-import { svgXmlError } from "../src/edgeLabelPadding.js";
+import { hasXmlDeclaration, svgXmlError } from "../src/edgeLabelPadding.js";
 import { closeRenderer, renderDiagram } from "../src/renderDiagram.js";
 import { sanitizeThumbnailSvg } from "../src/thumbnails.js";
 import { makeTempDataDir } from "./helpers.js";
@@ -28,6 +28,24 @@ describe("rendered SVG", () => {
     expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><g><text>cut</g></text></svg>`)).toMatch(/mismatch/);
     expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><g>`)).toMatch(/well-formed/);
     expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><!-- <g> --><g a="1>2"/><text>a &lt; b</text></svg>`)).toBeNull();
+  });
+
+  it("rejects an SVG that declares a DOCTYPE or an entity, before any parser sees it", () => {
+    const laughs = `<!DOCTYPE svg [<!ENTITY a "lol"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]>`;
+    expect(hasXmlDeclaration(`${laughs}<svg xmlns="http://www.w3.org/2000/svg"><text>&b;</text></svg>`)).toBe(true);
+    expect(hasXmlDeclaration(`<svg xmlns="http://www.w3.org/2000/svg"><!entity a "x"></svg>`)).toBe(true);
+    expect(hasXmlDeclaration(`<svg xmlns="http://www.w3.org/2000/svg"><text>&lt;!DOCTYPE&gt;</text></svg>`)).toBe(false);
+    expect(svgXmlError(`${laughs}<svg xmlns="http://www.w3.org/2000/svg"><text>&b;</text></svg>`)).toMatch(/DOCTYPE or an entity/);
+    expect(svgXmlError(`<svg xmlns="http://www.w3.org/2000/svg"><!ENTITY a "x"><g/></svg>`)).toMatch(/DOCTYPE or an entity/);
+  });
+
+  it("escapes a DOCTYPE or entity typed into a label, so the drawn SVG declares none", async () => {
+    const source = `flowchart LR\n  A["<!DOCTYPE x [<!ENTITY a 'lol'>]> &a;"] --> B[Edge]\n`;
+    const rendered = await renderDiagram({ source, format: "svg" });
+    const svg = rendered.body.toString("utf8");
+    expect(hasXmlDeclaration(svg)).toBe(false);
+    expect(svgXmlError(svg)).toBeNull();
+    expect(svg).toContain("Edge");
   });
 
   it("keeps every line of a multi-line edge label and stays well-formed XML", async () => {
