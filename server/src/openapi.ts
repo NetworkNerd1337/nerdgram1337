@@ -212,6 +212,14 @@ export const V1_ROUTES: readonly V1Route[] = [
   },
   {
     method: "get",
+    path: "/find",
+    scope: "read",
+    operationId: "findValue",
+    summary: "Find a value across the library: every diagram, cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan that holds it, with the fields that match.",
+    tag: "Diagrams",
+  },
+  {
+    method: "get",
     path: "/diagrams/content",
     scope: "read",
     operationId: "getDiagram",
@@ -1020,6 +1028,23 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
         { name: "contents", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         { name: "regex", in: "query", schema: { type: "string", enum: ["0", "1"] } },
         ...pageQuery,
+      ];
+    case "findValue":
+      return [
+        {
+          name: "q",
+          in: "query",
+          required: true,
+          schema: { type: "string", maxLength: 200 },
+          description: "The value: an address such as 10.20.30.5, a prefix such as 10.20.30.0/24, VLAN 30, a circuit ID, a serial number, a device name, or any text.",
+        },
+        {
+          name: "kinds",
+          in: "query",
+          required: false,
+          schema: { type: "string" },
+          description: "Comma list of diagram, cablemap, circuits, runbook, racks, and ipplan. Omit for every kind.",
+        },
       ];
     case "renderSavedDiagram":
       return [

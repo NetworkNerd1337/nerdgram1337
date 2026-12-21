@@ -124,12 +124,13 @@ export function CableEditor({
   /** Open in cable map from a circuit inventory names a fiber cable: open on its strands. */
   const [fiberFromNav] = useState(() => {
     const state = location.state as { fiberCable?: unknown } | null;
-    return typeof state?.fiberCable === "string" ? state.fiberCable : "";
+    // A library search hit links with ?fiber=, so the link still works when it is copied.
+    return typeof state?.fiberCable === "string" ? state.fiberCable : (searchParams.get("fiber") ?? "");
   });
   /** Open in cable map from a circuit's physical path names a Cable ID: open the schedule filtered to it. */
   const [cableFromNav] = useState(() => {
     const state = location.state as { cableRun?: unknown } | null;
-    return typeof state?.cableRun === "string" ? state.cableRun : "";
+    return typeof state?.cableRun === "string" ? state.cableRun : (searchParams.get("cable") ?? "");
   });
   const [view, setView] = useState<ViewId>(fiberFromNav ? "strands" : "grid");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");

@@ -25,6 +25,7 @@ import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ippl
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
+import { findValueInLibrary, readFindRequest } from "../valueFindStore.js";
 
 const MAX_EXPORT_FILES = 500;
 const MAX_EXPORT_CHARS = 8_000_000;
@@ -106,6 +107,10 @@ export function createLocalBackend(options: {
         regex: input.regex === true,
         page: optionalPage(input),
       });
+    },
+    async find(input) {
+      const { query, kinds } = readFindRequest({ q: input.q, kinds: input.kinds?.join(",") });
+      return findValueInLibrary(query, kinds);
     },
     async get(filePath, options) {
       const file = await store.readFile(filePath);

@@ -52,6 +52,8 @@ export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; pn
 export type McpBackend = {
   list(path: string, page?: { limit?: number; cursor?: string }): Promise<unknown>;
   search(input: { q: string; names?: boolean; contents?: boolean; regex?: boolean; limit?: number; cursor?: string }): Promise<unknown>;
+  /** Every document that holds a value, as `GET /api/v1/find` returns it. */
+  find(input: { q: string; kinds?: string[] }): Promise<unknown>;
   get(path: string, options?: { bakeLabels?: boolean }): Promise<unknown>;
   exportFolder(path: string): Promise<unknown>;
   lint(input: { path?: string; source?: string }): Promise<unknown>;

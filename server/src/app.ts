@@ -90,6 +90,7 @@ import {
 import { describeDataDir, saveDataDir } from "./dataDir.js";
 import { getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
 import { detectInstallKind } from "./updates/installKind.js";
+import { findValueInLibrary, readFindRequest } from "./valueFindStore.js";
 
 export type ListenPort = { port: number };
 
@@ -670,6 +671,15 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         page: readListPage(req.query as Record<string, unknown>),
       });
       res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/find", async (req, res) => {
+    try {
+      const { query, kinds } = readFindRequest(req.query as Record<string, unknown>);
+      res.json(await findValueInLibrary(query, kinds));
     } catch (err) {
       sendError(res, err);
     }

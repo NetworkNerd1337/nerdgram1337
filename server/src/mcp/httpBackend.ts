@@ -115,6 +115,12 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/search?${query.toString()}`);
       return result.json;
     },
+    async find(input) {
+      const query = new URLSearchParams({ q: input.q });
+      if (input.kinds && input.kinds.length > 0) query.set("kinds", input.kinds.join(","));
+      const result = await call("GET", `/api/v1/find?${query.toString()}`);
+      return result.json;
+    },
     async get(filePath, options) {
       const bake = options?.bakeLabels ? "&labels=bake" : "";
       const result = await call("GET", `/api/v1/diagrams/content?path=${encodeURIComponent(filePath)}${bake}`);

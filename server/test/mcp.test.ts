@@ -546,6 +546,10 @@ describe("MCP server", () => {
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).toBe(SOURCE);
       const got = JSON.parse(textOf(await call("nerdgram_get", { path: "Sites/Campus.mmd" }))) as { hash: string };
       await call("nerdgram_search", { q: "Core" });
+      const found = JSON.parse(textOf(await call("nerdgram_find_value", { q: "Core", kinds: ["diagram"] }))) as {
+        documents: { path: string; kind: string }[];
+      };
+      expect(found.documents).toContainEqual(expect.objectContaining({ path: "Sites/Campus.mmd", kind: "diagram" }));
       await call("nerdgram_export", { path: "Sites" });
       await call("nerdgram_lint", { path: "Sites/Campus.mmd" });
       const svg = await call("nerdgram_render", { path: "Sites/Campus.mmd", format: "svg" });

@@ -176,6 +176,23 @@ const TOOLS: ToolDef[] = [
       toolCall(() => backend.list(typeof args.path === "string" ? args.path : "", pageArgs(args))),
   },
   {
+    name: "nerdgram_find_value",
+    scope: "read",
+    title: "Find a value across the library",
+    annotations: readHints,
+    description:
+      "Every diagram, cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan that holds a value, with the fields that match. An address such as 10.20.30.5 matches the same address and a subnet that holds it. A prefix such as 10.20.30.0/24 matches itself, the subnets and addresses inside it, and the subnets that hold it. VLAN 30, vlan:30, and 30 match VLAN 30 in a VLAN field and vlan:30 or VLAN 30 in text. Other text, such as a circuit ID, serial number, or device name, matches with case ignored. as says how q was read. Each document lists at most 20 matches, with more counting the rest, and at most 200 documents are listed. It reads every file and changes nothing.",
+    inputSchema: {
+      q: z.string().describe("The value to find."),
+      kinds: z
+        .array(z.enum(["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan"]))
+        .optional()
+        .describe("Only these document kinds. Omit for every kind."),
+    },
+    run: (backend, args) =>
+      toolCall(() => backend.find({ q: String(args.q ?? ""), kinds: Array.isArray(args.kinds) ? args.kinds.map(String) : undefined })),
+  },
+  {
     name: "nerdgram_search",
     scope: "read",
     title: "Search diagrams",
