@@ -104,7 +104,8 @@ export function cardValueSearch(local: { field: string } | null, doc: FindDocume
   return pickMatchReason(local, valueMatchReason(doc, query))?.field === "value" ? valueSearch(doc) : "";
 }
 
-const KIND_LABELS: Record<FindKind, string> = {
+/** Document kinds as the UI names them. */
+export const KIND_LABELS: Record<FindKind, string> = {
   diagram: "Diagram",
   cablemap: "Cable map",
   circuits: "Circuit inventory",

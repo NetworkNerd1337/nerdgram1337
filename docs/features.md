@@ -1664,6 +1664,7 @@ A new rack elevation uses kg, 42U racks, and 208 V. A rack with no height uses t
 - Role suggests Router, Switch, Firewall, Load balancer, Server, Storage, Patch panel, Cable manager, UPS, KVM or console, Optical, Shelf, Blank panel, and Other. Device status suggests Planned, Staged, Active, Failed, Decommissioning, and Offline.
 - A PDU's **Feed** is A, B, or Single, and its **Mounting** is 0U left, 0U right, or Rack mounted. A device's PSU columns name the PDU and outlet each power supply plugs into.
 - Renaming a rack in the Racks grid renames it on its devices and PDUs too.
+- Renaming a device that other documents use asks whether to rename it there too. See [Rename a device everywhere](#rename-a-device-everywhere).
 
 Under the Power grid, **Space and power by rack** lists each rack's units used and free, typical power against its budget, the load on feed A and feed B, the watts with no PDU connection, and the weight against the rack's max weight. A PDU is planned to 80% of its rating. A device on two feeds splits its draw between them, and **on failover** shows what one feed carries when the other is lost. A value over its limit is shown in the warning color.
 
@@ -1716,7 +1717,40 @@ A diagram links a rack elevation with **Add from rack elevation**, and tags its 
 
 ### Cable maps that link a rack elevation
 
-**Where used**, after the view tabs, opens a panel above the current view. It lists the cable maps that link this rack elevation with **Rack elevations** on their Schedule tab, each with **Open in cable map**. Under **Patch panels**, each device whose role is **Patch panel** shows its rack, its RU, how many distinct ports the linked cable maps land on it, those ports, and each map with its own count. A cable end lands on a panel when it names the same rack and either the panel's name or an RU the panel covers. Ports compare with case ignored. A cable map that does not link this rack elevation is not counted. **Refresh** reads the library again. With no link, the panel explains how to add one. See [Check a schedule against rack elevations](#check-a-schedule-against-rack-elevations). **Change runbooks**, at the end, lists the change runbooks with a step whose **Target or CI** names this rack elevation, with each step as the steps table numbers it, such as **Rollback 2**, and its task, and **Open in runbook**. See [Steps](#steps).
+**Where used**, after the view tabs, opens a panel above the current view. It lists the [devices other documents use](#where-a-rack-device-is-used), then the cable maps that link this rack elevation with **Rack elevations** on their Schedule tab, each with **Open in cable map**. Under **Patch panels**, each device whose role is **Patch panel** shows its rack, its RU, how many distinct ports the linked cable maps land on it, those ports, and each map with its own count. A cable end lands on a panel when it names the same rack and either the panel's name or an RU the panel covers. Ports compare with case ignored. A cable map that does not link this rack elevation is not counted. **Refresh** reads the library again. With no link, the panel explains how to add one. See [Check a schedule against rack elevations](#check-a-schedule-against-rack-elevations). **Change runbooks**, at the end, lists the change runbooks with a step whose **Target or CI** names this rack elevation, with each step as the steps table numbers it, such as **Rollback 2**, and its task, and **Open in runbook**. See [Steps](#steps).
+
+### Where a rack device is used
+
+Under **Devices**, **Where used** lists each named device that another document names, its rack, and each document with links to the first three places. A link opens that row, or that line of a diagram. The name matches the whole field, with case ignored, in:
+
+| Document | Field |
+| --- | --- |
+| Diagram | `device:` tags |
+| Cable map | The panel at either end of a run, and a fiber cable's A or Z end |
+| Circuit inventory | A device and Z device |
+| IP and VLAN plan | A host's Device |
+| Change runbook | A step's Target or CI |
+| Another rack elevation | A device's Name |
+
+- A diagram, cable map, or plan that links rack elevations counts only when it links this one. One that links none counts by name.
+- A cable end counts when it names the device's rack, and its building, floor, and room do not disagree with this rack elevation. An end with no rack counts only when the cable map links this rack elevation and one rack holds a device with that name. A fiber cable's end takes its rack from a run patched to it. An end that names a splice point is not a panel.
+- Notes, node labels, hostnames, and a target that lists several devices are not read. [Find a value](#find-a-value) finds those.
+
+The list is read when the rack elevation opens, after a device's name or rack is saved, and on **Refresh**.
+
+### Rename a device everywhere
+
+Change a device's **Name** on the Devices tab. When other documents use the old name, a dialog lists them with a checkbox each:
+
+- **Rename in documents** saves the rack elevation, then changes the name in each checked document. If the rack elevation does not save, nothing else is changed.
+- **Change only this rack elevation** leaves the other documents as they are.
+- **Cancel** puts the old name back.
+
+A document starts unchecked when the name could mean something else, and says why: another rack holds a device with the same name and the document does not say which rack, the document is another rack elevation with its own device of that name, or it is a runbook with an **Outcome**, which is a finished record. The dialog also warns when the rack elevation already has a device with the new name.
+
+A document someone is editing, or one that changed since it was read, is skipped. So is one that cannot be saved as it stands, such as a plan with an overlap that has no approval. The message afterward names what was changed and what was skipped. Each changed document keeps a revision in **History**. A change of case alone does not ask, because names match with case ignored.
+
+`GET /api/v1/racks/usage` and `POST /api/v1/racks/rename-devices` do the same from a script. See [Tool documents](api.md#tool-documents).
 
 ## IP and VLAN plans
 

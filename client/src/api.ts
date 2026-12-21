@@ -6,6 +6,7 @@ import type { RackCableUse } from "../../server/src/cableMap/rackCheck.ts";
 import type { PlanForRack } from "../../server/src/ipplans/rackAddresses.ts";
 import type { IpPlanDocument } from "../../server/src/ipplans/model.ts";
 import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts";
+import type { DeviceRename, DeviceRenameResult, DeviceUsage } from "../../server/src/deviceUsage.ts";
 import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
@@ -1323,6 +1324,11 @@ export const api = {
   /** Diagrams that link a cable map or circuit inventory, and the elements that carry its IDs. */
   linkedIdUsage: (kind: LinkedIdKind, path: string) =>
     request<LinkedIdUsage>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/usage?path=${encodeURIComponent(path)}`),
+  /** Each named device in a rack elevation, with the documents that use it. */
+  rackDeviceUsage: (path: string) => request<DeviceUsage>(`/api/racks/usage?path=${encodeURIComponent(path)}`),
+  /** Rename devices in the documents that use them. */
+  renameRackDevices: (path: string, changes: DeviceRename[]) =>
+    request<DeviceRenameResult>("/api/racks/rename-devices", { method: "POST", body: JSON.stringify({ path, changes }) }),
   /** Rewrite cable or circuit tags in the diagrams that link the document. */
   retagLinkedIds: (kind: LinkedIdKind, path: string, changes: LinkedIdRetag[]) =>
     request<{ updated: string[]; skippedLocked: string[]; skippedChanged: string[] }>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/retag`, {

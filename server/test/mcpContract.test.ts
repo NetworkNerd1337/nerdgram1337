@@ -58,6 +58,8 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_cablemap_retag: ["path", "changes"],
   nerdgram_circuit_usage: ["path"],
   nerdgram_circuit_retag: ["path", "changes"],
+  nerdgram_device_usage: ["path", "device"],
+  nerdgram_device_rename: ["path", "changes"],
   nerdgram_tags: ["path"],
   nerdgram_tags_update: ["path", "changes", "expectedHash"],
   nerdgram_inspect: ["path", "ref"],

@@ -58,39 +58,43 @@ async function readEach<T>(paths: readonly string[], read: (path: string) => Pro
   return out;
 }
 
-async function readSources(kinds: readonly FindKind[]): Promise<FindSource[]> {
-  const sources: FindSource[] = [];
+/** A loaded document with the hash of the text it was read from. */
+export type LoadedSource = FindSource & { hash: string };
+
+/** Read every document of these kinds, skipping one that cannot be read. */
+export async function readLibrarySources(kinds: readonly FindKind[]): Promise<LoadedSource[]> {
+  const sources: LoadedSource[] = [];
   const wanted = new Set(kinds);
   if (wanted.has("diagram")) {
     const unreadable: UnreadableDiagram[] = [];
     const files = await readDiagramSourcesWithHash(unreadable);
     warnUnreadable(unreadable);
-    for (const file of files) sources.push({ kind: "diagram", path: file.path, name: diagramName(file.path, file.content), source: file.content });
+    for (const file of files) sources.push({ kind: "diagram", path: file.path, name: diagramName(file.path, file.content), source: file.content, hash: file.hash });
   }
   if (wanted.has("cablemap")) {
     const maps = await readEach((await listCableMaps()).map((item) => item.path), readCableMap);
-    for (const map of maps) sources.push({ kind: "cablemap", path: map.path, name: map.document.name, document: map.document });
+    for (const map of maps) sources.push({ kind: "cablemap", path: map.path, name: map.document.name, document: map.document, hash: map.hash });
   }
   if (wanted.has("circuits")) {
     const inventories = await readEach((await listCircuitInventories()).map((item) => item.path), readCircuitInventory);
-    for (const item of inventories) sources.push({ kind: "circuits", path: item.path, name: item.document.name, document: item.document });
+    for (const item of inventories) sources.push({ kind: "circuits", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
   }
   if (wanted.has("runbook")) {
     const runbooks = await readEach((await listRunbooks()).map((item) => item.path), readRunbook);
-    for (const item of runbooks) sources.push({ kind: "runbook", path: item.path, name: item.document.name, document: item.document });
+    for (const item of runbooks) sources.push({ kind: "runbook", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
   }
   if (wanted.has("racks")) {
     const elevations = await readEach((await listRackElevations()).map((item) => item.path), readRackElevation);
-    for (const item of elevations) sources.push({ kind: "racks", path: item.path, name: item.document.name, document: item.document });
+    for (const item of elevations) sources.push({ kind: "racks", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
   }
   if (wanted.has("ipplan")) {
     const plans = await readEach((await listIpPlans()).map((item) => item.path), readIpPlan);
-    for (const item of plans) sources.push({ kind: "ipplan", path: item.path, name: item.document.name, document: item.document });
+    for (const item of plans) sources.push({ kind: "ipplan", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
   }
   return sources;
 }
 
 /** Every document of these kinds that holds the value. */
 export async function findValueInLibrary(query: FindQuery, kinds: readonly FindKind[]): Promise<FindResult> {
-  return findValue(query, await readSources(kinds));
+  return findValue(query, await readLibrarySources(kinds));
 }

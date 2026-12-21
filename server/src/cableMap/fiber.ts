@@ -153,7 +153,7 @@ function sameName(left: string, right: string): boolean {
   return left.trim().toLowerCase() !== "" && left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
-function closureMatchesEnd(closure: SpliceClosure, end: string): boolean {
+export function closureMatchesEnd(closure: SpliceClosure, end: string): boolean {
   return sameName(end, closure.label) || sameName(end, closure.id);
 }
 

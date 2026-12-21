@@ -843,6 +843,35 @@ const TOOLS: ToolDef[] = [
     run: (backend, args) => toolCall(() => backend.linkedIdRetag("circuit", { path: String(args.path), changes: args.changes })),
   },
   {
+    name: "nerdgram_device_usage",
+    scope: "read",
+    title: "Where a rack device is used",
+    annotations: readHints,
+    description:
+      "Each named device in a rack elevation, with the documents that use its name: device: tags in diagrams, cable end panels, circuit A and Z devices, IP plan hosts, runbook step targets, and other rack elevations. uses says where. suggested is false when the name could mean another device, or the runbook has an outcome. Use it before renaming or removing a device.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      device: z.string().optional().describe("Only devices with this name. Case is ignored."),
+    },
+    run: (backend, args) =>
+      toolCall(() => backend.deviceUsage({ path: String(args.path), device: typeof args.device === "string" ? args.device : undefined })),
+  },
+  {
+    name: "nerdgram_device_rename",
+    scope: "write",
+    title: "Rename a rack device everywhere",
+    annotations: writeHints,
+    description:
+      "Rename devices in a rack elevation and in the documents that use them. Each change is {from, to}, with rack when more than one rack holds the name, and optional paths to change only those documents. Without paths it changes the rack elevation and every document nerdgram_device_usage marks suggested. Notes, node labels, and hostnames are not changed. A locked document, or one that changed during the call, is skipped and listed.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      changes: z
+        .array(z.object({ from: z.string(), to: z.string(), rack: z.string().optional(), paths: z.array(z.string()).optional() }))
+        .describe("Device renames."),
+    },
+    run: (backend, args) => toolCall(() => backend.deviceRename({ path: String(args.path), changes: args.changes })),
+  },
+  {
     name: "nerdgram_tags",
     scope: "read",
     title: "Read a diagram's tags",

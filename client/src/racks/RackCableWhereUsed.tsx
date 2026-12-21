@@ -3,6 +3,8 @@ import { RunbookTargetUses } from "../components/RunbookTargetUses";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { cableMapEditHref } from "../lib/cablePaths";
+import { DeviceUses } from "./DeviceUses";
+import type { DeviceUsage } from "../../../server/src/deviceUsage.ts";
 import type { RackCableUse } from "../../../server/src/cableMap/rackCheck.ts";
 
 function plural(count: number, one: string, many: string): string {
@@ -12,10 +14,22 @@ function plural(count: number, one: string, many: string): string {
 type Loaded = { key: string; use: RackCableUse | null; error: string };
 
 /**
- * The cable maps that link this rack elevation, and the ports they land on
- * each patch panel. `path` is blank for a rack elevation with no file yet.
+ * The documents that name this rack elevation's devices, the cable maps that
+ * link it, and the ports they land on each patch panel. `path` is blank for a
+ * rack elevation with no file yet.
  */
-export function RackCableWhereUsed({ path }: { path: string }) {
+export function RackCableWhereUsed({
+  path,
+  devices = null,
+  devicesError = "",
+  onRefresh,
+}: {
+  path: string;
+  devices?: DeviceUsage | null;
+  devicesError?: string;
+  /** Read the device uses again, with the cable maps. */
+  onRefresh?: () => void;
+}) {
   const [tick, setTick] = useState(0);
   const key = path ? `${path}\n${tick}` : "";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -54,7 +68,10 @@ export function RackCableWhereUsed({ path }: { path: string }) {
                 ? "Looking for cable maps that link this rack elevation…"
                 : ""}
         </p>
-        <button type="button" className="btn" onClick={() => setTick((value) => value + 1)} disabled={loading || !path}>
+        <button type="button" className="btn" onClick={() => {
+            setTick((value) => value + 1);
+            onRefresh?.();
+          }} disabled={loading || !path}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
@@ -63,6 +80,12 @@ export function RackCableWhereUsed({ path }: { path: string }) {
           {shown.error}
         </div>
       ) : null}
+      {devicesError ? (
+        <div className="error-banner" role="alert">
+          {devicesError}
+        </div>
+      ) : null}
+      {path && devices ? <DeviceUses usage={devices} /> : null}
       {path && use && use.maps.length === 0 ? (
         <div className="empty-state">
           <p>No cable map uses this rack elevation yet.</p>
