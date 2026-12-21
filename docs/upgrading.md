@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to 3.5.0 Lodestar](#upgrading-to-350-lodestar)
 - [Upgrade a shared data folder](#upgrade-a-shared-data-folder)
 - [Upgrading to Mermaid 13](#upgrading-to-mermaid-13)
 - [Upgrading to 3.2.10 Sextant](#upgrading-to-3210-sextant)
@@ -28,6 +29,16 @@ Paths in this document use two placeholders, always in code formatting so GitHub
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
 
+## Upgrading to 3.5.0 Lodestar
+
+3.5.0 Lodestar shipped on 2026-12-21. It follows 3.2.10 Sextant. There was no 3.3 or 3.4 release. The minor number moved to 5 because the diagram engine moved from Mermaid 12 to Mermaid 13. Diagrams, cable maps, and the other tool files stay where they are, and nothing in a `.mmd` file is rewritten.
+
+- **Mermaid 13.** Some diagrams draw differently, mostly through theme names. [Upgrading to Mermaid 13](#upgrading-to-mermaid-13) lists each change and how to keep the old look.
+- **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder). 3.5.0 is the first release that warns about installs on the folder that run another release. It names 3.2.10 and earlier as an older release.
+- **Style presets.** The first start copies `.meta/style-presets.json` to `.meta/backups/` and moves it to `schemaVersion` 2. 3.2.10 leaves that file alone instead of resetting it.
+- **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. It brings Mermaid 13 and its plugins.
+- **Support.** 3.5.0 ends support for the 3.2 line. 3.2.10 is deprecated on 2026-12-21, with grace through 2027-01-19. See [Supported versions](releases.md#supported-versions).
+
 ## Upgrade a shared data folder
 
 On a shared data folder, [Mode B in Team use](team-use.md#mode-b-several-instances-on-one-library), every install must run the same release. Different releases on one folder are not supported. This holds for every upgrade, not only the ones below.
@@ -44,11 +55,11 @@ Why mixed releases are not supported:
 - An older release can draw the same diagram differently, for example a Mermaid 12 install and a Mermaid 13 install.
 - An older release does not change a settings file that a newer release wrote. It shows a warning and does not let you edit that file until it is upgraded.
 
-Releases after 3.2.10 warn about mixed releases. Each running install writes a small file under `.meta/instances/` with its release and its **Instance name**, and refreshes it every minute. The data folder banner, **Settings > Data folder**, and `nerdgram doctor` name each install on the folder that runs another release and say which install to upgrade. The banner checks again when you come back to the tab or open another page. **Who's editing** shows the release of each install that has a file open. 3.2.10 and earlier do not record their release and cannot show this warning. A newer install names them as an older release instead, from the instance lock or the editor locks they hold.
+3.5.0 and later warn about mixed releases. Each running install writes a small file under `.meta/instances/` with its release and its **Instance name**, and refreshes it every minute. The data folder banner, **Settings > Data folder**, and `nerdgram doctor` name each install on the folder that runs another release and say which install to upgrade. The banner checks again when you come back to the tab or open another page. **Who's editing** shows the release of each install that has a file open. 3.2.10 and earlier do not record their release and cannot show this warning. A newer install names them as an older release instead, from the instance lock or the editor locks they hold.
 
 ## Upgrading to Mermaid 13
 
-The next release bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently. The checks warn about `look: neo`, `themeCSS`, and a layout Mermaid 13 does not know. They do not warn about `theme: default` or `theme: dark`, because those names are still valid and now mean the new designs. See **Themes** below. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
+3.5.0 Lodestar bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently. The checks warn about `look: neo`, `themeCSS`, and a layout Mermaid 13 does not know. They do not warn about `theme: default` or `theme: dark`, because those names are still valid and now mean the new designs. See **Themes** below. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
 
 - **Themes.** Mermaid 13 renamed its themes. Its `default` and `dark` are new designs, and the Mermaid 12 themes are now `classic` and `classic-dark`. A file with no theme keeps the old look, because NerdGram's default is now `classic-dark`. A file that sets `theme: default` or `theme: dark` draws with the new design. Set `theme: classic` or `theme: classic-dark` to keep the Mermaid 12 picture. Dark now has a navy page, `#13141f`. A file that sets `dark` in a `%%{init}%%` directive also gets the navy page and the new design.
 - **Templates.** The shipped templates that set `default` or `dark` now set `classic` or `classic-dark`, so a new diagram from the gallery looks the way it did on Mermaid 12. The two rack templates start with `block` in place of `block-beta`. Mermaid 13 accepts both names. A diagram you already made from one of those templates is your file and is not changed. It draws with the new design until you set `theme: classic` or `theme: classic-dark` in it.
@@ -235,7 +246,7 @@ There is no **Update now** for a ZIP. About shows the hand steps.
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.2.10 Sextant`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.0 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 

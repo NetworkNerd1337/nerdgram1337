@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337",
-  "version": "3.2.10",
+  "version": "3.5.0",
   "description": "Command-line client for a local NerdGram1337 server",
   "type": "module",
   "license": "MIT",

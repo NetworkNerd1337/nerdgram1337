@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337",
-  "version": "3.2.10",
+  "version": "3.5.0",
   "codenames": {
     "1.0": "Atlas",
     "1.5": "Compass",
@@ -39,7 +39,8 @@
     "3.1": "Latitude",
     "3.1.5": "Longitude",
     "3.2": "Equator",
-    "3.2.5": "Sextant"
+    "3.2.5": "Sextant",
+    "3.5": "Lodestar"
   },
   "private": true,
   "description": "Local-first Mermaid diagramming app by NetworkNerd1337",

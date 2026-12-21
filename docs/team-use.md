@@ -35,7 +35,7 @@ A second browser on this process is "another window on this computer". A save st
 
 Each person runs NerdGram. Point every install at the same folder on an SMB or NFS share.
 
-**Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short. Releases after 3.2.10 warn when an install on the folder runs another release, and name that install.
+**Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short. 3.5.0 and later warn when an install on the folder runs another release, and name that install.
 
 - In Settings, set Diagram folder to that share. That value is `NERDGRAM_DATA_DIR`. It is stored in the instance file on that computer, not on the share. It applies on the next start.
 - If the shell, a service file, or Docker already set `NERDGRAM_DATA_DIR`, the box is read-only and names the source. In Docker, change the volume mount.

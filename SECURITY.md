@@ -4,9 +4,9 @@ NerdGram handles API tokens, GitHub sync credentials, and network inventory on y
 
 ## Supported versions
 
-Support covers the life of a major.minor line. The supported line is 3.2. Every 3.2.x patch is supported until the next minor or major release, for example 3.3.0 or 4.0.0. After that release, 3.2.x gets no support and no fixes. There were no 3.1 releases.
+Support covers the life of a major.minor line. The supported line is 3.5. Every 3.5.x patch is supported until the next minor or major release, for example 3.6.0 or 4.0.0. After that release, 3.5.x gets no support and no fixes. 3.5.0 ended support for the 3.2 line. There were no 3.1, 3.3, or 3.4 releases.
 
-Within the line, only the newest release is published. That release is 3.2.10. Security fixes land there. 3.2.10 is published to npm, Docker and GHCR, and the GitHub Release. 3.2.5 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
+Within the line, only the newest release is published. That release is 3.5.0. Security fixes land there. 3.5.0 is published to npm, Docker and GHCR, and the GitHub Release. 3.2.10 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically. Only the previous release gets that grace period.
 
@@ -14,8 +14,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 3.2.10 | | | Current release. Sextant. |
-| 3.2.5 | 2026-12-19 | 2027-01-17 | Previous release. Sextant. |
+| 3.5.0 | | | Current release. Lodestar. |
+| 3.2.10 | 2026-12-21 | 2027-01-19 | Previous release. Sextant. |
+| 3.2.5 | 2026-12-19 | 2027-01-17 | Sextant. |
 | 3.0.5 | 2026-12-17 | 2027-01-15 | Horizon. |
 | 3.0.4 | 2026-12-16 | 2027-01-14 | Horizon. |
 | 3.0.3 | 2026-12-15 | 2027-01-14 | Horizon. |
@@ -46,12 +47,12 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 | 2.6.4 | 2026-12-03 | 2027-01-02 | Astrolabe. |
 | 2.1.22, 2.1.23, and 2.1.24 | | | Docker and GHCR only. Never published to npm. Azimuth. |
 
-2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite. 2.6.0 through 2.6.4 are Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, 2.7.12, and 2.7.13, 2.7.14, 2.7.15, 2.7.16, 2.7.17, 2.7.18, and 2.7.19 are Chronometer. 3.0.0, 3.0.1, 3.0.2, 3.0.3, 3.0.4, and 3.0.5 are Horizon. 3.1.0 through 3.1.4 are Latitude. 3.1.5 and later 3.1 patches are Longitude. 3.2.0 through 3.2.4 are Equator. 3.2.5 and later 3.2 patches are Sextant.
+2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite. 2.6.0 through 2.6.4 are Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, 2.7.12, and 2.7.13, 2.7.14, 2.7.15, 2.7.16, 2.7.17, 2.7.18, and 2.7.19 are Chronometer. 3.0.0, 3.0.1, 3.0.2, 3.0.3, 3.0.4, and 3.0.5 are Horizon. 3.1.0 through 3.1.4 are Latitude. 3.1.5 and later 3.1 patches are Longitude. 3.2.0 through 3.2.4 are Equator. 3.2.5 and later 3.2 patches are Sextant. 3.5.0 and later 3.5 patches are Lodestar.
 
 | Version | Supported |
 | --- | --- |
-| 3.2.x | Yes |
-| Everything below 3.2 | No |
+| 3.5.x | Yes |
+| Everything below 3.5 | No |
 
 ## How to report
 
