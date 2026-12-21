@@ -62,7 +62,6 @@ import {
   categoryForHash,
   categorySummaries,
   extraCategories,
-  filterTemplates,
   folderInTree,
   groupTemplateSections,
   templateEditHref,
@@ -173,20 +172,23 @@ export function TemplatesPage() {
     () => (inCategory ? gallery.filter((item) => item.category.trim().toLowerCase() === activeCategory.toLowerCase()) : gallery),
     [gallery, inCategory, activeCategory],
   );
-  const types = useMemo(() => uniqueSorted(scoped.map((item) => item.diagramType)), [scoped]);
-  const tags = useMemo(() => uniqueSorted(scoped.flatMap((item) => item.tags)), [scoped]);
-  // A filter picked in another category drops out when this one does not offer it.
+  // Search, Type, and Tag always cover the whole gallery, on the overview and inside a category.
+  const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
+  const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
   const typeFilter = types.find((item) => item.toLowerCase() === diagramType.toLowerCase()) ?? "";
   const tagFilter = tags.find((item) => item.toLowerCase() === tag.toLowerCase()) ?? "";
   const filtering = Boolean(query.trim() || typeFilter || tagFilter);
-  const shown = useMemo(
-    () => filterTemplates(scoped, { query, diagramType: typeFilter, tag: tagFilter }),
-    [scoped, query, typeFilter, tagFilter],
-  );
-  const resultSections = useMemo(
-    () => (inCategory || !filtering ? [] : groupTemplateSections(gallery, { query, diagramType: typeFilter, tag: tagFilter })),
-    [gallery, inCategory, filtering, query, typeFilter, tagFilter],
-  );
+  const resultSections = useMemo(() => {
+    if (!filtering) return [];
+    const sections = groupTemplateSections(gallery, { query, diagramType: typeFilter, tag: tagFilter });
+    if (!inCategory) return sections;
+    // Inside a category, its own matches come first.
+    const key = activeCategory.toLowerCase();
+    return [
+      ...sections.filter((section) => section.category.toLowerCase() === key),
+      ...sections.filter((section) => section.category.toLowerCase() !== key),
+    ];
+  }, [gallery, inCategory, activeCategory, filtering, query, typeFilter, tagFilter]);
   const resultCount = resultSections.reduce((total, section) => total + section.templates.length, 0);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
@@ -343,11 +345,15 @@ export function TemplatesPage() {
     const search = params.toString();
     return `/templates${search ? `?${search}` : ""}`;
   };
-  const openCategory = (next: string) => navigate(galleryHref(next));
   const clearFilters = () => {
     setQuery("");
     setDiagramType("");
     setTag("");
+  };
+  // Opening a category, or going back to the overview, starts browsing again.
+  const openCategory = (next: string) => {
+    clearFilters();
+    navigate(galleryHref(next));
   };
   const railRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -658,6 +664,52 @@ export function TemplatesPage() {
     </>
   );
 
+  /** Matches from every category, grouped by category. Used on the overview and inside a category. */
+  const renderResults = () => (
+    <div className="template-results">
+      <div className="template-results-head">
+        <p className="template-result-count" role="status">
+          {resultCount === 0
+            ? "No templates match that search."
+            : `${resultCount} ${resultCount === 1 ? "template matches" : "templates match"} across the gallery.`}
+        </p>
+        {resultCount === 0 ? (
+          <button type="button" className="btn btn-ghost" onClick={clearFilters}>
+            Clear search and filters
+          </button>
+        ) : null}
+      </div>
+      {resultSections.map((section) => {
+        const sectionId = templateSectionId(section.category);
+        const here = inCategory && section.category.toLowerCase() === activeCategory.toLowerCase();
+        return (
+          <section key={section.category} className="template-section" id={sectionId} aria-labelledby={`${sectionId}-title`}>
+            <div className="template-section-head">
+              <h2 id={`${sectionId}-title`}>
+                {section.category} <span className="template-count">{section.templates.length}</span>
+              </h2>
+              {here ? (
+                <span className="template-section-here">This category</span>
+              ) : (
+                <a
+                  className="template-section-open"
+                  href={galleryHref(section.category)}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    openCategory(section.category);
+                  }}
+                >
+                  Open category
+                </a>
+              )}
+            </div>
+            <TemplateItems templates={section.templates} view={view} actions={renderActions} />
+          </section>
+        );
+      })}
+    </div>
+  );
+
   return (
     <WorkspaceShell docs="templates" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout">
@@ -701,7 +753,7 @@ export function TemplatesPage() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={inCategory ? `Search ${activeCategory}` : "Search every template by name, description, tag, or type"}
+              placeholder="Search all templates"
               aria-label="Search templates"
             />
           </div>
@@ -760,38 +812,7 @@ export function TemplatesPage() {
             })
           : null}
 
-        {!loading && !inCategory && filtering ? (
-          <div className="template-results">
-            <p className="template-result-count" role="status">
-              {resultCount === 0
-                ? "No templates match that search."
-                : `${resultCount} ${resultCount === 1 ? "template matches" : "templates match"}.`}
-            </p>
-            {resultSections.map((section) => {
-              const sectionId = templateSectionId(section.category);
-              return (
-                <section key={section.category} className="template-section" id={sectionId} aria-labelledby={`${sectionId}-title`}>
-                  <div className="template-section-head">
-                    <h2 id={`${sectionId}-title`}>
-                      {section.category} <span className="template-count">{section.templates.length}</span>
-                    </h2>
-                    <a
-                      className="template-section-open"
-                      href={galleryHref(section.category)}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        openCategory(section.category);
-                      }}
-                    >
-                      Open category
-                    </a>
-                  </div>
-                  <TemplateItems templates={section.templates} view={view} actions={renderActions} />
-                </section>
-              );
-            })}
-          </div>
-        ) : null}
+        {!loading && !inCategory && filtering ? renderResults() : null}
 
         {!loading && inCategory ? (
           <div className="template-browse">
@@ -819,11 +840,14 @@ export function TemplatesPage() {
                 );
               })}
             </nav>
+            {filtering ? (
+              <div className="template-category">{renderResults()}</div>
+            ) : (
             <section className="template-category" id={templateSectionId(activeCategory)} aria-labelledby="template-category-title">
               <header className="template-category-head">
                 <h2 id="template-category-title">{activeCategory}</h2>
                 <span className="template-count">
-                  {filtering ? `${shown.length} of ${scoped.length}` : scoped.length} {scoped.length === 1 ? "template" : "templates"}
+                  {scoped.length} {scoped.length === 1 ? "template" : "templates"}
                 </span>
                 {CATEGORY_BLURBS[activeCategory] ? <p className="template-category-blurb">{CATEGORY_BLURBS[activeCategory]}</p> : null}
               </header>
@@ -837,17 +861,11 @@ export function TemplatesPage() {
                     <p>Open a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan and choose Create as template to add one here.</p>
                   ) : null}
                 </div>
-              ) : shown.length === 0 ? (
-                <div className="template-empty">
-                  <p>No templates match that search.</p>
-                  <button type="button" className="btn btn-ghost" onClick={clearFilters}>
-                    Clear search and filters
-                  </button>
-                </div>
               ) : (
-                <TemplateSubgroups templates={shown} view={view} actions={renderActions} idPrefix={templateSectionId(activeCategory)} />
+                <TemplateSubgroups templates={scoped} view={view} actions={renderActions} idPrefix={templateSectionId(activeCategory)} />
               )}
             </section>
+            )}
           </div>
         ) : null}
       </main>
