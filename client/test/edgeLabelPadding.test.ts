@@ -1,8 +1,9 @@
 /**
  * @vitest-environment happy-dom
  */
-import { describe, expect, it } from "vitest";
-import { padEdgeLabelBoxes, padEdgeLabelSvg, svgXmlError } from "../../server/src/edgeLabelPadding.ts";
+import { describe, expect, it, vi } from "vitest";
+import { padEdgeLabelBoxes, svgXmlError } from "../../server/src/edgeLabelPadding.ts";
+import { padEdgeLabelSvg } from "../src/lib/edgeLabelPad";
 import { renderForExport, renderMermaid } from "../src/lib/mermaidRender";
 
 function pad(svg: string): Document {
@@ -150,6 +151,29 @@ describe("edge label padding", () => {
     const foreign = doc.querySelector("foreignObject");
     expect(foreign?.getAttribute("width")).toBe("92");
     expect(foreign?.getAttribute("height")).toBe("48");
+  });
+
+  it("does not parse an SVG that declares a DOCTYPE or an entity", () => {
+    const raw = `<!DOCTYPE svg [<!ENTITY a "lol"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>
+<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="edgeLabel" transform="translate(200, 40)">
+        <g class="label" transform="translate(-70, -9)">
+          <foreignObject width="140" height="18">
+            <div xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel"><p>&b;</p></span></div>
+          </foreignObject>
+        </g>
+      </g>
+    </svg>`;
+    const parse = vi.spyOn(DOMParser.prototype, "parseFromString");
+    try {
+      const out = padEdgeLabelSvg(raw);
+      expect(parse).not.toHaveBeenCalled();
+      expect(out).toBe(raw);
+      expect(out).not.toContain("lollol");
+      expect(out).not.toContain("data-nerdgram-pad");
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   it("keeps room around a long IPv6 node label in the preview and the export", async () => {

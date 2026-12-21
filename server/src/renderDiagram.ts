@@ -1,6 +1,6 @@
 import type { Browser, Page } from "puppeteer";
 import puppeteer from "puppeteer";
-import { padEdgeLabelSvg, svgXmlError } from "./edgeLabelPadding.js";
+import { repairSvgMarkup, svgXmlError } from "./edgeLabelPadding.js";
 import { DIM_OPACITY, dimDrawnSvg, type LensDim } from "./diagramLens.js";
 import { mermaidMarkup } from "./mermaidMarkup.js";
 import { diagramInitConfig, withNodeLabelRoom } from "./frontMatter.js";
@@ -196,7 +196,7 @@ async function draw(source: string): Promise<string> {
   mermaid.initialize(init as Parameters<typeof mermaid.initialize>[0]);
   try {
     const rendered = await mermaid.render("nerdgram-render", source, { config: STATIC_COLOR_OUTPUT });
-    return padEdgeLabelSvg(rendered.svg);
+    return repairSvgMarkup(rendered.svg);
   } catch (err) {
     if (isMermaidSyntaxError(err)) throw httpFail(400, locateParseError(err, source).message, "invalid");
     throw httpFail(400, plainError(err), "invalid");

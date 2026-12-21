@@ -12,8 +12,10 @@
  * a namespace. Both make an XML parse fail. Repair those before parsing, and
  * again after serializing, so the SVG stays well-formed.
  *
- * `padEdgeLabelBoxes` stays a sibling of `padEdgeLabelSvg` so the headless
- * page can install both from `Function#toString`.
+ * Nothing here parses XML. The browser runs `padEdgeLabelBoxes` on a
+ * document it parsed itself (`client/src/lib/edgeLabelPad.ts`). The server
+ * has no DOM parser, so it only repairs the markup and checks that the tags
+ * balance.
  */
 
 type XmlEl = {
@@ -110,57 +112,34 @@ export function padEdgeLabelBoxes(root: { querySelectorAll(selector: string): It
   }
 }
 
-type PadDoc = {
-  documentElement: unknown;
-  querySelector(selector: string): { textContent: string | null } | null;
-  querySelectorAll(selector: string): Iterable<XmlEl>;
-};
-
-export function padEdgeLabelSvg(svg: string): string {
-  // Mermaid 13 draws edge labels as SVG text in a padded box. Only HTML
-  // labels, from the HTML labels plugin, still sit in a foreignObject.
-  if (!svg.includes("edgeLabel") || !svg.includes("foreignObject")) return repairSvgMarkup(svg);
-  const prepared = repairSvgMarkup(svg);
-  const g = globalThis as unknown as {
-    DOMParser?: new () => { parseFromString(xml: string, type: string): PadDoc };
-    XMLSerializer?: new () => { serializeToString(node: unknown): string };
-  };
-  if (!g.DOMParser || !g.XMLSerializer) return prepared;
-  const doc = new g.DOMParser().parseFromString(prepared, "image/svg+xml");
-  if (doc.querySelector("parsererror")) return prepared;
-  padEdgeLabelBoxes(doc);
-  return repairSvgMarkup(new g.XMLSerializer().serializeToString(doc.documentElement));
+/**
+ * True when the markup declares a document type or an entity. Only a DTD can
+ * declare an internal entity, and Mermaid never writes one, so a parser is
+ * never handed markup that could expand entities.
+ */
+export function hasXmlDeclaration(svg: string): boolean {
+  return /<!(?:DOCTYPE|ENTITY)\b/i.test(svg);
 }
 
-/** Why an SVG string is not well-formed, or null when it parses as an svg root. */
+/** Why an SVG string is not well-formed, or null when its tags balance under an svg root. */
 export function svgXmlError(svg: string): string | null {
   const text = svg.trim();
   if (!text.includes("<svg") || text.includes("<parsererror")) {
     return "Rendered SVG is not well-formed XML.";
   }
+  if (hasXmlDeclaration(text)) {
+    return "Rendered SVG was rejected because it declares a DOCTYPE or an entity.";
+  }
   if (/<br\b(?![^>]*\/>)[^>]*>/i.test(text)) {
     return "Rendered SVG is not well-formed XML. Opening and ending tag mismatch: br and p.";
   }
-  const g = globalThis as unknown as {
-    DOMParser?: new () => { parseFromString(xml: string, type: string): PadDoc & { documentElement: { localName?: string } } };
-  };
-  if (!g.DOMParser) return tagBalanceError(text);
-  const doc = new g.DOMParser().parseFromString(text, "image/svg+xml");
-  const err = doc.querySelector("parsererror");
-  if (err) {
-    const message = (err.textContent ?? "").replace(/\s+/g, " ").trim();
-    return message.slice(0, 300) || "Rendered SVG is not well-formed XML.";
-  }
-  if (doc.documentElement?.localName && doc.documentElement.localName !== "svg") {
-    return "Rendered SVG is not well-formed XML.";
-  }
-  return null;
+  return tagBalanceError(text);
 }
 
 /**
- * Where no DOM parser exists, as in Node, check that every element closes in
- * order and the root is `svg`. Comments, CDATA, processing instructions, and
- * attribute values are skipped. Enough to catch a cut or mismatched SVG.
+ * Check that every element closes in order and the root is `svg`. Comments,
+ * CDATA, processing instructions, and attribute values are skipped. Enough to
+ * catch a cut or mismatched SVG.
  */
 function tagBalanceError(text: string): string | null {
   const stack: string[] = [];
