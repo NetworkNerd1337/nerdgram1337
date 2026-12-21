@@ -54,6 +54,8 @@ export type CableRun = {
   notes: string;
   trunkId: string;
   strand: string;
+  /** The circuit this cable carries. Omitted when blank, so older maps save unchanged. */
+  circuit?: string;
 };
 
 export type FiberTrunk = {
@@ -127,6 +129,7 @@ export const SCHEDULE_COLUMNS: { id: string; label: string }[] = [
   { id: "notes", label: "Notes" },
   { id: "trunkId", label: "Trunk" },
   { id: "strand", label: "Strand" },
+  { id: "circuit", label: "Circuit" },
 ];
 
 const END_KEYS: (keyof CableEnd)[] = ["building", "floor", "room", "rack", "ru", "panel", "port", "side", "outlet"];
@@ -229,6 +232,8 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     for (const key of RUN_KEYS) run[key] = text(row[key]);
     run.source = readEnd(row.source);
     run.destination = readEnd(row.destination);
+    const circuit = text(row.circuit);
+    if (circuit.trim()) run.circuit = circuit;
     runs.push(run);
   }
   const trunksIn = Array.isArray(record.trunks) ? record.trunks : [];
@@ -307,6 +312,7 @@ export function visibleColumns(doc: CableMapDocument): { id: string; label: stri
 export function fieldValue(run: CableRun, id: string): string {
   if (id.startsWith("source.")) return run.source[id.slice("source.".length) as keyof CableEnd] ?? "";
   if (id.startsWith("destination.")) return run.destination[id.slice("destination.".length) as keyof CableEnd] ?? "";
+  if (id === "circuit") return run.circuit ?? "";
   const key = id as (typeof RUN_KEYS)[number];
   return RUN_KEYS.includes(key) ? run[key] : "";
 }
@@ -322,6 +328,10 @@ export function withField(run: CableRun, id: string, value: string): CableRun {
     const key = id.slice("destination.".length) as keyof CableEnd;
     if (!END_KEYS.includes(key)) return run;
     return { ...run, destination: { ...run.destination, [key]: next } };
+  }
+  if (id === "circuit") {
+    const { circuit: _old, ...rest } = run;
+    return next.trim() ? { ...rest, circuit: next } : rest;
   }
   const key = id as (typeof RUN_KEYS)[number];
   if (!RUN_KEYS.includes(key)) return run;

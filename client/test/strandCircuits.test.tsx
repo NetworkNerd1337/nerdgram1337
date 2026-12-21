@@ -7,9 +7,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { addFiberCable, setStrandField } from "../../server/src/cableMap/fiber.ts";
+import { addRun, updateRun } from "../../server/src/cableMap/grid.ts";
 import { emptyCableMap, type CableMapDocument } from "../../server/src/cableMap/model.ts";
+import { blankCircuit } from "../../server/src/circuits/model.ts";
 import { circuitDirectory } from "../../server/src/strandCircuits.ts";
 import type { LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
+import { CableGrid } from "../src/cable/CableGrid";
 import { FiberStrandsView } from "../src/cable/FiberStrandsView";
 import { LinkedIdWhereUsed } from "../src/components/LinkedIdWhereUsed";
 import type { CircuitDirectory } from "../src/hooks/useCircuitDirectory";
@@ -91,44 +94,119 @@ function ShowState() {
   return <p data-testid="landed">{`${location.pathname} ${JSON.stringify(location.state)}`}</p>;
 }
 
-describe("circuit inventory Where used: fiber strands", () => {
+describe("circuit inventory Where used: physical path", () => {
+  const route = { from: "MDF · FPP-1 1", to: "IDF · FPP-2 1", splices: ["SC-1"], totalLoss: 0.08 };
   const usage: LinkedIdUsage = {
     path: "Carriers.circuits.json",
     diagrams: [],
     ids: {},
-    strands: [{ path: "Sites/Campus.cablemap.json", map: "Campus", trunkId: "t1", trunk: "FDR-1", strand: 4, status: "lit", circuit: "EXA-100" }],
+    strands: [{ path: "Sites/Campus.cablemap.json", map: "Campus", trunkId: "t1", trunk: "FDR-1", strand: 4, status: "lit", circuit: "EXA-100", route }],
+    runs: [
+      { path: "Sites/Campus.cablemap.json", map: "Campus", runId: "r1", label: "C-12", from: "MDF R1 FPP-1 4", to: "IDF R2 FPP-2 4", status: "installed", circuit: "EXA-100" },
+      {
+        path: "Sites/Campus.cablemap.json",
+        map: "Campus",
+        runId: "r2",
+        label: "C-13",
+        from: "MDF",
+        to: "IDF",
+        status: "",
+        circuit: "EXA-200",
+        via: { trunkId: "t1", trunk: "FDR-1", strand: 5 },
+      },
+    ],
   };
+  const circuits = [
+    { ...blankCircuit("c1"), circuitId: "EXA-200", zSite: "Branch" },
+    { ...blankCircuit("c2"), circuitId: "EXA-100", aSite: "HQ", aDemarc: "MPOE rack 1", aDevice: "edge-1", aPort: "Gi0/1", zSite: "Carrier POP" },
+  ];
 
-  it("lists each strand and opens the cable map on that fiber cable", () => {
-    const host = mount(
+  function where(value: LinkedIdUsage) {
+    return mount(
       <MemoryRouter initialEntries={["/tools/circuits/edit/Carriers.circuits.json"]}>
         <Routes>
-          <Route path="/tools/circuits/edit/*" element={<LinkedIdWhereUsed kind="circuit" usage={usage} onRefresh={() => undefined} />} />
+          <Route
+            path="/tools/circuits/edit/*"
+            element={<LinkedIdWhereUsed kind="circuit" usage={value} circuits={circuits} onRefresh={() => undefined} />}
+          />
           <Route path="/tools/cables/edit/*" element={<ShowState />} />
         </Routes>
       </MemoryRouter>,
     );
-    const table = host.querySelector("[data-testid='circuit-strand-uses']");
-    expect(table?.textContent).toContain("EXA-100");
-    expect(table?.textContent).toContain("FDR-1");
-    expect(host.textContent).toContain("1 strand carries a circuit from this inventory.");
-    act(() => host.querySelector<HTMLAnchorElement>("a[aria-label='Open strand 4 of FDR-1 in cable map']")?.click());
-    expect(host.querySelector("[data-testid='landed']")?.textContent).toBe('/tools/cables/edit/Sites/Campus.cablemap.json {"fiberCable":"t1"}');
+  }
+
+  it("groups runs and strands by circuit in inventory order, with the inventory's ends", () => {
+    const host = where(usage);
+    expect(host.textContent).toContain("2 circuits have a physical path: 2 cable runs and 1 fiber strand.");
+    const groups = [...host.querySelectorAll("[data-testid='circuit-path-group']")];
+    expect(groups.map((group) => group.querySelector(".ipplan-mono")?.textContent)).toEqual(["EXA-200", "EXA-100"]);
+    expect(groups[0]?.textContent).toContain("via strand 5 of FDR-1");
+    expect(groups[1]?.querySelector(".circuit-path-ends")?.textContent).toContain("HQ · MPOE rack 1 · edge-1 Gi0/1");
+    expect(groups[1]?.textContent).toContain("Strand 4 of FDR-1");
+    expect(groups[1]?.textContent).toContain("SC-1");
+    expect(groups[1]?.textContent).toContain("0.08 dB total");
+    expect(groups[1]?.textContent).toContain("MDF R1 FPP-1 4");
   });
 
-  it("says how to add one when no strand carries a circuit, and shows nothing for a cable map", () => {
-    const empty = mount(
-      <MemoryRouter>
-        <LinkedIdWhereUsed kind="circuit" usage={{ ...usage, strands: [] }} onRefresh={() => undefined} />
-      </MemoryRouter>,
-    );
-    expect(empty.textContent).toContain("No fiber strand in the library's cable maps carries a circuit from this inventory.");
+  it("opens a strand on its fiber cable and a run on the schedule filtered to its Cable ID", () => {
+    let host = where(usage);
+    act(() => host.querySelector<HTMLAnchorElement>("a[aria-label='Open strand 4 of FDR-1 in cable map']")?.click());
+    expect(host.querySelector("[data-testid='landed']")?.textContent).toBe('/tools/cables/edit/Sites/Campus.cablemap.json {"fiberCable":"t1"}');
+    act(() => root?.unmount());
+    host = where(usage);
+    act(() => host.querySelector<HTMLAnchorElement>("a[aria-label='Open cable C-12 in cable map']")?.click());
+    expect(host.querySelector("[data-testid='landed']")?.textContent).toBe('/tools/cables/edit/Sites/Campus.cablemap.json {"cableRun":"C-12"}');
+  });
+
+  it("says how to add one when nothing carries a circuit, and shows nothing for a cable map", () => {
+    const empty = where({ ...usage, strands: [], runs: [] });
+    expect(empty.textContent).toContain("No cable run or fiber strand in the library's cable maps carries a circuit from this inventory.");
     act(() => root?.unmount());
     const cable = mount(
       <MemoryRouter>
         <LinkedIdWhereUsed kind="cable" usage={{ ...usage, path: "Campus.cablemap.json" }} onRefresh={() => undefined} />
       </MemoryRouter>,
     );
-    expect(cable.querySelector("[aria-label='Fiber strands']")).toBeNull();
+    expect(cable.querySelector("[aria-label='Physical path']")).toBeNull();
+  });
+});
+
+describe("cable schedule circuits", () => {
+  function schedule(circuits: CircuitDirectory | null, initialFilter = "") {
+    let doc = addRun(emptyCableMap("Campus"));
+    doc = addRun(doc);
+    doc = updateRun(doc, doc.runs[0]!.id, "label", "C-1");
+    doc = updateRun(doc, doc.runs[0]!.id, "circuit", "exa-100");
+    doc = updateRun(doc, doc.runs[1]!.id, "label", "C-2");
+    doc = updateRun(doc, doc.runs[1]!.id, "circuit", "LOCAL-9");
+    return mount(
+      <MemoryRouter>
+        <CableGrid doc={doc} onChange={() => undefined} circuits={circuits} initialFilter={initialFilter} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("suggests library circuit IDs, links a known one, and warns about an unknown one", () => {
+    const host = schedule(directory([{ path: "Carriers.circuits.json", circuitIds: ["EXA-100", "EXA-200"] }]));
+    const cell = host.querySelector<HTMLInputElement>("input[aria-label='Circuit for C-1']");
+    expect(cell?.value).toBe("exa-100");
+    const options = [...(host.querySelector(`datalist#${CSS.escape(cell?.getAttribute("list") ?? "")}`)?.querySelectorAll("option") ?? [])];
+    expect(options.map((option) => option.value)).toEqual(["EXA-100", "EXA-200", "LOCAL-9"]);
+    expect(host.querySelector("a[aria-label='Open EXA-100 in circuit inventory']")?.getAttribute("href")).toContain("Carriers.circuits.json");
+    expect(host.querySelector("a[aria-label='Open LOCAL-9 in circuit inventory']")).toBeNull();
+    expect(host.textContent).toContain("C-2 carries LOCAL-9, which is not in any circuit inventory.");
+    expect(host.textContent).not.toContain("C-1 carries");
+  });
+
+  it("checks nothing while the library has no inventory or the list is unread", () => {
+    expect(schedule(directory([])).textContent).not.toContain("which is not in any circuit inventory");
+    act(() => root?.unmount());
+    expect(schedule(null).textContent).not.toContain("which is not in any circuit inventory");
+  });
+
+  it("opens filtered to a Cable ID", () => {
+    const host = schedule(null, "C-2");
+    expect(host.querySelector("input[aria-label='Circuit for C-2']")).not.toBeNull();
+    expect(host.querySelector("input[aria-label='Circuit for C-1']")).toBeNull();
   });
 });
