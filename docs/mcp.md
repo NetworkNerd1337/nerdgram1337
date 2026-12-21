@@ -147,11 +147,14 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 
 `nerdgram_replace_preview` writes nothing. `nerdgram_replace_apply` saves each selected diagram, so the previous text is a revision. `nerdgram_trash` moves a diagram, a tool document, or a folder to the trash.
 
+`nerdgram_find_value` looks for one value in every document kind: an address, a prefix, a VLAN, a circuit ID, a serial number, or a device name. An address matches the subnets that hold it, and a prefix matches the subnets and hosts inside it. Each match says where it is and which field holds it. It reads the library on each call and keeps no index.
+
 `nerdgram_list`, `nerdgram_search`, and `nerdgram_history` accept optional `limit` and `cursor`. Omit both and list and history return the full list. Omit both and search returns the same capped list as before, at most 40 hits. Pass `limit` to page every search match. `total` is then the full match count, and `nextCursor` is null on the last page. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`. `nerdgram_history` lists revisions. Each one includes `instanceName`, the configured instance name that saved it, or null when none was set. A diagram keeps the last 100 unnamed revisions, and up to 100 named baselines.
 
 | Tool | Token | Annotation |
 | --- | --- | --- |
 | `nerdgram_list` | read | `readOnlyHint` |
+| `nerdgram_find_value` | read | `readOnlyHint` |
 | `nerdgram_search` | read | `readOnlyHint` |
 | `nerdgram_get` | read | `readOnlyHint` |
 | `nerdgram_export` | read | `readOnlyHint` |
@@ -205,6 +208,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `nerdgram_list` | `path` (empty is the root), `limit`, `cursor` | `folders` and `files` in that folder, plus `total` and `nextCursor` when paged |
+| `nerdgram_find_value` | **`q`**, `kinds` (any of `diagram`, `cablemap`, `circuits`, `runbook`, `racks`, `ipplan`) | `query`, `as` (`address`, `prefix`, `vlan`, or `text`), `documents` with `kind`, `path`, `name`, `matches`, and `more`, and `truncated`. The same body as `GET /api/v1/find` |
 | `nerdgram_search` | **`q`**, `names`, `contents` (default true), `regex`, `limit`, `cursor` | `hits` and `truncated`, plus `total` and `nextCursor` when paged |
 | `nerdgram_get` | **`path`**, `bakeLabels` | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size`. With `bakeLabels: true`, `content` has the diagram's IP, cable, and circuit labels written in and the label settings removed, and `labels` is `baked`. The file is not changed |
 | `nerdgram_export` | `path` (omit for the whole workspace) | `files`: every diagram under the folder, with its source |
@@ -441,7 +445,7 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_tags`, `nerdgram_inspect`.
+Read tools: `nerdgram_list`, `nerdgram_find_value`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_tags`, `nerdgram_inspect`.
 
 Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`, `nerdgram_cablemap_retag`, `nerdgram_circuit_retag`, `nerdgram_tags_update`, `nerdgram_link_document`, `nerdgram_unlink_document`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 

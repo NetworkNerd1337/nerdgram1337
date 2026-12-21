@@ -164,6 +164,16 @@ import {
   presentHref,
 } from "../lib/paths";
 import { pageTitle } from "../lib/pageTitle";
+import {
+  DASHBOARD_FIND_KINDS,
+  cableValueSearch,
+  indexValueFind,
+  pickMatchReason,
+  valueMatchReason,
+  wantsValueFind,
+  withValueHits,
+} from "../lib/valueFindMatches";
+import type { FindDocument, FindResult } from "../../../server/src/valueFind.ts";
 import { pruneRecent, readRecent, removeRecent, rewriteRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { DiagramMeta, DiagramSearchHit, TrashItem, TreeNode } from "../types";
@@ -264,6 +274,8 @@ export function DashboardPage() {
     gathered: boolean;
   } | null>(null);
   const searchCache = useRef(new Map<number, { hits: DiagramSearchHit[]; nextCursor: string | null; total: number }>());
+  /** Tool documents whose fields hold the query, such as a circuit ID, a VLAN, or an address inside a subnet. */
+  const [valueFind, setValueFind] = useState<{ query: string; result: FindResult } | null>(null);
   const searchCacheKey = useRef("");
   const [foldersOpen, setFoldersOpen] = useState(() =>
     readFlag(browserStorage(), DASHBOARD_FOLDERS_OPEN_KEY, true)
@@ -594,25 +606,36 @@ export function DashboardPage() {
     const tags = map.tags ?? [];
     return tagFilter.some((tag) => tags.includes(tag));
   };
+  const valueIndex = useMemo(
+    () => indexValueFind(valueFind && valueFind.query === query && wantsValueFind(query, namesOnly) ? valueFind.result : null),
+    [valueFind, query, namesOnly],
+  );
+  const cableValues = valueIndex.get("cablemap");
+  const circuitValues = valueIndex.get("circuits");
+  const runbookValues = valueIndex.get("runbook");
+  const rackValues = valueIndex.get("racks");
+  const ipPlanValues = valueIndex.get("ipplan");
   const cableQueryHits = query
-    ? sortCableMaps(cableMapsMatching(cableMaps, query, namesOnly).filter(cableAllowsTag))
+    ? sortCableMaps(withValueHits(cableMapsMatching(cableMaps, query, namesOnly), cableMaps, cableValues).filter(cableAllowsTag))
     : [];
   const cableFolderHits = query ? [] : sortCableMaps(cableMapsInFolder(cableMaps, folder).filter(cableAllowsTag));
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitQueryHits = query
-    ? sortCircuitInventories(circuitInventoriesMatching(circuitInventories, query, namesOnly).filter(cableAllowsTag))
+    ? sortCircuitInventories(
+        withValueHits(circuitInventoriesMatching(circuitInventories, query, namesOnly), circuitInventories, circuitValues).filter(cableAllowsTag),
+      )
     : [];
   const circuitFolderHits = query
     ? []
     : sortCircuitInventories(circuitInventoriesInFolder(circuitInventories, folder).filter(cableAllowsTag));
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
-  const runbookQueryHits = query ? sortRunbooks(runbooksMatching(runbooks, query, namesOnly).filter(cableAllowsTag)) : [];
+  const runbookQueryHits = query ? sortRunbooks(withValueHits(runbooksMatching(runbooks, query, namesOnly), runbooks, runbookValues).filter(cableAllowsTag)) : [];
   const runbookFolderHits = query ? [] : sortRunbooks(runbooksInFolder(runbooks, folder).filter(cableAllowsTag));
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
-  const rackQueryHits = query ? sortRackElevations(racksMatching(rackElevations, query, namesOnly).filter(cableAllowsTag)) : [];
+  const rackQueryHits = query ? sortRackElevations(withValueHits(racksMatching(rackElevations, query, namesOnly), rackElevations, rackValues).filter(cableAllowsTag)) : [];
   const rackFolderHits = query ? [] : sortRackElevations(racksInFolder(rackElevations, folder).filter(cableAllowsTag));
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
-  const ipPlanQueryHits = query ? sortIpPlans(ipPlansMatching(ipPlans, query, namesOnly).filter(cableAllowsTag)) : [];
+  const ipPlanQueryHits = query ? sortIpPlans(withValueHits(ipPlansMatching(ipPlans, query, namesOnly), ipPlans, ipPlanValues).filter(cableAllowsTag)) : [];
   const ipPlanFolderHits = query ? [] : sortIpPlans(ipPlansInFolder(ipPlans, folder).filter(cableAllowsTag));
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
   const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
@@ -848,6 +871,27 @@ export function DashboardPage() {
     searchPageSize,
     searchServerPage,
   ]);
+
+  useEffect(() => {
+    // An old result is ignored once the query changes, so nothing needs clearing here.
+    if (!wantsValueFind(query, namesOnly)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api
+        .findValue(query, { kinds: DASHBOARD_FIND_KINDS, signal: controller.signal })
+        .then((result) => {
+          if (!controller.signal.aborted) setValueFind({ query, result });
+        })
+        .catch(() => {
+          // Value matches add to the name and tag matches. When they fail, the search keeps what it has.
+          if (!controller.signal.aborted) setValueFind(null);
+        });
+    }, 250);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, namesOnly, revision]);
 
   const openCreateFolder = () => {
     setNameValue("");
@@ -2158,6 +2202,7 @@ export function DashboardPage() {
                   maps={searchCablePager.items}
                   query={query}
                   namesOnly={namesOnly}
+                  valueMatches={cableValues}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -2204,6 +2249,7 @@ export function DashboardPage() {
                   inventories={searchCircuitPager.items}
                   query={query}
                   namesOnly={namesOnly}
+                  valueMatches={circuitValues}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -2252,6 +2298,7 @@ export function DashboardPage() {
                   runbooks={searchRunbookPager.items}
                   query={query}
                   namesOnly={namesOnly}
+                  valueMatches={runbookValues}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -2300,6 +2347,7 @@ export function DashboardPage() {
                   elevations={searchRackPager.items}
                   query={query}
                   namesOnly={namesOnly}
+                  valueMatches={rackValues}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -2348,6 +2396,7 @@ export function DashboardPage() {
                   plans={searchIpPlanPager.items}
                   query={query}
                   namesOnly={namesOnly}
+                  valueMatches={ipPlanValues}
                   view={view}
                   favorited={(item) => favorites.includes(item)}
                   dragPath={dragPath}
@@ -3476,11 +3525,14 @@ export function CableMapCards({
   selectFor,
   query = "",
   namesOnly = false,
+  valueMatches,
 }: {
   maps: CableMapIndex[];
   view: "grid" | "list";
   query?: string;
   namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -3513,7 +3565,12 @@ export function CableMapCards({
   const cards = maps.map((map) => {
     const shared = {
       path: map.path,
-      href: cableMapEditHref(map.path),
+      href:
+        cableMapEditHref(map.path) +
+        (query.trim() &&
+        pickMatchReason(cableMatchReason(map, query, namesOnly), valueMatchReason(valueMatches?.get(map.path), query))?.field === "value"
+          ? cableValueSearch(valueMatches?.get(map.path))
+          : ""),
       meta: {
         path: map.path,
         // File name only. A stored name that does not match is the previous name after a rename or copy, and an untitled diagram is only the file name.
@@ -3547,7 +3604,7 @@ export function CableMapCards({
       ...(selectFor ? selectFor(map.path, map.name) : {}),
       match: query.trim()
         ? (() => {
-            const reason = cableMatchReason(map, query, namesOnly);
+            const reason = pickMatchReason(cableMatchReason(map, query, namesOnly), valueMatchReason(valueMatches?.get(map.path), query));
             if (!reason) return undefined;
             return {
               path: map.path,
@@ -3600,11 +3657,14 @@ export function CircuitInventoryCards({
   selectFor,
   query = "",
   namesOnly = false,
+  valueMatches,
 }: {
   inventories: CircuitInventoryIndex[];
   view: "grid" | "list";
   query?: string;
   namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -3672,7 +3732,7 @@ export function CircuitInventoryCards({
       ...(selectFor ? selectFor(inventory.path, inventory.name) : {}),
       match: query.trim()
         ? (() => {
-            const reason = circuitMatchReason(inventory, query, namesOnly);
+            const reason = pickMatchReason(circuitMatchReason(inventory, query, namesOnly), valueMatchReason(valueMatches?.get(inventory.path), query));
             if (!reason) return undefined;
             return {
               path: inventory.path,
@@ -3722,11 +3782,14 @@ export function RunbookCards({
   selectFor,
   query = "",
   namesOnly = false,
+  valueMatches,
 }: {
   runbooks: RunbookIndex[];
   view: "grid" | "list";
   query?: string;
   namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -3794,7 +3857,7 @@ export function RunbookCards({
       ...(selectFor ? selectFor(runbook.path, runbook.name) : {}),
       match: query.trim()
         ? (() => {
-            const reason = runbookMatchReason(runbook, query, namesOnly);
+            const reason = pickMatchReason(runbookMatchReason(runbook, query, namesOnly), valueMatchReason(valueMatches?.get(runbook.path), query));
             if (!reason) return undefined;
             return {
               path: runbook.path,
@@ -3844,11 +3907,14 @@ export function RackCards({
   selectFor,
   query = "",
   namesOnly = false,
+  valueMatches,
 }: {
   elevations: RacksIndex[];
   view: "grid" | "list";
   query?: string;
   namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -3916,7 +3982,7 @@ export function RackCards({
       ...(selectFor ? selectFor(elevation.path, elevation.name) : {}),
       match: query.trim()
         ? (() => {
-            const reason = racksMatchReason(elevation, query, namesOnly);
+            const reason = pickMatchReason(racksMatchReason(elevation, query, namesOnly), valueMatchReason(valueMatches?.get(elevation.path), query));
             if (!reason) return undefined;
             return {
               path: elevation.path,
@@ -3966,11 +4032,14 @@ export function IpPlanCards({
   selectFor,
   query = "",
   namesOnly = false,
+  valueMatches,
 }: {
   plans: IpPlanIndex[];
   view: "grid" | "list";
   query?: string;
   namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
   favorited: (path: string) => boolean;
   dragPath: string | null;
   onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
@@ -4038,7 +4107,7 @@ export function IpPlanCards({
       ...(selectFor ? selectFor(plan.path, plan.name) : {}),
       match: query.trim()
         ? (() => {
-            const reason = ipPlanMatchReason(plan, query, namesOnly);
+            const reason = pickMatchReason(ipPlanMatchReason(plan, query, namesOnly), valueMatchReason(valueMatches?.get(plan.path), query));
             if (!reason) return undefined;
             return {
               path: plan.path,

@@ -70,6 +70,9 @@ nerdgram list Sites --limit 50
 nerdgram search Atlanta
 nerdgram search Atlanta --limit 20 --cursor <token>
 nerdgram search Atlanta --all
+nerdgram find 10.20.30.7
+nerdgram find "VLAN 30" --kinds ipplan,diagram
+nerdgram find CKT-1001 --json
 nerdgram get Welcome.mmd -o Welcome.mmd
 nerdgram get Campus.mmd --bake-labels -o Campus-labels.mmd
 nerdgram put Notes.mmd ./Notes.mmd
@@ -144,6 +147,8 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram tags <path> [--all]` prints the documents a diagram links and each tagged node and link with its tags. `--all` also prints the elements with no tags. A link is `from>to#n`, where `n` counts the links between that pair from 0. Quote a link ref in the shell, because `>` redirects. `nerdgram tags add <path> <ref> <tag>...` and `nerdgram tags remove <path> <ref> <tag>...` edit the tag lines as the editor's inspector chips do. `nerdgram tags inspect <path> <ref>` prints what the inspector shows for that element: its tags, and each VLAN, subnet, VRF, cable, circuit, or rack device with the lines from the linked document that defines it. `nerdgram tags link <path> <document>` links an IP and VLAN plan, cable map, circuit inventory, or rack elevation and turns layers on. `nerdgram tags unlink <path> <document>` unlinks it, and the tags stay. Listing and inspect need a read token. The other four need a read-write token, and they are refused while the diagram is open in an editor. The routes are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
+`nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]` lists every document that holds one value, with each match on its own line: where it is, the field, and the value. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. `--kinds` limits the document kinds. `--json` prints the `GET /api/v1/find` body.
+
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
 `nerdgram replace --undo <id>` restores that operation and skips a file edited since. Preview is `POST /api/v1/replace/preview` and needs a read token. Apply is `POST /api/v1/replace/apply` and undo is `POST /api/v1/replace/undo`. Both need a read-write token. The same three paths exist under `/api`. Mutating calls need `Content-Type: application/json`.
@@ -213,6 +218,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram tags unlink` | `DELETE /api/v1/diagrams/links` |
 | `nerdgram list` | `GET /api/v1/diagrams` |
 | `nerdgram search` | `GET /api/v1/search` |
+| `nerdgram find` | `GET /api/v1/find` |
 | `nerdgram get` | `GET /api/v1/diagrams/content` |
 | none | `POST /api/v1/diagrams` |
 | `nerdgram put` | `PUT /api/v1/diagrams` |

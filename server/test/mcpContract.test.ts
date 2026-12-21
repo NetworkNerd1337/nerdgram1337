@@ -19,6 +19,7 @@ const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 
 const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_list: ["path", "limit", "cursor"],
+  nerdgram_find_value: ["q", "kinds"],
   nerdgram_search: ["q", "names", "contents", "regex", "limit", "cursor"],
   nerdgram_get: ["path", "bakeLabels"],
   nerdgram_export: ["path"],

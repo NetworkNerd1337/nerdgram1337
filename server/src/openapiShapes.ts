@@ -160,6 +160,45 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
     },
     required: ["path", "folders", "files"],
   },
+  findValue: {
+    type: "object",
+    properties: {
+      query: { type: "string" },
+      as: { type: "string", enum: ["address", "prefix", "vlan", "text"] },
+      truncated: { type: "boolean" },
+      documents: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan"] },
+            path: { type: "string" },
+            name: { type: "string" },
+            more: { type: "integer" },
+            matches: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  where: { type: "string" },
+                  field: { type: "string" },
+                  value: { type: "string" },
+                  relation: { type: "string", enum: ["equal", "contains", "inside", "text"] },
+                  target: {
+                    type: "object",
+                    properties: { line: { type: "integer" }, cable: { type: "string" }, fiberCable: { type: "string" } },
+                  },
+                },
+                required: ["where", "field", "value", "relation"],
+              },
+            },
+          },
+          required: ["kind", "path", "name", "matches", "more"],
+        },
+      },
+    },
+    required: ["query", "as", "documents", "truncated"],
+  },
   searchDiagrams: {
     type: "object",
     properties: {

@@ -326,6 +326,13 @@ describe("nerdgram CLI", () => {
       expect(await main(["search", "Saved", ...flags], io)).toBe(0);
       expect(JSON.parse(stdout.join("")).hits.length).toBeGreaterThan(0);
 
+      stdout.length = 0;
+      expect(await main(["find", "Saved", "--kinds", "diagram", ...flags], io)).toBe(0);
+      const found = JSON.parse(stdout.join("")) as { ok: boolean; as: string; documents: { path: string; matches: { where: string }[] }[] };
+      expect(found.as).toBe("text");
+      expect(found.documents.map((doc) => doc.path)).toContain("Notes.mmd");
+      expect(await main(["find", "Saved", "--kinds", "spreadsheets", ...flags], io)).toBe(1);
+
       const got = path.join(dir, "got.mmd");
       stdout.length = 0;
       expect(await main(["get", "Notes.mmd", "-o", got, ...flags], io)).toBe(0);

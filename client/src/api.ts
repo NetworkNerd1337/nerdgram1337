@@ -14,6 +14,7 @@ import type { SkippedReferenceSync } from "./lib/referenceSkippedSync";
 import type { ReplaceApplyResult, ReplacePreview, ReplaceUndoResult } from "./lib/workspaceReplace";
 import type { LintDiagnostic } from "../../server/src/diagramLint.ts";
 import type { UnreadableDiagram } from "../../server/src/readError.ts";
+import type { FindKind, FindResult } from "../../server/src/valueFind.ts";
 import type {
   DiagramMeta,
   DiagramSearchResponse,
@@ -399,6 +400,12 @@ export const api = {
     return request<DiagramSearchResponse>(`/api/search?${params.toString()}`, {
       signal: options?.signal,
     });
+  },
+  /** Finds one value, such as an address, VLAN, or circuit ID, in every document. */
+  findValue: (query: string, options?: { kinds?: readonly FindKind[]; signal?: AbortSignal }) => {
+    const params = new URLSearchParams({ q: query });
+    if (options?.kinds?.length) params.set("kinds", options.kinds.join(","));
+    return request<FindResult>(`/api/find?${params.toString()}`, { signal: options?.signal });
   },
   writeFile: (
     path: string,

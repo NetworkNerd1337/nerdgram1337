@@ -41,6 +41,7 @@ import { httpFail } from "./storage.js";
 import { authenticateToken, bearerValue, type AuthenticatedToken } from "./tokens.js";
 import { installedTranslators, loadTranslators, prepareConvert } from "./translators/index.js";
 import { installedExporters, prepareExport } from "./exporters/index.js";
+import { findValueInLibrary, readFindRequest } from "./valueFindStore.js";
 
 async function statWorkspaceFile(filePath: string): Promise<{ size: number; mtimeMs: number } | null> {
   try {
@@ -248,6 +249,10 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         page,
       });
       res.json(result);
+    }),
+    findValue: asyncHandler(async (req, res) => {
+      const { query, kinds } = readFindRequest(req.query as Record<string, unknown>);
+      res.json(await findValueInLibrary(query, kinds));
     }),
     getDiagram: asyncHandler(async (req, res) => {
       const labels = req.query.labels;

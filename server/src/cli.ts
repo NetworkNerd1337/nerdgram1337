@@ -78,6 +78,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   cluster: ["accept", "output"],
   list: ["limit", "cursor"],
   search: ["limit", "cursor", "all"],
+  find: ["kinds"],
   get: ["output", "bake-labels"],
   put: [],
   export: ["output", "map"],
@@ -106,6 +107,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   cluster: 1,
   list: 1,
   search: 32,
+  find: 32,
   get: 1,
   put: 2,
   export: 2,
@@ -136,6 +138,7 @@ Usage
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder] [--limit n] [--cursor token]
   nerdgram search <query> [--limit n] [--cursor token] [--all]
+  nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]
   nerdgram get <path> [-o file] [--bake-labels]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -172,6 +175,9 @@ Usage
   nerdgram mcp
   nerdgram doctor [--json] [--repair] [--restore <ts>] [--url <url>]
 
+find looks for one value in every document: an address, a prefix, a VLAN
+(vlan 30), a circuit ID, a serial number, or a device name. An address
+matches the subnets that hold it. A prefix matches what sits inside it.
 A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
@@ -915,6 +921,40 @@ async function searchCommand(parsed: Parsed, io: Io): Promise<void> {
     { query, hits, nextCursor: null, total: total ?? hits.length },
     lines.join("\n") || "(no matches)",
   );
+}
+
+async function findCommand(parsed: Parsed, io: Io): Promise<void> {
+  const query = parsed.positionals.join(" ").trim();
+  if (!query) throw new CliError("find needs a value.");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const params = new URLSearchParams({ q: query });
+  const kinds = flagString(parsed.flags, "kinds");
+  if (kinds) params.set("kinds", kinds);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/find?${params.toString()}`);
+  type FindBody = {
+    query: string;
+    as: string;
+    truncated: boolean;
+    documents: {
+      kind: string;
+      path: string;
+      name: string;
+      more: number;
+      matches: { where: string; field: string; value: string; target?: { line?: number } }[];
+    }[];
+  };
+  const body = result.json as FindBody;
+  const lines: string[] = [];
+  for (const doc of body.documents ?? []) {
+    lines.push(`${doc.path} [${doc.kind}]`);
+    for (const match of doc.matches) {
+      const where = match.target?.line ? `line ${match.target.line}` : match.where;
+      lines.push(`  ${where} · ${match.field}: ${match.value}`);
+    }
+    if (doc.more > 0) lines.push(`  … ${doc.more} more`);
+  }
+  if (body.truncated) lines.push("More documents match. Narrow the value or use --kinds.");
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no matches)");
 }
 
 async function getCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -1946,6 +1986,9 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "search":
         await searchCommand(parsed, streams);
+        return 0;
+      case "find":
+        await findCommand(parsed, streams);
         return 0;
       case "get":
         await getCommand(parsed, streams);
