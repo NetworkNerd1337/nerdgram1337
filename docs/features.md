@@ -2191,7 +2191,7 @@ A node that is already in a subgraph stays there. That includes a subgraph you w
 
 ### Categories
 
-The gallery opens on an overview of categories. It does not list every template at once. Each category is a tile with a preview of its first template, the name, a count, one line about what it holds, and the diagram types inside it. The tiles sit on three shelves:
+The gallery opens on an overview of categories. It does not list every template at once. Each category is drawn as a folder, with a tab and the edges of papers showing above the front. The folder shows the category name, one line about what it holds, and how many templates are inside, such as **15 templates**. It does not show a template preview or diagram types, so a folder never looks like a template. The folders sit on three shelves:
 
 | Shelf | Categories |
 | --- | --- |
@@ -2199,9 +2199,9 @@ The gallery opens on an overview of categories. It does not list every template 
 | **Tools** | Cable maps, Circuit inventories, Change runbooks, Rack elevations, IP and VLAN plans |
 | **Yours** | User created |
 
-Every category has a tile, including one with no templates. An empty tile says **No templates yet**.
+Every category has a folder, including one with no templates. An empty folder has a dashed outline, no papers, and says **No templates yet**.
 
-Click a tile to open that category. The address becomes `/templates?category=<name>`, so Back returns to the overview and a link opens the same category. Older links that end in `#template-<category>`, such as `/templates#template-cable-maps`, open that category too. The category view has:
+Click a folder to open that category. The address becomes `/templates?category=<name>`, so Back returns to the overview and a link opens the same category. Older links that end in `#template-<category>`, such as `/templates#template-cable-maps`, open that category too. The category view has:
 
 - a breadcrumb, **Template gallery / <category>**. **Template gallery** returns to the overview.
 - a list of every category on the left, with counts, grouped by the same shelves. The open category is marked. On a narrow window the list is a row of chips above the templates that scrolls sideways and keeps the open category in view.
@@ -2212,12 +2212,13 @@ An empty category says “No templates here yet.” User created also says to op
 
 ### Search and filters
 
-The search field, the **Type** menu, and the **Tag** menu sit in one toolbar on both the overview and a category. **Clear** appears while any of them is set.
+The search field, the **Type** menu, and the **Tag** menu sit in one toolbar on both the overview and a category. They always cover the whole gallery, wherever you use them. The Type and Tag menus list every type and tag in the gallery. **Clear** appears while any of them is set.
 
-- On the overview, search looks through every template. The tiles are replaced by the matches, grouped by category, with a count such as **3 templates match.** Each group has **Open category**, which keeps the search.
-- In a category, search and the menus look only inside that category. The count reads **2 of 15 templates**. The Type and Tag menus list only what that category has.
+- On the overview, the folders are replaced by the matches, grouped by category, with a count such as **3 templates match across the gallery.**
+- In a category, the matches replace that category's list. The open category's matches come first, marked **This category**, followed by the other categories. The breadcrumb and the category list stay, so you can see where you started.
+- Each other category's group has **Open category**. Opening a category from a group, a folder, the category list, or the breadcrumb clears the search and the menus, and shows that whole category.
 
-Search matches the name, description, tags, category, subgroup, and diagram type. When nothing matches, the page says so and offers **Clear search and filters**.
+Search matches the name, description, tags, category, subgroup, and diagram type. When nothing matches, the page says so and offers **Clear search and filters**, which returns to what you were browsing.
 
 ### Cards and List
 

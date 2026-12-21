@@ -196,7 +196,10 @@ export function TemplateSubgroups({
   );
 }
 
-/** A category on the gallery overview. The whole tile opens the category. */
+/**
+ * A category on the gallery overview, drawn as a folder. It shows the name, a count, and what the
+ * category holds, but no template preview, so it never reads as a template itself.
+ */
 export function CategoryTile({
   summary,
   href,
@@ -206,53 +209,29 @@ export function CategoryTile({
   href: string;
   onOpen: () => void;
 }) {
-  const { category, count, types, first } = summary;
-  const shownTypes = types.slice(0, 4);
-  const moreTypes = types.length - shownTypes.length;
+  const { category, count } = summary;
+  const label = count === 0 ? "No templates yet" : `${count} ${count === 1 ? "template" : "templates"}`;
   return (
     <a
-      className="template-tile"
+      className={`template-tile${count === 0 ? " is-empty" : ""}`}
       href={href}
+      aria-label={`${category}, ${label}`}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
         onOpen();
       }}
     >
-      <div className="template-tile-art" aria-hidden="true">
-        {first ? (
-          first.kind === "diagram" ? (
-            <SourceThumbnail id={first.id} source={first.source} cacheKey={first.cacheKey} />
-          ) : (
-            <div className="card-thumb cable-template-preview template-tile-tool">
-              <p>{first.title}</p>
-              {first.preview[1] ? <p>{first.preview[1]}</p> : null}
-            </div>
-          )
-        ) : (
-          <div className="card-thumb template-tile-empty">
-            <span className="empty">No templates yet</span>
-          </div>
-        )}
-      </div>
+      {count > 0 ? <span className="template-tile-papers" aria-hidden="true" /> : null}
       <div className="template-tile-body">
         <div className="template-tile-head">
           <h3>{category}</h3>
-          <span className="template-tile-count" aria-label={`${count} ${count === 1 ? "template" : "templates"}`}>
-            {count}
+          <span className="template-tile-chevron" aria-hidden="true">
+            ›
           </span>
         </div>
         {CATEGORY_BLURBS[category] ? <p className="template-tile-blurb">{CATEGORY_BLURBS[category]}</p> : null}
-        {shownTypes.length > 0 ? (
-          <div className="template-tile-types">
-            {shownTypes.map((type) => (
-              <span className="template-type-chip" key={type}>
-                {type}
-              </span>
-            ))}
-            {moreTypes > 0 ? <span className="template-type-chip is-more">+{moreTypes}</span> : null}
-          </div>
-        ) : null}
+        <p className="template-tile-count">{label}</p>
       </div>
     </a>
   );
