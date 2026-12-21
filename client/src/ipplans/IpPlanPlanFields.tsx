@@ -1,10 +1,11 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   PLAN_GROUPS,
   withPlanField,
   type IpPlanDocument,
   type PlanFieldSpec,
 } from "../../../server/src/ipplans/model.ts";
+import { focusRecordField } from "../lib/openAt";
 
 const GROUP_OPEN_KEY = "nerdgram.ipPlanFields.closed";
 
@@ -35,16 +36,31 @@ export function IpPlanPlanFields({
   doc,
   readOnly,
   presenting = false,
+  openField = "",
+  onOpened,
   onChange,
 }: {
   doc: IpPlanDocument;
   readOnly: boolean;
   /** Present shows only the fields that have text, with no inputs. */
   presenting?: boolean;
+  /** The field a link names. Its group opens, and the field takes focus. */
+  openField?: string;
+  onOpened?: () => void;
   onChange: (next: IpPlanDocument) => void;
 }) {
   const baseId = useId();
-  const [closed, setClosed] = useState<string[]>(() => (presenting ? [] : readClosed()));
+  const [closed, setClosed] = useState<string[]>(() => {
+    if (presenting) return [];
+    const holder = PLAN_GROUPS.find((group) => group.fields.some((spec) => spec.id === openField))?.id;
+    return readClosed().filter((id) => id !== holder);
+  });
+
+  useEffect(() => {
+    if (!openField) return;
+    focusRecordField(openField);
+    onOpened?.();
+  }, [onOpened, openField]);
 
   if (presenting) {
     const groups = PLAN_GROUPS.map((group) => ({
@@ -149,7 +165,7 @@ function PlanFieldInput({
       {spec.multiline ? (
         <textarea
           id={id}
-          data-ipplan-field={spec.id}
+          data-record-field={spec.id}
           rows={4}
           value={value}
           readOnly={readOnly}
@@ -162,7 +178,7 @@ function PlanFieldInput({
       ) : (
         <input
           id={id}
-          data-ipplan-field={spec.id}
+          data-record-field={spec.id}
           value={value}
           readOnly={readOnly}
           placeholder={placeholder}

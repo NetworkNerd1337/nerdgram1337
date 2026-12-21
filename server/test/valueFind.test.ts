@@ -142,11 +142,23 @@ describe("findInDocument", () => {
     });
     expect(inventory && runbook && racks).toBeTruthy();
     expect(findInDocument(q("CKT-1001"), { kind: "circuits", path: "wan.circuits.json", name: "WAN", document: inventory! })?.matches[0])
-      .toMatchObject({ where: "Circuit CKT-1001", relation: "equal" });
+      .toMatchObject({ where: "Circuit CKT-1001", relation: "equal", target: { row: "c1", field: "circuitId" } });
     expect(findInDocument(q("CKT-1001"), { kind: "runbook", path: "cut.runbook.json", name: "Cutover", document: runbook! })?.matches[0])
-      .toMatchObject({ field: "Task", relation: "text" });
+      .toMatchObject({ field: "Task", relation: "text", target: { view: "steps", row: "st1", field: "task" } });
     expect(findInDocument(q("sn-test-0001"), { kind: "racks", path: "row-a.racks.json", name: "Row A", document: racks! })?.matches[0])
-      .toMatchObject({ where: "Device core-sw1", field: "Serial", value: "SN-TEST-0001" });
+      .toMatchObject({ where: "Device core-sw1", field: "Serial", value: "SN-TEST-0001", target: { view: "devices", row: "d1", field: "serial" } });
+  });
+
+  it("gives a form field, a plan row, and a splice point a target", () => {
+    const runbook = normalizeRunbook({ ...emptyRunbook("Cutover"), fields: { changeNumber: "CHG-TEST-9" } });
+    expect(findInDocument(q("chg-test-9"), { kind: "runbook", path: "cut.runbook.json", name: "Cutover", document: runbook! })?.matches[0])
+      .toMatchObject({ where: "Change record", target: { view: "record", field: expect.any(String) } });
+    for (const match of findInDocument(q("10.20.0.0/16"), plan())?.matches ?? []) {
+      expect(match.target).toMatchObject({ view: expect.stringMatching(/^(plan|subnets|vlans|hosts)$/), field: expect.any(String) });
+    }
+    const map = normalizeDocument({ ...emptyCableMap("Ring"), closures: [{ id: "sc1", label: "SC-TEST-1" }] });
+    expect(findInDocument(q("sc-test-1"), { kind: "cablemap", path: "ring.cablemap.json", name: "Ring", document: map! })?.matches[0])
+      .toMatchObject({ where: "Splice point SC-TEST-1", target: { splicePoint: "sc1" } });
   });
 
   it("gives a diagram match its source line", () => {

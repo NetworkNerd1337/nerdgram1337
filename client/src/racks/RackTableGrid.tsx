@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -39,6 +40,7 @@ import {
   type RackTableRow,
 } from "../../../server/src/racks/model.ts";
 import { RACK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
+import { rowCellSelector, type OpenAt } from "../lib/openAt";
 
 /** Columns that hold more than one line. */
 const MULTILINE: ReadonlySet<string> = new Set(["notes"]);
@@ -87,6 +89,8 @@ export function RackTableGrid({
   presenting = false,
   onCellDraft,
   planWarnings,
+  openAt = null,
+  onOpened,
 }: {
   doc: RackElevationDocument;
   table: RackTable;
@@ -97,6 +101,9 @@ export function RackTableGrid({
   onCellDraft?: (table: RackTable, rowId: string, columnId: string, value: string, committed: string) => void;
   /** Device address warnings from the IP and VLAN plans that link this rack elevation. */
   planWarnings?: readonly RackPlanWarning[];
+  /** The row and column a link names: its page opens and the cell takes focus. */
+  openAt?: OpenAt | null;
+  onOpened?: () => void;
 }) {
   const spec = RACK_TABLE_SPECS[table];
   const listId = useId();
@@ -111,13 +118,24 @@ export function RackTableGrid({
   const [bulkPatch, setBulkPatch] = useState<Record<string, string>>({});
   const [hint, setHint] = useState("");
   const rows = tableRows(doc, table);
-  const columns = visibleTableColumns(doc, table);
+  /** A column a link names shows until the page or the Columns choice changes, even when the document hides it. */
+  const [linkedColumn, setLinkedColumn] = useState({ table, id: openAt?.field ?? "" });
+  const hiddenHere = doc.hiddenColumns[table].filter((id) => linkedColumn.table !== table || id !== linkedColumn.id);
+  const columns = visibleTableColumns({ hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenHere } }, table);
   const warnings = useMemo(() => validateRackElevation(doc).filter((warning) => warning.table === table), [doc, table]);
   const fromPlans = table === "devices" ? (planWarnings ?? []) : [];
   const groups = useMemo(() => groupRows(filterRows(table, tableRows(doc, table), filter), group), [doc, table, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.rows), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RACK_ROWS_PAGE_KEY, resetKey: `${table}\n${filter}\n${group}` });
   const rowsOf = (item: typeof doc) => tableRows(item, table);
+  const { reveal } = rowPager;
+  const openRow = openAt?.row ?? "";
+  const openSelector = openRow ? rowCellSelector("data-rack-cell", `${table}:${openRow}:`, columns, openAt?.field ?? "") : "";
+  useEffect(() => {
+    if (!openRow) return;
+    reveal(openRow, openSelector);
+    onOpened?.();
+  }, [onOpened, openRow, openSelector, reveal]);
   /** Save a change, then open the page that holds the added or moved row. */
   const changeAndReveal = (next: typeof doc, id?: string) => {
     onChange(next);
@@ -246,7 +264,7 @@ export function RackTableGrid({
             type="button"
             className="btn"
             onClick={() => {
-              setHiddenDraft(doc.hiddenColumns[table]);
+              setHiddenDraft(hiddenHere);
               setColumnsOpen(true);
             }}
           >
@@ -361,6 +379,7 @@ export function RackTableGrid({
           onClose={() => setColumnsOpen(false)}
           onConfirm={() => {
             onChange({ ...doc, hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenDraft } });
+            setLinkedColumn({ table, id: "" });
             setColumnsOpen(false);
           }}
         >

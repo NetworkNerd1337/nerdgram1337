@@ -166,7 +166,7 @@ import {
 import { pageTitle } from "../lib/pageTitle";
 import {
   DASHBOARD_FIND_KINDS,
-  cableValueSearch,
+  cardValueSearch,
   indexValueFind,
   pickMatchReason,
   valueMatchReason,
@@ -3565,12 +3565,7 @@ export function CableMapCards({
   const cards = maps.map((map) => {
     const shared = {
       path: map.path,
-      href:
-        cableMapEditHref(map.path) +
-        (query.trim() &&
-        pickMatchReason(cableMatchReason(map, query, namesOnly), valueMatchReason(valueMatches?.get(map.path), query))?.field === "value"
-          ? cableValueSearch(valueMatches?.get(map.path))
-          : ""),
+      href: cableMapEditHref(map.path) + cardValueSearch(cableMatchReason(map, query, namesOnly), valueMatches?.get(map.path), query),
       meta: {
         path: map.path,
         // File name only. A stored name that does not match is the previous name after a rename or copy, and an untitled diagram is only the file name.
@@ -3698,7 +3693,7 @@ export function CircuitInventoryCards({
   const cards = inventories.map((inventory) => {
     const shared = {
       path: inventory.path,
-      href: circuitInventoryEditHref(inventory.path),
+      href: circuitInventoryEditHref(inventory.path) + cardValueSearch(circuitMatchReason(inventory, query, namesOnly), valueMatches?.get(inventory.path), query),
       meta: {
         path: inventory.path,
         // File name only, as on cable map cards.
@@ -3823,7 +3818,7 @@ export function RunbookCards({
   const cards = runbooks.map((runbook) => {
     const shared = {
       path: runbook.path,
-      href: runbookEditHref(runbook.path),
+      href: runbookEditHref(runbook.path) + cardValueSearch(runbookMatchReason(runbook, query, namesOnly), valueMatches?.get(runbook.path), query),
       meta: {
         path: runbook.path,
         // File name only, as on cable map cards.
@@ -3948,7 +3943,7 @@ export function RackCards({
   const cards = elevations.map((elevation) => {
     const shared = {
       path: elevation.path,
-      href: racksEditHref(elevation.path),
+      href: racksEditHref(elevation.path) + cardValueSearch(racksMatchReason(elevation, query, namesOnly), valueMatches?.get(elevation.path), query),
       meta: {
         path: elevation.path,
         // File name only, as on cable map cards.
@@ -4073,7 +4068,7 @@ export function IpPlanCards({
   const cards = plans.map((plan) => {
     const shared = {
       path: plan.path,
-      href: ipPlanEditHref(plan.path),
+      href: ipPlanEditHref(plan.path) + cardValueSearch(ipPlanMatchReason(plan, query, namesOnly), valueMatches?.get(plan.path), query),
       meta: {
         path: plan.path,
         // File name only, as on cable map cards.

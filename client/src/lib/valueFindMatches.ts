@@ -1,4 +1,7 @@
-import type { FindDocument, FindKind, FindResult } from "../../../server/src/valueFind.ts";
+import type { FindDocument, FindKind, FindMatch, FindResult, FindTarget } from "../../../server/src/valueFind.ts";
+import { libraryEditHref } from "./circuitPaths";
+import { editorHref } from "./diagramSearch";
+import { displayName } from "./paths";
 
 /** The tool document kinds the dashboard search adds value matches to. Diagrams keep their own text search. */
 export const DASHBOARD_FIND_KINDS: readonly FindKind[] = ["cablemap", "circuits", "runbook", "racks", "ipplan"];
@@ -75,10 +78,99 @@ export function pickMatchReason<T extends { field: string }>(local: T | null, va
   return value ?? local;
 }
 
-/** A cable map link that opens on the first matched run or fiber cable. */
-export function cableValueSearch(doc: FindDocument | undefined): string {
-  const target = doc?.matches.find((match) => match.target?.cable || match.target?.fiberCable)?.target;
-  if (target?.cable) return `?cable=${encodeURIComponent(target.cable)}`;
-  if (target?.fiberCable) return `?fiber=${encodeURIComponent(target.fiberCable)}`;
-  return "";
+/** The link search for one match's target. Blank when the match has none. */
+export function targetSearch(target: FindTarget | undefined): string {
+  if (!target) return "";
+  const params = new URLSearchParams();
+  if (target.line) params.set("line", String(target.line));
+  if (target.cable) params.set("cable", target.cable);
+  if (target.fiberCable) params.set("fiber", target.fiberCable);
+  if (target.splicePoint) params.set("splice", target.splicePoint);
+  if (target.view) params.set("view", target.view);
+  if (target.row) params.set("row", target.row);
+  if (target.field) params.set("field", target.field);
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+/** The link search that opens a document on its first match with a target. */
+export function valueSearch(doc: FindDocument | undefined): string {
+  return targetSearch(doc?.matches.find((match) => match.target)?.target);
+}
+
+/** A card's link search: the match when the card shows a value match, or blank when it shows a name, path, or tag match. */
+export function cardValueSearch(local: { field: string } | null, doc: FindDocument | undefined, query: string): string {
+  if (!query.trim()) return "";
+  return pickMatchReason(local, valueMatchReason(doc, query))?.field === "value" ? valueSearch(doc) : "";
+}
+
+const KIND_LABELS: Record<FindKind, string> = {
+  diagram: "Diagram",
+  cablemap: "Cable map",
+  circuits: "Circuit inventory",
+  runbook: "Change runbook",
+  racks: "Rack elevation",
+  ipplan: "IP and VLAN plan",
+};
+
+/** Most value rows the command palette lists. */
+export const PALETTE_VALUE_ROWS = 12;
+/** Most value rows it lists for one document. */
+export const PALETTE_VALUE_ROWS_PER_DOCUMENT = 3;
+
+/** One command palette row: a row or part of a document that holds the value. */
+export type PaletteValueHit = {
+  id: string;
+  path: string;
+  /** The link that opens the match. */
+  href: string;
+  title: string;
+  /** The document kind, then where the value is, such as `Rack elevation · Device core-sw1 · Serial`. */
+  section: string;
+  snippet: string;
+  matchStart: number;
+  matchLength: number;
+  /** Lower is better, on the same scale as diagram search. */
+  rank: number;
+};
+
+const RELATION_RANK = { equal: 0, contains: 2, inside: 3, text: 4 } as const;
+
+/**
+ * Value matches as command palette rows, best first. A row that matches in
+ * several fields is listed once, on its best field. Diagrams are listed only
+ * for an address, a prefix, or a VLAN: other text is what diagram search
+ * already finds, without matching Mermaid keywords.
+ */
+export function paletteValueHits(result: FindResult | null): PaletteValueHit[] {
+  if (!result) return [];
+  const query = result.query;
+  const needle = query.trim().toLowerCase();
+  const hits: PaletteValueHit[] = [];
+  for (const doc of result.documents) {
+    if (doc.kind === "diagram" && result.as === "text") continue;
+    const places = new Map<string, FindMatch>();
+    for (const match of doc.matches) {
+      const best = places.get(match.where);
+      if (!best || RELATION_RANK[match.relation] < RELATION_RANK[best.relation]) places.set(match.where, match);
+    }
+    const best = [...places.values()].toSorted((a, b) => RELATION_RANK[a.relation] - RELATION_RANK[b.relation]);
+    for (const match of best.slice(0, PALETTE_VALUE_ROWS_PER_DOCUMENT)) {
+      const start = match.value.toLowerCase().indexOf(needle);
+      const href =
+        doc.kind === "diagram" ? editorHref(doc.path, match.target?.line, start >= 0 ? query : "") : libraryEditHref(doc.path) + targetSearch(match.target);
+      hits.push({
+        id: `value:${doc.path}:${match.where}`,
+        path: doc.path,
+        href,
+        title: doc.name.trim() || displayName(doc.path),
+        section: [KIND_LABELS[doc.kind], match.where, match.field].filter(Boolean).join(" · "),
+        snippet: match.value,
+        matchStart: Math.max(0, start),
+        matchLength: start >= 0 ? needle.length : 0,
+        rank: RELATION_RANK[match.relation],
+      });
+    }
+  }
+  return hits.toSorted((a, b) => a.rank - b.rank).slice(0, PALETTE_VALUE_ROWS);
 }

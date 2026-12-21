@@ -66,6 +66,7 @@ import {
   type ElevationView,
 } from "./download";
 import { PrintSheet } from "../components/PrintSheet";
+import { useOpenAt } from "../lib/openAt";
 
 type RackView = "elevation" | "site" | RackTable;
 
@@ -138,6 +139,7 @@ export function RackEditor({
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RackView>(() => viewFromParam(searchParams.get("view")));
+  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => setView(viewFromParam(place.view)));
   const [elevationView, setElevationView] = useState<ElevationView>(DEFAULT_ELEVATION_VIEW);
   const onViewKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = RACK_VIEWS.findIndex((item) => item.id === view);
@@ -1012,16 +1014,26 @@ export function RackEditor({
             {view === "elevation" ? (
               <RackElevationView doc={doc} view={elevationView} onView={setElevationView} />
             ) : view === "site" ? (
-              <RackSite doc={doc} readOnly={readOnly} onChange={readOnly ? () => undefined : setDoc} />
+              <RackSite
+                key={linkKey}
+                doc={doc}
+                readOnly={readOnly}
+                openField={openAt?.view === "site" ? openAt.field : ""}
+                onOpened={clearOpenAt}
+                onChange={readOnly ? () => undefined : setDoc}
+              />
             ) : (
               <>
                 <RackTableGrid
+                  key={linkKey}
                   doc={doc}
                   table={view}
                   readOnly={readOnly}
                   onChange={readOnly ? () => undefined : setDoc}
                   onCellDraft={noteCell}
                   planWarnings={planWarnings}
+                  openAt={openAt?.view === view ? openAt : null}
+                  onOpened={clearOpenAt}
                 />
                 {view === "pdus" ? <RackTotalsTable doc={doc} /> : null}
               </>

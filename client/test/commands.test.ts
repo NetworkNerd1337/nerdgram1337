@@ -265,6 +265,35 @@ describe("command palette registry", () => {
     expect(navigated).toEqual(["/edit/NetworkMap.mmd?line=2&find=Firewall"]);
   });
 
+  it("returns value rows that open on the match, without repeating a listed diagram", () => {
+    const value = (path: string, href: string) => ({
+      id: `value:${path}`,
+      path,
+      href,
+      title: path,
+      section: "Rack elevation · Device core-sw1 · Serial",
+      snippet: "SN-TEST-0001",
+      matchStart: 0,
+      matchLength: 12,
+      rank: 0,
+    });
+    const commands = collectCommands(
+      context({
+        query: "SN-TEST-0001",
+        diagramHits: [
+          { path: "A.mmd", name: "A.mmd", title: null, rank: 5, field: "text", label: "Node label", line: 2, snippet: "SN-TEST-0001", matchStart: 0, matchLength: 12 },
+        ],
+        valueHits: [value("A.mmd", "/edit/A.mmd?line=2"), value("Row.racks.json", "/tools/racks/edit/Row.racks.json?view=devices&row=d1&field=serial")],
+      }),
+    );
+    const rows = commands.filter((command) => command.id.startsWith("value:"));
+    expect(rows.map((row) => row.title)).toEqual(["Row.racks.json"]);
+    expect(rows[0]).toMatchObject({ section: "Rack elevation · Device core-sw1 · Serial", detail: "SN-TEST-0001", matchLength: 12 });
+    const navigated: string[] = [];
+    rows[0]?.run(context({ query: "SN-TEST-0001", navigate: (to) => navigated.push(to) }));
+    expect(navigated).toEqual(["/tools/racks/edit/Row.racks.json?view=devices&row=d1&field=serial"]);
+  });
+
   it("treats Ctrl+K and Cmd+K as the palette shortcut and ignores shifted variants", () => {
     expect(
       isPaletteShortcut({ key: "k", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false }),

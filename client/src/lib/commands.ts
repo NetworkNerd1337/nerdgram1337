@@ -6,6 +6,7 @@
  * function. Later issues should register here instead of editing the palette:
  *
  * - #13 full search: `diagramHits` on the context (registered below)
+ * - #962 find a value: `valueHits` on the context (registered below)
  * - #17 new from template: `templateCommands.ts` registers the gallery and each template
  * - #35 linked diagrams: `Link to diagram` is a built-in editor command
  * - #18 Present: `presentCommands.ts` registers it. F5 and Mod-Shift-Enter
@@ -15,6 +16,8 @@
  * Do not bind F5, Mod-Shift-Enter, or Mod-/. Mod-/ toggles a Mermaid comment.
  * Mod-l stays with the browser address bar. Mod-k opens this palette.
  */
+
+import type { PaletteValueHit } from "./valueFindMatches";
 
 export type CommandRoute = "dashboard" | "editor" | "cable" | "circuits" | "runbooks" | "racks" | "ipplans" | "new" | "reference" | "other";
 
@@ -109,6 +112,8 @@ export type CommandContext = {
   conflictOpen: boolean;
   /** Content and name matches for the current palette query. Empty until the search returns. */
   diagramHits?: readonly DiagramSearchCommandHit[];
+  /** Library value matches for the current palette query. Empty until the search returns. */
+  valueHits?: readonly PaletteValueHit[];
 };
 
 export type CommandHostInput = Omit<CommandContext, "query" | "navigate">;
@@ -298,4 +303,25 @@ registerCommandProvider((ctx) => {
       host.navigate(`/edit/${hit.path}${qs ? `?${qs}` : ""}`);
     },
   }));
+});
+
+/** Library value rows for the open palette. A diagram that the search above already lists is left out. */
+registerCommandProvider((ctx) => {
+  if (!ctx.query.trim()) return [];
+  const listed = new Set((ctx.diagramHits ?? []).slice(0, PALETTE_HITS).map((hit) => hit.path));
+  return (ctx.valueHits ?? [])
+    .filter((hit) => !listed.has(hit.path))
+    .map((hit, index) => ({
+      id: hit.id,
+      title: hit.title,
+      section: hit.section,
+      detail: hit.snippet,
+      matchStart: hit.matchStart,
+      matchLength: hit.matchLength,
+      searchOnly: true,
+      matched: true,
+      rank: hit.rank,
+      order: index,
+      run: (host: CommandContext) => host.navigate(hit.href),
+    }));
 });

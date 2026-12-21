@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { validateRunbook } from "../../../server/src/runbooks/grid.ts";
 import {
   RECORD_GROUPS,
@@ -6,6 +6,7 @@ import {
   type RecordFieldSpec,
   type RunbookDocument,
 } from "../../../server/src/runbooks/model.ts";
+import { focusRecordField } from "../lib/openAt";
 
 const GROUP_OPEN_KEY = "nerdgram.runbookRecord.closed";
 
@@ -37,17 +38,32 @@ export function RunbookRecord({
   doc,
   readOnly,
   presenting = false,
+  openField = "",
+  onOpened,
   onChange,
 }: {
   doc: RunbookDocument;
   readOnly: boolean;
   /** Present shows only the fields that have text, with no inputs. */
   presenting?: boolean;
+  /** The field a link names. Its group opens, and the field takes focus. */
+  openField?: string;
+  onOpened?: () => void;
   onChange: (next: RunbookDocument) => void;
 }) {
   const baseId = useId();
-  const [closed, setClosed] = useState<string[]>(() => (presenting ? [] : readClosed()));
+  const [closed, setClosed] = useState<string[]>(() => {
+    if (presenting) return [];
+    const holder = RECORD_GROUPS.find((group) => group.fields.some((spec) => spec.id === openField))?.id;
+    return readClosed().filter((id) => id !== holder);
+  });
   const warnings = useMemo(() => validateRunbook(doc).filter((warning) => warning.stepId === null), [doc]);
+
+  useEffect(() => {
+    if (!openField) return;
+    focusRecordField(openField);
+    onOpened?.();
+  }, [onOpened, openField]);
 
   if (presenting) {
     const groups = RECORD_GROUPS.map((group) => ({
@@ -162,6 +178,7 @@ function RecordField({
       {spec.multiline ? (
         <textarea
           id={id}
+          data-record-field={spec.id}
           rows={4}
           value={value}
           readOnly={readOnly}
@@ -173,6 +190,7 @@ function RecordField({
       ) : (
         <input
           id={id}
+          data-record-field={spec.id}
           value={value}
           readOnly={readOnly}
           list={listId}

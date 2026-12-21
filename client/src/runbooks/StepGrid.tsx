@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -38,6 +39,7 @@ import {
   type StepField,
 } from "../../../server/src/runbooks/model.ts";
 import { RUNBOOK_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
+import { rowCellSelector, type OpenAt } from "../lib/openAt";
 import { stepTargetDocument, stepTargetSuggestions } from "../lib/runbookTargets";
 import { libraryEditHref } from "../lib/circuitPaths";
 
@@ -88,6 +90,8 @@ export function StepGrid({
   presenting = false,
   onCellDraft,
   targets = NO_TARGETS,
+  openAt = null,
+  onOpened,
 }: {
   doc: RunbookDocument;
   onChange: (next: RunbookDocument) => void;
@@ -97,6 +101,9 @@ export function StepGrid({
   onCellDraft?: (stepId: string, columnId: string, value: string, committed: string) => void;
   /** Library documents a step can target: suggested in the Target column, and opened from it. */
   targets?: readonly string[];
+  /** The row and column a link names: its page opens and the cell takes focus. */
+  openAt?: OpenAt | null;
+  onOpened?: () => void;
 }) {
   const listId = useId();
   const [filter, setFilter] = useState("");
@@ -109,13 +116,24 @@ export function StepGrid({
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPatch, setBulkPatch] = useState<Record<string, string>>({});
   const [hint, setHint] = useState("");
-  const columns = visibleStepColumns(doc);
+  /** A column a link names shows until the page or the Columns choice changes, even when the document hides it. */
+  const [linkedColumn, setLinkedColumn] = useState(openAt?.field ?? "");
+  const hiddenHere = doc.hiddenColumns.filter((id) => id !== linkedColumn);
+  const columns = visibleStepColumns({ hiddenColumns: hiddenHere });
   const warnings = useMemo(() => validateRunbook(doc).filter((warning) => warning.stepId !== null), [doc]);
   const numbers = useMemo(() => stepNumbers(doc.steps), [doc.steps]);
   const groups = useMemo(() => groupSteps(filterSteps(doc.steps, filter), group), [doc.steps, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.steps), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: RUNBOOK_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
   const rowsOf = (item: typeof doc) => item.steps;
+  const { reveal } = rowPager;
+  const openRow = openAt?.row ?? "";
+  const openSelector = openRow ? rowCellSelector("data-step-cell", `${openRow}:`, columns, openAt?.field ?? "") : "";
+  useEffect(() => {
+    if (!openRow) return;
+    reveal(openRow, openSelector);
+    onOpened?.();
+  }, [onOpened, openRow, openSelector, reveal]);
   /** Save a change, then open the page that holds the added or moved row. */
   const changeAndReveal = (next: typeof doc, id?: string) => {
     onChange(next);
@@ -247,7 +265,7 @@ export function StepGrid({
             type="button"
             className="btn"
             onClick={() => {
-              setHiddenDraft(doc.hiddenColumns);
+              setHiddenDraft(hiddenHere);
               setColumnsOpen(true);
             }}
           >
@@ -354,6 +372,7 @@ export function StepGrid({
           onClose={() => setColumnsOpen(false)}
           onConfirm={() => {
             onChange({ ...doc, hiddenColumns: hiddenDraft });
+            setLinkedColumn("");
             setColumnsOpen(false);
           }}
         >
