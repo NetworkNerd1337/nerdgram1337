@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** The **Link data** panel in the diagram editor no longer cuts off the **Remove tags** and **Link a document** menus. Each menu opens inside the panel, on its own row, the panel fits inside the window, and a shadow at its top or bottom edge shows when there is more to scroll.
 
 ## 3.5.0 "Lodestar" - 2026-12-21
 

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePopover } from "../hooks/usePopover";
 import { DocsLink } from "./DocsLink";
@@ -74,6 +74,20 @@ export function LinkedDataButton({
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   usePopover(open, setOpen, rootRef, buttonRef, panelRef);
+  useEffect(() => {
+    if (!open) return;
+    // Keep the whole panel, and so its scroll area, inside the window. The CSS cap is
+    // a share of the window height, which runs off the bottom when the panel opens low.
+    const fit = () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const room = Math.max(160, window.innerHeight - panel.getBoundingClientRect().top - 12);
+      panel.style.setProperty("--linked-panel-room", `${Math.floor(room)}px`);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open]);
 
   const shown = groups.filter((group) => group.docs.length > 0);
   const addable = groups.filter((group) => group.onAdd);
