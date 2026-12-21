@@ -3,6 +3,7 @@ import type { CircuitInventoryDocument } from "../../server/src/circuits/model.t
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { RackElevationDocument } from "../../server/src/racks/model.ts";
 import type { RackCableUse } from "../../server/src/cableMap/rackCheck.ts";
+import type { ImpactReport, ImpactSubject } from "../../server/src/impact.ts";
 import type { CircuitEnds } from "../../server/src/circuits/ends.ts";
 import type { PortUsage } from "../../server/src/racks/portLinks.ts";
 import type { PlanForRack } from "../../server/src/ipplans/rackAddresses.ts";
@@ -1326,6 +1327,10 @@ export const api = {
   /** Diagrams that link a cable map or circuit inventory, and the elements that carry its IDs. */
   linkedIdUsage: (kind: LinkedIdKind, path: string) =>
     request<LinkedIdUsage>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/usage?path=${encodeURIComponent(path)}`),
+  /** What depends on a device, cable, fiber cable, or circuit. */
+  readImpact: (subject: { kind: string; path: string; id: string }) => request<ImpactReport>(`/api/impact?${new URLSearchParams(subject).toString()}`),
+  impactSubjects: (query: string) =>
+    request<{ subjects: ImpactSubject[]; more: number }>(`/api/impact/subjects?${new URLSearchParams({ q: query }).toString()}`),
   /** Rack devices and circuit cabling across the library, for a circuit inventory's A and Z ends. */
   readCircuitEnds: () => request<CircuitEnds>("/api/circuits/ends"),
   /** Each named device in a rack elevation, with the documents that use it. */

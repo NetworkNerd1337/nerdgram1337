@@ -29,6 +29,7 @@ import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
+import { readImpact, searchImpactSubjects } from "./impactStore.js";
 import { readCircuitEnds } from "./circuits/endsStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import * as linkedIdUsage from "./linkedIdUsageStore.js";
@@ -673,6 +674,22 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         page: readListPage(req.query as Record<string, unknown>),
       });
       res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/impact", async (req, res) => {
+    try {
+      res.json(await readImpact(req.query));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/impact/subjects", async (req, res) => {
+    try {
+      res.json(await searchImpactSubjects(req.query.q));
     } catch (err) {
       sendError(res, err);
     }

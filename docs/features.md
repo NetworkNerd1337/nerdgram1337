@@ -1636,6 +1636,26 @@ The Template gallery has a **Change runbooks** section after **Circuit inventori
 
 **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). The command palette lists each one as **New change runbook from template:**. Saved runbook templates are `<data>/.templates/runbooks/<id>.json`. `GET` and `POST /api/runbook-templates`, `GET` and `DELETE /api/runbook-templates/:id`, and `POST /api/runbook-templates/:id/rename` list, create, read, delete, and rename them. They are browser routes. `GET /api/v1/runbooks/templates` lists the built-in and saved templates, and `POST /api/v1/runbooks` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
+## Impact view
+
+**Impact view**, under **Tools** in the sidebar and in the command palette, lists what the library records as depending on one thing, before you change it. Search for a device, a cable, a fiber cable, or a circuit, and choose a match. Or open it on a row: choose a cell or select one row, then **Impact**, in a cable map's **Schedule**, a circuit inventory, or a rack elevation's **Devices** tab. The **Fiber strands** tab has **Impact** for the chosen fiber cable. Open edits are saved first.
+
+The page reads the saved library and changes nothing. It answers "if this is out of service, what goes with it?" in up to five tables, each with links that open the row:
+
+| Table | What it lists |
+| --- | --- |
+| Devices | Each device that loses a recorded connection, with the cable or circuit and the port, and how many other cables the device keeps. The far end of an affected circuit is included. A device that keeps none comes first |
+| Circuits | Circuits carried on the affected cabling, and circuits whose A or Z device is the chosen device. An ID that no inventory lists is marked |
+| Cabling | The cable runs, fiber cables, and strands on the path. Cabling reached through a panel or splice is marked **Further along the path** |
+| Addresses | For a device, the hosts an IP and VLAN plan records on it |
+| Documents to check | Diagrams with a `device:`, `cable:`, or `circuit:` tag for any of it, and change runbooks with a step that targets it |
+
+Cabling is followed through patch panels, fiber strands, and splices to the next device, and stops there. A device is a patch panel when its **Role** in a rack elevation is **Patch panel**. With no role recorded, a cable end on the front or rear of a port counts as a panel. Two cables meet at a panel when they name the same port, and not when both are on its front or both on its rear.
+
+It covers recorded cabling only. It does not know about routing, spanning tree, link aggregation, or failover, so a device that loses one cable may keep working, and a missing record is not proof that nothing depends on a cable. Abandoned runs, disconnected circuits, and runbooks with an outcome are left out. When another device has the same name, the page says so, because a circuit or an address gives only the name. Each table lists at most 500 rows.
+
+The same report is `GET /api/v1/impact` and the `nerdgram_impact` MCP tool.
+
 ## Rack elevations
 
 **Rack elevation** is under **Tools**, after **Change runbook**, and **Rack elevations** is in the command palette. A rack elevation records the racks in a room, the devices at their rack units, and the PDUs and feeds that power them. It draws the racks as you would see them standing in the aisle, one rack unit at a time. A rack elevation is a `.racks.json` file in the library, next to diagrams, cable maps, circuit inventories, and change runbooks. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, a circuit inventory, and a change runbook are never rewritten, moved, or deleted by this tool. GitHub sync does not upload `.racks.json` files.

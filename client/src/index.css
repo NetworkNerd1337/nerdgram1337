@@ -11739,6 +11739,87 @@ path.is-inspected {
 .ipplan-where-used .empty-state p {
   margin: 0 0 0.5rem;
 }
+/* Impact view. Theme variables only. */
+.impact-page .impact-search .health-search {
+  max-width: 40rem;
+}
+.impact-page .runbook-group {
+  padding: 0.75rem 1rem;
+}
+.impact-page .runbook-group .cable-hint {
+  margin: 0.5rem 0 0;
+}
+.impact-page .cable-table-scroll {
+  margin-top: 0.6rem;
+}
+.impact-page .ipplan-use-table th,
+.impact-page .ipplan-use-table td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.impact-page .ipplan-use-table {
+  min-width: 44rem;
+}
+.impact-page .ipplan-use-table tbody th {
+  min-width: 9rem;
+}
+.impact-page .ipplan-use-table tbody th.ipplan-mono {
+  min-width: 0;
+  white-space: nowrap;
+}
+.impact-page .ipplan-use-table a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.impact-matches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+.impact-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.45rem 0.6rem;
+}
+.impact-kind {
+  min-width: 5.5rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.impact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.impact-subject {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.impact-page .impact-scope {
+  max-width: 72ch;
+  margin: 0;
+}
+.impact-totals {
+  gap: 0.6rem 1.5rem;
+}
+.impact-notes {
+  margin-top: 0;
+}
+.impact-aside {
+  display: block;
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
 /* Rack device names used in other documents: the Where used table and the rename dialog. Theme variables only. */
 .modal.device-rename-dialog {
   width: min(600px, calc(100vw - 2rem));

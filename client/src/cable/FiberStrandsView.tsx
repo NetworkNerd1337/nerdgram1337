@@ -73,6 +73,7 @@ export function FiberStrandsView({
   onChange,
   cableId,
   onCable,
+  onImpact,
   circuits = null,
 }: {
   doc: CableMapDocument;
@@ -80,6 +81,8 @@ export function FiberStrandsView({
   onChange: (next: CableMapDocument) => void;
   cableId: string;
   onCable: (id: string) => void;
+  /** Open the Impact view on the chosen fiber cable. Left out when the map has no file yet. */
+  onImpact?: (trunkId: string) => void;
   /** Circuit IDs in the library's circuit inventories. Null while unread. With no inventory, nothing is checked. */
   circuits?: CircuitDirectory | null;
 }) {
@@ -264,6 +267,11 @@ export function FiberStrandsView({
         <button type="button" className="btn" disabled={readOnly} onClick={() => void removeCable()}>
           Delete fiber cable
         </button>
+        {onImpact ? (
+          <button type="button" className="btn" onClick={() => onImpact(trunk.id)}>
+            Impact
+          </button>
+        ) : null}
       </div>
       <section className="fiber-section" aria-label="Fiber cable">
         <div className="cable-form fiber-form">

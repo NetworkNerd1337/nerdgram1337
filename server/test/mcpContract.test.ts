@@ -59,6 +59,7 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_circuit_usage: ["path"],
   nerdgram_circuit_retag: ["path", "changes"],
   nerdgram_device_usage: ["path", "device"],
+  nerdgram_impact: ["kind", "path", "id"],
   nerdgram_port_usage: ["path", "device"],
   nerdgram_device_rename: ["path", "changes"],
   nerdgram_tags: ["path"],

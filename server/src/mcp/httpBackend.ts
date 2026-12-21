@@ -356,6 +356,10 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/racks/usage?${query.toString()}`);
       return result.json;
     },
+    async impact(input) {
+      const result = await call("GET", `/api/v1/impact?${new URLSearchParams(input).toString()}`);
+      return result.json;
+    },
     async portUsage(input) {
       toolSegment(input.path, "racks");
       const query = new URLSearchParams({ path: input.path });

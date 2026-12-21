@@ -23,6 +23,7 @@ import {
   updateDiagramTags,
 } from "./diagramTagsStore.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
+import { readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
@@ -713,6 +714,9 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   handlers.getRackDeviceUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "racks");
     res.json(await readDeviceUsage(target.path, req.query.device));
+  });
+  handlers.getImpact = asyncHandler(async (req, res) => {
+    res.json(await readImpact(req.query));
   });
   handlers.getRackPortUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "racks");

@@ -12,6 +12,7 @@ export const PAGE_DOCS = {
   newDiagram: "docs/features.md#new-diagrams",
   generate: "docs/generate-from-data.md",
   health: "docs/features.md#diagram-health-page",
+  impact: "docs/features.md#impact-view",
   editing: "docs/features.md#whos-editing",
   config: "docs/features.md#config-explorer",
   cables: "docs/features.md#cable-maps",

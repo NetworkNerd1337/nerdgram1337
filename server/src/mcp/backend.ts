@@ -95,6 +95,8 @@ export type McpBackend = {
   linkedIdRetag(kind: "cable" | "circuit", input: { path: string; changes: unknown }): Promise<unknown>;
   /** A rack elevation's devices with the documents that use each. */
   deviceUsage(input: { path: string; device?: string }): Promise<unknown>;
+  /** What depends on a device, cable, fiber cable, or circuit. */
+  impact(input: { kind: string; path: string; id: string }): Promise<unknown>;
   portUsage(input: { path: string; device?: string }): Promise<unknown>;
   deviceRename(input: { path: string; changes: unknown }): Promise<unknown>;
   /** Every node and link of a diagram with its tags, and the documents it links. */

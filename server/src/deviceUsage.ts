@@ -70,7 +70,7 @@ export type DeviceRenameResult = {
 /** The device a name stands for, with what tells it apart from others of the same name. */
 export type DeviceScope = { name: string; rack: string; shared: boolean };
 
-type RefEnd = Pick<CableEnd, "rack" | "building" | "floor" | "room">;
+export type RefEnd = Pick<CableEnd, "rack" | "building" | "floor" | "room">;
 type DeviceRef = DeviceUse & { value: string; end?: RefEnd; onPort?: PortRef };
 
 /** The port a cable end or circuit end names, and what is at the other end. */
@@ -134,7 +134,7 @@ function circuitPort(circuit: Circuit, end: "a" | "z"): PortRef {
 }
 
 /** A fiber cable's panel end has no rack of its own. A run patched to it says which rack the panel is in. */
-function trunkEnd(doc: CableMapDocument, trunk: FiberTrunk, side: "source" | "destination"): RefEnd {
+export function trunkEnd(doc: CableMapDocument, trunk: FiberTrunk, side: "source" | "destination"): RefEnd {
   const panel = side === "source" ? trunk.sourcePanel : trunk.destinationPanel;
   const run = doc.runs.find((item) => item.trunkId === trunk.id && item[side].rack.trim() && sameName(item[side].panel, panel));
   return run?.[side] ?? BLANK_END;
@@ -262,6 +262,18 @@ function key(name: string): string {
 /** Whether a rack other than `rack` holds a device with this name. */
 export function nameIsShared(elevation: RackElevationDocument, name: string, rack: string): boolean {
   return elevation.devices.some((device) => sameName(device.name, name) && !sameName(device.rack, rack));
+}
+
+/** Whether a name in a document means one device. `end` is the cable end that gives it. */
+export type DeviceMatcher = (source: FindSource, name: string, end?: RefEnd) => boolean;
+
+export function deviceMatcher(elevationPath: string, elevation: RackElevationDocument, device: RackDevice): DeviceMatcher {
+  const scope: DeviceScope = { name: device.name, rack: device.rack, shared: nameIsShared(elevation, device.name, device.rack) };
+  return (source, name, end) => {
+    if (!sameName(name, device.name)) return false;
+    const link = linkState(source, elevationPath);
+    return link !== null && refersTo({ where: "", field: "", value: name, ...(end ? { end } : {}) }, scope, link === "linked", elevation);
+  };
 }
 
 const KIND_ORDER = new Map<FindKind, number>(FIND_KINDS.map((kind, index) => [kind, index]));

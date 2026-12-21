@@ -81,6 +81,7 @@ export function CircuitGrid({
   presenting = false,
   onCellDraft,
   ends = NO_CIRCUIT_ENDS,
+  onImpact,
   openAt = null,
   onOpened,
 }: {
@@ -90,6 +91,8 @@ export function CircuitGrid({
   /** Present hides the edit toolbar and does not write sort changes back. */
   presenting?: boolean;
   onCellDraft?: (circuitId: string, columnId: string, value: string, committed: string) => void;
+  /** Open the Impact view on a row. Left out when the document has no file yet. */
+  onImpact?: (id: string) => void;
   /** Rack devices and cabling the A and Z ends are checked against. */
   ends?: CircuitEnds;
   /** The row and column a link names: its page opens and the cell takes focus. */
@@ -122,6 +125,8 @@ export function CircuitGrid({
     const ports = row ? endDevicePorts(ends, row, column === "aPort" ? "a" : "z") : [];
     return ports.length > 0 ? ports : circuitSuggestions(doc, column, COLUMN_CHOICES[column] ?? []);
   };
+  const impactId = selected.length === 1 ? selected[0] : focus?.id;
+  const impactRow = doc.circuits.find((circuit) => circuit.id === impactId && circuit.circuitId.trim())?.id ?? "";
   const groups = useMemo(() => groupCircuits(filterCircuits(doc.circuits, filter), group), [doc.circuits, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.circuits), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CIRCUIT_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
@@ -193,6 +198,11 @@ export function CircuitGrid({
           <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateCircuit(doc, focus.id))}>
             Duplicate
           </button>
+          {onImpact ? (
+            <button type="button" className="btn" disabled={!impactRow} onClick={() => onImpact(impactRow)}>
+              Impact
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn"

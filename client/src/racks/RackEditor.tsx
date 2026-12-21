@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useOpenImpact } from "../hooks/useOpenImpact";
 import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
@@ -204,6 +205,7 @@ export function RackEditor({
   }, [savedFromNav, location.hash, location.pathname, location.search, navigate]);
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const openImpact = useOpenImpact(path, setError);
   const escalateToRunbook = useEscalateToRunbook(path, (message) => {
     setHistoryOpen(false);
     setError(message);
@@ -1143,6 +1145,7 @@ export function RackEditor({
                   readOnly={readOnly}
                   onChange={readOnly ? () => undefined : applyEdit}
                   onCellDraft={noteCell}
+                  onImpact={openImpact && ((id) => openImpact("device", id))}
                   planWarnings={planWarnings}
                   portUse={portUse.usage}
                   portUseError={portUse.error}
