@@ -21,6 +21,7 @@ import { writeIpPlan } from "./ipplans/store.js";
 import { isPathLocked } from "./locks.js";
 import { sameName } from "./racks/layout.js";
 import type { RackElevationDocument } from "./racks/model.js";
+import { portUsage, type PortUsage } from "./racks/portLinks.js";
 import { readRackElevation, writeRackElevation } from "./racks/store.js";
 import { writeRunbook } from "./runbooks/store.js";
 import { httpFail } from "./storage.js";
@@ -31,14 +32,33 @@ const MAX_CHANGES = 500;
 const MAX_PATHS = 5000;
 const MAX_NAME_LENGTH = 200;
 
-/** The elevation's devices with the documents that use each. `device` keeps one name. */
-export async function readDeviceUsage(elevationPath: string, device: unknown = ""): Promise<DeviceUsage> {
-  const elevation = await readRackElevation(elevationPath);
+/** The device name a request asks for, or blank for all. */
+function knownDevice(elevation: { path: string; document: RackElevationDocument }, device: unknown): string {
   const only = typeof device === "string" ? device.trim() : "";
   if (only && !elevation.document.devices.some((item) => sameName(item.name, only))) {
     throw httpFail(404, `${elevation.path} has no device named ${only.slice(0, MAX_NAME_LENGTH)}.`, "not_found");
   }
+  return only;
+}
+
+/** The elevation's devices with the documents that use each. `device` keeps one name. */
+export async function readDeviceUsage(elevationPath: string, device: unknown = ""): Promise<DeviceUsage> {
+  const elevation = await readRackElevation(elevationPath);
+  const only = knownDevice(elevation, device);
   return deviceUsage(elevation.path, elevation.document, await readLibrarySources(FIND_KINDS), only);
+}
+
+/** The device ports in the elevation, with the cable runs and circuits on each. `device` keeps one name. */
+export async function readPortUsage(elevationPath: string, device: unknown = ""): Promise<PortUsage> {
+  const elevation = await readRackElevation(elevationPath);
+  const only = knownDevice(elevation, device);
+  return readPortLinks(elevation.path, elevation.document, only);
+}
+
+/** Port links for a document already in hand. An elevation with no ports reads nothing else. */
+export async function readPortLinks(elevationPath: string, document: RackElevationDocument, only = ""): Promise<PortUsage> {
+  const sources = document.ports.length > 0 ? await readLibrarySources(["cablemap", "circuits"]) : [];
+  return portUsage(elevationPath, document, sources, only);
 }
 
 /** Validate renames from a request body. A change to the same text is dropped. */

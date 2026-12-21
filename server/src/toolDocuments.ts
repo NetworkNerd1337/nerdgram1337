@@ -42,8 +42,9 @@ import { IPPLAN_TEMPLATES, ipPlanTemplateById } from "./ipplans/templates.js";
 import { listUserIpPlanTemplates, readUserIpPlanTemplate } from "./ipplans/userTemplates.js";
 import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
 import { rackHostContext, type HostCheckContext } from "./ipplans/hosts.js";
-import { rackPlanAddressWarnings } from "./ipplans/rackAddresses.js";
+import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "./ipplans/rackAddresses.js";
 import { readPlansForRack } from "./ipplans/rackLinks.js";
+import { readPortLinks } from "./deviceUsageStore.js";
 
 import { CABLE_IMPORT_FORMATS, TOOL_KIND_INFO, TOOL_KINDS, toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 
@@ -169,6 +170,7 @@ const KINDS: Record<ToolKind, Kind> = {
     warnings: async (document: RackElevationDocument, filePath: string) => [
       ...validateRackElevation(document),
       ...(await linkedPlanWarnings(document, filePath)),
+      ...(await portLinkWarnings(document, filePath)),
     ],
     csvRows: (document) => rackElevationCsvRows(document),
     importText: (text, name) => ignoredOnly(importRackTable(text, name)),
@@ -224,7 +226,16 @@ async function linkedRackContext(document: IpPlanDocument): Promise<HostCheckCon
 async function linkedPlanWarnings(document: RackElevationDocument, filePath: string): Promise<RackWarning[]> {
   const plans = await readPlansForRack(filePath);
   if (plans.length === 0) return [];
-  return rackPlanAddressWarnings(document.devices, plans).map((warning) => ({ table: "devices", rowId: warning.deviceId, message: warning.message }));
+  return [...rackPlanAddressWarnings(document.devices, plans), ...rackPlanVlanWarnings(document.ports, plans)].map((warning) => ({
+    table: warning.portId ? "ports" : "devices",
+    rowId: warning.portId ?? warning.deviceId,
+    message: warning.message,
+  }));
+}
+
+/** Cable runs and circuits that do not fit the elevation's device ports, as the Ports table shows them. */
+async function portLinkWarnings(document: RackElevationDocument, filePath: string): Promise<RackWarning[]> {
+  return (await readPortLinks(filePath, document)).warnings.map((warning) => ({ table: "ports", rowId: "", message: warning.message }));
 }
 
 /**

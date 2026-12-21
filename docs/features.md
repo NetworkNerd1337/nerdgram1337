@@ -1701,6 +1701,16 @@ Ports stay with their device. Renaming a device, moving it to another rack, or r
 
 **VLAN** is the access or native VLAN, from 1 to 4094. **Tagged VLANs** is a list such as `10,20-30`, or `all` or `none`. Warnings name a port with no name or no device, a port listed twice on one device, a device that is not in the Devices grid, and a VLAN that does not read as one. Nothing blocks a save.
 
+**Connected to** shows the cable runs and circuits that name the port, each with its other end. A link opens that row. Nothing is typed here, and it is not saved in the rack elevation. A cable end matches when its **Panel** and **Rack** are the device's name and rack, and its **Port** is the port. A circuit matches by its A or Z device and port. Common spellings match, so `Gi1/0/1` finds `GigabitEthernet1/0/1`, and panel port `1` finds `01`. The column reads the saved files when the rack elevation opens, after a port or device changes, and when the window regains focus. It is not in exports or Present.
+
+These warnings cover only devices that have ports recorded:
+
+- A cable map or circuit inventory uses a port the device does not list. The ports are listed once per device and document.
+- A port has more than one cable. A patch panel port may have one on the front and one on the rear. Strands of one fiber cable count as one cable. Abandoned runs are not counted.
+- A port's VLAN is in no IP and VLAN plan that links this rack elevation. VLAN 1 is not checked. A tagged range passes when a plan has any VLAN in it.
+
+`GET /api/v1/racks/ports` and the MCP tool `nerdgram_port_usage` return each port's connections and the first two kinds of warning. The document check returns all three.
+
 A NerdGram release from before device ports drops them when it saves the file. If several installs share one folder, upgrade them all before you record ports.
 
 ### Elevation

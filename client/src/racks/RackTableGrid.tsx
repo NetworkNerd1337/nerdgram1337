@@ -10,6 +10,9 @@ import {
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
+import { libraryEditHref } from "../lib/circuitPaths";
+import { targetSearch } from "../lib/valueFindMatches";
+import type { PortLink, PortUsage } from "../../../server/src/racks/portLinks.ts";
 import type { RackPlanWarning } from "../../../server/src/ipplans/rackAddresses.ts";
 import {
   COLUMN_CHOICES,
@@ -102,6 +105,8 @@ export function RackTableGrid({
   presenting = false,
   onCellDraft,
   planWarnings,
+  portUse = null,
+  portUseError = "",
   openAt = null,
   onOpened,
   portDevice = "",
@@ -115,7 +120,10 @@ export function RackTableGrid({
   /** Present hides the edit toolbar and the selection column. */
   presenting?: boolean;
   onCellDraft?: (table: RackTable, rowId: string, columnId: string, value: string, committed: string) => void;
-  /** Device address warnings from the IP and VLAN plans that link this rack elevation. */
+  /** The cable runs and circuits on each port, from the saved document. */
+  portUse?: PortUsage | null;
+  portUseError?: string;
+  /** Device address and port VLAN warnings from the IP and VLAN plans that link this rack elevation. */
   planWarnings?: readonly RackPlanWarning[];
   /** The row and column a link names: its page opens and the cell takes focus. */
   openAt?: OpenAt | null;
@@ -145,7 +153,9 @@ export function RackTableGrid({
   const hiddenHere = doc.hiddenColumns[table].filter((id) => linkedColumn.table !== table || id !== linkedColumn.id);
   const columns = visibleTableColumns({ hiddenColumns: { ...doc.hiddenColumns, [table]: hiddenHere } }, table);
   const warnings = useMemo(() => validateRackElevation(doc).filter((warning) => warning.table === table), [doc, table]);
-  const fromPlans = table === "devices" ? (planWarnings ?? []) : [];
+  const fromPlans = (planWarnings ?? []).filter((warning) => table === (warning.portId ? "ports" : "devices"));
+  const fromLinks = table === "ports" ? (portUse?.warnings ?? []) : [];
+  const links = useMemo(() => (table === "ports" && portUse ? new Map(portUse.ports.map((port) => [port.portId, port.links])) : null), [table, portUse]);
   const device = table === "ports" && portDevice ? doc.devices.find((item) => item.id === portDevice) : undefined;
   const counts = useMemo(() => portCounts(doc), [doc]);
   const groups = useMemo(() => {
@@ -205,7 +215,7 @@ export function RackTableGrid({
   const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
   const showUnits = table === "devices";
   // The port count sits by the device name, where it is on screen without scrolling.
-  const portsAfter = table !== "devices" ? "" : columns.some((column) => column.id === "name") ? "name" : (columns.at(-1)?.id ?? "");
+  const portsAfter = table !== "devices" && !links ? "" : columns.some((column) => column.id === "name") ? "name" : (columns.at(-1)?.id ?? "");
   const deviceEmpty = Boolean(device) && !filter.trim() && pageRows.length === 0;
 
   return (
@@ -345,6 +355,11 @@ export function RackTableGrid({
           </label>
         </div>
       )}
+      {table === "ports" && portUseError ? (
+        <div className="error-banner" role="alert">
+          The cable maps and circuits on these ports could not be read. {portUseError}
+        </div>
+      ) : null}
       {hint ? <p className="cable-note" role="status">{hint}</p> : null}
       {rows.length === 0 ? <p className="empty-state">{EMPTY_TEXT[table]}</p> : null}
       {rows.length > 0 && deviceEmpty ? <p className="empty-state">No ports on {device?.name.trim()} yet. Choose Add ports.</p> : null}
@@ -362,9 +377,15 @@ export function RackTableGrid({
                 <Fragment key={column.id}>
                   <th scope="col">{column.label}</th>
                   {column.id === portsAfter ? (
-                    <th scope="col" className="rack-units-col" title="Ports recorded on the Ports tab.">
-                      Ports
-                    </th>
+                    links ? (
+                      <th scope="col" className="port-links-col" title="The cable runs and circuits that name this port.">
+                        Connected to
+                      </th>
+                    ) : (
+                      <th scope="col" className="rack-units-col" title="Ports recorded on the Ports tab.">
+                        Ports
+                      </th>
+                    )
                   ) : null}
                 </Fragment>
               ))}
@@ -391,6 +412,7 @@ export function RackTableGrid({
                   showUnits={showUnits}
                   portsAfter={portsAfter}
                   counts={counts}
+                  links={links}
                   onPortDevice={onPortDevice}
                   onAddPorts={onAddPorts}
                   onToggle={toggleSelected}
@@ -425,10 +447,18 @@ export function RackTableGrid({
             </datalist>
           ))}
       <div role="status" aria-live="polite">
-        {warnings.length > 0 || fromPlans.length > 0 ? (
+        {warnings.length > 0 || fromPlans.length > 0 || fromLinks.length > 0 ? (
           <div className="cable-warnings">
             {warnings.map((warning, index) => (
               <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
+            ))}
+            {fromLinks.map((warning, index) => (
+              <p key={`link-${index}`}>
+                {warning.message}{" "}
+                <Link className="rack-plan-open" to={portLinkHref(warning.link)} aria-label={`Open ${warning.link.name} at ${warning.link.where}`}>
+                  Open {warning.link.where}
+                </Link>
+              </p>
             ))}
             {fromPlans.map((warning, index) => (
               <p key={`plan-${warning.deviceId}-${index}`}>
@@ -530,6 +560,7 @@ function GroupRows({
   showUnits,
   portsAfter,
   counts,
+  links,
   onPortDevice,
   onAddPorts,
   onToggle,
@@ -551,6 +582,8 @@ function GroupRows({
   showUnits: boolean;
   /** The column a device's port count follows. Blank in the other tables. */
   portsAfter: string;
+  /** What each port connects to. Null outside the Ports grid. */
+  links: ReadonlyMap<string, readonly PortLink[]> | null;
   counts: ReadonlyMap<string, number>;
   onPortDevice?: (deviceId: string) => void;
   onAddPorts?: (deviceId: string) => void;
@@ -607,8 +640,12 @@ function GroupRows({
                     onMove={(rowDelta, colDelta) => onMove(row.id, column.id, rowDelta, colDelta)}
                   />
                 </td>
-                {column.id === portsAfter ? (
-                  <td className="rack-units-col">
+              {column.id === portsAfter && links ? (
+                <td className="port-links-col">
+                  <PortLinks links={links.get(row.id) ?? []} />
+                </td>
+              ) : column.id === portsAfter ? (
+                <td className="rack-units-col">
                     <DevicePorts
                       row={row}
                       count={counts.get(portDeviceKey(row.rack ?? "", row.name ?? "")) ?? 0}
@@ -657,6 +694,33 @@ function DevicePorts({
     <button type="button" className="rack-ports-button" aria-label={`Add ports to ${name}`} onClick={() => onAdd(row.id)}>
       Add ports
     </button>
+  );
+}
+
+function portLinkHref(link: PortLink): string {
+  return libraryEditHref(link.path) + targetSearch(link.target);
+}
+
+/** Connections shown on one port before the rest are only counted. */
+const SHOWN_LINKS = 2;
+
+/** The cable runs and circuits on a port, each a link to its row. */
+function PortLinks({ links }: { links: readonly PortLink[] }) {
+  return links.length === 0 ? null : (
+    <span className="port-links">
+      {links.slice(0, SHOWN_LINKS).map((link, index) => (
+        <Link
+          key={`${link.path}:${link.where}:${index}`}
+          to={portLinkHref(link)}
+          title={`${link.where} in ${link.name}`}
+          aria-label={`Open ${link.where} in ${link.name}${link.far ? `, to ${link.far}` : ""}`}
+        >
+          {link.where.replace(/^(?:Cable|Circuit) /, "")}
+          {link.far ? ` → ${link.far}` : ""}
+        </Link>
+      ))}
+      {links.length > SHOWN_LINKS ? <span title={links.slice(SHOWN_LINKS).map((link) => link.where).join(", ")}>+{links.length - SHOWN_LINKS} more</span> : null}
+    </span>
   );
 }
 

@@ -595,6 +595,7 @@ describe("MCP server", () => {
       await call("nerdgram_document_csv", { path: "Sites/Hall.racks.json" });
       await call("nerdgram_rack_elevation", { path: "Sites/Hall.racks.json" });
       const used = JSON.parse(textOf(await call("nerdgram_device_usage", { path: "Sites/Hall.racks.json" }))) as { devices: { name: string; rack: string }[] };
+      await call("nerdgram_port_usage", { path: "Sites/Hall.racks.json" });
       const device = used.devices[0]!;
       await call("nerdgram_device_rename", { path: "Sites/Hall.racks.json", changes: [{ from: device.name, to: "renamed-device", rack: device.rack }] });
       await call("nerdgram_document_import", { path: "Sites/Campus.cablemap.json", text: "Cable ID,Source panel,Destination panel\nC-1,FPP1,FPP2\n" });

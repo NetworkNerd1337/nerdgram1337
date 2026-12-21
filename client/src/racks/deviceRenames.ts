@@ -62,6 +62,12 @@ export function renameRequest(renames: readonly UsedDeviceRename[], picked: read
 }
 
 /** Names and racks only. Where used changes only when these do. */
+/** Changes when a port's connections could: a port or device is added, renamed, or moved. */
+export function devicePortsKey(doc: RackElevationDocument): string {
+  if (doc.ports.length === 0) return "";
+  return JSON.stringify([doc.devices.map((device) => [device.rack, device.name, device.role]), doc.ports.map((port) => [port.id, port.rack, port.device, port.name])]);
+}
+
 export function deviceNamesKey(doc: RackElevationDocument): string {
   return JSON.stringify(doc.devices.map((device) => [device.id, device.name, device.rack]));
 }

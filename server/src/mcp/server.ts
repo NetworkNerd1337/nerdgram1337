@@ -857,6 +857,20 @@ const TOOLS: ToolDef[] = [
       toolCall(() => backend.deviceUsage({ path: String(args.path), device: typeof args.device === "string" ? args.device : undefined })),
   },
   {
+    name: "nerdgram_port_usage",
+    scope: "read",
+    title: "What a rack device's ports connect to",
+    annotations: readHints,
+    description:
+      "Each port recorded on a rack elevation's devices, with the cable runs and circuits on it. links is empty for a port nothing uses. far is the other end. Port names match across common spellings, such as Gi1/0/1 and GigabitEthernet1/0/1. warnings names ports a cable map or circuit uses that the device does not list, and ports with more than one cable. The document itself holds each port's VLANs, mode, and status.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      device: z.string().optional().describe("Only devices with this name. Case is ignored."),
+    },
+    run: (backend, args) =>
+      toolCall(() => backend.portUsage({ path: String(args.path), device: typeof args.device === "string" ? args.device : undefined })),
+  },
+  {
     name: "nerdgram_device_rename",
     scope: "write",
     title: "Rename a rack device everywhere",

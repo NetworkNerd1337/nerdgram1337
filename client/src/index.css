@@ -10583,6 +10583,14 @@ path.is-inspected {
   overflow: auto;
   padding-bottom: 4.5rem;
 }
+/* Fit leaves room for this margin on each side of a grid. */
+.cable-present .cable-present-grid {
+  padding-inline: 1rem;
+}
+.cable-present .cable-present-grid > .runbook-summary {
+  margin-bottom: 0.75rem;
+  text-align: center;
+}
 .cable-present .cable-present-hierarchy {
   position: absolute;
   left: 50%;
@@ -10707,11 +10715,35 @@ path.is-inspected {
 }
 .rack-table td.rack-units-col,
 .rack-table th.rack-units-col {
+  padding-right: 0.65rem;
+  padding-left: 0.5rem;
   text-align: right;
   white-space: nowrap;
   color: var(--ink-soft);
 }
+.rack-table .port-links-col {
+  min-width: 11rem;
+  max-width: 20rem;
+}
+.rack-table th.port-links-col {
+  padding-left: 0.7rem;
+}
+.port-links {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.port-links a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.port-links > span {
+  color: var(--ink-soft);
+}
 .rack-ports-button {
+  margin-right: -0.45rem;
   padding: 0.2rem 0.45rem;
   border: 0;
   border-radius: 4px;
@@ -10732,6 +10764,12 @@ path.is-inspected {
 .add-ports-dialog .cable-field :is(input, select) {
   width: 100%;
   margin: 0;
+}
+.add-ports-dialog .cable-field + .cable-field {
+  margin-top: var(--dialog-gap);
+}
+.add-ports-dialog .port-value-fields .cable-field {
+  margin-top: 0;
 }
 .port-value-fields {
   display: grid;

@@ -29,7 +29,7 @@ import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
-import { parseDeviceRenames, readDeviceUsage, renameDevices } from "./deviceUsageStore.js";
+import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
@@ -1513,6 +1513,19 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       res.json(await readDeviceUsage(filePath, req.query.device));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/racks/ports", async (req, res) => {
+    try {
+      const filePath = String(req.query.path || "");
+      if (!filePath) {
+        res.status(400).json({ error: "path is required", code: "invalid" });
+        return;
+      }
+      res.json(await readPortUsage(filePath, req.query.device));
     } catch (err) {
       sendError(res, err);
     }

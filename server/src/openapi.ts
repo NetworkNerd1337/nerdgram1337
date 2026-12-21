@@ -100,6 +100,14 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     tag: "Rack elevations",
   },
   {
+    method: "get",
+    path: "/racks/ports",
+    scope: "read",
+    operationId: "getRackPortUsage",
+    summary: "Each device port in a rack elevation, with the cable runs and circuits on it and any warnings.",
+    tag: "Rack elevations",
+  },
+  {
     method: "post",
     path: "/racks/rename-devices",
     scope: "write",

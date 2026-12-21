@@ -50,11 +50,11 @@ import { RackTableGrid } from "./RackTableGrid";
 import { RackSite } from "./RackSite";
 import { RackPresent } from "./RackPresent";
 import { DeviceRenameDialog } from "./DeviceRenameDialog";
-import { deviceNamesKey, renameRequest, renameSummary, usedDeviceRenames, type UsedDeviceRename } from "./deviceRenames";
+import { deviceNamesKey, devicePortsKey, renameRequest, renameSummary, usedDeviceRenames, type UsedDeviceRename } from "./deviceRenames";
 import { useDocumentUsage } from "../hooks/useDocumentUsage";
 import { RackCableWhereUsed } from "./RackCableWhereUsed";
 import { useRackPlans } from "../hooks/useRackPlans";
-import { rackPlanAddressWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
+import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
 import { RackElevationView, RackSummaryLine, RackTotalsTable } from "./RackElevationView";
 import {
   DEFAULT_ELEVATION_VIEW,
@@ -113,6 +113,7 @@ function copyDisplayName(name: string): string {
 }
 
 /** Every document that names a device in this rack elevation. */
+const readPortUses = (path: string) => Promise.resolve().then(() => api.rackPortUsage(path));
 const readDeviceUses = (path: string) => Promise.resolve().then(() => api.rackDeviceUsage(path));
 
 /**
@@ -145,10 +146,20 @@ export function RackEditor({
   const deviceUse = useDocumentUsage(readDeviceUses, path);
   const refreshUses = deviceUse.refresh;
   const usesRef = deviceUse.usageRef;
+  // Only a rack elevation with ports reads the cable maps and circuits for them.
+  const portsPath = doc && doc.ports.length > 0 ? path : "";
+  const portUse = useDocumentUsage(readPortUses, portsPath);
+  const refreshPorts = portUse.refresh;
+  useEffect(() => {
+    if (!portsPath) return;
+    const pull = () => refreshPorts();
+    window.addEventListener("focus", pull);
+    return () => window.removeEventListener("focus", pull);
+  }, [portsPath, refreshPorts]);
   const [renamePrompt, setRenamePrompt] = useState<{ next: RackElevationDocument; renames: UsedDeviceRename[] } | null>(null);
   const [renameNotice, setRenameNotice] = useState("");
   const linkingPlans = useRackPlans(path);
-  const planWarnings = useMemo(() => (doc && linkingPlans.length > 0 ? rackPlanAddressWarnings(doc.devices, linkingPlans) : []), [doc, linkingPlans]);
+  const planWarnings = useMemo(() => (doc && linkingPlans.length > 0 ? [...rackPlanAddressWarnings(doc.devices, linkingPlans), ...rackPlanVlanWarnings(doc.ports, linkingPlans)] : []), [doc, linkingPlans]);
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
   const [view, setView] = useState<RackView>(() => viewFromParam(searchParams.get("view")));
@@ -231,6 +242,7 @@ export function RackEditor({
   const flushTail = useRef(Promise.resolve());
   /** Device names and racks as last saved here, so only a change to them reads the uses again. */
   const namesRef = useRef("");
+  const portsKeyRef = useRef("");
 
   useEffect(() => {
     if (presenting || searchParams.get("present") !== "1") return;
@@ -346,6 +358,7 @@ export function RackEditor({
           if (dead) return;
           setDoc(loaded.document);
           namesRef.current = deviceNamesKey(loaded.document);
+          portsKeyRef.current = devicePortsKey(loaded.document);
           setSavedJson(JSON.stringify(loaded.document));
           setHash(loaded.hash);
           setPath(loaded.path);
@@ -575,6 +588,11 @@ export function RackEditor({
           namesRef.current = names;
           refreshUses(currentPath);
         }
+        const ports = devicePortsKey(current);
+        if (portsKeyRef.current !== ports) {
+          portsKeyRef.current = ports;
+          if (ports) refreshPorts(currentPath);
+        }
         const latest = JSON.stringify(docRef.current);
         setHash(saved.hash);
         hashRef.current = saved.hash;
@@ -617,7 +635,7 @@ export function RackEditor({
         }
       }
     }
-  }, [onSaved, refreshUses, usesRef]);
+  }, [onSaved, refreshPorts, refreshUses, usesRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -1126,6 +1144,8 @@ export function RackEditor({
                   onChange={readOnly ? () => undefined : applyEdit}
                   onCellDraft={noteCell}
                   planWarnings={planWarnings}
+                  portUse={portUse.usage}
+                  portUseError={portUse.error}
                   openAt={openAt?.view === view ? openAt : null}
                   onOpened={clearOpenAt}
                   portDevice={portDevice}

@@ -9,13 +9,14 @@
  * functions touch no disk.
  */
 import { closureMatchesEnd } from "./cableMap/fiber.js";
-import type { CableEnd, CableMapDocument, FiberTrunk } from "./cableMap/model.js";
+import type { CableEnd, CableMapDocument, CableRun, FiberTrunk } from "./cableMap/model.js";
+import type { Circuit } from "./circuits/model.js";
 import { deviceTag, deviceTagId, mapLayerTags, tagTokenSpans } from "./diagramLayers.js";
 import { linkedDocuments } from "./linkedDocuments.js";
 import { normalizeRackPath } from "./ipplans/model.js";
 import { sameName } from "./racks/layout.js";
 import { followDevicePorts } from "./racks/ports.js";
-import type { RackElevationDocument } from "./racks/model.js";
+import type { RackDevice, RackElevationDocument } from "./racks/model.js";
 import { stepLabel, stepNumbers } from "./runbooks/model.js";
 import { FIND_KINDS, type FindKind, type FindSource, type FindTarget } from "./valueFind.js";
 
@@ -70,7 +71,20 @@ export type DeviceRenameResult = {
 export type DeviceScope = { name: string; rack: string; shared: boolean };
 
 type RefEnd = Pick<CableEnd, "rack" | "building" | "floor" | "room">;
-type DeviceRef = DeviceUse & { value: string; end?: RefEnd };
+type DeviceRef = DeviceUse & { value: string; end?: RefEnd; onPort?: PortRef };
+
+/** The port a cable end or circuit end names, and what is at the other end. */
+type PortRef = {
+  port: string;
+  /** `front` or `rear` when a cable end says which. */
+  side: string;
+  far: string;
+  /** The fiber cable a run is a strand of. Blank for a run of its own. */
+  trunkId: string;
+  /** An abandoned run or a disconnected circuit. */
+  retired: boolean;
+  target?: FindTarget;
+};
 
 const PLACE_FIELDS = ["building", "floor", "room"] as const;
 const BLANK_END: RefEnd = { rack: "", building: "", floor: "", room: "" };
@@ -89,6 +103,34 @@ function linkState(source: FindSource, elevationPath: string): "linked" | "named
   if (!links || links.length === 0) return "named";
   const wanted = normalizeRackPath(elevationPath).toLowerCase();
   return links.some((link) => normalizeRackPath(link).toLowerCase() === wanted) ? "linked" : null;
+}
+
+function joinWords(...parts: string[]): string {
+  return parts.map((part) => part.trim()).filter(Boolean).join(" ");
+}
+
+function runPort(run: CableRun, near: CableEnd, far: CableEnd, target?: FindTarget): PortRef {
+  const side = near.side.trim().toLowerCase();
+  return {
+    port: near.port.trim(),
+    side: side === "front" || side === "rear" ? side : "",
+    far: joinWords(far.panel || far.rack, far.port) || far.outlet.trim(),
+    trunkId: run.trunkId.trim(),
+    retired: run.status.trim().toLowerCase() === "abandoned",
+    ...(target ? { target } : {}),
+  };
+}
+
+function circuitPort(circuit: Circuit, end: "a" | "z"): PortRef {
+  const far = end === "a" ? "z" : "a";
+  return {
+    port: circuit[`${end}Port`].trim(),
+    side: "",
+    far: joinWords(circuit[`${far}Device`], circuit[`${far}Port`]) || circuit[`${far}Site`].trim(),
+    trunkId: "",
+    retired: circuit.status.trim().toLowerCase() === "disconnected",
+    target: { row: circuit.id, field: `${end}Port` },
+  };
 }
 
 /** A fiber cable's panel end has no rack of its own. A run patched to it says which rack the panel is in. */
@@ -129,8 +171,8 @@ function mapDeviceRefs(source: FindSource, next: (ref: DeviceRef) => string | nu
       const doc = source.document;
       const runs = doc.runs.map((run) => {
         const at = { where: `Cable ${run.label.trim() || run.id}`, ...(run.label.trim() ? { target: { cable: run.label.trim() } } : {}) };
-        const from = visit({ ...at, field: "A end panel", value: run.source.panel, end: run.source });
-        const to = visit({ ...at, field: "Z end panel", value: run.destination.panel, end: run.destination });
+        const from = visit({ ...at, field: "A end panel", value: run.source.panel, end: run.source, onPort: runPort(run, run.source, run.destination, at.target) });
+        const to = visit({ ...at, field: "Z end panel", value: run.destination.panel, end: run.destination, onPort: runPort(run, run.destination, run.source, at.target) });
         if (from === run.source.panel && to === run.destination.panel) return run;
         return { ...run, source: { ...run.source, panel: from }, destination: { ...run.destination, panel: to } };
       });
@@ -151,8 +193,8 @@ function mapDeviceRefs(source: FindSource, next: (ref: DeviceRef) => string | nu
     case "circuits": {
       const circuits = source.document.circuits.map((circuit) => {
         const where = `Circuit ${circuit.circuitId.trim() || circuit.id}`;
-        const a = visit({ where, field: "A device", value: circuit.aDevice, target: { row: circuit.id, field: "aDevice" } });
-        const z = visit({ where, field: "Z device", value: circuit.zDevice, target: { row: circuit.id, field: "zDevice" } });
+        const a = visit({ where, field: "A device", value: circuit.aDevice, target: { row: circuit.id, field: "aDevice" }, onPort: circuitPort(circuit, "a") });
+        const z = visit({ where, field: "Z device", value: circuit.zDevice, target: { row: circuit.id, field: "zDevice" }, onPort: circuitPort(circuit, "z") });
         return a === circuit.aDevice && z === circuit.zDevice ? circuit : { ...circuit, aDevice: a, zDevice: z };
       });
       return changed ? { ...source, document: { ...source.document, circuits } } : source;
@@ -266,6 +308,33 @@ export function deviceUsage(
     row.documents.sort((a, b) => (KIND_ORDER.get(a.kind) ?? 0) - (KIND_ORDER.get(b.kind) ?? 0) || a.path.localeCompare(b.path));
   }
   return { path: elevationPath, devices: rows };
+}
+
+export type DevicePortRef = PortRef & { where: string };
+
+/** Each cable end and circuit end in the document that names a device in this elevation and a port on it. */
+export function devicePortRefs(
+  elevationPath: string,
+  elevation: RackElevationDocument,
+  source: FindSource,
+): { device: RackDevice; ref: DevicePortRef }[] {
+  const link = linkState(source, elevationPath);
+  if (!link) return [];
+  const byName = new Map<string, { device: RackDevice; scope: DeviceScope }[]>();
+  for (const device of elevation.devices) {
+    if (!device.name.trim()) continue;
+    const scope = { name: device.name, rack: device.rack, shared: nameIsShared(elevation, device.name, device.rack) };
+    byName.set(key(device.name), [...(byName.get(key(device.name)) ?? []), { device, scope }]);
+  }
+  const out: { device: RackDevice; ref: DevicePortRef }[] = [];
+  mapDeviceRefs(source, (ref) => {
+    if (!ref.onPort?.port) return null;
+    for (const { device, scope } of byName.get(key(ref.value)) ?? []) {
+      if (refersTo(ref, scope, link === "linked", elevation)) out.push({ device, ref: { ...ref.onPort, where: ref.where } });
+    }
+    return null;
+  });
+  return out;
 }
 
 /** A rename with the device it is about worked out. */

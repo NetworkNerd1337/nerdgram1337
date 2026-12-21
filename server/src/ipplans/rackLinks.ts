@@ -82,7 +82,7 @@ export async function readPlansForRack(elevationPath: string): Promise<PlanForRa
     try {
       const { document } = await readIpPlan(summary.path);
       if (!planLinksElevation(document, elevationPath)) continue;
-      out.push({ path: summary.path, name: document.name.trim() || summary.path, subnets: document.subnets, hosts: document.hosts });
+      out.push({ path: summary.path, name: document.name.trim() || summary.path, subnets: document.subnets, hosts: document.hosts, vlans: document.vlans });
     } catch {
       // An unreadable plan is reported where it is listed.
     }

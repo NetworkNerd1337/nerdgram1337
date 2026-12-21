@@ -22,7 +22,7 @@ import {
   updateDiagramTags,
 } from "../diagramTagsStore.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
-import { parseDeviceRenames, readDeviceUsage, renameDevices } from "../deviceUsageStore.js";
+import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
@@ -318,6 +318,9 @@ export function createLocalBackend(options: {
     },
     deviceUsage(input) {
       return readDeviceUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);
+    },
+    portUsage(input) {
+      return readPortUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);
     },
     deviceRename(input) {
       return renameDevices(toolDocuments.requireToolPath(input.path, "racks").path, parseDeviceRenames(input.changes));

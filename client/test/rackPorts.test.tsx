@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RackTable } from "../../server/src/racks/model.ts";
+import type { PortLink, PortUsage } from "../../server/src/racks/portLinks.ts";
 import { templateBranchRack } from "../../server/src/racks/templates.ts";
 import { AddPortsDialog } from "../src/racks/AddPortsDialog";
 import { RackTableGrid } from "../src/racks/RackTableGrid";
@@ -65,7 +66,38 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
+const RUN: PortLink = {
+  kind: "cablemap",
+  path: "Campus.cablemap.json",
+  name: "Campus",
+  where: "Cable C-1",
+  far: "PP-01 1",
+  target: { cable: "C-1" },
+};
+
 describe("device ports", () => {
+  it("links each port's cable run, and each warning's document", async () => {
+    const doc = templateBranchRack();
+    const port = doc.ports[0]!;
+    const portUse: PortUsage = {
+      path: "Hall.racks.json",
+      ports: [{ portId: port.id, rack: port.rack, device: port.device, name: port.name, links: [RUN, RUN, RUN] }],
+      warnings: [{ rack: port.rack, device: port.device, message: "Campus uses a port that br01-sw1 does not list: Gi9.", link: RUN }],
+    };
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <RackTableGrid doc={doc} table="ports" onChange={() => undefined} portUse={portUse} />
+        </MemoryRouter>,
+      ),
+    );
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(".port-links a")];
+    expect(links.map((link) => link.textContent)).toEqual(["C-1 → PP-01 1", "C-1 → PP-01 1"]);
+    expect(links[0]!.getAttribute("href")).toContain("Campus.cablemap.json?cable=C-1");
+    expect(document.querySelector(".port-links")!.textContent).toContain("+1 more");
+    expect(document.querySelector(".cable-warnings a")!.getAttribute("href")).toContain("cable=C-1");
+  });
+
   it("opens one device's ports from the Devices grid", async () => {
     await act(async () => byLabel("Show 50 ports on br01-sw2")!.click());
     expect(portCells("br01-sw2")).toBe(50);
