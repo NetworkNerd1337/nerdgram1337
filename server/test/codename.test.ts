@@ -49,6 +49,7 @@ describe("code names", () => {
       "3.1.5": "Longitude",
       "3.2": "Equator",
       "3.2.5": "Sextant",
+      "3.5": "Lodestar",
     });
     expect(codenameForVersion("1.4.8", map)).toBe("Atlas");
     expect(codenameForVersion("1.0.5", map)).toBe("Atlas");
@@ -115,7 +116,12 @@ describe("code names", () => {
     expect(codenameForVersion("3.2.5", map)).toBe("Sextant");
     expect(codenameForVersion("3.2.6", map)).toBe("Sextant");
     expect(codenameForVersion("3.2.10", map)).toBe("Sextant");
-    expect(codenameForVersion("3.3.0", map)).toBeNull();
+    // 3.3 and 3.4 were skipped. A name covers later minors until the next key.
+    expect(codenameForVersion("3.3.0", map)).toBe("Sextant");
+    expect(codenameForVersion("3.4.0", map)).toBe("Sextant");
+    expect(codenameForVersion("3.5.0", map)).toBe("Lodestar");
+    expect(codenameForVersion("3.5.1", map)).toBe("Lodestar");
+    expect(codenameForVersion("3.6.0", map)).toBeNull();
     expect(releaseCodename("3.0.0", 'v3.0.0 "<script>alert(1)</script>"', map)).toBe("Horizon");
     expect(codenameForVersion("not-a-version", map)).toBeNull();
     expect(releaseCodename("1.6.0", 'v1.6.0 "Nope"', map)).toBe("Galileo");

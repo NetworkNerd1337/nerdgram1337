@@ -1,6 +1,6 @@
 # Roadmap
 
-3.2.10 Sextant is the current release, a maintenance release on the 3.2 line. 3.2.5 shipped 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant. The next milestone is not chosen yet. This is a plan, not a commitment. Scope and order can change.
+3.5.0 Lodestar is the current release. It moves the diagram engine to Mermaid 13 and joins the library's tools through linked-data checks. 3.2.10 Sextant is the previous release. The next milestone is not chosen yet. This is a plan, not a commitment. Scope and order can change.
 
 [Back to the documentation index](README.md)
 
@@ -20,12 +20,13 @@
 - [3.1.5 Longitude](#315-longitude)
 - [3.2.0 Equator](#320-equator)
 - [3.2.5 Sextant](#325-sextant)
+- [3.5.0 Lodestar](#350-lodestar)
 - [Later milestones](#later-milestones)
 - [Future ideas (not committed)](#future-ideas-not-committed)
 
 ## Where we are
 
-The current release is 3.2.10 Sextant, a maintenance release on the 3.2 line. 3.2.5 Sextant is the previous release. 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant were built in order and published together as v3.2.5. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. The next milestone is not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
+The current release is 3.5.0 Lodestar. 3.2.10 Sextant, a maintenance release on the 3.2 line, is the previous release. There was no 3.3 or 3.4 release. 3.1.0 Latitude, 3.1.5 Longitude, 3.2.0 Equator, and 3.2.5 Sextant were built in order and published together as v3.2.5. There was no separate 3.1.0, 3.1.5, or 3.2.0 release. The next milestone is not chosen yet. Which versions are supported, when a release was deprecated, and the code names are in [Versioning and releases](releases.md). Patch notes are in the changelog.
 
 NerdGram stays a local, on-demand, code-first diagram tool. It does not discover the network, poll devices, or store device credentials. How data gets into a diagram today is [Generate from data](generate-from-data.md) and [Translators](translators.md).
 
@@ -49,7 +50,8 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 3.1.0 | Latitude | Released in v3.2.5. Carrier circuit inventory. |
 | 3.1.5 | Longitude | Released in v3.2.5. Change runbooks for CAB review. |
 | 3.2.0 | Equator | Released in v3.2.5. Rack elevations with power. |
-| 3.2.5 | Sextant | Released. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. 3.2.10 is the current release. |
+| 3.2.5 | Sextant | Released. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. 3.2.10 is the last 3.2 release. |
+| 3.5.0 | Lodestar | Current release. Mermaid 13. Linked-data checks and Where used across the library's tools. Mixed-release warning on a shared folder. |
 
 ## 2.5.0 Crossstaff
 
@@ -175,7 +177,7 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.5 Sextant
 
-Released as v3.2.5. It also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. 3.2.10 is the current release on this line, and 3.2.5 is the previous release. [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
+Released as v3.2.5. It also ships 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator. 3.2.10 is the last release on this line. [Fiber strands and splices](features.md#fiber-strands-and-splices) describes it. This is not a separate tool, and it does not add a document type. It extends cable map documents that are already in the library. It is a polished part of the fiber side of Cable maps, on the cables, endpoints, and nodes already on the map. There is no login.
 
 ### Strands
 
@@ -189,9 +191,29 @@ A splice closure, and optionally a patch or termination panel, is a node on the 
 
 You can follow one strand across splices from end to end on that map. Strand and splice details export with the standard export function and its types and targets, for example a splice report or a splice matrix, beside the exports Cable maps already has.
 
+## 3.5.0 Lodestar
+
+Released as v3.5.0, after 3.2.10. There was no 3.3 or 3.4 release. The minor number moved to 5 because the diagram engine changed. [Upgrading to 3.5.0 Lodestar](upgrading.md#upgrading-to-350-lodestar) has what changes for an existing install. This adds no document type and no login.
+
+### Mermaid 13
+
+NerdGram bundles Mermaid 13 with its ELK, grid, tidy-tree, hand-drawn, and math plugins, in the app, the server, the CLI, and MCP. It still works with no network. The Theme, Look, and Layout menus list Mermaid 13's choices. A file with no theme keeps the Mermaid 12 look. The syntax reference covers all of Mermaid 13.
+
+### Linked data across the tools
+
+Diagrams, cable maps, circuit inventories, rack elevations, IP and VLAN plans, and change runbooks check each other. Linked-data checks warn about IDs, circuits, VLANs, subnets, devices, and management addresses that a linked document does not know. **Where used** lists what links a document and can rewrite tags when an ID changes. **Escalate to change runbook** works from every tool's history. The Config explorer checks a pasted configuration against an IP plan.
+
+### Lenses and automation
+
+**Present this lens** and **Use current lens** take a lens out of the editor. The topology view has the same lens row. `/api/v1`, the CLI, and MCP render a lens and read and edit tags and linked documents.
+
+### Shared folders
+
+Each install on a shared folder records its release. The data folder banner, Settings, and `nerdgram doctor` warn when installs run different releases, and **Who's editing** shows each install's release.
+
 ## Later milestones
 
-3.1.0 Latitude through 3.2.5 Sextant are released in v3.2.5. Later milestones are not chosen yet.
+3.1.0 Latitude through 3.2.5 Sextant are released in v3.2.5. 3.5.0 Lodestar is released in v3.5.0. Later milestones are not chosen yet.
 
 ## Future ideas (not committed)
 
