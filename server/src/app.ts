@@ -357,6 +357,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const parsed = parseInstanceName(req.body?.name);
       if (!parsed.ok) throw httpFail(400, parsed.error, "invalid");
       await saveInstanceName(parsed.name);
+      // Other installs on a shared folder read the new name from the presence file.
+      const { presenceIdentityChanged } = await import("./instancePresence.js");
+      await presenceIdentityChanged().catch(() => undefined);
       res.json(await instanceStatus());
     } catch (err) {
       sendError(res, err);
@@ -391,6 +394,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/doctor", async (_req, res) => {
     const { ensureDataPrepared, dataHealthReport } = await import("./dataHealth.js");
     await ensureDataPrepared();
+    const { refreshPresence } = await import("./instancePresence.js");
+    await refreshPresence().catch(() => undefined);
     const data = dataHealthReport();
     res.json({
       ok: true,

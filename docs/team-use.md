@@ -35,13 +35,13 @@ A second browser on this process is "another window on this computer". A save st
 
 Each person runs NerdGram. Point every install at the same folder on an SMB or NFS share.
 
-**Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short.
+**Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short. Releases after 3.2.10 warn when an install on the folder runs another release, and name that install.
 
 - In Settings, set Diagram folder to that share. That value is `NERDGRAM_DATA_DIR`. It is stored in the instance file on that computer, not on the share. It applies on the next start.
 - If the shell, a service file, or Docker already set `NERDGRAM_DATA_DIR`, the box is read-only and names the source. In Docker, change the volume mount.
 - Leave `NERDGRAM_STRICT_INSTANCE` unset. When it is `1`, `true`, `yes`, or `on`, NerdGram refuses to start while another copy holds the folder.
 - Pin every Docker install to the same `:vX.Y.Z`. [Pin a version](upgrading.md#pin-a-version) has the tag. `:latest` moves only after a pull.
-- Set **Instance name** in Settings, for example `Lab laptop`. A name you type is at most 32 characters. Blank means the hostname. The name is used the next time a diagram is opened. It does not need a restart.
+- Set **Instance name** in Settings, for example `Lab laptop`. A name you type is at most 32 characters. Blank means the hostname. The name is used the next time a diagram is opened. It does not need a restart. Other installs on the folder use the same name in the mixed-release warning. A new name reaches them as soon as you save it.
 
 A second install on this folder is expected. The data-folder note says another NerdGram is using the folder. That is not a warning.
 
@@ -88,7 +88,7 @@ These are remembered in this browser, not in the library:
 
 - Opening a diagram writes a lock. The editor heartbeats every 15 seconds by updating that file in place.
 - Another install can take over only after the holder closes the diagram, or after the heartbeat is older than 90 seconds. A crashed process of this same install on this computer drops its own lock right away.
-- They see who has it: the instance name, and the hostname when the two differ. **Who's editing** in the sidebar lists those locks for the whole library. It is read-only.
+- They see who has it: the instance name, and the hostname when the two differ. **Who's editing** in the sidebar lists those locks for the whole library, with the release of each install. A lock from 3.2.10 or earlier shows **Older release**. It is read-only.
 - A save that lost the race says the file changed on disk. NerdGram does not merge the two edits.
 - The install that does not hold `.meta/instance-lock.json` pauses background GitHub sync, update checks, and diagram sighting writes. Editor locks still say who has a diagram open.
 - Recreating a container gets a new instance id only while the old `.meta/instance-lock.json` is still fresh, under 45 seconds. Diagram locks from that old container then wait out 90 seconds. Otherwise the only container keeps the id from `.meta/instance.json`.

@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { onInstanceStartupNote, resetInstanceStartupForTests } from "./instanceConfig.js";
 import { syncFolderMessage } from "./syncFolderHint.js";
+import { resetPresenceForTests, versionIssues } from "./instancePresence.js";
 import { claimInstanceLock, currentInstanceConflict, resetInstanceLockForTests, StrictInstanceConflict, type InstanceConflict } from "./instanceLock.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, META_DIR_NAME } from "./paths.js";
 import {
@@ -100,6 +101,7 @@ export function resetDataHealthForTests(): void {
   resetInstanceLockForTests();
   resetInstanceStartupForTests();
   resetSchemaForTests();
+  resetPresenceForTests();
 }
 
 /** Refuse a save when the startup check already found the data folder cannot be written. */
@@ -167,9 +169,11 @@ export function upgradeBlockers(report: Pick<DataHealthReport, "writable" | "iss
 }
 
 export function dataHealthReport(): DataHealthReport {
+  // Mixed releases are worked out from the latest presence refresh, not recorded once.
+  const all = [...issues, ...versionIssues()];
   const report: DataHealthReport = {
-    status: statusOf(issues, writable),
-    issues: issues.map((issue) => ({ ...issue })),
+    status: statusOf(all, writable),
+    issues: all.map((issue) => ({ ...issue })),
     syncFolder,
     instanceConflict: currentInstanceConflict(),
     freeBytes,

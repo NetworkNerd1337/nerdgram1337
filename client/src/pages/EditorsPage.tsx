@@ -30,6 +30,8 @@ type EditorRow = {
   instanceName: string;
   hostname: string;
   instanceId: string;
+  /** Empty when the lock was written by 3.2.10 or earlier. */
+  appVersion?: string;
   acquiredAt: string;
   stale: boolean;
 };
@@ -170,6 +172,7 @@ export function EditorsPage() {
               <tr>
                 <th>File</th>
                 <th>Instance</th>
+                <th>Release</th>
                 <th>Opened</th>
                 <th>State</th>
               </tr>
@@ -186,6 +189,7 @@ export function EditorsPage() {
                     {row.instanceName}
                     {row.hostname && row.hostname !== row.instanceName ? ` (${row.hostname})` : ""}
                   </td>
+                  <td>{row.appVersion || "Older release"}</td>
                   <td>{formatDateTime(row.acquiredAt)}</td>
                   <td>{row.stale ? "Stale" : "Editing"}</td>
                 </tr>

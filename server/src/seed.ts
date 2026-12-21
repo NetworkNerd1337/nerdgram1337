@@ -75,7 +75,7 @@ export async function seedEmptyDataDir(): Promise<boolean> {
 }
 
 const BOOT_META_FILES = new Set(["instance-lock.json", "instance-lock.json.bak"]);
-const BOOT_META_DIRS = new Set(["backups", "quarantine"]);
+const BOOT_META_DIRS = new Set(["backups", "quarantine", "instances"]);
 
 /** Probe temps and files this process writes before the samples are copied. */
 function isBootMetaName(name: string): boolean {

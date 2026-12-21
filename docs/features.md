@@ -1286,7 +1286,7 @@ One unreadable diagram does not stop the server, the dashboard, search, sync, or
 
 ## Who's editing
 
-**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, when the lock was taken, and whether the lock looks stale. A row for this computer uses that instance's name, the same as every other row, and the current tab is not marked. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
+**Who's editing** is in the sidebar. It lists every diagram and cable map that is open in this library. Each row names the file, the instance, that instance's release, when the lock was taken, and whether the lock looks stale. A lock written by 3.2.10 or earlier has no release and shows **Older release**. Every install on a shared folder must run the same release. See [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder). A row for this computer uses that instance's name, the same as every other row, and the current tab is not marked. A cable map opens in Cable map. On one computer the list is that copy's open edits. When several instances share the library, the same list shows the other instances too. It reads the lock files that are already there. It does not take a lock, break a lock, or add accounts. The page refreshes when you open it and about every 15 seconds. Closing the editor removes that row.
 
 ## Config explorer
 

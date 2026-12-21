@@ -18,6 +18,7 @@ export { trimChar, trimSlashes } from "./trim.js";
  * - `.meta/trash/items/<id>/` — one soft-deleted file or folder
  * - `.meta/versions/p_<encoded-path>/` — previous contents of one diagram
  * - `.meta/locks/p_<encoded-path>.json` — single-editor lock for one path. A path whose encoded name would exceed 255 bytes uses `h_<sha256>.json` instead, and the record still stores the path. The record includes instanceId, instanceName, and hostname. Older files without those fields still read.
+ * - `.meta/instances/<instance-id>.json` — presence of one running install and its release, refreshed every minute. Used to warn about mixed releases on a shared folder. Removed when that install stops.
  * - `.meta/thumbs/p_<encoded-path>.json` — cached dashboard thumbnail SVG
  * - `.meta/search/index.json` — optional text-search cache; rebuilt from the diagrams if missing
  * - `.meta/replace/operations.json` — ids for workspace replace undo, pointing at revision ids
@@ -67,6 +68,8 @@ export const MTIME_MATCH_TOLERANCE_MS = 1;
 export const TRASH_DIR_NAME = "trash";
 export const VERSIONS_DIR_NAME = "versions";
 export const LOCKS_DIR_NAME = "locks";
+/** One presence file per running install. See instancePresence.ts. */
+export const INSTANCES_DIR_NAME = "instances";
 
 export function getTrashRoot(): string {
   return path.join(getMetaPath(), TRASH_DIR_NAME);
@@ -78,6 +81,10 @@ export function getVersionsRoot(): string {
 
 export function getLocksRoot(): string {
   return path.join(getMetaPath(), LOCKS_DIR_NAME);
+}
+
+export function getInstancesRoot(): string {
+  return path.join(getMetaPath(), INSTANCES_DIR_NAME);
 }
 
 export function normalizeRelative(input: string): string {
@@ -320,16 +327,20 @@ async function syncDirectory(dir: string): Promise<void> {
 }
 
 /**
- * Lock files are refreshed often and may live on SMB. A `.bak` next to them
- * is another rename, which is what leaves `.smbdelete*` files. They are not
- * backed up.
+ * Lock and presence files are refreshed often and may live on SMB. A `.bak`
+ * next to them is another rename, which is what leaves `.smbdelete*` files.
+ * They are not backed up.
  */
 function isLockStateFile(absolutePath: string): boolean {
   const base = path.basename(absolutePath);
   if (base === "instance-lock.json") return true;
   const meta = getMetaPath();
   const prefix = meta.endsWith(path.sep) ? meta : `${meta}${path.sep}`;
-  return path.resolve(absolutePath).startsWith(`${prefix}locks${path.sep}`);
+  const resolved = path.resolve(absolutePath);
+  return (
+    resolved.startsWith(`${prefix}${LOCKS_DIR_NAME}${path.sep}`) ||
+    resolved.startsWith(`${prefix}${INSTANCES_DIR_NAME}${path.sep}`)
+  );
 }
 
 /** One previous copy of a `.meta` state file. Diagrams, including revision `.mmd` files, are left alone. */
