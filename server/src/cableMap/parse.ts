@@ -477,6 +477,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   notes: ["notes", "note", "comments"],
   trunkId: ["trunk", "trunk id"],
   strand: ["strand"],
+  circuit: ["circuit", "circuit id", "circuit number"],
 };
 
 export function suggestColumnMap(headers: readonly string[]): Record<string, string> {

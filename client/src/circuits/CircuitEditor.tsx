@@ -1030,6 +1030,7 @@ export function CircuitEditor({
               error={linkedUse.error}
               saved={Boolean(path)}
               onRefresh={() => refreshUsage()}
+              circuits={doc?.circuits ?? []}
             />
           </div>
         ) : null}

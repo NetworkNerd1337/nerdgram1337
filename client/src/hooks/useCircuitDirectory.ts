@@ -23,8 +23,9 @@ export function useCircuitDirectory(enabled = true): CircuitDirectory | null {
     if (!enabled) return;
     let alive = true;
     const pull = () => {
-      api
-        .listCircuitInventories()
+      // Inside the promise, so a list that cannot be read leaves the directory unread instead of throwing.
+      Promise.resolve()
+        .then(() => api.listCircuitInventories())
         .then((result) => {
           if (!alive) return;
           const ids = circuitDirectory(result.inventories);

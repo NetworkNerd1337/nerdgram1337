@@ -10885,7 +10885,8 @@ path.is-inspected {
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.fiber-table td.fiber-circuit-cell {
+.fiber-table td.fiber-circuit-cell,
+.cable-table td.cable-circuit-cell {
   vertical-align: top;
 }
 .fiber-circuit-open {
@@ -11671,6 +11672,86 @@ path.is-inspected {
 }
 .ipplan-where-used .empty-state p {
   margin: 0 0 0.5rem;
+}
+/* A circuit's physical path: its ends from the inventory, then the runs and strands that carry it. Theme variables only. */
+.circuit-path-group + .circuit-path-group {
+  margin-top: 0.9rem;
+}
+.circuit-path-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.85rem;
+}
+.circuit-path-ends {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.circuit-path-side {
+  display: inline-block;
+  min-width: 1.35rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+/* Fixed columns, so every circuit's table lines up with the next. */
+.circuit-path-table {
+  table-layout: fixed;
+  min-width: 56rem;
+}
+.circuit-path-table th,
+.circuit-path-table td {
+  padding: 0.35rem 0.5rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.circuit-path-table thead th:nth-child(1) {
+  width: 15%;
+}
+.circuit-path-table thead th:nth-child(2) {
+  width: 22%;
+}
+.circuit-path-table thead th:nth-child(3),
+.circuit-path-table thead th:nth-child(5) {
+  width: 17%;
+}
+.circuit-path-table thead th:nth-child(4) {
+  width: 11%;
+}
+.circuit-path-table thead th:nth-child(6) {
+  width: 7.5rem;
+}
+.circuit-path-table thead th:nth-child(7) {
+  width: 9.5rem;
+}
+.circuit-path-table tbody th[scope="row"] {
+  position: static;
+  background: transparent;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.circuit-path-table td:last-child {
+  white-space: nowrap;
+}
+.circuit-path-table .cable-path {
+  display: block;
+  font-size: 0.78rem;
+}
+.circuit-path-via {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 400;
 }
 .is-presenting .ipplan-cards {
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));

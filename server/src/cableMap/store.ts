@@ -17,7 +17,7 @@ export type CableMapSummary = {
   mtimeMs: number;
   runs: number;
   labels: string[];
-  /** Fiber cable and splice point labels, circuit IDs, and services, for library search. Omitted when empty. */
+  /** Fiber cable and splice point labels, strand and run circuit IDs, and services, for library search. Omitted when empty. */
   fiber?: string[];
   preview: string;
   tags: string[];
@@ -29,6 +29,7 @@ function fiberLabels(document: CableMapDocument | null): string[] {
     ...document.trunks.map((trunk) => trunk.label),
     ...(document.closures ?? []).map((closure) => closure.label),
     ...(document.strands ?? []).flatMap((strand) => [strand.circuit, strand.service]),
+    ...document.runs.map((run) => run.circuit ?? ""),
   ]
     .map((label) => label.trim())
     .filter(Boolean);

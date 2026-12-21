@@ -126,6 +126,11 @@ export function CableEditor({
     const state = location.state as { fiberCable?: unknown } | null;
     return typeof state?.fiberCable === "string" ? state.fiberCable : "";
   });
+  /** Open in cable map from a circuit's physical path names a Cable ID: open the schedule filtered to it. */
+  const [cableFromNav] = useState(() => {
+    const state = location.state as { cableRun?: unknown } | null;
+    return typeof state?.cableRun === "string" ? state.cableRun : "";
+  });
   const [view, setView] = useState<ViewId>(fiberFromNav ? "strands" : "grid");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [error, setError] = useState("");
@@ -166,7 +171,7 @@ export function CableEditor({
   const [reloadKey, setReloadKey] = useState(0);
   const [traceQuery, setTraceQuery] = useState(() => draft?.runs[0]?.label ?? "");
   const [fiberCable, setFiberCable] = useState(fiberFromNav);
-  const circuitDirectory = useCircuitDirectory(view === "strands");
+  const circuitDirectory = useCircuitDirectory(view === "strands" || view === "grid");
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linkedRacks = useLinkedRacks(doc?.rackElevations ?? NO_RACK_LINKS);
   const rackWarnings = useMemo(() => {
@@ -1064,6 +1069,8 @@ export function CableEditor({
           onCellDraft={noteCell}
           onLinkRacks={templateId || readOnly ? undefined : () => setRackLinksOpen(true)}
           rackWarnings={rackWarnings}
+          circuits={circuitDirectory}
+          initialFilter={cableFromNav}
         />
       ) : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}

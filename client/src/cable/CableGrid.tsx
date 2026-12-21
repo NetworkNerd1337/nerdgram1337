@@ -1,5 +1,9 @@
 import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import type { CircuitDirectory } from "../hooks/useCircuitDirectory";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import { circuitKey, unknownRunCircuits } from "../../../server/src/strandCircuits.ts";
 import {
   addFiberTrunk,
   addRun,
@@ -30,6 +34,8 @@ export function CableGrid({
   onCellDraft,
   onLinkRacks,
   rackWarnings,
+  circuits = null,
+  initialFilter = "",
 }: {
   doc: CableMapDocument;
   onChange: (next: CableMapDocument) => void;
@@ -41,9 +47,13 @@ export function CableGrid({
   onLinkRacks?: () => void;
   /** Warnings from the linked rack elevations, shown with the schedule's own. */
   rackWarnings?: readonly CableWarning[];
+  /** Circuit IDs in the library's circuit inventories. Null while unread. With no inventory, run circuits are not checked. */
+  circuits?: CircuitDirectory | null;
+  /** The filter the schedule opens with, such as a Cable ID from a circuit's Where used. */
+  initialFilter?: string;
 }) {
   const listId = useId();
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialFilter);
   const [sort, setSort] = useState<{ column: string; direction: "asc" | "desc" } | null>(null);
   const [group, setGroup] = useState<GroupBy>("none");
   const [selected, setSelected] = useState<string[]>([]);
@@ -59,7 +69,15 @@ export function CableGrid({
   const [hint, setHint] = useState("");
   const [trunk, setTrunk] = useState({ label: "Trunk", strands: "12", media: "OM4", connector: "LC", sourcePanel: "FPP1", destPanel: "FPP2", sourceRoom: "MDF", destRoom: "IDF1" });
   const columns = visibleColumns(doc);
-  const ownWarnings = useMemo(() => validateMap(doc), [doc]);
+  const ownWarnings = useMemo(() => {
+    const own = validateMap(doc);
+    if (!circuits || circuits.inventories === 0) return own;
+    const unknown = unknownRunCircuits(doc, circuits.ids).map((item) => ({
+      runId: item.runId,
+      message: `${item.label} carries ${item.circuit}, which is not in any circuit inventory.`,
+    }));
+    return [...own, ...unknown];
+  }, [doc, circuits]);
   const warnings = rackWarnings && rackWarnings.length > 0 ? [...ownWarnings, ...rackWarnings] : ownWarnings;
   const groups = useMemo(() => groupRuns(doc.runs.filter((run) => matches(run, filter)), group), [doc.runs, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.runs), [groups]);
@@ -204,6 +222,7 @@ export function CableGrid({
                   onCellDraft={onCellDraft}
                   readOnly={locked}
                   presenting={presenting}
+                  circuits={circuits}
                 />
               );
             })}
@@ -220,7 +239,9 @@ export function CableGrid({
       />
       {columns.map((column) => (
         <datalist id={`${listId}-${column.id}`} key={column.id}>
-          {suggestions(doc, column.id).map((value) => <option key={value} value={value} />)}
+          {(column.id === "circuit" ? circuitChoices(doc, circuits) : suggestions(doc, column.id)).map((value) => (
+            <option key={value} value={value} />
+          ))}
         </datalist>
       ))}
       <div role="status" aria-live="polite">
@@ -314,6 +335,14 @@ export function CableGrid({
   );
 }
 
+/** Circuit IDs from the library's inventories, then any other circuit the schedule already names. */
+function circuitChoices(doc: CableMapDocument, circuits: CircuitDirectory | null): string[] {
+  const known = circuits?.list ?? [];
+  const seen = new Set(known.map((id) => circuitKey(id)));
+  const own = suggestions(doc, "circuit").filter((value) => !seen.has(circuitKey(value)));
+  return [...known, ...own];
+}
+
 function matches(run: { label: string; notes: string; source: { room: string; panel: string; port: string }; destination: { room: string; panel: string; port: string; outlet: string } }, filter: string): boolean {
   const needle = filter.trim().toLowerCase();
   if (!needle) return true;
@@ -335,6 +364,7 @@ function GroupRows({
   onCellDraft,
   readOnly,
   presenting = false,
+  circuits = null,
 }: {
   groupKey: string;
   columns: { id: string; label: string }[];
@@ -350,6 +380,7 @@ function GroupRows({
   onCellDraft?: (runId: string, columnId: string, value: string, committed: string) => void;
   readOnly: boolean;
   presenting?: boolean;
+  circuits?: CircuitDirectory | null;
 }) {
   return (
     <>
@@ -365,24 +396,37 @@ function GroupRows({
               <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
             </td>
           )}
-          {columns.map((column) => (
-            <td key={column.id} className={column.id === "label" ? "cable-id-cell" : undefined}>
-              <CableCell
-                key={`${run.id}:${column.id}`}
-                runId={run.id}
-                columnId={column.id}
-                label={`${column.label} for ${run.label || run.id}`}
-                listId={`${listId}-${column.id}`}
-                readOnly={readOnly}
-                committed={fieldValue(run, column.id)}
-                onDraft={(value) => onCellDraft?.(run.id, column.id, value, fieldValue(run, column.id))}
-                onCommit={(value) => onChange(updateRun(doc, run.id, column.id, value))}
-                onFocus={() => onFocus({ id: run.id, column: column.id })}
-                onPaste={(event) => onPaste(run.id, column.id, event)}
-                onMove={(rowDelta, colDelta) => onMove(run.id, column.id, rowDelta, colDelta)}
-              />
-            </td>
-          ))}
+          {columns.map((column) => {
+            const home = column.id === "circuit" && run.circuit ? circuits?.ids.get(circuitKey(run.circuit)) : undefined;
+            return (
+              <td key={column.id} className={column.id === "label" ? "cable-id-cell" : home ? "cable-circuit-cell" : undefined}>
+                <CableCell
+                  key={`${run.id}:${column.id}`}
+                  runId={run.id}
+                  columnId={column.id}
+                  label={`${column.label} for ${run.label || run.id}`}
+                  listId={`${listId}-${column.id}`}
+                  readOnly={readOnly}
+                  committed={fieldValue(run, column.id)}
+                  onDraft={(value) => onCellDraft?.(run.id, column.id, value, fieldValue(run, column.id))}
+                  onCommit={(value) => onChange(updateRun(doc, run.id, column.id, value))}
+                  onFocus={() => onFocus({ id: run.id, column: column.id })}
+                  onPaste={(event) => onPaste(run.id, column.id, event)}
+                  onMove={(rowDelta, colDelta) => onMove(run.id, column.id, rowDelta, colDelta)}
+                />
+                {home ? (
+                  <Link
+                    className="fiber-circuit-open"
+                    to={circuitInventoryEditHref(home.path)}
+                    title={`Open ${home.id} in ${home.path}`}
+                    aria-label={`Open ${home.id} in circuit inventory`}
+                  >
+                    Open in circuit inventory
+                  </Link>
+                ) : null}
+              </td>
+            );
+          })}
         </tr>
       ))}
     </>

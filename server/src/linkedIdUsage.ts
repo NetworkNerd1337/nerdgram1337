@@ -15,7 +15,7 @@ import { cableTag, cableTagId, circuitTag, circuitTagId, mapLayerTags, parseElem
 import { normalizeWorkspacePath } from "./diagramLinks.js";
 import { parseDiagram } from "./frontMatter.js";
 import { linkedDocuments, type DiagramSource, type LinkedDocumentKey } from "./linkedDocuments.js";
-import type { StrandCircuitUse } from "./strandCircuits.js";
+import type { RunCircuitUse, StrandCircuitUse } from "./strandCircuits.js";
 
 /** `cable` for cable maps, `circuit` for circuit inventories. */
 export type LinkedIdKind = "cable" | "circuit";
@@ -44,6 +44,8 @@ export type LinkedIdUsage = {
   ids: Record<string, string[]>;
   /** For a circuit inventory: the fiber strands in the library's cable maps that carry one of its circuit IDs. */
   strands?: StrandCircuitUse[];
+  /** For a circuit inventory: the cable runs in the library's cable maps that carry one of its circuit IDs, directly or through a strand. */
+  runs?: RunCircuitUse[];
   /** Change runbooks with a step that targets this document. */
   runbooks?: RunbookTargetUse[];
 };

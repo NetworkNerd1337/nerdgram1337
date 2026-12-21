@@ -184,9 +184,11 @@ describe("cable map and circuit inventory Where used routes", () => {
     expect(history.body.revisions.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("lists the fiber strands in the library that carry an inventory's circuits", async () => {
+  it("lists the cable runs and fiber strands in the library that carry an inventory's circuits", async () => {
     expect((await request(api).put("/api/circuits/file").set(json).send({ path: "Carriers.circuits.json", document: inventory() })).status).toBe(200);
     const map = cableMap();
+    map.runs[0] = { ...map.runs[0]!, circuit: "EXA-100", source: { ...map.runs[0]!.source, room: "MDF", panel: "P1", port: "1" } };
+    map.runs[1] = { ...map.runs[1]!, trunkId: "t1", strand: "4" };
     map.strands = [
       { trunkId: "t1", strand: 4, status: "lit", circuit: "exa-200", service: "", aEnd: "", zEnd: "", wavelength: "", loss: "", notes: "" },
       { trunkId: "t1", strand: 6, status: "lit", circuit: "OTHER-1", service: "", aEnd: "", zEnd: "", wavelength: "", loss: "", notes: "" },
@@ -197,10 +199,34 @@ describe("cable map and circuit inventory Where used routes", () => {
     expect(usage.status).toBe(200);
     expect(usage.body.diagrams).toEqual([]);
     expect(usage.body.strands).toEqual([
-      { path: "Sites/Campus.cablemap.json", map: "Campus", trunkId: "t1", trunk: "TRUNK-A", strand: 4, status: "lit", circuit: "EXA-200" },
+      {
+        path: "Sites/Campus.cablemap.json",
+        map: "Campus",
+        trunkId: "t1",
+        trunk: "TRUNK-A",
+        strand: 4,
+        status: "lit",
+        circuit: "EXA-200",
+        route: { from: "P1 · A end of TRUNK-A", to: "P2 · Z end of TRUNK-A", splices: [], totalLoss: null },
+      },
+    ]);
+    expect(usage.body.runs).toEqual([
+      { path: "Sites/Campus.cablemap.json", map: "Campus", runId: "r1", label: "B1-01", from: "MDF P1 1", to: "", status: "", circuit: "EXA-100" },
+      {
+        path: "Sites/Campus.cablemap.json",
+        map: "Campus",
+        runId: "r2",
+        label: "B1 Core 02",
+        from: "",
+        to: "",
+        status: "",
+        circuit: "EXA-200",
+        via: { trunkId: "t1", trunk: "TRUNK-A", strand: 4 },
+      },
     ]);
     const cables = await request(api).get("/api/cablemaps/usage").query({ path: "Sites/Campus.cablemap.json" }).set("Host", HOST);
     expect(cables.body.strands).toBeUndefined();
+    expect(cables.body.runs).toBeUndefined();
   });
 
   it("reports usage and retags a circuit inventory's diagrams", async () => {
@@ -211,6 +237,7 @@ describe("cable map and circuit inventory Where used routes", () => {
     expect(usage.status).toBe(200);
     expect(usage.body.ids).toEqual({ "EXA-100": ["Wan.mmd"] });
     expect(usage.body.strands).toEqual([]);
+    expect(usage.body.runs).toEqual([]);
     expect((await request(api).get("/api/circuits/usage").query({ path: "Carriers.cablemap.json" }).set("Host", HOST)).status).toBe(400);
     const retagged = await request(api)
       .post("/api/circuits/retag")
