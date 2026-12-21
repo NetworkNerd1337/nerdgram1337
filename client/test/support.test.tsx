@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AboutSummary } from "../src/components/UpdateHost";
+import { AboutSummary, UpdateSettingsFields } from "../src/components/UpdateHost";
+import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { installStatusLine, versionStatusWord } from "../src/lib/updateStatusText";
 import { releaseNoticeVersion } from "../src/lib/releaseNotice";
 import { SupportLink } from "../src/components/SupportLink";
@@ -149,7 +150,10 @@ describe("About dialog content", () => {
     expect(text).toContain(engine ?? "");
     expect(text).toContain("git clone");
     expect(text).toContain("abc1234def5678901234567890abcdef12345678");
-    expect(text).toContain("This install is running v1.4.8 Atlas, the latest release.");
+    // The latest badge says it; the sentence would only repeat the version and code name.
+    expect(text).not.toContain("This install is running");
+    expect(text.match(/v1\.4\.8/g)).toHaveLength(1);
+    expect(text.match(/Atlas/g)).toHaveLength(1);
     expect(text).not.toContain("You're up to date.");
     expect(text).not.toContain('"Atlas"');
     expect(text).toContain("Ryan Thomas Huff");
@@ -232,6 +236,85 @@ describe("About dialog content", () => {
     expect(visibleText(renderAbout({ installKind: "unknown", matchesLatest: false, phase: "unknown" }))).toContain(
       "unknown",
     );
+  });
+
+  it("explains the update state in a sentence only when the badge does not", () => {
+    const newer = {
+      tag: "v1.4.9",
+      version: "1.4.9",
+      codename: "Beacon",
+      name: "v1.4.9 Beacon",
+      body: "",
+      htmlUrl: "https://example.test/r",
+      publishedAt: null,
+      prerelease: false,
+    };
+    const statusLine = (overrides: Partial<UpdateStatus>) => {
+      const html = renderAbout(overrides, null, () => undefined);
+      return /<p class="about-status">([^<]*)<\/p>/.exec(html)?.[1]?.replace(/&#x27;/g, "'") ?? null;
+    };
+    expect(statusLine({})).toBeNull();
+    expect(statusLine({ matchesLatest: false, phase: "available", updateAvailable: true, latest: newer })).toBe(
+      "This install is running v1.4.8 Atlas. The latest release is v1.4.9 Beacon.",
+    );
+    expect(statusLine({ matchesLatest: false, phase: "available", updateAvailable: true, skipped: true, latest: newer })).toBe(
+      "This install is running v1.4.8 Atlas. v1.4.9 Beacon is skipped. Reset skipped versions in About to see it again.",
+    );
+    expect(statusLine({ matchesLatest: false, phase: "ahead", latest: { ...newer, tag: "v1.4.7", version: "1.4.7", codename: null, name: "v1.4.7" } })).toBe(
+      "This install is running v1.4.8 Atlas, which is newer than the latest release v1.4.7.",
+    );
+    expect(statusLine({ matchesLatest: false, phase: "unknown", error: { code: "offline", message: "GitHub could not be reached" } })).toBe(
+      "This install is running v1.4.8 Atlas. The update check could not reach GitHub.",
+    );
+    expect(statusLine({ enabled: false, matchesLatest: false, phase: "disabled" })).toBe("Update checks are turned off.");
+    expect(statusLine({ matchesLatest: false, phase: "unknown" })).toBe(
+      "This install is running v1.4.8 Atlas. NerdGram has not checked for a newer release.",
+    );
+    expect(statusLine({ matchesLatest: false, phase: "no_release" })).toBe(
+      "This install is running v1.4.8 Atlas. No stable release has been published yet.",
+    );
+    // The banner and upgrade panel still use the full sentence.
+    expect(installStatusLine(status())).toBe("This install is running v1.4.8 Atlas, the latest release.");
+  });
+
+  it("shows the version line in Settings but not in About, which already lists it", () => {
+    const noop = async () => undefined;
+    const value = {
+      status: status(),
+      versionInfo: null,
+      updateError: null,
+      job: null,
+      busy: false,
+      checking: false,
+      checkFeedback: null,
+      notice: null,
+      panel: null,
+      actionError: null,
+      openAbout: () => undefined,
+      closePanel: () => undefined,
+      checkNow: noop,
+      later: noop,
+      skip: noop,
+      clearSkipped: noop,
+      setAutomatic: noop,
+      setPrerelease: noop,
+      openNotes: () => undefined,
+      openUpgrade: () => undefined,
+      startApply: noop,
+      reload: () => undefined,
+      dismissNotice: () => undefined,
+    } satisfies UpdateContextValue;
+    const fields = (showVersion?: boolean) =>
+      visibleText(
+        renderToStaticMarkup(
+          createElement(UpdateContext.Provider, { value }, createElement(UpdateSettingsFields, showVersion === undefined ? {} : { showVersion })),
+        ),
+      );
+    expect(fields()).toContain("Version v1.4.8 Atlas · abc1234 · git clone");
+    expect(fields(false)).not.toContain("Version v1.4.8");
+    expect(fields(false)).toContain("Check for updates automatically");
+    expect(source("components/UpdateHost.tsx")).toContain("<UpdateSettingsFields showVersion={false} />");
+    expect(source("pages/SettingsPage.tsx")).toContain("<UpdateSettingsFields />");
   });
 
   it("names latest or upgrade available only after a successful check", () => {

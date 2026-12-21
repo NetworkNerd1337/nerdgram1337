@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Changed:** About no longer repeats the version three times on an up-to-date install. The "This install is running …, the latest release." sentence is left out when the **latest** badge shows, and the update checkboxes in About no longer repeat the version, commit, and install line. The sentence still explains every other state, such as an available upgrade, a skipped release, or a failed check, and **Settings** still shows the version line.
 - **Changed:** The Config explorer map and the cable map **Hierarchy** view use Markmap 1.1.2 (`@markmap/core`, `@markmap/render`, and `@markmap/view`), up from the deprecated `markmap-lib` and `markmap-view` 0.18. `npm ci` in `client/` no longer prints deprecation warnings. Labels are drawn as SVG text and are never read as Markdown or HTML. Lines take the theme line colour, and a long line wraps at a wider width. About lists **Markmap 1.1.2**. Exported SVG, PNG, PDF, and HTML maps have every colour written in.
 - **Changed:** The CDP and LLDP topology view bundles three.js 0.188.0, up from 0.187.0. Device boxes can look a shade lighter, because the ambient light now adds a little reflection.
 - **Changed:** `npm ci` in `server/` no longer warns that `whatwg-encoding` is deprecated. The server overrides `cheerio`'s `encoding-sniffer` to 1.x, which `cheerio` already uses on its main branch.
