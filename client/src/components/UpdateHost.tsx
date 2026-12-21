@@ -526,16 +526,19 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
-export function UpdateSettingsFields() {
+/** Update checkboxes and Check for updates. About leaves out the version line: its facts table already has it. */
+export function UpdateSettingsFields({ showVersion = true }: { showVersion?: boolean }) {
   const { status, busy, checking, setAutomatic, setPrerelease, clearSkipped, checkNow } = useUpdate();
   if (!status) return <p>Loading update settings…</p>;
   const lockedOff = !status.enabled;
   return (
     <div>
-      <p>
-        Version {runningLabel(status)}
-        {status.commit ? ` · ${shortCommit(status.commit)}` : ""} · {installLabel(status.installKind)}
-      </p>
+      {showVersion ? (
+        <p>
+          Version {runningLabel(status)}
+          {status.commit ? ` · ${shortCommit(status.commit)}` : ""} · {installLabel(status.installKind)}
+        </p>
+      ) : null}
       <label className="sync-check">
         <input
           type="checkbox"
@@ -597,7 +600,7 @@ function AboutBody() {
       ) : (
         <AboutVersionFallback versionInfo={versionInfo} updateError={updateError} />
       )}
-      {status ? <UpdateSettingsFields /> : null}
+      {status ? <UpdateSettingsFields showVersion={false} /> : null}
     </>
   );
 }
@@ -704,9 +707,10 @@ export function AboutSummary({
   onShowUpgrade?: () => void;
   upgradeDisabled?: boolean;
 }) {
-  const summary = updateSummary(status);
-  const codeName = knownCodeName(status.codename);
   const versionWord = versionStatusWord(status);
+  // The latest badge already says it. Every other state needs the sentence to explain itself.
+  const summary = versionWord === "latest" ? null : updateSummary(status);
+  const codeName = knownCodeName(status.codename);
   const versionText = status.currentVersion.trim().startsWith("v") ? status.currentVersion.trim() : `v${status.currentVersion.trim()}`;
   return (
     <div className="about-summary">
