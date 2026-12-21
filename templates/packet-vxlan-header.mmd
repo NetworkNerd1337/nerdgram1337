@@ -1,0 +1,22 @@
+---
+title: VXLAN header layout
+config:
+  theme: neo
+nerdgram:
+  description: The 8-byte VXLAN header that carries the 24-bit VNI across an EVPN fabric.
+  tags:
+    - network
+    - packet
+    - vxlan
+    - datacenter
+  category: Network
+  group: Protocols & specifications
+---
+packet
+    title VXLAN header
+    0-3: "Reserved"
+    4: "I"
+    5-7: "Reserved"
+    8-31: "Reserved"
+    32-55: "VXLAN Network Identifier (VNI)"
+    56-63: "Reserved"

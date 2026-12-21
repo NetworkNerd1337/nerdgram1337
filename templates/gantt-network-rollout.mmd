@@ -1,0 +1,34 @@
+---
+title: Network rollout schedule
+config:
+  theme: neo
+nerdgram:
+  description: A Gantt chart for a three-site network refresh, from design through cutover.
+  tags:
+    - planning
+    - gantt
+    - schedule
+  category: Project Planning
+  group: Schedules & Boards
+---
+gantt
+    title Network refresh rollout
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    excludes weekends
+
+    section Design
+        Survey sites            :done, survey, 2027-01-04, 5d
+        High-level design       :done, hld, after survey, 5d
+        Design review           :milestone, review, after hld, 0d
+
+    section Build
+        Order hardware          :active, order, after hld, 10d
+        Stage and pre-config    :stage, after order, 5d
+        Lab test                :lab, after stage, 3d
+
+    section Cutover
+        Site A cutover          :crit, cutA, after lab, 1d
+        Site B cutover          :crit, cutB, after cutA, 1d
+        Site C cutover          :crit, cutC, after cutB, 1d
+        Hypercare               :care, after cutC, 5d

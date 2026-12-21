@@ -1,0 +1,32 @@
+---
+title: Config change branches
+config:
+  theme: neo
+nerdgram:
+  description: A Git branch graph of network config changes, from feature branches to a tagged release.
+  tags:
+    - workflow
+    - git
+    - change
+  category: Workflows
+  group: Data & Metadata
+---
+gitGraph
+    commit id: "baseline"
+    branch feature/ntp
+    checkout feature/ntp
+    commit id: "add NTP servers"
+    commit id: "lab test"
+    checkout main
+    branch feature/acl
+    checkout feature/acl
+    commit id: "tighten mgmt ACL"
+    checkout main
+    merge feature/ntp
+    merge feature/acl
+    commit id: "release" tag: "config-2027.01"
+    branch hotfix
+    checkout hotfix
+    commit id: "fix SNMP view"
+    checkout main
+    merge hotfix

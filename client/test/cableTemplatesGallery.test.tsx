@@ -149,6 +149,26 @@ describe("cable templates in the gallery", () => {
     return host;
   }
 
+  async function type(value: string) {
+    const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, value);
+      search?.dispatchEvent(new Event("input", { bubbles: true }));
+      search?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  async function click(node: Element | null | undefined) {
+    if (!node) throw new Error("Nothing to click");
+    await act(async () => {
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+  }
+
+  function where(): string {
+    return document.getElementById("where")?.textContent ?? "";
+  }
+
   function card(title: string): HTMLElement {
     const found = [...document.querySelectorAll(".template-card")].find((item) => item.querySelector("h3")?.textContent === title);
     if (!found) throw new Error(`Missing card ${title}`);
@@ -160,6 +180,11 @@ describe("cable templates in the gallery", () => {
       applyAppearance(theme);
       await render();
       expect(document.documentElement.dataset.theme).toBe(theme);
+      const tile = [...document.querySelectorAll<HTMLAnchorElement>(".template-tile")].find((item) => item.querySelector("h3")?.textContent === "Cable maps");
+      expect(tile?.getAttribute("href")).toBe("/templates?category=Cable+maps");
+      expect(tile?.querySelector(".template-tile-count")?.textContent).toBe(String(CABLE_TEMPLATES.length));
+      expect(document.querySelector(".template-card")).toBeNull();
+      await render("/templates?category=Cable%20maps");
       expect(document.getElementById("template-cable-maps")).toBeTruthy();
       for (const item of CABLE_TEMPLATES) {
         const node = card(item.title);
@@ -172,6 +197,7 @@ describe("cable templates in the gallery", () => {
         expect(node.textContent).not.toContain("Cable maps");
         expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
       }
+      await render("/templates?category=Network");
       const diagram = card("Network topology");
       expect(diagram.querySelector("a[href='/templates/present/network-topology']")).toBeTruthy();
       expect(diagram.querySelector(".cable-template-preview")).toBeNull();
@@ -185,64 +211,48 @@ describe("cable templates in the gallery", () => {
     expect(css).toContain("var(--ink)");
   });
 
-  it("opens and scrolls to Cable maps when that section was collapsed", async () => {
-    localStorage.setItem("nerdgram.templateSection.Cable maps", "0");
-    const scrolls: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function scroll() {
-      if (this instanceof HTMLElement) scrolls.push(this.id);
-    };
-    try {
-      await render("/templates?category=Cable%20maps#template-cable-maps");
+  it("opens Cable maps from its old section link, with or without the category", async () => {
+    for (const entry of ["/templates?category=Cable%20maps#template-cable-maps", "/templates#template-cable-maps", "/templates?category=cable%20MAPS"]) {
+      await render(entry);
       const section = document.getElementById("template-cable-maps");
-      expect(section).toBeTruthy();
-      expect(section?.querySelector("button.tree-chevron")?.getAttribute("aria-expanded")).toBe("true");
-      expect(section?.querySelector(".template-card")).toBeTruthy();
-      expect(scrolls).toContain("template-cable-maps");
-    } finally {
-      Element.prototype.scrollIntoView = original;
-      localStorage.removeItem("nerdgram.templateSection.Cable maps");
+      expect(section, entry).toBeTruthy();
+      expect(section?.querySelector("h2")?.textContent, entry).toBe("Cable maps");
+      expect(section?.querySelectorAll(".template-card").length, entry).toBe(CABLE_TEMPLATES.length);
+      expect(document.querySelector(".template-rail a[aria-current='page']")?.textContent, entry).toContain("Cable maps");
+      expect(document.querySelector(".template-crumbs [aria-current='page']")?.textContent, entry).toBe("Cable maps");
+      expect(document.querySelector(".template-tile"), entry).toBeNull();
     }
   });
 
   it("searches and filters cable templates, and the deep link survives the address", async () => {
     await render("/templates?category=Cable%20maps#template-cable-maps");
-    expect(document.querySelector("select[aria-label='Filter by category']")).toBeTruthy();
-    const select = document.querySelector<HTMLSelectElement>("select[aria-label='Filter by category']");
-    expect(select?.value).toBe("Cable maps");
-    expect(document.getElementById("template-cable-maps")).toBeTruthy();
+    expect(document.querySelector("select[aria-label='Filter by category']")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>("input[aria-label='Search templates']")?.placeholder).toBe("Search Cable maps");
     expect(document.querySelector("#template-network")).toBeNull();
     expect(card("Branch office")).toBeTruthy();
-    const scrolls: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function scroll() {
-      scrolls.push(this.id);
-    };
-    try {
-      await render("/templates?category=Cable%20maps#template-cable-maps");
-      const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
-      await act(async () => {
-        const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-        proto?.set?.call(search, "oak");
-        search?.dispatchEvent(new Event("input", { bubbles: true }));
-        search?.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-      expect(card("Branch office")).toBeTruthy();
-      expect(scrolls.filter((id) => id === "template-cable-maps").length).toBeLessThanOrEqual(1);
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
+    await type("oak");
+    expect(card("Branch office")).toBeTruthy();
+    expect(document.getElementById("template-cable-maps")?.querySelectorAll(".template-card")).toHaveLength(1);
+    expect(document.querySelector(".template-category-head .template-count")?.textContent).toBe(`1 of ${CABLE_TEMPLATES.length} templates`);
+    await type("no such template");
+    expect(document.querySelector(".template-card")).toBeNull();
+    expect(document.body.textContent).toContain("No templates match that search.");
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent === "Clear search and filters"));
+    expect(document.getElementById("template-cable-maps")?.querySelectorAll(".template-card").length).toBe(CABLE_TEMPLATES.length);
 
     await render();
-    const search = document.querySelector<HTMLInputElement>("input[aria-label='Search templates']");
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(search, "riser");
-      search?.dispatchEvent(new Event("input", { bubbles: true }));
-      search?.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await type("riser");
     expect(card("Multi-floor riser")).toBeTruthy();
     expect(document.querySelectorAll(".template-card")).toHaveLength(1);
+    expect(document.querySelector(".template-tile")).toBeNull();
+    expect(document.querySelector(".template-result-count")?.textContent).toBe("1 template matches.");
+    const open = document.querySelector<HTMLAnchorElement>("#template-cable-maps .template-section-open");
+    expect(open?.getAttribute("href")).toBe("/templates?category=Cable+maps");
+    await click(open);
+    expect(where().startsWith("/templates?category=Cable+maps|")).toBe(true);
+    expect(document.querySelectorAll("#template-cable-maps .template-card")).toHaveLength(1);
+    await click([...document.querySelectorAll("button")].find((button) => button.textContent === "Clear"));
+    expect(document.querySelectorAll("#template-cable-maps .template-card").length).toBe(CABLE_TEMPLATES.length);
   });
 
   it("replaces a template link so Back leaves the draft", async () => {
@@ -272,7 +282,7 @@ describe("cable templates in the gallery", () => {
   });
 
   it("saves a cable map from the Use template dialog and opens the editor", async () => {
-    await render();
+    await render("/templates?category=Cable%20maps");
     let cable = card("Single IDF");
     await act(async () => {
       cable.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -322,7 +332,7 @@ describe("cable templates in the gallery", () => {
   });
 
   it("keeps diagram use on the file dialog", async () => {
-    await render();
+    await render("/templates?category=Network");
     const diagram = card("Network topology");
     await act(async () => {
       diagram.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -333,42 +343,104 @@ describe("cable templates in the gallery", () => {
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
   });
 
-  it("jumps to a collapsed category without changing the others", async () => {
-    localStorage.setItem("nerdgram.templateSection.Network", "0");
-    localStorage.setItem("nerdgram.templateSection.Security", "0");
-    const scrolls: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function scroll() {
-      scrolls.push(this.id);
-    };
+  it("opens a category from its tile and returns from the breadcrumb, keeping the folder", async () => {
+    await render("/templates?folder=Lab");
+    const tile = [...document.querySelectorAll<HTMLAnchorElement>(".template-tile")].find((item) => item.querySelector("h3")?.textContent === "Network");
+    expect(tile?.getAttribute("href")).toBe("/templates?folder=Lab&category=Network");
+    expect(tile?.textContent).toContain("Flowchart");
+    await click(tile);
+    expect(where().startsWith("/templates?folder=Lab&category=Network|")).toBe(true);
+    expect(card("Network topology")).toBeTruthy();
+    const rail = [...document.querySelectorAll<HTMLAnchorElement>(".template-rail a")];
+    expect(rail.find((link) => link.getAttribute("aria-current") === "page")?.textContent).toBe("Network1");
+    expect(rail.map((link) => link.querySelector("span")?.textContent)).toContain("Data, Analytics & Frameworks");
+    await click(rail.find((link) => link.textContent?.startsWith("Security")));
+    expect(where().startsWith("/templates?folder=Lab&category=Security|")).toBe(true);
+    expect(document.body.textContent).toContain("No templates here yet");
+    await click(document.querySelector(".template-crumbs a"));
+    expect(where().startsWith("/templates?folder=Lab|")).toBe(true);
+    expect(document.querySelector(".template-tile")).toBeTruthy();
+    expect(document.querySelector(".template-rail")).toBeNull();
+  });
+
+  it("splits a category under its nerdgram.group headings, loose templates last", async () => {
+    const base = { tags: [], theme: "neutral", cacheKey: "k:1", malformed: false, error: null, source: "flowchart LR\n  A-->B", origin: "builtin" as const };
+    const templates = [
+      { ...base, id: "packet-one", title: "Packet one", description: "Header", category: "Network", group: "Protocols & specifications", diagramType: "Packet" },
+      { ...base, id: "topo-one", title: "Topology one", description: "Campus", category: "Network", group: "Topologies", diagramType: "Flowchart" },
+      { ...base, id: "loose-one", title: "Loose one", description: "No group", category: "Network", group: "", diagramType: "Flowchart" },
+      { ...base, id: "packet-two", title: "Packet two", description: "Header", category: "Network", group: "Protocols & specifications", diagramType: "Packet" },
+    ];
+    vi.mocked(api.templates).mockResolvedValue({ templates });
     try {
+      await render("/templates?category=Network");
+      const section = document.getElementById("template-network");
+      expect([...(section?.querySelectorAll(".template-subgroup-title") ?? [])].map((item) => item.textContent)).toEqual(["Protocols & specifications 2", "Topologies 1", "More templates 1"]);
+      expect([...(section?.querySelectorAll(".template-card h3") ?? [])].map((item) => item.textContent)).toEqual(["Packet one", "Packet two", "Topology one", "Loose one"]);
+      await type("protocols");
+      expect([...(section?.querySelectorAll(".template-card h3") ?? [])].map((item) => item.textContent)).toEqual(["Packet one", "Packet two"]);
+      expect(document.querySelector<HTMLSelectElement>("select[aria-label='Filter by diagram type']")?.textContent).toContain("Packet");
+
       await render();
-      const links = [...document.querySelectorAll<HTMLAnchorElement>(".template-category-links a")];
-      const network = links.find((link) => link.textContent === "Network");
-      expect(network).toBeTruthy();
-      expect(document.querySelector("#template-network button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
-      expect(document.querySelector("#template-security button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
-      await act(async () => {
-        network?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-      });
-      expect(document.querySelector("#template-network")?.classList.contains("is-active")).toBe(true);
-      expect(network?.getAttribute("aria-current")).toBe("true");
-      expect(document.querySelector("#template-network button.tree-chevron")?.getAttribute("aria-expanded")).toBe("true");
-      expect(document.querySelector("#template-security button.tree-chevron")?.getAttribute("aria-expanded")).toBe("false");
-      expect(localStorage.getItem("nerdgram.templateSection.Network")).toBe("1");
-      expect(localStorage.getItem("nerdgram.templateSection.Security")).toBe("0");
-      const before = scrolls.filter((id) => id === "template-network").length;
-      await act(async () => {
-        network?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-      });
-      expect(scrolls.filter((id) => id === "template-network").length).toBeGreaterThan(before);
-      expect(network?.getAttribute("aria-current")).toBe("true");
+      const tile = [...document.querySelectorAll(".template-tile")].find((item) => item.querySelector("h3")?.textContent === "Network");
+      expect(tile?.querySelector(".template-tile-count")?.textContent).toBe("4");
+      expect([...(tile?.querySelectorAll(".template-type-chip") ?? [])].map((item) => item.textContent)).toEqual(["Flowchart", "Packet"]);
+      const empty = [...document.querySelectorAll(".template-tile")].find((item) => item.querySelector("h3")?.textContent === "Project Planning");
+      expect(empty?.querySelector(".template-tile-count")?.textContent).toBe("0");
+      expect(empty?.textContent).toContain("No templates yet");
     } finally {
-      Element.prototype.scrollIntoView = original;
-      localStorage.removeItem("nerdgram.templateSection.Network");
-      localStorage.removeItem("nerdgram.templateSection.Security");
+      vi.mocked(api.templates).mockReset();
+      vi.mocked(api.templates).mockImplementation(async () => ({
+        templates: [
+          {
+            id: "network-topology",
+            title: "Network topology",
+            description: "A campus access path for the lab",
+            tags: ["network"],
+            category: "Network",
+            theme: "neutral",
+            diagramType: "Flowchart",
+            cacheKey: "abc:1",
+            malformed: false,
+            error: null,
+            source: "flowchart LR\n  A-->B",
+            origin: "builtin",
+          },
+        ],
+      }));
+    }
+  });
+
+  it("keeps the Cards or List choice for the whole gallery after a reload", async () => {
+    localStorage.removeItem("nerdgram.templates.view");
+    try {
+      await render("/templates?category=Network");
+      expect(document.querySelector(".card-grid .template-card")).toBeTruthy();
+      const toggle = document.querySelector("[role='group'][aria-label='Template layout']");
+      const list = [...(toggle?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "List");
+      expect(list?.getAttribute("aria-pressed")).toBe("false");
+      await click(list);
+      expect(localStorage.getItem("nerdgram.templates.view")).toBe("list");
+      expect(document.querySelector(".card-grid")).toBeNull();
+      const row = document.querySelector(".template-list .template-row");
+      expect(row?.querySelector("h3")?.textContent).toBe("Network topology");
+      expect(row?.querySelector(".template-type-chip")?.textContent).toBe("Flowchart");
+      expect(row?.querySelector("a[href='/templates/present/network-topology']")).toBeTruthy();
+
+      await render("/templates?category=Cable%20maps");
+      expect(document.querySelectorAll(".template-list .template-row").length).toBe(CABLE_TEMPLATES.length);
+      expect(card("Single IDF").querySelector(".template-type-chip")?.textContent).toBe("Cable map");
+      await render();
+      await type("topology");
+      expect(document.querySelector(".template-list .template-row")).toBeTruthy();
+
+      await render("/templates?category=Network");
+      const cards = [...document.querySelectorAll("[aria-label='Template layout'] button")].find((button) => button.textContent === "Cards");
+      await click(cards);
+      expect(localStorage.getItem("nerdgram.templates.view")).toBe("cards");
+      expect(document.querySelector(".card-grid .template-card")).toBeTruthy();
+    } finally {
+      localStorage.removeItem("nerdgram.templates.view");
     }
   });
 
@@ -407,9 +479,13 @@ describe("cable templates in the gallery", () => {
       applyAppearance(theme);
       await render();
       expect(document.documentElement.dataset.theme).toBe(theme);
+      const tile = [...document.querySelectorAll(".template-tile")].find((item) => item.querySelector("h3")?.textContent === "User created");
+      expect(tile?.querySelector(".template-tile-count")?.textContent).toBe("1");
+      await render("/templates?category=User%20created");
       const userCard = card("My closet");
       expect(userCard.textContent).toContain("A closet patch panel");
       expect(userCard.closest("#template-user-created")).toBeTruthy();
+      await render("/templates?category=Cable%20maps");
       expect(document.getElementById("template-cable-maps")).toBeTruthy();
       const cableCards = [
         ...document.querySelectorAll("#template-cable-maps .template-card"),

@@ -1,0 +1,36 @@
+---
+title: Network services Wardley map
+config:
+  theme: classic
+nerdgram:
+  description: A Wardley map of network services, from user needs down to commodity transport.
+  tags:
+    - analytics
+    - wardley
+    - strategy
+  category: Data, Analytics & Frameworks
+  group: Analysis Models
+---
+wardley
+title Network services value chain
+
+anchor Staff [0.95, 0.60]
+component Business apps [0.82, 0.55]
+component Secure access [0.70, 0.45]
+component SD-WAN [0.55, 0.62]
+component Campus network [0.48, 0.70]
+component Identity [0.62, 0.78]
+component Internet transit [0.20, 0.92]
+component Power and space [0.08, 0.88]
+
+Staff -> Business apps
+Business apps -> Secure access
+Secure access -> Identity
+Secure access -> SD-WAN
+Business apps -> Campus network
+SD-WAN -> Internet transit
+Campus network -> Power and space
+
+evolve Secure access 0.68
+
+note "Access moves from custom VPNs toward a product" [0.30, 0.22]

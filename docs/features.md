@@ -2187,15 +2187,49 @@ A node that is already in a subgraph stays there. That includes a subgraph you w
 
 ### Opening the gallery
 
-**New diagram** on the dashboard, **Browse templates** on the Paste Mermaid page, **Template gallery** in the sidebar, and the command palette all open the gallery at `/templates`. The gallery header is **About**, **Docs**, **Support**, **Commands**, and **Back to dashboard**. It does not include **Paste Mermaid**. The command palette still lists **Paste Mermaid**. **Expand all** and **Collapse all** sit with the category filters and open or close the sections that are showing, including while a search or filter is active. The palette lists **Open template gallery** and **New from template:** plus each template name. Those commands do not add a shortcut.
+**New diagram** on the dashboard, **Browse templates** on the Paste Mermaid page, **Template gallery** in the sidebar, and the command palette all open the gallery at `/templates`. The gallery header is **About**, **Docs**, **Support**, **Commands**, and **Back to dashboard**. It does not include **Paste Mermaid**. The command palette still lists **Paste Mermaid**. The palette lists **Open template gallery** and **New from template:** plus each template name. Those commands do not add a shortcut.
 
 ### Categories
 
-The gallery is one section per category, in this order: Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Cable maps, Circuit inventories, then User created. Each heading has a count and a collapse chevron. The open or closed choice is saved in this browser. Chips at the top jump to a section. Every category is shown, including one with no templates. An empty section says “No templates here yet.” User created also says to open a diagram, cable map, or circuit inventory and choose **Create as template**. A search or a type or tag filter hides sections with no matches. Choosing one category shows that section.
+The gallery opens on an overview of categories. It does not list every template at once. Each category is a tile with a preview of its first template, the name, a count, one line about what it holds, and the diagram types inside it. The tiles sit on three shelves:
+
+| Shelf | Categories |
+| --- | --- |
+| **Diagrams** | Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Project Planning, Workflows, Data, Analytics & Frameworks |
+| **Tools** | Cable maps, Circuit inventories, Change runbooks, Rack elevations, IP and VLAN plans |
+| **Yours** | User created |
+
+Every category has a tile, including one with no templates. An empty tile says **No templates yet**.
+
+Click a tile to open that category. The address becomes `/templates?category=<name>`, so Back returns to the overview and a link opens the same category. Older links that end in `#template-<category>`, such as `/templates#template-cable-maps`, open that category too. The category view has:
+
+- a breadcrumb, **Template gallery / <category>**. **Template gallery** returns to the overview.
+- a list of every category on the left, with counts, grouped by the same shelves. The open category is marked. On a narrow window the list is a row of chips above the templates that scrolls sideways and keeps the open category in view.
+- the category name, its template count, and its one-line description.
+- the templates, under subgroup headings when the category has them. See [Subgroups](#subgroups).
+
+An empty category says “No templates here yet.” User created also says to open a diagram, cable map, or circuit inventory and choose **Create as template**.
+
+### Search and filters
+
+The search field, the **Type** menu, and the **Tag** menu sit in one toolbar on both the overview and a category. **Clear** appears while any of them is set.
+
+- On the overview, search looks through every template. The tiles are replaced by the matches, grouped by category, with a count such as **3 templates match.** Each group has **Open category**, which keeps the search.
+- In a category, search and the menus look only inside that category. The count reads **2 of 15 templates**. The Type and Tag menus list only what that category has.
+
+Search matches the name, description, tags, category, subgroup, and diagram type. When nothing matches, the page says so and offers **Clear search and filters**.
+
+### Cards and List
+
+**Cards** and **List** sit at the right of the toolbar. Cards shows a preview, the name, a short description, the category and diagram type, and the actions. List shows one compact row per template: a small preview, the name, the description, tags, a diagram type chip, and the same actions. The choice applies to every category and to search results. It is saved in this browser, the same way as **Auto-refresh**, and Cards is the default. It is not stored on the server.
+
+### Subgroups
+
+A category can split its templates under headings. Each heading shows a count. Network has **Topologies** and **Protocols & specifications**. Project Planning has **Schedules & Boards** and **Trees & Brainstorming**. Workflows has **Specialized Flows** and **Data & Metadata**. Data, Analytics & Frameworks has **Charts & Flows** and **Analysis Models**. A shipped template names its heading with `group` in the `nerdgram` front matter block. Headings appear in the order of their first template. A template with no group, in a category that has groups, is listed last under **More templates**. A category with no groups is one list. User templates have no subgroup.
 
 ### Cards
 
-Each card shows a preview, the name, a short description, a category, and the diagram type. Search matches the name, description, tags, category, and diagram type. The category, type, and tag menus narrow the grid further. **Present** opens a diagram template full screen without copying it. A cable map card shows a short text preview of the run count and the plant instead of a Mermaid drawing, and it does not offer Present. Presentation for a cable map is the Present control in the cable editor, after the draft is open. Shipped templates have no Edit, Rename, or Delete.
+Each template shows a preview, the name, a short description, a category, and the diagram type. **Present** opens a diagram template full screen without copying it. A cable map card shows a short text preview of the run count and the plant instead of a Mermaid drawing, and it does not offer Present. Presentation for a cable map is the Present control in the cable editor, after the draft is open. Shipped templates have no Edit, Rename, or Delete.
 
 ### Use template
 
@@ -2209,13 +2243,27 @@ Each card shows a preview, the name, a short description, a category, and the di
 
 ### Shipped templates
 
-Shipped templates include a network topology, a home lab, and enterprise starters for a dual-datacenter hub-and-spoke with a DCI, a datacenter east-west breakout, a three-tier campus, a collapsed-core branch, an SD-WAN overlay, dual-ISP BGP, and out-of-band management (Network), a flowchart and a sequence (Software), WAN, internet edge, a cloud VPC, and hub networks for Azure, AWS, and GCP (Internet and Cloud), a firewall rule policy, a physical security system, and an IT and OT segmentation map (Security), Purdue, SCADA, an electric cooperative, a water plant, and a refinery (OT and Industrial), and a rack elevation (Data Center), plus the remaining WAN, security, industrial, data center, and planning starters. Planning includes radial maps for a project, a network refresh, and an incident postmortem. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737). Autonomous system numbers are documentation values (64496–64511) or private values (65000 and up).
+Shipped templates include a network topology, a home lab, and enterprise starters for a dual-datacenter hub-and-spoke with a DCI, a datacenter east-west breakout, a three-tier campus, a collapsed-core branch, an SD-WAN overlay, dual-ISP BGP, and out-of-band management (Network), a flowchart and a sequence (Software), WAN, internet edge, a cloud VPC, and hub networks for Azure, AWS, and GCP (Internet and Cloud), a firewall rule policy, a physical security system, and an IT and OT segmentation map (Security), Purdue, SCADA, an electric cooperative, a water plant, and a refinery (OT and Industrial), and a rack elevation (Data Center), plus the remaining WAN, security, industrial, data center, and planning starters. Planning includes radial maps for a project, a network refresh, and an incident postmortem.
+
+Templates for the other Mermaid diagram types:
+
+| Category | Subgroup | Templates |
+| --- | --- | --- |
+| Network | Protocols & specifications | IPv4, TCP, and VXLAN header layouts (packet), network design requirements (requirement), ACL entry syntax and IPv4 prefix grammar (railroad) |
+| Project Planning | Schedules & Boards | network rollout schedule (Gantt), network ops board (Kanban), site build-out timeline |
+| Project Planning | Trees & Brainstorming | site survey mindmap, project budget treemap, automation repo tree view |
+| Workflows | Specialized Flows | new hire access journey, switch port request (event modeling), NOC alert triage agent (agentflow) |
+| Workflows | Data & Metadata | device record (JSON data card), automation inventory (YAML data card), config change branches (Git graph), renderer diagnostics (info) |
+| Data, Analytics & Frameworks | Charts & Flows | WAN traffic mix (pie), link utilization (XY chart), platform comparison (radar), risk priority matrix (quadrant), traffic flow (Sankey) |
+| Data, Analytics & Frameworks | Analysis Models | NetDevOps skills (Venn), packet loss fishbone (Ishikawa), network services Wardley map, incident response Cynefin |
+
+All of them use diagram types that ship with Mermaid 13 in NerdGram. No extra plug-in is needed, and they render with no internet connection. **Renderer diagnostics** draws Mermaid's `info` diagram, which shows the Mermaid version this copy of NerdGram uses. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737). Autonomous system numbers are documentation values (64496–64511) or private values (65000 and up).
 
 Cable maps are not files in `templates/`. The gallery adds Single IDF, MDF and two IDFs, Branch office, Campus backbone, Data center row, and Multi-floor riser. The names in those schedules are synthetic. They are not read from a `.mmd` file, and saving one writes a `.cablemap.json` file right away.
 
 Circuit inventory templates are not files in `templates/` either. The gallery adds Branch office internet, Data center dual carrier, MPLS hub and spokes, SD-WAN underlay, and Voice trunks. See [Circuit templates](#circuit-templates).
 
-Shipped files live in `templates/` at the project root, next to `reference/`. They are not in `diagrams/`, and they are not under `.meta`. To add a shipped template, drop a `.mmd` file in `templates/` and refresh the gallery. The file name is lowercase letters, numbers, and hyphens, such as `lab-wireless.mmd`. Files in subfolders are skipped. Start the file with Mermaid front matter: `title`, `config.theme` set to a built-in Mermaid theme (shipped templates use `classic` or `classic-dark` for the Mermaid 12 light and dark looks, not `default` or `dark`), and a `nerdgram` block with `description`, `tags`, and `category`. The diagram has to be valid Mermaid or the preview shows “Preview unavailable.” No manifest is required. Put `category` in one of the section names above.
+Shipped files live in `templates/` at the project root, next to `reference/`. They are not in `diagrams/`, and they are not under `.meta`. To add a shipped template, drop a `.mmd` file in `templates/` and refresh the gallery. The file name is lowercase letters, numbers, and hyphens, such as `lab-wireless.mmd`. Files in subfolders are skipped. Start the file with Mermaid front matter: `title`, `config.theme` set to a built-in Mermaid theme (shipped templates use `classic` or `classic-dark` for the Mermaid 12 light and dark looks, not `default` or `dark`), and a `nerdgram` block with `description`, `tags`, and `category`, and optionally `group` for a [subgroup](#subgroups) heading. The diagram has to be valid Mermaid or the preview shows “Preview unavailable.” No manifest is required. Put `category` in one of the category names above.
 
 ### User templates
 

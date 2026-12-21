@@ -14,15 +14,15 @@ import { makeTempDataDir } from "./helpers.js";
 const HOST = "127.0.0.1:8787";
 
 const SHIPPED = [
-  { id: "network-topology", title: "Network topology", category: "Network", diagramType: "Flowchart", theme: "forest" },
-  { id: "home-lab", title: "Home lab", category: "Network", diagramType: "Flowchart", theme: "neo" },
-  { id: "dc-hub-spoke-dci", title: "Dual-datacenter hub-and-spoke", category: "Network", diagramType: "Flowchart", theme: "forest" },
-  { id: "dc-breakout-east-west", title: "Datacenter east-west breakout", category: "Network", diagramType: "Flowchart", theme: "neo" },
-  { id: "campus-three-tier", title: "Three-tier campus", category: "Network", diagramType: "Flowchart", theme: "neo" },
-  { id: "branch-collapsed-core", title: "Collapsed-core branch", category: "Network", diagramType: "Flowchart", theme: "neutral" },
-  { id: "sdwan-enterprise", title: "Enterprise SD-WAN", category: "Network", diagramType: "Flowchart", theme: "classic" },
-  { id: "bgp-multihoming", title: "Dual-ISP BGP", category: "Network", diagramType: "Flowchart", theme: "classic-dark" },
-  { id: "oob-management", title: "Out-of-band management", category: "Network", diagramType: "Flowchart", theme: "base" },
+  { id: "network-topology", title: "Network topology", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "forest" },
+  { id: "home-lab", title: "Home lab", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "neo" },
+  { id: "dc-hub-spoke-dci", title: "Dual-datacenter hub-and-spoke", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "forest" },
+  { id: "dc-breakout-east-west", title: "Datacenter east-west breakout", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "neo" },
+  { id: "campus-three-tier", title: "Three-tier campus", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "neo" },
+  { id: "branch-collapsed-core", title: "Collapsed-core branch", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "neutral" },
+  { id: "sdwan-enterprise", title: "Enterprise SD-WAN", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "classic" },
+  { id: "bgp-multihoming", title: "Dual-ISP BGP", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "classic-dark" },
+  { id: "oob-management", title: "Out-of-band management", category: "Network", group: "Topologies", diagramType: "Flowchart", theme: "base" },
   { id: "cloud-azure-network", title: "Azure hub-and-spoke network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "classic" },
   { id: "cloud-aws-network", title: "AWS transit network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "neutral" },
   { id: "cloud-gcp-network", title: "GCP shared VPC network", category: "Internet & Cloud", diagramType: "Flowchart", theme: "forest" },
@@ -38,6 +38,34 @@ const SHIPPED = [
   { id: "mindmap-project-planning", title: "Project planning map", category: "Operations & Planning", diagramType: "Flowchart", theme: "classic" },
   { id: "mindmap-network-refresh", title: "Network refresh map", category: "Operations & Planning", diagramType: "Flowchart", theme: "forest" },
   { id: "mindmap-incident-postmortem", title: "Incident postmortem map", category: "Operations & Planning", diagramType: "Flowchart", theme: "neutral" },
+  { id: "packet-ipv4-header", title: "IPv4 header layout", category: "Network", group: "Protocols & specifications", diagramType: "Packet", theme: "neutral" },
+  { id: "packet-tcp-header", title: "TCP header layout", category: "Network", group: "Protocols & specifications", diagramType: "Packet", theme: "classic" },
+  { id: "packet-vxlan-header", title: "VXLAN header layout", category: "Network", group: "Protocols & specifications", diagramType: "Packet", theme: "neo" },
+  { id: "requirements-network-design", title: "Network design requirements", category: "Network", group: "Protocols & specifications", diagramType: "Requirement", theme: "neutral" },
+  { id: "railroad-acl-entry", title: "ACL entry syntax", category: "Network", group: "Protocols & specifications", diagramType: "Railroad", theme: "classic" },
+  { id: "railroad-ipv4-prefix", title: "IPv4 prefix grammar", category: "Network", group: "Protocols & specifications", diagramType: "Railroad", theme: "neutral" },
+  { id: "gantt-network-rollout", title: "Network rollout schedule", category: "Project Planning", group: "Schedules & Boards", diagramType: "Gantt", theme: "neo" },
+  { id: "kanban-network-ops", title: "Network ops board", category: "Project Planning", group: "Schedules & Boards", diagramType: "Kanban", theme: "neutral" },
+  { id: "timeline-site-buildout", title: "Site build-out timeline", category: "Project Planning", group: "Schedules & Boards", diagramType: "Timeline", theme: "forest" },
+  { id: "mindmap-site-survey", title: "Site survey mindmap", category: "Project Planning", group: "Trees & Brainstorming", diagramType: "Mindmap", theme: "neo" },
+  { id: "treemap-project-budget", title: "Project budget treemap", category: "Project Planning", group: "Trees & Brainstorming", diagramType: "Treemap", theme: "classic" },
+  { id: "treeview-automation-repo", title: "Automation repo tree", category: "Project Planning", group: "Trees & Brainstorming", diagramType: "Tree view", theme: "neutral" },
+  { id: "journey-new-hire-access", title: "New hire access journey", category: "Workflows", group: "Specialized Flows", diagramType: "Journey", theme: "neo" },
+  { id: "eventmodeling-port-request", title: "Switch port request", category: "Workflows", group: "Specialized Flows", diagramType: "Event modeling", theme: "neutral" },
+  { id: "agentflow-noc-triage", title: "NOC alert triage agent", category: "Workflows", group: "Specialized Flows", diagramType: "Agentflow", theme: "neo" },
+  { id: "json-device-record", title: "Device record data card", category: "Workflows", group: "Data & Metadata", diagramType: "JSON", theme: "neutral" },
+  { id: "yaml-automation-inventory", title: "Automation inventory card", category: "Workflows", group: "Data & Metadata", diagramType: "YAML", theme: "classic" },
+  { id: "gitgraph-config-release", title: "Config change branches", category: "Workflows", group: "Data & Metadata", diagramType: "Git graph", theme: "neo" },
+  { id: "info-diagnostics", title: "Renderer diagnostics", category: "Workflows", group: "Data & Metadata", diagramType: "Info", theme: "neutral" },
+  { id: "pie-traffic-mix", title: "WAN traffic mix", category: "Data, Analytics & Frameworks", group: "Charts & Flows", diagramType: "Pie", theme: "neo" },
+  { id: "xychart-link-utilization", title: "Link utilization chart", category: "Data, Analytics & Frameworks", group: "Charts & Flows", diagramType: "XY chart", theme: "classic" },
+  { id: "radar-platform-comparison", title: "Platform comparison radar", category: "Data, Analytics & Frameworks", group: "Charts & Flows", diagramType: "Radar", theme: "neutral" },
+  { id: "quadrant-risk-priority", title: "Risk priority matrix", category: "Data, Analytics & Frameworks", group: "Charts & Flows", diagramType: "Quadrant", theme: "neo" },
+  { id: "sankey-traffic-flow", title: "Traffic flow Sankey", category: "Data, Analytics & Frameworks", group: "Charts & Flows", diagramType: "Sankey", theme: "classic" },
+  { id: "venn-netdevops-skills", title: "NetDevOps skills Venn", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Venn", theme: "neo" },
+  { id: "ishikawa-packet-loss", title: "Packet loss fishbone", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Ishikawa", theme: "neutral" },
+  { id: "wardley-network-services", title: "Network services Wardley map", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Wardley map", theme: "classic" },
+  { id: "cynefin-incident-response", title: "Incident response Cynefin", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Cynefin", theme: "neutral" },
 ] as const;
 
 function app() {
@@ -86,6 +114,7 @@ describe("bundled templates", () => {
       description: string;
       tags: string[];
       category: string;
+      group: string;
       theme: string;
       diagramType: string;
       cacheKey: string;
@@ -95,7 +124,18 @@ describe("bundled templates", () => {
     expect(templates.length).toBeGreaterThanOrEqual(SHIPPED.length);
     expect(templates.every((item) => item.origin === "builtin")).toBe(true);
     const categories = templates.map((item) => item.category);
-    const order = ["Network", "Software", "Internet & Cloud", "Security", "OT & Industrial", "Data Center", "Operations & Planning"];
+    const order = [
+      "Network",
+      "Software",
+      "Internet & Cloud",
+      "Security",
+      "OT & Industrial",
+      "Data Center",
+      "Operations & Planning",
+      "Project Planning",
+      "Workflows",
+      "Data, Analytics & Frameworks",
+    ];
     const ranks = categories.map((name) => order.indexOf(name));
     expect(ranks.every((rank) => rank >= 0)).toBe(true);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
@@ -109,7 +149,27 @@ describe("bundled templates", () => {
       "sdwan-enterprise",
       "bgp-multihoming",
       "oob-management",
+      "packet-ipv4-header",
+      "packet-tcp-header",
+      "packet-vxlan-header",
+      "requirements-network-design",
+      "railroad-acl-entry",
+      "railroad-ipv4-prefix",
     ]);
+    expect(new Set(templates.filter((item) => item.category === "Network").map((item) => item.group))).toEqual(
+      new Set(["Topologies", "Protocols & specifications"]),
+    );
+    expect(templates.filter((item) => item.category === "Software").every((item) => item.group === "")).toBe(true);
+    for (const [category, groups] of [
+      ["Project Planning", ["Schedules & Boards", "Trees & Brainstorming"]],
+      ["Workflows", ["Specialized Flows", "Data & Metadata"]],
+      ["Data, Analytics & Frameworks", ["Charts & Flows", "Analysis Models"]],
+    ] as const) {
+      const inside = templates.filter((item) => item.category === category);
+      expect(inside.length, category).toBeGreaterThanOrEqual(6);
+      const seen = inside.map((item) => item.group).filter((group, index, all) => all.indexOf(group) === index);
+      expect(seen, category).toEqual([...groups]);
+    }
     expect(templates.filter((item) => item.category === "Internet & Cloud").map((item) => item.id)).toEqual([
       "wan-topology",
       "internet-edge",
@@ -157,6 +217,7 @@ describe("bundled templates", () => {
       const item = templates.find((entry) => entry.id === expected.id);
       expect(item?.title).toBe(expected.title);
       expect(item?.category).toBe(expected.category);
+      expect(item?.group).toBe("group" in expected ? expected.group : "");
       expect(item?.diagramType).toBe(expected.diagramType);
       expect(item?.theme).toBe(expected.theme);
       expect(MERMAID_THEMES).toContain(item?.theme);
@@ -408,6 +469,7 @@ nerdgram:
   tags:
     - lab
   category: Network
+  group: Topologies
 ---
 flowchart LR
   A[One] --> B[Two]
@@ -423,6 +485,7 @@ flowchart LR
     expect(created.status).toBe(201);
     expect(created.body.origin).toBe("user");
     expect(created.body.category).toBe("User created");
+    expect(created.body.group).toBe("");
     expect(created.body.source).toContain("category: User created");
     expect(created.body.source).toContain("A[One] --> B[Two]");
 

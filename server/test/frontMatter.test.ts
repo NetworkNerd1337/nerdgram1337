@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import {
   applyDiagramPatch,
+  diagramConfigKey,
   diagramInitConfig,
   diagramMetaFrom,
   NODE_LABEL_WRAP_WIDTH,
@@ -211,6 +212,39 @@ describe("front matter parsing", () => {
     expect(parseDiagram(cleared.source).category).toBe("");
     expect(cleared.source).not.toContain("category:");
     expect(parseDiagram(cleared.source).description).toBe("Edge path");
+  });
+
+  it("reads nerdgram.group as a trimmed subgroup name, empty when missing", () => {
+    const withGroup = parseDiagram("---\ntitle: Lab\nnerdgram:\n  category: Network\n  group: '  Protocols & specifications '\n---\npacket\n  0-3: \"Version\"\n");
+    expect(withGroup.group).toBe("Protocols & specifications");
+    expect(withGroup.category).toBe("Network");
+    expect(parseDiagram("---\ntitle: Lab\nnerdgram:\n  group:\n    - One\n---\nflowchart LR\n  A-->B\n").group).toBe("");
+    expect(parseDiagram(BODY).group).toBe("");
+  });
+
+  it("names the config section for the newer Mermaid 13 diagram types", () => {
+    const cases: [string, string | null][] = [
+      ["radar-beta\n  axis A", "radar"],
+      ["treemap-beta\n  \"A\": 1", "treemap"],
+      ["treeView-beta\n  root", "treeView"],
+      ["venn-beta\n  set A", "venn"],
+      ["ishikawa-beta\n  Effect", "ishikawa"],
+      ["wardley-beta\n  title Map", "wardley"],
+      ["cynefin-beta\n  title Map", "cynefin"],
+      ["eventmodeling\n  tf 01", "eventmodeling"],
+      ["agentflow\n  start", "agentflow"],
+      ["json\n{}", "json"],
+      ["yaml\na: 1", "yaml"],
+      ["railroad-ebnf-beta\n  rule = 'a' ;", "railroad"],
+      ["railroad-abnf\n  rule = 'a' ;", "railroad"],
+      ["railroad-beta\n  rule = 'a' ;", "railroad"],
+      ["info", "info"],
+      ["flowchart LR\n  A-->B", "flowchart"],
+      ["railroadx\n  rule", null],
+    ];
+    for (const [body, key] of cases) {
+      expect(diagramConfigKey(body), body).toBe(key);
+    }
   });
 
   it("keeps a comment-only header and adds a title without dropping the comment", () => {

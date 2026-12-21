@@ -1,0 +1,35 @@
+---
+title: Automation inventory card
+config:
+  theme: classic
+nerdgram:
+  description: A YAML data card view of an automation inventory with groups, hosts, and variables.
+  tags:
+    - workflow
+    - yaml
+    - data
+    - automation
+  category: Workflows
+  group: Data & Metadata
+---
+yaml
+direction LR
+
+all:
+  children:
+    core:
+      hosts:
+        core-sw-01:
+          address: 198.51.100.11
+        core-sw-02:
+          address: 198.51.100.12
+    access:
+      hosts:
+        access-sw-12:
+          address: 198.51.100.40
+      vars:
+        native_vlan: 999
+  vars:
+    ntp_servers:
+      - 203.0.113.1
+      - 203.0.113.2

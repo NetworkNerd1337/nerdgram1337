@@ -58,6 +58,9 @@ export const TEMPLATE_CATEGORIES = [
   "OT & Industrial",
   "Data Center",
   "Operations & Planning",
+  "Project Planning",
+  "Workflows",
+  "Data, Analytics & Frameworks",
   "Cable maps",
   "Circuit inventories",
   "Change runbooks",
@@ -79,6 +82,12 @@ const PREFERRED_ORDER = [
   "sdwan-enterprise",
   "bgp-multihoming",
   "oob-management",
+  "packet-ipv4-header",
+  "packet-tcp-header",
+  "packet-vxlan-header",
+  "requirements-network-design",
+  "railroad-acl-entry",
+  "railroad-ipv4-prefix",
   "flowchart-starter",
   "sequence-starter",
   "process-flow",
@@ -120,6 +129,28 @@ const PREFERRED_ORDER = [
   "mindmap-project-planning",
   "mindmap-network-refresh",
   "mindmap-incident-postmortem",
+  "gantt-network-rollout",
+  "kanban-network-ops",
+  "timeline-site-buildout",
+  "mindmap-site-survey",
+  "treemap-project-budget",
+  "treeview-automation-repo",
+  "journey-new-hire-access",
+  "eventmodeling-port-request",
+  "agentflow-noc-triage",
+  "json-device-record",
+  "yaml-automation-inventory",
+  "gitgraph-config-release",
+  "info-diagnostics",
+  "pie-traffic-mix",
+  "xychart-link-utilization",
+  "radar-platform-comparison",
+  "quadrant-risk-priority",
+  "sankey-traffic-flow",
+  "venn-netdevops-skills",
+  "ishikawa-packet-loss",
+  "wardley-network-services",
+  "cynefin-incident-response",
 ];
 
 const TYPE_LABELS: Record<string, string> = {
@@ -143,6 +174,22 @@ const TYPE_LABELS: Record<string, string> = {
   packet: "Packet",
   kanban: "Kanban",
   architecture: "Architecture",
+  radar: "Radar",
+  treemap: "Treemap",
+  treeView: "Tree view",
+  venn: "Venn",
+  ishikawa: "Ishikawa",
+  wardley: "Wardley map",
+  cynefin: "Cynefin",
+  eventmodeling: "Event modeling",
+  agentflow: "Agentflow",
+  json: "JSON",
+  yaml: "YAML",
+  railroad: "Railroad",
+  info: "Info",
+  usecase: "Use case",
+  zenuml: "ZenUML",
+  swimlane: "Swimlane",
 };
 
 export type TemplateOrigin = "builtin" | "user";
@@ -153,6 +200,8 @@ export type TemplateRecord = {
   description: string;
   tags: string[];
   category: string;
+  /** Optional subgroup inside the category, from `nerdgram.group`. Empty when unset. */
+  group: string;
   theme: string | null;
   diagramType: string;
   cacheKey: string;
@@ -273,6 +322,7 @@ function toRecord(id: string, source: string, origin: TemplateOrigin): TemplateR
     description: parsed.description,
     tags: parsed.tags,
     category,
+    group: origin === "user" ? "" : parsed.group,
     theme: parsed.theme,
     diagramType: diagramTypeLabel(parsed.body),
     cacheKey: parsed.cacheKey,

@@ -1,0 +1,21 @@
+---
+title: IPv4 prefix grammar
+config:
+  theme: neutral
+nerdgram:
+  description: An IPv4 address and prefix length, written in ABNF the way RFCs define syntax.
+  tags:
+    - network
+    - railroad
+    - syntax
+    - ipv4
+  category: Network
+  group: Protocols & specifications
+---
+railroad-abnf
+title "IPv4 prefix"
+
+prefix = address "/" length ;
+address = octet "." octet "." octet "." octet ;
+octet = DIGIT / %x31-39 DIGIT / "1" 2DIGIT / "2" %x30-34 DIGIT / "25" %x30-35 ;
+length = DIGIT / ( "1" / "2" ) DIGIT / "3" %x30-32 ;

@@ -183,11 +183,15 @@ describe("circuit inventory templates in the gallery", () => {
       applyAppearance(theme);
       await render("/templates");
       expect(document.documentElement.dataset.theme).toBe(theme);
+      const tiles = [...document.querySelectorAll(".template-tile")].map((item) => item.querySelector("h3")?.textContent);
+      expect(tiles.indexOf("Circuit inventories")).toBe(tiles.indexOf("Cable maps") + 1);
+      await render("/templates?category=Circuit%20inventories");
       const section = document.getElementById("template-circuit-inventories");
       expect(section).toBeTruthy();
-      expect(section?.querySelector("h2")?.textContent).toBe(`Circuit inventories (${CIRCUIT_TEMPLATES.length})`);
-      const order = [...document.querySelectorAll(".template-section")].map((item) => item.id);
-      expect(order.indexOf("template-circuit-inventories")).toBe(order.indexOf("template-cable-maps") + 1);
+      expect(section?.querySelector("h2")?.textContent).toBe("Circuit inventories");
+      expect(section?.querySelector(".template-count")?.textContent).toBe(`${CIRCUIT_TEMPLATES.length} templates`);
+      const order = [...document.querySelectorAll(".template-rail a")].map((item) => item.getAttribute("href"));
+      expect(order.indexOf("/templates?category=Circuit+inventories")).toBe(order.indexOf("/templates?category=Cable+maps") + 1);
       for (const item of CIRCUIT_TEMPLATES) {
         const node = card(item.title, section!);
         expect(node.textContent).toContain(item.description);
@@ -200,7 +204,7 @@ describe("circuit inventory templates in the gallery", () => {
   });
 
   it("puts a saved circuit template in User created with Rename and Delete", async () => {
-    await render("/templates");
+    await render("/templates?category=User%20created");
     const user = document.getElementById("template-user-created")!;
     const saved = card("Lab circuits", user);
     expect(saved.textContent).toContain("2 circuits");
@@ -220,7 +224,7 @@ describe("circuit inventory templates in the gallery", () => {
   });
 
   it("creates a circuit inventory from Use template and opens the editor", async () => {
-    await render("/templates");
+    await render("/templates?category=Circuit%20inventories");
     const template = CIRCUIT_TEMPLATES[0];
     await click(button("Use template", card(template.title, document.getElementById("template-circuit-inventories")!)));
     expect(document.body.textContent).toContain(`Use ${template.title}`);
@@ -238,11 +242,11 @@ describe("circuit inventory templates in the gallery", () => {
 
   it("uses a saved template, and keeps the dialog open on a name clash", async () => {
     vi.mocked(api.writeCircuitInventory).mockRejectedValueOnce(new ApiError(409, { error: "exists", code: "exists" }));
-    await render("/templates");
+    await render("/templates?category=User%20created");
     await click(button("Use template", card("Lab circuits", document.getElementById("template-user-created")!)));
     await click(button("Create circuit inventory"));
     expect(document.body.textContent).toContain("A circuit inventory with that name already exists in this folder.");
-    expect(where()).toBe("/templates");
+    expect(where()).toBe("/templates?category=User%20created");
     await click(button("Create circuit inventory"));
     const last = vi.mocked(api.writeCircuitInventory).mock.calls.at(-1)!;
     expect(last[0]).toBe("Lab circuits.circuits.json");

@@ -1,0 +1,33 @@
+---
+title: NOC alert triage agent
+config:
+  theme: neo
+nerdgram:
+  description: An AI agentflow that triages a monitoring alert, checks tools and runbooks, and opens a ticket.
+  tags:
+    - workflow
+    - agentflow
+    - ai
+    - operations
+  category: Workflows
+  group: Specialized Flows
+---
+agentflow TB
+  global
+    runbooks["Runbook library"]@{ shape: refdoc }
+  end
+
+  flow triage["Triage agent"]
+    alert["Monitoring alert"]@{ shape: input }
+    classify["Classify the alert"]@{ shape: task }
+    status["interface_status"]@{ shape: tool }
+    known["Known issue?"]@{ shape: decision }
+    fix["Apply runbook fix"]@{ shape: task }
+    ticket["Open incident ticket"]@{ shape: action }
+
+    alert --> classify --> status --> known
+    known -- yes --> fix
+    known -- no --> ticket
+    classify -.- runbooks
+    fix -.- runbooks
+  end

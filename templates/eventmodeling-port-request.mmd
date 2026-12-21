@@ -1,0 +1,36 @@
+---
+title: Switch port request
+config:
+  theme: neutral
+nerdgram:
+  description: An event model of a switch port request, from the request screen to the port going live.
+  tags:
+    - workflow
+    - eventmodeling
+    - provisioning
+  category: Workflows
+  group: Specialized Flows
+---
+eventmodeling
+
+tf 01 ui PortRequestForm
+tf 02 cmd RequestPort [[RequestPort]]
+tf 03 evt PortRequested [[PortRequested]]
+tf 04 rmo PendingRequests ->> 03
+tf 05 pcr ProvisioningBot
+tf 06 cmd ConfigurePort
+tf 07 evt PortConfigured
+tf 08 rmo PortStatus ->> 07
+tf 09 ui RequestStatusPage
+
+data RequestPort {
+  switch: 'access-sw-12'
+  port: 'Gi1/0/24'
+  vlan: 120
+}
+
+data PortRequested {
+  switch: string
+  port: string
+  vlan: number
+}

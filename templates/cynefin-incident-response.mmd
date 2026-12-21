@@ -1,0 +1,39 @@
+---
+title: Incident response Cynefin
+config:
+  theme: neutral
+nerdgram:
+  description: The Cynefin framework applied to network incidents, with how work moves between domains.
+  tags:
+    - analytics
+    - cynefin
+    - incident
+  category: Data, Analytics & Frameworks
+  group: Analysis Models
+---
+cynefin
+  title Network incident response
+
+  complex
+    "Intermittent loss across sites"
+    "Probe with safe changes"
+
+  complicated
+    "Routing loop after a change"
+    "Escalate to a specialist"
+
+  clear
+    "Port errdisabled"
+    "Follow the runbook"
+
+  chaotic
+    "Core outage"
+    "Restore service first"
+
+  confusion
+    "Users report it is slow"
+
+  complex --> complicated : "Pattern found"
+  complicated --> clear : "Runbook written"
+  clear --> chaotic : "Complacency"
+  chaotic --> complex : "Stabilized"

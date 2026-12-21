@@ -12,6 +12,8 @@ export type TemplateCardFields = {
   tags: readonly string[];
   category: string;
   diagramType: string;
+  /** Optional subgroup inside the category, from `nerdgram.group`. */
+  group?: string;
   /** Extra card text, such as a cable map preview, included in search. */
   previewText?: string;
 };
@@ -62,6 +64,7 @@ export function filterTemplates<T extends TemplateCardFields>(
       template.description,
       template.category,
       template.diagramType,
+      template.group ?? "",
       template.id,
       template.previewText ?? "",
       ...template.tags,
@@ -123,6 +126,15 @@ export function templateEditHref(id: string): string {
   return `/templates/edit/${encodeURIComponent(id)}`;
 }
 
+/** Categories filled by the tool template catalogs, not by `.mmd` files. */
+const TOOL_CATEGORIES: readonly string[] = [
+  CABLE_TEMPLATE_CATEGORY,
+  CIRCUIT_TEMPLATE_CATEGORY,
+  RUNBOOK_TEMPLATE_CATEGORY,
+  RACKS_TEMPLATE_CATEGORY,
+  IPPLAN_TEMPLATE_CATEGORY,
+];
+
 /** Gallery sections. Every category is listed even when it has no templates. */
 export const TEMPLATE_CATEGORIES = [
   "Network",
@@ -132,6 +144,9 @@ export const TEMPLATE_CATEGORIES = [
   "OT & Industrial",
   "Data Center",
   "Operations & Planning",
+  "Project Planning",
+  "Workflows",
+  "Data, Analytics & Frameworks",
   CABLE_TEMPLATE_CATEGORY,
   CIRCUIT_TEMPLATE_CATEGORY,
   RUNBOOK_TEMPLATE_CATEGORY,
@@ -178,4 +193,104 @@ export function groupTemplateSections<T extends TemplateCardFields>(
   }
   if (!narrowing) return sections;
   return sections.filter((section) => section.templates.length > 0);
+}
+
+export const USER_TEMPLATE_CATEGORY = "User created";
+
+/** Overview shelves. Every category in `TEMPLATE_CATEGORIES` sits on exactly one. */
+export const TEMPLATE_SHELVES: readonly { id: string; title: string; categories: readonly string[] }[] = [
+  {
+    id: "diagrams",
+    title: "Diagrams",
+    categories: TEMPLATE_CATEGORIES.filter(
+      (name) => !TOOL_CATEGORIES.includes(name) && name !== USER_TEMPLATE_CATEGORY,
+    ),
+  },
+  { id: "tools", title: "Tools", categories: TOOL_CATEGORIES },
+  { id: "yours", title: "Yours", categories: [USER_TEMPLATE_CATEGORY] },
+];
+
+/** One line for each category tile. A category with no line shows its count alone. */
+export const CATEGORY_BLURBS: Readonly<Record<string, string>> = {
+  Network: "Topologies, packet headers, requirements, and syntax diagrams.",
+  Software: "Flowcharts, sequences, classes, states, and data models.",
+  "Internet & Cloud": "WAN, internet edge, VPN, and cloud provider networks.",
+  Security: "Firewall policy, segmentation, zero trust, and incident flow.",
+  "OT & Industrial": "Purdue model, SCADA, and plant networks.",
+  "Data Center": "Racks, fabrics, storage, power, and cooling.",
+  "Operations & Planning": "Change windows, migrations, boards, and mind maps.",
+  "Project Planning": "Gantt charts, boards, timelines, mindmaps, and trees.",
+  Workflows: "Journeys, event models, agent flows, data cards, and Git graphs.",
+  "Data, Analytics & Frameworks": "Charts, Sankey flows, and analysis frameworks.",
+  [CABLE_TEMPLATE_CATEGORY]: "Patch panels, runs, and IDF layouts for the cable editor.",
+  [CIRCUIT_TEMPLATE_CATEGORY]: "Carrier circuits with IDs, sites, and contacts.",
+  [RUNBOOK_TEMPLATE_CATEGORY]: "Step-by-step change plans with checks and rollback.",
+  [RACKS_TEMPLATE_CATEGORY]: "Rack layouts with devices, power, and space.",
+  [IPPLAN_TEMPLATE_CATEGORY]: "Address blocks, subnets, and VLANs.",
+  [USER_TEMPLATE_CATEGORY]: "Templates you saved with Create as template.",
+};
+
+/** The category a `#template-…` section link names, or null. */
+export function categoryForHash(hash: string, extra: readonly string[] = []): string | null {
+  let id = hash.replace(/^#/, "");
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // Keep the raw text.
+  }
+  if (!id) return null;
+  return [...TEMPLATE_CATEGORIES, ...extra].find((name) => templateSectionId(name) === id) ?? null;
+}
+
+/** The spelling a category has in the gallery, matched without case. Null when nothing has it. */
+export function canonicalCategory(value: string, extra: readonly string[] = []): string | null {
+  const wanted = value.trim().toLowerCase();
+  if (!wanted) return null;
+  return [...TEMPLATE_CATEGORIES, ...extra].find((name) => name.trim().toLowerCase() === wanted) ?? null;
+}
+
+export type TemplateSubgroup<T> = { group: string | null; templates: T[] };
+
+/**
+ * Subgroups inside one category, in the order they first appear. With no
+ * group on any template there is one untitled subgroup. Templates without a
+ * group go last, under "More templates", when the others have one.
+ */
+export function subgroupTemplates<T extends { group?: string }>(templates: readonly T[]): TemplateSubgroup<T>[] {
+  const named = new Map<string, T[]>();
+  const loose: T[] = [];
+  for (const item of templates) {
+    const group = item.group?.trim() ?? "";
+    if (!group) {
+      loose.push(item);
+      continue;
+    }
+    const list = named.get(group) ?? [];
+    list.push(item);
+    named.set(group, list);
+  }
+  if (named.size === 0) return templates.length ? [{ group: null, templates: [...templates] }] : [];
+  const out: TemplateSubgroup<T>[] = [...named].map(([group, list]) => ({ group, templates: list }));
+  if (loose.length) out.push({ group: "More templates", templates: loose });
+  return out;
+}
+
+export type CategorySummary<T> = { category: string; count: number; types: string[]; first: T | null };
+
+/** Tile facts for each category: how many, which diagram types, and the first template for the preview. */
+export function categorySummaries<T extends TemplateCardFields>(
+  templates: readonly T[],
+  categories: readonly string[],
+): CategorySummary<T>[] {
+  return categories.map((category) => {
+    const key = category.trim().toLowerCase();
+    const inside = templates.filter((item) => item.category.trim().toLowerCase() === key);
+    return { category, count: inside.length, types: uniqueSorted(inside.map((item) => item.diagramType)), first: inside[0] ?? null };
+  });
+}
+
+/** Categories that templates name but the gallery does not list, such as one dropped into `templates/`. */
+export function extraCategories(templates: readonly TemplateCardFields[]): string[] {
+  const known = new Set(TEMPLATE_CATEGORIES.map((name) => name.toLowerCase()));
+  return uniqueSorted(templates.map((item) => item.category).filter((name) => name.trim() && !known.has(name.trim().toLowerCase())));
 }
