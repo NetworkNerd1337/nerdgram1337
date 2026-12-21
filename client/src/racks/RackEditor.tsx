@@ -49,6 +49,9 @@ import { downloadRacksShareDocument } from "./shareRacks";
 import { RackTableGrid } from "./RackTableGrid";
 import { RackSite } from "./RackSite";
 import { RackPresent } from "./RackPresent";
+import { DeviceRenameDialog } from "./DeviceRenameDialog";
+import { deviceNamesKey, renameRequest, renameSummary, usedDeviceRenames, type UsedDeviceRename } from "./deviceRenames";
+import { useDocumentUsage } from "../hooks/useDocumentUsage";
 import { RackCableWhereUsed } from "./RackCableWhereUsed";
 import { useRackPlans } from "../hooks/useRackPlans";
 import { rackPlanAddressWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
@@ -107,6 +110,9 @@ function copyDisplayName(name: string): string {
   return `${match[1]} (copy ${next})`;
 }
 
+/** Every document that names a device in this rack elevation. */
+const readDeviceUses = (path: string) => Promise.resolve().then(() => api.rackDeviceUsage(path));
+
 /**
  * One rack elevation. It saves the way a cable map does: an edit lock, autosave after a short pause,
  * and a conflict dialog when the file on disk changed.
@@ -134,6 +140,11 @@ export function RackEditor({
   const [path, setPath] = useState("");
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [usageOpen, setUsageOpen] = useState(false);
+  const deviceUse = useDocumentUsage(readDeviceUses, path);
+  const refreshUses = deviceUse.refresh;
+  const usesRef = deviceUse.usageRef;
+  const [renamePrompt, setRenamePrompt] = useState<{ next: RackElevationDocument; renames: UsedDeviceRename[] } | null>(null);
+  const [renameNotice, setRenameNotice] = useState("");
   const linkingPlans = useRackPlans(path);
   const planWarnings = useMemo(() => (doc && linkingPlans.length > 0 ? rackPlanAddressWarnings(doc.devices, linkingPlans) : []), [doc, linkingPlans]);
   const [printing, setPrinting] = useState(false);
@@ -209,6 +220,8 @@ export function RackEditor({
   const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
+  /** Device names and racks as last saved here, so only a change to them reads the uses again. */
+  const namesRef = useRef("");
 
   useEffect(() => {
     if (presenting || searchParams.get("present") !== "1") return;
@@ -279,6 +292,22 @@ export function RackEditor({
     setPendingEdit(kept);
   }, []);
 
+  /** Edits from the tables come through here. Renaming a device that other documents use asks about them first. */
+  const applyEdit = useCallback(
+    (proposed: RackElevationDocument) => {
+      const before = docRef.current;
+      if (!before || readOnlyRef.current) return;
+      const renames = usedDeviceRenames(before, proposed, usesRef.current);
+      if (renames.length > 0) {
+        setRenamePrompt({ next: proposed, renames });
+        return;
+      }
+      docRef.current = proposed;
+      setDoc(proposed);
+    },
+    [usesRef],
+  );
+
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
   useEffect(() => {
@@ -307,6 +336,7 @@ export function RackEditor({
         (loaded) => {
           if (dead) return;
           setDoc(loaded.document);
+          namesRef.current = deviceNamesKey(loaded.document);
           setSavedJson(JSON.stringify(loaded.document));
           setHash(loaded.hash);
           setPath(loaded.path);
@@ -506,11 +536,15 @@ export function RackEditor({
       let current = docRef.current;
       const pending = pendingCell.current;
       if (current && pending) {
-        current = updateRow(current, pending.table, pending.rowId, pending.column, pending.value);
-        pendingCell.current = null;
-        setPendingEdit(null);
-        docRef.current = current;
-        setDoc(current);
+        const candidate = updateRow(current, pending.table, pending.rowId, pending.column, pending.value);
+        // A typed name of a device that other documents use waits in its cell. The question opens when the cell is left.
+        if (usedDeviceRenames(current, candidate, usesRef.current).length === 0) {
+          current = candidate;
+          pendingCell.current = null;
+          setPendingEdit(null);
+          docRef.current = current;
+          setDoc(current);
+        }
       }
       if (!currentPath || !current || readOnlyRef.current || !lockHeldRef.current || conflictRef.current) return;
       if (!normalizeRackElevation(current)) {
@@ -527,6 +561,11 @@ export function RackEditor({
           keepalive: document.visibilityState === "hidden",
         });
         if (pathRef.current !== currentPath) return;
+        const names = deviceNamesKey(current);
+        if (namesRef.current !== names) {
+          namesRef.current = names;
+          refreshUses(currentPath);
+        }
         const latest = JSON.stringify(docRef.current);
         setHash(saved.hash);
         hashRef.current = saved.hash;
@@ -569,7 +608,7 @@ export function RackEditor({
         }
       }
     }
-  }, [onSaved]);
+  }, [onSaved, refreshUses, usesRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -598,6 +637,40 @@ export function RackEditor({
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
   }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+
+  const closeRenamePrompt = () => {
+    setRenamePrompt(null);
+    pendingCell.current = null;
+    setPendingEdit(null);
+  };
+
+  const renameHereOnly = () => {
+    if (!renamePrompt) return;
+    docRef.current = renamePrompt.next;
+    setDoc(renamePrompt.next);
+    closeRenamePrompt();
+  };
+
+  /** Save the rack elevation with the new names, then rename the devices in the documents that were picked. */
+  const renameEverywhere = async (picked: Set<string>[]) => {
+    if (!renamePrompt) return;
+    const changes = renameRequest(renamePrompt.renames, picked);
+    renameHereOnly();
+    const target = pathRef.current;
+    if (!target) return;
+    await flushRef.current();
+    if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
+      setError("The rack elevation was not saved, so the other documents were not changed. Save it, then change the device name again.");
+      return;
+    }
+    try {
+      setRenameNotice(renameSummary(await api.renameRackDevices(target, changes)));
+      refreshUses(target);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rename the device in the other documents.");
+    }
+  };
 
   const confirmTakeover = async () => {
     if (!path) return;
@@ -909,6 +982,14 @@ export function RackEditor({
             {notice}
           </p>
         ) : null}
+        {renameNotice ? (
+          <div className="status-banner banner-row" role="status">
+            <p>{renameNotice}</p>
+            <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setRenameNotice("")}>
+              ×
+            </button>
+          </div>
+        ) : null}
         {templateNotice ? (
           <div className="editor-banner" role="status">
             <div>{templateNotice}</div>
@@ -999,7 +1080,7 @@ export function RackEditor({
         )}
         {doc && usageOpen && !presenting ? (
           <div id="rack-where-used" className="linked-use-wrap">
-            <RackCableWhereUsed path={path} />
+            <RackCableWhereUsed path={path} devices={deviceUse.usage} devicesError={deviceUse.error} onRefresh={() => refreshUses()} />
           </div>
         ) : null}
         {doc && presenting ? (
@@ -1029,7 +1110,7 @@ export function RackEditor({
                   doc={doc}
                   table={view}
                   readOnly={readOnly}
-                  onChange={readOnly ? () => undefined : setDoc}
+                  onChange={readOnly ? () => undefined : applyEdit}
                   onCellDraft={noteCell}
                   planWarnings={planWarnings}
                   openAt={openAt?.view === view ? openAt : null}
@@ -1046,6 +1127,14 @@ export function RackEditor({
             subtitle={racksSubtitle(doc)}
             sections={racksPrintSections(doc, elevationView)}
             onDone={endPrint}
+          />
+        ) : null}
+        {renamePrompt ? (
+          <DeviceRenameDialog
+            renames={renamePrompt.renames}
+            onUpdate={(picked) => void renameEverywhere(picked)}
+            onDocumentOnly={renameHereOnly}
+            onCancel={closeRenamePrompt}
           />
         ) : null}
         {takeoverOpen ? <TakeoverDialog onClose={() => setTakeoverOpen(false)} onConfirm={() => void confirmTakeover()} /> : null}
@@ -1125,6 +1214,7 @@ export function RackEditor({
                   onClick={() => {
                     setConflict("");
                     setReloadKey((value) => value + 1);
+                    refreshUses();
                   }}
                 >
                   Reload

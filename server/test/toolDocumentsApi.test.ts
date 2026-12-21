@@ -319,7 +319,7 @@ describe("tool documents in /api/v1", () => {
   it("describes every tool route in the OpenAPI document", () => {
     const spec = buildOpenApiSpec() as { paths: Record<string, Record<string, { operationId: string; responses: Record<string, { content?: Record<string, unknown> }>; requestBody?: unknown }>>; tags: { name: string }[] };
     const ids = new Set(Object.values(spec.paths).flatMap((methods) => Object.values(methods).map((operation) => operation.operationId)));
-    for (const operationId of [...Object.keys(TOOL_OPERATIONS), "traceCableMap", "getRackElevationSvg", "getIpPlanUsage", "retagIpPlanDiagrams", "getCableMapUsage", "retagCableMapDiagrams", "getCircuitInventoryUsage", "retagCircuitInventoryDiagrams"]) {
+    for (const operationId of [...Object.keys(TOOL_OPERATIONS), "traceCableMap", "getRackElevationSvg", "getIpPlanUsage", "retagIpPlanDiagrams", "getCableMapUsage", "retagCableMapDiagrams", "getCircuitInventoryUsage", "retagCircuitInventoryDiagrams", "getRackDeviceUsage", "renameRackDevices"]) {
       expect(ids.has(operationId), operationId).toBe(true);
     }
     expect(spec.paths["/api/v1/runbooks/csv"]!.get!.responses["200"]!.content).toHaveProperty("text/csv");

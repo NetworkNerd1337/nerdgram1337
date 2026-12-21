@@ -93,6 +93,22 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
   },
   {
     method: "get",
+    path: "/racks/usage",
+    scope: "read",
+    operationId: "getRackDeviceUsage",
+    summary: "Each named device in a rack elevation, with the diagrams and tool documents that use its name and where.",
+    tag: "Rack elevations",
+  },
+  {
+    method: "post",
+    path: "/racks/rename-devices",
+    scope: "write",
+    operationId: "renameRackDevices",
+    summary: "Rename devices in a rack elevation and in the documents that use them.",
+    tag: "Rack elevations",
+  },
+  {
+    method: "get",
     path: "/ipplans/usage",
     scope: "read",
     operationId: "getIpPlanUsage",
@@ -904,6 +920,28 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         },
       }, ["path", "changes"]);
     }
+    case "renameRackDevices":
+      return jsonBody("Rename devices in the rack elevation, then in each document that uses them. A locked document, or one that changed while the call ran, is skipped and listed. When the rack elevation cannot be saved, nothing is changed.", {
+        path: { type: "string", description: "Rack elevation path ending in .racks.json." },
+        changes: {
+          type: "array",
+          description: "Each change is one device. At most 500. All of them read the old names, so two devices can swap names.",
+          items: {
+            type: "object",
+            properties: {
+              from: { type: "string", description: "The device's name now. Case is ignored." },
+              to: { type: "string", description: "The new name." },
+              rack: { type: "string", description: "The device's rack. Needed when more than one rack holds a device with this name." },
+              paths: {
+                type: "array",
+                items: { type: "string" },
+                description: "Change only these documents. Include the rack elevation's own path to rename the device row. Omit it to change the rack elevation and every document the usage route marks suggested.",
+              },
+            },
+            required: ["from", "to"],
+          },
+        },
+      }, ["path", "changes"]);
     default:
       return toolOperationBody(operationId);
   }
@@ -1128,6 +1166,11 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       return [{ ...pathQuery, required: true, description: "Cable map path ending in .cablemap.json." }];
     case "getCircuitInventoryUsage":
       return [{ ...pathQuery, required: true, description: "Circuit inventory path ending in .circuits.json." }];
+    case "getRackDeviceUsage":
+      return [
+        { ...pathQuery, required: true, description: "Rack elevation path ending in .racks.json." },
+        { name: "device", in: "query", required: false, schema: { type: "string" }, description: "Only devices with this name. Case is ignored." },
+      ];
     case "getIpPlanNextFree":
       return [
         { ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." },

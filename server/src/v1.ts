@@ -23,6 +23,7 @@ import {
   updateDiagramTags,
 } from "./diagramTagsStore.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
+import { parseDeviceRenames, readDeviceUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
 import {
@@ -708,6 +709,15 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     if (!jsonObject(req, res)) return;
     const target = toolDocuments.requireToolPath(req.body.path, "circuits");
     res.json(await retagLinkedIdDiagrams("circuit", target.path, parseLinkedIdChanges(req.body.changes, "circuit ID")));
+  });
+  handlers.getRackDeviceUsage = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "racks");
+    res.json(await readDeviceUsage(target.path, req.query.device));
+  });
+  handlers.renameRackDevices = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    const target = toolDocuments.requireToolPath(req.body.path, "racks");
+    res.json(await renameDevices(target.path, parseDeviceRenames(req.body.changes)));
   });
 
   const router = Router();

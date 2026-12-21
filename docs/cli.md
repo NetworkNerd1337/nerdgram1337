@@ -295,6 +295,8 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/racks/import` |
 | none | `GET /api/v1/racks/templates` |
 | none | `GET /api/v1/racks/elevation` |
+| none | `GET /api/v1/racks/usage` |
+| none | `POST /api/v1/racks/rename-devices` |
 | none | `GET /api/v1/ipplans` |
 | none | `GET /api/v1/ipplans/content` |
 | none | `POST /api/v1/ipplans` |

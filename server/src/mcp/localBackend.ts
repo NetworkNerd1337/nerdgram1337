@@ -22,6 +22,7 @@ import {
   updateDiagramTags,
 } from "../diagramTagsStore.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
+import { parseDeviceRenames, readDeviceUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
@@ -314,6 +315,12 @@ export function createLocalBackend(options: {
     linkedIdRetag(kind, input) {
       const target = toolDocuments.requireToolPath(input.path, kind === "cable" ? "cablemaps" : "circuits");
       return retagLinkedIdDiagrams(kind, target.path, parseLinkedIdChanges(input.changes, kind === "cable" ? "Cable ID" : "circuit ID"));
+    },
+    deviceUsage(input) {
+      return readDeviceUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);
+    },
+    deviceRename(input) {
+      return renameDevices(toolDocuments.requireToolPath(input.path, "racks").path, parseDeviceRenames(input.changes));
     },
     diagramTags(filePath) {
       return readDiagramTags(filePath);
