@@ -356,6 +356,13 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/racks/usage?${query.toString()}`);
       return result.json;
     },
+    async portUsage(input) {
+      toolSegment(input.path, "racks");
+      const query = new URLSearchParams({ path: input.path });
+      if (input.device) query.set("device", input.device);
+      const result = await call("GET", `/api/v1/racks/ports?${query.toString()}`);
+      return result.json;
+    },
     async deviceRename(input) {
       toolSegment(input.path, "racks");
       const result = await call("POST", "/api/v1/racks/rename-devices", { path: input.path, changes: input.changes });
