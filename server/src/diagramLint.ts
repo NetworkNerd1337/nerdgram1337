@@ -932,7 +932,7 @@ export type FlowShape = {
   labelTo: number | null;
 };
 
-/** An arrow and any label written on it, such as `-->`, `-->|text|`, or `-- text -->`. */
+/** An arrow and any label written on it, such as `-->`, `-->|text|`, `-- text -->`, or `-. text .->`. */
 export type FlowArrow = { from: number; to: number; text: string };
 
 /** One flowchart statement: node groups split by arrows. A group holds more than one node when `&` joins them. */
@@ -1197,12 +1197,42 @@ function splitArrows(text: string): Piece[] {
   return pieces;
 }
 
-function matchArrow(text: string, index: number): number {
-  if (text.startsWith("--", index) && /\s/.test(text[index + 2] ?? "") && !text.startsWith("---", index)) {
-    for (let cursor = index + 2; cursor < text.length; cursor += 1) {
-      if (text.startsWith("-->", cursor) || text.startsWith("---", cursor)) return cursor + 3 - index;
+/**
+ * Links that carry their text inside the arrow: `-- text -->`, `== text ==>`,
+ * and `-. text .->` (or `.-` with no head). The opener and closer shapes follow
+ * Mermaid's flowchart lexer. An opener never matches a plain link such as
+ * `==>` or `-.->`, and `--` needs a blank after it so a hyphenated id stays whole.
+ */
+const TEXT_LINKS: { open: RegExp; close: RegExp }[] = [
+  { open: /<?--\s+/y, close: /--+[-xo>]/y },
+  { open: /<?==(?![=xo>])\s*/y, close: /==+[=xo>]/y },
+  { open: /<?-\.(?!\.*-)\s*/y, close: /-?\.+-[xo>]?/y },
+];
+
+/** Length of an inline-text link starting at `index`, or 0 when its closer is missing. */
+function matchTextLink(text: string, index: number): number {
+  for (const { open, close } of TEXT_LINKS) {
+    open.lastIndex = index;
+    const opened = open.exec(text);
+    if (!opened) continue;
+    let quote = false;
+    for (let cursor = index + opened[0].length; cursor < text.length; cursor += 1) {
+      if (text[cursor] === '"') {
+        quote = !quote;
+        continue;
+      }
+      if (quote) continue;
+      close.lastIndex = cursor;
+      const closed = close.exec(text);
+      if (closed) return cursor + closed[0].length - index;
     }
   }
+  return 0;
+}
+
+function matchArrow(text: string, index: number): number {
+  const textLink = matchTextLink(text, index);
+  if (textLink) return textLink;
   for (const arrow of SIMPLE_ARROWS) {
     if (!text.startsWith(arrow, index)) continue;
     let length = arrow.length;

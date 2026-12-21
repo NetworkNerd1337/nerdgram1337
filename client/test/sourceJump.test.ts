@@ -90,6 +90,16 @@ flowchart LR
     expect(at(third, "x", { dataId: "L_A_B_1" })).toBeNull();
   });
 
+  it("counts a link with text inside the arrow as one edge, not a node", () => {
+    for (const link of ["-. residual .->", "-. residual .-", "== heavy ==>", "-- yes --x"]) {
+      const code = `flowchart LR\n  A --> B\n  A ${link} B\n  A --> B\n`;
+      expect(at(code, "x", { dataId: "L_A_B_2" })?.line, link).toBe(3);
+      expect(at(code, "x", { dataId: "L_A_B_3" })?.line, link).toBe(4);
+      const word = /[a-z]+/.exec(link)?.[0] ?? "";
+      expect(at(code, `flowchart-${word}-2`), link).toBeNull();
+    }
+  });
+
   it("jumps to a subgraph header, including an anonymous title", () => {
     expect(at(source, "nerdgram-flowchart-sites", { className: "cluster" })?.line).toBe(8);
     const anon = "flowchart TB\n  subgraph sites [Sites]\n    A[A]\n  end\n  subgraph Hello there\n    B[B]\n  end\n";

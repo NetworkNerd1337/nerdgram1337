@@ -771,12 +771,40 @@ function splitArrows(text: string): { text: string; offset: number; arrow: boole
   return pieces;
 }
 
-function matchFlowArrow(text: string, index: number): number {
-  if (text.startsWith("--", index) && /\s/.test(text[index + 2] ?? "") && !text.startsWith("---", index)) {
-    for (let cursor = index + 2; cursor < text.length; cursor += 1) {
-      if (text.startsWith("-->", cursor) || text.startsWith("---", cursor)) return cursor + 3 - index;
+/**
+ * Links that carry their text inside the arrow: `-- text -->`, `== text ==>`,
+ * and `-. text .->` (or `.-` with no head). Same shapes as the server linter's
+ * `TEXT_LINKS`, which follow Mermaid's flowchart lexer.
+ */
+const FLOW_TEXT_LINKS: { open: RegExp; close: RegExp }[] = [
+  { open: /<?--\s+/y, close: /--+[-xo>]/y },
+  { open: /<?==(?![=xo>])\s*/y, close: /==+[=xo>]/y },
+  { open: /<?-\.(?!\.*-)\s*/y, close: /-?\.+-[xo>]?/y },
+];
+
+function matchFlowTextLink(text: string, index: number): number {
+  for (const { open, close } of FLOW_TEXT_LINKS) {
+    open.lastIndex = index;
+    const opened = open.exec(text);
+    if (!opened) continue;
+    let quote = false;
+    for (let cursor = index + opened[0].length; cursor < text.length; cursor += 1) {
+      if (text[cursor] === '"') {
+        quote = !quote;
+        continue;
+      }
+      if (quote) continue;
+      close.lastIndex = cursor;
+      const closed = close.exec(text);
+      if (closed) return cursor + closed[0].length - index;
     }
   }
+  return 0;
+}
+
+function matchFlowArrow(text: string, index: number): number {
+  const textLink = matchFlowTextLink(text, index);
+  if (textLink) return textLink;
   for (const arrow of FLOW_ARROWS) {
     if (!text.startsWith(arrow, index)) continue;
     let length = arrow.length;
