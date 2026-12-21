@@ -1239,7 +1239,7 @@ Turn a warning off under **Check rules** on the settings page (`/settings#diagra
 | Rule | What it warns about |
 | --- | --- |
 | Duplicate ids | The same id is defined again with a different label. Flowcharts, sequence diagrams, and state diagrams. |
-| Unconnected nodes | A flowchart node is defined but never used in a connection. A single node with no connections is left alone. |
+| Unconnected nodes | A flowchart node is defined but never used in a connection. A single node with no connections is left alone. Text written inside a link, as in `A -- text --> B`, `A == text ==> B`, `A -. text .-> B`, or `A -. text .- B`, is the link's label, not a node. |
 | Unlabeled endpoints | A connection names a node that was never given a label. That is usually a typo. These are not that warning: a link to a subgraph id (`subgraph ID`, `subgraph ID["Label"]`, `subgraph "Title only"`, or a subgraph inside another); a flowchart that mostly uses bare ids, such as `A --> B`, including when one extra node has a label; a dotted `-.->` link. A case-only mismatch, such as `SouthBound` against `Southbound`, still warns, and the message names the closest id when there is one. |
 | Unused classes | A `classDef` is never applied with `class` or `:::`. `classDef default` is treated as used. |
 | Undefined classes | A `class` or `:::` name has no `classDef`. |

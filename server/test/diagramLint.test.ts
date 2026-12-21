@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   applyEdits,
+  flowchartStatements,
   lintDiagram,
   mergeAstFacts,
   normalizeLintRules,
@@ -71,6 +72,48 @@ describe("unconnected flowchart nodes", () => {
     expect(byRule("flowchart LR\n  A[Start] --> B[End]\n", "unconnected-node")).toEqual([]);
     expect(byRule("flowchart LR\n  A[Only]\n", "unconnected-node")).toEqual([]);
     expect(byRule("flowchart TD\n  Internet --> Firewall\n  Firewall --> Core\n", "unconnected-node")).toEqual([]);
+  });
+
+  it("reads text inside a dotted link as the link's label, not as a node", () => {
+    const arrow = "flowchart LR\n  a --> b\n  a -. residual .-> b\n";
+    expect(lintDiagram(arrow)).toEqual([]);
+    const open = "flowchart LR\n  a --> b\n  a -. residual .- b\n";
+    expect(lintDiagram(open)).toEqual([]);
+    const tight = "flowchart LR\n  a --> b\n  a -.backup path.-> c\n  c -. \"quoted .-> text\" ..-> a\n";
+    expect(lintDiagram(tight)).toEqual([]);
+  });
+
+  it("connects the two ends of a text link without a node in between", () => {
+    const forms = [
+      "a -. residual .-> b",
+      "a -. residual .- b",
+      "a -. residual .-x b",
+      "a == heavy ==> b",
+      "a -- yes --> b",
+      "a -- yes --x b",
+      "a <-- both --> b",
+    ];
+    for (const form of forms) {
+      const source = `flowchart LR\n  a[A] --> c[C]\n  b[B] --> c\n  ${form}\n  d[Orphan]\n`;
+      const hits = lintDiagram(source);
+      expect(hits.map((hit) => `${hit.ruleId}:${hit.subject}`), form).toEqual(["unconnected-node:d"]);
+    }
+  });
+
+  it("still warns about a node with no edge next to dotted text links", () => {
+    const source = "flowchart LR\n  a -. residual .-> b\n  b -. spare .- c\n  orphan[Orphan]\n";
+    const hits = byRule(source, "unconnected-node");
+    expect(hits.map((hit) => hit.subject)).toEqual(["orphan"]);
+    expect(hits[0]?.line).toBe(4);
+  });
+
+  it("splits plain and text links apart, and leaves an opener with no closer alone", () => {
+    expect(byRule("flowchart LR\n  a -.-> b -.- c ==> d === e\n", "unconnected-node")).toEqual([]);
+    const statements = flowchartStatements("flowchart LR\n  a -.-> b -. via .-> c == fast ==> d\n");
+    expect(statements?.[0]?.groups.map((group) => group.map((node) => node.id))).toEqual([["a"], ["b"], ["c"], ["d"]]);
+    expect(statements?.[0]?.arrows.map((arrow) => arrow.text.trim())).toEqual(["-.->", "-. via .->", "== fast ==>"]);
+    const lone = byRule("flowchart LR\n  a --> b\n  c -. d\n", "unconnected-node").map((hit) => hit.subject);
+    expect(lone).toEqual(["c", "d"]);
   });
 });
 
