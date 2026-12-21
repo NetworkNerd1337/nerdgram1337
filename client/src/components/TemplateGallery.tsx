@@ -1,7 +1,8 @@
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { SourceThumbnail } from "./MermaidThumbnail";
+import { ToolThumbnail } from "./ToolThumbnail";
 import type { GalleryTemplate } from "../lib/cableGallery";
-import { galleryKey } from "../lib/cableGallery";
+import { galleryKey, toolTemplateDocument } from "../lib/cableGallery";
 import { CATEGORY_BLURBS, type CategorySummary, subgroupTemplates } from "../lib/templateGallery";
 import { CATEGORY_SORTS, isCategorySort, type CategorySort, type TemplateView } from "../lib/templateView";
 
@@ -50,17 +51,17 @@ export function CategorySortSelect({ sort, onChange }: { sort: CategorySort; onC
   );
 }
 
+/**
+ * A tool template has no Mermaid source, so its thumbnail is drawn from its
+ * document. A document with nothing to draw keeps the plain label.
+ */
 function ToolPreview({ template, compact }: { template: GalleryTemplate; compact?: boolean }) {
-  if (compact) {
-    return (
-      <div className="card-thumb cable-template-preview template-row-tool">
-        <p>{TOOL_LABELS[template.kind]}</p>
-      </div>
-    );
-  }
+  if (template.kind === "diagram") return null;
+  const picture = <ToolThumbnail kind={template.kind} document={toolTemplateDocument(template)} compact={compact} />;
   return (
-    <div className="card-thumb cable-template-preview">
-      {template.preview[1] ? <p>{template.preview[1]}</p> : null}
+    <div className={`card-thumb tool-template-preview${compact ? " template-row-tool" : ""}`} data-kind={template.kind}>
+      {picture}
+      <p className="tool-template-fallback">{TOOL_LABELS[template.kind]}</p>
     </div>
   );
 }
@@ -78,13 +79,14 @@ function Meta({ template }: { template: GalleryTemplate }) {
   if (template.kind !== "diagram") {
     return (
       <>
-        <span>{template.preview[0]}</span>
-        {template.preview[2] ? (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{template.preview[2]}</span>
-          </>
-        ) : null}
+        {template.preview
+          .filter((line) => line.trim())
+          .map((line, index) => (
+            <Fragment key={index}>
+              {index > 0 ? <span aria-hidden="true">·</span> : null}
+              <span>{line}</span>
+            </Fragment>
+          ))}
       </>
     );
   }

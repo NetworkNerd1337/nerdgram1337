@@ -2244,7 +2244,19 @@ A category can split its templates under headings. Each heading shows a count. N
 
 ### Cards
 
-Each template shows a preview, the name, a short description, a category, and the diagram type. **Present** opens a diagram template full screen without copying it. A cable map card shows a short text preview of the run count and the plant instead of a Mermaid drawing, and it does not offer Present. Presentation for a cable map is the Present control in the cable editor, after the draft is open. Shipped templates have no Edit, Rename, or Delete.
+Each template shows a preview, the name, a short description, a category, and the diagram type. **Present** opens a diagram template full screen without copying it. Shipped templates have no Edit, Rename, or Delete.
+
+A diagram template's preview is drawn from its Mermaid source. A template for one of the tools has no Mermaid source, so its preview is a small picture drawn from the template's own document, and its counts and summary sit in the line under the description:
+
+| Template | Picture |
+| --- | --- |
+| Cable map | Each building as a column with its floors stacked, top floor first, and its rooms or closets as boxes. Runs between two rooms are one line with a count, such as **×6**. Fiber is the accent color and copper is the warm color. A run past a building in between arcs over it. When every run stays in one room, the boxes are racks or panels. |
+| Circuit inventory | Sites on the left and carriers, carrier POPs, or far sites on the right, with one line per circuit. A faster circuit draws a thicker line. LTE, 5G, and other wireless circuits are dashed. A circuit pending disconnect is dashed in the error color. |
+| Change runbook | A bar of the phases in step order, each sized by its steps' durations, then the step count, the total time, and the first steps with a checkbox, a phase mark, and the duration. Rollback is in the error color. |
+| Rack elevation | Up to six racks side by side, drawn to their heights, with each front-mounted device on its units in a color for its role. Each rack's name is underneath. |
+| IP and VLAN plan | A bar per address family, IPv4 and IPv6, with a segment per subnet in address order, colored by purpose. Then the first subnets, each with a VLAN chip in the same color, the prefix, and the name. |
+
+The pictures use the theme colors, so they follow Light, Dark, and Match system. In **List**, the small preview drops the text and keeps the shapes. A user template is drawn from the document saved with it. A template whose document has nothing to draw, such as an empty cable map, shows the tool's name instead. Tool templates do not offer Present. Presentation for a cable map is the Present control in the cable editor, after the draft is open.
 
 ### Use template
 

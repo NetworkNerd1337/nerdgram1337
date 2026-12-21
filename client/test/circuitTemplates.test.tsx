@@ -196,7 +196,8 @@ describe("circuit inventory templates in the gallery", () => {
         const node = card(item.title, section!);
         expect(node.textContent).toContain(item.description);
         expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[0]);
-        expect(node.querySelector(".cable-template-preview")?.textContent).toContain(item.summary[1]);
+        expect(node.querySelector(".template-meta")?.textContent).toContain(item.summary[1]);
+        expect(node.querySelector(".tool-template-preview svg.tool-thumb[data-kind='circuit']")).toBeTruthy();
         expect(node.querySelector("a[href^='/templates/present/']")).toBeNull();
         expect([...node.querySelectorAll("button")].map((item) => item.textContent)).toEqual(["Use template"]);
       }
