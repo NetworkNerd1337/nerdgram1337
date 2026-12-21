@@ -185,6 +185,7 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 | `nerdgram_cablemap_usage` | read | `readOnlyHint` |
 | `nerdgram_circuit_usage` | read | `readOnlyHint` |
 | `nerdgram_device_usage` | read | `readOnlyHint` |
+| `nerdgram_impact` | read | `readOnlyHint` |
 | `nerdgram_port_usage` | read | `readOnlyHint` |
 | `nerdgram_ipplan_usage` | read | `readOnlyHint` |
 | `nerdgram_ipplan_next_free` | read | `readOnlyHint` |
@@ -253,6 +254,7 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 | `nerdgram_cablemap_usage` | `path` | Linked `diagrams` with their tagged `elements`, `ids`: each Cable ID with the diagrams that tag it, and `runbooks`: the change runbooks with a step that targets the map |
 | `nerdgram_circuit_usage` | `path` | Linked `diagrams` with their tagged `elements`, `ids`: each circuit ID with the diagrams that tag it, and `strands`: the fiber strands in the library's cable maps that carry one of its circuit IDs, each with its `route`, `runs`: the cable runs that carry one, directly or with `via` a strand, and `runbooks`: the change runbooks with a step that targets the inventory |
 | `nerdgram_device_usage` | `path`, optional `device` | `devices`: each named device in the rack elevation with its `rack`, `shared`, and the `documents` that use it, each with `count`, `uses`, and `suggested` |
+| `nerdgram_impact` | **`kind`** (`device`, `cable`, `fiber`, or `circuit`), **`path`**, **`id`** (name or row id) | What depends on it: `devices`, `circuits`, `cabling`, `addresses`, `documents`, `totals`, and `notes`. The same body as `GET /api/v1/impact` |
 | `nerdgram_port_usage` | `path`, optional `device` | `ports`: each device port with its `rack`, `device`, `name`, and the cable runs and circuits on it in `links`, plus `warnings` |
 | `nerdgram_ipplan_usage` | `path` | Linked `diagrams`, `vlans` and `subnets` with the diagrams that tag each one, and `runbooks`: the change runbooks with a step that targets the plan |
 | `nerdgram_ipplan_next_free` | `path`, `block`, `length`, optional `vrf`, `count` | `block`, `vrf`, `length`, `prefixes` (each with `prefix`, `firstUsable`, `lastUsable`, `usable`), and `message` when fewer are free |
@@ -453,7 +455,7 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_find_value`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_device_usage`, `nerdgram_port_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_tags`, `nerdgram_inspect`.
+Read tools: `nerdgram_list`, `nerdgram_find_value`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_circuit_usage`, `nerdgram_device_usage`, `nerdgram_impact`, `nerdgram_port_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_tags`, `nerdgram_inspect`.
 
 Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`, `nerdgram_cablemap_retag`, `nerdgram_circuit_retag`, `nerdgram_device_rename`, `nerdgram_tags_update`, `nerdgram_link_document`, `nerdgram_unlink_document`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 

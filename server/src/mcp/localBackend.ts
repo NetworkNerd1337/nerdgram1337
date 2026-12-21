@@ -26,6 +26,7 @@ import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } fro
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
+import { readImpact } from "../impactStore.js";
 import { findValueInLibrary, readFindRequest } from "../valueFindStore.js";
 
 const MAX_EXPORT_FILES = 500;
@@ -318,6 +319,9 @@ export function createLocalBackend(options: {
     },
     deviceUsage(input) {
       return readDeviceUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);
+    },
+    impact(input) {
+      return readImpact(input);
     },
     portUsage(input) {
       return readPortUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);

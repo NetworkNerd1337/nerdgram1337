@@ -107,6 +107,7 @@ export function Sidebar({
   // The dashboard passes its own count. Every other page with this sidebar loads it here.
   const loadedTrashCount = useTrashCount(trashCount === undefined, tree);
   const shownTrashCount = trashCount ?? loadedTrashCount;
+  const impactActive = pathname === "/impact";
   const editingActive = pathname === "/editing";
   const configActive = pathname === "/tools/config";
   const cableActive = pathname.startsWith("/tools/cables");
@@ -256,6 +257,9 @@ export function Sidebar({
           </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
             Config explorer
+          </Link>
+          <Link className={`nav-link${impactActive ? " active" : ""}`} to="/impact">
+            Impact view
           </Link>
           <Link
             className={`nav-link nav-link-health${healthActive ? " active" : ""}`}

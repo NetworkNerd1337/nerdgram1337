@@ -32,6 +32,7 @@ export function CableGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  onImpact,
   onLinkRacks,
   rackWarnings,
   circuits = null,
@@ -49,6 +50,8 @@ export function CableGrid({
   rackWarnings?: readonly CableWarning[];
   /** Circuit IDs in the library's circuit inventories. Null while unread. With no inventory, run circuits are not checked. */
   circuits?: CircuitDirectory | null;
+  /** Open the Impact view on a row. Left out when the document has no file yet. */
+  onImpact?: (runId: string) => void;
   /** The filter the schedule opens with, such as a Cable ID from a circuit's Where used. */
   initialFilter?: string;
 }) {
@@ -79,6 +82,8 @@ export function CableGrid({
     return [...own, ...unknown];
   }, [doc, circuits]);
   const warnings = rackWarnings && rackWarnings.length > 0 ? [...ownWarnings, ...rackWarnings] : ownWarnings;
+  const impactId = selected.length === 1 ? selected[0] : focus?.id;
+  const impactRow = doc.runs.find((run) => run.id === impactId)?.id ?? "";
   const groups = useMemo(() => groupRuns(doc.runs.filter((run) => matches(run, filter)), group), [doc.runs, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.runs), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CABLE_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
@@ -134,6 +139,7 @@ export function CableGrid({
           Copy
         </button>
         <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateRun(doc, focus.id))}>Duplicate</button>
+        {onImpact ? <button type="button" className="btn" disabled={!impactRow} onClick={() => onImpact(impactRow)}>Impact</button> : null}
         <button type="button" className="btn" disabled={readOnly || selected.length === 0} onClick={() => { onChange(deleteRuns(doc, selected)); setSelected([]); }}>Delete</button>
         <button type="button" className="btn" disabled={readOnly} onClick={() => {
           if (!focus) {

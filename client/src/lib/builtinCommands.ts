@@ -99,6 +99,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/config"),
   },
   {
+    id: "nav.impact",
+    title: "Impact view",
+    section: "Go",
+    keywords: ["depends", "affected", "outage", "blast radius", "device", "cable", "circuit"],
+    order: 33.5,
+    run: (ctx) => ctx.navigate("/impact"),
+  },
+  {
     id: "nav.editing",
     title: "Who's editing",
     section: "Go",
