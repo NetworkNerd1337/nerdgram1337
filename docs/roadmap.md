@@ -51,7 +51,7 @@ Support, the grace period, and the code-name list are in [Supported versions](re
 | 3.1.5 | Longitude | Released in v3.2.5. Change runbooks for CAB review. |
 | 3.2.0 | Equator | Released in v3.2.5. Rack elevations with power. |
 | 3.2.5 | Sextant | Released. Fiber strands and splices inside Cable maps. Also ships 3.1.0, 3.1.5, and 3.2.0. 3.2.10 is the last 3.2 release. |
-| 3.5.0 | Lodestar | Current release. Mermaid 13. Linked-data checks and Where used across the library's tools. Mixed-release warning on a shared folder. |
+| 3.5.0 | Lodestar | Released. The current release. Mermaid 13. Linked-data checks and Where used across the library's tools. Mixed-release warning on a shared folder. |
 
 ## 2.5.0 Crossstaff
 
