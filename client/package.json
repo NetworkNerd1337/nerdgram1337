@@ -36,7 +36,7 @@
     "react-router-dom": "^7.18.8",
     "remark-gfm": "4.0.1",
     "svg2pdf.js": "^2.9.0",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Changed:** The CDP and LLDP topology view bundles three.js 0.188.0, up from 0.187.0. Device boxes can look a shade lighter, because the ambient light now adds a little reflection.
 - **Changed:** `npm ci` in `server/` no longer warns that `whatwg-encoding` is deprecated. The server overrides `cheerio`'s `encoding-sniffer` to 1.x, which `cheerio` already uses on its main branch.
 - **Fixed:** The **Link data** panel in the diagram editor no longer cuts off the **Remove tags** and **Link a document** menus. Each menu opens inside the panel, on its own row, the panel fits inside the window, and a shadow at its top or bottom edge shows when there is more to scroll.
 
