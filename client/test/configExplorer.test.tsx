@@ -17,14 +17,26 @@ const workspace = vi.hoisted(() => ({
 }));
 
 /** The tree the page last handed to Markmap, as JSON. */
-const transformed = vi.hoisted(() => ({ markdown: "" }));
+const transformed = vi.hoisted(() => ({ markdown: "", builds: 0 }));
 
 vi.mock("../src/lib/markmapEngine", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/markmapEngine")>()),
   createMarkmap: async (_svg: SVGSVGElement, item: unknown) => {
     transformed.markdown = JSON.stringify(item);
+    transformed.builds += 1;
     return {
-      map: { fit, zoomBy: vi.fn(), destroy: vi.fn(), hitAt: () => null, layoutPoint: (x: number, y: number) => [x, y] },
+      map: {
+        fit,
+        zoomBy: vi.fn(),
+        destroy: vi.fn(),
+        hitAt: () => null,
+        layoutPoint: (x: number, y: number) => [x, y],
+        foldedIds: new Set<string>(),
+        expandAll: vi.fn(),
+        foldAll: vi.fn(),
+        zoomBehavior: { on: vi.fn() },
+        on: () => () => undefined,
+      },
       engine: { toSvg: () => "<svg></svg>" },
     };
   },
@@ -172,6 +184,65 @@ describe("config explorer page", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(host.textContent).toContain("Arista EOS");
+  });
+
+  it("builds the map once for Show map, and presents it full screen until Exit or Esc", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <ConfigExplorerPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const paste = host.querySelector("textarea");
+    if (!(paste instanceof HTMLTextAreaElement)) throw new Error("missing paste box");
+    await act(async () => {
+      const proto = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+      proto?.set?.call(paste, IOS);
+      paste.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const buildsBefore = transformed.builds;
+    const button = (name: string, scope: ParentNode = host) =>
+      [...scope.querySelectorAll("button")].find((item) => item.textContent?.trim() === name || item.getAttribute("aria-label") === name);
+    await act(async () => {
+      button("Show map")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    // One parse and one map. A second parse used to build a second map on the same svg.
+    expect(transformed.builds - buildsBefore).toBe(1);
+
+    const present = button("Present");
+    expect(present).toBeInstanceOf(HTMLButtonElement);
+    await act(async () => {
+      present?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const dialog = host.querySelector('.config-present[role="dialog"]');
+    expect(dialog).toBeInstanceOf(HTMLElement);
+    expect(dialog?.id).toBe("presentation-root");
+    expect(dialog?.querySelector('svg[aria-label="Configuration map"]')).toBeTruthy();
+    expect(document.body.dataset.presenting).toBe("true");
+    for (const name of ["Zoom in", "Zoom out", "Fit map", "Expand all", "Collapse all", "Exit presentation"]) {
+      expect(button(name, dialog!), name).toBeInstanceOf(HTMLButtonElement);
+    }
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector(".config-present")).toBeNull();
+    expect(document.body.dataset.presenting).toBeUndefined();
+
+    await act(async () => {
+      button("Present")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const again = host.querySelector(".config-present");
+    expect(again).toBeInstanceOf(HTMLElement);
+    await act(async () => {
+      button("Exit presentation", again!)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host.querySelector(".config-present")).toBeNull();
   });
 
   it("uses theme tokens for light and dark", () => {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Markmap } from "@markmap/view";
 import { ConfigPlanCheck } from "../components/ConfigPlanCheck";
 import { ConfigPlanDialog } from "../components/ConfigPlanDialog";
+import { ConfigMap, ConfigPresent, type ConfigMapHandle } from "../components/ConfigMap";
 import { EditorDivider } from "../components/EditorDivider";
 import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
@@ -25,8 +25,9 @@ import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
-import { fitMarkmapWhenReady, markmapPalette, offlineConfigHtml } from "../lib/configMapTheme";
-import { createMarkmap, mapLook, nodeIdAt, type MapItem } from "../lib/markmapEngine";
+import { offlineConfigHtml } from "../lib/configMapTheme";
+import type { MapItem } from "../lib/markmapEngine";
+import { startPresentation } from "../lib/presentationFullscreen";
 import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMapTree,
@@ -75,6 +76,9 @@ export function ConfigExplorerPage() {
   const [level, setLevel] = useState(2);
   const [selected, setSelected] = useState<string>("");
   const [notice, setNotice] = useState("");
+  /** Present is open, with the branches the page map had closed when it opened. */
+  const [presenting, setPresenting] = useState<{ folds: string[] } | null>(null);
+  const parsedWith = useRef(platform);
   const mapRef = useRef<ConfigMapHandle | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pasteRef = useRef<HTMLTextAreaElement>(null);
@@ -140,6 +144,7 @@ export function ConfigExplorerPage() {
       setError(parsed.error);
       return;
     }
+    parsedWith.current = platform;
     setError("");
     setSource(text);
     setRoot(parsed.document.root);
@@ -149,11 +154,13 @@ export function ConfigExplorerPage() {
     setNotice("");
   }, [platform]);
 
+  // Parse again when the platform changes. Show map already parsed the text it set,
+  // and parsing it twice built the map twice.
   useEffect(() => {
-    if (!source) return;
+    if (!source || parsedWith.current === platform) return;
     const refresh = () => applyText(source);
     refresh();
-  }, [applyText, source]);
+  }, [applyText, platform, source]);
 
   return (
     <WorkspaceShell
@@ -298,6 +305,17 @@ export function ConfigExplorerPage() {
               <button type="button" className="btn btn-ghost" onClick={() => mapRef.current?.fit()}>Fit</button>
               <button type="button" className="btn btn-ghost" onClick={() => mapRef.current?.zoom(1.2)}>Zoom in</button>
               <button type="button" className="btn btn-ghost" onClick={() => mapRef.current?.zoom(0.8)}>Zoom out</button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!mapTree}
+                onClick={() => {
+                  const folds = mapRef.current?.foldedIds() ?? [];
+                  startPresentation(() => setPresenting({ folds }));
+                }}
+              >
+                Present
+              </button>
               <label className="config-search">
                 Search
                 <input aria-label="Search configuration" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a branch" />
@@ -329,6 +347,17 @@ export function ConfigExplorerPage() {
             />
             ) : <p role="status">No matching branch.</p>}
           </>
+        ) : null}
+        {presenting && mapTree && view !== "plan" ? (
+          <ConfigPresent
+            tree={mapTree}
+            title={active?.label.split("\n")[0] || "Configuration"}
+            expandLevel={query.trim() ? 6 : level}
+            foldedIds={presenting.folds}
+            themeKey={resolved}
+            onSelect={setSelected}
+            onExit={() => setPresenting(null)}
+          />
         ) : null}
         {choosingPlan ? (
           <ConfigPlanDialog
@@ -381,13 +410,6 @@ export function ConfigExplorerPage() {
     download("config-explorer.html", html, "text/html");
   }
 }
-
-type ConfigMapHandle = {
-  fit: () => void;
-  zoom: (factor: number) => void;
-  /** A standalone SVG of the map as shown, with its colors written in. */
-  svg: () => string;
-};
 
 function ConfigStage({
   tree,
@@ -442,77 +464,6 @@ function ConfigStage({
         {selectedNode ? <pre>{selectedNode.lines.join("\n")}</pre> : <p>Click a node to see its lines.</p>}
         {notice ? <p role="status">{notice}</p> : null}
       </aside>
-    </div>
-  );
-}
-
-export function ConfigMap({
-  tree,
-  expandLevel,
-  themeKey,
-  onSelect,
-  handleRef,
-}: {
-  tree: MapItem;
-  expandLevel: number;
-  themeKey: string;
-  onSelect: (id: string) => void;
-  handleRef: { current: ConfigMapHandle | null };
-}) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const mapRef = useRef<Markmap | null>(null);
-
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    let dead = false;
-    let observer: ResizeObserver | null = null;
-    void (async () => {
-      const { map, engine } = await createMarkmap(svg, tree, { look: mapLook(markmapPalette()), expandLevel });
-      if (dead) {
-        map.destroy();
-        return;
-      }
-      mapRef.current = map;
-      const fit = () => fitMarkmapWhenReady({ fit: async () => map.fit() }, svg);
-      // Fit to the bounded stage box now, and re-fit whenever the box changes
-      // (window or sidebar resize), so the tree never lands off-canvas.
-      void fit();
-      if (typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(() => {
-          if (!dead) void fit();
-        });
-        observer.observe(svg);
-      }
-      handleRef.current = {
-        fit: () => map.fit(),
-        zoom: (factor) => map.zoomBy(factor),
-        svg: () => engine.toSvg(map),
-      };
-    })();
-    return () => {
-      dead = true;
-      observer?.disconnect();
-      mapRef.current?.destroy();
-      mapRef.current = null;
-      handleRef.current = null;
-    };
-  }, [expandLevel, handleRef, tree, themeKey]);
-
-  return (
-    <div className="config-map">
-      <svg
-        ref={svgRef}
-        className="config-map-svg"
-        role="img"
-        aria-label="Configuration map"
-        onClick={(event) => {
-          const map = mapRef.current;
-          if (!map) return;
-          const id = nodeIdAt(map, event.clientX, event.clientY);
-          if (id) onSelect(id);
-        }}
-      />
     </div>
   );
 }

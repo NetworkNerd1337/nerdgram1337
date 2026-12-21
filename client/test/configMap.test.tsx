@@ -2,23 +2,66 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ConfigMap } from "../src/pages/ConfigExplorerPage";
+import { ConfigMap, type ConfigMapHandle } from "../src/components/ConfigMap";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-type ConfigMapHandle = { fit: () => void; zoom: (factor: number) => void; svg: () => string };
 
 const fit = vi.hoisted(() => vi.fn(async () => {}));
 const zoomBy = vi.hoisted(() => vi.fn());
 const destroy = vi.hoisted(() => vi.fn());
+const expandAll = vi.hoisted(() => vi.fn());
+const foldAll = vi.hoisted(() => vi.fn());
 const hitAt = vi.hoisted(() => vi.fn((): { kind: string; nodeId?: string } | null => null));
 const toSvg = vi.hoisted(() => vi.fn(() => "<svg>map</svg>"));
+/** The last map built: its d3 zoom listeners and Markmap event listeners, so a test can play a gesture or a fold. */
+const live = vi.hoisted(() => ({
+  zoomListeners: new Map<string, ((event: { sourceEvent?: unknown }) => void) | null>(),
+  events: new Map<string, Set<() => void>>(),
+  folded: new Set<string>(),
+}));
 const createMarkmap = vi.hoisted(() =>
-  vi.fn(async () => ({
-    map: { fit, zoomBy, destroy, hitAt, layoutPoint: (x: number, y: number) => [x, y] },
-    engine: { toSvg },
-  })),
+  vi.fn(async (_svg: SVGSVGElement, _item: unknown, options: { signal?: AbortSignal; foldedIds?: Iterable<string> }) => {
+    if (options.signal?.aborted) {
+      const error = new Error("aborted");
+      error.name = "AbortError";
+      throw error;
+    }
+    live.zoomListeners = new Map();
+    live.events = new Map();
+    live.folded = new Set(options.foldedIds ?? []);
+    const map = {
+      fit,
+      zoomBy,
+      destroy,
+      hitAt,
+      expandAll,
+      foldAll,
+      foldedIds: live.folded,
+      layoutPoint: (x: number, y: number) => [x, y],
+      zoomBehavior: {
+        on: (name: string, listener: ((event: { sourceEvent?: unknown }) => void) | null) => {
+          live.zoomListeners.set(name, listener);
+        },
+      },
+      on: (type: string, listener: () => void) => {
+        const set = live.events.get(type) ?? new Set();
+        set.add(listener);
+        live.events.set(type, set);
+        return () => set.delete(listener);
+      },
+    };
+    return { map, engine: { toSvg } };
+  }),
 );
+
+/** Play what d3-zoom sends at the start of a wheel or drag. */
+function gesture() {
+  for (const listener of live.zoomListeners.values()) listener?.({ sourceEvent: new Event("wheel") });
+}
+
+function resize() {
+  resizeObs.cb?.([{ target: document.querySelector(".config-map-svg"), contentRect: box }]);
+}
 
 vi.mock("../src/lib/markmapEngine", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/markmapEngine")>()),
@@ -61,6 +104,7 @@ const baseProps = {
   expandLevel: 2,
   themeKey: "light",
   onSelect: vi.fn(),
+  foldedIds: undefined as string[] | undefined,
 };
 
 let root: Root | null = null;
@@ -162,6 +206,89 @@ describe("ConfigMap", () => {
     hitAt.mockReturnValueOnce(null);
     click();
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the user's zoom and pan when the box resizes after a wheel or drag", async () => {
+    await render();
+    gesture();
+    const callsBefore = fit.mock.calls.length;
+    resize();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fit.mock.calls.length).toBe(callsBefore);
+
+    // Fit hands the view back to the app, so the next resize refits again.
+    act(() => {
+      capturedHandle!.current!.fit();
+    });
+    const afterFit = fit.mock.calls.length;
+    resize();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fit.mock.calls.length).toBeGreaterThan(afterFit);
+  });
+
+  it("does not shrink the tree back into the box after a branch opens or a zoom button", async () => {
+    await render();
+    for (const listener of live.events.get("fold") ?? []) listener();
+    const callsBefore = fit.mock.calls.length;
+    resize();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fit.mock.calls.length).toBe(callsBefore);
+
+    act(() => {
+      capturedHandle!.current!.fit();
+      capturedHandle!.current!.zoom(1.2);
+    });
+    const afterZoom = fit.mock.calls.length;
+    resize();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fit.mock.calls.length).toBe(afterZoom);
+  });
+
+  it("aborts a build that a newer one replaced, so the old map never takes the zoom listeners", async () => {
+    let releaseFirst: () => void = () => {};
+    createMarkmap.mockImplementationOnce(
+      (async (...args: Parameters<typeof createMarkmap>) => {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+        return createMarkmap.getMockImplementation()!(...args);
+      }) as typeof createMarkmap,
+    );
+    const r = await render({ expandLevel: 2 });
+    const handleRef = { current: null } as { current: ConfigMapHandle | null };
+    act(() => r.render(<ConfigMap {...baseProps} expandLevel={3} handleRef={handleRef} />));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const first = createMarkmap.mock.calls[0]![2];
+    const second = createMarkmap.mock.calls[1]![2];
+    expect(first.signal?.aborted).toBe(true);
+    expect(second.signal?.aborted).toBe(false);
+    releaseFirst();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The late first build saw its signal and built nothing, so nothing was destroyed.
+    expect(destroy).not.toHaveBeenCalled();
+    expect(handleRef.current).not.toBeNull();
+  });
+
+  it("opens with the given closed branches and keeps the user's branches when the theme changes", async () => {
+    const r = await render({ foldedIds: ["gi1"] });
+    expect([...(createMarkmap.mock.calls.at(-1)![2].foldedIds ?? [])]).toEqual(["gi1"]);
+    live.folded.clear();
+    live.folded.add("gi2");
+    const handleRef = { current: null } as { current: ConfigMapHandle | null };
+    act(() => r.render(<ConfigMap {...baseProps} themeKey="dark" handleRef={handleRef} />));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([...(createMarkmap.mock.calls.at(-1)![2].foldedIds ?? [])]).toEqual(["gi2"]);
+    expect(handleRef.current?.foldedIds()).toEqual(["gi2"]);
+  });
+
+  it("expands and collapses the whole tree from the handle", async () => {
+    await render();
+    act(() => {
+      capturedHandle!.current!.expandAll();
+      capturedHandle!.current!.collapseAll();
+    });
+    expect(expandAll).toHaveBeenCalled();
+    expect(foldAll).toHaveBeenCalled();
   });
 
   it("destroys the map when it unmounts", async () => {

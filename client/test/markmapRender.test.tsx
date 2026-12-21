@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { describe, expect, it } from "vitest";
-import { createMarkmap, liveMapSvg, nodeIdAt, type MapItem, type MapLook } from "../src/lib/markmapEngine";
+import { createMarkmap, isAbortError, liveMapSvg, nodeIdAt, watchUserView, type MapItem, type MapLook } from "../src/lib/markmapEngine";
 
 const look: MapLook = {
   palette: ["#2f6f8f", "#1e5c86", "#2a6a4a", "#8a5a12", "#1c2420"],
@@ -95,6 +95,62 @@ describe("Markmap 1.x renders the app's trees with no network", () => {
     const result = map.result;
     expect(result).toBeTruthy();
     expect(nodeIdAt(map, -100000, -100000)).toBeNull();
+    map.destroy();
+    svg.remove();
+  });
+  it("builds nothing for an aborted request, so the live map keeps its wheel zoom and drag pan", async () => {
+    const svg = host();
+    const { map } = await createMarkmap(svg, config, { look, expandLevel: 9, duration: 0 });
+    const zoomListeners = () => ((svg as unknown as { __on?: { type: string }[] }).__on ?? []).map((item) => item.type);
+    expect(zoomListeners()).toContain("wheel");
+    const abort = new AbortController();
+    const late = createMarkmap(svg, config, { look, expandLevel: 9, duration: 0, signal: abort.signal });
+    abort.abort();
+    const error = await late.catch((caught: unknown) => caught);
+    expect(isAbortError(error)).toBe(true);
+    // The live map still owns the svg: its class and its d3 zoom listeners are all there.
+    expect(svg.classList.contains("markmap")).toBe(true);
+    expect([...svg.classList].filter((name) => name.startsWith("markmap-"))).toHaveLength(1);
+    expect(svg.querySelectorAll(":scope > g")).toHaveLength(1);
+    expect(zoomListeners()).toEqual(expect.arrayContaining(["wheel", "mousedown"]));
+    map.destroy();
+    svg.remove();
+  });
+
+  it("restores closed branches in place of the expand level", async () => {
+    const svg = host();
+    const { map, engine } = await createMarkmap(svg, config, { look, expandLevel: 9, duration: 0, foldedIds: ["interfaces"] });
+    expect([...map.foldedIds]).toEqual(["interfaces"]);
+    const exported = engine.toSvg(map);
+    expect(exported).toContain("router ospf 1");
+    expect(exported).not.toContain("GigabitEthernet0/0");
+    map.destroy();
+    svg.remove();
+  });
+
+  it("knows when the user moved the view or opened a branch, and not when the app zoomed", async () => {
+    const svg = host();
+    const { map } = await createMarkmap(svg, config, { look, expandLevel: 9, duration: 0 });
+    const view = watchUserView(map);
+    expect(view.moved()).toBe(false);
+    map.zoomBy(2);
+    map.fit();
+    expect(view.moved()).toBe(false);
+    // happy-dom has no SVG point math. Without createSVGPoint, d3 reads the pointer from the box.
+    Object.defineProperty(svg, "createSVGPoint", { value: undefined });
+    svg.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, clientX: 20, clientY: 20, bubbles: true, cancelable: true }));
+    expect(view.moved()).toBe(true);
+    view.settle();
+    expect(view.moved()).toBe(false);
+    map.toggle("routing");
+    expect(view.moved()).toBe(true);
+    view.settle();
+    view.mark();
+    expect(view.moved()).toBe(true);
+    view.settle();
+    view.stop();
+    map.toggle("routing");
+    expect(view.moved()).toBe(false);
     map.destroy();
     svg.remove();
   });
