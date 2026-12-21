@@ -472,6 +472,8 @@ With layers on, the lens row ends with one button for every linked document. It 
 - **Maintenance** at the bottom has **Remove tags**, described in [Clear and the layers lock](#clear-and-the-layers-lock), and **Write labels into file**, described in [Write labels into the file](#write-labels-into-the-file), when labels are on.
 - **How linked data works** at the foot opens [How linked data fits together](#how-linked-data-fits-together) in a new tab.
 
+The panel fits inside the window. When it holds more than fits, it scrolls, and a soft shadow at its top or bottom edge shows there is more to see. **Link a document** and **Remove tags** open their menu inside the panel, on its own row below the button, so every choice stays in view.
+
 On a read-only diagram the panel only shows what is linked. **Link a document**, **Unlink**, and **Write labels into file** are not shown. The labels buttons and **Remove tags** are shown but turned off. The links that open each document still work.
 
 The picker checks the tags against the linked plans when the diagram opens and after each edit. Nothing is polled, and the code is never changed for you. The same checks are warnings in the problems list under the code and in [Diagram health](#linked-data-checks). The **IP plan** section of the panel lists:

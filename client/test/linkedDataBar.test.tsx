@@ -212,4 +212,22 @@ describe("linked data button", () => {
     });
     expect(panel()).toBeNull();
   });
+
+  it("opens Remove tags inside the panel, as the menu of its own row, and fits the panel to the window", () => {
+    const items = ["L1 tags (5)", "L2 tags (3)", "VLAN tags (2)", "Site tags (4)", "Every tag (19)"].map((label) => ({
+      key: label,
+      label,
+      onSelect: () => undefined,
+    }));
+    render([group({ docs: [] })], false, { removeItems: items });
+    open();
+    const room = Number.parseFloat(panel()?.getAttribute("style")?.match(/--linked-panel-room:\s*([\d.]+)px/)?.[1] ?? "NaN");
+    expect(room).toBeGreaterThanOrEqual(160);
+    expect(room).toBeLessThanOrEqual(window.innerHeight);
+    act(() => host?.querySelector<HTMLButtonElement>('[data-testid="layer-remove-tags"] button')?.click());
+    const menu = panel()?.querySelector('[role="menu"]');
+    expect(menu?.closest(".linked-maintenance")).not.toBeNull();
+    expect([...(menu?.querySelectorAll('[role="menuitem"]') ?? [])].map((item) => item.textContent)).toEqual(items.map((item) => item.label));
+    expect(document.activeElement?.textContent).toBe("L1 tags (5)");
+  });
 });
