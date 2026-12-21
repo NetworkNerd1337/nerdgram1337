@@ -207,6 +207,8 @@ export type DiagramDocument = {
   notes: string;
   tags: string[];
   category: string;
+  /** Optional gallery subgroup inside the category, from `nerdgram.group`. */
+  group: string;
   theme: string | null;
   look: string | null;
   layout: string | null;
@@ -479,6 +481,7 @@ function emptyDocument(): DiagramDocument {
     notes: "",
     tags: [],
     category: "",
+    group: "",
     theme: null,
     look: null,
     layout: null,
@@ -631,6 +634,7 @@ export function parseDiagram(source: string): DiagramDocument {
     notes: asString(nerdgram.notes) ?? "",
     tags: asTags(nerdgram.tags),
     category: (asString(nerdgram.category) ?? "").trim(),
+    group: (asString(nerdgram.group) ?? "").trim(),
     hubLayout: asString(nerdgram.hubLayout),
     layers: nerdgram.layers === true,
     ipPlans: asTags(nerdgram.ipPlans),
@@ -676,6 +680,22 @@ export function diagramConfigKey(body: string): string | null {
     if (word === "packet-beta" || word === "packet") return "packet";
     if (word === "kanban") return "kanban";
     if (word === "architecture-beta" || word === "architecture") return "architecture";
+    if (word === "radar-beta" || word === "radar") return "radar";
+    if (word === "treemap-beta" || word === "treemap") return "treemap";
+    if (word === "treeview-beta" || word === "treeview") return "treeView";
+    if (word === "venn-beta" || word === "venn") return "venn";
+    if (word === "ishikawa-beta" || word === "ishikawa") return "ishikawa";
+    if (word === "wardley-beta" || word === "wardley") return "wardley";
+    if (word === "cynefin-beta" || word === "cynefin") return "cynefin";
+    if (word === "eventmodeling") return "eventmodeling";
+    if (word === "agentflow-beta" || word === "agentflow") return "agentflow";
+    if (word === "json") return "json";
+    if (word === "yaml") return "yaml";
+    if (/^railroad(-(ebnf|abnf|peg))?(-beta)?$/.test(word)) return "railroad";
+    if (word === "info") return "info";
+    if (word === "usecase-beta" || word === "usecase") return "usecase";
+    if (word === "zenuml") return "zenuml";
+    if (word === "swimlane-beta" || word === "swimlane") return "swimlane";
     return null;
   }
   return null;

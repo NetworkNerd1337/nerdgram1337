@@ -1,0 +1,33 @@
+---
+title: Device record data card
+config:
+  theme: neutral
+nerdgram:
+  description: A JSON data card view of one device record, with interfaces and management details.
+  tags:
+    - workflow
+    - json
+    - data
+  category: Workflows
+  group: Data & Metadata
+---
+json
+direction LR
+
+{
+  "hostname": "core-sw-01",
+  "role": "core",
+  "site": "Site A",
+  "management": {
+    "address": "192.0.2.10",
+    "vrf": "mgmt"
+  },
+  "interfaces": [
+    { "name": "Ethernet1", "peer": "dist-sw-01", "speed": "100G" },
+    { "name": "Ethernet2", "peer": "dist-sw-02", "speed": "100G" }
+  ],
+  "lifecycle": {
+    "installed": "2025-03-01",
+    "support": "active"
+  }
+}

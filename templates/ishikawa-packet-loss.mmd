@@ -1,0 +1,32 @@
+---
+title: Packet loss fishbone
+config:
+  theme: neutral
+nerdgram:
+  description: An Ishikawa fishbone diagram of the causes behind intermittent packet loss.
+  tags:
+    - analytics
+    - ishikawa
+    - root-cause
+  category: Data, Analytics & Frameworks
+  group: Analysis Models
+---
+ishikawa
+    Intermittent packet loss
+    Physical
+        Dirty fiber connector
+        Damaged patch cable
+        Failing optic
+    Configuration
+        Duplex mismatch
+        MTU mismatch
+        Policer too strict
+    Capacity
+        Microbursts
+        Oversubscribed uplink
+    Software
+        Known switch bug
+        CPU-bound control plane
+    Environment
+        Overheating closet
+        Unstable power

@@ -1,0 +1,27 @@
+---
+title: Automation repo tree
+config:
+  theme: neutral
+nerdgram:
+  description: A collapsible tree view of a network automation repository and what each part holds.
+  tags:
+    - planning
+    - treeview
+    - automation
+  category: Project Planning
+  group: Trees & Brainstorming
+---
+treeView
+├── inventory/
+│   ├── production.yaml ## every managed device
+│   └── lab.yaml ## lab and staging devices
+├── group_vars/
+│   ├── core.yaml
+│   └── access.yaml
+├── templates/
+│   ├── interfaces.j2 ## port and VLAN config
+│   └── routing.j2 ## BGP and OSPF config
+├── playbooks/
+│   ├── backup.yaml
+│   └── deploy.yaml
+└── README.md

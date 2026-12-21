@@ -1,0 +1,26 @@
+---
+title: Network ops board
+config:
+  theme: neutral
+nerdgram:
+  description: A Kanban board for network operations work, with owners, tickets, and priority.
+  tags:
+    - planning
+    - kanban
+    - tasks
+  category: Project Planning
+  group: Schedules & Boards
+---
+kanban
+    backlog[Backlog]
+        b1[Replace core switch PSU]@{ ticket: NET-101, priority: 'High' }
+        b2[Document branch VLANs]@{ ticket: NET-104, priority: 'Low' }
+    ready[Ready]
+        r1[Renew WAN circuit quote]@{ ticket: NET-097, assigned: 'Planner' }
+    doing[In progress]
+        d1[Upgrade firewall pair]@{ ticket: NET-092, assigned: 'Engineer', priority: 'Very High' }
+        d2[Add site C to SD-WAN]@{ ticket: NET-095, assigned: 'Engineer' }
+    review[Peer review]
+        v1[ACL change for payroll app]@{ ticket: NET-099, priority: 'High' }
+    done[Done]
+        x1[Rotate SNMPv3 keys]@{ ticket: NET-088 }

@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { filterTemplates, folderInTree, groupTemplateSections, uniqueSorted } from "../src/lib/templateGallery";
+import {
+  CATEGORY_BLURBS,
+  TEMPLATE_CATEGORIES,
+  TEMPLATE_SHELVES,
+  canonicalCategory,
+  categoryForHash,
+  categorySummaries,
+  extraCategories,
+  filterTemplates,
+  folderInTree,
+  groupTemplateSections,
+  subgroupTemplates,
+  templateSectionId,
+  uniqueSorted,
+} from "../src/lib/templateGallery";
+import { TEMPLATE_VIEW_KEY, readTemplateView, writeTemplateView } from "../src/lib/templateView";
 import type { TreeNode } from "../src/types";
 
 const cards = [
@@ -89,6 +104,9 @@ describe("template gallery filters", () => {
       "OT & Industrial",
       "Data Center",
       "Operations & Planning",
+      "Project Planning",
+      "Workflows",
+      "Data, Analytics & Frameworks",
       "Cable maps",
       "Circuit inventories",
       "Change runbooks",
@@ -104,5 +122,88 @@ describe("template gallery filters", () => {
     ]);
     const filtered = groupTemplateSections(cards, { query: "campus" });
     expect(filtered.map((section) => section.category)).toEqual(["Network"]);
+  });
+
+  it("puts every category on exactly one overview shelf, with a blurb", () => {
+    const shelved = TEMPLATE_SHELVES.flatMap((shelf) => shelf.categories);
+    expect([...shelved].sort()).toEqual([...TEMPLATE_CATEGORIES].sort());
+    expect(new Set(shelved).size).toBe(shelved.length);
+    expect(TEMPLATE_SHELVES.map((shelf) => shelf.title)).toEqual(["Diagrams", "Tools", "Yours"]);
+    expect(TEMPLATE_SHELVES[0]?.categories).toContain("Data, Analytics & Frameworks");
+    expect(TEMPLATE_SHELVES[1]?.categories).toEqual([
+      "Cable maps",
+      "Circuit inventories",
+      "Change runbooks",
+      "Rack elevations",
+      "IP and VLAN plans",
+    ]);
+    expect(TEMPLATE_SHELVES[2]?.categories).toEqual(["User created"]);
+    for (const category of TEMPLATE_CATEGORIES) expect(CATEGORY_BLURBS[category], category).toBeTruthy();
+  });
+
+  it("reads a category from a section link and from any spelling", () => {
+    expect(categoryForHash("#template-cable-maps")).toBe("Cable maps");
+    expect(categoryForHash("#template-data-analytics-frameworks")).toBe("Data, Analytics & Frameworks");
+    expect(categoryForHash(`#${templateSectionId("Lab")}`, ["Lab"])).toBe("Lab");
+    expect(categoryForHash("#somewhere-else")).toBeNull();
+    expect(categoryForHash("")).toBeNull();
+    expect(categoryForHash("#%E0%A4%A")).toBeNull();
+    expect(canonicalCategory("project planning")).toBe("Project Planning");
+    expect(canonicalCategory(" WORKFLOWS ")).toBe("Workflows");
+    expect(canonicalCategory("lab", ["Lab"])).toBe("Lab");
+    expect(canonicalCategory("Nowhere")).toBeNull();
+    expect(extraCategories(cards)).toEqual(["Lab", "Starter"]);
+  });
+
+  it("groups a category by subgroup in first-seen order, with loose templates last", () => {
+    const items = [
+      { id: "a", group: "Charts & Flows" },
+      { id: "b", group: "Analysis Models" },
+      { id: "c", group: "Charts & Flows" },
+      { id: "d" },
+      { id: "e", group: " " },
+    ];
+    expect(subgroupTemplates(items).map((entry) => [entry.group, entry.templates.map((item) => item.id)])).toEqual([
+      ["Charts & Flows", ["a", "c"]],
+      ["Analysis Models", ["b"]],
+      ["More templates", ["d", "e"]],
+    ]);
+    expect(subgroupTemplates([{ id: "x" }, { id: "y" }])).toEqual([{ group: null, templates: [{ id: "x" }, { id: "y" }] }]);
+    expect(subgroupTemplates([])).toEqual([]);
+  });
+
+  it("summarizes each category for its tile, and searches the subgroup name", () => {
+    const grouped = [
+      ...cards,
+      { id: "gantt", title: "Rollout", description: "", tags: [], category: "Project Planning", diagramType: "Gantt", group: "Schedules & Boards" },
+      { id: "board", title: "Board", description: "", tags: [], category: "Project Planning", diagramType: "Kanban", group: "Schedules & Boards" },
+    ];
+    const [planning, empty] = categorySummaries(grouped, ["Project Planning", "User created"]);
+    expect(planning).toMatchObject({ category: "Project Planning", count: 2, types: ["Gantt", "Kanban"] });
+    expect(planning?.first?.id).toBe("gantt");
+    expect(empty).toMatchObject({ count: 0, types: [], first: null });
+    expect(filterTemplates(grouped, { query: "schedules" }).map((item) => item.id)).toEqual(["gantt", "board"]);
+  });
+
+  it("keeps the Cards or List choice in this browser, and falls back to Cards", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
+    expect(readTemplateView(storage)).toBe("cards");
+    writeTemplateView(storage, "list");
+    expect(store.get(TEMPLATE_VIEW_KEY)).toBe("list");
+    expect(readTemplateView(storage)).toBe("list");
+    store.set(TEMPLATE_VIEW_KEY, "grid");
+    expect(readTemplateView(storage)).toBe("cards");
+    expect(readTemplateView(null)).toBe("cards");
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(readTemplateView(broken)).toBe("cards");
+    expect(() => writeTemplateView(broken, "list")).not.toThrow();
   });
 });

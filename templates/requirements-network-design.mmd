@@ -1,0 +1,68 @@
+---
+title: Network design requirements
+config:
+  theme: neutral
+nerdgram:
+  description: SysML requirements for a branch design, traced to the elements that satisfy and verify them.
+  tags:
+    - network
+    - requirements
+    - sysml
+    - design
+  category: Network
+  group: Protocols & specifications
+---
+requirementDiagram
+
+    requirement availability {
+        id: NR1
+        text: "The branch keeps service through one WAN link failure."
+        risk: high
+        verifymethod: test
+    }
+
+    performanceRequirement failover {
+        id: NR1.1
+        text: "Traffic moves to the backup path within 3 seconds."
+        risk: medium
+        verifymethod: test
+    }
+
+    functionalRequirement segmentation {
+        id: NR2
+        text: "Guest, staff, and OT traffic stay in separate VRFs."
+        risk: high
+        verifymethod: inspection
+    }
+
+    interfaceRequirement mgmt {
+        id: NR3
+        text: "Every device is reachable on the out-of-band network."
+        risk: low
+        verifymethod: demonstration
+    }
+
+    element edgePair {
+        type: "Router pair"
+        docref: "Branch design v2"
+    }
+
+    element failoverTest {
+        type: "Test plan"
+        docref: "Lab run 14"
+    }
+
+    element vrfDesign {
+        type: "Configuration"
+        docref: "VRF standard"
+    }
+
+    element oobSwitch {
+        type: "Console server"
+    }
+
+    failover - derives -> availability
+    edgePair - satisfies -> availability
+    failoverTest - verifies -> failover
+    vrfDesign - satisfies -> segmentation
+    oobSwitch - satisfies -> mgmt

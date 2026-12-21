@@ -154,6 +154,8 @@ export type TemplateSummary = {
   description: string;
   tags: string[];
   category: string;
+  /** Optional subgroup inside the category, from `nerdgram.group`. */
+  group?: string;
   theme: string | null;
   diagramType: string;
   cacheKey: string;

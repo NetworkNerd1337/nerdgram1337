@@ -1,0 +1,23 @@
+---
+title: ACL entry syntax
+config:
+  theme: classic
+nerdgram:
+  description: A railroad diagram of an extended access list entry, written in EBNF.
+  tags:
+    - network
+    - railroad
+    - syntax
+    - acl
+  category: Network
+  group: Protocols & specifications
+---
+railroad-ebnf
+title "Extended ACL entry"
+
+entry = [ sequence ] action protocol endpoint [ port ] endpoint [ port ] [ "log" ] ;
+sequence = "<1-2147483647>" ;
+action = "permit" | "deny" ;
+protocol = "ip" | "tcp" | "udp" | "icmp" ;
+endpoint = "any" | "host" "A.B.C.D" | "A.B.C.D" "wildcard" ;
+port = ( "eq" | "gt" | "lt" | "neq" ) "<0-65535>" | "range" "<0-65535>" "<0-65535>" ;

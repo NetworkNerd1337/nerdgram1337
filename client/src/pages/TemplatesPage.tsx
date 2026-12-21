@@ -7,7 +7,6 @@ import { WorkspaceSidebar } from "../components/WorkspaceSidebar";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { FolderPicker } from "../components/FolderPicker";
 import { Modal } from "../components/Modal";
-import { SourceThumbnail } from "../components/MermaidThumbnail";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
@@ -56,7 +55,14 @@ import { normalizeRackElevation } from "../../../server/src/racks/model.ts";
 import { normalizeIpPlan } from "../../../server/src/ipplans/model.ts";
 import type { CircuitTemplateRecord, IpPlanTemplateRecord, RacksTemplateRecord, RunbookTemplateRecord } from "../api";
 import {
-  TEMPLATE_CATEGORIES,
+  CATEGORY_BLURBS,
+  TEMPLATE_SHELVES,
+  USER_TEMPLATE_CATEGORY,
+  canonicalCategory,
+  categoryForHash,
+  categorySummaries,
+  extraCategories,
+  filterTemplates,
   folderInTree,
   groupTemplateSections,
   templateEditHref,
@@ -64,8 +70,9 @@ import {
   templateSectionId,
   uniqueSorted,
 } from "../lib/templateGallery";
-import { chooseSpySection } from "../lib/settingsCardModel";
-import { foldSections, readSectionOpen, sectionForJump, sectionIsOpen, writeSectionOpen } from "../lib/templateSections";
+import { readTemplateView, writeTemplateView, type TemplateView } from "../lib/templateView";
+import { browserStorage } from "../components/DashboardSection";
+import { CategoryTile, TemplateItems, TemplateSubgroups, TemplateViewToggle } from "../components/TemplateGallery";
 import type { TemplateSummary } from "../types";
 import { contentWithStyle } from "../lib/stylePresets";
 
@@ -91,7 +98,6 @@ export function TemplatesPage() {
   const [saving, setSaving] = useState(false);
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [reloadKey, setReloadKey] = useState(0);
-  const [sectionOpen, setSectionOpen] = useState<Record<string, boolean>>({});
   const [renameTarget, setRenameTarget] = useState<(TemplateSummary & { kind?: GalleryTemplate["kind"] }) | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState("");
@@ -158,13 +164,30 @@ export function TemplatesPage() {
     ],
     [templates, userCables, userCircuits, userRunbooks, userRacks, userIpPlans],
   );
-  const types = useMemo(() => uniqueSorted(gallery.map((item) => item.diagramType)), [gallery]);
-  const tags = useMemo(() => uniqueSorted(gallery.flatMap((item) => item.tags)), [gallery]);
-  const sections = useMemo(
-    () => groupTemplateSections(gallery, { query, category, diagramType, tag }),
-    [gallery, query, category, diagramType, tag],
+  const extras = useMemo(() => extraCategories(gallery), [gallery]);
+  const activeCategory = category
+    ? (canonicalCategory(category, extras) ?? category.trim())
+    : (categoryForHash(location.hash, extras) ?? "");
+  const inCategory = activeCategory !== "";
+  const scoped = useMemo(
+    () => (inCategory ? gallery.filter((item) => item.category.trim().toLowerCase() === activeCategory.toLowerCase()) : gallery),
+    [gallery, inCategory, activeCategory],
   );
-  const filtering = Boolean(query.trim() || category || diagramType || tag);
+  const types = useMemo(() => uniqueSorted(scoped.map((item) => item.diagramType)), [scoped]);
+  const tags = useMemo(() => uniqueSorted(scoped.flatMap((item) => item.tags)), [scoped]);
+  // A filter picked in another category drops out when this one does not offer it.
+  const typeFilter = types.find((item) => item.toLowerCase() === diagramType.toLowerCase()) ?? "";
+  const tagFilter = tags.find((item) => item.toLowerCase() === tag.toLowerCase()) ?? "";
+  const filtering = Boolean(query.trim() || typeFilter || tagFilter);
+  const shown = useMemo(
+    () => filterTemplates(scoped, { query, diagramType: typeFilter, tag: tagFilter }),
+    [scoped, query, typeFilter, tagFilter],
+  );
+  const resultSections = useMemo(
+    () => (inCategory || !filtering ? [] : groupTemplateSections(gallery, { query, diagramType: typeFilter, tag: tagFilter })),
+    [gallery, inCategory, filtering, query, typeFilter, tagFilter],
+  );
+  const resultCount = resultSections.reduce((total, section) => total + section.templates.length, 0);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
   const picked = gallery.find((item) => galleryKey(item) === pickedId) ?? null;
@@ -172,13 +195,6 @@ export function TemplatesPage() {
   const selectedKey = picked ? galleryKey(picked) : linked ? `diagram:${linked.id}` : null;
   const cableUse = requestedUse.length > 0 && (isCableTemplateId(requestedUse) || isCircuitTemplateId(requestedUse) || isRunbookTemplateId(requestedUse) || isRacksTemplateId(requestedUse) || isIpPlanTemplateId(requestedUse));
   const unknownTemplate = !loading && requestedUse.length > 0 && !linked && !picked && !cableUse;
-
-  const setCategory = (value: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (value) next.set("category", value);
-    else next.delete("category");
-    setSearchParams(next, { replace: true });
-  };
 
   useEffect(() => {
     let dead = false;
@@ -314,68 +330,47 @@ export function TemplatesPage() {
     };
   }, [requestedUse, navigate]);
 
-  const scrolledHash = useRef("");
-  const pinnedSection = useRef<string | null>(null);
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const revealSection = (category: string) => {
-    setSectionOpen((current) => {
-      const next = sectionForJump(category, filtering, current, readSectionOpen(category));
-      if (next !== current) writeSectionOpen(category, true);
-      return next;
-    });
+  const [view, setView] = useState<TemplateView>(() => readTemplateView(browserStorage()));
+  const chooseView = (next: TemplateView) => {
+    setView(next);
+    writeTemplateView(browserStorage(), next);
   };
-  const jumpTo = (category: string) => {
-    const id = templateSectionId(category);
-    revealSection(category);
-    pinnedSection.current = id;
-    setActiveSection(id);
-    scrolledHash.current = id;
-    window.history.replaceState(null, "", `#${id}`);
-    requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start" });
-    });
+  const galleryHref = (next: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("use");
+    if (next) params.set("category", next);
+    else params.delete("category");
+    const search = params.toString();
+    return `/templates${search ? `?${search}` : ""}`;
   };
+  const openCategory = (next: string) => navigate(galleryHref(next));
+  const clearFilters = () => {
+    setQuery("");
+    setDiagramType("");
+    setTag("");
+  };
+  const railRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (loading) return;
-    const id = decodeURIComponent(location.hash.replace(/^#/, ""));
-    if (!id || scrolledHash.current === id) return;
-    const category = TEMPLATE_CATEGORIES.find((item) => templateSectionId(item) === id);
-    if (category) revealSection(category);
-    const target = document.getElementById(id);
-    if (!target) return;
-    pinnedSection.current = id;
-    setActiveSection(id);
-    target.scrollIntoView({ block: "start" });
-    scrolledHash.current = id;
-  }, [loading, location.hash]);
+    const rail = railRef.current;
+    const current = rail?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!rail || !current) return;
+    // Keep the open category in sight inside the rail, without scrolling the page.
+    if (rail.scrollWidth > rail.clientWidth) {
+      rail.scrollLeft = Math.max(0, current.offsetLeft - (rail.clientWidth - current.offsetWidth) / 2);
+    } else if (rail.scrollHeight > rail.clientHeight) {
+      rail.scrollTop = Math.max(0, current.offsetTop - (rail.clientHeight - current.offsetHeight) / 2);
+    }
+  }, [activeCategory, loading]);
+  const lastCategory = useRef(activeCategory);
   useEffect(() => {
-    if (loading) return;
-    const onScroll = () => {
-      if (pinnedSection.current) {
-        setActiveSection(pinnedSection.current);
-        return;
-      }
-      const cards = TEMPLATE_CATEGORIES.flatMap((category) => {
-        const node = document.getElementById(templateSectionId(category));
-        if (!(node instanceof HTMLElement)) return [];
-        return [{ id: templateSectionId(category), top: node.getBoundingClientRect().top }];
-      });
-      const scrolling = document.scrollingElement ?? document.documentElement;
-      const top = window.scrollY || scrolling.scrollTop;
-      const max = Math.max(0, scrolling.scrollHeight - window.innerHeight);
-      const next = chooseSpySection(cards, 24, { top, max });
-      if (next) setActiveSection(next);
-    };
-    const release = () => {
-      pinnedSection.current = null;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("wheel", release, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", release);
-    };
-  }, [loading]);
+    if (lastCategory.current === activeCategory) return;
+    lastCategory.current = activeCategory;
+    try {
+      window.scrollTo({ top: 0 });
+    } catch {
+      // Nothing to scroll.
+    }
+  }, [activeCategory]);
   if (selected && selectedKey && namedFor !== selectedKey) {
     setNamedFor(selectedKey);
     setName(selected.title);
@@ -616,6 +611,53 @@ export function TemplatesPage() {
     }
   };
 
+  const renderActions = (template: GalleryTemplate) => (
+    <>
+      <button type="button" className="btn btn-primary" onClick={() => openTemplate(template)}>
+        Use template
+      </button>
+      {template.kind !== "diagram" ? null : (
+        <Link className="btn btn-ghost" to={templatePresentHref(template.id)}>
+          Present
+        </Link>
+      )}
+      {template.origin === "user" ? (
+        <>
+          {template.kind === "circuit" || template.kind === "runbook" || template.kind === "racks" || template.kind === "ipplan" ? null : template.kind === "cable" ? (
+            <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
+              Edit
+            </Link>
+          ) : (
+            <Link className="btn btn-ghost" to={templateEditHref(template.id)}>
+              Edit
+            </Link>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setRenameError("");
+              setRenameTarget(template);
+              setRenameValue(template.title);
+            }}
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setDeleteError("");
+              setDeleteTarget(template);
+            }}
+          >
+            Delete
+          </button>
+        </>
+      ) : null}
+    </>
+  );
+
   return (
     <WorkspaceShell docs="templates" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout">
@@ -626,46 +668,47 @@ export function TemplatesPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="templates" backToDashboard />
       </header>
 
-      <main className="template-main">
-        <p className="template-intro">
-          Pick a starter. Use template on a diagram copies it into a folder you choose and opens
-          that copy. A cable map template opens as an unsaved draft in the cable editor and does
-          not create a .mmd file. A circuit inventory, change runbook, rack elevation, or IP and VLAN plan
-          template creates a new file of that kind in the folder you choose. The original stays in the gallery.
-        </p>
+      <main className={`template-main${inCategory ? " is-category" : " is-overview"}`}>
+        {inCategory ? (
+          <nav className="template-crumbs" aria-label="Breadcrumb">
+            <a
+              href={galleryHref("")}
+              onClick={(event) => {
+                event.preventDefault();
+                openCategory("");
+              }}
+            >
+              Template gallery
+            </a>
+            <span className="template-crumbs-sep" aria-hidden="true">
+              /
+            </span>
+            <span aria-current="page">{activeCategory}</span>
+          </nav>
+        ) : (
+          <p className="template-intro">
+            Start from a template. Choose a category, or search every template at once. Using a template makes a copy, and
+            the original stays here.
+          </p>
+        )}
         {error || unknownTemplate ? (
           <div className="error-banner">{error || "That template is not available."}</div>
         ) : null}
 
-        <div className="template-toolbar">
+        <div className="template-toolbar" role="search">
           <div className="search-box">
             <span aria-hidden="true">⌕</span>
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, description, tags, category, or type"
+              placeholder={inCategory ? `Search ${activeCategory}` : "Search every template by name, description, tag, or type"}
               aria-label="Search templates"
             />
           </div>
           <label className="template-select">
-            Category
-            <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter by category">
-              <option value="">All</option>
-              {TEMPLATE_CATEGORIES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="template-select">
-            Diagram type
-            <select
-              value={diagramType}
-              onChange={(event) => setDiagramType(event.target.value)}
-              aria-label="Filter by diagram type"
-            >
-              <option value="">All</option>
+            <span>Type</span>
+            <select value={typeFilter} onChange={(event) => setDiagramType(event.target.value)} aria-label="Filter by diagram type">
+              <option value="">All types</option>
               {types.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -674,9 +717,9 @@ export function TemplatesPage() {
             </select>
           </label>
           <label className="template-select">
-            Tag
-            <select value={tag} onChange={(event) => setTag(event.target.value)} aria-label="Filter by tag">
-              <option value="">All</option>
+            <span>Tag</span>
+            <select value={tagFilter} onChange={(event) => setTag(event.target.value)} aria-label="Filter by tag">
+              <option value="">All tags</option>
               {tags.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -684,200 +727,129 @@ export function TemplatesPage() {
               ))}
             </select>
           </label>
-          <div className="tree-fold-control" role="group" aria-label="Template sections">
-            <button
-              type="button"
-              className="tree-fold-button"
-              disabled={sections.length === 0}
-              onClick={() => {
-                const next = foldSections(sections.map((section) => section.category), true, sectionOpen);
-                setSectionOpen(next);
-                for (const section of sections) writeSectionOpen(section.category, true);
-              }}
-            >
-              Expand all
+          {filtering ? (
+            <button type="button" className="btn btn-ghost template-clear" onClick={clearFilters}>
+              Clear
             </button>
-            <button
-              type="button"
-              className="tree-fold-button"
-              disabled={sections.length === 0}
-              onClick={() => {
-                const next = foldSections(sections.map((section) => section.category), false, sectionOpen);
-                setSectionOpen(next);
-                for (const section of sections) writeSectionOpen(section.category, false);
-              }}
-            >
-              Collapse all
-            </button>
-          </div>
+          ) : null}
+          <TemplateViewToggle view={view} onChange={chooseView} />
         </div>
-        {!loading && !filtering ? (
-          <nav className="settings-nav-links template-category-links" aria-label="Template categories">
-            {TEMPLATE_CATEGORIES.map((item) => {
-              const id = templateSectionId(item);
+
+        {loading ? <p className="template-loading">Loading templates…</p> : null}
+
+        {!loading && !inCategory && !filtering
+          ? TEMPLATE_SHELVES.map((shelf) => {
+              const categories = shelf.id === "diagrams" ? [...shelf.categories, ...extras] : shelf.categories;
               return (
-                <a
-                  key={item}
-                  href={`#${id}`}
-                  aria-current={activeSection === id ? "true" : undefined}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    jumpTo(item);
-                  }}
-                >
-                  {item}
-                </a>
-              );
-            })}
-          </nav>
-        ) : null}
-        {loading ? <p>Loading templates…</p> : null}
-        {!loading && sections.length === 0 ? (
-          <div className="empty-state">No templates match that search.</div>
-        ) : null}
-        {!loading
-          ? sections.map((section) => {
-              const storedOpen = readSectionOpen(section.category);
-              const open = sectionIsOpen(section.category, filtering, sectionOpen, storedOpen);
-              const sectionId = templateSectionId(section.category);
-              return (
-                <section
-                  key={section.category}
-                  className={`template-section${activeSection === sectionId ? " is-active" : ""}`}
-                  id={sectionId}
-                  aria-labelledby={`${sectionId}-title`}
-                >
-                  <div className="template-section-head">
-                    <button
-                      type="button"
-                      className="tree-chevron"
-                      aria-expanded={open}
-                      aria-controls={`${sectionId}-cards`}
-                      onClick={() => {
-                        const next = !open;
-                        setSectionOpen((current) => ({ ...current, [section.category]: next }));
-                        writeSectionOpen(section.category, next);
-                      }}
-                    >
-                      <span className="visually-hidden">{open ? "Collapse" : "Expand"} {section.category}</span>
-                    </button>
-                    <h2 id={`${sectionId}-title`}>
-                      {section.category} ({section.templates.length})
-                    </h2>
+                <section className="template-shelf" key={shelf.id} aria-labelledby={`template-shelf-${shelf.id}`}>
+                  <h2 className="template-shelf-title" id={`template-shelf-${shelf.id}`}>
+                    {shelf.title}
+                  </h2>
+                  <div className="template-tiles">
+                    {categorySummaries(gallery, categories).map((summary) => (
+                      <CategoryTile
+                        key={summary.category}
+                        summary={summary}
+                        href={galleryHref(summary.category)}
+                        onOpen={() => openCategory(summary.category)}
+                      />
+                    ))}
                   </div>
-                  {open ? (
-                    <div id={`${sectionId}-cards`}>
-                      {section.templates.length === 0 ? (
-                        <div className="template-empty">
-                          <span className="template-empty-icon" aria-hidden="true">
-                            □
-                          </span>
-                          <p>No templates here yet</p>
-                          {section.category === "User created" ? (
-                            <p>Open a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan and choose Create as template to add one here.</p>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <div className="card-grid">
-                          {section.templates.map((template) => (
-                            <article className="card template-card" key={galleryKey(template)}>
-                              {template.kind !== "diagram" ? (
-                                <div className="card-thumb cable-template-preview">
-                                  {template.preview[1] ? <p>{template.preview[1]}</p> : null}
-                                </div>
-                              ) : (
-                                <SourceThumbnail id={template.id} source={template.source} cacheKey={template.cacheKey} />
-                              )}
-                              <div className="card-body">
-                                <h3>{template.title}</h3>
-                                <p className="card-description">
-                                  {template.malformed
-                                    ? template.error || "This template could not be read."
-                                    : template.description}
-                                </p>
-                                <p className="template-meta">
-                                  {template.kind !== "diagram" ? (
-                                    <>
-                                      <span>{template.preview[0]}</span>
-                                      {template.preview[2] ? (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span>{template.preview[2]}</span>
-                                        </>
-                                      ) : null}
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>{template.category || "General"}</span>
-                                      <span aria-hidden="true">·</span>
-                                      <span>{template.diagramType}</span>
-                                    </>
-                                  )}
-                                </p>
-                                {template.tags.length > 0 ? (
-                                  <div className="tag-row">
-                                    {template.tags.map((item) => (
-                                      <span className="tag-chip" key={item}>
-                                        {item}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                                <div className="card-actions">
-                                  <button type="button" className="btn btn-primary" onClick={() => openTemplate(template)}>
-                                    Use template
-                                  </button>
-                                  {template.kind !== "diagram" ? null : (
-                                    <Link className="btn btn-ghost" to={templatePresentHref(template.id)}>
-                                      Present
-                                    </Link>
-                                  )}
-                                  {template.origin === "user" ? (
-                                    <>
-                                      {template.kind === "circuit" || template.kind === "runbook" || template.kind === "racks" || template.kind === "ipplan" ? null : template.kind === "cable" ? (
-                                        <Link className="btn btn-ghost" to={`/tools/cables/template/${encodeURIComponent(template.id)}`}>
-                                          Edit
-                                        </Link>
-                                      ) : (
-                                        <Link className="btn btn-ghost" to={templateEditHref(template.id)}>
-                                          Edit
-                                        </Link>
-                                      )}
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={() => {
-                                          setRenameError("");
-                                          setRenameTarget(template);
-                                          setRenameValue(template.title);
-                                        }}
-                                      >
-                                        Rename
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={() => {
-                                          setDeleteError("");
-                                          setDeleteTarget(template);
-                                        }}
-                                      >
-                                        Delete
-                                      </button>
-                                    </>
-                                  ) : null}
-                                </div>
-                              </div>
-                            </article>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
                 </section>
               );
             })
           : null}
+
+        {!loading && !inCategory && filtering ? (
+          <div className="template-results">
+            <p className="template-result-count" role="status">
+              {resultCount === 0
+                ? "No templates match that search."
+                : `${resultCount} ${resultCount === 1 ? "template matches" : "templates match"}.`}
+            </p>
+            {resultSections.map((section) => {
+              const sectionId = templateSectionId(section.category);
+              return (
+                <section key={section.category} className="template-section" id={sectionId} aria-labelledby={`${sectionId}-title`}>
+                  <div className="template-section-head">
+                    <h2 id={`${sectionId}-title`}>
+                      {section.category} <span className="template-count">{section.templates.length}</span>
+                    </h2>
+                    <a
+                      className="template-section-open"
+                      href={galleryHref(section.category)}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        openCategory(section.category);
+                      }}
+                    >
+                      Open category
+                    </a>
+                  </div>
+                  <TemplateItems templates={section.templates} view={view} actions={renderActions} />
+                </section>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {!loading && inCategory ? (
+          <div className="template-browse">
+            <nav className="template-rail" aria-label="Template categories" ref={railRef}>
+              {TEMPLATE_SHELVES.map((shelf) => {
+                const categories = shelf.id === "diagrams" ? [...shelf.categories, ...extras] : shelf.categories;
+                return (
+                  <div className="template-rail-shelf" key={shelf.id}>
+                    <p className="template-rail-title">{shelf.title}</p>
+                    {categorySummaries(gallery, categories).map((summary) => (
+                      <a
+                        key={summary.category}
+                        href={galleryHref(summary.category)}
+                        aria-current={summary.category === activeCategory ? "page" : undefined}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          openCategory(summary.category);
+                        }}
+                      >
+                        <span>{summary.category}</span>
+                        <span className="template-rail-count">{summary.count}</span>
+                      </a>
+                    ))}
+                  </div>
+                );
+              })}
+            </nav>
+            <section className="template-category" id={templateSectionId(activeCategory)} aria-labelledby="template-category-title">
+              <header className="template-category-head">
+                <h2 id="template-category-title">{activeCategory}</h2>
+                <span className="template-count">
+                  {filtering ? `${shown.length} of ${scoped.length}` : scoped.length} {scoped.length === 1 ? "template" : "templates"}
+                </span>
+                {CATEGORY_BLURBS[activeCategory] ? <p className="template-category-blurb">{CATEGORY_BLURBS[activeCategory]}</p> : null}
+              </header>
+              {scoped.length === 0 ? (
+                <div className="template-empty">
+                  <span className="template-empty-icon" aria-hidden="true">
+                    □
+                  </span>
+                  <p>No templates here yet</p>
+                  {activeCategory === USER_TEMPLATE_CATEGORY ? (
+                    <p>Open a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan and choose Create as template to add one here.</p>
+                  ) : null}
+                </div>
+              ) : shown.length === 0 ? (
+                <div className="template-empty">
+                  <p>No templates match that search.</p>
+                  <button type="button" className="btn btn-ghost" onClick={clearFilters}>
+                    Clear search and filters
+                  </button>
+                </div>
+              ) : (
+                <TemplateSubgroups templates={shown} view={view} actions={renderActions} idPrefix={templateSectionId(activeCategory)} />
+              )}
+            </section>
+          </div>
+        ) : null}
       </main>
 
       {selected ? (
