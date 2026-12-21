@@ -12,6 +12,7 @@ export function RackSummaryLine({ doc }: { doc: RackElevationDocument }) {
     `${summary.racks} ${summary.racks === 1 ? "rack" : "racks"}`,
     `${summary.devices} ${summary.devices === 1 ? "device" : "devices"}`,
   ];
+  if (summary.ports > 0) parts.push(`${summary.ports} ${summary.ports === 1 ? "port" : "ports"}`);
   if (summary.pdus > 0) parts.push(`${summary.pdus} ${summary.pdus === 1 ? "PDU" : "PDUs"}`);
   if (summary.units > 0) parts.push(`${summary.usedUnits} of ${summary.units}U used`);
   if (summary.power > 0) parts.push(`${formatWatts(summary.power)} typical`);
@@ -112,7 +113,7 @@ export function RackElevationView({
               {warnings.slice(0, 40).map((warning, index) => (
                 <p key={`${warning.table}-${warning.rowId}-${index}`}>{warning.message}</p>
               ))}
-              {warnings.length > 40 ? <p>{warnings.length - 40} more warnings are on the Racks, Devices, and Power tabs.</p> : null}
+              {warnings.length > 40 ? <p>{warnings.length - 40} more warnings are on the Racks, Devices, Ports, and Power tabs.</p> : null}
             </div>
           ) : null}
         </div>

@@ -1,6 +1,6 @@
 import { api } from "../api";
 import { visibleTableRows } from "../../../server/src/racks/csv.ts";
-import { RACK_TABLES, RACK_TABLE_SPECS, filledSiteGroups, type RackElevationDocument } from "../../../server/src/racks/model.ts";
+import { exportTables, RACK_TABLE_SPECS, filledSiteGroups, type RackElevationDocument } from "../../../server/src/racks/model.ts";
 import { buildShareHtml, shareForeground, sharePageBackground, type ShareSection } from "../../../server/src/shareHtml.ts";
 import { saveShareFile, shareDownloadName } from "../lib/shareDiagram";
 import { DEFAULT_ELEVATION_VIEW, elevationPages, racksSubtitle, racksTitle, type ElevationView } from "./download";
@@ -13,14 +13,14 @@ function shareColors(): { background: string; foreground: string } {
 
 /**
  * The sections of a shared rack elevation: each row's elevation picture, the
- * site record groups that have text, then the Racks, Devices, and Power tables.
+ * site record groups that have text, then the Racks, Devices, Ports, and Power tables.
  */
 export function racksShareSections(doc: RackElevationDocument, view: ElevationView = DEFAULT_ELEVATION_VIEW): ShareSection[] {
   const sections: ShareSection[] = elevationPages(doc, view).map((page) => ({ heading: page.heading, svg: page.svg }));
   for (const group of filledSiteGroups(doc)) {
     sections.push({ heading: group.label, table: [["Field", "Value"], ...group.rows.map((row) => [...row])] });
   }
-  for (const table of RACK_TABLES) {
+  for (const table of exportTables(doc)) {
     sections.push({ heading: RACK_TABLE_SPECS[table].label, table: visibleTableRows(doc, table) });
   }
   return sections;

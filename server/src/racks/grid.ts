@@ -1,4 +1,10 @@
+import { followDevicePorts, nextPortName, portNameTaken, portProblems, rackOfDevice } from "./ports.js";
 import {
+  PORT_MODE_CHOICES,
+  PORT_POE_CHOICES,
+  PORT_SPEED_CHOICES,
+  PORT_STATUS_CHOICES,
+  PORT_TYPE_CHOICES,
   DEVICE_ROLE_CHOICES,
   DEVICE_STATUS_CHOICES,
   DEVICE_FACE_CHOICES,
@@ -45,7 +51,7 @@ import {
   isRackMountedPdu,
 } from "./layout.js";
 
-export type RackGroupBy = "none" | "rack" | "row" | "role" | "status" | "face" | "feed" | "manufacturer";
+export type RackGroupBy = "none" | "rack" | "row" | "role" | "status" | "face" | "feed" | "manufacturer" | "device" | "mode" | "speed" | "vlan";
 
 /** Group choices for each grid. */
 export const RACK_GROUP_CHOICES: Record<RackTable, { id: RackGroupBy; label: string }[]> = {
@@ -62,6 +68,14 @@ export const RACK_GROUP_CHOICES: Record<RackTable, { id: RackGroupBy; label: str
     { id: "status", label: "Status" },
     { id: "face", label: "Face" },
     { id: "manufacturer", label: "Manufacturer" },
+  ],
+  ports: [
+    { id: "none", label: "None" },
+    { id: "device", label: "Device" },
+    { id: "status", label: "Status" },
+    { id: "mode", label: "Mode" },
+    { id: "speed", label: "Speed" },
+    { id: "vlan", label: "VLAN" },
   ],
   pdus: [
     { id: "none", label: "None" },
@@ -88,6 +102,13 @@ export const COLUMN_CHOICES: Record<RackTable, Record<string, readonly string[]>
     status: DEVICE_STATUS_CHOICES,
     psuCount: ["1", "2", "4"],
     airflow: AIRFLOW_CHOICES,
+  },
+  ports: {
+    type: PORT_TYPE_CHOICES,
+    speed: PORT_SPEED_CHOICES,
+    mode: PORT_MODE_CHOICES,
+    poe: PORT_POE_CHOICES,
+    status: PORT_STATUS_CHOICES,
   },
   pdus: {
     feed: PDU_FEED_CHOICES,
@@ -133,11 +154,19 @@ export function nextRackName(doc: RackElevationDocument): string {
 /**
  * A new row goes at the end. A rack gets the next free name, the last rack's
  * row, and the next position in it. A device or PDU keeps the last row's
- * rack, so a rack is filled in one run.
+ * rack, so a rack is filled in one run. A port goes on `device`, or on the
+ * last row's device, with the next port name.
  */
-export function addRow(doc: RackElevationDocument, table: RackTable): RackElevationDocument {
+export function addRow(
+  doc: RackElevationDocument,
+  table: RackTable,
+  device?: { rack: string; name: string } | null,
+): RackElevationDocument {
   const rows = tableRows(doc, table);
-  const last = rows[rows.length - 1];
+  const last =
+    table === "ports" && device
+      ? rows.filter((row) => sameName(row.rack ?? "", device.rack) && sameName(row.device ?? "", device.name)).at(-1)
+      : rows[rows.length - 1];
   const row = blankRow(table, nextRowId(doc, table));
   if (table === "racks") {
     row.name = nextRackName(doc);
@@ -153,6 +182,13 @@ export function addRow(doc: RackElevationDocument, table: RackTable): RackElevat
     row.face = "Front";
     row.fullDepth = "No";
     row.status = "Active";
+  } else if (table === "ports") {
+    const only = doc.devices.length === 1 ? doc.devices[0] : undefined;
+    row.rack = device?.rack.trim() ?? last?.rack ?? only?.rack ?? "";
+    row.device = device?.name.trim() ?? last?.device ?? only?.name ?? "";
+    for (const column of ["type", "speed", "mode"]) row[column] = last?.[column] ?? "";
+    row.name = nextPortName(last?.name ?? "", portNameTaken(doc, { rack: row.rack, device: row.device }));
+    row.status = "Active";
   } else {
     row.rack = last?.rack ?? doc.racks[0]?.name ?? "";
     const lastFeed = last?.feed.trim().toUpperCase();
@@ -165,7 +201,7 @@ export function addRow(doc: RackElevationDocument, table: RackTable): RackElevat
   return withTableRows(doc, table, [...rows, row]);
 }
 
-/** A copy goes right below the source row. A rack copy gets a new name so device rack names stay unambiguous. */
+/** A copy goes right below the source row. A rack copy gets a new name so device rack names stay unambiguous, and a port copy gets the next port name. */
 export function duplicateRow(doc: RackElevationDocument, table: RackTable, id: string): RackElevationDocument {
   const rows = tableRows(doc, table);
   const index = rows.findIndex((row) => row.id === id);
@@ -173,6 +209,10 @@ export function duplicateRow(doc: RackElevationDocument, table: RackTable, id: s
   if (index < 0 || !source) return doc;
   const copy: RackTableRow = { ...source, id: nextRowId(doc, table) };
   if (table === "racks") copy.name = nextRackName(doc);
+  if (table === "ports") {
+    const taken = portNameTaken(doc, { rack: source.rack ?? "", device: source.device ?? "" });
+    copy.name = nextPortName(source.name ?? "", taken);
+  }
   const next = [...rows];
   next.splice(index + 1, 0, copy);
   return withTableRows(doc, table, next);
@@ -190,6 +230,8 @@ export function deleteRows(doc: RackElevationDocument, table: RackTable, ids: re
 /**
  * Change one cell. Renaming a rack renames it on its devices and PDUs too, so
  * they stay in it, and renaming a PDU renames it on the PSUs that use it.
+ * Ports stay with a device that is renamed or moved. A port given a device
+ * name takes that device's rack when it has none.
  */
 export function updateRow(doc: RackElevationDocument, table: RackTable, id: string, column: string, value: string): RackElevationDocument {
   const rows = tableRows(doc, table);
@@ -200,6 +242,10 @@ export function updateRow(doc: RackElevationDocument, table: RackTable, id: stri
     rows.map((row) => (row.id === id ? withRowField(table, row, column, value) : row)),
   );
   if (!before) return next;
+  if (table === "ports" && column === "device" && !(before.rack ?? "").trim()) {
+    const rack = rackOfDevice(doc, value);
+    if (rack) next = { ...next, ports: next.ports.map((port) => (port.id === id ? { ...port, rack } : port)) };
+  }
   const oldName = before[column] ?? "";
   const newName = value.trim();
   if (table === "racks" && column === "name" && oldName.trim() && newName && !sameName(oldName, newName)) {
@@ -208,6 +254,7 @@ export function updateRow(doc: RackElevationDocument, table: RackTable, id: stri
       next = {
         ...next,
         devices: next.devices.map((device) => (sameName(device.rack, oldName) ? { ...device, rack: newName } : device)),
+        ports: next.ports.map((port) => (sameName(port.rack, oldName) ? { ...port, rack: newName } : port)),
         pdus: next.pdus.map((pdu) => (sameName(pdu.rack, oldName) ? { ...pdu, rack: newName } : pdu)),
       };
     }
@@ -225,7 +272,7 @@ export function updateRow(doc: RackElevationDocument, table: RackTable, id: stri
       }),
     };
   }
-  return next;
+  return table === "devices" ? followDevicePorts(doc, next) : next;
 }
 
 /** Move the chosen rows one place up or down, as a block that keeps its own order. */
@@ -256,7 +303,7 @@ export function bulkEditRows(
   patch: Record<string, string>,
 ): RackElevationDocument {
   const chosen = new Set(ids);
-  return withTableRows(
+  const next = withTableRows(
     doc,
     table,
     tableRows(doc, table).map((row) => {
@@ -268,6 +315,7 @@ export function bulkEditRows(
       return next;
     }),
   );
+  return table === "devices" ? followDevicePorts(doc, next) : next;
 }
 
 export function fillDownRows(
@@ -278,11 +326,12 @@ export function fillDownRows(
   value: string,
 ): RackElevationDocument {
   const chosen = new Set(ids);
-  return withTableRows(
+  const next = withTableRows(
     doc,
     table,
     tableRows(doc, table).map((row) => (chosen.has(row.id) ? withRowField(table, row, column, value) : row)),
   );
+  return table === "devices" ? followDevicePorts(doc, next) : next;
 }
 
 /** Fill the active cell through the rest of the visible rows, or through the selected rows when more than one is selected. */
@@ -300,7 +349,7 @@ export function fillDownVisibleRows(
   return fillDownRows(doc, table, column, ids.length > 0 ? ids : [startId], value);
 }
 
-/** A spreadsheet paste fills visible rows from the active cell, then adds rows for the rest. */
+/** A spreadsheet paste fills visible rows from the active cell, then adds rows for the rest. An added row starts with `defaults`. */
 export function pasteVisibleRows(
   doc: RackElevationDocument,
   table: RackTable,
@@ -309,6 +358,7 @@ export function pasteVisibleRows(
   startId: string,
   columnIndex: number,
   text: string,
+  defaults: Record<string, string> = {},
 ): RackElevationDocument {
   const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
@@ -321,7 +371,7 @@ export function pasteVisibleRows(
     const id = visibleIds[start + rowOffset];
     let index = id ? indexById.get(id) : undefined;
     if (index === undefined) {
-      const added = blankRow(table, nextRowId(withTableRows(doc, table, rows), table));
+      const added = { ...blankRow(table, nextRowId(withTableRows(doc, table, rows), table)), ...defaults };
       rows.push(added);
       index = rows.length - 1;
       indexById.set(added.id, index);
@@ -333,7 +383,8 @@ export function pasteVisibleRows(
     });
     rows[index] = row;
   });
-  return withTableRows(doc, table, rows);
+  const next = withTableRows(doc, table, rows);
+  return table === "devices" ? followDevicePorts(doc, next) : next;
 }
 
 /** Rows with any field that contains the text, case ignored. */
@@ -354,6 +405,10 @@ const GROUP_EMPTY: Record<Exclude<RackGroupBy, "none">, string> = {
   face: "No face",
   feed: "No feed",
   manufacturer: "No manufacturer",
+  device: "No device",
+  mode: "No mode",
+  speed: "No speed",
+  vlan: "No VLAN",
 };
 
 /** Groups keep first-seen order, so rows stay in grid order inside each group. */
@@ -376,6 +431,9 @@ export function rowSuggestions(doc: RackElevationDocument, table: RackTable, col
   if (table === "devices" && (column === "psu1Pdu" || column === "psu2Pdu")) {
     for (const pdu of doc.pdus) if (pdu.name.trim()) values.add(pdu.name.trim());
   }
+  if (table === "ports" && column === "device") {
+    for (const device of doc.devices) if (device.name.trim()) values.add(device.name.trim());
+  }
   if (table === "racks" && column === "row") values.add("Row A");
   for (const row of tableRows(doc, table)) {
     const value = rowFieldValue(row, column).trim();
@@ -387,6 +445,7 @@ export function rowSuggestions(doc: RackElevationDocument, table: RackTable, col
 function rowName(table: RackTable, row: RackTableRow, index: number): string {
   const spec = RACK_TABLE_SPECS[table];
   const name = (row[spec.nameColumn] ?? "").trim();
+  if (name && table === "ports") return [(row.device ?? "").trim(), name].filter(Boolean).join(" ");
   if (name) return table === "racks" ? `Rack ${name}` : name;
   return `${spec.noun.charAt(0).toUpperCase()}${spec.noun.slice(1)} ${index + 1}`;
 }
@@ -402,7 +461,7 @@ function percent(part: number, whole: number): string {
   return `${Math.round((part / whole) * 100)}%`;
 }
 
-/** Every warning for the document, in table order: racks, devices, PDUs, then rack totals. */
+/** Every warning for the document, in table order: racks, devices, ports, PDUs, then rack totals. */
 export function validateRackElevation(doc: RackElevationDocument): RackWarning[] {
   const warnings: RackWarning[] = [];
   const unit = weightUnit(doc);
@@ -500,6 +559,8 @@ export function validateRackElevation(doc: RackElevationDocument): RackWarning[]
     }
   });
 
+  for (const problem of portProblems(doc)) warnings.push({ table: "ports", ...problem });
+
   doc.pdus.forEach((pdu, index) => {
     const label = rowName("pdus", pdu, index);
     const rack = findRack(doc, pdu.rack);
@@ -587,6 +648,7 @@ export type RackElevationSummary = {
   racks: number;
   rows: number;
   devices: number;
+  ports: number;
   pdus: number;
   units: number;
   usedUnits: number;
@@ -611,6 +673,7 @@ export function rackElevationSummary(doc: RackElevationDocument): RackElevationS
     racks: doc.racks.length,
     rows: rackRows(doc).length,
     devices: doc.devices.length,
+    ports: doc.ports.length,
     pdus: doc.pdus.length,
     units,
     usedUnits,

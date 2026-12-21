@@ -14,6 +14,7 @@ import { deviceTag, deviceTagId, mapLayerTags, tagTokenSpans } from "./diagramLa
 import { linkedDocuments } from "./linkedDocuments.js";
 import { normalizeRackPath } from "./ipplans/model.js";
 import { sameName } from "./racks/layout.js";
+import { followDevicePorts } from "./racks/ports.js";
 import type { RackElevationDocument } from "./racks/model.js";
 import { stepLabel, stepNumbers } from "./runbooks/model.js";
 import { FIND_KINDS, type FindKind, type FindSource, type FindTarget } from "./valueFind.js";
@@ -183,7 +184,7 @@ function mapDeviceRefs(source: FindSource, next: (ref: DeviceRef) => string | nu
         const name = visit({ where, field: "Name", value: device.name, target: { view: "devices", row: device.id, field: "name" } });
         return name === device.name ? device : { ...device, name };
       });
-      return changed ? { ...source, document: { ...source.document, devices } } : source;
+      return changed ? { ...source, document: followDevicePorts(source.document, { ...source.document, devices }) } : source;
     }
   }
 }
@@ -310,5 +311,5 @@ export function renameInElevation(
     changed = true;
     return { ...device, name: change.to };
   });
-  return changed ? { ...elevation, devices } : null;
+  return changed ? followDevicePorts(elevation, { ...elevation, devices }) : null;
 }

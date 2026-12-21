@@ -13,6 +13,7 @@ import {
   tableRowId,
   type DeviceField,
   type PduField,
+  type PortField,
   type Rack,
   type RackDevice,
   type RackElevationDocument,
@@ -21,6 +22,7 @@ import {
   type SiteField,
 } from "./model.js";
 import { rackTotals } from "./layout.js";
+import { addDevicePorts, expandPortNames } from "./ports.js";
 
 export const RACKS_TEMPLATE_CATEGORY = "Rack elevations";
 
@@ -99,10 +101,21 @@ function dual(rack: string, outlet: number, spec: DeviceSpec): DeviceSpec {
   };
 }
 
+/** Ports on one device, from a pattern such as `Gi1/0/1-48`. */
+function withPorts(
+  doc: RackElevationDocument,
+  rack: string,
+  device: string,
+  pattern: string,
+  values: Partial<Record<PortField, string>>,
+): RackElevationDocument {
+  return addDevicePorts(doc, { rack, device }, expandPortNames(pattern).names, { status: "Active", ...values }).document;
+}
+
 /** A branch office network rack: patching, switching, routing, a firewall, and a UPS. */
 export function templateBranchRack(): RackElevationDocument {
   const rack = "BR-R01";
-  return elevation(
+  let doc = elevation(
     "Branch network rack",
     { site: "Branch 01", room: "Comms room", weightUnit: "kg", defaultVoltage: "208" },
     [{ name: rack, row: "Comms room", rowPosition: "1", heightU: "24", role: "Network", maxWeight: "450", powerBudget: "2000" }],
@@ -119,6 +132,12 @@ export function templateBranchRack(): RackElevationDocument {
     ],
     pduPair(rack, "20", "12"),
   );
+  for (const device of ["br01-sw1", "br01-sw2"]) {
+    doc = withPorts(doc, rack, device, "Gi1/0/1-24", { type: "RJ45", speed: "1G", mode: "Access", vlan: "10", description: "User access" });
+    doc = withPorts(doc, rack, device, "Gi1/0/25-48", { type: "RJ45", speed: "1G", status: "Free" });
+    doc = withPorts(doc, rack, device, "Te1/1/1-2", { type: "SFP+", speed: "10G", mode: "Trunk", taggedVlans: "10,20,30", description: "Uplink", portChannel: "Po1" });
+  }
+  return doc;
 }
 
 /** A core network pair: two racks side by side with redundant core switches, edge routers, and firewalls. */

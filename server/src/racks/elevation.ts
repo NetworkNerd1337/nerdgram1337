@@ -5,6 +5,7 @@
  * as real equipment in any theme. Page text uses the colors the caller passes.
  */
 import { escapeXml } from "../cableMap/svg.js";
+import { portCounts, portDeviceKey } from "./ports.js";
 import { DEFAULT_RACKS_NAME, sitePlace, type Rack, type RackDevice, type RackElevationDocument, type RackPdu } from "./model.js";
 import {
   deviceFaces,
@@ -203,7 +204,7 @@ function bays(out: Out, x: number, y: number, width: number, height: number): vo
   }
 }
 
-function deviceTitle(item: PlacedItem, rearView: boolean): string {
+function deviceTitle(item: PlacedItem, rearView: boolean, portCount: number): string {
   const device = item.device;
   const parts = [item.name.trim() || (item.kind === "pdu" ? "PDU" : "Device")];
   if (device) {
@@ -213,6 +214,7 @@ function deviceTitle(item: PlacedItem, rearView: boolean): string {
     if (device.status.trim()) parts.push(device.status.trim());
     if (device.powerTypical.trim()) parts.push(`${device.powerTypical.trim()} W`);
   }
+  if (portCount > 0) parts.push(`${portCount} ${portCount === 1 ? "port" : "ports"}`);
   parts.push(spanLabel(item.span));
   if (rearView && item.device && item.faces.length > 1) parts.push("full depth");
   return parts.join(", ");
@@ -229,6 +231,7 @@ function drawItem(
   units: number,
   face: "front" | "rear",
   clash: boolean,
+  portCount: number,
 ): void {
   const { h } = geo;
   const y = bayTop + (units - item.span.topSlot) * h + 0.5;
@@ -249,7 +252,7 @@ function drawItem(
     .filter(Boolean)
     .join(" ");
   out.push(`<g ${groupAttrs}>`);
-  if (!geo.compact) out.push(`<title>${escapeXml(deviceTitle(item, face === "rear"))}</title>`);
+  if (!geo.compact) out.push(`<title>${escapeXml(deviceTitle(item, face === "rear", portCount))}</title>`);
   // Ears on the rails.
   if (earW > 0) {
     rect(out, bayX - earW, y, earW, height, fill, ` stroke="${HW.frameEdge}" stroke-width="0.6"`);
@@ -412,8 +415,9 @@ function drawRack(
   }
   // Devices on this face. Items that share a unit are drawn and outlined.
   const items = placedItems(doc, rack).filter((item) => item.faces.includes(face));
+  const counts = geo.compact || doc.ports.length === 0 ? new Map<string, number>() : portCounts(doc);
   const clashing = new Set(overlaps(items).filter((overlap) => overlap.face === face).flatMap((overlap) => overlap.ids));
-  for (const item of items) drawItem(out, geo, item, bayX, bayW, bayTop, units, face, clashing.has(item.id));
+  for (const item of items) drawItem(out, geo, item, bayX, bayW, bayTop, units, face, clashing.has(item.id), item.device ? (counts.get(portDeviceKey(rack.name, item.device.name)) ?? 0) : 0);
   // 0U PDUs in the side channels, seen from the rear. Viewed from the rear, left and right swap.
   if (face === "rear") {
     const strips = pdusInRack(doc, rack).filter((pdu) => !isRackMountedPdu(pdu));

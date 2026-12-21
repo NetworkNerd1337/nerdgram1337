@@ -10,7 +10,7 @@ import {
   type RackTableRow,
 } from "./model.js";
 
-const SINGULAR: Record<RackTable, string> = { racks: "Rack", devices: "Device", pdus: "PDU" };
+const SINGULAR: Record<RackTable, string> = { racks: "Rack", devices: "Device", ports: "Port", pdus: "PDU" };
 
 /** Every column, including blanks, so a change to any field counts. The table name leads the line. */
 function lineOf(table: RackTable, row: RackTableRow): string {
@@ -57,7 +57,7 @@ function markedRow(left: string | null, right: string | null): TextRow {
 
 type Counts = { added: number; removed: number; changed: number };
 
-/** Racks, devices, and PDUs matched by row id, plus the site fields that changed. There is no picture. */
+/** Racks, devices, ports, and PDUs matched by row id, plus the site fields that changed. There is no picture. */
 export function diffRackElevationText(fromText: string, toText: string): DiagramDiff {
   const fromDoc = documentOf(fromText);
   const toDoc = documentOf(toText);
@@ -65,6 +65,7 @@ export function diffRackElevationText(fromText: string, toText: string): Diagram
   const counts: Record<RackTable, Counts> = {
     racks: { added: 0, removed: 0, changed: 0 },
     devices: { added: 0, removed: 0, changed: 0 },
+    ports: { added: 0, removed: 0, changed: 0 },
     pdus: { added: 0, removed: 0, changed: 0 },
   };
   let line = 0;
@@ -136,11 +137,11 @@ export function diffRackElevationText(fromText: string, toText: string): Diagram
   const removed = RACK_TABLES.reduce((sum, table) => sum + counts[table].removed, 0);
   const changed = RACK_TABLES.reduce((sum, table) => sum + counts[table].changed, 0);
   const quiet = added === 0 && removed === 0 && changed === 0;
-  const summary = quiet && extras.length > 0 ? extras : [...(parts.length > 0 ? parts : ["No rack, device, or PDU changes"]), ...extras];
+  const summary = quiet && extras.length > 0 ? extras : [...(parts.length > 0 ? parts : ["No rack, device, port, or PDU changes"]), ...extras];
   return {
     semantic: false,
     diagramType: "rack elevation",
-    note: "Racks, devices, PDUs, and site fields",
+    note: "Racks, devices, ports, PDUs, and site fields",
     text: { unified: summary.join(", "), rows },
     frontMatter,
     nodes: { added: [], removed: [], changed: [] },

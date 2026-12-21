@@ -195,7 +195,7 @@ function circuitChanges(fromText: string, toText: string): ItemChange[] {
   );
 }
 
-const RACK_ITEM: Record<(typeof RACK_TABLES)[number], string> = { racks: "Rack", devices: "Device", pdus: "PDU" };
+const RACK_ITEM: Record<(typeof RACK_TABLES)[number], string> = { racks: "Rack", devices: "Device", ports: "Port", pdus: "PDU" };
 
 function rackChanges(fromText: string, toText: string): ItemChange[] {
   const fromDoc = parse(fromText, normalizeRackElevation);
@@ -209,7 +209,8 @@ function rackChanges(fromText: string, toText: string): ItemChange[] {
       spec.columns,
       (row, field) => row[field] ?? "",
       (row) => {
-        const name = (row[spec.nameColumn] ?? "").trim() || row.id;
+        const own = (row[spec.nameColumn] ?? "").trim() || row.id;
+        const name = table === "ports" ? [(row.device ?? "").trim(), own].filter(Boolean).join(" ") : own;
         return { name, item: `${RACK_ITEM[table]} ${name}` };
       },
       table === "pdus" ? "PDUs" : spec.label,
@@ -260,7 +261,7 @@ export function toolItemChanges(subject: ToolSubject, diff: Pick<HistoryDiff, "f
 const ROW_SUMMARY = [
   /^\d+ (added|removed|changed)$/,
   /^[A-Za-z ]+: \d+ added, \d+ removed, \d+ changed$/,
-  /^No rack, device, or PDU changes$/,
+  /^No rack, device, port, or PDU changes$/,
   /^No subnet or VLAN changes$/,
   /^(Added|Removed|Changed) trunk `/,
   /^(Added|Removed|Changed) (strand|splice point|splice) /,

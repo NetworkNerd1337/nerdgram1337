@@ -2,6 +2,7 @@ import { parseTableReport, restoreFormula } from "../cableMap/csv.js";
 import {
   RACK_TABLE_SPECS,
   RACK_TABLES,
+  exportTables,
   SITE_FIELD_SPECS,
   SITE_GROUPS,
   blankRow,
@@ -23,6 +24,7 @@ export const CSV_SITE_TITLE = "Site";
 export const CSV_TABLE_TITLES: Record<RackTable, string> = {
   racks: "Racks",
   devices: "Devices",
+  ports: "Ports",
   pdus: "PDUs",
 };
 
@@ -41,15 +43,15 @@ export function visibleTableRows(doc: RackElevationDocument, table: RackTable): 
 
 /**
  * The whole document as one CSV: a Site section with a Group, Field, and
- * Value row for every site field, then Racks, Devices, and PDUs sections, each
- * a title row and a table. Every field is listed, blank or not, so the file
+ * Value row for every site field, then Racks, Devices, Ports, and PDUs
+ * sections, each a title row and a table. Ports are left out when there are none. Every field is listed, blank or not, so the file
  * imports back with Import CSV.
  */
 export function rackElevationCsvRows(doc: RackElevationDocument): string[][] {
   const site: string[][] = [[CSV_SITE_TITLE], ["Group", "Field", "Value"]];
   for (const group of SITE_GROUPS) for (const spec of group.fields) site.push([group.label, spec.label, doc.fields[spec.id]]);
   const out = [...site];
-  for (const table of RACK_TABLES) out.push([], [CSV_TABLE_TITLES[table]], ...tableCsvRows(doc, table));
+  for (const table of exportTables(doc)) out.push([], [CSV_TABLE_TITLES[table]], ...tableCsvRows(doc, table));
   return out;
 }
 
@@ -121,6 +123,36 @@ const ALIASES: Record<RackTable, Record<string, string>> = {
     powersupplies: "psuCount",
     comments: "notes",
   },
+  ports: {
+    cabinet: "rack",
+    rackname: "rack",
+    switch: "device",
+    devicename: "device",
+    hostname: "device",
+    name: "name",
+    portname: "name",
+    interface: "name",
+    interfacename: "name",
+    label: "description",
+    media: "type",
+    connector: "type",
+    formfactor: "type",
+    switchportmode: "mode",
+    accessvlan: "vlan",
+    nativevlan: "vlan",
+    untaggedvlan: "vlan",
+    vlanid: "vlan",
+    allowedvlans: "taggedVlans",
+    trunkvlans: "taggedVlans",
+    taggedvlan: "taggedVlans",
+    lag: "portChannel",
+    channelgroup: "portChannel",
+    etherchannel: "portChannel",
+    ip: "ipAddress",
+    address: "ipAddress",
+    state: "status",
+    comments: "notes",
+  },
   pdus: {
     cabinet: "rack",
     pdu: "name",
@@ -156,6 +188,7 @@ function headerMap(table: RackTable): Map<string, string> {
 const HEADERS: Record<RackTable, Map<string, string>> = {
   racks: headerMap("racks"),
   devices: headerMap("devices"),
+  ports: headerMap("ports"),
   pdus: headerMap("pdus"),
 };
 
@@ -172,7 +205,7 @@ export type RackImport = {
   unterminated: boolean;
   /** Site fields with a value. 0 for a plain device table. */
   siteFields: number;
-  /** Racks added because a device or PDU named a rack the file did not list. */
+  /** Racks added because a device, port, or PDU named a rack the file did not list. */
   addedRacks: number;
 };
 
@@ -228,11 +261,11 @@ function readTable(
   };
 }
 
-/** Racks that devices or PDUs name but the document does not list, added in first-seen order. */
+/** Racks that devices, ports, or PDUs name but the document does not list, added in first-seen order. */
 function addMissingRacks(document: RackElevationDocument): { document: RackElevationDocument; added: number } {
   const racks = [...document.racks];
   let added = 0;
-  for (const item of [...document.devices, ...document.pdus]) {
+  for (const item of [...document.devices, ...document.ports, ...document.pdus]) {
     const name = item.rack.trim();
     if (!name || racks.some((rack) => sameName(rack.name, name))) continue;
     const rack = blankRow("racks", tableRowId("racks", racks.length)) as RackElevationDocument["racks"][number];
@@ -249,7 +282,7 @@ function addMissingRacks(document: RackElevationDocument): { document: RackEleva
 }
 
 /**
- * Read a whole-document CSV, with Site, Racks, Devices, and PDUs sections, or
+ * Read a whole-document CSV, with Site, Racks, Devices, Ports, and PDUs sections, or
  * a plain CSV or tab-separated device table with a header row. A row with no
  * value in any known column is skipped. A rack that devices name but the file
  * does not list is added with the default height.
@@ -298,6 +331,7 @@ export function rackImportSummary(result: Pick<RackImport, "document" | "siteFie
     `${doc.devices.length} ${doc.devices.length === 1 ? "device" : "devices"}`,
     `${doc.pdus.length} ${doc.pdus.length === 1 ? "PDU" : "PDUs"}`,
   ];
+  if (doc.ports.length > 0) parts.splice(2, 0, `${doc.ports.length} ${doc.ports.length === 1 ? "port" : "ports"}`);
   if (result.siteFields > 0) parts.push(`${result.siteFields} site ${result.siteFields === 1 ? "field" : "fields"}`);
   const last = parts.pop();
   const listed = `${parts.join(", ")}, and ${last}`;

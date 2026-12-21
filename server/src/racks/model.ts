@@ -1,7 +1,8 @@
 /**
  * Rack elevation documents. A document is a `.racks.json` file: the elevation
  * record for one data center, or for one tenant in a data center. It has site
- * fields and three tables: racks, the devices in their rack units, and PDUs.
+ * fields and four tables: racks, the devices in their rack units, the ports on
+ * those devices, and PDUs.
  * It is not a diagram, a cable map, a circuit inventory, or a runbook.
  */
 
@@ -17,7 +18,7 @@ export const MAX_RACK_UNITS = 60;
 /** The default rack height for a new rack when the site fields do not set one. */
 export const DEFAULT_RACK_UNITS = 42;
 
-export const RACK_TABLES = ["racks", "devices", "pdus"] as const;
+export const RACK_TABLES = ["racks", "devices", "ports", "pdus"] as const;
 export type RackTable = (typeof RACK_TABLES)[number];
 
 export const RACK_NUMBERING_CHOICES = ["Bottom to top", "Top to bottom"] as const;
@@ -44,6 +45,11 @@ export const DEVICE_ROLE_CHOICES = [
   "Other",
 ] as const;
 export const DEVICE_STATUS_CHOICES = ["Planned", "Staged", "Active", "Failed", "Decommissioning", "Offline"] as const;
+export const PORT_TYPE_CHOICES = ["RJ45", "SFP", "SFP+", "SFP28", "QSFP+", "QSFP28", "QSFP-DD", "LC", "SC", "MPO", "Console"] as const;
+export const PORT_SPEED_CHOICES = ["100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G", "400G"] as const;
+export const PORT_MODE_CHOICES = ["Access", "Trunk", "Routed"] as const;
+export const PORT_POE_CHOICES = ["Off", "PoE", "PoE+", "PoE++"] as const;
+export const PORT_STATUS_CHOICES = ["Active", "Planned", "Reserved", "Free", "Disabled", "Failed"] as const;
 export const PDU_FEED_CHOICES = ["A", "B", "Single"] as const;
 export const PDU_MOUNTING_CHOICES = ["0U left", "0U right", "Rack mounted"] as const;
 export const PDU_PHASE_CHOICES = ["Single phase", "Three phase"] as const;
@@ -99,6 +105,24 @@ export const DEVICE_FIELDS = [
   "notes",
 ] as const;
 
+/** Every port column, in grid order. Rack and device say which device the port is on. */
+export const PORT_FIELDS = [
+  "rack",
+  "device",
+  "name",
+  "description",
+  "type",
+  "speed",
+  "mode",
+  "vlan",
+  "taggedVlans",
+  "portChannel",
+  "poe",
+  "ipAddress",
+  "status",
+  "notes",
+] as const;
+
 /** Every PDU column, in grid order. */
 export const PDU_FIELDS = [
   "rack",
@@ -121,12 +145,14 @@ export const PDU_FIELDS = [
 
 export type RackField = (typeof RACK_FIELDS)[number];
 export type DeviceField = (typeof DEVICE_FIELDS)[number];
+export type PortField = (typeof PORT_FIELDS)[number];
 export type PduField = (typeof PDU_FIELDS)[number];
 
 export type Rack = { id: string } & Record<RackField, string>;
 export type RackDevice = { id: string } & Record<DeviceField, string>;
+export type RackPort = { id: string } & Record<PortField, string>;
 export type RackPdu = { id: string } & Record<PduField, string>;
-/** A row of any of the three tables. */
+/** A row of any of the four tables. */
 export type RackTableRow = { id: string } & Record<string, string>;
 
 export type RackColumn = { id: string; label: string };
@@ -178,6 +204,23 @@ export const DEVICE_COLUMNS: { id: DeviceField; label: string }[] = [
   { id: "notes", label: "Notes" },
 ];
 
+export const PORT_COLUMNS: { id: PortField; label: string }[] = [
+  { id: "rack", label: "Rack" },
+  { id: "device", label: "Device" },
+  { id: "name", label: "Port" },
+  { id: "description", label: "Description" },
+  { id: "type", label: "Type" },
+  { id: "speed", label: "Speed" },
+  { id: "mode", label: "Mode" },
+  { id: "vlan", label: "VLAN" },
+  { id: "taggedVlans", label: "Tagged VLANs" },
+  { id: "portChannel", label: "Port channel" },
+  { id: "poe", label: "PoE" },
+  { id: "ipAddress", label: "IP address" },
+  { id: "status", label: "Status" },
+  { id: "notes", label: "Notes" },
+];
+
 export const PDU_COLUMNS: { id: PduField; label: string }[] = [
   { id: "rack", label: "Rack" },
   { id: "name", label: "Name" },
@@ -201,6 +244,7 @@ export const PDU_COLUMNS: { id: PduField; label: string }[] = [
 export const DEFAULT_HIDDEN_COLUMNS: Record<RackTable, string[]> = {
   racks: ["width", "depth", "facilityId", "assetTag", "serial", "manufacturer", "model", "airflow"],
   devices: ["serial", "assetTag", "mgmtAddress", "powerMax", "psuCount", "airflow"],
+  ports: ["poe", "ipAddress"],
   pdus: ["position", "heightU", "sourcePanel", "sourceCircuit", "manufacturer", "model"],
 };
 
@@ -215,7 +259,7 @@ export type RackTableSpec = {
   columns: readonly RackColumn[];
   /** The column that names a row, such as the rack name. */
   nameColumn: string;
-  /** Row id prefix: r1, d1, p1. */
+  /** Row id prefix: r1, d1, i1, p1. */
   idPrefix: string;
   max: number;
 };
@@ -241,6 +285,17 @@ export const RACK_TABLE_SPECS: Record<RackTable, RackTableSpec> = {
     columns: DEVICE_COLUMNS,
     nameColumn: "name",
     idPrefix: "d",
+    max: 20000,
+  },
+  ports: {
+    table: "ports",
+    label: "Ports",
+    noun: "port",
+    nounPlural: "ports",
+    fields: PORT_FIELDS,
+    columns: PORT_COLUMNS,
+    nameColumn: "name",
+    idPrefix: "i",
     max: 20000,
   },
   pdus: {
@@ -339,6 +394,8 @@ export type RackElevationDocument = {
   hiddenColumns: Record<RackTable, string[]>;
   racks: Rack[];
   devices: RackDevice[];
+  /** Ports on the devices. Empty in a file saved before ports were added. */
+  ports: RackPort[];
   pdus: RackPdu[];
   /** Omitted when the file has no tags. */
   tags?: string[];
@@ -386,10 +443,12 @@ export function emptyRackElevation(name = DEFAULT_RACKS_NAME): RackElevationDocu
     hiddenColumns: {
       racks: [...DEFAULT_HIDDEN_COLUMNS.racks],
       devices: [...DEFAULT_HIDDEN_COLUMNS.devices],
+      ports: [...DEFAULT_HIDDEN_COLUMNS.ports],
       pdus: [...DEFAULT_HIDDEN_COLUMNS.pdus],
     },
     racks: [],
     devices: [],
+    ports: [],
     pdus: [],
   };
 }
@@ -474,9 +533,15 @@ export function normalizeRackElevation(value: unknown): RackElevationDocument | 
     hiddenColumns: readHidden(record.hiddenColumns),
     racks: readRows("racks", record.racks) as Rack[],
     devices: readRows("devices", record.devices) as RackDevice[],
+    ports: readRows("ports", record.ports) as RackPort[],
     pdus: readRows("pdus", record.pdus) as RackPdu[],
     ...(tags ? { tags } : {}),
   };
+}
+
+/** The tables exports list. Ports are left out while the document has none. */
+export function exportTables(doc: Pick<RackElevationDocument, "ports">): RackTable[] {
+  return RACK_TABLES.filter((table) => table !== "ports" || doc.ports.length > 0);
 }
 
 export function isTableField(table: RackTable, id: string): boolean {
