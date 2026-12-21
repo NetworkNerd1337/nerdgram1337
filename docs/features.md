@@ -1309,6 +1309,8 @@ A banner, a description, or a comment after the configuration that only mentions
 
 NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route policy, QoS, VLANs, and management commands are grouped. **Expand all**, **Collapse all**, a level control, **Fit**, and zoom use the same buttons as the rest of the app. Search keeps the matching branch and the groups above it. Click a node to read its lines.
 
+The map pane moves on its own, apart from the page. The mouse wheel or a trackpad pinch zooms the map at the pointer, and a drag pans it. The page does not scroll or zoom. The map has no scroll bars. Drag it to reach a branch past the edge. Click a circle to open or close a branch. Opening a branch keeps your zoom and position, so a large branch runs past the edge of the pane instead of shrinking the whole tree to fit. **Fit** brings the whole tree back into view. The map refits by itself when the window or the split between the panes changes size, until you zoom, pan, or open a branch. A node with many lines scrolls inside the lines pane, and the map pane keeps its size.
+
 **Export SVG**, **Export HTML**, and a copy of the shown lines use the masked text. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. Every colour is written into the file, with no `var(--…)` left, so lines, text, and open circles look the same outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
 
 ![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
@@ -1316,6 +1318,10 @@ NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route 
 **References** on the same page switches the map from the stanza tree to a policy reference tree. **Uses** shows what an interface, neighbor, or protocol uses, and what those objects use in turn. **Used by** shows the other direction. A missing object is named and not defined. An orphaned object is defined and never used. `class-default` and route targets are left out of those lists. IOS and NX-OS follow ACLs, route maps, prefix lists, communities, peer groups, service policies, NAT, SNMP, and VRFs, including `vrf member` and `vrf forwarding`.
 
 EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, VLAN ranges, and route maps on BGP and IS-IS. Junos follows policy statements, prefix lists, firewall filters, and import or export on BGP, OSPF, OSPFv3, and IS-IS. The paste is still not saved.
+
+### Present the map
+
+**Present**, after **Zoom out**, shows the map full screen. It opens with the same branches open as the page. The map stays interactive: the wheel zooms, a drag pans, and a click on a circle opens or closes a branch. A click on a node selects it on the page, so its lines are shown when you leave. The control bar has zoom out, zoom in, **Fit**, **Expand all**, **Collapse all**, **Title**, and **Exit**. **Full screen** shows when the browser did not enter full screen. **Exit**, **Esc**, or leaving full screen returns to the page. Present follows Appearance, light or dark, the same as cable map Present. **Check against IP plan** has no map, so it has no **Present**. The paste is still not saved.
 
 ### Check against an IP plan
 

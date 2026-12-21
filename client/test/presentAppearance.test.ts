@@ -86,8 +86,8 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-describe("soft light palette for tool Present", () => {
-  const block = /@media screen \{\s*html\[data-theme="light"\] \.tool-present-host,\s*html\[data-theme="light"\] \.cable-present \{([^}]*)\}/.exec(css)?.[1] ?? "";
+describe("soft light palette for tool Present and Config explorer Present", () => {
+  const block = /@media screen \{\s*html\[data-theme="light"\] \.tool-present-host,\s*html\[data-theme="light"\] \.cable-present,\s*html\[data-theme="light"\] \.config-present \{([^}]*)\}/.exec(css)?.[1] ?? "";
   const value = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6});`).exec(block)?.[1] ?? "";
 
   it("is scoped to tool Present in light mode, on screen only", () => {

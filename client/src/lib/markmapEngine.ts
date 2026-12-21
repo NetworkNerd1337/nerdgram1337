@@ -196,13 +196,34 @@ export type CreateMapOptions = {
   look: MapLook;
   expandLevel: number;
   duration?: number;
+  /** Folded node ids to restore in place of `expandLevel`, as when Present opens the map the page shows. */
+  foldedIds?: Iterable<string>;
+  /**
+   * Abort when the caller no longer wants this map, such as an effect that was cleaned up.
+   * Every map on one svg shares its zoom listeners, so destroying a map that was built late
+   * would take zoom and pan away from the map that replaced it. An aborted call builds nothing.
+   */
+  signal?: AbortSignal;
 };
+
+/** The error an aborted `createMarkmap` throws. */
+export function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function stopIfAborted(signal: AbortSignal | undefined): void {
+  if (!signal?.aborted) return;
+  const error = new Error("The map was replaced before it was drawn.");
+  error.name = "AbortError";
+  throw error;
+}
 
 /** Show `item` in `svg`. Fit is left to the caller, which knows when the box has a size. */
 export async function createMarkmap(svg: SVGSVGElement, item: MapItem, options: CreateMapOptions): Promise<{ map: Markmap; engine: MarkmapEngine }> {
   const loaded = await loadMarkmap();
   // Measure labels in the app font, not a fallback the canvas used before the font arrived.
   await document.fonts?.ready?.catch(() => undefined);
+  stopIfAborted(options.signal);
   const viewOptions: ViewOptions = {
     theme: loaded.theme(options.look),
     measurer: textMeasurer(),
@@ -222,8 +243,52 @@ export async function createMarkmap(svg: SVGSVGElement, item: MapItem, options: 
       [Math.max(1, box.width), Math.max(1, box.height)],
     ];
   });
+  if (options.foldedIds) map.setFoldedIds(options.foldedIds, { animate: false });
   liveMaps.set(svg, { map, engine: loaded });
   return { map, engine: loaded };
+}
+
+let viewWatchers = 0;
+
+/** What the user did to a map since its last fit. */
+export type UserView = {
+  /** True once the user zoomed, panned, or folded since `settle`. */
+  moved: () => boolean;
+  /** Call after a fit: the view is the app's again. */
+  settle: () => void;
+  /** Note a change the user asked for that is not a gesture, such as a zoom button. */
+  mark: () => void;
+  stop: () => void;
+};
+
+/**
+ * Track whether the user moved the view (wheel, drag, pinch) or opened or closed a branch.
+ * A resize refits the map only while they have not, so expanding a node never shrinks
+ * the whole tree back into the box.
+ */
+export function watchUserView(map: Markmap): UserView {
+  let moved = false;
+  const name = `start.nerdgram${++viewWatchers}`;
+  // Only gestures carry a source event. A fit or a zoom button does not.
+  map.zoomBehavior.on(name, (event: { sourceEvent?: unknown }) => {
+    if (event.sourceEvent) moved = true;
+  });
+  const stopFold = map.on("fold", () => {
+    moved = true;
+  });
+  return {
+    moved: () => moved,
+    settle: () => {
+      moved = false;
+    },
+    mark: () => {
+      moved = true;
+    },
+    stop: () => {
+      map.zoomBehavior.on(name, null);
+      stopFold();
+    },
+  };
 }
 
 /** The id of the node under a click, if any. */

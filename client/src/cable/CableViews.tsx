@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Markmap } from "@markmap/view";
 import { fitMarkmapInLayout, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
-import { createMarkmap, mapLook } from "../lib/markmapEngine";
+import { createMarkmap, isAbortError, mapLook } from "../lib/markmapEngine";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyTree, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
@@ -102,6 +102,7 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
     if (!svg) return;
     let dead = false;
     let creating = false;
+    const abort = new AbortController();
     const ready = () => (presenting ? svg.clientWidth > 1 && svg.clientHeight > 1 : markmapHostIsReady(svg));
     const fit = (map: Markmap) =>
       // Present rotates the frame with CSS. Fit to the layout size, not the rotated box.
@@ -119,15 +120,12 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
         try {
           const themeRoot = presenting ? svg.closest(".presentation") ?? document.documentElement : document.documentElement;
           const look = mapLook(markmapPalette(presenting ? themeRoot : undefined), themeRoot);
-          const { map } = await createMarkmap(svg, tree, { look, expandLevel: 4, duration: 0 });
-          if (dead) {
-            map.destroy();
-            return;
-          }
+          // An aborted build draws nothing, so it cannot take zoom and pan from the next one.
+          const { map } = await createMarkmap(svg, tree, { look, expandLevel: 4, duration: 0, signal: abort.signal });
           mapRef.current = map;
           await fit(map);
         } catch (err) {
-          console.error(err);
+          if (!isAbortError(err)) console.error(err);
         } finally {
           creating = false;
         }
@@ -138,6 +136,7 @@ export const HierarchyView = forwardRef<HierarchyHandle, { doc: CableMapDocument
     observer?.observe(svg);
     return () => {
       dead = true;
+      abort.abort();
       observer?.disconnect();
       mapRef.current?.destroy();
       mapRef.current = null;
