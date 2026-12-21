@@ -44,6 +44,9 @@ import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
 import { rackHostContext, type HostCheckContext } from "./ipplans/hosts.js";
 import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "./ipplans/rackAddresses.js";
 import { readPlansForRack } from "./ipplans/rackLinks.js";
+import type { CircuitInventoryDocument } from "./circuits/model.js";
+import { circuitEndWarnings } from "./circuits/ends.js";
+import { readCircuitEnds } from "./circuits/endsStore.js";
 import { readPortLinks } from "./deviceUsageStore.js";
 
 import { CABLE_IMPORT_FORMATS, TOOL_KIND_INFO, TOOL_KINDS, toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
@@ -139,7 +142,10 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listCircuitInventories,
     read: readCircuitInventory,
     write: writeCircuitInventory,
-    warnings: (document) => validateInventory(document),
+    warnings: async (document: CircuitInventoryDocument) => [
+      ...validateInventory(document),
+      ...circuitEndWarnings(document, await readCircuitEnds()).map(({ circuitId, message }) => ({ circuitId, message })),
+    ],
     csvRows: (document) => circuitCsvRows(document),
     importText: (text, name) => ignoredOnly(importCircuitTable(text, name)),
     builtinTemplates: CIRCUIT_TEMPLATES,

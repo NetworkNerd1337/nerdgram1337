@@ -49,6 +49,7 @@ import { startPresentation } from "../lib/presentationFullscreen";
 import { readFailureMessage } from "../lib/readError";
 import { saveStatusLabel } from "../lib/saveStatus";
 import { downloadCircuitShareDocument } from "../lib/shareCircuits";
+import { useCircuitEnds } from "../hooks/useCircuitEnds";
 import { CircuitGrid, CircuitSummary } from "./CircuitGrid";
 import { CircuitPresent } from "./CircuitPresent";
 import { downloadCircuitCsv, downloadCircuitJson, downloadCircuitPdf } from "./download";
@@ -122,6 +123,7 @@ export function CircuitEditor({
   const [savedJson, setSavedJson] = useState("");
   const [hash, setHash] = useState<string | null>(null);
   const [path, setPath] = useState("");
+  const circuitEnds = useCircuitEnds(path);
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const { openAt, linkKey, clearOpenAt } = useOpenAt();
   // The export waiting on the column dialog, and the columns of a print in progress.
@@ -1046,6 +1048,7 @@ export function CircuitEditor({
               readOnly={readOnly}
               onChange={readOnly ? () => undefined : applyEdit}
               onCellDraft={noteCell}
+              ends={circuitEnds}
               openAt={openAt}
               onOpened={clearOpenAt}
             />

@@ -5,6 +5,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { circuitEnds, type CircuitEnds } from "../../server/src/circuits/ends.ts";
+import { templateBranchRack } from "../../server/src/racks/templates.ts";
 import { CircuitGrid, CircuitSummary } from "../src/circuits/CircuitGrid";
 import { blankCircuit, emptyCircuitInventory, withCircuitField, type CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 
@@ -31,16 +34,16 @@ describe("circuit grid", () => {
     document.body.innerHTML = "";
   });
 
-  function render(doc: CircuitInventoryDocument, onChange: (next: CircuitInventoryDocument) => void = () => undefined, extra: { readOnly?: boolean; presenting?: boolean } = {}) {
+  function render(doc: CircuitInventoryDocument, onChange: (next: CircuitInventoryDocument) => void = () => undefined, extra: { readOnly?: boolean; presenting?: boolean; ends?: CircuitEnds } = {}) {
     const host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
     act(() => {
       root?.render(
-        <>
+        <MemoryRouter>
           <CircuitSummary doc={doc} />
           <CircuitGrid doc={doc} onChange={onChange} {...extra} />
-        </>,
+        </MemoryRouter>,
       );
     });
     return host;
@@ -52,6 +55,22 @@ describe("circuit grid", () => {
       button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
+
+  it("suggests rack devices and the row device's ports, and links a port warning", () => {
+    const ends = circuitEnds([{ path: "Hall.racks.json", name: "Hall", document: templateBranchRack() }], []);
+    const doc = sample();
+    doc.circuits[0] = { ...doc.circuits[0]!, aDevice: "br01-sw1", aPort: "Gi9/9" };
+    const host = render(doc, undefined, { ends });
+    const cell = (column: string) => host.querySelector<HTMLInputElement>(`[data-circuit-cell="c1:${column}"]`)!;
+    const options = (column: string) => [...document.getElementById(cell(column).getAttribute("list")!)!.querySelectorAll("option")].map((item) => item.value);
+    expect(options("aDevice")).toContain("br01-fw1");
+    act(() => cell("aPort").focus());
+    expect(options("aPort")).toHaveLength(50);
+    expect(options("aPort")[0]).toBe("Gi1/0/1");
+    const link = host.querySelector<HTMLAnchorElement>(".cable-warnings a")!;
+    expect(link.closest("p")!.textContent).toContain("A port Gi9/9 for ACME-1 is not a port on br01-sw1.");
+    expect(link.getAttribute("href")).toContain("Hall.racks.json?view=devices");
+  });
 
   it("shows the visible columns, totals, and warnings", () => {
     const host = render(sample());
