@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { SourceThumbnail } from "./MermaidThumbnail";
 import type { GalleryTemplate } from "../lib/cableGallery";
 import { galleryKey } from "../lib/cableGallery";
 import { CATEGORY_BLURBS, type CategorySummary, subgroupTemplates } from "../lib/templateGallery";
-import type { TemplateView } from "../lib/templateView";
+import { CATEGORY_SORTS, isCategorySort, type CategorySort, type TemplateView } from "../lib/templateView";
 
 const TOOL_LABELS: Record<GalleryTemplate["kind"], string> = {
   diagram: "Diagram",
@@ -14,17 +14,39 @@ const TOOL_LABELS: Record<GalleryTemplate["kind"], string> = {
   ipplan: "IP and VLAN plan",
 };
 
-/** Cards or List for the whole gallery. */
+/** Grid or List for the whole gallery, named as on the dashboard. */
 export function TemplateViewToggle({ view, onChange }: { view: TemplateView; onChange: (view: TemplateView) => void }) {
   return (
-    <div className="view-toggle template-view-toggle" role="group" aria-label="Template layout">
-      <button type="button" className={view === "cards" ? "active" : ""} aria-pressed={view === "cards"} onClick={() => onChange("cards")}>
-        Cards
+    <div className="view-toggle template-view-toggle" role="group" aria-label="View mode">
+      <button type="button" className={view === "grid" ? "active" : ""} aria-pressed={view === "grid"} onClick={() => onChange("grid")}>
+        Grid
       </button>
       <button type="button" className={view === "list" ? "active" : ""} aria-pressed={view === "list"} onClick={() => onChange("list")}>
         List
       </button>
     </div>
+  );
+}
+
+/** The order of categories on the overview, in the rail, and in search results. */
+export function CategorySortSelect({ sort, onChange }: { sort: CategorySort; onChange: (sort: CategorySort) => void }) {
+  return (
+    <label className="template-select template-sort">
+      <span>Sort</span>
+      <select
+        value={sort}
+        aria-label="Sort categories"
+        onChange={(event) => {
+          if (isCategorySort(event.target.value)) onChange(event.target.value);
+        }}
+      >
+        {CATEGORY_SORTS.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -196,6 +218,19 @@ export function TemplateSubgroups({
   );
 }
 
+function categoryCountLabel(count: number): string {
+  return count === 0 ? "No templates yet" : `${count} ${count === 1 ? "template" : "templates"}`;
+}
+
+/** Plain clicks open the category in place. Modified clicks keep the browser's own link behavior. */
+function openOnPlainClick(onOpen: () => void) {
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onOpen();
+  };
+}
+
 /**
  * A category on the gallery overview, drawn as a folder. It shows the name, a count, and what the
  * category holds, but no template preview, so it never reads as a template itself.
@@ -210,18 +245,9 @@ export function CategoryTile({
   onOpen: () => void;
 }) {
   const { category, count } = summary;
-  const label = count === 0 ? "No templates yet" : `${count} ${count === 1 ? "template" : "templates"}`;
+  const label = categoryCountLabel(count);
   return (
-    <a
-      className={`template-tile${count === 0 ? " is-empty" : ""}`}
-      href={href}
-      aria-label={`${category}, ${label}`}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
-        onOpen();
-      }}
-    >
+    <a className={`template-tile${count === 0 ? " is-empty" : ""}`} href={href} aria-label={`${category}, ${label}`} onClick={openOnPlainClick(onOpen)}>
       {count > 0 ? <span className="template-tile-papers" aria-hidden="true" /> : null}
       <div className="template-tile-body">
         <div className="template-tile-head">
@@ -234,5 +260,64 @@ export function CategoryTile({
         <p className="template-tile-count">{label}</p>
       </div>
     </a>
+  );
+}
+
+/** A category as one row of the overview's List layout: a small folder, the name, what it holds, and a count. */
+export function CategoryRow({
+  summary,
+  href,
+  onOpen,
+}: {
+  summary: CategorySummary<GalleryTemplate>;
+  href: string;
+  onOpen: () => void;
+}) {
+  const { category, count } = summary;
+  const label = categoryCountLabel(count);
+  return (
+    <a className={`template-category-row${count === 0 ? " is-empty" : ""}`} href={href} aria-label={`${category}, ${label}`} onClick={openOnPlainClick(onOpen)}>
+      <span className="template-category-row-icon" aria-hidden="true" />
+      <span className="template-category-row-main">
+        <span className="template-category-row-name">{category}</span>
+        {CATEGORY_BLURBS[category] ? <span className="template-category-row-blurb">{CATEGORY_BLURBS[category]}</span> : null}
+      </span>
+      <span className="template-category-row-count">{label}</span>
+      <span className="template-tile-chevron" aria-hidden="true">
+        ›
+      </span>
+    </a>
+  );
+}
+
+/** One shelf of categories in the chosen layout: folders for Grid, rows for List. */
+export function CategoryCollection({
+  summaries,
+  view,
+  hrefFor,
+  onOpen,
+}: {
+  summaries: readonly CategorySummary<GalleryTemplate>[];
+  view: TemplateView;
+  hrefFor: (category: string) => string;
+  onOpen: (category: string) => void;
+}) {
+  if (view === "list") {
+    return (
+      <div className="template-category-list" role="list">
+        {summaries.map((summary) => (
+          <div role="listitem" key={summary.category}>
+            <CategoryRow summary={summary} href={hrefFor(summary.category)} onOpen={() => onOpen(summary.category)} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="template-tiles">
+      {summaries.map((summary) => (
+        <CategoryTile key={summary.category} summary={summary} href={hrefFor(summary.category)} onOpen={() => onOpen(summary.category)} />
+      ))}
+    </div>
   );
 }

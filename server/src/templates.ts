@@ -61,6 +61,7 @@ export const TEMPLATE_CATEGORIES = [
   "Project Planning",
   "Workflows",
   "Data, Analytics & Frameworks",
+  "AI & ML",
   "Cable maps",
   "Circuit inventories",
   "Change runbooks",
@@ -151,6 +152,19 @@ const PREFERRED_ORDER = [
   "ishikawa-packet-loss",
   "wardley-network-services",
   "cynefin-incident-response",
+  "agentflow-rag-assistant",
+  "agentflow-multi-agent-research",
+  "mlops-pipeline",
+  "sequence-llm-tool-call",
+  "neuralnet-cnn-classifier",
+  "neuralnet-transformer-block",
+  "neuralnet-lstm-forecaster",
+  "radar-llm-benchmarks",
+  "xychart-training-loss",
+  "xychart-inference-latency",
+  "quadrant-ai-use-cases",
+  "sankey-model-routing",
+  "treemap-training-data-mix",
 ];
 
 const TYPE_LABELS: Record<string, string> = {

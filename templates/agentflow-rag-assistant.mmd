@@ -1,0 +1,40 @@
+---
+title: RAG support assistant
+config:
+  theme: neo
+nerdgram:
+  description: An agentflow for a retrieval-augmented help desk assistant, with a guardrail check, a retry, and a hand-off to a person.
+  tags:
+    - ai
+    - agentflow
+    - rag
+    - support
+  category: AI & ML
+  group: Agents & Pipelines
+---
+agentflow TB
+  global
+    kb["Knowledge base"]@{ shape: refdoc }
+    policy["Answer policy"]@{ shape: refdoc }
+  end
+
+  flow assistant["Support assistant"]
+    question["User question"]@{ shape: input }
+    rewrite["Rewrite the query"]@{ shape: task }
+    search["vector_search"]@{ shape: tool }
+    enough["Relevant passages?"]@{ shape: decision }
+    draft["Draft a cited answer"]@{ shape: task }
+    guard["Passes guardrails?"]@{ shape: decision }
+    reply["Send the answer"]@{ shape: action }
+    handoff["Hand off to the help desk"]@{ shape: action }
+
+    question --> rewrite --> search --> enough
+    enough -- yes --> draft --> guard
+    enough -- no --> handoff
+    guard -- yes --> reply
+    guard -- no --> handoff
+    search --x rewrite
+    search -.- kb
+    draft -.- policy
+    guard -.- policy
+  end

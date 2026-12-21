@@ -1,0 +1,38 @@
+---
+title: LLM tool call sequence
+config:
+  theme: classic
+nerdgram:
+  description: A sequence diagram of one chat turn where the model calls a network tool, with a timeout and a fallback answer.
+  tags:
+    - ai
+    - llm
+    - sequence
+    - tools
+  category: AI & ML
+  group: Agents & Pipelines
+---
+sequenceDiagram
+  autonumber
+  actor Engineer
+  participant App as Chat app
+  participant Model as Language model
+  participant Tool as show_interface tool
+  participant Device as Lab switch 192.0.2.10
+
+  Engineer->>App: Why is Gi1/0/24 flapping?
+  App->>Model: Prompt with tool definitions
+  Model-->>App: Call show_interface(Gi1/0/24)
+  App->>Tool: Run the call
+  Tool->>Device: Read interface counters
+  alt Device answers
+    Device-->>Tool: CRC errors rising, 14 link resets
+    Tool-->>App: Tool result
+    App->>Model: Prompt with the tool result
+    Model-->>App: Likely a bad cable or optic
+  else Timeout after 10 s
+    Tool-->>App: Error: no response
+    App->>Model: Prompt with the error
+    Model-->>App: Ask the engineer to check the port by hand
+  end
+  App-->>Engineer: Answer with the evidence

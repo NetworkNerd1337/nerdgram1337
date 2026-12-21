@@ -1,0 +1,54 @@
+---
+title: Multi-agent change research
+config:
+  theme: neo
+nerdgram:
+  description: An agentflow where a planner hands work to research and config agents, with tool calls, a review gate, and a fallback path.
+  tags:
+    - ai
+    - agentflow
+    - multi-agent
+    - change
+  category: AI & ML
+  group: Agents & Pipelines
+---
+agentflow TB
+  global
+    standards["Config standards"]@{ shape: refdoc }
+  end
+
+  flow planner["Planner agent"]
+    request["Change request"]@{ shape: input }
+    plan["Split into tasks"]@{ shape: task }
+    request --> plan
+  end
+
+  flow researcher["Research agent"]
+    inventory["get_inventory"]@{ shape: tool }
+    bugs["search_release_notes"]@{ shape: tool }
+    summary["Summarize impact"]@{ shape: task }
+    inventory --> bugs --> summary
+  end
+
+  flow builder["Config agent"]
+    draft["Draft config diff"]@{ shape: task }
+    lint["lint_config"]@{ shape: tool }
+    draft --> lint
+    draft -.- standards
+    lint -.- standards
+  end
+
+  flow review["Review"]
+    approved["Engineer approves?"]@{ shape: decision }
+    runbook["Write change runbook"]@{ shape: action }
+    rework["Return with notes"]@{ shape: task }
+    approved -- yes --> runbook
+    approved -- no --> rework
+  end
+
+  plan --> inventory
+  summary --> draft
+  lint --> approved
+  lint --x draft
+  bugs --x rework
+  rework --> plan

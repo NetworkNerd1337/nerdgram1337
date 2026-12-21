@@ -1,0 +1,31 @@
+---
+title: Transformer encoder block
+config:
+  theme: neo
+nerdgram:
+  description: One transformer encoder block with multi-head attention, feed-forward layers, and the residual connections around each.
+  tags:
+    - ai
+    - ml
+    - neural-network
+    - transformer
+  category: AI & ML
+  group: Model Architectures
+---
+flowchart TB
+  tokens[/"Input tokens"/] --> embed["Token embedding<br/>d = 512"]
+  embed --> pos["Add positional encoding"]
+
+  subgraph block["Encoder block (repeat N = 6)"]
+    direction TB
+    mha["Multi-head attention<br/>8 heads"] --> add1(("Add"))
+    add1 --> norm1["Layer norm"]
+    norm1 --> ff1["Dense<br/>2048, GELU"] --> ff2["Dense<br/>512"]
+    ff2 --> add2(("Add"))
+    add2 --> norm2["Layer norm"]
+  end
+
+  pos --> mha
+  pos -.->|residual| add1
+  norm1 -.->|residual| add2
+  norm2 --> out(["Contextual embeddings"])

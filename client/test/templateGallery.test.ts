@@ -14,7 +14,16 @@ import {
   templateSectionId,
   uniqueSorted,
 } from "../src/lib/templateGallery";
-import { TEMPLATE_VIEW_KEY, readTemplateView, writeTemplateView } from "../src/lib/templateView";
+import {
+  CATEGORY_SORTS,
+  TEMPLATE_SORT_KEY,
+  TEMPLATE_VIEW_KEY,
+  readCategorySort,
+  readTemplateView,
+  sortCategories,
+  writeCategorySort,
+  writeTemplateView,
+} from "../src/lib/templateView";
 import type { TreeNode } from "../src/types";
 
 const cards = [
@@ -107,6 +116,7 @@ describe("template gallery filters", () => {
       "Project Planning",
       "Workflows",
       "Data, Analytics & Frameworks",
+      "AI & ML",
       "Cable maps",
       "Circuit inventories",
       "Change runbooks",
@@ -130,6 +140,8 @@ describe("template gallery filters", () => {
     expect(new Set(shelved).size).toBe(shelved.length);
     expect(TEMPLATE_SHELVES.map((shelf) => shelf.title)).toEqual(["Diagrams", "Tools", "Yours"]);
     expect(TEMPLATE_SHELVES[0]?.categories).toContain("Data, Analytics & Frameworks");
+    expect(TEMPLATE_SHELVES[0]?.categories.at(-1)).toBe("AI & ML");
+    expect(CATEGORY_BLURBS["AI & ML"]).toMatch(/agent/i);
     expect(TEMPLATE_SHELVES[1]?.categories).toEqual([
       "Cable maps",
       "Circuit inventories",
@@ -185,16 +197,20 @@ describe("template gallery filters", () => {
     expect(filterTemplates(grouped, { query: "schedules" }).map((item) => item.id)).toEqual(["gantt", "board"]);
   });
 
-  it("keeps the Cards or List choice in this browser, and falls back to Cards", () => {
+  it("keeps the Grid or List choice in this browser, and falls back to Grid", () => {
     const store = new Map<string, string>();
     const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
-    expect(readTemplateView(storage)).toBe("cards");
+    expect(readTemplateView(storage)).toBe("grid");
     writeTemplateView(storage, "list");
     expect(store.get(TEMPLATE_VIEW_KEY)).toBe("list");
     expect(readTemplateView(storage)).toBe("list");
-    store.set(TEMPLATE_VIEW_KEY, "grid");
-    expect(readTemplateView(storage)).toBe("cards");
-    expect(readTemplateView(null)).toBe("cards");
+    writeTemplateView(storage, "grid");
+    expect(store.get(TEMPLATE_VIEW_KEY)).toBe("grid");
+    expect(readTemplateView(storage)).toBe("grid");
+    // A choice saved by an older release, when the grid was called Cards, still opens the grid.
+    store.set(TEMPLATE_VIEW_KEY, "cards");
+    expect(readTemplateView(storage)).toBe("grid");
+    expect(readTemplateView(null)).toBe("grid");
     const broken = {
       getItem: () => {
         throw new Error("blocked");
@@ -203,7 +219,48 @@ describe("template gallery filters", () => {
         throw new Error("blocked");
       },
     };
-    expect(readTemplateView(broken)).toBe("cards");
+    expect(readTemplateView(broken)).toBe("grid");
     expect(() => writeTemplateView(broken, "list")).not.toThrow();
+  });
+
+  it("sorts categories by name or count, with names breaking count ties", () => {
+    const items = [
+      { category: "Workflows", count: 7 },
+      { category: "AI & ML", count: 13 },
+      { category: "Data Center", count: 4 },
+      { category: "Security", count: 7 },
+      { category: "User created", count: 0 },
+    ];
+    const names = (sort: Parameters<typeof sortCategories>[1]) => sortCategories(items, sort).map((item) => item.category);
+    expect(names("gallery")).toEqual(["Workflows", "AI & ML", "Data Center", "Security", "User created"]);
+    expect(names("name-asc")).toEqual(["AI & ML", "Data Center", "Security", "User created", "Workflows"]);
+    expect(names("name-desc")).toEqual(["Workflows", "User created", "Security", "Data Center", "AI & ML"]);
+    expect(names("most")).toEqual(["AI & ML", "Security", "Workflows", "Data Center", "User created"]);
+    expect(names("fewest")).toEqual(["User created", "Data Center", "Security", "Workflows", "AI & ML"]);
+    // Sorting returns a copy and leaves the input alone.
+    expect(items[0]?.category).toBe("Workflows");
+    expect(CATEGORY_SORTS.map((item) => item.value)).toEqual(["gallery", "name-asc", "name-desc", "most", "fewest"]);
+  });
+
+  it("keeps the category sort in this browser, and ignores an unknown value", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
+    expect(readCategorySort(storage)).toBe("gallery");
+    writeCategorySort(storage, "name-desc");
+    expect(store.get(TEMPLATE_SORT_KEY)).toBe("name-desc");
+    expect(readCategorySort(storage)).toBe("name-desc");
+    store.set(TEMPLATE_SORT_KEY, "by-colour");
+    expect(readCategorySort(storage)).toBe("gallery");
+    expect(readCategorySort(null)).toBe("gallery");
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(readCategorySort(broken)).toBe("gallery");
+    expect(() => writeCategorySort(broken, "most")).not.toThrow();
   });
 });
