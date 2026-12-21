@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
 import {
   CIRCUIT_GROUP_CHOICES,
@@ -28,6 +29,9 @@ import {
   type CircuitField,
   type CircuitInventoryDocument,
 } from "../../../server/src/circuits/model.ts";
+import { NO_CIRCUIT_ENDS, circuitEndWarnings, endDeviceNames, endDevicePorts, type CircuitEnds } from "../../../server/src/circuits/ends.ts";
+import { libraryEditHref } from "../lib/circuitPaths";
+import { targetSearch } from "../lib/valueFindMatches";
 import { CIRCUIT_ROWS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, addedId, rowIdOf, useRowPager } from "../components/SectionPager";
 import { rowCellSelector, type OpenAt } from "../lib/openAt";
 
@@ -38,6 +42,9 @@ const COLUMN_CHOICES: Partial<Record<CircuitField, readonly string[]>> = {
   handoff: ["1000BASE-LX", "1000BASE-SX", "1000BASE-T", "10GBASE-LR", "10GBASE-SR", "100GBASE-LR4", "Copper RJ45"],
   term: ["12 months", "24 months", "36 months", "60 months", "Month to month"],
 };
+
+/** Rack device names offered in a device cell. A browser narrows them as you type. */
+const DEVICE_SUGGESTIONS = 2000;
 
 const BULK_FIELDS: { id: CircuitField; label: string; placeholder: string }[] = [
   { id: "carrier", label: "Carrier", placeholder: "Leave blank to keep" },
@@ -73,6 +80,7 @@ export function CircuitGrid({
   readOnly = false,
   presenting = false,
   onCellDraft,
+  ends = NO_CIRCUIT_ENDS,
   openAt = null,
   onOpened,
 }: {
@@ -82,6 +90,8 @@ export function CircuitGrid({
   /** Present hides the edit toolbar and does not write sort changes back. */
   presenting?: boolean;
   onCellDraft?: (circuitId: string, columnId: string, value: string, committed: string) => void;
+  /** Rack devices and cabling the A and Z ends are checked against. */
+  ends?: CircuitEnds;
   /** The row and column a link names: its page opens and the cell takes focus. */
   openAt?: OpenAt | null;
   onOpened?: () => void;
@@ -103,6 +113,15 @@ export function CircuitGrid({
   const hiddenHere = doc.hiddenColumns.filter((id) => id !== linkedColumn);
   const columns = visibleCircuitColumns({ hiddenColumns: hiddenHere });
   const warnings = useMemo(() => validateInventory(doc), [doc]);
+  const endWarnings = useMemo(() => circuitEndWarnings(doc, ends), [doc, ends]);
+  const deviceNames = useMemo(() => endDeviceNames(ends), [ends]);
+  /** Suggestions for a column. A device cell offers the rack devices, and a port cell the ports on its own row's device. */
+  const suggestionsFor = (column: CircuitField) => {
+    if (column === "aDevice" || column === "zDevice") return circuitSuggestions(doc, column, deviceNames, DEVICE_SUGGESTIONS);
+    const row = column === "aPort" || column === "zPort" ? doc.circuits.find((circuit) => circuit.id === focus?.id) : undefined;
+    const ports = row ? endDevicePorts(ends, row, column === "aPort" ? "a" : "z") : [];
+    return ports.length > 0 ? ports : circuitSuggestions(doc, column, COLUMN_CHOICES[column] ?? []);
+  };
   const groups = useMemo(() => groupCircuits(filterCircuits(doc.circuits, filter), group), [doc.circuits, filter, group]);
   const pageRows = useMemo(() => groups.flatMap((item) => item.circuits), [groups]);
   const rowPager = useRowPager(pageRows, rowIdOf, { storageKey: CIRCUIT_ROWS_PAGE_KEY, resetKey: `${filter}\n${group}` });
@@ -312,16 +331,29 @@ export function CircuitGrid({
         ? null
         : columns.map((column) => (
             <datalist id={`${listId}-${column.id}`} key={column.id}>
-              {circuitSuggestions(doc, column.id, COLUMN_CHOICES[column.id] ?? []).map((value) => (
+              {suggestionsFor(column.id).map((value) => (
                 <option key={value} value={value} />
               ))}
             </datalist>
           ))}
       <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
+        {warnings.length > 0 || endWarnings.length > 0 ? (
           <div className="cable-warnings">
             {warnings.map((warning) => (
               <p key={`${warning.circuitId}-${warning.message}`}>{warning.message}</p>
+            ))}
+            {endWarnings.map((warning) => (
+              <p key={`end-${warning.circuitId}-${warning.message}`}>
+                {warning.message}
+                {warning.link ? (
+                  <>
+                    {" "}
+                    <Link className="rack-plan-open" to={libraryEditHref(warning.link.path) + targetSearch(warning.link.target)}>
+                      {warning.link.label}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             ))}
           </div>
         ) : null}

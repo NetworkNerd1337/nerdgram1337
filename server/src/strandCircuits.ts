@@ -132,7 +132,7 @@ export function strandRoute(doc: CableMapDocument, trunkId: string, strand: numb
 }
 
 /** The circuit a run carries: its own Circuit, or else the Circuit of the strand it is patched to. */
-function runCircuit(doc: CableMapDocument, run: CableRun): { circuit: string; via?: RunCircuitUse["via"] } {
+export function runCircuit(doc: CableMapDocument, run: CableRun): { circuit: string; via?: RunCircuitUse["via"] } {
   const own = (run.circuit ?? "").trim();
   if (own) return { circuit: own };
   const strand = Number(run.strand);

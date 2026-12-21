@@ -181,13 +181,13 @@ export function groupCircuits(circuits: readonly Circuit[], by: CircuitGroupBy):
 }
 
 /** Values already used in a column, for the cell suggestions list. */
-export function circuitSuggestions(doc: CircuitInventoryDocument, column: string, extra: readonly string[] = []): string[] {
+export function circuitSuggestions(doc: CircuitInventoryDocument, column: string, extra: readonly string[] = [], limit = 80): string[] {
   const values = new Set<string>(extra);
   for (const circuit of doc.circuits) {
     const value = circuitFieldValue(circuit, column).trim();
     if (value) values.add(value);
   }
-  return [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 80);
+  return [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, limit);
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -210,7 +210,7 @@ export function todayDay(now = new Date()): number {
   return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
 }
 
-function rowName(circuit: Circuit, index: number): string {
+export function rowName(circuit: Circuit, index: number): string {
   return circuit.circuitId.trim() || `Row ${index + 1}`;
 }
 

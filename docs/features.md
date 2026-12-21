@@ -1502,7 +1502,7 @@ Every value is plain text, so nothing you type is rejected. These columns are av
 | Support | Support contact, Support phone, Support email |
 | Other | Notes |
 
-A new inventory hides A and Z address, Z device, Z port, IP addressing, install date, support contact, and support email. **Columns** shows or hides any of them. Status suggests planned, ordered, installing, active, pending disconnect, and disconnected. Service type suggests DIA, Broadband, MPLS, Ethernet (EPL), Ethernet (EVPL), Wavelength, Dark fiber, SD-WAN underlay, LTE/5G, SIP trunk, and PRI. Every column also suggests the values already in that inventory. Dates use `YYYY-MM-DD`.
+A new inventory hides A and Z address, Z device, Z port, IP addressing, install date, support contact, and support email. **Columns** shows or hides any of them. Status suggests planned, ordered, installing, active, pending disconnect, and disconnected. Service type suggests DIA, Broadband, MPLS, Ethernet (EPL), Ethernet (EVPL), Wavelength, Dark fiber, SD-WAN underlay, LTE/5G, SIP trunk, and PRI. Every column also suggests the values already in that inventory. **A device** and **Z device** suggest the devices in the library's rack elevations, and **A port** and **Z port** suggest the [ports recorded](#device-ports) on that row's device. Dates use `YYYY-MM-DD`.
 
 ### Circuit editor
 
@@ -1511,6 +1511,15 @@ The open inventory uses the same full-bleed editor as a cable map: the folder br
 The grid has **Add row**, **Copy** (the visible rows with a header row, ready to paste into a spreadsheet), **Duplicate**, **Delete**, **Fill down**, **Bulk edit**, **Columns**, **Filter**, and **Group** by carrier, status, service type, or A site. A column heading sorts. Arrow keys move between cells, and a spreadsheet paste fills the visible rows from the active cell and adds rows for the rest. **Bulk edit** sets the status, carrier, service type, bandwidth, term, contract end, or support contact and phone on the selected rows. A field left blank keeps what each row has.
 
 Warnings sit under the grid. Nothing blocks a save. They name a row with no circuit ID, a circuit ID on more than one row, a date that is not `YYYY-MM-DD`, a contract end before its start, a contract that has ended, and a contract that ends within 90 days. A disconnected circuit is not warned about its contract.
+
+The A and Z ends are also checked against the library's rack elevations and cable maps, as you type. These warnings, most with a link to the document that explains them, name:
+
+- a device that is in no rack elevation, once per device
+- a port that the device does not list, when the device has ports recorded
+- cabling that carries the circuit and lands on another port of the device
+- a demarc that names a rack device, such as `PP-01 port 3`, when the circuit's cabling at that site never reaches it
+
+Cabling carries a circuit when a cable run or fiber strand has its ID in **Circuit**, as in [Physical path](#where-a-circuit-inventory-is-used). Names match with case ignored, and common port spellings match, so `Gi0/1` is `GigabitEthernet0/1`. Some ends are left alone: a disconnected circuit, an end whose site is not the site, building, or name of any rack elevation, and a device name that more than one rack elevation or rack holds, unless the end's site tells them apart. Abandoned runs are not counted. The rack elevations and cable maps are read when the inventory opens and when the window regains focus. Neither they nor the circuits are changed.
 
 Saving works the same way as a cable map: a new inventory is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary. When the two versions differ, [Escalate to change runbook](#escalate-to-change-runbook) drafts a runbook with one step per changed circuit. **Present** (F5) shows the grid read-only, with the totals line, zoom, Fit, and Title. A saved inventory is up to 8 MB and up to 20,000 circuits.
 

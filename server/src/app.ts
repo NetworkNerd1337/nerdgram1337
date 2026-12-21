@@ -29,6 +29,7 @@ import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
+import { readCircuitEnds } from "./circuits/endsStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
@@ -1352,6 +1353,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/circuits", async (_req, res) => {
     try {
       res.json({ inventories: await circuitInventories.listCircuitInventories() });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/circuits/ends", async (_req, res) => {
+    try {
+      res.json(await readCircuitEnds());
     } catch (err) {
       sendError(res, err);
     }
