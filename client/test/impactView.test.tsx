@@ -16,6 +16,7 @@ import { templateBranchRack } from "../../server/src/racks/templates.ts";
 
 const REPORT: ImpactReport = {
   subject: { kind: "cable", path: "Campus.cablemap.json", document: "Campus", id: "r1", name: "C-1", detail: "" },
+  power: [],
   devices: [
     {
       name: "rtr1",
@@ -31,7 +32,7 @@ const REPORT: ImpactReport = {
   cabling: [{ where: "Cable C-2", from: "PP-01 1", to: "PP-02 1", status: "installed", document: "Campus", direct: false, place: { kind: "cablemap", path: "Campus.cablemap.json", target: { cable: "C-2" } } }],
   addresses: [],
   documents: [{ kind: "diagram", path: "wan.mmd", name: "wan", uses: [{ where: "Line 4", names: "Cable C-1", target: { line: 4 } }], count: 5 }],
-  totals: { devices: 2, circuits: 1, cabling: 900, addresses: 0, documents: 1 },
+  totals: { power: 0, powerDown: 0, devices: 2, circuits: 1, cabling: 900, addresses: 0, documents: 1 },
   notes: ["A note."],
 };
 
@@ -66,6 +67,33 @@ describe("impact view", () => {
     expect(hrefs.at(-1)).toContain("line=4");
   });
 
+  it("shows a PDU's power table first, with what it cannot tell", () => {
+    const place = (row: string): ImpactReport["power"][number]["place"] => ({ kind: "racks", path: "Hall.racks.json", target: { view: "devices", row, field: "name" } });
+    const host = render(
+      <ImpactReportView
+        report={{
+          ...REPORT,
+          subject: { ...REPORT.subject, kind: "pdu", name: "PDU-A" },
+          power: [
+            { name: "sw1", rack: "R1", status: "Active", supplies: [{ psu: 1, outlet: "4" }], keeps: [], outcome: "down", why: "", place: place("d1") },
+            { name: "sw2", rack: "R1", status: "", supplies: [{ psu: 1, outlet: "" }], keeps: [], outcome: "check", why: "2 power supplies, but only 1 names a PDU", place: place("d2") },
+            { name: "sw3", rack: "R1", status: "", supplies: [{ psu: 2, outlet: "" }], keeps: ["PDU-B"], outcome: "stays", why: "", place: place("d3") },
+          ],
+          addresses: [{ device: "sw1", address: "10.0.0.2", hostname: "", interface: "", document: "Plan", place: { kind: "ipplan", path: "Plan.ipplan.json" } }],
+          totals: { ...REPORT.totals, power: 3, powerDown: 1, addresses: 1 },
+        }}
+      />,
+    );
+    expect([...host.querySelectorAll("h2")].map((item) => item.textContent)).toEqual(["Power 3", "Connected devices 2", "Circuits 1", "Cabling 900", "Addresses 1", "Documents to check 1"]);
+    expect(host.querySelector(".impact-totals")!.textContent).toContain("1 device loses power2 connected devices");
+    const cells = [...host.querySelector("table")!.querySelectorAll("tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(cells).toEqual([
+      ["sw1", "Loses power", "PSU 1, outlet 4", "None recorded", "R1", "Active"],
+      ["sw2", "Check2 power supplies, but only 1 names a PDU", "PSU 1", "None recorded", "R1", "—"],
+      ["sw3", "Stays up", "PSU 2", "PDU-B", "R1", "—"],
+    ]);
+  });
+
   it("builds a link that keeps odd names whole", () => {
     const url = new URL(impactHref("circuit", "Sites/WAN & core.circuits.json", "c 1"), "http://localhost");
     expect(url.pathname).toBe("/impact");
@@ -84,10 +112,16 @@ describe("impact view", () => {
     expect(button(host)).toBeUndefined();
   });
 
-  it("is on a rack elevation's Devices tab only", () => {
+  it("is on a rack elevation's Devices and Power tabs only", () => {
     const doc = templateBranchRack();
     expect(button(render(<RackTableGrid doc={doc} table="devices" onChange={() => undefined} onImpact={() => undefined} />))).toBeDefined();
     act(() => root?.render(<MemoryRouter><RackTableGrid doc={doc} table="racks" onChange={() => undefined} onImpact={() => undefined} /></MemoryRouter>));
     expect(button(document.body)).toBeUndefined();
+    const onImpact = vi.fn();
+    act(() => root?.render(<MemoryRouter><RackTableGrid key="p" doc={doc} table="pdus" onChange={() => undefined} onImpact={onImpact} /></MemoryRouter>));
+    const id = doc.pdus[0]!.id;
+    act(() => document.querySelector<HTMLInputElement>(`[data-rack-cell^="pdus:${id}:"]`)!.focus());
+    act(() => button(document.body)!.click());
+    expect(onImpact).toHaveBeenCalledWith("pdu", id);
   });
 });

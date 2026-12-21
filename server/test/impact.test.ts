@@ -53,7 +53,7 @@ function library(options: { runs?: unknown[]; map?: Record<string, unknown>; dev
   ];
 }
 
-const HOME: Record<ImpactKind, string> = { device: "Hall.racks.json", cable: "Campus.cablemap.json", fiber: "Campus.cablemap.json", circuit: "Carriers.circuits.json" };
+const HOME: Record<ImpactKind, string> = { device: "Hall.racks.json", cable: "Campus.cablemap.json", fiber: "Campus.cablemap.json", circuit: "Carriers.circuits.json", pdu: "Hall.racks.json" };
 function impact(kind: ImpactKind, id: string, sources = library()) {
   const [subject] = findSubjects(sources, kind, HOME[kind], id);
   return impactOf(subject!, sources);
@@ -165,6 +165,85 @@ describe("circuit and document impact", () => {
   });
 });
 
+describe("power impact", () => {
+  type Row = Record<string, string>;
+  function powered(devices: Row[], pdus: Row[] = [], extra: FindSource[] = []) {
+    const document = normalizeRackElevation({
+      ...emptyRackElevation("Hall"),
+      racks: [{ id: "k1", name: "R1" }, { id: "k2", name: "R2" }],
+      devices: devices.map((row, index) => ({ ...blankRow("devices", `d${index + 1}`), rack: "R1", role: "Switch", ...row })),
+      pdus: [{ name: "PDU-A", feed: "A" }, { name: "PDU-B", feed: "B" }, { name: "PDU-A", rack: "R2", feed: "A" }, ...pdus].map((row, index) => ({ ...blankRow("pdus", `p${index + 1}`), rack: "R1", voltage: "200", amps: "10", ...row })),
+    })!;
+    return [{ kind: "racks", path: "Hall.racks.json", name: "Hall", document, hash: "" } satisfies FindSource, ...library().slice(1), ...extra];
+  }
+  const results = (report: ReturnType<typeof impact>) => report.power.map((row) => [row.name, row.outcome, row.keeps.join()]);
+
+  it("tells devices that go down from those another PDU feeds and those it cannot tell", () => {
+    const report = impact("pdu", "p1", powered([
+      { name: "dual", psu1Pdu: "PDU-A", psu1Outlet: "1", psu2Pdu: "PDU-B" },
+      { name: "single", psu1Pdu: "pdu-a", psu1Outlet: "2" },
+      { name: "both", psu1Pdu: "PDU-A", psu2Pdu: "PDU-A" },
+      { name: "partial", psu1Pdu: "PDU-A", psuCount: "2" },
+      { name: "typo", psu1Pdu: "PDU-A", psu2Pdu: "PDU-Z" },
+      { name: "other", psu1Pdu: "PDU-B" },
+      { name: "nextrack", rack: "R2", psu1Pdu: "PDU-A" },
+    ]));
+    expect(results(report)).toEqual([["both", "down", ""], ["single", "down", ""], ["partial", "check", ""], ["typo", "check", ""], ["dual", "stays", "PDU-B"]]);
+    expect(report.power[1]).toMatchObject({ supplies: [{ psu: 1, outlet: "2" }], place: { target: { view: "devices", row: "d2" } } });
+    expect(report.power.map((row) => row.why)).toEqual(["", "", "2 power supplies, but only 1 names a PDU", "PSU 2 names PDU-Z, which is not a PDU in rack R1", ""]);
+    expect(report.totals).toMatchObject({ power: 5, powerDown: 2 });
+    expect(report.notes).toContain("2 devices may lose power. The tables below follow only devices that lose every recorded feed.");
+  });
+
+  it("marks a PDU named from another rack to check, not down", () => {
+    const sources = powered([{ name: "far", psu1Pdu: "PDU-C" }, { name: "farsafe", psu1Pdu: "PDU-C", psu2Pdu: "PDU-B" }], [{ name: "PDU-C", rack: "R2" }]);
+    expect(results(impact("pdu", "PDU-C", sources))).toEqual([["far", "check", ""], ["farsafe", "stays", "PDU-B"]]);
+  });
+
+  it("follows every device that goes down, and no other", () => {
+    const plan = normalizeIpPlan({ ...emptyIpPlan("Plan"), hosts: [{ id: "h1", address: "10.0.0.2", device: "SW1" }, { id: "h2", address: "10.0.0.3", device: "sw2" }] })!;
+    const book = { ...emptyRunbook("Swap"), steps: [{ ...blankStep("s1"), target: "pdu-a" }] };
+    const extra: FindSource[] = [
+      { kind: "ipplan", path: "Plan.ipplan.json", name: "Plan", document: plan, hash: "" },
+      { kind: "runbook", path: "Swap.runbook.json", name: "Swap", document: book, hash: "" },
+    ];
+    const rows = (psu2Pdu: string) => [
+      { name: "sw1", psu1Pdu: "PDU-A" },
+      { name: "sw2", psu1Pdu: "PDU-A", psu2Pdu },
+      { name: "rtr1", role: "Router", psu1Pdu: "PDU-B" },
+      { name: "PP-01", role: "Patch panel", psu1Pdu: "PDU-A" },
+      { name: "PP-02", role: "Patch panel" },
+    ];
+    const one = impact("pdu", "p1", powered(rows("PDU-B"), [], extra));
+    expect(one.devices.map((item) => item.name)).toEqual(["far1", "rtr1", "sw2"]);
+    expect(one.circuits.map((item) => item.id)).toEqual(["EXA-1"]);
+    expect(one.addresses).toMatchObject([{ address: "10.0.0.2", device: "sw1" }]);
+    expect(one.documents.map((item) => item.path)).toEqual(["Swap.runbook.json"]);
+    // The panel has no power and still passes its cabling, so nothing starts from it.
+    expect(impact("pdu", "p1", powered([rows("")[3]!])).cabling).toEqual([]);
+    const both = impact("pdu", "p1", powered(rows("PDU-A"), [], extra));
+    expect(both.devices.map((item) => item.name)).toEqual(["far1", "rtr1"]);
+    expect(both.addresses).toHaveLength(2);
+  });
+
+  it("names a PDU the moved load would overload", () => {
+    // 200 V at 10 A may carry 1600 W.
+    const dual = { psu1Pdu: "PDU-A", psu2Pdu: "PDU-B" };
+    expect(impact("pdu", "p1", powered([{ name: "x", powerTypical: "1000", ...dual }, { name: "y", powerTypical: "700", ...dual }])).notes).toEqual([
+      "PDU-B would carry 1700 W without PDU-A, over 80% of its rating (1600 W).",
+    ]);
+    expect(impact("pdu", "p1", powered([{ name: "x", powerTypical: "1000", ...dual }])).notes).toEqual([]);
+    expect(impact("pdu", "p1", powered([{ name: "x", powerTypical: "1700", psu1Pdu: "PDU-B" }])).notes).toEqual(["No power supply in Hall names PDU-A."]);
+  });
+
+  it("finds PDUs by name and needs a row id when two racks share one", () => {
+    const sources = powered([]);
+    expect(impactSubjects(sources, "pdu-a").subjects).toMatchObject([{ kind: "pdu", detail: "Rack R1 · Feed A" }, { kind: "pdu", detail: "Rack R2 · Feed A" }]);
+    expect(findSubjects(sources, "pdu", HOME.pdu, "PDU-A")).toHaveLength(2);
+    expect(findSubjects(sources, "pdu", HOME.pdu, "p3")).toMatchObject([{ id: "p3" }]);
+  });
+});
+
 describe("impact routes", () => {
   let cleanup: () => Promise<void> = async () => undefined;
   afterEach(() => cleanup());
@@ -177,7 +256,7 @@ describe("impact routes", () => {
     const get = (url: string, query: Record<string, string>) => request(api).get(url).query(query).set("Host", "127.0.0.1:8787");
     const report = await get("/api/impact", { kind: "cable", path: HOME.cable, id: "C-2" });
     expect(report.status).toBe(200);
-    expect(report.body.totals).toEqual({ devices: 3, circuits: 1, cabling: 3, addresses: 0, documents: 0 });
+    expect(report.body.totals).toEqual({ power: 0, powerDown: 0, devices: 3, circuits: 1, cabling: 3, addresses: 0, documents: 0 });
     expect((await get("/api/impact/subjects", { q: "exa" })).body.subjects).toMatchObject([{ kind: "circuit", id: "exa-1" }]);
     expect((await get("/api/impact", { kind: "cable", path: HOME.cable, id: "nope" })).status).toBe(404);
     expect((await get("/api/impact", { kind: "device", path: HOME.cable, id: "sw1" })).status).toBe(400);

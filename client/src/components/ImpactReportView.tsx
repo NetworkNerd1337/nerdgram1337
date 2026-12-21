@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { ImpactPlace, ImpactReport } from "../../../server/src/impact.ts";
+import type { ImpactPlace, ImpactPower, ImpactReport } from "../../../server/src/impact.ts";
 import { placeHref } from "../lib/impactLinks";
 import { KIND_LABELS } from "../lib/valueFindMatches";
 
@@ -50,16 +50,26 @@ function Section({ title, empty, total, columns, children }: { title: string; em
   );
 }
 
+const OUTCOMES: Record<ImpactPower["outcome"], string> = { down: "Loses power", stays: "Stays up", check: "Check" };
+
 /** What depends on the subject, one table for each kind of thing. */
 export function ImpactReportView({ report }: { report: ImpactReport }) {
   const { totals, subject } = report;
+  const pdu = subject.kind === "pdu";
   return (
     <>
       <section className="health-strip impact-totals" aria-label="Totals">
-        <span>{plural(totals.devices, "device", "devices")}</span>
+        {pdu ? (
+          <>
+            <span>{plural(totals.powerDown, "device loses power", "devices lose power")}</span>
+            <span>{plural(totals.devices, "connected device", "connected devices")}</span>
+          </>
+        ) : (
+          <span>{plural(totals.devices, "device", "devices")}</span>
+        )}
         <span>{plural(totals.circuits, subject.kind === "circuit" ? "other circuit" : "circuit", subject.kind === "circuit" ? "other circuits" : "circuits")}</span>
         <span>{plural(totals.cabling, "cable", "cables")}</span>
-        {subject.kind === "device" ? <span>{plural(totals.addresses, "address", "addresses")}</span> : null}
+        {pdu || subject.kind === "device" ? <span>{plural(totals.addresses, "address", "addresses")}</span> : null}
         <span>{plural(totals.documents, "document", "documents")}</span>
       </section>
       {report.notes.length > 0 ? (
@@ -69,7 +79,28 @@ export function ImpactReportView({ report }: { report: ImpactReport }) {
           ))}
         </div>
       ) : null}
-      <Section title="Devices" empty="No other device loses a recorded connection." total={totals.devices} columns={["Device", "Rack", "Loses", "Other cables"]}>
+      {pdu ? (
+        <Section title="Power" empty="No device has a power supply on this PDU." total={totals.power} columns={["Device", "Result", "Loses", "Still fed by", "Rack", "Status"]}>
+          {report.power.map((device) => (
+            <tr key={device.place.target?.row}>
+              <th scope="row" className="ipplan-mono">
+                <Open place={device.place} label={`Open ${device.name} in rack elevation`}>
+                  {device.name}
+                </Open>
+              </th>
+              <td>
+                {device.outcome === "stays" ? OUTCOMES.stays : <strong>{OUTCOMES[device.outcome]}</strong>}
+                {device.why ? <span className="impact-aside">{device.why}</span> : null}
+              </td>
+              <td>{device.supplies.map((item) => `PSU ${item.psu}${item.outlet ? `, outlet ${item.outlet}` : ""}`).join("; ")}</td>
+              <td>{device.keeps.join(", ") || "None recorded"}</td>
+              <td>{device.rack || "—"}</td>
+              <td>{device.status || "—"}</td>
+            </tr>
+          ))}
+        </Section>
+      ) : null}
+      <Section title={pdu ? "Connected devices" : "Devices"} empty="No other device loses a recorded connection." total={totals.devices} columns={["Device", "Rack", "Loses", "Other cables"]}>
         {report.devices.map((device, index) => (
           <tr key={`${device.name}:${device.rack}:${index}`}>
             <th scope="row" className="ipplan-mono">
@@ -135,8 +166,8 @@ export function ImpactReportView({ report }: { report: ImpactReport }) {
           </tr>
         ))}
       </Section>
-      {subject.kind === "device" ? (
-        <Section title="Addresses" empty="No IP and VLAN plan lists a host on this device." total={totals.addresses} columns={["Address", "Hostname", "Interface", "Plan"]}>
+      {pdu || subject.kind === "device" ? (
+        <Section title="Addresses" empty={pdu ? "No IP and VLAN plan lists a host on a device that loses power." : "No IP and VLAN plan lists a host on this device."} total={totals.addresses} columns={["Address", "Hostname", "Interface", ...(pdu ? ["Device"] : []), "Plan"]}>
           {report.addresses.map((item, index) => (
             <tr key={`${item.place.path}:${item.address}:${index}`}>
               <th scope="row" className="ipplan-mono">
@@ -146,6 +177,7 @@ export function ImpactReportView({ report }: { report: ImpactReport }) {
               </th>
               <td>{item.hostname || "—"}</td>
               <td>{item.interface || "—"}</td>
+              {pdu ? <td>{item.device}</td> : null}
               <td>{item.document}</td>
             </tr>
           ))}

@@ -239,7 +239,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/impact",
     scope: "read",
     operationId: "getImpact",
-    summary: "What depends on a rack device, a cable, a fiber cable, or a circuit: the devices, circuits, cabling, addresses, and documents affected.",
+    summary: "What depends on a rack device, a PDU, a cable, a fiber cable, or a circuit: the power, devices, circuits, cabling, addresses, and documents affected.",
     tag: "Diagrams",
   },
   {

@@ -122,7 +122,7 @@ export function RackTableGrid({
   presenting?: boolean;
   onCellDraft?: (table: RackTable, rowId: string, columnId: string, value: string, committed: string) => void;
   /** Open the Impact view on a row. Left out when the document has no file yet. */
-  onImpact?: (deviceId: string) => void;
+  onImpact?: (kind: "device" | "pdu", id: string) => void;
   /** The cable runs and circuits on each port, from the saved document. */
   portUse?: PortUsage | null;
   portUseError?: string;
@@ -145,7 +145,8 @@ export function RackTableGrid({
   const [selected, setSelected] = useState<string[]>([]);
   const [focus, setFocus] = useState<{ id: string; column: string } | null>(null);
   const impactId = selected.length === 1 ? selected[0] : focus?.id;
-  const impactRow = table === "devices" ? (doc.devices.find((device) => device.id === impactId && device.name.trim())?.id ?? "") : "";
+  const impactKind = table === "devices" ? "device" : table === "pdus" ? "pdu" : null;
+  const impactRow = impactKind ? (doc[table === "pdus" ? "pdus" : "devices"].find((row) => row.id === impactId && row.name.trim())?.id ?? "") : "";
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [hiddenDraft, setHiddenDraft] = useState<string[]>(doc.hiddenColumns[table]);
@@ -258,8 +259,8 @@ export function RackTableGrid({
           <button type="button" className="btn" disabled={readOnly || !focus} onClick={() => focus && changeAndReveal(duplicateRow(doc, table, focus.id))}>
             Duplicate
           </button>
-          {onImpact && table === "devices" ? (
-            <button type="button" className="btn" disabled={!impactRow} onClick={() => onImpact(impactRow)}>
+          {onImpact && impactKind ? (
+            <button type="button" className="btn" disabled={!impactRow} onClick={() => onImpact(impactKind, impactRow)}>
               Impact
             </button>
           ) : null}

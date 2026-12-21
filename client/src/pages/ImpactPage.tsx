@@ -186,18 +186,18 @@ export function ImpactPage() {
         <header className="health-head">
           <div>
             <h1>Impact view</h1>
-            <p className="reference-meta">What the library records as depending on a device, a cable, or a circuit.</p>
+            <p className="reference-meta">What the library records as depending on a device, a PDU, a cable, or a circuit.</p>
           </div>
           <HeaderActions className="header-actions" docs="impact" backToDashboard />
         </header>
         <div className="health-filters impact-search">
           <label className="health-search">
-            Find a device, cable, or circuit
+            Find a device, PDU, cable, or circuit
             <input
               type="search"
               value={text}
               autoFocus={!chosen}
-              placeholder="A device name, Cable ID, fiber cable, or circuit ID"
+              placeholder="A device or PDU name, Cable ID, fiber cable, or circuit ID"
               onChange={(event) => setText(event.target.value)}
             />
           </label>
@@ -231,7 +231,7 @@ export function ImpactPage() {
         {!chosen && !query ? (
           <div className="empty-state">
             <p>
-              Search above, or choose a row in a cable map, circuit inventory, or rack elevation&apos;s <strong>Devices</strong> tab and choose{" "}
+              Search above, or choose a row in a cable map, circuit inventory, or rack elevation&apos;s <strong>Devices</strong> or <strong>Power</strong> tab and choose{" "}
               <strong>Impact</strong>.
             </p>
           </div>
@@ -257,7 +257,10 @@ export function ImpactPage() {
         {report ? (
           <>
             <p className="cable-hint impact-scope">
-              If {report.subject.name} is out of service, these are the recorded connections it takes with it. Cabling is followed through patch
+              {report.subject.kind === "pdu"
+                ? `If ${report.subject.name} is out of service, these are the devices it feeds, and what goes with the ones that lose every recorded feed.`
+                : `If ${report.subject.name} is out of service, these are the recorded connections it takes with it.`}{" "}
+              Cabling is followed through patch
               panels, strands, and splices to the next device. Routing, spanning tree, and failover are not recorded, so check them yourself.
             </p>
             <ImpactReportView report={report} />

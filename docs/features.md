@@ -1638,21 +1638,38 @@ The Template gallery has a **Change runbooks** section after **Circuit inventori
 
 ## Impact view
 
-**Impact view**, under **Tools** in the sidebar and in the command palette, lists what the library records as depending on one thing, before you change it. Search for a device, a cable, a fiber cable, or a circuit, and choose a match. Or open it on a row: choose a cell or select one row, then **Impact**, in a cable map's **Schedule**, a circuit inventory, or a rack elevation's **Devices** tab. The **Fiber strands** tab has **Impact** for the chosen fiber cable. Open edits are saved first.
+**Impact view**, under **Tools** in the sidebar and in the command palette, lists what the library records as depending on one thing, before you change it. Search for a device, a PDU, a cable, a fiber cable, or a circuit, and choose a match. Or open it on a row: choose a cell or select one row, then **Impact**, in a cable map's **Schedule**, a circuit inventory, or a rack elevation's **Devices** or **Power** tab. The **Fiber strands** tab has **Impact** for the chosen fiber cable. Open edits are saved first.
 
-The page reads the saved library and changes nothing. It answers "if this is out of service, what goes with it?" in up to five tables, each with links that open the row:
+The page reads the saved library and changes nothing. It answers "if this is out of service, what goes with it?" in up to six tables, each with links that open the row:
 
 | Table | What it lists |
 | --- | --- |
+| Power | For a PDU, each device with a power supply on it, the outlet, and the result. See [Power](#power-in-the-impact-view) |
 | Devices | Each device that loses a recorded connection, with the cable or circuit and the port, and how many other cables the device keeps. The far end of an affected circuit is included. A device that keeps none comes first |
 | Circuits | Circuits carried on the affected cabling, and circuits whose A or Z device is the chosen device. An ID that no inventory lists is marked |
 | Cabling | The cable runs, fiber cables, and strands on the path. Cabling reached through a panel or splice is marked **Further along the path** |
-| Addresses | For a device, the hosts an IP and VLAN plan records on it |
+| Addresses | For a device, the hosts an IP and VLAN plan records on it. For a PDU, the hosts on the devices that lose power |
 | Documents to check | Diagrams with a `device:`, `cable:`, or `circuit:` tag for any of it, and change runbooks with a step that targets it |
 
 Cabling is followed through patch panels, fiber strands, and splices to the next device, and stops there. A device is a patch panel when its **Role** in a rack elevation is **Patch panel**. With no role recorded, a cable end on the front or rear of a port counts as a panel. Two cables meet at a panel when they name the same port, and not when both are on its front or both on its rear.
 
 It covers recorded cabling only. It does not know about routing, spanning tree, link aggregation, or failover, so a device that loses one cable may keep working, and a missing record is not proof that nothing depends on a cable. Abandoned runs, disconnected circuits, and runbooks with an outcome are left out. When another device has the same name, the page says so, because a circuit or an address gives only the name. Each table lists at most 500 rows.
+
+### Power in the Impact view
+
+Choose a PDU to see what losing it does. Each device's **PSU 1 PDU** and **PSU 2 PDU** columns decide the result:
+
+| Result | When |
+| --- | --- |
+| **Loses power** | Every recorded power supply is on this PDU |
+| **Stays up** | Another PDU in the rack still feeds it |
+| **Check** | The record cannot say: a power supply names a PDU that is not in the device's rack, or **Power supplies** is higher than the number that name a PDU |
+
+The other tables follow every device that loses power, as if you had chosen all of them. **Connected devices** lists the devices on the far side of their cabling and circuits. A device marked **Check** or **Stays up** is not followed. Choose **Impact** on its own row to see what it carries. A patch panel's cabling is not followed either, because a panel passes a signal without power.
+
+A note names any PDU in the rack that would carry more than 80% of its rating once the load moves to it. The load is the same as in **Space and power by rack**: typical power, or max power when typical is blank. A PDU with no amps gets no note.
+
+It starts at the PDU. A UPS, a breaker, or a source panel cannot be chosen, and two PDUs with the same **Source panel** are not treated as one. Check those by hand.
 
 The same report is `GET /api/v1/impact` and the `nerdgram_impact` MCP tool.
 
