@@ -66,6 +66,19 @@ const SHIPPED = [
   { id: "ishikawa-packet-loss", title: "Packet loss fishbone", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Ishikawa", theme: "neutral" },
   { id: "wardley-network-services", title: "Network services Wardley map", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Wardley map", theme: "classic" },
   { id: "cynefin-incident-response", title: "Incident response Cynefin", category: "Data, Analytics & Frameworks", group: "Analysis Models", diagramType: "Cynefin", theme: "neutral" },
+  { id: "agentflow-rag-assistant", title: "RAG support assistant", category: "AI & ML", group: "Agents & Pipelines", diagramType: "Agentflow", theme: "neo" },
+  { id: "agentflow-multi-agent-research", title: "Multi-agent change research", category: "AI & ML", group: "Agents & Pipelines", diagramType: "Agentflow", theme: "neo" },
+  { id: "mlops-pipeline", title: "MLOps training pipeline", category: "AI & ML", group: "Agents & Pipelines", diagramType: "Flowchart", theme: "neutral" },
+  { id: "sequence-llm-tool-call", title: "LLM tool call sequence", category: "AI & ML", group: "Agents & Pipelines", diagramType: "Sequence", theme: "classic" },
+  { id: "neuralnet-cnn-classifier", title: "CNN image classifier", category: "AI & ML", group: "Model Architectures", diagramType: "Flowchart", theme: "neutral" },
+  { id: "neuralnet-transformer-block", title: "Transformer encoder block", category: "AI & ML", group: "Model Architectures", diagramType: "Flowchart", theme: "neo" },
+  { id: "neuralnet-lstm-forecaster", title: "LSTM traffic forecaster", category: "AI & ML", group: "Model Architectures", diagramType: "Flowchart", theme: "forest" },
+  { id: "radar-llm-benchmarks", title: "Model benchmark radar", category: "AI & ML", group: "Evaluation & Data", diagramType: "Radar", theme: "classic" },
+  { id: "xychart-training-loss", title: "Training loss curve", category: "AI & ML", group: "Evaluation & Data", diagramType: "XY chart", theme: "classic" },
+  { id: "xychart-inference-latency", title: "Inference latency by batch size", category: "AI & ML", group: "Evaluation & Data", diagramType: "XY chart", theme: "neo" },
+  { id: "quadrant-ai-use-cases", title: "AI use case matrix", category: "AI & ML", group: "Evaluation & Data", diagramType: "Quadrant", theme: "neo" },
+  { id: "sankey-model-routing", title: "Model routing and token flow", category: "AI & ML", group: "Evaluation & Data", diagramType: "Sankey", theme: "classic" },
+  { id: "treemap-training-data-mix", title: "Training data mix treemap", category: "AI & ML", group: "Evaluation & Data", diagramType: "Treemap", theme: "classic" },
 ] as const;
 
 function app() {
@@ -135,6 +148,7 @@ describe("bundled templates", () => {
       "Project Planning",
       "Workflows",
       "Data, Analytics & Frameworks",
+      "AI & ML",
     ];
     const ranks = categories.map((name) => order.indexOf(name));
     expect(ranks.every((rank) => rank >= 0)).toBe(true);
@@ -164,12 +178,28 @@ describe("bundled templates", () => {
       ["Project Planning", ["Schedules & Boards", "Trees & Brainstorming"]],
       ["Workflows", ["Specialized Flows", "Data & Metadata"]],
       ["Data, Analytics & Frameworks", ["Charts & Flows", "Analysis Models"]],
+      ["AI & ML", ["Agents & Pipelines", "Model Architectures", "Evaluation & Data"]],
     ] as const) {
       const inside = templates.filter((item) => item.category === category);
       expect(inside.length, category).toBeGreaterThanOrEqual(6);
       const seen = inside.map((item) => item.group).filter((group, index, all) => all.indexOf(group) === index);
       expect(seen, category).toEqual([...groups]);
     }
+    expect(templates.filter((item) => item.category === "AI & ML").map((item) => item.id)).toEqual([
+      "agentflow-rag-assistant",
+      "agentflow-multi-agent-research",
+      "mlops-pipeline",
+      "sequence-llm-tool-call",
+      "neuralnet-cnn-classifier",
+      "neuralnet-transformer-block",
+      "neuralnet-lstm-forecaster",
+      "radar-llm-benchmarks",
+      "xychart-training-loss",
+      "xychart-inference-latency",
+      "quadrant-ai-use-cases",
+      "sankey-model-routing",
+      "treemap-training-data-mix",
+    ]);
     expect(templates.filter((item) => item.category === "Internet & Cloud").map((item) => item.id)).toEqual([
       "wan-topology",
       "internet-edge",

@@ -1,0 +1,34 @@
+---
+title: CNN image classifier
+config:
+  theme: neutral
+nerdgram:
+  description: A convolutional network drawn layer by layer, from a 64x64 image through Conv2D and pooling layers to a softmax output.
+  tags:
+    - ai
+    - ml
+    - neural-network
+    - cnn
+  category: AI & ML
+  group: Model Architectures
+---
+flowchart TB
+  input[/"Input<br/>64 x 64 x 3"/]
+
+  subgraph features["Feature extractor"]
+    direction LR
+    conv1["Conv2D<br/>32 filters, 3x3, ReLU"] --> pool1[\"MaxPool2D<br/>2x2"/]
+    pool1 --> conv2["Conv2D<br/>64 filters, 3x3, ReLU"] --> pool2[\"MaxPool2D<br/>2x2"/]
+    pool2 --> norm["BatchNorm"]
+  end
+
+  subgraph head["Classifier"]
+    direction LR
+    flat["Flatten"] --> dense1("Dense<br/>128, ReLU") --> drop("Dropout<br/>0.5") --> dense2("Dense<br/>10, softmax")
+  end
+
+  output(["Class scores<br/>10 labels"])
+
+  input --> features
+  features --> head
+  head --> output

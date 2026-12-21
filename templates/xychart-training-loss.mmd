@@ -1,0 +1,23 @@
+---
+title: Training loss curve
+config:
+  theme: classic
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#2563eb, #dc2626"
+nerdgram:
+  description: An XY chart of training and validation loss by epoch, where the validation line shows overfitting after epoch 8.
+  tags:
+    - ai
+    - ml
+    - xychart
+    - training
+  category: AI & ML
+  group: Evaluation & Data
+---
+xychart
+    title "Loss by epoch"
+    x-axis "Epoch" [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    y-axis "Cross-entropy loss" 0 --> 2.5
+    line "Training" [2.31, 1.62, 1.18, 0.91, 0.74, 0.61, 0.52, 0.45, 0.39, 0.34, 0.30, 0.27]
+    line "Validation" [2.28, 1.70, 1.29, 1.05, 0.90, 0.81, 0.76, 0.74, 0.76, 0.80, 0.85, 0.91]

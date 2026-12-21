@@ -69,9 +69,17 @@ import {
   templateSectionId,
   uniqueSorted,
 } from "../lib/templateGallery";
-import { readTemplateView, writeTemplateView, type TemplateView } from "../lib/templateView";
+import {
+  readCategorySort,
+  readTemplateView,
+  sortCategories,
+  writeCategorySort,
+  writeTemplateView,
+  type CategorySort,
+  type TemplateView,
+} from "../lib/templateView";
 import { browserStorage } from "../components/DashboardSection";
-import { CategoryTile, TemplateItems, TemplateSubgroups, TemplateViewToggle } from "../components/TemplateGallery";
+import { CategoryCollection, CategorySortSelect, TemplateItems, TemplateSubgroups, TemplateViewToggle } from "../components/TemplateGallery";
 import type { TemplateSummary } from "../types";
 import { contentWithStyle } from "../lib/stylePresets";
 
@@ -178,9 +186,22 @@ export function TemplatesPage() {
   const typeFilter = types.find((item) => item.toLowerCase() === diagramType.toLowerCase()) ?? "";
   const tagFilter = tags.find((item) => item.toLowerCase() === tag.toLowerCase()) ?? "";
   const filtering = Boolean(query.trim() || typeFilter || tagFilter);
+  const [categorySort, setCategorySort] = useState<CategorySort>(() => readCategorySort(browserStorage()));
+  const chooseCategorySort = (next: CategorySort) => {
+    setCategorySort(next);
+    writeCategorySort(browserStorage(), next);
+  };
+  /** A shelf's categories with their counts, in the chosen order. */
+  const shelfSummaries = (categories: readonly string[]) => sortCategories(categorySummaries(gallery, categories), categorySort);
   const resultSections = useMemo(() => {
     if (!filtering) return [];
-    const sections = groupTemplateSections(gallery, { query, diagramType: typeFilter, tag: tagFilter });
+    const sections = sortCategories(
+      groupTemplateSections(gallery, { query, diagramType: typeFilter, tag: tagFilter }).map((section) => ({
+        ...section,
+        count: section.templates.length,
+      })),
+      categorySort,
+    );
     if (!inCategory) return sections;
     // Inside a category, its own matches come first.
     const key = activeCategory.toLowerCase();
@@ -188,7 +209,7 @@ export function TemplatesPage() {
       ...sections.filter((section) => section.category.toLowerCase() === key),
       ...sections.filter((section) => section.category.toLowerCase() !== key),
     ];
-  }, [gallery, inCategory, activeCategory, filtering, query, typeFilter, tagFilter]);
+  }, [gallery, inCategory, activeCategory, filtering, query, typeFilter, tagFilter, categorySort]);
   const resultCount = resultSections.reduce((total, section) => total + section.templates.length, 0);
   const requestedUse = searchParams.get("use") ?? "";
   const linked = templates.find((item) => item.id === requestedUse) ?? null;
@@ -784,6 +805,7 @@ export function TemplatesPage() {
               Clear
             </button>
           ) : null}
+          {inCategory ? null : <CategorySortSelect sort={categorySort} onChange={chooseCategorySort} />}
           <TemplateViewToggle view={view} onChange={chooseView} />
         </div>
 
@@ -797,16 +819,7 @@ export function TemplatesPage() {
                   <h2 className="template-shelf-title" id={`template-shelf-${shelf.id}`}>
                     {shelf.title}
                   </h2>
-                  <div className="template-tiles">
-                    {categorySummaries(gallery, categories).map((summary) => (
-                      <CategoryTile
-                        key={summary.category}
-                        summary={summary}
-                        href={galleryHref(summary.category)}
-                        onOpen={() => openCategory(summary.category)}
-                      />
-                    ))}
-                  </div>
+                  <CategoryCollection summaries={shelfSummaries(categories)} view={view} hrefFor={galleryHref} onOpen={openCategory} />
                 </section>
               );
             })
@@ -822,7 +835,7 @@ export function TemplatesPage() {
                 return (
                   <div className="template-rail-shelf" key={shelf.id}>
                     <p className="template-rail-title">{shelf.title}</p>
-                    {categorySummaries(gallery, categories).map((summary) => (
+                    {shelfSummaries(categories).map((summary) => (
                       <a
                         key={summary.category}
                         href={galleryHref(summary.category)}

@@ -2195,11 +2195,25 @@ The gallery opens on an overview of categories. It does not list every template 
 
 | Shelf | Categories |
 | --- | --- |
-| **Diagrams** | Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Project Planning, Workflows, Data, Analytics & Frameworks |
+| **Diagrams** | Network, Software, Internet & Cloud, Security, OT & Industrial, Data Center, Operations & Planning, Project Planning, Workflows, Data, Analytics & Frameworks, AI & ML |
 | **Tools** | Cable maps, Circuit inventories, Change runbooks, Rack elevations, IP and VLAN plans |
 | **Yours** | User created |
 
 Every category has a folder, including one with no templates. An empty folder has a dashed outline, no papers, and says **No templates yet**.
+
+With **List** chosen (see [Grid and List](#grid-and-list)), each shelf shows one row per category instead: a small folder, the name, the same one-line description, and the count. An empty category's row has a dashed outline. Rows open a category the same way folders do.
+
+**Sort**, beside the Type and Tag menus on the overview, orders the categories:
+
+| Sort | Order |
+| --- | --- |
+| **Gallery order** | The order in the table above. This is the default. |
+| **Name, A to Z** | By category name. |
+| **Name, Z to A** | By category name, reversed. |
+| **Most templates** | Largest count first. Categories with the same count sort by name. |
+| **Fewest templates** | Smallest count first, so empty categories lead. Ties sort by name. |
+
+Each shelf is sorted on its own, and the shelves stay in the order Diagrams, Tools, Yours. The category list beside an open category and the groups of search results follow the same order. The choice is saved in this browser and is not stored on the server. Sort is not shown inside a category.
 
 Click a folder to open that category. The address becomes `/templates?category=<name>`, so Back returns to the overview and a link opens the same category. Older links that end in `#template-<category>`, such as `/templates#template-cable-maps`, open that category too. The category view has:
 
@@ -2220,13 +2234,13 @@ The search field, the **Type** menu, and the **Tag** menu sit in one toolbar on 
 
 Search matches the name, description, tags, category, subgroup, and diagram type. When nothing matches, the page says so and offers **Clear search and filters**, which returns to what you were browsing.
 
-### Cards and List
+### Grid and List
 
-**Cards** and **List** sit at the right of the toolbar. Cards shows a preview, the name, a short description, the category and diagram type, and the actions. List shows one compact row per template: a small preview, the name, the description, tags, a diagram type chip, and the same actions. The choice applies to every category and to search results. It is saved in this browser, the same way as **Auto-refresh**, and Cards is the default. It is not stored on the server.
+**Grid** and **List** sit at the right of the toolbar, with the same names as the dashboard's view switch. On the overview, Grid shows each category as a folder and List shows one row per category. In a category and in search results, Grid shows a card per template: a preview, the name, a short description, the category and diagram type, and the actions. List shows one compact row per template: a small preview, the name, the description, tags, a diagram type chip, and the same actions. The choice applies to the overview, every category, and search results. It is saved in this browser, and Grid is the default. It is not stored on the server. A choice saved by an earlier release, when Grid was called **Cards**, opens as Grid.
 
 ### Subgroups
 
-A category can split its templates under headings. Each heading shows a count. Network has **Topologies** and **Protocols & specifications**. Project Planning has **Schedules & Boards** and **Trees & Brainstorming**. Workflows has **Specialized Flows** and **Data & Metadata**. Data, Analytics & Frameworks has **Charts & Flows** and **Analysis Models**. A shipped template names its heading with `group` in the `nerdgram` front matter block. Headings appear in the order of their first template. A template with no group, in a category that has groups, is listed last under **More templates**. A category with no groups is one list. User templates have no subgroup.
+A category can split its templates under headings. Each heading shows a count. Network has **Topologies** and **Protocols & specifications**. Project Planning has **Schedules & Boards** and **Trees & Brainstorming**. Workflows has **Specialized Flows** and **Data & Metadata**. Data, Analytics & Frameworks has **Charts & Flows** and **Analysis Models**. AI & ML has **Agents & Pipelines**, **Model Architectures**, and **Evaluation & Data**. A shipped template names its heading with `group` in the `nerdgram` front matter block. Headings appear in the order of their first template. A template with no group, in a category that has groups, is listed last under **More templates**. A category with no groups is one list. User templates have no subgroup.
 
 ### Cards
 
@@ -2257,8 +2271,13 @@ Templates for the other Mermaid diagram types:
 | Workflows | Data & Metadata | device record (JSON data card), automation inventory (YAML data card), config change branches (Git graph), renderer diagnostics (info) |
 | Data, Analytics & Frameworks | Charts & Flows | WAN traffic mix (pie), link utilization (XY chart), platform comparison (radar), risk priority matrix (quadrant), traffic flow (Sankey) |
 | Data, Analytics & Frameworks | Analysis Models | NetDevOps skills (Venn), packet loss fishbone (Ishikawa), network services Wardley map, incident response Cynefin |
+| AI & ML | Agents & Pipelines | RAG support assistant and multi-agent change research (agentflow, with tool calls, decisions, and failure paths), MLOps training pipeline (flowchart), LLM tool call with a timeout fallback (sequence) |
+| AI & ML | Model Architectures | CNN image classifier, transformer encoder block, and LSTM traffic forecaster, drawn layer by layer as flowcharts |
+| AI & ML | Evaluation & Data | model benchmark radar, training loss curve and inference latency by batch size (XY chart), AI use case matrix (quadrant), model routing and token flow (Sankey), training data mix (treemap) |
 
 All of them use diagram types that ship with Mermaid 13 in NerdGram. No extra plug-in is needed, and they render with no internet connection. **Renderer diagnostics** draws Mermaid's `info` diagram, which shows the Mermaid version this copy of NerdGram uses. Addresses in them are documentation ranges from [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) and [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737). Autonomous system numbers are documentation values (64496–64511) or private values (65000 and up).
+
+The model architecture templates use flowcharts, one node per layer, because Mermaid 13 has no neural network diagram type. A `neuralnet` type has been proposed upstream but is not in a Mermaid release. Model names in the AI & ML templates are generic, such as Model A, B, and C, and the scores and counts are made up.
 
 Cable maps are not files in `templates/`. The gallery adds Single IDF, MDF and two IDFs, Branch office, Campus backbone, Data center row, and Multi-floor riser. The names in those schedules are synthetic. They are not read from a `.mmd` file, and saving one writes a `.cablemap.json` file right away.
 

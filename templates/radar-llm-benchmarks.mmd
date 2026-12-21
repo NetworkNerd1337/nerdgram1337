@@ -1,0 +1,23 @@
+---
+title: Model benchmark radar
+config:
+  theme: classic
+nerdgram:
+  description: A radar chart that scores three language models across reasoning, coding, tool use, latency, cost, and safety.
+  tags:
+    - ai
+    - llm
+    - radar
+    - evaluation
+  category: AI & ML
+  group: Evaluation & Data
+---
+radar
+  title Model comparison (higher is better)
+  axis reason["Reasoning"], code["Coding"], tools["Tool use"]
+  axis latency["Latency"], cost["Cost"], safety["Safety"]
+  curve large["Model A (large)"]{9, 9, 8, 4, 3, 9}
+  curve mid["Model B (mid)"]{7, 7, 8, 7, 6, 8}
+  curve small["Model C (small)"]{5, 5, 6, 9, 9, 7}
+  max 10
+  min 0

@@ -13,7 +13,7 @@ import { CABLE_TEMPLATES } from "../../server/src/cableMap/templates.ts";
 import { PaletteContext } from "../src/components/commandPaletteContext";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { applyAppearance } from "../src/lib/appearance";
-import { cableTemplatesHref } from "../src/lib/templateGallery";
+import { CATEGORY_BLURBS, TEMPLATE_SHELVES, cableTemplatesHref } from "../src/lib/templateGallery";
 import { TemplatesPage } from "../src/pages/TemplatesPage";
 import { api } from "../src/api";
 import { downloadSchedulePdf, gridSvg, labelsAsSvgText, pdfColumnGroups, rackSvg } from "../src/cable/download";
@@ -446,14 +446,29 @@ describe("cable templates in the gallery", () => {
     }
   });
 
-  it("keeps the Cards or List choice for the whole gallery after a reload", async () => {
+  async function choose(label: string, value: string) {
+    const select = document.querySelector<HTMLSelectElement>(`select[aria-label='${label}']`);
+    if (!select) throw new Error(`Missing select ${label}`);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  function viewButton(name: "Grid" | "List"): HTMLButtonElement | undefined {
+    const toggle = document.querySelector("[role='group'][aria-label='View mode']");
+    return [...(toggle?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((button) => button.textContent === name);
+  }
+
+  it("keeps the Grid or List choice for the whole gallery after a reload, named as on the dashboard", async () => {
     localStorage.removeItem("nerdgram.templates.view");
     try {
       await render("/templates?category=Network");
       expect(document.querySelector(".card-grid .template-card")).toBeTruthy();
-      const toggle = document.querySelector("[role='group'][aria-label='Template layout']");
-      const list = [...(toggle?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "List");
+      expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
+      const list = viewButton("List");
       expect(list?.getAttribute("aria-pressed")).toBe("false");
+      expect(document.body.textContent).not.toContain("Cards");
       await click(list);
       expect(localStorage.getItem("nerdgram.templates.view")).toBe("list");
       expect(document.querySelector(".card-grid")).toBeNull();
@@ -470,12 +485,99 @@ describe("cable templates in the gallery", () => {
       expect(document.querySelector(".template-list .template-row")).toBeTruthy();
 
       await render("/templates?category=Network");
-      const cards = [...document.querySelectorAll("[aria-label='Template layout'] button")].find((button) => button.textContent === "Cards");
-      await click(cards);
-      expect(localStorage.getItem("nerdgram.templates.view")).toBe("cards");
+      await click(viewButton("Grid"));
+      expect(localStorage.getItem("nerdgram.templates.view")).toBe("grid");
       expect(document.querySelector(".card-grid .template-card")).toBeTruthy();
+
+      // A choice an older release saved as "cards" opens the grid.
+      localStorage.setItem("nerdgram.templates.view", "cards");
+      await render("/templates?category=Network");
+      expect(viewButton("Grid")?.getAttribute("aria-pressed")).toBe("true");
     } finally {
       localStorage.removeItem("nerdgram.templates.view");
+    }
+  });
+
+  it("lays out the overview's categories as folders for Grid and as rows for List", async () => {
+    localStorage.removeItem("nerdgram.templates.view");
+    try {
+      await render();
+      expect(document.querySelectorAll(".template-tiles .template-tile").length).toBeGreaterThan(0);
+      expect(document.querySelector(".template-category-list")).toBeNull();
+
+      await click(viewButton("List"));
+      expect(localStorage.getItem("nerdgram.templates.view")).toBe("list");
+      expect(document.querySelector(".template-tile")).toBeNull();
+      const rows = [...document.querySelectorAll<HTMLAnchorElement>(".template-category-list .template-category-row")];
+      expect(rows.length).toBe(TEMPLATE_SHELVES.reduce((total, shelf) => total + shelf.categories.length, 0));
+      const network = rows.find((row) => row.querySelector(".template-category-row-name")?.textContent === "Network");
+      expect(network?.getAttribute("aria-label")).toBe("Network, 1 template");
+      expect(network?.querySelector(".template-category-row-blurb")?.textContent).toBe(CATEGORY_BLURBS.Network);
+      expect(network?.querySelector(".template-category-row-count")?.textContent).toBe("1 template");
+      const empty = rows.find((row) => row.querySelector(".template-category-row-name")?.textContent === "AI & ML");
+      expect(empty?.classList.contains("is-empty")).toBe(true);
+      expect(empty?.querySelector(".template-category-row-count")?.textContent).toBe("No templates yet");
+      // Every shelf heading stays, each above its own rows.
+      expect([...document.querySelectorAll(".template-shelf-title")].map((item) => item.textContent)).toEqual(["Diagrams", "Tools", "Yours"]);
+
+      await click(network);
+      expect(where().startsWith("/templates?category=Network|")).toBe(true);
+      expect(document.querySelector(".template-list .template-row h3")?.textContent).toBe("Network topology");
+
+      await render();
+      await click(viewButton("Grid"));
+      expect(document.querySelector(".template-category-list")).toBeNull();
+      expect(document.querySelector(".template-tiles .template-tile")).toBeTruthy();
+    } finally {
+      localStorage.removeItem("nerdgram.templates.view");
+    }
+  });
+
+  it("sorts categories on the overview, keeps the choice, and orders the rail the same way", async () => {
+    localStorage.removeItem("nerdgram.templates.categorySort");
+    const shelfNames = (id: string) =>
+      [...document.querySelectorAll(`#template-shelf-${id} ~ * .template-tile h3, #template-shelf-${id} ~ * .template-category-row-name`)].map(
+        (item) => item.textContent,
+      );
+    try {
+      await render();
+      const select = document.querySelector<HTMLSelectElement>("select[aria-label='Sort categories']");
+      expect(select?.value).toBe("gallery");
+      expect([...(select?.options ?? [])].map((item) => item.textContent)).toEqual([
+        "Gallery order",
+        "Name, A to Z",
+        "Name, Z to A",
+        "Most templates",
+        "Fewest templates",
+      ]);
+      const gallery = TEMPLATE_SHELVES[0]?.categories ?? [];
+      expect(shelfNames("diagrams")).toEqual([...gallery]);
+
+      await choose("Sort categories", "name-asc");
+      expect(localStorage.getItem("nerdgram.templates.categorySort")).toBe("name-asc");
+      const az = [...gallery].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+      expect(shelfNames("diagrams")).toEqual(az);
+      expect(shelfNames("diagrams")[0]).toBe("AI & ML");
+      // Tool categories sort inside their own shelf; shelves keep their order.
+      expect(shelfNames("tools")).toEqual(["Cable maps", "Change runbooks", "Circuit inventories", "IP and VLAN plans", "Rack elevations"]);
+
+      await choose("Sort categories", "most");
+      // Network holds the only diagram template here, so it leads; the empty categories follow by name.
+      expect(shelfNames("diagrams")[0]).toBe("Network");
+      expect(shelfNames("diagrams").slice(1)).toEqual(az.filter((name) => name !== "Network"));
+
+      await choose("Sort categories", "name-desc");
+      await render();
+      expect(document.querySelector<HTMLSelectElement>("select[aria-label='Sort categories']")?.value).toBe("name-desc");
+      expect(shelfNames("diagrams")).toEqual([...az].reverse());
+
+      await render("/templates?category=Network");
+      // Inside a category the rail follows the same order, and there is no sort control.
+      expect(document.querySelector("select[aria-label='Sort categories']")).toBeNull();
+      const rail = [...document.querySelectorAll(".template-rail-shelf")][0];
+      expect([...(rail?.querySelectorAll("a > span:first-child") ?? [])].map((item) => item.textContent)).toEqual([...az].reverse());
+    } finally {
+      localStorage.removeItem("nerdgram.templates.categorySort");
     }
   });
 

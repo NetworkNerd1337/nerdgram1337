@@ -1,0 +1,29 @@
+---
+title: Model routing and token flow
+config:
+  theme: classic
+nerdgram:
+  description: A Sankey diagram of a day's requests in millions of tokens, routed by a classifier across small, mid, and large model tiers.
+  tags:
+    - ai
+    - llm
+    - sankey
+    - tokens
+    - cost
+  category: AI & ML
+  group: Evaluation & Data
+---
+sankey
+
+Chat app,Router,620
+Ticket bot,Router,340
+Batch summaries,Router,280
+Router,Cache hit,150
+Router,Small model,560
+Router,Mid model,360
+Router,Large model,170
+Small model,Answered,520
+Small model,Escalated,40
+Escalated,Large model,40
+Mid model,Answered,360
+Large model,Answered,210
