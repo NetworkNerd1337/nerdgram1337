@@ -8592,9 +8592,9 @@ button.breadcrumb-current {
   font-weight: 500;
 }
 
-/* Template gallery. The overview shows one tile per category. A category
-   opens on its own view with a rail to switch categories. Cards or List is
-   one choice for the whole gallery. Theme variables only. */
+/* Template gallery. The overview shows one folder or row per category. A
+   category opens on its own view with a rail to switch categories. Grid or
+   List is one choice for the whole gallery. Theme variables only. */
 .template-main .template-toolbar {
   align-items: flex-end;
   gap: 0.75rem 0.85rem;
@@ -8800,6 +8800,110 @@ button.breadcrumb-current {
 .template-tile.is-empty .template-tile-count {
   color: var(--ink-soft);
   font-weight: 500;
+}
+
+/* The overview's List layout: one row per category, led by a small folder. */
+.template-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.template-category-row {
+  --folder-back: color-mix(in srgb, var(--accent-soft) 78%, var(--bg-elevated));
+  --folder-edge: color-mix(in srgb, var(--accent) 32%, var(--line));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 0.65rem 0.9rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 160ms ease;
+}
+
+.template-category-row.is-empty {
+  --folder-back: var(--bg-muted);
+  --folder-edge: var(--line);
+  border-style: dashed;
+}
+
+.template-category-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.template-category-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.template-category-row-icon {
+  position: relative;
+  width: 1.9rem;
+  height: 1.35rem;
+  margin-top: 0.3rem;
+  background: var(--folder-back);
+  border: 1px solid var(--folder-edge);
+  border-radius: 2px 5px 5px 5px;
+}
+
+.template-category-row-icon::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -0.32rem;
+  width: 45%;
+  height: calc(0.32rem + 1px);
+  background: var(--folder-back);
+  border: 1px solid var(--folder-edge);
+  border-bottom: 0;
+  border-radius: 4px 5px 0 0;
+}
+
+.template-category-row.is-empty .template-category-row-icon,
+.template-category-row.is-empty .template-category-row-icon::before {
+  border-style: dashed;
+}
+
+.template-category-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.template-category-row-name {
+  font-weight: 600;
+}
+
+.template-category-row-blurb {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-category-row-count {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.template-category-row.is-empty .template-category-row-count {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.template-category-row:hover .template-tile-chevron {
+  color: var(--accent);
+  transform: translateX(3px);
 }
 
 /* A fixed track lets a tall diagram shrink to fit instead of being cropped. */
@@ -9131,19 +9235,25 @@ button.breadcrumb-current {
   .template-main .template-toolbar .view-toggle {
     margin-left: 0;
   }
+
+  .template-category-row-blurb {
+    white-space: normal;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .template-tile,
   .template-tile-papers,
   .template-tile-chevron,
-  .template-row {
+  .template-row,
+  .template-category-row {
     transition: none;
   }
 
   .template-tile:hover,
   .template-tile:hover .template-tile-papers,
-  .template-tile:hover .template-tile-chevron {
+  .template-tile:hover .template-tile-chevron,
+  .template-category-row:hover .template-tile-chevron {
     transform: none;
   }
 }

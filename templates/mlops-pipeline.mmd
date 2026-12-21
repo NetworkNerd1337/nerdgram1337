@@ -1,0 +1,45 @@
+---
+title: MLOps training pipeline
+config:
+  theme: neutral
+nerdgram:
+  description: A flowchart of a model's path from raw data to a monitored deployment, with the gates that send it back.
+  tags:
+    - ai
+    - ml
+    - mlops
+    - pipeline
+  category: AI & ML
+  group: Agents & Pipelines
+---
+flowchart TB
+  subgraph data["1. Data"]
+    direction LR
+    raw[/"Raw telemetry and tickets"/] --> validate["Validate schema"]
+    validate --> features[("Feature store")]
+  end
+
+  subgraph train["2. Training"]
+    direction LR
+    split["Train, validation, and test split"] --> fit["Train candidate"]
+    fit --> evaluate{"Beats the current model?"}
+    evaluate -- no --> fit
+  end
+
+  subgraph release["3. Release"]
+    direction LR
+    registry[("Model registry")] --> canary["Canary deployment"]
+    canary --> healthy{"Healthy at 10%?"}
+    healthy -- yes --> serve(["Serve 100%"])
+    healthy -- no --> rollback["Roll back to the previous version"]
+  end
+
+  subgraph watch["4. Monitoring"]
+    direction LR
+    drift["Drift and latency monitors"] --> retrain(["Open a retraining ticket"])
+  end
+
+  data --> train
+  train -- candidate passes --> release
+  release --> watch
+  watch -.->|drift found| data

@@ -1,0 +1,24 @@
+---
+title: Inference latency by batch size
+config:
+  theme: neo
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#0d9488, #c2410c"
+nerdgram:
+  description: An XY chart with bars for median latency and a line for p95 latency as the inference batch size grows.
+  tags:
+    - ai
+    - ml
+    - xychart
+    - latency
+    - benchmark
+  category: AI & ML
+  group: Evaluation & Data
+---
+xychart
+    title "Inference latency (ms) by batch size"
+    x-axis "Batch size" [1, 2, 4, 8, 16, 32, 64]
+    y-axis "Latency (ms)" 0 --> 900
+    bar "Median" [42, 48, 61, 88, 145, 260, 495]
+    line "p95" [58, 66, 84, 125, 210, 410, 830]

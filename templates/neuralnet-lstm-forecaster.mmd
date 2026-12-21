@@ -1,0 +1,34 @@
+---
+title: LSTM traffic forecaster
+config:
+  theme: forest
+nerdgram:
+  description: A recurrent network that forecasts link utilization from a window of interface counters, with stacked LSTM layers.
+  tags:
+    - ai
+    - ml
+    - neural-network
+    - lstm
+    - forecasting
+  category: AI & ML
+  group: Model Architectures
+---
+flowchart TB
+  window[/"Input window<br/>48 steps x 6 counters"/]
+
+  subgraph encoder["Sequence encoder"]
+    direction LR
+    lstm1["LSTM<br/>128 units, return sequences"] --> drop1("Dropout<br/>0.2")
+    drop1 --> lstm2["LSTM<br/>64 units"] --> drop2("Dropout<br/>0.2")
+  end
+
+  subgraph head["Forecast head"]
+    direction LR
+    dense1("Dense<br/>32, ReLU") --> dense2("Dense<br/>12, linear")
+  end
+
+  forecast(["Next 12 steps<br/>utilization %"])
+
+  window --> encoder
+  encoder --> head
+  head --> forecast
