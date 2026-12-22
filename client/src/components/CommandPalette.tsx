@@ -30,6 +30,7 @@ import "../lib/builtinCommands";
 import "../lib/presentCommands";
 import "../lib/syncCommands";
 import "../lib/updateCommands";
+import "../lib/shortcutCommands";
 import { requestCableLeave } from "../lib/cableLeave";
 import { HighlightedText } from "./HighlightedText";
 import { PaletteContext, usePaletteControls, type PaletteControls } from "./commandPaletteContext";

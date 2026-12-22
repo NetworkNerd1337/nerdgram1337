@@ -270,6 +270,7 @@ describe("Docker GitHub sync settings", () => {
       "Tokens",
       "Checks",
       "Bookmarks",
+      "Shortcut",
       "Updates",
       "Sync",
     ]);

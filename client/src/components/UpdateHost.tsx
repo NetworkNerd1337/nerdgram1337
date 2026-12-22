@@ -16,7 +16,9 @@ import { requestUpdateReload } from "../lib/updateReload";
 import { bundledEngineEntries, CAPOBIANCO_LINKEDIN, MIND_NMAP_URL, type EngineEntry } from "../lib/engineVersions";
 import { formatVersionLabel, knownCodeName } from "../lib/versionLabel";
 import type { UpdateJob, UpdateRelease, UpdateStatus, VersionInfo } from "../types";
+import { SHORTCUT_EVENT } from "../lib/shortcut";
 import { Brand } from "./Brand";
+import { ShortcutButton } from "./ShortcutHost";
 import { DockerUpgradeSteps } from "./DockerUpgradeSteps";
 import { UpgradeBlockers } from "./DataFolderExtras";
 import type { DataDoctorReport } from "../types";
@@ -205,11 +207,15 @@ export function UpdateHost({ children }: { children: ReactNode }) {
     const onCheck = () => {
       void checkNow();
     };
+    // Add shortcut has its own dialog, so About makes way for it.
+    const onShortcut = () => setPanel(null);
     window.addEventListener("nerdgram:about", onAbout);
     window.addEventListener("nerdgram:check-updates", onCheck);
+    window.addEventListener(SHORTCUT_EVENT, onShortcut);
     return () => {
       window.removeEventListener("nerdgram:about", onAbout);
       window.removeEventListener("nerdgram:check-updates", onCheck);
+      window.removeEventListener(SHORTCUT_EVENT, onShortcut);
     };
   }, [checkNow]);
 
@@ -652,6 +658,9 @@ function AboutVersionFallback({
         ) : null}
       </dl>
       {updateError ? <p className="about-status">Update status unavailable: {updateError}</p> : null}
+      <p>
+        <ShortcutButton />
+      </p>
       <ConfigExplorerCredit />
     </div>
   );
@@ -751,6 +760,9 @@ export function AboutSummary({
         ) : null}
       </dl>
       {summary ? <p className="about-status">{summary}</p> : null}
+      <p>
+        <ShortcutButton />
+      </p>
       <div className="about-links">
         <p>
           <ExternalLink href={AUTHOR_SITE_URL}>{AUTHOR_NAME}</ExternalLink>

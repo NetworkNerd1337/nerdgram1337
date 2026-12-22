@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** [Add shortcut](docs/features.md#add-a-shortcut) puts a NerdGram1337 icon on the desktop, Dock, or Home Screen. It is in Settings, About, and the command palette. It offers an install button in Chrome and Edge, short steps for Safari, iPhone, iPad, and Android, and a shortcut file for any browser on a computer.
 - **Fixed:** `npm audit` on an install of the `nerdgram1337` CLI no longer reports `cheerio`, `parse5`, or `css-what`. The CLI bundles the one part of `cheerio` it uses, to clean SVG, instead of installing the package. See [the CLI guide](docs/cli.md).
 
 ## 3.5.1 "Lodestar" - 2026-12-22

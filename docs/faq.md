@@ -82,6 +82,10 @@ Sync is optional. It copies diagrams to a private repository you own. It uses an
 
 One instance on the LAN, or several instances pointed at the same SMB or NFS library. There are no accounts. See [Team use](team-use.md).
 
+## Can I put NerdGram on my desktop, Dock, or phone?
+
+Yes. **Add shortcut** is in Settings, About, and the command palette. It adds a NerdGram1337 icon that opens the address you are using. The default is `http://localhost:8787`, so create the shortcut again after you change the host or port. NerdGram still has to be running. See [Add a shortcut](features.md#add-a-shortcut).
+
 ## How do I change how times are shown?
 
 **Date and time format** on Settings is Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone.
