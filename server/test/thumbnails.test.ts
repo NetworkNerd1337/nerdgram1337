@@ -164,6 +164,24 @@ describe("thumbnail cache", () => {
     expect(duplicated.body.hit).toBe(false);
   });
 
+  it("refuses an SVG that nests too deeply, and treats a stored one as a miss", async () => {
+    const file = "Lab/Deep.mmd";
+    await writeNew(file, BODY);
+    const deep = `<svg>${"<g>".repeat(5000)}${"</g>".repeat(5000)}</svg>`;
+    const cacheKey = thumbnailCacheKey(BODY);
+    const refused = await request(app).put("/api/thumbnail").set(json).send({ path: file, cacheKey, svg: deep });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toEqual({ error: "The SVG is nested too deeply.", code: "invalid" });
+
+    await putThumb(file, BODY);
+    const thumbs = path.join(dir, ".meta", "thumbs");
+    const [name] = await fs.readdir(thumbs);
+    await fs.writeFile(path.join(thumbs, name!), JSON.stringify({ cacheKey, mtimeMs: 1, svg: deep }));
+    const read = await request(app).get("/api/thumbnail").query({ path: file }).set("Host", HOST);
+    expect(read.status).toBe(200);
+    expect(read.body.hit).toBe(false);
+  });
+
   it("rejects a hidden path, a non-svg body, and a non-json put", async () => {
     await writeNew("Notes.mmd", BODY);
 

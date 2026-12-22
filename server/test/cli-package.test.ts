@@ -69,8 +69,10 @@ describe("cli package version", () => {
     const bundled = build.match(/BUNDLED_PACKAGES = \[([^\]]+)\]/)?.[1] ?? "";
     expect(bundled).toContain('"cheerio"');
     expect(bundled).not.toContain("parse5");
+    const svgTree = await fs.readFile(path.join(REPO_ROOT, "server/src/svgTree.ts"), "utf8");
+    expect(svgTree).toContain('from "cheerio/slim"');
     const thumbnails = await fs.readFile(path.join(REPO_ROOT, "server/src/thumbnails.ts"), "utf8");
-    expect(thumbnails).toContain('from "cheerio/slim"');
+    expect(thumbnails).not.toContain('from "cheerio');
   });
 
   it("reads SVG the same with cheerio's slim build as with the full one", () => {

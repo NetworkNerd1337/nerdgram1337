@@ -1,10 +1,9 @@
-// The slim build reads XML the same way and leaves out parse5. The published CLI bundles it.
-import { load } from "cheerio/slim";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { thumbnailCacheKey } from "./frontMatter.js";
 import { rethrowKnownReadError } from "./readFailure.js";
 import { svgForImage } from "./svgImage.js";
+import { parseSvg, walkSvg } from "./svgTree.js";
 import { textFiles } from "./textFile.js";
 import { getMetaPath, resolveSafePath, toRelativePath } from "./paths.js";
 import {
@@ -157,24 +156,38 @@ function stripOnAttributes(value: string): string {
 }
 
 /**
- * Repeat until `<script` is gone. One replacement is not enough: removing
- * `</script` from `<scr</script>ipt` builds `<script` again.
+ * Remove `<script` and `</script…>`, including any that the removal builds:
+ * taking `</script>` out of `<scr</script>ipt` leaves `<script`. The output is
+ * checked as it grows, so one pass is enough however many there are.
  */
-function sweepMarkup(value: string): string {
-  let current = value;
-  let previous = "";
-  while (current !== previous) {
-    previous = current;
-    while (current.toLowerCase().indexOf("<script") !== -1) {
-      current = current.replace(/<script/gi, "");
+function removeScriptTags(value: string): string {
+  if (!/<\/?script/i.test(value)) return value;
+  const out: string[] = [];
+  const endsWith = (text: string): boolean => {
+    if (out.length < text.length) return false;
+    for (let at = 0; at < text.length; at += 1) {
+      if (out[out.length - text.length + at]!.toLowerCase() !== text[at]) return false;
     }
-    while (current.toLowerCase().indexOf("</script") !== -1) {
-      const at = current.toLowerCase().indexOf("</script");
-      const end = current.indexOf(">", at);
-      current = end === -1 ? current.slice(0, at) : current.slice(0, at) + current.slice(end + 1);
+    return true;
+  };
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]!;
+    out.push(char);
+    if (char !== "t" && char !== "T") continue;
+    if (endsWith("<script")) {
+      out.length -= "<script".length;
+    } else if (endsWith("</script")) {
+      out.length -= "</script".length;
+      const end = value.indexOf(">", index);
+      if (end === -1) break;
+      index = end;
     }
   }
-  return stripOnAttributes(current).replace(
+  return out.join("");
+}
+
+function sweepMarkup(value: string): string {
+  return stripOnAttributes(removeScriptTags(value)).replace(
     /(\s(?:href|xlink:href|src)\s*=\s*)(["'])([^"']*)\2/gi,
     (match, prefix: string, quote: string, url: string) => {
       return isDangerousUrl(url) ? `${prefix}${quote}#${quote}` : match;
@@ -192,32 +205,31 @@ export function sanitizeThumbnailSvg(svg: string): string {
   const trimmed = svg.trim();
   if (!trimmed) return svg;
   let changed = false;
-  const $ = load(trimmed, { xml: true });
-  $("*").each((_, el) => {
-    if (el.type !== "tag" && el.type !== "script") return;
+  const $ = parseSvg(trimmed);
+  walkSvg($, (el) => {
+    if (el.type !== "tag" && el.type !== "script") return "keep";
     const name = el.name.toLowerCase();
     if (name === "script" || name === "iframe" || name === "object" || name === "embed" || name === "link" || name === "meta" || name === "base") {
-      $(el).remove();
       changed = true;
-      return;
+      return "remove";
     }
     const attribs = el.attribs;
     for (const [attr, raw] of Object.entries(attribs)) {
       const lower = attr.toLowerCase();
       const value = raw ?? "";
       if (lower.startsWith("on")) {
-        $(el).removeAttr(attr);
+        delete attribs[attr];
         changed = true;
         continue;
       }
       if (URL_ATTRS.has(lower) || lower.endsWith(":href")) {
         if (isDangerousUrl(value)) {
-          $(el).removeAttr(attr);
+          delete attribs[attr];
           changed = true;
         }
       }
       if (lower === "style" && /javascript\s*:|expression\s*\(|behavior\s*:|-moz-binding|@import/i.test(value)) {
-        $(el).removeAttr(attr);
+        delete attribs[attr];
         changed = true;
       }
       if (
@@ -225,10 +237,11 @@ export function sanitizeThumbnailSvg(svg: string): string {
         lower === "attributename" &&
         (value.toLowerCase().startsWith("on") || value.toLowerCase() === "href" || value.toLowerCase().endsWith(":href"))
       ) {
-        $(el).remove();
         changed = true;
+        return "remove";
       }
     }
+    return "keep";
   });
   const structured = changed ? $.xml().trim() : trimmed;
   const swept = sweepMarkup(structured);
@@ -288,15 +301,21 @@ export async function readThumbnail(relativePath: string): Promise<ThumbnailLook
   const diagram = await readDiagram(relativePath);
   const cacheKey = thumbnailCacheKey(diagram.content);
   const stored = await readJsonFile<StoredThumbnail>(thumbFile(diagram.path));
-  if (!isStored(stored) || stored.cacheKey !== cacheKey) {
-    return { hit: false, path: diagram.path, cacheKey, mtimeMs: diagram.mtimeMs };
+  const miss: ThumbnailMiss = { hit: false, path: diagram.path, cacheKey, mtimeMs: diagram.mtimeMs };
+  if (!isStored(stored) || stored.cacheKey !== cacheKey || stored.svg.length > MAX_THUMBNAIL_SVG_CHARS) return miss;
+  let svg: string;
+  try {
+    svg = sanitizeThumbnailSvg(stored.svg);
+  } catch {
+    // An older release stored it, or another program wrote it. The browser draws it again.
+    return miss;
   }
   return {
     hit: true,
     path: diagram.path,
     cacheKey,
     mtimeMs: diagram.mtimeMs,
-    svg: sanitizeThumbnailSvg(stored.svg),
+    svg,
   };
 }
 
