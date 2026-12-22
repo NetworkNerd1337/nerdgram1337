@@ -54,7 +54,7 @@ const updateStatus: UpdateStatus = {
   automatic: false,
   includePrerelease: false,
   installKind: "git",
-  currentVersion: "3.5.0",
+  currentVersion: "3.5.1",
   codename: "Horizon",
   commit: null,
   phase: "disabled",
