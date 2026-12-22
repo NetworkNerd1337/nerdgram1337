@@ -859,14 +859,14 @@ const TOOLS: ToolDef[] = [
   {
     name: "nerdgram_impact",
     scope: "read",
-    title: "What depends on a device, cable, or circuit",
+    title: "What depends on a device, PDU, cable, or circuit",
     annotations: readHints,
     description:
-      "What the library records as affected when a rack device, cable, fiber cable, or circuit is taken out of service. Cabling is followed through patch panels, fiber strands, and splices to the next device. devices lists each device that loses a connection, with keeps counting its other recorded cables. circuits, cabling, addresses, and documents (diagrams and open change runbooks) list the rest, at most 500 rows each, with full counts in totals. It covers recorded cabling only: it does not know routing, spanning tree, or failover, so treat it as a list to check and not as proof of an outage. Use it before planning a change.",
+      "What the library records as affected when a rack device, PDU, cable, fiber cable, or circuit is taken out of service. For a PDU, power lists each device it feeds with an outcome: down (loses every recorded feed), stays (another PDU feeds it), or check (the record cannot say, see why), and the rest follows the devices that go down. Cabling is followed through patch panels, fiber strands, and splices to the next device. devices lists each device that loses a connection, with keeps counting its other recorded cables. circuits, cabling, addresses, and documents (diagrams and open change runbooks) list the rest, at most 500 rows each, with full counts in totals. It covers recorded cabling and PDU connections only: it does not know routing, spanning tree, or failover, so treat it as a list to check and not as proof of an outage. Use it before planning a change.",
     inputSchema: {
-      kind: z.enum(["device", "cable", "fiber", "circuit"]).describe("fiber is a fiber cable with strands. cable is a schedule row."),
-      path: z.string().describe("The document that holds it: .racks.json for a device, .cablemap.json for a cable or fiber, .circuits.json for a circuit."),
-      id: z.string().describe("Its name, such as a device name, Cable ID, fiber cable label, or circuit ID, or its row id."),
+      kind: z.enum(["device", "cable", "fiber", "circuit", "pdu"]).describe("fiber is a fiber cable with strands. cable is a schedule row."),
+      path: z.string().describe("The document that holds it: .racks.json for a device or PDU, .cablemap.json for a cable or fiber, .circuits.json for a circuit."),
+      id: z.string().describe("Its name, such as a device or PDU name, Cable ID, fiber cable label, or circuit ID, or its row id."),
     },
     run: (backend, args) => toolCall(() => backend.impact({ kind: String(args.kind), path: String(args.path), id: String(args.id) })),
   },

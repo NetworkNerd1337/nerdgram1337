@@ -1145,7 +1145,7 @@ export function RackEditor({
                   readOnly={readOnly}
                   onChange={readOnly ? () => undefined : applyEdit}
                   onCellDraft={noteCell}
-                  onImpact={openImpact && ((id) => openImpact("device", id))}
+                  onImpact={openImpact}
                   planWarnings={planWarnings}
                   portUse={portUse.usage}
                   portUseError={portUse.error}

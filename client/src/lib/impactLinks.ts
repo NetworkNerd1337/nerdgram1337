@@ -15,4 +15,4 @@ export function placeHref(place: ImpactPlace): string {
   return place.kind === "diagram" ? editorHref(place.path, place.target?.line, "") : libraryEditHref(place.path) + targetSearch(place.target);
 }
 
-export const IMPACT_KIND_LABELS: Record<ImpactKind, string> = { device: "Device", cable: "Cable", fiber: "Fiber cable", circuit: "Circuit" };
+export const IMPACT_KIND_LABELS: Record<ImpactKind, string> = { device: "Device", cable: "Cable", fiber: "Fiber cable", circuit: "Circuit", pdu: "PDU" };
