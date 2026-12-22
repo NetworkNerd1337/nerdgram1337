@@ -40,3 +40,29 @@ describe("cheerio encoding sniffer", () => {
     expect(cheerio.load("<p>caf\u00e9</p>")("p").text()).toBe("café");
   });
 });
+
+describe("cheerio parse5", () => {
+  it("installs the parse5 release without GHSA-wp8c-jm64-5g84", () => {
+    const pkg = JSON.parse(readFileSync(path.join(serverRoot, "package.json"), "utf8")) as { overrides?: Record<string, string> };
+    // Remove this override once a cheerio release depends on parse5 8.1.1 or later.
+    expect(pkg.overrides?.parse5).toBe("^8.1.1");
+    const installed = Object.entries(lockfile().packages).filter(([key]) => /(^|\/)parse5$/.test(key));
+    expect(installed).toHaveLength(1);
+    const [major, minor, patch] = (installed[0]![1].version ?? "").split(".").map(Number) as [number, number, number];
+    expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(8_001_001);
+  });
+
+  it("still builds the same tree from loose HTML", () => {
+    const $ = cheerio.load("<!doctype html><main><p>a &amp; b<p>c<table><tr><td>1<td>2</table><pre>x &lt;y&gt;</pre></main>");
+    expect($("main").html()).toBe(
+      "<p>a &amp; b</p><p>c</p><table><tbody><tr><td>1</td><td>2</td></tr></tbody></table><pre>x &lt;y&gt;</pre>",
+    );
+    expect($("pre").text()).toBe("x <y>");
+  });
+
+  it("keeps emoji and reads text with unpaired surrogates", () => {
+    expect(cheerio.load("<p>ok \u{1f600}</p>")("p").text()).toBe("ok \u{1f600}");
+    // parse5 7.3 threw "Invalid code point" on this.
+    expect(cheerio.load(`<p>${"\udc00".repeat(8)}</p>`)("p").text()).toHaveLength(8);
+  });
+});

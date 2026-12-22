@@ -10,6 +10,7 @@ _No unreleased items._
 
 ## 3.5.1 "Lodestar" - 2026-12-22
 
+- **Fixed:** The server uses `parse5` 8.1.1, which fixes a high-severity denial-of-service advisory (GHSA-wp8c-jm64-5g84). The server used the affected version to read pages from mermaid.js.org during a syntax reference sync.
 - **Changed:** The 3-D and 2-D [topology views](docs/features.md#how-it-looks) draw devices as network equipment instead of plain boxes: a switch with ports, a router chassis, a firewall, an access point, a desk phone, a server, and an appliance for anything else. The 3-D view has reflections, soft shadows, blinking status lights, and round cables with light running along them. Role and link colors are the same as before.
 - **Changed:** In the 3-D topology view, **Top view** and **Reset view** glide and frame every device and name card. Name cards move out of the way of their devices as you orbit. The legend and neighbor list use a symbol for each role. The system's reduced-motion setting turns the motion off.
 - **Fixed:** In the topology view's Presentation, the hint sits clear of **Back to diagram**, names have room inside their cards in 2-D, and the 3-D picture is framed again for the taller pane. The middle device's card in 2-D sits straight above it, off its neighbors.
