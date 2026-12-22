@@ -81,7 +81,7 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     path: "/cablemaps/trace",
     scope: "read",
     operationId: "traceCableMap",
-    summary: "Follow one cable or port through the patch panels in a cable map.",
+    summary: "Follow one cable or port through the patch panels in a cable map, or one fiber strand through its splices.",
     tag: "Cable maps",
   },
   {
@@ -1174,7 +1174,8 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
     case "traceCableMap":
       return [
         { ...pathQuery, required: true, description: "Cable map path ending in .cablemap.json." },
-        { name: "cable", in: "query", required: true, schema: { type: "string" }, description: "A cable ID, run id, or text from one end, such as a panel and port." },
+        { name: "cable", in: "query", required: true, schema: { type: "string" }, description: "A cable ID, run id, or text from one end, such as a panel and port. With strand, a fiber cable's name or row id." },
+        { name: "strand", in: "query", required: false, schema: { type: "integer", minimum: 1 }, description: "Follow this strand of the fiber cable instead. Returns hops, splices, totalLoss, and lossCount in place of steps." },
       ];
     case "getRackElevationSvg":
       return [

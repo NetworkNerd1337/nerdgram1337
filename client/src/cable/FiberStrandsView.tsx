@@ -19,6 +19,7 @@ import {
   strandRows,
   strandsPerTube,
   traceStrand,
+  traceSummary,
   trunkById,
   unitName,
   updateTrunkField,
@@ -571,12 +572,6 @@ function hopKey(hop: StrandHop, index: number): string {
 
 /** A strand's path, A end to Z end, with each cable, strand colors, and splice. */
 export function StrandTraceList({ trace, title, onClose }: { trace: StrandTrace; title: string; onClose?: () => void }) {
-  const loss =
-    trace.totalLoss === null
-      ? trace.splices > 0
-        ? "No splice on this path has a loss yet."
-        : ""
-      : `Splice loss ${trace.totalLoss} dB${trace.lossCount < trace.splices ? ` (${trace.lossCount} of ${trace.splices} splices have a loss)` : ""}.`;
   return (
     <section className="fiber-trace" aria-label={title}>
       <div className="fiber-trace-head">
@@ -587,10 +582,7 @@ export function StrandTraceList({ trace, title, onClose }: { trace: StrandTrace;
           </button>
         ) : null}
       </div>
-      <p className="cable-hint">
-        {trace.splices === 1 ? "1 splice" : `${trace.splices} splices`}
-        {loss ? ` · ${loss}` : ""}
-      </p>
+      <p className="cable-hint">{traceSummary(trace)}</p>
       {trace.warning ? (
         <p className="cable-note" role="status">
           {trace.warning}

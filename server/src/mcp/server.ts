@@ -638,15 +638,19 @@ const TOOLS: ToolDef[] = [
   {
     name: "nerdgram_cable_trace",
     scope: "read",
-    title: "Trace a cable",
+    title: "Trace a cable or a fiber strand",
     annotations: readHints,
     description:
-      "Follow one cable or port through the patch panels in a cable map. cable is a cable ID, a run id, or text from one end, such as a panel and port. steps lists each hop. warning explains a trace that stops early.",
+      "Follow one cable or port through the patch panels in a cable map. cable is a cable ID, a run id, or text from one end, such as a panel and port. steps lists each hop. warning explains a trace that stops early. With strand, cable is a fiber cable's name or row id, and the trace follows that strand through every splice: hops lists each end, strand, and splice, with splices, totalLoss in dB (null when no splice has a loss), and lossCount.",
     inputSchema: {
       path: z.string().describe("Cable map path ending in .cablemap.json."),
-      cable: z.string().describe("Cable ID, run id, or end text."),
+      cable: z.string().describe("Cable ID, run id, or end text. With strand, a fiber cable's name or row id."),
+      strand: z.number().int().min(1).optional().describe("Strand number in the fiber cable, such as 7."),
     },
-    run: (backend, args) => toolCall(() => backend.cableTrace({ path: String(args.path), cable: String(args.cable) })),
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.cableTrace({ path: String(args.path), cable: String(args.cable), strand: typeof args.strand === "number" ? args.strand : undefined }),
+      ),
   },
   {
     name: "nerdgram_ipplan_usage",

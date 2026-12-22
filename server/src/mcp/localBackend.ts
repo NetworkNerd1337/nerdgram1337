@@ -296,7 +296,7 @@ export function createLocalBackend(options: {
       return toolDocuments.rackElevationPicture(input.path, input);
     },
     cableTrace(input) {
-      return toolDocuments.traceCableMap(input.path, input.cable);
+      return toolDocuments.traceCableMap(input.path, input.cable, input.strand);
     },
     ipPlanUsage(filePath) {
       return readIpPlanUsage(toolDocuments.requireToolPath(filePath, "ipplans").path);

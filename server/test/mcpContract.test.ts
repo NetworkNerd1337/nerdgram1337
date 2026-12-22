@@ -46,7 +46,7 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_document_csv: ["path"],
   nerdgram_document_templates: ["kind"],
   nerdgram_rack_elevation: ["path", "face", "row", "rack", "background"],
-  nerdgram_cable_trace: ["path", "cable"],
+  nerdgram_cable_trace: ["path", "cable", "strand"],
   nerdgram_ipplan_usage: ["path"],
   nerdgram_ipplan_next_free: ["path", "block", "length", "vrf", "count"],
   nerdgram_ipplan_config: ["path", "vendor", "vrf", "includeDeprecated", "sections"],

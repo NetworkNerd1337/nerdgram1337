@@ -8,6 +8,7 @@ import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordD
 import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
 import { REVISION_RETENTION } from "./storage.js";
+import type { StrandTrace } from "./cableMap/fiber.js";
 import type { ImpactReport } from "./impact.js";
 import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
 import { toolExtensionsText, toolKindOfPath } from "./toolKinds.js";
@@ -84,7 +85,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   find: ["kinds"],
   check: [],
   impact: [],
-  trace: [],
+  trace: ["strand"],
   "next-free": ["vrf", "count"],
   "check-config": ["format"],
   get: ["output", "bake-labels"],
@@ -154,7 +155,7 @@ Usage
   nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]
   nerdgram check <document>
   nerdgram impact device|pdu|cable|fiber|circuit <document> <name>
-  nerdgram trace <cable map> <cable>
+  nerdgram trace <cable map> <cable> [--strand n]
   nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
   nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]
   nerdgram get <path> [-o file] [--bake-labels]
@@ -199,7 +200,8 @@ matches the subnets that hold it. A prefix matches what sits inside it.
 check prints the warnings the editor shows for a cable map, circuit
 inventory, change runbook, rack elevation, or IP and VLAN plan. impact lists
 what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
-a cable or a port through the patch panels. next-free lists the lowest free
+a cable or a port through the patch panels. With --strand, it follows that
+strand of a fiber cable through its splices. next-free lists the lowest free
 prefixes in a block, and does not write the plan. check-config compares a
 device configuration, from a file or stdin, with an IP and VLAN plan. The
 server does not save or log it, and nothing connects to a device.
@@ -234,6 +236,7 @@ Flags
                   everything. Dims the rest and draws only its labels.
   --view          render. One view: l1, l2, l3, circuits, vlan:<id>,
                   vrf:<name>, site:<name>, or subnet:<prefix>.
+  --strand        trace. The strand number in the fiber cable you name.
   --vrf           next-free. The VRF to look in. Omit it for the global table.
   --count         next-free. How many prefixes to list, from 1 to 64.
   --direction     generate. Flowchart direction: TD, TB, LR, RL, or BT.
@@ -1064,6 +1067,17 @@ async function traceCommand(parsed: Parsed, io: Io): Promise<number> {
   if (!itemPath || !cable) throw usageError("trace needs a cable map path and a cable or port.");
   const { base, token } = configOf(parsed.flags, io.env);
   const params = new URLSearchParams({ path: itemPath, cable });
+  const strand = flagString(parsed.flags, "strand");
+  if (strand !== undefined) {
+    if (!/^[1-9]\d*$/.test(strand)) throw usageError("--strand must be a strand number, such as 7.");
+    params.set("strand", strand);
+    const traced = await callApi(base, requireToken(token), "GET", `/api/v1/cablemaps/trace?${params.toString()}`);
+    const { traceLines, traceSummary } = await import("./cableMap/fiber.js");
+    const trace = traced.json as Omit<StrandTrace, "warning"> & { warning: string | null };
+    const text = [...traceLines(trace), traceSummary(trace), ...(trace.warning ? [trace.warning] : [])];
+    writeOut(io, isJson(parsed.flags), trace, text.join("\n"));
+    return 0;
+  }
   const result = await callApi(base, requireToken(token), "GET", `/api/v1/cablemaps/trace?${params.toString()}`);
   const body = result.json as { path: string; steps: { role: string; place: string; detail: string }[]; warning: string | null };
   const lines = body.steps.map((step) => `${step.role}: ${joined(step.place, step.detail)}`);
