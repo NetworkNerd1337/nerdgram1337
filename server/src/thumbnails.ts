@@ -1,4 +1,5 @@
-import * as cheerio from "cheerio";
+// The slim build reads XML the same way and leaves out parse5. The published CLI bundles it.
+import { load } from "cheerio/slim";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { thumbnailCacheKey } from "./frontMatter.js";
@@ -191,7 +192,7 @@ export function sanitizeThumbnailSvg(svg: string): string {
   const trimmed = svg.trim();
   if (!trimmed) return svg;
   let changed = false;
-  const $ = cheerio.load(trimmed, { xml: true });
+  const $ = load(trimmed, { xml: true });
   $("*").each((_, el) => {
     if (el.type !== "tag" && el.type !== "script") return;
     const name = el.name.toLowerCase();

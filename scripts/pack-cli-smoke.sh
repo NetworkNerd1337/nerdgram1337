@@ -39,6 +39,7 @@ const required = [
   "package.json",
   "bin/nerdgram.js",
   "dist/cli.js",
+  "dist/THIRD-PARTY-LICENSES.txt",
   "README.md",
   "LICENSE",
 ];
@@ -85,6 +86,12 @@ mkdir -p "$install"
 cd "$install"
 npm init -y >/dev/null
 npm install --no-fund --no-audit "$tarball"
+for name in cheerio parse5 css-what; do
+  if [ -d "$install/node_modules/$name" ]; then
+    echo "The CLI still installs $name. It should be bundled or left out." >&2
+    exit 1
+  fi
+done
 
 echo "nerdgram --version from the installed tarball"
 version_out="$("$install/node_modules/.bin/nerdgram" --version)"

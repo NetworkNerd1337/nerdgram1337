@@ -98,7 +98,6 @@
         "@mermaid-js/plugin-hand-drawn",
         "@mermaid-js/plugin-math",
         "@modelcontextprotocol/sdk",
-        "cheerio",
         "mermaid",
         "puppeteer",
         "yaml",
