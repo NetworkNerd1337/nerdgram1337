@@ -10424,11 +10424,9 @@ path.is-inspected {
   left: 0.75rem;
   z-index: 4;
 }
+/* Clear of Back to diagram, with the same gap as the edge of the picture. */
 .topology-page.is-presenting .topology-hint {
-  top: 3.25rem;
-}
-.topology-page.is-presenting .topology-label {
-  font-size: 0.42px;
+  top: 4.25rem;
 }
 .topology-page:fullscreen,
 .topology-stage:fullscreen {

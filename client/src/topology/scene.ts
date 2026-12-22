@@ -369,6 +369,9 @@ export async function mountTopologyScene(
   let lastY = 0;
   const pointerDown = { x: 0, y: 0 };
   let pausedUntil = 0;
+  /** True once someone orbits, zooms, or pans. Their view is kept until a button resets it. */
+  let moved = false;
+  let reframe = 0;
 
   /**
    * A name card sits outward of its device and above it. On the near side, outward is in front,
@@ -452,6 +455,7 @@ export async function mountTopologyScene(
     const turn = Math.PI * 2;
     view.yaw = yaw + ((((view.yaw - yaw + Math.PI) % turn) + turn) % turn) - Math.PI;
     Object.assign(goal, { yaw, pitch, distance: frameFrom(yaw, pitch), ...target });
+    moved = false;
     camera.near = fitLimits.near;
     camera.far = fitLimits.far;
     camera.updateProjectionMatrix();
@@ -639,9 +643,11 @@ export async function mountTopologyScene(
     lastY = event.clientY;
     if (!dragged) return;
     if (panning) {
+      moved = true;
       goal.x -= dx * 0.01;
       goal.y += dy * 0.01;
     } else {
+      moved = true;
       goal.yaw -= dx * 0.008;
       // The floor is solid, so the camera stays above it.
       goal.pitch = Math.max(0.04, Math.min(1.5, goal.pitch + dy * 0.008));
@@ -655,12 +661,14 @@ export async function mountTopologyScene(
   const zoomBy = (factor: number) => {
     if (!Number.isFinite(factor) || factor <= 0) return;
     goal.distance = Math.max(fitLimits.minDistance, Math.min(fitLimits.maxDistance, goal.distance / factor));
+    moved = true;
     pausedUntil = performance.now() + 4000;
   };
   const panBy = (x: number, y: number) => {
     const scale = goal.distance * 0.002;
     goal.x += x * scale;
     goal.y -= y * scale;
+    moved = true;
     pausedUntil = performance.now() + 4000;
   };
   const raycaster = new THREE.Raycaster();
@@ -733,8 +741,14 @@ export async function mountTopologyScene(
       auto = on;
     },
     setPresentation: (on) => {
+      if (presenting === on) return;
       presenting = on;
       scaleLabels();
+      // The pane changes shape with the toolbar, so frame it again once it has its new size.
+      cancelAnimationFrame(reframe);
+      reframe = requestAnimationFrame(() => {
+        if (opened && resize() && !moved) lookFrom(goal.yaw, goal.pitch);
+      });
     },
     setShowLabels: (on) => {
       labelsOn = on;
@@ -813,6 +827,7 @@ export async function mountTopologyScene(
     },
     dispose: () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(reframe);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerleave", onPointerLeave);
