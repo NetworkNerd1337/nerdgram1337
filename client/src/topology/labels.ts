@@ -86,7 +86,7 @@ export type LabelAnchor = {
 export type PlacedLabel = { x: number; z: number; y: number; visible: boolean; leader: boolean };
 
 /** Chassis hit target. The card's near edge starts just outside this. */
-export const NODE_MARK_RADIUS = 0.34;
+export const NODE_MARK_RADIUS = 0.56;
 /** Gap between the node and the near edge of a card that has not been moved. */
 export const LABEL_ANCHOR_GAP = 0.08;
 /** A nudge smaller than this is still "next to the node" and draws no leader. */

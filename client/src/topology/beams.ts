@@ -2,7 +2,7 @@
  * 3-D link geometry and the colour it keeps as the camera orbits.
  * A flat ribbon is edge-on from the far side and, while it is transparent,
  * the floor is sorted on top of that side and washes the theme colour out.
- * A square tube stays face-on from every yaw, and it is drawn after the floor.
+ * A round tube stays face-on from every yaw, and it is drawn after the floor.
  */
 
 export type Rgb = { r: number; g: number; b: number };
@@ -10,36 +10,60 @@ export type Rgb = { r: number; g: number; b: number };
 /** Floor and ring. They may stay soft. Links draw later so they are not tinted. */
 export const FLOOR_RENDER_ORDER = 0;
 export const LINK_RENDER_ORDER = 3;
-export const PULSE_RENDER_ORDER = 4;
 
 type Point = { x: number; y: number; z: number };
 
-/** Square tube along the curve. Each segment has a face toward the camera at every yaw. */
-export function appendLinkBeam(out: number[], curve: readonly Point[], radius: number): void {
-  for (let index = 1; index < curve.length; index += 1) {
-    const from = curve[index - 1]!;
-    const to = curve[index]!;
+/** Triangles for the tubes, ready for buffer attributes. */
+export type LinkTube = {
+  /** Points on the surface. */
+  positions: number[];
+  /** Which way each point faces, so the shader can swell the tube under a light. */
+  normals: number[];
+  /** How far along the link each point is, 0 to 1, then the link's own head start. */
+  flow: number[];
+};
+
+export function emptyLinkTube(): LinkTube {
+  return { positions: [], normals: [], flow: [] };
+}
+
+/** Round tube along the curve. Each segment has a face toward the camera at every yaw. */
+export function appendLinkTube(out: LinkTube, curve: readonly Point[], radius: number, phase = 0, sides = 8): void {
+  const last = curve.length - 1;
+  if (last < 1) return;
+  const rings = curve.map((point, index) => {
+    const from = curve[Math.max(0, index - 1)]!;
+    const to = curve[Math.min(last, index + 1)]!;
     const tx = to.x - from.x;
+    const ty = to.y - from.y;
     const tz = to.z - from.z;
     const flat = Math.hypot(tx, tz) || 1;
-    const side = { x: (-tz / flat) * radius, y: 0, z: (tx / flat) * radius };
-    const up = { x: 0, y: radius, z: 0 };
-    const corners = (point: Point): Point[] => [
-      { x: point.x + side.x + up.x, y: point.y + side.y + up.y, z: point.z + side.z + up.z },
-      { x: point.x - side.x + up.x, y: point.y - side.y + up.y, z: point.z - side.z + up.z },
-      { x: point.x - side.x - up.x, y: point.y - side.y - up.y, z: point.z - side.z - up.z },
-      { x: point.x + side.x - up.x, y: point.y + side.y - up.y, z: point.z + side.z - up.z },
-    ];
-    const start = corners(from);
-    const end = corners(to);
-    for (let face = 0; face < 4; face += 1) {
-      const next = (face + 1) % 4;
-      const a = start[face]!;
-      const b = start[next]!;
-      const c = end[face]!;
-      const d = end[next]!;
-      out.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-      out.push(b.x, b.y, b.z, d.x, d.y, d.z, c.x, c.y, c.z);
+    const length = Math.hypot(tx, ty, tz) || 1;
+    // Two directions across the link: one level with the floor, one up and away from it.
+    const side = { x: -tz / flat, y: 0, z: tx / flat };
+    const up = { x: (-ty * tx) / (flat * length), y: flat / length, z: (-ty * tz) / (flat * length) };
+    return Array.from({ length: sides }, (_, step) => {
+      const angle = (step / sides) * Math.PI * 2;
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      const normal = { x: side.x * c + up.x * s, y: side.y * c + up.y * s, z: side.z * c + up.z * s };
+      return {
+        normal,
+        point: { x: point.x + normal.x * radius, y: point.y + normal.y * radius, z: point.z + normal.z * radius },
+        along: index / last,
+      };
+    });
+  });
+  for (let index = 1; index < rings.length; index += 1) {
+    const from = rings[index - 1]!;
+    const to = rings[index]!;
+    for (let step = 0; step < sides; step += 1) {
+      const next = (step + 1) % sides;
+      for (const corner of [from[step]!, from[next]!, to[step]!, from[next]!, to[next]!, to[step]!]) {
+        out.positions.push(corner.point.x, corner.point.y, corner.point.z);
+        out.normals.push(corner.normal.x, corner.normal.y, corner.normal.z);
+        out.flow.push(corner.along, phase);
+      }
     }
   }
 }

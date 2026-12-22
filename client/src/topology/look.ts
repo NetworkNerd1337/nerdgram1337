@@ -163,3 +163,21 @@ export function pointAlong(points: readonly Vec3[], t: number): Vec3 {
     z: a.z + (b.z - a.z) * local,
   };
 }
+
+/** The model a device is drawn with. A role, plus two things that are not devices. */
+export type DeviceShape = DeviceRole | "cloud" | "port";
+
+export function deviceShape(role: DeviceRole, id: string, capability: string): DeviceShape {
+  if (id === "upstream" && capability.startsWith("External")) return "cloud";
+  if (role === "other" && (capability === "Port" || capability === "Uplink")) return "port";
+  return role;
+}
+
+/** `amount` of the first colour over the second, as hex. A colour that cannot be read gives the other one. */
+export function mixColors(first: string, second: string, amount: number): string {
+  const a = parseThemeColor(first);
+  const b = parseThemeColor(second);
+  if (!a || !b) return first || second;
+  const blend = (from: number, to: number) => from * amount + to * (1 - amount);
+  return rgbHex({ r: blend(a.r, b.r), g: blend(a.g, b.g), b: blend(a.b, b.b) });
+}
