@@ -6,7 +6,7 @@ NerdGram handles API tokens, GitHub sync credentials, and network inventory on y
 
 Support covers the life of a major.minor line. The supported line is 3.5. Every 3.5.x patch is supported until the next minor or major release, for example 3.6.0 or 4.0.0. After that release, 3.5.x gets no support and no fixes. 3.5.0 ended support for the 3.2 line. There were no 3.1, 3.3, or 3.4 releases.
 
-Within the line, only the newest release is published. That release is 3.5.0. Security fixes land there. 3.5.0 is published to npm, Docker and GHCR, and the GitHub Release. 3.2.10 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
+Within the line, only the newest release is published. That release is 3.5.1. Security fixes land there. 3.5.1 is published to npm, Docker and GHCR, and the GitHub Release. 3.5.0 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically. Only the previous release gets that grace period.
 
@@ -14,8 +14,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 3.5.0 | | | Current release. Lodestar. |
-| 3.2.10 | 2026-12-21 | 2027-01-19 | Previous release. Sextant. |
+| 3.5.1 | | | Current release. Lodestar. |
+| 3.5.0 | 2026-12-22 | 2027-01-20 | Previous release. Lodestar. |
+| 3.2.10 | 2026-12-21 | 2027-01-19 | Sextant. |
 | 3.2.5 | 2026-12-19 | 2027-01-17 | Sextant. |
 | 3.0.5 | 2026-12-17 | 2027-01-15 | Horizon. |
 | 3.0.4 | 2026-12-16 | 2027-01-14 | Horizon. |
