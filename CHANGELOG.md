@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.2 "Lodestar" - 2026-12-23
+
 - **Added:** Right-click a row in any tool table, or use its new **⋮** button, for a [menu of its actions](docs/features.md#table-row-menu): Duplicate, Fill down, Move up, Move down, Impact, Trace, Delete, and more. On one of several selected rows, it acts on all of them. The cell you are typing in and selected text keep the browser's menu, so paste works as before.
 - **Added:** Right-click a device or link in the editor's preview, the topology views, or a rack elevation for a [menu of its actions](docs/features.md#drawing-menu): Show in code, Inspect, Add tag, Impact, and its linked documents. Dragging with the right button in the 3-D view still pans.
 - **Added:** In a cable map's **Rack and panel** view, click or right-click a port for its cable's [menu](docs/features.md#drawing-menu): Show in schedule, Trace, Impact, and Open in circuit inventory.
