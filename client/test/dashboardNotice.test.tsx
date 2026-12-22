@@ -23,6 +23,7 @@ const thumbnail = vi.hoisted(() => vi.fn());
 const readFile = vi.hoisted(() => vi.fn());
 const createFolder = vi.hoisted(() => vi.fn());
 const listCableMaps = vi.hoisted(() => vi.fn());
+const remove = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", async () => {
   const actual = await vi.importActual<typeof import("../src/api")>("../src/api");
@@ -40,6 +41,7 @@ vi.mock("../src/api", async () => {
       readFile,
       createFolder,
       listCableMaps,
+      delete: remove,
       listCircuitInventories: async () => ({ inventories: [] }),
       listRunbooks: async () => ({ runbooks: [] }),
       listRackElevations: async () => ({ elevations: [] }),
@@ -165,6 +167,8 @@ describe("dashboard graceful banners", () => {
     });
     createFolder.mockResolvedValue({ path: "Lab" });
     listCableMaps.mockResolvedValue({ maps: [] });
+    remove.mockReset();
+    remove.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -205,13 +209,13 @@ describe("dashboard graceful banners", () => {
     expect(bannerText()).toBe("");
 
     warnOnDiagram();
-    const trash = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Trash"));
+    const pane = document.querySelector("main");
     const source = document.querySelector("article.card");
-    if (!trash || !source) throw new Error("missing trash or card");
+    if (!pane || !source) throw new Error("missing page or card");
     fire(source, "dragstart");
-    fire(trash, "dragover");
+    fire(pane, "dragover");
     fire(source, "dragend");
-    expect(bannerText()).toContain("Trash is not a drop target.");
+    expect(bannerText()).toContain("already in this folder");
     expect(bannerText()).not.toContain("Drop onto a folder");
 
     vi.useFakeTimers();
@@ -221,7 +225,80 @@ describe("dashboard graceful banners", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
-    expect(bannerText()).not.toContain("Trash is not a drop target.");
+    expect(bannerText()).not.toContain("already in this folder");
+  });
+
+  function trashButton(): HTMLElement {
+    const button = document.querySelector<HTMLElement>(".sidebar-foot button");
+    if (!button) throw new Error("missing Trash");
+    return button;
+  }
+
+  function dialogButton(name: string): HTMLButtonElement | undefined {
+    return [...document.querySelectorAll<HTMLButtonElement>("[role='dialog'] button, [role='alertdialog'] button")].find(
+      (button) => button.textContent === name,
+    );
+  }
+
+  it("asks before a drop on Trash deletes a diagram, and offers Undo", async () => {
+    render();
+    await flush();
+    const source = document.querySelector("article.card");
+    if (!source) throw new Error("missing card");
+    fire(source, "dragstart");
+    fire(trashButton(), "dragover");
+    expect(trashButton().className).toContain("drop-valid");
+    fire(trashButton(), "dragleave");
+    expect(trashButton().className).not.toContain("drop-valid");
+    fire(trashButton(), "dragover");
+    fire(trashButton(), "drop");
+    fire(source, "dragend");
+    await flush();
+    expect(trashButton().className).not.toContain("drop-valid");
+    expect(remove).not.toHaveBeenCalled();
+    act(() => dialogButton("Cancel")?.click());
+    await flush();
+    expect(remove).not.toHaveBeenCalled();
+
+    fire(source, "dragstart");
+    fire(trashButton(), "drop");
+    fire(source, "dragend");
+    await flush();
+    const path = source.getAttribute("data-path") ?? "";
+    trash.mockResolvedValue({ items: [{ id: "t1", name: path, originalPath: path, type: "file", deletedAt: new Date().toISOString() }] });
+    act(() => dialogButton("Move to trash")?.click());
+    await flush();
+    await flush();
+    expect(remove.mock.calls.map((call) => call[0])).toEqual([path]);
+    expect(document.querySelector(".toast")?.textContent).toContain("Undo");
+  });
+
+  it("trashes the whole selection when a selected card is dropped on Trash", async () => {
+    render();
+    await flush();
+    act(() => [...document.querySelectorAll("button")].find((button) => button.textContent === "Select")?.click());
+    for (const box of document.querySelectorAll<HTMLInputElement>("article.card input[type='checkbox']")) act(() => box.click());
+    const source = document.querySelector("article.card");
+    if (!source) throw new Error("missing card");
+    fire(source, "dragstart");
+    fire(trashButton(), "drop");
+    fire(source, "dragend");
+    await flush();
+    expect(document.body.textContent).toContain("Move 2 diagrams to the trash?");
+    act(() => dialogButton("Move to trash")?.click());
+    await flush();
+    await flush();
+    expect(remove.mock.calls.map((call) => call[0]).sort()).toEqual(["Clean.mmd", "Wan.mmd"]);
+  });
+
+  it("refuses files from the computer on Trash", async () => {
+    render();
+    await flush();
+    const event = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [], items: [], dropEffect: "none" } });
+    act(() => void trashButton().dispatchEvent(event));
+    expect(bannerText()).toContain("Trash only takes items that are already in the library.");
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("keeps the warning while auto-refresh is off, including across 60 s and 5 min of waiting", async () => {

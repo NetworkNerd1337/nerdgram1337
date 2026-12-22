@@ -180,7 +180,10 @@ import type { DiagramMeta, DiagramSearchHit, TrashItem, TreeNode } from "../type
 
 type OverTarget =
   | { kind: "folder"; path: string; valid: boolean }
-  | { kind: "pane"; valid: boolean };
+  | { kind: "pane"; valid: boolean }
+  | { kind: "trash"; valid: true };
+
+const TRASH_FILES_MESSAGE = "Trash only takes items that are already in the library. Drop files onto a folder to import them.";
 
 function sameOver(current: OverTarget | null, next: OverTarget | null): boolean {
   if (current === next) return true;
@@ -1650,6 +1653,46 @@ export function DashboardPage() {
     void commitMove(item.path, toFolder, item.type === "folder");
   };
 
+  const markTrash = (event: DragPayload) => {
+    const kind = kindOf(event.dataTransfer);
+    if (kind === "unknown") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (kind === "files" || !dragItemRef.current) {
+      event.dataTransfer.dropEffect = "none";
+      rejectRef.current = TRASH_FILES_MESSAGE;
+      assignOver(null);
+      return;
+    }
+    event.dataTransfer.dropEffect = "move";
+    rejectRef.current = null;
+    assignOver({ kind: "trash", valid: true });
+  };
+
+  const leaveTrash = () => setOver((current) => (current?.kind === "trash" ? null : current));
+
+  // A drop asks the same questions as Delete, or as Move to trash for a selection.
+  const dropOnTrash = (event: DragPayload) => {
+    const kind = kindOf(event.dataTransfer);
+    if (kind === "unknown") return;
+    landedRef.current = true;
+    event.preventDefault();
+    event.stopPropagation();
+    setOver(null);
+    const group = dragGroupRef.current;
+    const item = dragItemRef.current;
+    dragItemRef.current = null;
+    dragGroupRef.current = null;
+    setDragPath(null);
+    if (kind === "files" || !item) {
+      setStatus(null);
+      showWarning(TRASH_FILES_MESSAGE);
+      return;
+    }
+    if (group) void runBulkTrash();
+    else void handleDelete(item.path);
+  };
+
   const markPane = (event: DragEvent<HTMLElement>) => {
     const kind = kindOf(event.dataTransfer);
     if (kind === "unknown") return;
@@ -1657,7 +1700,7 @@ export function DashboardPage() {
     event.stopPropagation();
     if (showTrash) {
       event.dataTransfer.dropEffect = "none";
-      rejectRef.current = "Trash is not a drop target.";
+      rejectRef.current = TRASH_FILES_MESSAGE;
       assignOver(null);
       return;
     }
@@ -1687,7 +1730,7 @@ export function DashboardPage() {
     event.stopPropagation();
     if (showTrash) {
       setStatus(null);
-      showWarning("Trash is not a drop target.");
+      showWarning(TRASH_FILES_MESSAGE);
       setOver(null);
       return;
     }
@@ -1888,22 +1931,10 @@ export function DashboardPage() {
         dropHighlight={folderHighlight}
         onFolderDragOver={markFolder}
         onFolderDrop={dropOnFolder}
-        onTrashDragOver={(event) => {
-          if (kindOf(event.dataTransfer) === "unknown") return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.dataTransfer.dropEffect = "none";
-          rejectRef.current = "Trash is not a drop target.";
-        }}
-        onTrashDrop={(event) => {
-          if (kindOf(event.dataTransfer) === "unknown") return;
-          landedRef.current = true;
-          event.preventDefault();
-          event.stopPropagation();
-          setOver(null);
-          setStatus(null);
-          showWarning("Trash is not a drop target.");
-        }}
+        trashHighlight={over?.kind === "trash"}
+        onTrashDragOver={markTrash}
+        onTrashDragLeave={leaveTrash}
+        onTrashDrop={dropOnTrash}
         cableCounts={cableCounts}
         circuitCounts={circuitCounts}
         runbookCounts={runbookCounts}
@@ -1934,8 +1965,8 @@ export function DashboardPage() {
           ) : null}
         </div>
         <p id="drag-help" className="sr-only">
-          Drag a diagram or folder onto a folder to move it. Move to folder does the same thing from the
-          keyboard. Trash is not a drop target.
+          Drag a diagram or folder onto a folder to move it, or onto Trash in the sidebar to delete it.
+          Move to folder and Delete do the same things from the keyboard.
         </p>
 
         <div className="toolbar">
@@ -2072,7 +2103,7 @@ export function DashboardPage() {
           <p className="tag-filter-empty">No tags in this folder</p>
         ) : null}
         {dragPath ? (
-          <p className="drop-hint">Drop on a folder to move. A highlighted folder can take the item.</p>
+          <p className="drop-hint">Drop on a folder to move, or on Trash to delete. A highlighted folder can take the item.</p>
         ) : null}
         {!showTrash && summary?.status === "ready" && summary.stale ? (
           <p className="health-stale">Diagrams have changed since the last check.</p>

@@ -32,6 +32,11 @@ export type CableFolderDrag = {
   onFolderDragOver: (path: string, event: DragPayload) => void;
   onFolderDragLeave: () => void;
   onFolderDrop: (path: string, event: DragPayload) => void;
+  /** True while a card is over Trash in the sidebar. */
+  trashHighlight: boolean;
+  onTrashDragOver: (event: DragPayload) => void;
+  onTrashDragLeave: () => void;
+  onTrashDrop: (event: DragPayload) => void;
 };
 
 /** What differs between cable map cards and circuit inventory cards. Cable maps are the default. */
@@ -73,6 +78,7 @@ export function useCableMapActions(
   const toastsRef = useRef<ToastItem[]>([]);
   const [dragPath, setDragPath] = useState<string | null>(null);
   const [dropHighlight, setDropHighlight] = useState<{ path: string; valid: boolean } | null>(null);
+  const [trashHighlight, setTrashHighlight] = useState(false);
   const dragItemRef = useRef<DragItem | null>(null);
   const rejectRef = useRef<string | null>(null);
   const landedRef = useRef(false);
@@ -322,6 +328,32 @@ export function useCableMapActions(
     );
   }, [taken]);
 
+  const onTrashDragOver = useCallback((event: DragPayload) => {
+    if (!dragItemRef.current) return;
+    cancelLeave();
+    event.preventDefault();
+    rejectRef.current = null;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    setDropHighlight(null);
+    setTrashHighlight(true);
+  }, []);
+
+  const onTrashDragLeave = useCallback(() => setTrashHighlight(false), []);
+
+  // The drop opens the same question as Delete on the card.
+  const onTrashDrop = useCallback((event: DragPayload) => {
+    const item = dragItemRef.current;
+    setTrashHighlight(false);
+    if (!item) return;
+    event.preventDefault();
+    dragItemRef.current = null;
+    rejectRef.current = null;
+    landedRef.current = true;
+    setDragPath(null);
+    setActionError("");
+    setDeletePath(item.path);
+  }, []);
+
   const notices: ReactNode = (
     <>
       {banner}
@@ -340,6 +372,10 @@ export function useCableMapActions(
     onFolderDragOver,
     onFolderDragLeave,
     onFolderDrop,
+    trashHighlight,
+    onTrashDragOver,
+    onTrashDragLeave,
+    onTrashDrop,
     onDragStart: (event: DragEvent<HTMLElement>, path: string) => {
       const item: DragItem = { path, type: "file" };
       dragItemRef.current = item;
@@ -357,6 +393,7 @@ export function useCableMapActions(
       landedRef.current = false;
       setDragPath(null);
       setDropHighlight(null);
+      setTrashHighlight(false);
       if (!landed && reason) showActionError(reason);
     },
     onDragOver: () => undefined,

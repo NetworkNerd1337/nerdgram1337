@@ -6,6 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** Drag a diagram, a folder, a selection, or a tool document onto **Trash** in the sidebar to [delete it](docs/features.md#move-to). It asks first, the same as Delete, and **Undo** puts it back.
 - **Added:** A rack elevation records [device ports](docs/features.md#device-ports). The new **Ports** tab has a row for each port with its description, type, speed, mode, VLANs, port channel, PoE, IP address, status, and notes. **Add ports** fills a switch from a pattern such as `Gi1/0/1-48, Te1/1/1-4`. The Devices tab shows each device's port count and opens its ports, and ports stay with a device that is renamed or moved. Ports are in CSV, PDF, Print, Share, Present, history compare, and Find a value. The Branch network rack template has two switches with ports.
 - **Added:** Each device port shows the cable runs and circuits [connected to it](docs/features.md#device-ports), with links. Warnings name a port that a cable map or circuit uses and the device does not list, a port with more than one cable, and a port VLAN that is in no linked IP plan. `GET /api/v1/racks/ports` and the MCP tool `nerdgram_port_usage` read the same.
 - **Changed:** The [sidebar](docs/features.md#sidebar-navigation) takes much less height. Rows are smaller and have icons, Syntax reference, Settings, and Trash stay in a bar at the bottom, and the arrow beside **Workspace** or **Tools** shrinks that section to a row of icons.
