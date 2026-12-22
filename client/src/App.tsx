@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CommandPaletteRoot } from "./components/CommandPalette";
 import { DataHealthNotice } from "./components/DataHealthNotice";
+import { ShortcutHost } from "./components/ShortcutHost";
 import { UpdateHost } from "./components/UpdateHost";
 import { WorkspaceReplaceHost } from "./components/WorkspaceReplaceDialog";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -42,6 +43,7 @@ export default function App() {
         <WorkspaceReplaceHost />
         <UpdateHost>
         <DataHealthNotice />
+        <ShortcutHost />
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/new" element={<NewDiagramPage />} />

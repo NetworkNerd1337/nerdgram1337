@@ -21,6 +21,7 @@ import { LintSettings } from "../components/LintSettings";
 import { TokenSettings } from "../components/TokenSettings";
 import { UpdateSettingsFields } from "../components/UpdateHost";
 import { DocsLink } from "../components/DocsLink";
+import { ShortcutSettings } from "../components/ShortcutHost";
 import { SettingsCard, SettingsCardsProvider } from "../components/SettingsCard";
 import { useSettingsCards } from "../lib/settingsCardModel";
 import { SettingsColumns } from "../components/SettingsColumns";
@@ -42,6 +43,7 @@ const SETTINGS_LINKS = [
   ["tokens", "Tokens", "Automation tokens"],
   ["diagram-checks", "Checks", "Diagram checks"],
   ["bookmarks", "Bookmarks", "Bookmarks"],
+  ["shortcut", "Shortcut", "Shortcut"],
   ["app-updates", "Updates", "App updates"],
   ["github-sync", "Sync", "GitHub sync"],
 ] as const;
@@ -252,7 +254,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, app updates, and GitHub sync.
+        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, and GitHub sync.
       </p>
       <SettingsAnchorBar />
 
@@ -268,6 +270,7 @@ export function SettingsPage() {
         <TokenSettings />
         <LintSettings />
         <BookmarkManager />
+        <ShortcutSettings />
         <SettingsCard id="app-updates" title="App updates" summary="Checks GitHub for a newer stable release.">
           <p>
             Version checks are separate from GitHub sync. The sync token is not used. The server

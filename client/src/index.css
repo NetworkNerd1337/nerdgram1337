@@ -7436,6 +7436,94 @@ body[data-presenting="true"] .support-link {
   border-radius: 2px;
 }
 
+.modal.shortcut-modal {
+  width: min(100%, 34rem);
+  max-width: 34rem;
+}
+
+.shortcut-body {
+  display: grid;
+  gap: var(--dialog-gap);
+  padding-bottom: var(--dialog-gap);
+}
+
+.shortcut-body p,
+.shortcut-body h4,
+.shortcut-body ol {
+  margin: 0;
+}
+
+.shortcut-body p,
+.shortcut-body li {
+  color: var(--ink-soft);
+}
+
+.shortcut-body ol {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.3rem;
+}
+
+.shortcut-body section {
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.shortcut-body section label,
+.shortcut-body section input {
+  margin: 0;
+}
+
+.shortcut-body section input {
+  width: 100%;
+}
+
+.shortcut-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.shortcut-preview img {
+  border-radius: 12px;
+}
+
+.shortcut-preview div {
+  display: grid;
+  min-width: 0;
+}
+
+.shortcut-preview span {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-body .shortcut-error {
+  color: var(--danger);
+}
+
+.shortcut-body .shortcut-note {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 12px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+
+.shortcut-status {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.shortcut-status:not(:empty) {
+  margin-bottom: var(--dialog-gap);
+}
+
 .about-support {
   margin: 0.2rem 0 1rem;
   padding: 0.8rem 0.9rem;

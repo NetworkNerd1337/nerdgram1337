@@ -92,6 +92,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Appearance](#appearance)
   - [Settings page](#settings-page)
   - [What follows the choice](#what-follows-the-choice)
+- [Add a shortcut](#add-a-shortcut)
+  - [Shortcut address](#shortcut-address)
 - [Date and time format](#date-and-time-format)
   - [Choices](#choices)
   - [Where the format is used](#where-the-format-is-used)
@@ -1149,7 +1151,7 @@ Color fields under Theme variables show a row of swatches. Workspace colors come
 
 **Appearance** on the settings page (`/settings#appearance`) is **Light**, **Dark**, or **Match system**. Match system is the default. The choice is saved in this browser. It is not an account, and it is not stored on the server. Each settings card collapses to its title, a one-line summary, and a chevron that points right when closed and down when open. Appearance starts open. The other cards start collapsed. This browser remembers which ones you opened. **Expand all** and **Collapse all** sit with the jump links, as two small buttons.
 
-The jump labels are short: Data, Look, Dates, Presets, Host, Folder, Name, Tokens, Checks, Bookmarks, Updates, and Sync. Each link's name and tooltip are the full card title. The bar stays on one line and scrolls sideways when it does not fit. Those links stay pinned while you scroll and mark the section in view. Opening a link for a collapsed card expands it, highlights it, and scrolls it into view. A deep link such as `/settings#host` does the same. On a wide window the cards sit in two columns of about the same height, so a tall card does not leave a large empty gap.
+The jump labels are short: Data, Look, Dates, Presets, Host, Folder, Name, Tokens, Checks, Bookmarks, Shortcut, Updates, and Sync. Each link's name and tooltip are the full card title. The bar stays on one line and scrolls sideways when it does not fit. Those links stay pinned while you scroll and mark the section in view. Opening a link for a collapsed card expands it, highlights it, and scrolls it into view. A deep link such as `/settings#host` does the same. On a wide window the cards sit in two columns of about the same height, so a tall card does not leave a large empty gap.
 
 **GitHub sync** is the full-width card at the bottom, after that block. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [GitHub sync](github-sync.md). Below about 1100 pixels every card stacks in one column, and GitHub sync is still last.
 
@@ -1166,6 +1168,30 @@ Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled as local font files. A pa
 A diagram's theme, look, and layout stay in the file. Diagram **Present** uses that diagram theme on its own light control bar, the same as before.
 
 **Present** for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they use a softer palette than the editor, made for projectors and large screens: a sage-gray page, off-white tables, cards, and panels in place of pure white, and slightly softer text and lines. Body text keeps at least 7:1 contrast and secondary text at least 4.5:1. The editors and diagram Present keep their usual colors. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
+
+## Add a shortcut
+
+**Add shortcut** puts an icon named **NerdGram1337** on the desktop, Dock, or Home Screen. Open it from the **Shortcut** card in Settings (`/settings#shortcut`), from About, or from the command palette. It is a link to the running app, not a separate program. NerdGram still has to be running.
+
+The dialog shows what this browser can do:
+
+| Browser | What you get |
+| --- | --- |
+| Chrome or Edge | An **Install NerdGram1337** button when the browser offers it. The browser asks you to confirm. When it does not offer it, such as when NerdGram is already installed or the page is plain HTTP on a network address, the dialog lists the menu steps |
+| Safari on a Mac | The steps for **File > Add to Dock**, in macOS Sonoma or later |
+| iPhone and iPad | The steps for **Share > Add to Home Screen** |
+| Android | The steps for **Add to Home screen** in the browser menu |
+| Any browser on a computer | **Download shortcut**: `NerdGram1337.webloc` on a Mac, and `NerdGram1337.html` on Windows and Linux. It opens the default browser and has a plain icon |
+
+### Shortcut address
+
+The default address is `http://localhost:8787`. The dialog starts with the address you are using now. You can change it for the downloaded file. The browser's own install, Dock, and Home Screen commands always use the page that is open, so open NerdGram at the address you want first. After you change the host or port, create the shortcut again.
+
+`localhost` means the device you are on. A phone needs the network address of the computer that runs NerdGram, and that computer has to accept it. See [Host](configuration.md).
+
+A Dock app from Safari and an iPhone or iPad Home Screen icon keep their own browser settings. Appearance and other choices saved in the browser start at their defaults there. Diagrams are on the server, so they are the same.
+
+NerdGram adds no service worker and keeps no offline copy.
 
 ## Date and time format
 
