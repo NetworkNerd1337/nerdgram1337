@@ -8,6 +8,9 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import {
   STEP_GROUP_CHOICES,
   addStep,
@@ -172,7 +175,45 @@ export function StepGrid({
 
   const locked = readOnly || presenting;
   const filtered = filter.trim() !== "" && groups.every((item) => item.steps.length === 0) && doc.steps.length > 0;
-  const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
+  const moveBlocked = readOnly || group !== "none" || filter.trim() !== "";
+  const moveDisabled = moveBlocked || targetIds().length === 0;
+  const openBulkEdit = () => {
+    setBulkStatus("");
+    setBulkPatch({});
+    setBulkOpen(true);
+  };
+  const openHref = useOpenHref();
+  const rowMenu = useRowMenu({
+    rows: doc.steps,
+    selected,
+    plural: "steps",
+    cell: "data-step-cell",
+    build: (ids, id, column) => {
+      const step = doc.steps.find((item) => item.id === id);
+      if (!step || presenting) return [];
+      const one = ids.length === 1;
+      const target = one ? stepTargetDocument(step.target, targets) : null;
+      return rowActionItems({
+        count: ids.length,
+        open: [target !== null && { label: "Open target", onSelect: () => openHref(libraryEditHref(target)) }],
+        ...(readOnly
+          ? {}
+          : {
+              duplicate: () => changeAndReveal(ids.reduce(duplicateStep, doc)),
+              fillDown: {
+                column: columns.find((item) => item.id === column)?.label,
+                run: () => onChange(fillDownVisibleSteps(doc, column, visibleIds(), id, stepFieldValue(step, column), one ? [] : ids)),
+              },
+              move: moveBlocked ? undefined : (direction) => changeAndReveal(moveSteps(doc, ids, direction), ids[0]),
+              bulkEdit: openBulkEdit,
+              remove: () => {
+                onChange(deleteSteps(doc, ids));
+                setSelected((current) => current.filter((item) => !ids.includes(item)));
+              },
+            }),
+      });
+    },
+  });
 
   return (
     <div className="cable-grid-wrap">
@@ -253,11 +294,7 @@ export function StepGrid({
             type="button"
             className="btn"
             disabled={readOnly || selected.length === 0}
-            onClick={() => {
-              setBulkStatus("");
-              setBulkPatch({});
-              setBulkOpen(true);
-            }}
+            onClick={openBulkEdit}
           >
             Bulk edit
           </button>
@@ -325,6 +362,7 @@ export function StepGrid({
                   listId={listId}
                   doc={doc}
                   onToggle={toggleSelected}
+                  menu={rowMenu}
                   onChange={onChange}
                   onFocus={setFocus}
                   onMove={moveFocus}
@@ -449,6 +487,7 @@ function GroupRows({
   listId,
   doc,
   onToggle,
+  menu,
   onChange,
   onFocus,
   onMove,
@@ -466,6 +505,7 @@ function GroupRows({
   listId: string;
   doc: RunbookDocument;
   onToggle: (id: string, on: boolean) => void;
+  menu: RowMenu;
   onChange: (next: RunbookDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
@@ -488,16 +528,20 @@ function GroupRows({
         const name = stepLabel(step, numbers);
         const status = step.status.trim().toLowerCase().replace(/\s+/g, "-");
         return (
-          <tr key={step.id} data-status={status || undefined}>
+          <tr key={step.id} data-status={status || undefined} {...menu.row(step.id, name)}>
             {presenting ? null : (
               <td>
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  aria-label={`Select ${name}`}
-                  checked={selected.includes(step.id)}
-                  onChange={(event) => onToggle(step.id, event.target.checked)}
-                />
+                {menu.tools(
+                  step.id,
+                  name,
+                  <input
+                    type="checkbox"
+                    disabled={readOnly}
+                    aria-label={`Select ${name}`}
+                    checked={selected.includes(step.id)}
+                    onChange={(event) => onToggle(step.id, event.target.checked)}
+                  />,
+                )}
               </td>
             )}
             <td className="runbook-step-number" title={name}>

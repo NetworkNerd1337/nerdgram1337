@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "../components/Modal";
+import { useRowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import { FIBER_SPLICES_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, rowIdOf, useRowPager } from "../components/SectionPager";
 import { confirmChoice } from "../lib/confirmChoice";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -84,6 +86,28 @@ export function FiberSplicesView({
 
   const spliceList = sortedSplices(doc, id);
   const splicePager = useRowPager(spliceList, rowIdOf, { storageKey: FIBER_SPLICES_PAGE_KEY, resetKey: id });
+
+  const strandOf = (splice: FiberSplice) => (splice.fromStrand && trunkById(doc, splice.fromTrunk) ? { trunkId: splice.fromTrunk, strand: splice.fromStrand } : null);
+  const rowMenu = useRowMenu({
+    rows: spliceList,
+    selected,
+    plural: "splices",
+    build: (ids, spliceId) => {
+      const splice = spliceList.find((item) => item.id === spliceId);
+      if (!splice) return [];
+      const strand = ids.length === 1 ? strandOf(splice) : null;
+      return rowActionItems({
+        count: ids.length,
+        open: [strand && { label: "Trace", onSelect: () => setTracing(strand) }],
+        remove: readOnly
+          ? undefined
+          : () => {
+              onChange(deleteSplices(doc, ids));
+              setSelected((current) => current.filter((item) => !ids.includes(item)));
+            },
+      });
+    },
+  });
 
   const add = () => {
     const result = addClosure(doc, { label: `SC-${(doc.closures?.length ?? 0) + 1}` });
@@ -301,21 +325,25 @@ export function FiberSplicesView({
                 const to = trunkById(doc, splice.toTrunk);
                 const fromColor = from && splice.fromStrand && splice.fromStrand <= from.strands ? strandPosition(from, splice.fromStrand) : null;
                 const toColor = to && splice.toStrand && splice.toStrand <= to.strands ? strandPosition(to, splice.toStrand) : null;
-                const traceable = Boolean(from && splice.fromStrand);
+                const strand = strandOf(splice);
                 return (
-                  <tr key={splice.id}>
+                  <tr key={splice.id} {...rowMenu.row(splice.id, `Splice ${splicePager.start + index + 1}`)}>
                     <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${name}`}
-                        disabled={readOnly}
-                        checked={selected.includes(splice.id)}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked ? [...current, splice.id] : current.filter((item) => item !== splice.id),
-                          )
-                        }
-                      />
+                      {rowMenu.tools(
+                        splice.id,
+                        name,
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${name}`}
+                          disabled={readOnly}
+                          checked={selected.includes(splice.id)}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked ? [...current, splice.id] : current.filter((item) => item !== splice.id),
+                            )
+                          }
+                        />,
+                      )}
                     </td>
                     <td className="fiber-short">
                       <FiberText label={`Tray for ${name}`} hideLabel value={splice.tray} readOnly={readOnly} onCommit={setSplice(splice.id, "tray")} />
@@ -411,9 +439,9 @@ export function FiberSplicesView({
                       <button
                         type="button"
                         className="btn btn-ghost"
-                        disabled={!traceable}
+                        disabled={!strand}
                         aria-label={`Trace the strand in ${name}`}
-                        onClick={() => setTracing({ trunkId: splice.fromTrunk, strand: splice.fromStrand })}
+                        onClick={() => setTracing(strand)}
                       >
                         Trace
                       </button>

@@ -15,7 +15,7 @@ type MenuRequest = {
   /** The pointer position, or the button the menu hangs from. */
   at: { x: number; y: number } | HTMLElement;
   /** Gets the focus back when the menu closes. */
-  returnFocus: HTMLElement | null;
+  returnFocus: HTMLElement | SVGElement | null;
   onClose?: () => void;
 };
 

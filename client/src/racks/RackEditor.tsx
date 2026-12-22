@@ -31,13 +31,16 @@ import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { touchRecent, readRecent, rewriteRecent, writeRecent } from "../lib/recent";
-import { addRow, updateRow } from "../../../server/src/racks/grid.ts";
+import { addRow, tableRowLabel, updateRow } from "../../../server/src/racks/grid.ts";
 import {
   DEFAULT_RACKS_NAME,
   normalizeRackElevation,
+  tableRows,
   type RackElevationDocument,
   type RackTable,
 } from "../../../server/src/racks/model.ts";
+import { portCounts, portDeviceKey, roleHasPorts } from "../../../server/src/racks/ports.ts";
+import type { LibraryMenuItem } from "../lib/libraryMenu";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
@@ -56,7 +59,7 @@ import { useDocumentUsage } from "../hooks/useDocumentUsage";
 import { RackCableWhereUsed } from "./RackCableWhereUsed";
 import { useRackPlans } from "../hooks/useRackPlans";
 import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
-import { RackElevationView, RackSummaryLine, RackTotalsTable } from "./RackElevationView";
+import { RackElevationView, RackSummaryLine, RackTotalsTable, type RackDrawingItem } from "./RackElevationView";
 import {
   DEFAULT_ELEVATION_VIEW,
   downloadElevationRaster,
@@ -168,7 +171,7 @@ export function RackEditor({
   const [portDevice, setPortDevice] = useState("");
   /** The device Add ports opens for. Blank lets the dialog choose, and null is closed. */
   const [addPortsTo, setAddPortsTo] = useState<string | null>(null);
-  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => {
+  const { openAt, linkKey, clearOpenAt, goTo } = useOpenAt((place) => {
     setPortDevice("");
     setView(viewFromParam(place.view));
   });
@@ -206,6 +209,32 @@ export function RackEditor({
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const openImpact = useOpenImpact(path, setError);
+  /** Right-click in the elevation picture: the item's row, its ports, and what depends on it. */
+  const drawingMenu = ({ table, id }: RackDrawingItem) => {
+    const row = doc ? tableRows(doc, table).find((item) => item.id === id) : undefined;
+    if (!doc || !row) return { title: "", items: [] };
+    const named = (row.name ?? "").trim() !== "";
+    const impactKind = table === "devices" ? "device" : table === "pdus" ? "pdu" : null;
+    const ports = named && table === "devices" ? (portCounts(doc).get(portDeviceKey(row.rack ?? "", row.name ?? "")) ?? 0) : 0;
+    const items: LibraryMenuItem[] = [
+      { label: `Show in ${RACK_VIEWS.find((item) => item.id === table)?.label} table`, onSelect: () => goTo({ view: table, row: id, field: "" }) },
+    ];
+    if (table === "racks") {
+      const alone = elevationView.rackId === id;
+      items.push({ label: alone ? "Show every rack" : "Show only this rack", onSelect: () => setElevationView({ ...elevationView, rackId: alone ? "" : id }) });
+    }
+    if (ports > 0) {
+      items.push({
+        label: "Show ports",
+        onSelect: () => {
+          setPortDevice(id);
+          setView("ports");
+        },
+      });
+    } else if (named && table === "devices" && !readOnly && roleHasPorts(row.role ?? "")) items.push({ label: "Add ports", onSelect: () => setAddPortsTo(id) });
+    if (named && impactKind && openImpact) items.push({ label: "Impact", onSelect: () => openImpact(impactKind, id) });
+    return { title: tableRowLabel(doc, table, id), items };
+  };
   const escalateToRunbook = useEscalateToRunbook(path, (message) => {
     setHistoryOpen(false);
     setError(message);
@@ -1126,7 +1155,7 @@ export function RackEditor({
             aria-labelledby={`racks-tab-${view}`}
           >
             {view === "elevation" ? (
-              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} />
+              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} menuFor={drawingMenu} />
             ) : view === "site" ? (
               <RackSite
                 key={linkKey}

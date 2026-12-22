@@ -53,6 +53,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
     - [Reordering](#reordering)
   - [Diagram health count](#diagram-health-count)
   - [File and folder menu](#file-and-folder-menu)
+  - [Table row menu](#table-row-menu)
+  - [Drawing menu](#drawing-menu)
   - [Select](#select)
   - [Move to](#move-to)
   - [Folder chooser](#folder-chooser)
@@ -395,6 +397,7 @@ With layers on, clicking a node or a link in the preview opens the **inspector**
 - **Physical**, **Switching**, **Routing**, and **WAN** sections, with the lens colors, show what the linked documents say about the element's own tags: the cable from the [cable map](#link-a-diagram-to-a-cable-map), the VLANs from the [IP plan](#link-a-diagram-to-an-ip-plan), the subnets and VRFs, and the circuit from the [circuit inventory](#link-a-diagram-to-a-circuit-inventory). On a node, **Physical** also shows the device from a [rack elevation](#link-a-diagram-to-a-rack-elevation): its rack, units, face, status, role, model, and power feeds. Each section has **Open in cable map**, **Open in rack elevation**, **Open in IP plan**, or **Open in circuit inventory** for the document that defines the value. A value no linked document defines is marked ⚠. A section with nothing tagged says so, such as **No circuit on this link.**
 - **Tags** lists the element's tags as chips. **×** on a chip removes that tag from the element's tag lines, and a line left with no tags is removed. **Add tag** adds one or more tags typed in the box, separated by spaces, and suggests the tags the diagram already uses. Both edit the `%% nerdgram:tag` lines in the code, so they save and undo like typing.
 - **Show in code** selects the element's tag line in the code, or the element itself when it has no tag line.
+- Right-click an element for **Show in code**, **Add tag**, and its linked documents without opening the inspector. See [Drawing menu](#drawing-menu).
 - **Add from** opens **Add from IP plan**, **Add from cable map**, **Add from circuit inventory**, or **Add from rack elevation**.
 
 A read-only diagram shows the inspector without the chip buttons, **Add tag**, and **Add from**. The inspector is not in the file, Present, or the exports.
@@ -813,7 +816,44 @@ Right-click any file or folder in the library, anywhere it is listed, and you ge
 - In Recent, **Remove from Recent** takes the entry off the list and leaves the file alone. In Bookmarks, **Actions** still arranges the bookmark. A missing file has no ⋮ menu.
 - The Menu key, or Shift+F10, opens the menu on the focused item. Up, Down, Home, End, and the first letter of an action move through it. Enter chooses, and Escape closes it and returns to the item.
 - In the sidebar tree, ⋮ appears when you point at a row or focus it. A touch screen always shows it.
-- Everywhere else, such as text boxes, the editor, previews, and empty space, right-click opens the browser's own menu. Hold Shift to get the browser's menu on a file or folder.
+- Table rows in the tools and devices in drawings have menus too. See [Table row menu](#table-row-menu) and [Drawing menu](#drawing-menu).
+- Everywhere else, such as text boxes, the code, and empty space, right-click opens the browser's own menu, with paste and spelling. Hold Shift to get the browser's menu on a file or folder.
+
+### Table row menu
+
+Right-click a row in any table you can edit in a tool, or choose **⋮** beside its checkbox, for the actions that apply to that row.
+
+| Table | What the menu offers |
+| --- | --- |
+| Cable map **Schedule** | Duplicate, Fill down, Impact, Open in circuit inventory, Delete |
+| Cable map **Fiber strands** | Trace, Open in circuit inventory |
+| Cable map **Splices** | Trace, Delete |
+| Circuit inventory | Duplicate, Fill down, Impact, Delete |
+| Change runbook steps | Duplicate, Fill down, Move up, Move down, Open target, Delete |
+| Rack elevation **Racks**, **Devices**, **Ports**, and **Power** | Duplicate, Fill down, Move up, Move down, Show ports or Add ports, Impact, Delete |
+| IP and VLAN plan **Subnets**, **VLANs**, and **Hosts** | Duplicate, Fill down, Move up, Move down, Next free subnet, Open rack, Delete |
+
+- The menu lists only what works on that row. **Impact** needs a name or ID, and **Move up** and **Move down** need the table in its own order, with no group, sort, or filter.
+- **Fill down** appears when you right-click a cell. It copies that cell to the rows below it.
+- Right-click one of several selected rows and the menu acts on all of them, with the number in each action, such as **Delete 3 rows**. **Bulk edit** joins the menu then. Right-click a row that is not selected and the menu acts on that row alone. The selection stays as it is.
+- Pasting works as before. In the cell you are typing in, and on selected text, right-click opens the browser's menu with paste and spelling. So does a long press in a cell on a touch screen, and so does a link in a row. Hold Shift to get the browser's menu anywhere on a row.
+- A read-only document offers only what changes nothing, such as **Impact** and **Trace**. Present has no row menus.
+
+### Drawing menu
+
+Right-click a device or link in a drawing for the actions that apply to it.
+
+| Drawing | What the menu offers |
+| --- | --- |
+| The editor's preview, on a node or link | Open link, Show in code, Inspect, Add tag, Impact, and Open in cable map, rack elevation, circuit inventory, or IP plan |
+| The 3-D and 2-D [topology views](#topology-view), on a device or link | Show details, Impact, and Open in cable map, rack elevation, circuit inventory, or IP plan |
+| The picture of a rack [elevation](#elevation), on a device, PDU, or rack | Show in the Devices, Power, or Racks table, Show ports or Add ports, Impact, Show only this rack or Show every rack |
+
+- **Inspect** and **Add tag** need [layers on](#turning-layers-on). **Impact** and the **Open in** actions come from the element's tags and the documents the diagram links. When a tool has several, each action names its item, such as **Open VLAN 10 in IP plan**, up to four for each tool. The [inspector](#inspector) lists them all.
+- In the 3-D view, dragging with the right button still pans. The menu opens only for a right-click without a drag.
+- Empty space, selected text, and drawings with no nodes or links, such as a pie chart, keep the browser's menu. Hold Shift to get the browser's menu on an item. The 3-D view has no browser menu.
+- On a touch screen, a long press opens the menu where the browser reports one. Safari on iPhone and iPad does not. Tap the item there to open the inspector or the device's details.
+- Present has no drawing menus.
 
 ### Select
 

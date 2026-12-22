@@ -8777,6 +8777,31 @@ button.breadcrumb-current {
   color: var(--accent);
 }
 
+/* A table row's checkbox and its button share one cell. */
+.row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding-left: 0.25rem;
+}
+
+/* Table cells stretch their inputs. A checkbox keeps its own size, so the button sits beside it. */
+.cable-table .row-tools input[type="checkbox"] {
+  flex: none;
+  width: auto;
+}
+
+@media (pointer: coarse) {
+  .row-tools {
+    gap: 0.5rem;
+  }
+
+  .row-tools .library-more {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
 .card-actions {
   align-items: center;
 }
@@ -10594,6 +10619,13 @@ path.is-inspected {
 /* A lens leaves these out. As faint as a dimmed node in the editor preview. */
 .topology-flat .is-lens-dim {
   opacity: 0.22;
+}
+/* A link is thin, so a wider line that is not drawn takes the right-click. */
+.topology-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 0.3;
+  pointer-events: stroke;
 }
 .topology-hit {
   fill: transparent;

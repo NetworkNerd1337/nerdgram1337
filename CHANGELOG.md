@@ -6,6 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** Right-click a row in any tool table, or use its new **⋮** button, for a [menu of its actions](docs/features.md#table-row-menu): Duplicate, Fill down, Move up, Move down, Impact, Trace, Delete, and more. On one of several selected rows, it acts on all of them. The cell you are typing in and selected text keep the browser's menu, so paste works as before.
+- **Added:** Right-click a device or link in the editor's preview, the topology views, or a rack elevation for a [menu of its actions](docs/features.md#drawing-menu): Show in code, Inspect, Add tag, Impact, and its linked documents. Dragging with the right button in the 3-D view still pans.
 - **Added:** Right-click any file or folder in the library to open a [menu of its actions](docs/features.md#file-and-folder-menu). It works on the dashboard, search results, the tool start screens, the sidebar tree, Recent, Bookmarks, Diagram health, Who's editing, and Trash. A **⋮** button opens the same menu for touch and the keyboard, and right-click on a selection acts on all of it.
 - **Changed:** Dashboard cards and rows show **Bookmark**, **Present**, and **⋮**. Share, Rename, Move to folder, Duplicate, and Delete moved into the ⋮ menu.
 - **Fixed:** Undoing a rename or move, and renaming or moving from a tool's start screen, keeps the entry in Recent.

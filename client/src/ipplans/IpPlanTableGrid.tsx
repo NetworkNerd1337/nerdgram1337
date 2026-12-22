@@ -8,6 +8,9 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import { racksEditHref } from "../lib/rackPaths";
 import { NextFreeSubnetDialog } from "./NextFreeSubnetDialog";
 import {
@@ -243,7 +246,13 @@ export function IpPlanTableGrid({
 
   const locked = readOnly || presenting;
   const filtered = filter.trim() !== "" && groups.every((item) => item.rows.length === 0) && rows.length > 0;
-  const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
+  const moveBlocked = readOnly || group !== "none" || filter.trim() !== "";
+  const moveDisabled = moveBlocked || targetIds().length === 0;
+  const openBulkEdit = () => {
+    setBulkStatus("");
+    setBulkPatch({});
+    setBulkOpen(true);
+  };
   const showFacts = table === "subnets";
   const showOverlap = showFacts && approved.size > 0;
   const showHostCount = hostsPerSubnet !== null;
@@ -264,6 +273,41 @@ export function IpPlanTableGrid({
     setHint(`Added ${candidates.length} ${candidates.length === 1 ? "host" : "hosts"} from rack device management addresses.`);
     changeAndReveal(next, next.hosts[doc.hosts.length]?.id);
   };
+  const openHref = useOpenHref();
+  const rowMenu = useRowMenu({
+    rows,
+    selected,
+    plural: spec.nounPlural,
+    cell: "data-ipplan-cell",
+    build: (ids, id, column) => {
+      const row = rows.find((item) => item.id === id);
+      if (!row || presenting) return [];
+      const one = ids.length === 1;
+      const rackPath = one && table === "hosts" ? deviceRacks.get((row.device ?? "").trim().toLowerCase()) : undefined;
+      return rowActionItems({
+        count: ids.length,
+        open: [
+          one && table === "subnets" && !readOnly && { label: "Next free subnet", onSelect: () => setNextFree({ vrf: row.vrf ?? "" }) },
+          rackPath !== undefined && { label: "Open rack", onSelect: () => openHref(racksEditHref(rackPath)) },
+        ],
+        ...(readOnly
+          ? {}
+          : {
+              duplicate: () => changeAndReveal(ids.reduce((next, item) => duplicateRow(next, table, item), doc)),
+              fillDown: {
+                column: columns.find((item) => item.id === column)?.label,
+                run: () => onChange(fillDownVisibleRows(doc, table, column, visibleIds(), id, rowFieldValue(row, column), one ? [] : ids)),
+              },
+              move: moveBlocked ? undefined : (direction) => changeAndReveal(moveRows(doc, table, ids, direction), ids[0]),
+              bulkEdit: openBulkEdit,
+              remove: () => {
+                onChange(deleteRows(doc, table, ids));
+                setSelected((current) => current.filter((item) => !ids.includes(item)));
+              },
+            }),
+      });
+    },
+  });
 
   return (
     <div className="cable-grid-wrap">
@@ -363,11 +407,7 @@ export function IpPlanTableGrid({
             type="button"
             className="btn"
             disabled={readOnly || selected.length === 0}
-            onClick={() => {
-              setBulkStatus("");
-              setBulkPatch({});
-              setBulkOpen(true);
-            }}
+            onClick={openBulkEdit}
           >
             Bulk edit
           </button>
@@ -472,6 +512,7 @@ export function IpPlanTableGrid({
                   unapproved={unapproved}
                   onRevokeOverlap={onRevokeOverlap}
                   onToggle={toggleSelected}
+                  menu={rowMenu}
                   onChange={onChange}
                   onFocus={setFocus}
                   onMove={moveFocus}
@@ -620,6 +661,7 @@ function GroupRows({
   unapproved,
   onRevokeOverlap,
   onToggle,
+  menu,
   onChange,
   onFocus,
   onMove,
@@ -645,6 +687,7 @@ function GroupRows({
   unapproved: Set<string>;
   onRevokeOverlap?: (overlap: SubnetOverlap) => void;
   onToggle: (id: string, on: boolean) => void;
+  menu: RowMenu;
   onChange: (next: IpPlanDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
@@ -670,16 +713,20 @@ function GroupRows({
         const rowClass = allowed.length > 0 ? "ipplan-row-overlap-approved" : unapproved.has(row.id) ? "ipplan-row-overlap" : undefined;
         const facts = showFacts ? subnetFacts({ prefix: row.prefix ?? "", dhcpStart: row.dhcpStart ?? "", dhcpEnd: row.dhcpEnd ?? "" }) : null;
         return (
-          <tr key={row.id} data-status={status || undefined} className={rowClass}>
+          <tr key={row.id} data-status={status || undefined} className={rowClass} {...menu.row(row.id, name)}>
             {presenting ? null : (
               <td>
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  aria-label={`Select ${name}`}
-                  checked={selected.includes(row.id)}
-                  onChange={(event) => onToggle(row.id, event.target.checked)}
-                />
+                {menu.tools(
+                  row.id,
+                  name,
+                  <input
+                    type="checkbox"
+                    disabled={readOnly}
+                    aria-label={`Select ${name}`}
+                    checked={selected.includes(row.id)}
+                    onChange={(event) => onToggle(row.id, event.target.checked)}
+                  />,
+                )}
               </td>
             )}
             {columns.map((column) => (

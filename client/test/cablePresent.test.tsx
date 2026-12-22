@@ -111,7 +111,7 @@ describe("cable map present", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     act(() => {
-      root?.render(<CableGrid doc={doc} presenting readOnly onChange={() => undefined} />);
+      root?.render(<MemoryRouter><CableGrid doc={doc} presenting readOnly onChange={() => undefined} /></MemoryRouter>);
     });
     const cell = host.querySelector("td.cable-id-cell input");
     expect(cell?.getAttribute("value") ?? (cell as HTMLInputElement | null)?.value).toBe("MDF-IDF1-01");

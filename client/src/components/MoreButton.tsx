@@ -1,8 +1,19 @@
 import { useState } from "react";
 import { closeLibraryMenu, libraryMenuOpenFor, openLibraryMenu, type LibraryMenuItem } from "../lib/libraryMenu";
 
-/** The ⋮ button on a file or folder. It opens the same menu as right-click. */
-export function MoreButton({ label, items, className = "" }: { label: string; items: () => readonly LibraryMenuItem[]; className?: string }) {
+/** The ⋮ button on a file, a folder, or a table row. It opens the same menu as right-click. */
+export function MoreButton({
+  label,
+  title,
+  items,
+  className = "",
+}: {
+  label: string;
+  /** The menu's heading when it is not the label, such as the number of ticked rows. */
+  title?: () => string;
+  items: () => readonly LibraryMenuItem[];
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <button
@@ -19,7 +30,7 @@ export function MoreButton({ label, items, className = "" }: { label: string; it
           closeLibraryMenu();
           return;
         }
-        openLibraryMenu({ title: label, items: items(), at: button, returnFocus: button, onClose: () => setOpen(false) });
+        openLibraryMenu({ title: title?.() ?? label, items: items(), at: button, returnFocus: button, onClose: () => setOpen(false) });
         setOpen(true);
       }}
     >

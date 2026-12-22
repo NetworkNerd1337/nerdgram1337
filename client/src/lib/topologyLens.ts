@@ -1,6 +1,7 @@
 import { applyLayer, layerChoices, parseElementTags, parseTagRef, type ElementTags, type LayerCatalog, type LayerChoice } from "../../../server/src/diagramLayers.ts";
 import { diagramTagElements } from "../../../server/src/diagramTags.ts";
 import { diagramConfigKey, parseDiagram } from "./frontMatter";
+import { elementTags } from "./inspector";
 import { choiceAvailable } from "./layerPreview";
 import { effectiveLens, lensById, type LensId } from "./lenses";
 import { isFineChoice } from "./viewPicker";
@@ -63,19 +64,23 @@ function pairKey(a: string, b: string): string {
   return a < b ? `${a}\n${b}` : `${b}\n${a}`;
 }
 
+/** The diagram's nodes and links, and the topology device or link each one draws. */
+type TopologyRefs = {
+  nodes: { id: string }[];
+  edges: { from: string; to: string }[];
+  /** A device ID to its node ID. A device the diagram does not draw is left out. */
+  devices: Map<string, string>;
+  /** A link ID to its tag reference, such as `core>edge#0`. */
+  links: Map<string, string>;
+  /** The diagram's links between the same two nodes, for a link with none of its own. */
+  spare: Map<string, string[]>;
+};
+
 /**
- * What the topology view dims for this view of the diagram. A device the
- * diagram does not draw is dimmed, and so is a link between devices the
- * diagram does not join. Parallel links pair up in order with the diagram's
- * links between the same two nodes.
+ * Match devices and links to the diagram. Parallel links pair up in order
+ * with the diagram's links between the same two nodes.
  */
-export function topologyDim(
-  source: string,
-  choice: LayerChoice,
-  devices: readonly TopologyDeviceRef[],
-  links: readonly TopologyLinkRef[],
-): TopologyDim {
-  if (choice.kind === "all") return NONE;
+function topologyRefs(source: string, devices: readonly TopologyDeviceRef[], links: readonly TopologyLinkRef[]): TopologyRefs {
   const elements = diagramTagElements(source).filter((element) => element.found);
   const nodes: { id: string }[] = [];
   const byKey = new Map<string, string>();
@@ -95,17 +100,11 @@ export function topologyDim(
     const key = node.id.toLowerCase();
     if (!byKey.has(key)) byKey.set(key, node.id);
   }
-  const shown = applyLayer(parseElementTags(source), nodes, edges, choice);
-  const shownNodes = new Set(shown.nodes);
-  const shownEdges = new Set(shown.edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`));
-
   const nodeOf = new Map<string, string>();
-  const dimDevices = new Set<string>();
   for (const device of devices) {
     const name = device.name.trim().toLowerCase();
     const node = byKey.get(name) ?? byKey.get(idKey(device.name)) ?? byKey.get(device.id.toLowerCase());
     if (node) nodeOf.set(device.id, node);
-    if (!node || !shownNodes.has(node)) dimDevices.add(device.id);
   }
 
   // The diagram's links between each pair of nodes, either way round, in order.
@@ -121,21 +120,62 @@ export function topologyDim(
     pairEdges.set(key, list);
   }
   const used = new Map<string, number>();
-  const dimLinks = new Set<string>();
+  const linkRefs = new Map<string, string>();
+  const spare = new Map<string, string[]>();
   for (const link of links) {
     const a = nodeOf.get(link.localDevice);
     const b = nodeOf.get(link.remoteDevice);
-    if (!a || !b) {
-      dimLinks.add(link.id);
-      continue;
-    }
+    if (!a || !b) continue;
     const key = pairKey(a, b);
     const list = pairEdges.get(key) ?? [];
     const index = used.get(key) ?? 0;
     used.set(key, index + 1);
     const match = list[index];
-    const visible = match ? shownEdges.has(match) : list.some((ref) => shownEdges.has(ref));
-    if (!visible) dimLinks.add(link.id);
+    if (match) linkRefs.set(link.id, match);
+    else spare.set(link.id, list);
   }
-  return { devices: dimDevices, links: dimLinks };
+  return { nodes, edges, devices: nodeOf, links: linkRefs, spare };
+}
+
+/**
+ * What the topology view dims for this view of the diagram. A device the
+ * diagram does not draw is dimmed, and so is a link between devices the
+ * diagram does not join. A link beyond the diagram's parallel links shows when
+ * any link between the same two nodes does.
+ */
+export function topologyDim(
+  source: string,
+  choice: LayerChoice,
+  devices: readonly TopologyDeviceRef[],
+  links: readonly TopologyLinkRef[],
+): TopologyDim {
+  if (choice.kind === "all") return NONE;
+  const refs = topologyRefs(source, devices, links);
+  const shown = applyLayer(parseElementTags(source), refs.nodes, refs.edges, choice);
+  const shownNodes = new Set(shown.nodes);
+  const shownEdges = new Set(shown.edges.map((edge) => `${edge.from}>${edge.to}#${edge.n}`));
+  const linkShown = (id: string): boolean => {
+    const ref = refs.links.get(id);
+    return ref ? shownEdges.has(ref) : (refs.spare.get(id) ?? []).some((other) => shownEdges.has(other));
+  };
+  return {
+    devices: new Set(devices.filter((device) => !shownNodes.has(refs.devices.get(device.id) ?? "")).map((device) => device.id)),
+    links: new Set(links.filter((link) => !linkShown(link.id)).map((link) => link.id)),
+  };
+}
+
+/** The diagram's tags on a topology device or link. */
+export function topologyTags(
+  source: string,
+  devices: readonly TopologyDeviceRef[],
+  links: readonly TopologyLinkRef[],
+  target: { device: string } | { link: string },
+): readonly string[] {
+  const refs = topologyRefs(source, devices, links);
+  if ("device" in target) {
+    const ref = refs.devices.get(target.device);
+    return ref ? elementTags(source, { kind: "node", ref }) : [];
+  }
+  const ref = refs.links.get(target.link);
+  return ref ? elementTags(source, { kind: "link", ref }) : [];
 }
