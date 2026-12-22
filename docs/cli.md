@@ -57,7 +57,7 @@ An info note, such as a case-insensitive disk, prints as `Info:` and does not ch
 
 It does not change diagrams. `--restore <ts>` copies that quarantine set back. Both refuse while a live server holds the lock. Stop the app first, or restore a quarantine set from Settings. `--url http://127.0.0.1:8787` reads `GET /api/doctor` from a running server instead of the local folder. `--json` prints one JSON object and nothing else. Success is `{"ok":true, ...}` with that command's fields, such as `path`, `hits`, `diagnostics`, `folders`, and `files`. Failure is `{"ok":false,"error","status"}` on stdout, and the process exits `1`.
 
-`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse, or `null` when it does not. `code` is set when one is known. Exit 0 is success. Exit 1 is a runtime error or a lint finding. Exit 2 is a usage error, including an unknown flag, or a degraded doctor report. `ok` is true only for exit 0. `--quiet` and `-q` hide the human success text. `nerdgram <command> --help` prints that command. Accepted flags include `--output` / `-o`, `--direction`, `--title`, and `--no-update-links`.
+`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse, or `null` when it does not. `code` is set when one is known. Exit 0 is success. Exit 1 is a runtime error, a lint finding, a `check` warning, or a `trace` that matches no cable. Exit 2 is a usage error, including an unknown flag, or a degraded doctor report. `ok` is true only for exit 0. `--quiet` and `-q` hide the human success text. `nerdgram <command> --help` prints that command. Accepted flags include `--output` / `-o`, `--direction`, `--title`, and `--no-update-links`.
 
 `generate --format network` needs `--view l3` (subnets), `--view l2` (VLANs, trunks, and LAGs), or `--view layered` (both, with element tags). `--group-by` and `--vlan` are not used with layered. `--include-down` draws shutdown and down interfaces. `--vlan` is an integer from 1 to 4094 and keeps Layer 2 links that carry that VLAN. `--group-by` is `platform` or `capability` for CDP and LLDP, `vrf` for a Layer 3 network view, and `site`, `role`, or `platform` for a Layer 2 network view. `refresh` rejects `--view`. The view is already in the diagram. `render <file> --server` renders a workspace path such as `Sites/Campus.mmd`. A file on this computer is rendered without `--server`. Passing that file with `--server` says so, instead of `Not found`.
 
@@ -73,6 +73,10 @@ nerdgram search Atlanta --all
 nerdgram find 10.20.30.7
 nerdgram find "VLAN 30" --kinds ipplan,diagram
 nerdgram find CKT-1001 --json
+nerdgram check Sites/Campus.cablemap.json
+nerdgram impact device Sites/Hall.racks.json core-sw1
+nerdgram trace Sites/Campus.cablemap.json B1-07
+nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
 nerdgram get Welcome.mmd -o Welcome.mmd
 nerdgram get Campus.mmd --bake-labels -o Campus-labels.mmd
 nerdgram put Notes.mmd ./Notes.mmd
@@ -148,6 +152,16 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 `nerdgram tags <path> [--all]` prints the documents a diagram links and each tagged node and link with its tags. `--all` also prints the elements with no tags. A link is `from>to#n`, where `n` counts the links between that pair from 0. Quote a link ref in the shell, because `>` redirects. `nerdgram tags add <path> <ref> <tag>...` and `nerdgram tags remove <path> <ref> <tag>...` edit the tag lines as the editor's inspector chips do. `nerdgram tags inspect <path> <ref>` prints what the inspector shows for that element: its tags, and each VLAN, subnet, VRF, cable, circuit, or rack device with the lines from the linked document that defines it. `nerdgram tags link <path> <document>` links an IP and VLAN plan, cable map, circuit inventory, or rack elevation and turns layers on. `nerdgram tags unlink <path> <document>` unlinks it, and the tags stay. Listing and inspect need a read token. The other four need a read-write token, and they are refused while the diagram is open in an editor. The routes are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
 `nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]` lists every document that holds one value, with each match on its own line: where it is, the field, and the value. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. `--kinds` limits the document kinds. `--json` prints the `GET /api/v1/find` body.
+
+`nerdgram check <document>` prints the warnings the editor shows for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The file extension picks the kind. It exits 1 when there is a warning, so a CI job can fail on it, and 0 when there is none. A diagram uses `nerdgram lint`.
+
+`nerdgram impact device|pdu|cable|fiber|circuit <document> <name>` lists what depends on one item, the same as the [Impact view](features.md#impact-view). `<document>` is the rack elevation, cable map, or circuit inventory that holds it, and `<name>` is its name or row id. A name that two rows share is refused, and the message asks for the row id. It covers recorded cabling only, not routing or failover.
+
+`nerdgram trace <cable map> <cable>` prints each hop of a cable through the patch panels. `<cable>` is a cable ID, a row id, or the text of an end. It exits 1 when no cable matches.
+
+`nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]` lists the lowest free prefixes of that length in a block. Without `--vrf` it looks in the global table. `--count` is from 1 to 64. It does not write the plan. When no space is free it says so and exits 0.
+
+These four need a running server and a read token. `--json` prints the API body.
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
@@ -258,11 +272,11 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/cablemaps` |
 | none | `PUT /api/v1/cablemaps` |
 | none | `DELETE /api/v1/cablemaps` |
-| none | `GET /api/v1/cablemaps/check` |
+| `nerdgram check` | `GET /api/v1/cablemaps/check` |
 | none | `GET /api/v1/cablemaps/csv` |
 | none | `POST /api/v1/cablemaps/import` |
 | none | `GET /api/v1/cablemaps/templates` |
-| none | `GET /api/v1/cablemaps/trace` |
+| `nerdgram trace` | `GET /api/v1/cablemaps/trace` |
 | none | `GET /api/v1/cablemaps/usage` |
 | none | `POST /api/v1/cablemaps/retag` |
 | none | `GET /api/v1/circuits` |
@@ -270,7 +284,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/circuits` |
 | none | `PUT /api/v1/circuits` |
 | none | `DELETE /api/v1/circuits` |
-| none | `GET /api/v1/circuits/check` |
+| `nerdgram check` | `GET /api/v1/circuits/check` |
 | none | `GET /api/v1/circuits/csv` |
 | none | `POST /api/v1/circuits/import` |
 | none | `GET /api/v1/circuits/templates` |
@@ -281,7 +295,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/runbooks` |
 | none | `PUT /api/v1/runbooks` |
 | none | `DELETE /api/v1/runbooks` |
-| none | `GET /api/v1/runbooks/check` |
+| `nerdgram check` | `GET /api/v1/runbooks/check` |
 | none | `GET /api/v1/runbooks/csv` |
 | none | `POST /api/v1/runbooks/import` |
 | none | `GET /api/v1/runbooks/templates` |
@@ -290,13 +304,13 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/racks` |
 | none | `PUT /api/v1/racks` |
 | none | `DELETE /api/v1/racks` |
-| none | `GET /api/v1/racks/check` |
+| `nerdgram check` | `GET /api/v1/racks/check` |
 | none | `GET /api/v1/racks/csv` |
 | none | `POST /api/v1/racks/import` |
 | none | `GET /api/v1/racks/templates` |
 | none | `GET /api/v1/racks/elevation` |
 | none | `GET /api/v1/racks/ports` |
-| none | `GET /api/v1/impact` |
+| `nerdgram impact` | `GET /api/v1/impact` |
 | none | `GET /api/v1/racks/usage` |
 | none | `POST /api/v1/racks/rename-devices` |
 | none | `GET /api/v1/ipplans` |
@@ -304,12 +318,12 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/ipplans` |
 | none | `PUT /api/v1/ipplans` |
 | none | `DELETE /api/v1/ipplans` |
-| none | `GET /api/v1/ipplans/check` |
+| `nerdgram check` | `GET /api/v1/ipplans/check` |
 | none | `GET /api/v1/ipplans/csv` |
 | none | `POST /api/v1/ipplans/import` |
 | none | `GET /api/v1/ipplans/templates` |
 | none | `GET /api/v1/ipplans/usage` |
-| none | `GET /api/v1/ipplans/next-free` |
+| `nerdgram next-free` | `GET /api/v1/ipplans/next-free` |
 | none | `GET /api/v1/ipplans/config` |
 | none | `POST /api/v1/ipplans/retag` |
 | `nerdgram template` | local `<data>/.templates` |

@@ -8,6 +8,8 @@ import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordD
 import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
 import { REVISION_RETENTION } from "./storage.js";
+import type { ImpactReport } from "./impact.js";
+import { toolExtensionsText, toolKindOfPath } from "./toolKinds.js";
 import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
 
@@ -79,6 +81,10 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   list: ["limit", "cursor"],
   search: ["limit", "cursor", "all"],
   find: ["kinds"],
+  check: [],
+  impact: [],
+  trace: [],
+  "next-free": ["vrf", "count"],
   get: ["output", "bake-labels"],
   put: [],
   export: ["output", "map"],
@@ -108,6 +114,10 @@ const MAX_POSITIONALS: Record<string, number> = {
   list: 1,
   search: 32,
   find: 32,
+  check: 1,
+  impact: 32,
+  trace: 32,
+  "next-free": 3,
   get: 1,
   put: 2,
   export: 2,
@@ -139,6 +149,10 @@ Usage
   nerdgram list [folder] [--limit n] [--cursor token]
   nerdgram search <query> [--limit n] [--cursor token] [--all]
   nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]
+  nerdgram check <document>
+  nerdgram impact device|pdu|cable|fiber|circuit <document> <name>
+  nerdgram trace <cable map> <cable>
+  nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
   nerdgram get <path> [-o file] [--bake-labels]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -178,6 +192,11 @@ Usage
 find looks for one value in every document: an address, a prefix, a VLAN
 (vlan 30), a circuit ID, a serial number, or a device name. An address
 matches the subnets that hold it. A prefix matches what sits inside it.
+check prints the warnings the editor shows for a cable map, circuit
+inventory, change runbook, rack elevation, or IP and VLAN plan. impact lists
+what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
+a cable or a port through the patch panels. next-free lists the lowest free
+prefixes in a block, and does not write the plan.
 A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
@@ -189,6 +208,7 @@ path on the API, not a file on this computer.
 Exit status
   0  The command succeeded. doctor is 0 only when the data folder is ok.
   1  A runtime error, or lint found an error. doctor is 1 for a warning.
+     check is 1 when the document has a warning. trace is 1 when no cable matches.
   2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
@@ -207,6 +227,8 @@ Flags
                   everything. Dims the rest and draws only its labels.
   --view          render. One view: l1, l2, l3, circuits, vlan:<id>,
                   vrf:<name>, site:<name>, or subnet:<prefix>.
+  --vrf           next-free. The VRF to look in. Omit it for the global table.
+  --count         next-free. How many prefixes to list, from 1 to 64.
   --direction     generate. Flowchart direction: TD, TB, LR, RL, or BT.
   --title         generate. Title stored on the diagram.
   --no-update-links
@@ -955,6 +977,109 @@ async function findCommand(parsed: Parsed, io: Io): Promise<void> {
   }
   if (body.truncated) lines.push("More documents match. Narrow the value or use --kinds.");
   writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no matches)");
+}
+
+/** The warnings a tool document's editor shows. Any warning exits 1, so a job can fail on it. */
+async function checkCommand(parsed: Parsed, io: Io): Promise<number> {
+  const itemPath = parsed.positionals[0];
+  if (!itemPath) throw usageError("check needs a document path.");
+  const kind = toolKindOfPath(itemPath);
+  if (!kind) throw usageError(`check reads a file that ends in ${toolExtensionsText()}. Use lint for a diagram.`);
+  const { base, token } = configOf(parsed.flags, io.env);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/${kind}/check?path=${encodeURIComponent(itemPath)}`);
+  const body = result.json as { path: string; warnings: { message: string }[] };
+  const clean = body.warnings.length === 0;
+  const lines = body.warnings.map((warning) => `${body.path}: ${warning.message}`);
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "No problems.", clean);
+  return clean ? 0 : 1;
+}
+
+function joined(...parts: (string | false | undefined)[]): string {
+  return parts.filter(Boolean).join(" · ");
+}
+
+function impactLines(report: ImpactReport): string[] {
+  const { subject, totals } = report;
+  const lines = [joined(subject.name, subject.detail, subject.path)];
+  const section = (title: string, total: number, rows: string[]) => {
+    if (total === 0) return;
+    lines.push("", `${title} (${total})`, ...rows.map((row) => `  ${row}`));
+    if (total > rows.length) lines.push(`  … ${total - rows.length} more`);
+  };
+  const outcomes = { down: "loses power", stays: "stays up", check: "check" } as const;
+  section(
+    "Power",
+    totals.power,
+    report.power.map((item) =>
+      joined(item.name, item.rack, outcomes[item.outcome], item.keeps.length > 0 && `still fed by ${item.keeps.join(", ")}`, item.why),
+    ),
+  );
+  section(
+    "Devices",
+    totals.devices,
+    report.devices.map((item) => joined(item.name, item.rack, `loses ${item.lostCount}, keeps ${item.keeps}`)),
+  );
+  section(
+    "Circuits",
+    totals.circuits,
+    report.circuits.map((item) => joined(item.id, item.carrier, item.status, item.why, !item.listed && "in no circuit inventory")),
+  );
+  section(
+    "Cabling",
+    totals.cabling,
+    report.cabling.map((item) => joined(item.where, `${item.from || "?"} to ${item.to || "?"}`, item.status, item.document)),
+  );
+  section(
+    "Addresses",
+    totals.addresses,
+    report.addresses.map((item) => joined(item.address, item.device, item.interface, item.hostname, item.document)),
+  );
+  section("Documents", totals.documents, report.documents.map((item) => joined(item.path, `${item.count} ${item.count === 1 ? "use" : "uses"}`)));
+  if (lines.length === 1) lines.push("Nothing recorded depends on it.");
+  if (report.notes.length > 0) lines.push("", ...report.notes.map((note) => `Note: ${note}`));
+  return lines;
+}
+
+async function impactCommand(parsed: Parsed, io: Io): Promise<void> {
+  const [kind, itemPath, ...rest] = parsed.positionals;
+  const id = rest.join(" ").trim();
+  if (!kind || !itemPath || !id) throw usageError("impact needs a kind, a document path, and a name.");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const params = new URLSearchParams({ kind, path: itemPath, id });
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/impact?${params.toString()}`);
+  const body = result.json as ImpactReport;
+  writeOut(io, isJson(parsed.flags), body, impactLines(body).join("\n"));
+}
+
+async function traceCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [itemPath, ...rest] = parsed.positionals;
+  const cable = rest.join(" ").trim();
+  if (!itemPath || !cable) throw usageError("trace needs a cable map path and a cable or port.");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const params = new URLSearchParams({ path: itemPath, cable });
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/cablemaps/trace?${params.toString()}`);
+  const body = result.json as { path: string; steps: { role: string; place: string; detail: string }[]; warning: string | null };
+  const lines = body.steps.map((step) => `${step.role}: ${joined(step.place, step.detail)}`);
+  if (body.warning) lines.push(body.warning);
+  const found = body.steps.length > 0;
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no path)", found);
+  return found ? 0 : 1;
+}
+
+async function nextFreeCommand(parsed: Parsed, io: Io): Promise<void> {
+  const [itemPath, block, length] = parsed.positionals;
+  if (!itemPath || !block || !length) throw usageError("next-free needs a plan path, a block such as 10.20.0.0/16, and a length such as 24.");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const params = new URLSearchParams({ path: itemPath, block, length });
+  for (const name of ["vrf", "count"]) {
+    const value = flagString(parsed.flags, name);
+    if (value) params.set(name, value);
+  }
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/ipplans/next-free?${params.toString()}`);
+  const body = result.json as { path: string; prefixes: { prefix: string }[]; message: string | null };
+  const lines = body.prefixes.map((item) => item.prefix);
+  if (body.message) lines.push(body.message);
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no free prefix)");
 }
 
 async function getCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -1989,6 +2114,16 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "find":
         await findCommand(parsed, streams);
+        return 0;
+      case "check":
+        return await checkCommand(parsed, streams);
+      case "impact":
+        await impactCommand(parsed, streams);
+        return 0;
+      case "trace":
+        return await traceCommand(parsed, streams);
+      case "next-free":
+        await nextFreeCommand(parsed, streams);
         return 0;
       case "get":
         await getCommand(parsed, streams);

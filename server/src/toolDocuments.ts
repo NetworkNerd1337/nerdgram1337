@@ -18,6 +18,7 @@ import { validateMap } from "./cableMap/grid.js";
 import { validateFiber } from "./cableMap/fiber.js";
 import { cableRackWarnings, type LinkedElevation } from "./cableMap/rackCheck.js";
 import { traceCable } from "./cableMap/views.js";
+import { circuitDirectory, runCircuitWarnings, strandCircuitWarnings } from "./strandCircuits.js";
 import { circuitCsvRows, importCircuitTable } from "./circuits/csv.js";
 import { listCircuitInventories, readCircuitInventory, writeCircuitInventory } from "./circuits/store.js";
 import { CIRCUIT_TEMPLATES, circuitTemplateById } from "./circuits/templates.js";
@@ -121,6 +122,7 @@ const KINDS: Record<ToolKind, Kind> = {
         ...validateMap(doc),
         ...validateFiber(doc).map((warning) => ({ fiberId: warning.id, message: warning.message })),
         ...(await linkedRackWarnings(doc)),
+        ...(await unknownCircuitWarnings(doc)),
       ];
     },
     csvRows: (document) => documentCsvRows(document),
@@ -261,6 +263,17 @@ async function linkedRackWarnings(document: CableMapDocument): Promise<{ runId: 
     }
   }
   return [...missing, ...cableRackWarnings(document, elevations)];
+}
+
+/**
+ * Runs and strands whose circuit no inventory lists, as the schedule and the
+ * strand table show them. A library with no circuit inventory is not checked.
+ */
+async function unknownCircuitWarnings(document: CableMapDocument): Promise<{ runId?: string; fiberId?: string; message: string }[]> {
+  const inventories = await listCircuitInventories();
+  if (inventories.length === 0) return [];
+  const known = circuitDirectory(inventories);
+  return [...runCircuitWarnings(document, known), ...strandCircuitWarnings(document, known)];
 }
 
 /** The kind of a path, which must end in that kind's extension when a kind is given. */

@@ -30,7 +30,7 @@ import {
 import { FiberSelect, FiberSwatch, FiberText } from "./FiberField";
 import type { CircuitDirectory } from "../hooks/useCircuitDirectory";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
-import { circuitKey, unknownStrandCircuits } from "../../../server/src/strandCircuits.ts";
+import { circuitKey, strandCircuitWarnings } from "../../../server/src/strandCircuits.ts";
 import { activeFiberCable, strandsScreenSvg } from "./fiberScreen";
 
 type NewCable = {
@@ -181,9 +181,7 @@ export function FiberStrandsView({
   const checkCircuits = circuits != null && circuits.inventories > 0;
   const warnings = [
     ...validateFiber(doc).map((warning) => warning.message),
-    ...(checkCircuits ? unknownStrandCircuits(doc, circuits.ids) : []).map(
-      (item) => `Strand ${item.strand} of ${item.trunk} carries ${item.circuit}, which is not in any circuit inventory.`,
-    ),
+    ...(checkCircuits ? strandCircuitWarnings(doc, circuits.ids) : []).map((warning) => warning.message),
   ];
   const addDialog = adding ? (
     <Modal title="Add fiber cable" confirmLabel="Add fiber cable" onClose={() => setAdding(false)} onConfirm={addCable}>
