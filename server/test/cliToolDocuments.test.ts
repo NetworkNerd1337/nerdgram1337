@@ -115,6 +115,37 @@ describe("tool documents from the CLI", () => {
     expect((await run("trace", "Lab.cablemap.json")).code).toBe(2);
   });
 
+  it("trace --strand follows a fiber strand through its splices", async () => {
+    const cable = (id: string, label: string, from: string, to: string) => ({ id, label, media: "OS2", connector: "LC", strands: 12, sourcePanel: from, destinationPanel: to });
+    const splice = (id: string, strand: number, loss: string) => ({
+      id, closureId: "c1", tray: "1", slot: String(strand), fromTrunk: "a", fromStrand: strand, toTrunk: "b", toStrand: strand, type: "Fusion", loss, notes: "",
+    });
+    const doc = {
+      ...emptyCableMap("Fiber"),
+      trunks: [cable("a", "Feed-A", "MDF", "Vault-1"), cable("b", "Feed-B", "Vault-1", "IDF"), cable("x", "Twin", "", ""), cable("y", "Twin", "", "")],
+      closures: [{ id: "c1", label: "Vault-1", kind: "Vault", building: "", room: "", location: "", cables: ["a", "b"], notes: "" }],
+      splices: [splice("s1", 1, "0.05"), splice("s2", 2, "")],
+    };
+    await save("Fiber.cablemap.json", doc);
+    const trace = (...args: string[]) => run("trace", "Fiber.cablemap.json", ...args);
+    const spliced = await trace("feed-a", "--strand", "1");
+    expect(spliced.code, spliced.stderr).toBe(0);
+    const lines = spliced.stdout.trim().split("\n");
+    expect(lines.map((line) => line.split(":")[0])).toEqual(["A end", "Strand", "Splice", "Strand", "Z end", "1 splice · Splice loss 0.05 dB."]);
+    expect([lines[0], lines[2], lines[4]].join()).toMatch(/MDF.*Vault-1.*IDF/);
+    expect((await trace("Feed-A", "--strand", "2")).stdout).toContain("1 splice · No splice on this path has a loss yet.");
+    const body = JSON.parse((await trace("a", "--strand", "1", "--json")).stdout) as { hops: Record<string, unknown>[] };
+    expect(body).toMatchObject({ ok: true, cable: "Feed-A", cableId: "a", strand: 1, splices: 1, totalLoss: 0.05, lossCount: 1, warning: null });
+    expect(body.hops[1]).toEqual({ kind: "strand", trunkId: "a", cable: "Feed-A", strand: 1, colors: expect.any(String), status: expect.any(String), circuit: "" });
+    const dark = await trace("Feed-B", "--strand", "9");
+    expect(dark).toMatchObject({ code: 0 });
+    expect(dark.stdout).toMatch(/0 splices\n$/);
+    expect(await trace("Feed-C", "--strand", "1")).toMatchObject({ code: 1, stderr: expect.stringContaining("no fiber cable named Feed-C") });
+    expect(await trace("Feed-A", "--strand", "13")).toMatchObject({ code: 1, stderr: expect.stringContaining("Choose a strand from 1 to 12.") });
+    expect(await trace("Twin", "--strand", "1")).toMatchObject({ code: 1, stderr: expect.stringContaining("Send its row id") });
+    expect((await trace("Feed-A", "--strand", "x")).code).toBe(2);
+  });
+
   it("next-free lists free prefixes without writing the plan", async () => {
     const { emptyIpPlan } = await import("../src/ipplans/model.js");
     await save("Plan.ipplan.json", emptyIpPlan("Plan"));

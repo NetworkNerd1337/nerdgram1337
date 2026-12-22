@@ -81,6 +81,11 @@ async function exercise(backend: McpBackend, dir: string): Promise<void> {
   await backend.documentImport({ path: "Riser.cablemap.json", text: "Cable ID,Source panel,Destination panel\nC-9,FPP1,FPP2\n" });
   const trace = (await backend.cableTrace({ path: "Riser.cablemap.json", cable: "C-9" })) as { steps: unknown[] };
   expect(trace.steps.length).toBeGreaterThan(0);
+  const riser = (await backend.documentGet("Riser.cablemap.json")) as { document: Record<string, unknown> };
+  const trunks = [{ id: "t1", label: "Riser-A", media: "OS2", connector: "LC", strands: 12, sourcePanel: "FPP1", destinationPanel: "FPP2" }];
+  await backend.documentPut({ path: "Riser.cablemap.json", document: { ...riser.document, trunks } });
+  expect(await backend.cableTrace({ path: "Riser.cablemap.json", cable: "Riser-A", strand: 7 })).toMatchObject({ cableId: "t1", strand: 7, splices: 0, totalLoss: null, warning: null });
+  expect(await failure(backend.cableTrace({ path: "Riser.cablemap.json", cable: "Riser-A", strand: 13 }))).toMatchObject({ status: 400 });
 
   await backend.documentCreate({ path: "Lab.ipplan.json", template: IPPLAN_TEMPLATES[0]!.id });
   const usage = (await backend.ipPlanUsage("Lab.ipplan.json")) as { diagrams: unknown[] };

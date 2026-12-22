@@ -238,6 +238,11 @@ describe("tool documents in /api/v1", () => {
     expect(trace.status).toBe(200);
     expect(trace.body.steps.length).toBeGreaterThan(0);
     expect((await as(reader).get("/api/v1/cablemaps/trace", { path: "Campus.cablemap.json" })).status).toBe(400);
+    expect(Object.keys(trace.body).sort()).toEqual(["cable", "kind", "path", "steps", "warning"]);
+    expect((await as(reader).get("/api/v1/cablemaps/trace", { path: "Campus.cablemap.json", cable: "No such cable", strand: "1" })).status).toBe(404);
+    for (const strand of ["", "abc", "1.5", "-1"]) {
+      expect((await as(reader).get("/api/v1/cablemaps/trace", { path: "Campus.cablemap.json", cable: "Any", strand })).status, strand).toBe(400);
+    }
 
     await api.post("/api/v1/ipplans", { path: "Lab.ipplan.json", template: FIRST_TEMPLATE.ipplans });
     const plan = (await as(reader).get("/api/v1/ipplans/content", { path: "Lab.ipplan.json" })).body.document as {

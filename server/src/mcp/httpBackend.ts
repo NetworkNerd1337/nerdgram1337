@@ -307,6 +307,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
     async cableTrace(input) {
       toolSegment(input.path, "cablemaps");
       const query = new URLSearchParams({ path: input.path, cable: input.cable });
+      if (input.strand !== undefined) query.set("strand", String(input.strand));
       const result = await call("GET", `/api/v1/cablemaps/trace?${query.toString()}`);
       return result.json;
     },

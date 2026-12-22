@@ -85,7 +85,7 @@ export type McpBackend = {
   documentImport(input: DocumentImportArgs): Promise<unknown>;
   documentTemplates(kind: ToolKind): Promise<unknown>;
   rackElevation(input: RackElevationArgs): Promise<string>;
-  cableTrace(input: { path: string; cable: string }): Promise<unknown>;
+  cableTrace(input: { path: string; cable: string; strand?: number }): Promise<unknown>;
   ipPlanUsage(path: string): Promise<unknown>;
   ipPlanNextFree(input: { path: string; block: string; length: number; vrf?: string; count?: number }): Promise<unknown>;
   ipPlanConfig(input: { path: string; vendor: string; vrf?: string; includeDeprecated?: boolean; sections?: string[] }): Promise<unknown>;

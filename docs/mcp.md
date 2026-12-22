@@ -251,7 +251,7 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 | `nerdgram_document_csv` | `path` | `path` and `csv`, the editor's CSV export |
 | `nerdgram_document_templates` | `kind` | `templates`, each with `id`, `title`, `description`, `tags`, `summary`, and `source` (`builtin` or `saved`) |
 | `nerdgram_rack_elevation` | `path`, optional `face`, `row`, `rack`, `background` | `{path, format, svg}` |
-| `nerdgram_cable_trace` | `path`, `cable` | `steps` through the patch panels, and `warning` |
+| `nerdgram_cable_trace` | `path`, `cable`, optional `strand` | `steps` through the patch panels, and `warning`. With `strand`, `cable` is a fiber cable's name or row id, and it returns `hops` through every splice, `splices`, `totalLoss`, `lossCount`, and `warning` |
 | `nerdgram_cablemap_usage` | `path` | Linked `diagrams` with their tagged `elements`, `ids`: each Cable ID with the diagrams that tag it, and `runbooks`: the change runbooks with a step that targets the map |
 | `nerdgram_circuit_usage` | `path` | Linked `diagrams` with their tagged `elements`, `ids`: each circuit ID with the diagrams that tag it, and `strands`: the fiber strands in the library's cable maps that carry one of its circuit IDs, each with its `route`, `runs`: the cable runs that carry one, directly or with `via` a strand, and `runbooks`: the change runbooks with a step that targets the inventory |
 | `nerdgram_device_usage` | `path`, optional `device` | `devices`: each named device in the rack elevation with its `rack`, `shared`, and the `documents` that use it, each with `count`, `uses`, and `suggested` |

@@ -638,7 +638,7 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     handlers[operationId] = toolHandler(tool.kind, tool.action);
   }
   handlers.traceCableMap = asyncHandler(async (req, res) => {
-    res.json(await toolDocuments.traceCableMap(req.query.path, req.query.cable));
+    res.json(await toolDocuments.traceCableMap(req.query.path, req.query.cable, req.query.strand));
   });
   handlers.getRackElevationSvg = asyncHandler(async (req, res) => {
     const svg = await toolDocuments.rackElevationPicture(req.query.path, {

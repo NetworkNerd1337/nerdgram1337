@@ -15,7 +15,7 @@ import { listCableMaps, readCableMap, writeCableMap } from "./cableMap/store.js"
 import { CABLE_TEMPLATES, cableTemplateById } from "./cableMap/templates.js";
 import { listUserCableTemplates, readUserCableTemplate } from "./cableMap/userTemplates.js";
 import { validateMap } from "./cableMap/grid.js";
-import { validateFiber } from "./cableMap/fiber.js";
+import { traceStrand, validateFiber, type StrandHop } from "./cableMap/fiber.js";
 import { cableRackWarnings, type LinkedElevation } from "./cableMap/rackCheck.js";
 import { traceCable } from "./cableMap/views.js";
 import { circuitDirectory, runCircuitWarnings, strandCircuitWarnings } from "./strandCircuits.js";
@@ -520,10 +520,44 @@ function hexColor(value: unknown): string | null {
   return `#${Number.parseInt(match[1], 16).toString(16).padStart(digits, "0")}`;
 }
 
-/** Follow one cable or port through the patch panels in a cable map. */
-export async function traceCableMap(filePath: unknown, query: unknown) {
+/** A hop for the API. `colors` names the tube and fiber, so the drawing colors are left out. */
+function plainHop(hop: StrandHop) {
+  if (hop.kind !== "strand") return hop;
+  const { tube: _tube, fiber: _fiber, ...rest } = hop;
+  return rest;
+}
+
+/** Follow one strand of a fiber cable through its splices, as the Fiber strands view does. */
+function traceFiberStrand(document: CableMapDocument, query: string, strandValue: unknown) {
+  const strand = typeof strandValue === "number" ? strandValue : /^\d{1,6}$/.test(String(strandValue).trim()) ? Number(strandValue) : NaN;
+  if (!Number.isInteger(strand)) throw httpFail(400, "strand must be a whole number", "invalid");
+  const wanted = query.trim().toLowerCase();
+  const byId = document.trunks.find((trunk) => trunk.id === query.trim());
+  const named = byId ? [byId] : document.trunks.filter((trunk) => trunk.label.trim().toLowerCase() === wanted);
+  if (named.length === 0) throw httpFail(404, `That cable map has no fiber cable named ${query.trim()}.`, "not_found");
+  if (named.length > 1) throw httpFail(400, `${named.length} fiber cables are named ${query.trim()}. Send its row id.`, "ambiguous");
+  const trunk = named[0]!;
+  const trace = traceStrand(document, trunk.id, strand);
+  if (trace.hops.length === 0) throw httpFail(400, trace.warning, "invalid");
+  return {
+    cable: trunk.label || trunk.id,
+    cableId: trunk.id,
+    strand,
+    hops: trace.hops.map(plainHop),
+    splices: trace.splices,
+    totalLoss: trace.totalLoss,
+    lossCount: trace.lossCount,
+    warning: trace.warning || null,
+  };
+}
+
+/** Follow one cable or port through the patch panels in a cable map, or one fiber strand through its splices. */
+export async function traceCableMap(filePath: unknown, query: unknown, strand?: unknown) {
   if (typeof query !== "string" || !query.trim()) throw httpFail(400, "cable is required", "invalid");
   const read = await readToolDocument(filePath, "cablemaps");
+  if (strand !== undefined) {
+    return { kind: read.kind, path: read.path, ...traceFiberStrand(read.document as CableMapDocument, query, strand) };
+  }
   const trace = traceCable(read.document as Parameters<typeof traceCable>[0], query);
   return { kind: read.kind, path: read.path, cable: query, steps: trace.steps, warning: trace.warning || null };
 }

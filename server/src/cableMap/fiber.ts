@@ -754,8 +754,16 @@ export function traceStrand(doc: CableMapDocument, trunkId: string, strand: numb
   };
 }
 
+/** The splice count and loss on a trace, in one line. */
+export function traceSummary(trace: Pick<StrandTrace, "splices" | "totalLoss" | "lossCount">): string {
+  const count = trace.splices === 1 ? "1 splice" : `${trace.splices} splices`;
+  if (trace.totalLoss === null) return trace.splices > 0 ? `${count} · No splice on this path has a loss yet.` : count;
+  const partial = trace.lossCount < trace.splices ? ` (${trace.lossCount} of ${trace.splices} splices have a loss)` : "";
+  return `${count} · Splice loss ${trace.totalLoss} dB${partial}.`;
+}
+
 /** One line per hop, for a text trace. */
-export function traceLines(trace: StrandTrace): string[] {
+export function traceLines(trace: Pick<StrandTrace, "hops">): string[] {
   return trace.hops.map((hop) => {
     if (hop.kind === "end") return `${hop.side} end: ${[hop.place, hop.detail].filter(Boolean).join(" · ")}`;
     if (hop.kind === "splice") {

@@ -76,6 +76,7 @@ nerdgram find CKT-1001 --json
 nerdgram check Sites/Campus.cablemap.json
 nerdgram impact device Sites/Hall.racks.json core-sw1
 nerdgram trace Sites/Campus.cablemap.json B1-07
+nerdgram trace Sites/Campus.cablemap.json Backbone-A --strand 7
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
 nerdgram check-config Sites/Campus.ipplan.json core-sw1.cfg
 nerdgram get Welcome.mmd -o Welcome.mmd
@@ -158,7 +159,7 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram impact device|pdu|cable|fiber|circuit <document> <name>` lists what depends on one item, the same as the [Impact view](features.md#impact-view). `<document>` is the rack elevation, cable map, or circuit inventory that holds it, and `<name>` is its name or row id. A name that two rows share is refused, and the message asks for the row id. It covers recorded cabling only, not routing or failover.
 
-`nerdgram trace <cable map> <cable>` prints each hop of a cable through the patch panels. `<cable>` is a cable ID, a row id, or the text of an end. It exits 1 when no cable matches.
+`nerdgram trace <cable map> <cable> [--strand n]` prints each hop of a cable through the patch panels. `<cable>` is a cable ID, a row id, or the text of an end. It exits 1 when no cable matches. With `--strand n`, `<cable>` is a fiber cable's name or row id, and it follows that strand through every splice, with the splice count and the total loss.
 
 `nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]` lists the lowest free prefixes of that length in a block. Without `--vrf` it looks in the global table. `--count` is from 1 to 64. It does not write the plan. When no space is free it says so and exits 0.
 
