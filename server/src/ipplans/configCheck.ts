@@ -1,19 +1,19 @@
 /**
- * Check against IP plan, for the Config explorer.
+ * Check a configuration against an IP and VLAN plan.
  *
  * Reads the interface addresses, VLANs, and VRFs of a pasted configuration
- * and compares them with one IP and VLAN plan. It runs in the page: the
- * configuration is not sent anywhere. Findings carry line numbers and the
+ * and compares them with one plan. The Config explorer runs it in the page,
+ * so a paste there is not sent anywhere. The automation API and MCP run the
+ * same code on the server, which does not save or log the configuration. Findings carry line numbers and the
  * names of interfaces, VLANs, and VRFs only, never other configuration text.
  *
  * First scope: IPv4 and IPv6 primary interface addresses written as
  * `address mask` or `address/length`, and VLAN IDs and names. Secondary
  * addresses are skipped.
  */
-import { parseIpAddress, parsePrefix, type IpPrefix } from "../../../server/src/ipplans/address.ts";
-import type { IpPlanDocument, IpPlanSubnet, IpPlanVlan } from "../../../server/src/ipplans/model.ts";
-import { expandVlanIds, parseVlanList } from "./configRefs";
-import type { ConfigFormat } from "./configTree";
+import { expandVlanIds, parseVlanList, type ConfigFormat } from "../configText.js";
+import { parseIpAddress, parsePrefix, type IpPrefix } from "./address.js";
+import type { IpPlanDocument, IpPlanSubnet, IpPlanVlan } from "./model.js";
 
 /** One interface address in the configuration. `vlan` is set for an SVI or IRB interface. */
 export type ConfigAddress = { iface: string; address: string; length: number; vrf: string; vlan: number | null; line: number };
@@ -42,6 +42,9 @@ export type PlanFinding = {
 /** A trunk range wider than this is read as "all VLANs" and not listed one by one. */
 const MAX_TRUNK_RANGE = 256;
 
+/** No real Junos statement sits deeper than this. A deeper one is skipped. */
+const MAX_JUNOS_DEPTH = 64;
+
 /** VLAN 1 and the IOS FDDI and Token Ring defaults exist on every switch, so a plan need not list them. */
 const DEFAULT_VLANS = new Set([1, 1002, 1003, 1004, 1005]);
 
@@ -64,6 +67,7 @@ function readCisco(text: string): ConfigFacts {
   const facts: ConfigFacts = { addresses: [], vlans: [], names: [] };
   let iface: CiscoInterface | null = null;
   let vlanBlock: number[] | null = null;
+  const trunked = new Set<number>();
   const closeInterface = () => {
     if (!iface) return;
     for (const item of iface.addresses) facts.addresses.push({ ...item, iface: iface.name, vrf: iface.vrf, vlan: iface.svi });
@@ -77,7 +81,7 @@ function readCisco(text: string): ConfigFacts {
     if (!/^\s/.test(raw)) {
       closeInterface();
       vlanBlock = null;
-      const header = /^interface\s+(.+?)\s*$/i.exec(body);
+      const header = /^interface\s+(.+)$/i.exec(body);
       if (header?.[1]) {
         const name = header[1];
         const svi = /^vlan\s*(\d+)$/i.exec(name);
@@ -95,7 +99,7 @@ function readCisco(text: string): ConfigFacts {
       return;
     }
     if (vlanBlock) {
-      const name = /^name\s+(.+?)\s*$/i.exec(body);
+      const name = /^name\s+(.+)$/i.exec(body);
       if (name?.[1] && vlanBlock[0] != null) facts.names.push({ id: vlanBlock[0], name: unquote(name[1]), line });
       return;
     }
@@ -125,7 +129,12 @@ function readCisco(text: string): ConfigFacts {
     if (trunk?.[1]) {
       const spec = parseVlanList(trunk[1]);
       if (spec.mode !== "set" && spec.mode !== "add") return;
-      for (const id of vlanIdsFrom(spec.explicit, spec.intervals)) facts.vlans.push({ id, how: "trunk", iface: current.name, line });
+      for (const id of vlanIdsFrom(spec.explicit, spec.intervals)) {
+        // Only the first trunk that allows a VLAN is reported, so later ones are not kept.
+        if (trunked.has(id)) continue;
+        trunked.add(id);
+        facts.vlans.push({ id, how: "trunk", iface: current.name, line });
+      }
     }
   });
   closeInterface();
@@ -155,6 +164,8 @@ type JunosState = {
   vlanIds: Map<string, number>;
   /** IRB or VLAN unit to VLAN name, from `l3-interface`. */
   l3: Map<string, string>;
+  /** VLANs a trunk range already listed. */
+  ranged: Set<number>;
   /** Logical interface to routing instance. */
   vrfs: Map<string, string>;
   /** VLAN members named by VLAN name, resolved once every VLAN is read. */
@@ -163,7 +174,7 @@ type JunosState = {
 };
 
 function junosState(): JunosState {
-  return { facts: { addresses: [], vlans: [], names: [] }, vlanIds: new Map(), l3: new Map(), vrfs: new Map(), namedMembers: [], addresses: [] };
+  return { facts: { addresses: [], vlans: [], names: [] }, vlanIds: new Map(), l3: new Map(), ranged: new Set(), vrfs: new Map(), namedMembers: [], addresses: [] };
 }
 
 function readJunosBraces(text: string): ConfigFacts {
@@ -182,7 +193,7 @@ function readJunosBraces(text: string): ConfigFacts {
     const opens = /\{\s*(?:#.*)?$/.test(body);
     const statement = body.replace(/\{[\s\S]*$/, "").replace(/;\s*(?:#.*)?$/, "").trim();
     if (!statement) return;
-    junosStatement(state, path, statement, line);
+    if (path.length <= MAX_JUNOS_DEPTH) junosStatement(state, path, statement, line);
     if (opens) path.push(statement);
     if (opens && /\}\s*$/.test(body)) path.pop();
   });
@@ -286,7 +297,11 @@ function addJunosMembers(state: JunosState, raw: string, how: ConfigVlanHow, ifa
     if (/^all$/i.test(item)) continue;
     const range = /^(\d+)-(\d+)$/.exec(item);
     if (range?.[1] && range[2]) {
-      for (const id of vlanIdsFrom([], [[Number(range[1]), Number(range[2])]])) state.facts.vlans.push({ id, how, iface, line });
+      for (const id of vlanIdsFrom([], [[Number(range[1]), Number(range[2])]])) {
+        if (state.ranged.has(id)) continue;
+        state.ranged.add(id);
+        state.facts.vlans.push({ id, how, iface, line });
+      }
       continue;
     }
     if (/^\d+$/.test(item)) state.facts.vlans.push({ id: Number(item), how, iface, line });
@@ -362,10 +377,28 @@ function vrfText(value: string): string {
   return vrfKey(value) ? `in VRF ${value.trim()}` : "in the global table";
 }
 
-function longest(subnets: readonly PlanSubnet[]): PlanSubnet | null {
-  let best: PlanSubnet | null = null;
-  for (const item of subnets) if (!best || item.prefix.length > best.prefix.length) best = item;
-  return best;
+/** Finds the longest subnet that holds an address, in one VRF or in any (null). The first row wins a tie. */
+function subnetFinder(subnets: readonly PlanSubnet[]) {
+  const byPrefix = new Map<string, PlanSubnet>();
+  const lengths = new Set<number>();
+  const keyOf = (vrf: string | null, family: number, length: number, value: bigint) =>
+    `${family}/${length}/${value >> BigInt((family === 4 ? 32 : 128) - length)}/${vrf === null ? "any" : `vrf ${vrf}`}`;
+  for (const item of subnets) {
+    lengths.add(item.prefix.length);
+    for (const vrf of [item.vrf, null]) {
+      const key = keyOf(vrf, item.prefix.family, item.prefix.length, item.prefix.network);
+      if (!byPrefix.has(key)) byPrefix.set(key, item);
+    }
+  }
+  const longestFirst = [...lengths].sort((a, b) => b - a);
+  return (vrf: string | null, family: 4 | 6, value: bigint): PlanSubnet | null => {
+    for (const length of longestFirst) {
+      if (family === 4 && length > 32) continue;
+      const found = byPrefix.get(keyOf(vrf, family, length, value));
+      if (found) return found;
+    }
+    return null;
+  };
 }
 
 export function checkConfigAgainstPlan(facts: ConfigFacts, plan: Pick<IpPlanDocument, "subnets" | "vlans">): PlanFinding[] {
@@ -375,6 +408,7 @@ export function checkConfigAgainstPlan(facts: ConfigFacts, plan: Pick<IpPlanDocu
     const prefix = parsePrefix(row.prefix);
     if (prefix) subnets.push({ row, prefix, vrf: vrfKey(row.vrf) });
   }
+  const find = subnetFinder(subnets);
   const seen = new Map<string, ConfigAddress>();
   for (const item of facts.addresses) {
     const address = parseIpAddress(item.address);
@@ -393,10 +427,9 @@ export function checkConfigAgainstPlan(facts: ConfigFacts, plan: Pick<IpPlanDocu
     } else {
       seen.set(duplicateKey, item);
     }
-    const holding = subnets.filter((subnet) => subnet.prefix.family === address.family && prefixHolds(subnet.prefix, address.value));
-    const match = longest(holding.filter((subnet) => subnet.vrf === vrfKey(item.vrf)));
+    const match = find(vrfKey(item.vrf), address.family, address.value);
     if (!match) {
-      const elsewhere = longest(holding);
+      const elsewhere = find(null, address.family, address.value);
       if (elsewhere) {
         findings.push({
           kind: "vrf",
@@ -462,12 +495,6 @@ export function checkConfigAgainstPlan(facts: ConfigFacts, plan: Pick<IpPlanDocu
     });
   }
   return findings.sort((a, b) => a.line - b.line);
-}
-
-function prefixHolds(prefix: IpPrefix, value: bigint): boolean {
-  const bits = prefix.family === 4 ? 32 : 128;
-  const shift = BigInt(bits - prefix.length);
-  return value >> shift === prefix.network >> shift;
 }
 
 function missingVlanMessage(use: ConfigVlanUse): string {

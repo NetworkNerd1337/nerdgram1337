@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ErrorCode, ListResourcesRequestSchema, McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
+import { CONFIG_FORMATS } from "../configText.js";
 import type { TokenScope } from "../tokens.js";
 import type { GenerateArgs, McpBackend, RefreshArgs } from "./backend.js";
 import { toolCall, toolFailure, writeRenderPng } from "./result.js";
@@ -704,6 +705,27 @@ const TOOLS: ToolDef[] = [
           vrf: typeof args.vrf === "string" ? args.vrf : undefined,
           includeDeprecated: args.includeDeprecated === true,
           sections: Array.isArray(args.sections) ? args.sections.map(String) : undefined,
+        }),
+      ),
+  },
+  {
+    name: "nerdgram_ipplan_check_config",
+    scope: "read",
+    title: "Check a configuration against an IP plan",
+    annotations: readHints,
+    description:
+      "Compare device configuration text with an IP and VLAN plan. Reads interface addresses, VRFs, and VLANs from Cisco IOS, IOS-XE, NX-OS, Arista EOS, or Junos, and lists what differs from the plan with the line. The text is not saved or logged. Remove passwords and keys first: the check does not need them. Does not write the plan, and never connects to a device.",
+    inputSchema: {
+      path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
+      config: z.string().describe("The configuration as text, not a file path. Up to 2 MB."),
+      format: z.enum(CONFIG_FORMATS).optional().describe("ios, nxos, eos, junos, or junos-set. Omit to detect it."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.ipPlanCheckConfig({
+          path: String(args.path),
+          config: String(args.config),
+          format: typeof args.format === "string" ? args.format : undefined,
         }),
       ),
   },

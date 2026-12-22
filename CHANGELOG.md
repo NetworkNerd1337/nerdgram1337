@@ -20,6 +20,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** After **Take over** in a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan, the lock was not refreshed, so another window could take it after 90 seconds while you were still editing (#1003).
 - **Added:** Four [CLI commands](docs/cli.md#use) for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. `nerdgram check` prints a document's warnings and exits 1 when there are any. `nerdgram impact` lists what depends on a device, PDU, cable, or circuit. `nerdgram trace` follows a cable, and `nerdgram next-free` lists free subnets (#1000).
 - **Fixed:** `GET /api/v1/cablemaps/check` and the MCP tool `nerdgram_document_check` report a cable run or fiber strand whose circuit is in no circuit inventory, as the editor does (#999).
+- **Added:** Check a device configuration against an IP and VLAN plan from a script or an agent, with [`nerdgram check-config`](docs/cli.md#use), `POST /api/v1/ipplans/check-config`, or the MCP tool `nerdgram_ipplan_check_config`. It finds the same differences as the Config explorer, and the server does not save or log the configuration (#1001).
 
 ## 3.5.1 "Lodestar" - 2026-12-22
 

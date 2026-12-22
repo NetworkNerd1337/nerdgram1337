@@ -3,9 +3,11 @@
  * The paste stays in the browser. It is not saved and it is not sent anywhere.
  */
 
+import { detectConfig, type ConfigFormat } from "../../../server/src/configText.ts";
 import type { MapItem } from "./markmapEngine";
 
-export type ConfigFormat = "ios" | "nxos" | "eos" | "junos" | "junos-set";
+export { detectConfig };
+export type { ConfigFormat };
 
 export type ConfigNode = {
   id: string;
@@ -35,69 +37,6 @@ export function parseConfig(text: string, override?: ConfigFormat): ConfigParse 
   const root = format === "junos" ? finish(parseJunosBraces(text), format) : format === "junos-set" ? finish(parseJunosSet(text), format) : finish(parseIos(text), format);
   if (root.children.length === 0) return { ok: false, error: UNSUPPORTED };
   return { ok: true, document: { format, root } };
-}
-
-export function detectConfig(text: string): ConfigFormat | null {
-  const scored = scoreForDetection(text);
-  const lines = scored.lines;
-  if (lines.length === 0 && !scored.deviceHeader) return null;
-  const setLines = lines.filter((line) => /^set\s+\S/i.test(line)).length;
-  if (setLines >= 2 && setLines * 2 >= lines.length) return "junos-set";
-  if (scored.deviceHeader || hasStrongEosCue(lines) || (scored.showRunning && hasEosStyle(lines))) return "eos";
-  const joined = lines.join("\n");
-  const braces = (joined.match(/[{}]/g) ?? []).length;
-  if (braces >= 2 && (/;\s*$/m.test(joined) || /;\s*\}/.test(joined)) && setLines < 2) return "junos";
-  if (!lines.some((line) => /^(?:hostname |interface |version |feature |router |ip access-list |ipv6 |vlan )/i.test(line))) return null;
-  if (lines.some((line) => /^feature /i.test(line) || /^vlan configuration /i.test(line))) return "nxos";
-  return "ios";
-}
-
-/** One of these commands is enough. Descriptions and remarks are not commands. */
-function hasStrongEosCue(lines: string[]): boolean {
-  const commands = lines.filter((line) => !/^(?:description|name|remark)\b/i.test(line));
-  if (commands.some((line) => /^management api http-commands\b/i.test(line))) return true;
-  if (commands.some((line) => /^daemon TerminAttr\b/i.test(line))) return true;
-  if (commands.some((line) => /^service routing protocols model\b/i.test(line))) return true;
-  if (commands.some((line) => /^transceiver qsfp default-mode\b/i.test(line))) return true;
-  if (commands.some((line) => /^vrf instance\b/i.test(line))) return true;
-  if (commands.some((line) => /^ip routing vrf\b/i.test(line))) return true;
-  if (commands.some((line) => /\bpeer group\b/i.test(line))) return true;
-  const bareEthernet = commands.some((line) => /^interface\s+Ethernet\d+\s*$/i.test(line));
-  const switchport = commands.some((line) => /^(?:no\s+)?switchport\b/i.test(line));
-  return bareEthernet && switchport;
-}
-
-/** `show running-config` output that uses EOS interface names. */
-function hasEosStyle(lines: string[]): boolean {
-  return lines.some((line) => /^interface\s+Ethernet\d+\s*$/i.test(line)) || hasStrongEosCue(lines);
-}
-
-function scoreForDetection(text: string): { lines: string[]; deviceHeader: boolean; showRunning: boolean } {
-  const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const lines: string[] = [];
-  let deviceHeader = false;
-  let showRunning = false;
-  let seenCommand = false;
-  for (let index = 0; index < raw.length; index += 1) {
-    const trimmed = (raw[index] ?? "").trim();
-    if (!trimmed) continue;
-    const banner = /^banner\s+\S+\s+(\S)/i.exec(trimmed);
-    if (banner?.[1]) {
-      const delimiter = banner[1];
-      for (index += 1; index < raw.length; index += 1) {
-        if ((raw[index] ?? "").includes(delimiter)) break;
-      }
-      continue;
-    }
-    if (trimmed.startsWith("!") || trimmed.startsWith("#")) {
-      if (!seenCommand && /!\s*device:\s+\S.*\([^)\n]*EOS-\d/i.test(trimmed)) deviceHeader = true;
-      if (/!\s*Command:\s*show running-config\b/i.test(trimmed)) showRunning = true;
-      continue;
-    }
-    seenCommand = true;
-    lines.push(trimmed);
-  }
-  return { lines, deviceHeader, showRunning };
 }
 
 /** Keep a node when it, its text, or a descendant matches. Ancestors of a match stay. */

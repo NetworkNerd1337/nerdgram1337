@@ -332,6 +332,11 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/ipplans/config?${query.toString()}`);
       return result.json;
     },
+    async ipPlanCheckConfig(input) {
+      toolSegment(input.path, "ipplans");
+      const result = await call("POST", "/api/v1/ipplans/check-config", { path: input.path, config: input.config, format: input.format });
+      return result.json;
+    },
     async ipPlanRetag(input) {
       toolSegment(input.path, "ipplans");
       const result = await call("POST", "/api/v1/ipplans/retag", { path: input.path, changes: input.changes });

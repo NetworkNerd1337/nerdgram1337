@@ -2,8 +2,10 @@
  * Read-only helpers the automation API and MCP run against one IP and VLAN
  * plan in the library. They read the file and never write it.
  */
+import { CONFIG_FORMATS, detectConfig, isConfigFormat, type ConfigFormat } from "../configText.js";
 import { httpFail } from "../storage.js";
 import { CONFIG_VENDORS, ipPlanConfig, isConfigVendor, type ConfigResult, type ConfigSections } from "./config.js";
+import { checkConfigAgainstPlan, planFindingSummary, readConfigFacts, type PlanFinding } from "./configCheck.js";
 import { nextFreePrefixes, NEXT_FREE_MAX } from "./freeSpace.js";
 import { readIpPlan } from "./store.js";
 
@@ -71,4 +73,36 @@ export async function readIpPlanConfig(
     sections,
   });
   return { path: plan.path, ...result };
+}
+
+/** The largest configuration the check reads, in bytes. */
+export const CONFIG_CHECK_MAX_BYTES = 2 * 1024 * 1024;
+
+export type ConfigCheckResult = { path: string; format: ConfigFormat; addresses: number; vlans: number; findings: PlanFinding[]; summary: string };
+
+/**
+ * Compare device configuration text with a plan, as the Config explorer does.
+ * The text is not saved or logged, and no error here repeats any of it.
+ */
+export async function checkConfigText(path: string, input: { config?: unknown; format?: unknown }): Promise<ConfigCheckResult> {
+  const { config } = input;
+  if (typeof config !== "string" || !config.trim()) throw httpFail(400, "config is required: the device configuration as text.", "invalid");
+  if (Buffer.byteLength(config) > CONFIG_CHECK_MAX_BYTES) throw httpFail(413, "That configuration is larger than 2 MB.", "too_large");
+  const named = text(input.format).trim().toLowerCase();
+  if (named && !isConfigFormat(named)) throw httpFail(400, `format must be one of ${CONFIG_FORMATS.join(", ")}.`, "invalid");
+  const format = isConfigFormat(named) ? named : detectConfig(config);
+  if (!format) {
+    throw httpFail(400, `That text is not a Cisco IOS, IOS-XE, NX-OS, Arista EOS, or Junos configuration. Send format to choose one of ${CONFIG_FORMATS.join(", ")}.`, "unsupported");
+  }
+  const plan = await readIpPlan(path);
+  const facts = readConfigFacts(config, format);
+  const findings = checkConfigAgainstPlan(facts, plan.document);
+  return {
+    path: plan.path,
+    format,
+    addresses: facts.addresses.length,
+    vlans: new Set(facts.vlans.map((use) => use.id)).size,
+    findings,
+    summary: planFindingSummary(findings, facts),
+  };
 }

@@ -3,6 +3,7 @@
  * Names and relationships only. Config text, including secrets, is not copied in.
  */
 
+import { expandVlanIds, parseVlanList } from "../../../server/src/configText.ts";
 import type { ConfigFormat, ConfigNode } from "./configTree";
 
 export type RefKind =
@@ -315,43 +316,6 @@ function walkCisco(text: string, graph: Graph) {
     if (parent && takeChild(graph, stack, parent, line, indent)) continue;
     takeStanza(graph, stack, line, indent);
   }
-}
-
-export type VlanList = { mode: "set" | "add" | "remove" | "except" | "all" | "none"; explicit: string[]; intervals: Array<[number, number]> };
-
-export function parseVlanList(raw: string): VlanList {
-  let text = raw.trim();
-  let mode: VlanList["mode"] = "set";
-  const keyword = /^(add|remove|except|all|none)\b\s*/i.exec(text);
-  if (keyword?.[1]) {
-    mode = keyword[1].toLowerCase() as VlanList["mode"];
-    text = text.slice(keyword[0].length).trim();
-  }
-  const explicit: string[] = [];
-  const intervals: Array<[number, number]> = [];
-  if (mode !== "all" && mode !== "none") {
-    for (const part of text.split(",")) {
-      const piece = part.trim();
-      const range = /^(\d+)\s*-\s*(\d+)$/.exec(piece);
-      if (range?.[1] && range[2]) {
-        const start = Number(range[1]);
-        const end = Number(range[2]);
-        intervals.push(start <= end ? [start, end] : [end, start]);
-        continue;
-      }
-      if (/^\d+$/.test(piece)) explicit.push(String(Number(piece)));
-    }
-  }
-  return { mode, explicit, intervals };
-}
-
-export function expandVlanIds(explicit: string[], intervals: Array<[number, number]>): string[] {
-  const ids = new Set(explicit);
-  for (const [start, end] of intervals) {
-    if (end - start > 4094) continue;
-    for (let value = start; value <= end; value += 1) ids.add(String(value));
-  }
-  return [...ids];
 }
 
 function linkInterfaceVlans(graph: Graph, site: RefObject, line: string): boolean {

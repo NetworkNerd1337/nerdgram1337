@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankRow, emptyIpPlan, type IpPlanDocument, type IpPlanSubnet, type IpPlanVlan } from "../../server/src/ipplans/model.ts";
-import { checkConfigAgainstPlan, maskLength, planFindingSummary, readConfigFacts, type PlanFinding } from "../src/lib/configPlanCheck";
+import { checkConfigAgainstPlan, maskLength, planFindingSummary, readConfigFacts, type PlanFinding } from "../../server/src/ipplans/configCheck.ts";
 import type { ConfigFormat } from "../src/lib/configTree";
 
 function subnet(id: string, fields: Partial<IpPlanSubnet>): IpPlanSubnet {
