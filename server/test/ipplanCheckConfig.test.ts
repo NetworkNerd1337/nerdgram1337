@@ -114,6 +114,22 @@ describe("check a configuration against an IP plan", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 
+  // A dot does not match a line separator, so a loose pattern retries at every space or bracket before one.
+  for (const [name, format, text] of [
+    ["interface", "ios", (pad: string) => `interface ${pad}a\u2028b`],
+    ["VLAN name", "ios", (pad: string) => `vlan 5\n name ${pad}a\u2028b`],
+    ["trunk", "ios", (pad: string) => `interface Gi1\n switchport trunk allowed vlan ${pad}1\u2028b`],
+    ["Junos members", "junos", (pad: string) => `interfaces {\nge-0 {\nvlan {\nmembers ${pad}a\u2028b;\n`],
+    ["Junos block", "junos", (pad: string) => `${pad.replaceAll(" ", "{#")}\u2028b`],
+    ["Junos statement", "junos", (pad: string) => `${pad.replaceAll(" ", ";#")}\u2028b`],
+  ] as const) {
+    it(`reads a long ${name} line with a line separator quickly`, () => {
+      const started = Date.now();
+      readConfigFacts(text(" ".repeat(400_000)), format);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    });
+  }
+
   it("check-config reads a file or stdin, and exits 1 on a difference and 2 on bad usage", async () => {
     const server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));

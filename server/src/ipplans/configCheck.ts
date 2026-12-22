@@ -81,7 +81,7 @@ function readCisco(text: string): ConfigFacts {
     if (!/^\s/.test(raw)) {
       closeInterface();
       vlanBlock = null;
-      const header = /^interface\s+(.+)$/i.exec(body);
+      const header = /^interface\s+(\S.*)$/i.exec(body);
       if (header?.[1]) {
         const name = header[1];
         const svi = /^vlan\s*(\d+)$/i.exec(name);
@@ -99,7 +99,7 @@ function readCisco(text: string): ConfigFacts {
       return;
     }
     if (vlanBlock) {
-      const name = /^name\s+(.+)$/i.exec(body);
+      const name = /^name\s+(\S.*)$/i.exec(body);
       if (name?.[1] && vlanBlock[0] != null) facts.names.push({ id: vlanBlock[0], name: unquote(name[1]), line });
       return;
     }
@@ -125,7 +125,7 @@ function readCisco(text: string): ConfigFacts {
       facts.vlans.push({ id: Number(native[1]), how: "native", iface: current.name, line });
       return;
     }
-    const trunk = /^switchport trunk allowed vlan\s+(.+)$/i.exec(body);
+    const trunk = /^switchport trunk allowed vlan\s+(\S.*)$/i.exec(body);
     if (trunk?.[1]) {
       const spec = parseVlanList(trunk[1]);
       if (spec.mode !== "set" && spec.mode !== "add") return;
@@ -190,8 +190,8 @@ function readJunosBraces(text: string): ConfigFacts {
       for (const char of body) if (char === "}") path.pop();
       return;
     }
-    const opens = /\{\s*(?:#.*)?$/.test(body);
-    const statement = body.replace(/\{[\s\S]*$/, "").replace(/;\s*(?:#.*)?$/, "").trim();
+    const opens = /\{\s*(?:#|$)/.test(body);
+    const statement = body.replace(/\{[\s\S]*$/, "").replace(/;\s*(?:#[\s\S]*)?$/, "").trim();
     if (!statement) return;
     if (path.length <= MAX_JUNOS_DEPTH) junosStatement(state, path, statement, line);
     if (opens) path.push(statement);
@@ -214,7 +214,7 @@ function junosStatement(state: JunosState, path: readonly string[], statement: s
       return;
     }
     const switching = path.some((item) => item === "family ethernet-switching");
-    const members = /^(?:vlan\s+)?members\s+(.+)$/.exec(statement);
+    const members = /^(?:vlan\s+)?members\s+(\S.*)$/.exec(statement);
     if (members?.[1] && (switching || path[path.length - 1] === "vlan")) {
       addJunosMembers(state, members[1], "trunk", logical, line);
       return;
