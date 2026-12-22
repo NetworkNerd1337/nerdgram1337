@@ -1,3 +1,5 @@
+import { load as fullLoad } from "cheerio";
+import { load as slimLoad } from "cheerio/slim";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -57,6 +59,35 @@ describe("cli package version", () => {
     expect(cliPackageError(cli, root.version)).toBeNull();
     expect(cli.name).toBe("nerdgram1337");
     expect(cli.bin.nerdgram).toBe("./bin/nerdgram.js");
+  });
+
+  it("bundles cheerio's slim build instead of installing cheerio", async () => {
+    const cli = JSON.parse(await fs.readFile(path.join(REPO_ROOT, "cli/package.json"), "utf8")) as { dependencies: Record<string, string> };
+    // npm ignores overrides in a published package, so an installed cheerio would bring the parse5 and css-what versions with advisories.
+    expect(Object.keys(cli.dependencies)).not.toContain("cheerio");
+    const build = await fs.readFile(path.join(REPO_ROOT, "scripts/build-cli-package.mjs"), "utf8");
+    const bundled = build.match(/BUNDLED_PACKAGES = \[([^\]]+)\]/)?.[1] ?? "";
+    expect(bundled).toContain('"cheerio"');
+    expect(bundled).not.toContain("parse5");
+    const thumbnails = await fs.readFile(path.join(REPO_ROOT, "server/src/thumbnails.ts"), "utf8");
+    expect(thumbnails).toContain('from "cheerio/slim"');
+  });
+
+  it("reads SVG the same with cheerio's slim build as with the full one", () => {
+    const samples = [
+      "<svg onload='x()'><a xlink:href='javascript:1'>&amp;&#65;&lt;\u00e9</a><![CDATA[a<b]]></svg>",
+      "<?xml version=\"1.0\"?><!DOCTYPE svg><svg viewBox=\"0 0 1 1\"/>",
+      "<svg><foreignObject><div>x<br/>y</div></foreignObject><style>.a>.b{fill:red}</style></svg>",
+      "<svg><scr<script>ipt>a</svg>",
+    ];
+    for (const svg of samples) {
+      const read = ($: ReturnType<typeof fullLoad>) => {
+        $("script").remove();
+        $("[onload]").removeAttr("onload");
+        return [$("*").length, $.xml()];
+      };
+      expect(read(slimLoad(svg, { xml: true }))).toEqual(read(fullLoad(svg, { xml: true })));
+    }
   });
 
   it("rejects a stale current-tree GHCR tag in the releases doc", async () => {
