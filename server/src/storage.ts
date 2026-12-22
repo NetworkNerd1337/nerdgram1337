@@ -415,7 +415,8 @@ export async function atomicWriteJson(absolutePath: string, value: unknown): Pro
  * does not turn every 15 second update into a delete. A crash can leave a
  * short or torn file. Callers retry the read and then treat the lock as held.
  */
-export async function writeTextInPlace(absolutePath: string, content: string): Promise<void> {
+/** With `create` false, a file that is gone stays gone and the ENOENT is thrown. */
+export async function writeTextInPlace(absolutePath: string, content: string, create = true): Promise<void> {
   const dir = path.dirname(absolutePath);
   await fs.mkdir(dir, { recursive: true });
   let handle: fs.FileHandle | null = null;
@@ -423,7 +424,7 @@ export async function writeTextInPlace(absolutePath: string, content: string): P
     try {
       handle = await fs.open(absolutePath, "r+");
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      if (!create || (err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
       handle = await fs.open(absolutePath, "w");
     }
     await handle.writeFile(content, "utf8");
@@ -434,13 +435,13 @@ export async function writeTextInPlace(absolutePath: string, content: string): P
   }
 }
 
-export async function writeJsonInPlace(absolutePath: string, value: unknown): Promise<void> {
+export async function writeJsonInPlace(absolutePath: string, value: unknown, create = true): Promise<void> {
   if (isNewerSchemaPath(absolutePath)) {
     throw Object.assign(new Error("This file was written by a newer NerdGram and was not changed."), { code: "newer-schema" });
   }
   const contract = stateContractForPath(absolutePath);
   const stamped = contract ? stampSchemaValue(value, contract.current) : value;
-  await writeTextInPlace(absolutePath, `${JSON.stringify(stamped, null, 2)}\n`);
+  await writeTextInPlace(absolutePath, `${JSON.stringify(stamped, null, 2)}\n`, create);
 }
 
 export async function readJsonFile<T>(absolutePath: string): Promise<T | null> {

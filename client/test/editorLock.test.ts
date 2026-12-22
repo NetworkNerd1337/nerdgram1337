@@ -69,7 +69,7 @@ describe("stale lock takeover", () => {
     try {
       const lock = await api.takeoverLock("Notes.mmd", "tab-two");
       expect(calls[0]?.url).toBe("/api/lock/takeover");
-      expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ path: "Notes.mmd", sessionId: "tab-two" });
+      expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ path: "Notes.mmd", sessionId: "tab-two", requestId: expect.any(String) });
       expect(lock.token).toBe("new-token");
       expect(lock.staleAfterMs).toBe(90_000);
     } finally {

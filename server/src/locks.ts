@@ -307,10 +307,83 @@ function publicLock(record: LockRecord) {
   };
 }
 
+const queues = new Map<string, Promise<unknown>>();
+
+/**
+ * Run lock changes for one file in order. A heartbeat reads the lock and then
+ * writes it, so a release or a new holder in between would be undone.
+ */
+async function inOrder<T>(relativePath: string, run: () => Promise<T>): Promise<T> {
+  const key = lockStorageKey(relativePath);
+  const before = queues.get(key) ?? Promise.resolve();
+  const mine = before.then(run, run);
+  queues.set(key, mine);
+  try {
+    return await mine;
+  } finally {
+    if (queues.get(key) === mine) queues.delete(key);
+  }
+}
+
+/** How long a cancel waits for a request that is still on its way. */
+const CANCEL_KEEP_MS = 60_000;
+const CANCEL_KEEP_MAX = 1000;
+/** Request ids cancelled before their request arrived, with when to forget them. */
+const cancelled = new Map<string, number>();
+/** The latest request that was given each lock, by lock token. */
+const grantedTo = new Map<string, string>();
+
+function noteCancelled(requestId: string): void {
+  const now = Date.now();
+  for (const [id, until] of cancelled) {
+    if (until > now && cancelled.size < CANCEL_KEEP_MAX) break;
+    cancelled.delete(id);
+  }
+  cancelled.set(requestId, now + CANCEL_KEEP_MS);
+}
+
+function noteGranted(token: string, requestId: string | undefined): void {
+  grantedTo.delete(token);
+  if (!requestId) return;
+  const oldest = grantedTo.size >= CANCEL_KEEP_MAX ? grantedTo.keys().next().value : undefined;
+  if (oldest !== undefined) grantedTo.delete(oldest);
+  grantedTo.set(token, requestId);
+}
+
+/**
+ * A window closed before it heard back, so it has no token. Drop the lock its
+ * request was given, or refuse the request when it arrives. A later request
+ * that was given the same lock, such as a reload of that tab, keeps it.
+ */
+export async function cancelLockRequest(relativePath: string, requestId: string): Promise<void> {
+  assertSafeId(requestId);
+  const normalized = normalizeRelative(relativePath);
+  await inOrder(normalized, async () => {
+    noteCancelled(requestId);
+    const existing = await readLock(normalized);
+    if (!existing || grantedTo.get(existing.token) !== requestId) return;
+    grantedTo.delete(existing.token);
+    await fs.rm(lockFile(normalized), { force: true });
+  });
+}
+
 export async function acquireLock(
   relativePath: string,
   sessionId: string,
+  requestId?: string,
 ): Promise<ReturnType<typeof publicLock>> {
+  if (requestId) assertSafeId(requestId);
+  return inOrder(normalizeRelative(relativePath), async () => {
+    if (requestId && cancelled.has(requestId)) {
+      throw httpFail(423, "The window that asked for this lock has closed.", "locked");
+    }
+    const lock = await acquireNow(relativePath, sessionId);
+    noteGranted(lock.token, requestId);
+    return lock;
+  });
+}
+
+async function acquireNow(relativePath: string, sessionId: string): Promise<ReturnType<typeof publicLock>> {
   const normalized = normalizeRelative(relativePath);
   if (!sessionId || sessionId.length > 80) {
     throw httpFail(400, "sessionId is required", "invalid");
@@ -369,10 +442,11 @@ export async function acquireLock(
   throw httpFail(409, "Could not acquire the editor lock", "lock_busy");
 }
 
-export async function heartbeatLock(
-  relativePath: string,
-  token: string,
-): Promise<ReturnType<typeof publicLock>> {
+export async function heartbeatLock(relativePath: string, token: string): Promise<ReturnType<typeof publicLock>> {
+  return inOrder(normalizeRelative(relativePath), () => heartbeatNow(relativePath, token));
+}
+
+async function heartbeatNow(relativePath: string, token: string): Promise<ReturnType<typeof publicLock>> {
   const existing = await readLock(relativePath);
   if (!existing || existing.stale || existing.token !== token) {
     if (existing && existing.token !== "unreadable" && existing.token !== token) throw await lockedError(existing);
@@ -390,7 +464,12 @@ export async function heartbeatLock(
     },
     identity,
   );
-  await writeJsonInPlace(lockFile(normalizeRelative(relativePath)), next);
+  try {
+    await writeJsonInPlace(lockFile(normalizeRelative(relativePath)), next, false);
+  } catch (err) {
+    // Released or removed since the read, maybe by another install. Do not bring it back.
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
   const confirmed = await readLock(relativePath);
   if (!confirmed || confirmed.token !== token) {
     throw httpFail(423, "The editor lock is no longer held by this window.", "locked");
@@ -405,6 +484,7 @@ export async function heartbeatLock(
 export async function takeoverLock(
   relativePath: string,
   sessionId: string,
+  requestId?: string,
 ): Promise<ReturnType<typeof publicLock>> {
   const normalized = normalizeRelative(relativePath);
   const existing = await readLock(normalized);
@@ -416,16 +496,20 @@ export async function takeoverLock(
   ) {
     throw await lockedError(existing);
   }
-  return acquireLock(relativePath, sessionId);
+  return acquireLock(relativePath, sessionId, requestId);
 }
 
 export async function releaseLock(relativePath: string, token: string): Promise<void> {
-  const existing = await readLock(relativePath);
-  if (!existing) return;
-  if (existing.token !== token) {
-    throw await lockedError(existing);
-  }
-  await fs.rm(lockFile(normalizeRelative(relativePath)), { force: true });
+  const normalized = normalizeRelative(relativePath);
+  await inOrder(normalized, async () => {
+    const existing = await readLock(normalized);
+    if (!existing) return;
+    if (existing.token !== token) {
+      throw await lockedError(existing);
+    }
+    grantedTo.delete(token);
+    await fs.rm(lockFile(normalized), { force: true });
+  });
 }
 
 /**
@@ -528,7 +612,7 @@ export async function assertUnlocked(
 export async function discardLocks(relativePath: string, isDir: boolean): Promise<void> {
   for (const lock of await eachLock()) {
     if (!covers(lock.path, relativePath, isDir)) continue;
-    await fs.rm(lockFile(lock.path), { force: true });
+    await inOrder(lock.path, () => fs.rm(lockFile(lock.path), { force: true }));
   }
 }
 
@@ -556,7 +640,7 @@ export async function relocateLocks(
       ...(lock.bootId ? { bootId: lock.bootId } : {}),
       ...(lock.appVersion ? { appVersion: lock.appVersion } : {}),
     };
-    await fs.rm(lockFile(lock.path), { force: true });
+    await inOrder(lock.path, () => fs.rm(lockFile(lock.path), { force: true }));
     if (!(await pathExists(lockFile(nextPath)))) {
       await atomicWriteJson(lockFile(nextPath), next);
     }

@@ -173,6 +173,7 @@ export function CircuitEditor({
   const presenceText = presence?.path === path ? presence.message : "";
   const [readOnly, setReadOnly] = useState(false);
   const [lockHeld, setLockHeld] = useState(false);
+  const [lockRun, setLockRun] = useState(0);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "paused">("idle");
   const lockTokenRef = useRef<string | null>(null);
   const docRef = useRef(doc);
@@ -396,10 +397,11 @@ export function CircuitEditor({
       );
     const onHide = () => {
       void flushRef.current();
-      if (!token) return;
+      const held = token || lockTokenRef.current;
+      if (!held) return;
       // The next page would otherwise heartbeat a token this window already released.
       clearStoredLock(path);
-      release(token);
+      release(held);
     };
     window.addEventListener("pagehide", onHide);
     return () => {
@@ -415,7 +417,7 @@ export function CircuitEditor({
         release(held);
       });
     };
-  }, [path]);
+  }, [path, lockRun]);
 
   const keepMineAndReload = async () => {
     if (!doc || !path) return;
@@ -653,6 +655,8 @@ export function CircuitEditor({
       const lock = await api.takeoverLock(path, editorSessionId());
       lockTokenRef.current = lock.token;
       writeStoredLock(path, { token: lock.token, sessionId: lock.sessionId });
+      // Runs the lock effect again, which picks up the stored lock and starts its heartbeat.
+      setLockRun((run) => run + 1);
       setLockHeld(true);
       setReadOnly(false);
       setPresence(null);

@@ -1851,6 +1851,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  /** Names one lock request, so a page that closes before the answer can cancel it. */
+  function lockRequestId(req: express.Request): string | undefined {
+    const id = req.body?.requestId;
+    return typeof id === "string" && id ? id : undefined;
+  }
+
   function diagramPath(input: unknown): string {
     const requested = String(input || "");
     if (!requested) {
@@ -1888,7 +1894,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "poll must be a boolean", code: "invalid" });
         return;
       }
-      const lock = await locks.acquireLock(relative, sessionId);
+      const lock = await locks.acquireLock(relative, sessionId, lockRequestId(req));
       res.json(lock);
     } catch (err) {
       if (req.body?.poll === true) {
@@ -2201,6 +2207,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       const relative = diagramPath(req.body?.path);
       const token = String(req.body?.token || "");
+      const requestId = lockRequestId(req);
+      if (!token && requestId) {
+        await locks.cancelLockRequest(relative, requestId);
+        res.status(204).send();
+        return;
+      }
       if (!token) {
         res.status(400).json({ error: "token is required", code: "invalid" });
         return;
@@ -2216,7 +2228,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       const relative = diagramPath(req.body?.path);
       const sessionId = String(req.body?.sessionId || "");
-      const lock = await locks.takeoverLock(relative, sessionId);
+      const lock = await locks.takeoverLock(relative, sessionId, lockRequestId(req));
       res.json(lock);
     } catch (err) {
       sendError(res, err);

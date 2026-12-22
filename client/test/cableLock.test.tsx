@@ -10,6 +10,7 @@ import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 const acquireLock = vi.hoisted(() => vi.fn());
 const heartbeatLock = vi.hoisted(() => vi.fn());
 const releaseLock = vi.hoisted(() => vi.fn());
+const takeoverLock = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", () => ({
   ApiError: class ApiError extends Error {
@@ -30,6 +31,7 @@ vi.mock("../src/api", () => ({
     acquireLock,
     heartbeatLock,
     releaseLock,
+    takeoverLock,
     toggleFavorite: vi.fn(),
     trashCableMap: vi.fn(),
     writeCableMap: vi.fn(),
@@ -200,5 +202,35 @@ describe("cable map lock", () => {
     await renderEditor();
     expect(heartbeatLock).not.toHaveBeenCalled();
     expect(acquireLock).toHaveBeenCalledWith("Sites/Lab.cablemap.json", expect.any(String));
+  });
+
+  it("refreshes a lock it took over, and releases it when the page closes", async () => {
+    vi.useFakeTimers();
+    acquireLock.mockRejectedValue(new ApiError(423, { error: "Lab is open on Engineer B. Try again when it's closed." }));
+    takeoverLock.mockImplementation(async (_path: string, sessionId: string) => ({ token: "taken", sessionId, heartbeatEveryMs: 1000 }));
+    heartbeatLock.mockResolvedValue({ token: "taken", heartbeatEveryMs: 1000 });
+    const beacon = vi.spyOn(navigator, "sendBeacon").mockReturnValue(true);
+    const host = await renderEditor();
+    const press = async (within: ParentNode) => {
+      const button = [...within.querySelectorAll("button")].filter((item) => item.textContent?.trim() === "Take over editing").at(-1);
+      await act(async () => button!.click());
+    };
+    await press(host);
+    await press(document.querySelector("[role='dialog'], dialog")!);
+    expect(takeoverLock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(beacon).not.toHaveBeenCalled();
+    heartbeatLock.mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(heartbeatLock).toHaveBeenCalledTimes(2);
+    expect(heartbeatLock).toHaveBeenCalledWith("Sites/Lab.cablemap.json", "taken");
+
+    act(() => void window.dispatchEvent(new Event("pagehide")));
+    expect(beacon).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(await (beacon.mock.calls[0]![1] as Blob).text())).toEqual({ path: "Sites/Lab.cablemap.json", token: "taken" });
   });
 });

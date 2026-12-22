@@ -87,6 +87,7 @@ These are remembered in this browser, not in the library:
 ## Locks
 
 - Opening a diagram writes a lock. The editor heartbeats every 15 seconds by updating that file in place.
+- Closing the tab releases the lock, even when the file is still opening. If the browser crashes or the computer goes offline, the lock waits out 90 seconds.
 - Another install can take over only after the holder closes the diagram, or after the heartbeat is older than 90 seconds. A crashed process of this same install on this computer drops its own lock right away.
 - They see who has it: the instance name, and the hostname when the two differ. **Who's editing** in the sidebar lists those locks for the whole library, with the release of each install. A lock from 3.2.10 or earlier shows **Older release**. It is read-only.
 - A save that lost the race says the file changed on disk. NerdGram does not merge the two edits.
