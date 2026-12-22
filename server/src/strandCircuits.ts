@@ -113,6 +113,22 @@ export function unknownRunCircuits(doc: CableMapDocument, known: ReadonlyMap<str
   return out;
 }
 
+/** The schedule's warnings for runs whose circuit no inventory lists. */
+export function runCircuitWarnings(doc: CableMapDocument, known: ReadonlyMap<string, unknown>): { runId: string; message: string }[] {
+  return unknownRunCircuits(doc, known).map((item) => ({
+    runId: item.runId,
+    message: `${item.label} carries ${item.circuit}, which is not in any circuit inventory.`,
+  }));
+}
+
+/** The strand table's warnings for strands whose circuit no inventory lists. */
+export function strandCircuitWarnings(doc: CableMapDocument, known: ReadonlyMap<string, unknown>): { fiberId: string; message: string }[] {
+  return unknownStrandCircuits(doc, known).map((item) => ({
+    fiberId: item.trunkId,
+    message: `Strand ${item.strand} of ${item.trunk} carries ${item.circuit}, which is not in any circuit inventory.`,
+  }));
+}
+
 function routeText(place: string, detail: string): string {
   return [place, detail].filter((part) => part.trim()).join(" · ");
 }

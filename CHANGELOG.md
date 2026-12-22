@@ -18,6 +18,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** `npm audit` on an install of the `nerdgram1337` CLI no longer reports `cheerio`, `parse5`, or `css-what`. The CLI bundles the one part of `cheerio` it uses, to clean SVG, instead of installing the package. See [the CLI guide](docs/cli.md).
 - **Fixed:** Closing a tab could leave its lock behind, so the file opened read-only for up to 90 seconds. It happened when the tab closed while the file was still opening, just as the lock was refreshed, right after leaving the editor, or after **Take over** (#1003).
 - **Fixed:** After **Take over** in a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan, the lock was not refreshed, so another window could take it after 90 seconds while you were still editing (#1003).
+- **Added:** Four [CLI commands](docs/cli.md#use) for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. `nerdgram check` prints a document's warnings and exits 1 when there are any. `nerdgram impact` lists what depends on a device, PDU, cable, or circuit. `nerdgram trace` follows a cable, and `nerdgram next-free` lists free subnets (#1000).
+- **Fixed:** `GET /api/v1/cablemaps/check` and the MCP tool `nerdgram_document_check` report a cable run or fiber strand whose circuit is in no circuit inventory, as the editor does (#999).
 
 ## 3.5.1 "Lodestar" - 2026-12-22
 

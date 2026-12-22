@@ -6,7 +6,7 @@ import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
 import { rowActionItems } from "../lib/rowActions";
 import type { CircuitDirectory } from "../hooks/useCircuitDirectory";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
-import { circuitKey, unknownRunCircuits } from "../../../server/src/strandCircuits.ts";
+import { circuitKey, runCircuitWarnings } from "../../../server/src/strandCircuits.ts";
 import {
   addFiberTrunk,
   addRun,
@@ -78,11 +78,7 @@ export function CableGrid({
   const ownWarnings = useMemo(() => {
     const own = validateMap(doc);
     if (!circuits || circuits.inventories === 0) return own;
-    const unknown = unknownRunCircuits(doc, circuits.ids).map((item) => ({
-      runId: item.runId,
-      message: `${item.label} carries ${item.circuit}, which is not in any circuit inventory.`,
-    }));
-    return [...own, ...unknown];
+    return [...own, ...runCircuitWarnings(doc, circuits.ids)];
   }, [doc, circuits]);
   const warnings = rackWarnings && rackWarnings.length > 0 ? [...ownWarnings, ...rackWarnings] : ownWarnings;
   const impactId = selected.length === 1 ? selected[0] : focus?.id;
