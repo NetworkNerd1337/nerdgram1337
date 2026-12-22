@@ -190,6 +190,7 @@ export function Sidebar({
   const [recentDialogOpen, setRecentDialogOpen] = useState(false);
   const [bookmarksDialogOpen, setBookmarksDialogOpen] = useState(false);
   const recentWas = useRef(recent.length);
+  const bookmarked = useMemo(() => new Set(bookmarks.items.map((item) => item.path)), [bookmarks.items]);
   const cablePreviews = useMemo(() => {
     const previews = new Map<string, string>();
     for (const map of cableMaps ?? []) {
@@ -346,6 +347,7 @@ export function Sidebar({
         runbookCounts={runbookCounts}
         rackCounts={rackCounts}
         ipPlanCounts={ipPlanCounts}
+        bookmarked={bookmarked}
       />
 
       <nav className="sidebar-foot" aria-label="Reference, settings, and trash">
@@ -380,6 +382,7 @@ export function Sidebar({
         <RecentDialog
           recent={recent}
           cablePreviews={cablePreviews}
+          bookmarked={bookmarked}
           onClear={onClearRecent}
           onRemove={onRemoveRecent}
           onClose={() => setRecentDialogOpen(false)}

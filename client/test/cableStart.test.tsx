@@ -12,6 +12,7 @@ import { CableStart } from "../src/cable/CableStart";
 import { DASHBOARD_REFRESH_KEY } from "../src/lib/dashboardRefresh";
 import { cableSectionStorageKey } from "../src/lib/cableLibrary";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
+import { pickFromMore } from "./libraryMenuHelp";
 
 function map(path: string, tags: string[] = []): CableMapIndex {
   const name = path.replace(/\.cablemap\.json$/, "");
@@ -183,10 +184,7 @@ describe("cable map start screen", () => {
 
   it("uses the diagram rename dialog and omits the drag sentence from Move", () => {
     render();
-    const rename = [...document.querySelectorAll("button")].find((button) => button.textContent === "Rename");
-    act(() => {
-      rename?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    pickFromMore("Rename", document);
     const dialog = document.querySelector("[role='dialog']");
     const title = dialog?.querySelector("[id]");
     expect(title?.textContent).toBe("Rename");
@@ -209,10 +207,7 @@ describe("cable map start screen", () => {
     });
     expect(document.querySelector("[role='dialog']")).toBeNull();
 
-    const move = [...document.querySelectorAll("button")].find((button) => button.textContent === "Move to folder");
-    act(() => {
-      move?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    pickFromMore("Move to folder", document);
     expect(document.querySelector("#move-dialog-help")?.textContent).not.toContain("drag this item");
     expect(document.querySelector("#move-dialog-help")?.textContent).toContain("Trash is not a destination.");
   });

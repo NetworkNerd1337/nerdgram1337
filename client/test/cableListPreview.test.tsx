@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
 import { CableMapCards } from "../src/pages/DashboardPage";
+import { menuLabels, openMore } from "./libraryMenuHelp";
 
 const map: CableMapIndex = {
   path: "SingleIDF.cablemap.json",
@@ -64,15 +65,12 @@ describe("cable map list rows", () => {
     const list = render("list");
     roots.push(list.root);
     const row = list.host.querySelector(".list-row");
-    expect(row?.querySelector(".cable-card-preview, .cable-list-preview, svg")).toBeNull();
+    expect(row?.querySelector(".cable-card-preview, .cable-list-preview, .list-row-main svg")).toBeNull();
     expect(row?.querySelector("a")?.textContent).toContain("SingleIDF");
     expect(row?.textContent).toContain("Bookmark");
     expect(row?.textContent).toContain("Present");
-    expect(row?.textContent).toContain("Share");
-    expect(row?.textContent).toContain("Rename");
-    expect(row?.textContent).toContain("Move to folder");
-    expect(row?.textContent).toContain("Duplicate");
-    expect(row?.textContent).toContain("Delete");
+    openMore(row ?? null);
+    expect(menuLabels()).toEqual(expect.arrayContaining(["Share", "Rename", "Move to folder", "Duplicate", "Delete"]));
 
     const grid = render("grid");
     roots.push(grid.root);

@@ -15,6 +15,7 @@ import { UpdateContext, type UpdateContextValue } from "../src/components/update
 import { DASHBOARD_REFRESH_KEY } from "../src/lib/dashboardRefresh";
 import { DashboardPage } from "../src/pages/DashboardPage";
 import type { UpdateStatus } from "../src/types";
+import { pickFromMore } from "./libraryMenuHelp";
 
 const tree = vi.hoisted(() => vi.fn());
 const bookmarks = vi.hoisted(() => vi.fn());
@@ -278,8 +279,7 @@ describe("dashboard section pager", () => {
     clickPager("Diagram pages", "Last");
     expect(sectionText("dashboard-diagrams")).toContain("A24");
     tree.mockResolvedValue({ tree: files(4) });
-    const remove = [...document.querySelectorAll("#dashboard-diagrams button")].find((button) => button.textContent === "Delete");
-    act(() => remove?.click());
+    pickFromMore("Delete", document.querySelector("#dashboard-diagrams [data-path]"));
     await flush();
     const confirm = [...document.querySelectorAll("[data-confirm-accept]")].find((button) => button.textContent === "Move to trash");
     await act(async () => {

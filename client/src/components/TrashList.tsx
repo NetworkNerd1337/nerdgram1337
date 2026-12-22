@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { libraryContextMenu } from "../lib/libraryMenu";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
 import { formatDateTime } from "../lib/formatTime";
@@ -250,7 +251,14 @@ export function TrashList({
             const note = missingFolderNote(item, tree);
             const kind = typeLabel(item);
             return (
-              <div key={item.id} className="list-row trash-row">
+              <div
+                key={item.id}
+                className="list-row trash-row"
+                onContextMenu={libraryContextMenu(item.name, () => [
+                  { label: "Restore", onSelect: () => onRestore(item.id) },
+                  { label: "Delete permanently", onSelect: () => onPurge(item.id), danger: true, separated: true },
+                ])}
+              >
                 <label className="trash-check">
                   <input
                     type="checkbox"

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { MoreButton } from "./MoreButton";
+import { useLibraryActions } from "../lib/libraryActionsContext";
+import { libraryContextMenu } from "../lib/libraryMenu";
+import { listedFileItems } from "../lib/libraryMenuItems";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -680,9 +684,15 @@ function BookmarkRow({
 }) {
   const name = displayName(path);
   const tip = name === path ? name : `${name} (${path})`;
+  const navigate = useNavigate();
+  const library = useLibraryActions();
+  // A missing file has nothing to open or rename, so its row keeps only Actions.
+  const fileMenu = library !== null && !missing;
+  const menuItems = () => (fileMenu ? listedFileItems(library, path, true, () => navigate(libraryEditHref(path))) : []);
   return (
     <li
       className="sidebar-row"
+      onContextMenu={libraryContextMenu(name, menuItems)}
       draggable
       data-bookmark-path={path}
       onDragStart={(event) => onDragStart(event, path)}
@@ -703,6 +713,7 @@ function BookmarkRow({
           {name}
         </Link>
       )}
+      {fileMenu ? <MoreButton label={name} items={menuItems} /> : null}
       <RowActions label={`Actions for ${name}`} dialog={dialog}>
         <button type="button" className={commandClass(dialog, "sidebar-mini", "bookmark-menu-item")} aria-label={`Move ${name} up`} onClick={onUp}>
           Up

@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../src/components/ConfirmDialog";
 import { confirmChoice } from "../src/lib/confirmChoice";
 import { DashboardPage } from "../src/pages/DashboardPage";
 import { requestUpdateReload } from "../src/lib/updateReload";
+import { pickFromMore } from "./libraryMenuHelp";
 
 const tree = vi.hoisted(() => vi.fn());
 const bookmarks = vi.hoisted(() => vi.fn());
@@ -209,11 +210,7 @@ describe("dashboard delete uses the themed confirm", () => {
       );
     });
     await flush();
-    const removeButton = [...document.querySelectorAll("button")].find((button) => button.textContent === "Delete");
-    expect(removeButton).toBeTruthy();
-    await act(async () => {
-      removeButton?.click();
-    });
+    pickFromMore("Delete", document.querySelector(".card"));
     await flush();
     expect(document.body.textContent).toContain('Move "Purdue model" to the trash? You can restore it later.');
     expect(document.querySelector("[data-confirm-accept]")?.className).toContain("btn-danger");
@@ -224,10 +221,7 @@ describe("dashboard delete uses the themed confirm", () => {
     await flush();
     expect(remove).not.toHaveBeenCalled();
 
-    const again = [...document.querySelectorAll("button")].find((button) => button.textContent === "Delete");
-    await act(async () => {
-      again?.click();
-    });
+    pickFromMore("Delete", document.querySelector(".card"));
     await flush();
     expect(document.activeElement).toBe(document.querySelector("[data-confirm-cancel]"));
     await act(async () => {
@@ -236,10 +230,7 @@ describe("dashboard delete uses the themed confirm", () => {
     await flush();
     expect(remove).not.toHaveBeenCalled();
 
-    const reopen = [...document.querySelectorAll("button")].find((button) => button.textContent === "Delete");
-    await act(async () => {
-      reopen?.click();
-    });
+    pickFromMore("Delete", document.querySelector(".card"));
     await flush();
     await act(async () => {
       key("Tab");

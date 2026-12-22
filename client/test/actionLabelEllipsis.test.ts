@@ -45,7 +45,7 @@ describe("action labels", () => {
   it("use the full names for the changed actions", () => {
     const read = (file: string) => readFileSync(path.join(src, file), "utf8");
     expect(read("components/LabExportGroup.tsx")).toContain("Generate from data");
-    expect(read("components/ItemActions.tsx")).toMatch(/>\s*Move to folder\s*</);
+    expect(read("lib/libraryMenuItems.ts")).toContain('label: "Move to folder"');
     expect(read("components/SelectionBar.tsx")).toMatch(/>\s*Move to folder\s*</);
     expect(read("components/SelectionBar.tsx")).toMatch(/>\s*Tag\s*</);
     expect(read("lib/builtinCommands.ts")).toContain('title: "Replace across diagrams",');

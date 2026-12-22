@@ -166,9 +166,6 @@ export function MoveDialog({
           if (collision) void moveAsCopy();
           else void moveHere();
         }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
       >
         <h3 id="move-dialog-title">Move “{label}”</h3>
         <div className="modal-scroll">

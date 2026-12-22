@@ -12,6 +12,7 @@ import { PaletteContext } from "../src/components/commandPaletteContext";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { DashboardPage } from "../src/pages/DashboardPage";
 import type { UpdateStatus } from "../src/types";
+import { pickFromMore } from "./libraryMenuHelp";
 
 const tree = vi.hoisted(() => vi.fn());
 const bookmarks = vi.hoisted(() => vi.fn());
@@ -195,7 +196,7 @@ describe("dashboard undo toast", () => {
   }
 
   async function trashPath(path: string) {
-    clickLabel("Delete", document.querySelector(`[data-path='${path}']`));
+    pickFromMore("Delete", document.querySelector(`[data-path='${path}']`));
     await flush();
     const confirm = document.querySelector<HTMLButtonElement>("[data-confirm-accept]");
     await act(async () => {
@@ -236,7 +237,7 @@ describe("dashboard undo toast", () => {
   it("undoes a menu move, a drag move, and a rename", async () => {
     render();
     await flush();
-    clickLabel("Move to folder", document.querySelector("[data-path='A00.mmd']"));
+    pickFromMore("Move to folder", document.querySelector("[data-path='A00.mmd']"));
     await flush();
     act(() => document.querySelector<HTMLButtonElement>(".folder-picker [data-path='Examples']")?.click());
     clickLabel("Move here");
@@ -257,7 +258,7 @@ describe("dashboard undo toast", () => {
     await flush();
     expect(document.querySelector(".toast")?.textContent).toContain('Moved "A01" to Examples.');
 
-    clickLabel("Rename", document.querySelector("[data-path='A00.mmd']"));
+    pickFromMore("Rename", document.querySelector("[data-path='A00.mmd']"));
     await flush();
     const input = document.querySelector<HTMLInputElement>("#name-input");
     act(() => {

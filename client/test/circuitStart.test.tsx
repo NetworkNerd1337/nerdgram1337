@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CircuitStart } from "../src/circuits/CircuitStart";
 import { circuitSectionStorageKey } from "../src/lib/circuitLibrary";
 import type { CircuitInventoryIndex } from "../src/hooks/useWorkspace";
+import { pickFromMore } from "./libraryMenuHelp";
 
 function inventory(path: string, tags: string[] = [], circuitIds: string[] = []): CircuitInventoryIndex {
   const name = path.replace(/\.circuits\.json$/, "");
@@ -115,10 +116,7 @@ describe("circuit inventory start screen", () => {
 
   it("renames with the circuit inventory rules", () => {
     render();
-    const rename = [...document.querySelectorAll("button")].find((button) => button.textContent === "Rename");
-    act(() => {
-      rename?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    pickFromMore("Rename", document);
     const dialog = document.querySelector("[role='dialog']");
     const input = dialog?.querySelector<HTMLInputElement>("#circuit-rename-name");
     expect(input).toBeTruthy();

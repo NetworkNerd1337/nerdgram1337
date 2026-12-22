@@ -6,6 +6,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** Right-click any file or folder in the library to open a [menu of its actions](docs/features.md#file-and-folder-menu). It works on the dashboard, search results, the tool start screens, the sidebar tree, Recent, Bookmarks, Diagram health, Who's editing, and Trash. A **⋮** button opens the same menu for touch and the keyboard, and right-click on a selection acts on all of it.
+- **Changed:** Dashboard cards and rows show **Bookmark**, **Present**, and **⋮**. Share, Rename, Move to folder, Duplicate, and Delete moved into the ⋮ menu.
+- **Fixed:** Undoing a rename or move, and renaming or moving from a tool's start screen, keeps the entry in Recent.
+- **Fixed:** Ctrl, Cmd, or Shift-click on a folder's name selects the folder and no longer opens it.
+- **Fixed:** With one dialog open over another, Escape closes only the top one.
 - **Added:** [Add shortcut](docs/features.md#add-a-shortcut) puts a NerdGram1337 icon on the desktop, Dock, or Home Screen. It is in Settings, About, and the command palette. It offers an install button in Chrome and Edge, short steps for Safari, iPhone, iPad, and Android, and a shortcut file for any browser on a computer.
 - **Fixed:** `npm audit` on an install of the `nerdgram1337` CLI no longer reports `cheerio`, `parse5`, or `css-what`. The CLI bundles the one part of `cheerio` it uses, to clean SVG, instead of installing the package. See [the CLI guide](docs/cli.md).
 

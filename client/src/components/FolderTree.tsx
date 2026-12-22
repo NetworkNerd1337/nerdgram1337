@@ -1,6 +1,10 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayeredTag } from "./LayeredTag";
+import { MoreButton } from "./MoreButton";
+import { useLibraryActions } from "../lib/libraryActionsContext";
+import { libraryContextMenu } from "../lib/libraryMenu";
+import { listedFileItems, listedFolderItems } from "../lib/libraryMenuItems";
 import { dragLeftTarget, type DragPayload } from "../lib/drag";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import {
@@ -32,6 +36,8 @@ type FolderTreeProps = {
   runbookCounts?: ReadonlyMap<string, number>;
   rackCounts?: ReadonlyMap<string, number>;
   ipPlanCounts?: ReadonlyMap<string, number>;
+  /** Paths of bookmarked files, so a menu says Bookmark or Remove bookmark. */
+  bookmarked?: ReadonlySet<string>;
 };
 
 function browserStorage(): Storage | null {
@@ -56,6 +62,7 @@ export function FolderTree({
   runbookCounts,
   rackCounts,
   ipPlanCounts,
+  bookmarked,
 }: FolderTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
     expandAncestors(readCollapsedFolders(window.localStorage), currentPath),
@@ -163,6 +170,7 @@ export function FolderTree({
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlanCounts={ipPlanCounts}
+          bookmarked={bookmarked}
         />
       </div>
     </div>
@@ -189,8 +197,10 @@ function LibraryRoot({
 }) {
   const highlighted = dropHighlight?.path === "";
   const dropClass = highlighted ? (dropHighlight?.valid ? " drop-valid" : " drop-invalid") : "";
+  const library = useLibraryActions();
+  const menuItems = () => (library ? listedFolderItems(library, "", () => onSelectFolder("")) : []);
   return (
-    <div className="tree-row">
+    <div className="tree-row" onContextMenu={libraryContextMenu("Root", menuItems)}>
       <span className="tree-chevron" aria-expanded="true" aria-hidden="true" />
       <button
         type="button"
@@ -216,6 +226,7 @@ function LibraryRoot({
         <span className="folder-glyph" aria-hidden="true" />
         <span className="tree-label">Root</span>
       </button>
+      {library ? <MoreButton label="Root" items={menuItems} /> : null}
     </div>
   );
 }
@@ -236,6 +247,7 @@ function FolderLevel({
   runbookCounts,
   rackCounts,
   ipPlanCounts,
+  bookmarked,
 }: {
   nodes: TreeNode[];
   currentPath: string;
@@ -252,7 +264,10 @@ function FolderLevel({
   runbookCounts?: ReadonlyMap<string, number>;
   rackCounts?: ReadonlyMap<string, number>;
   ipPlanCounts?: ReadonlyMap<string, number>;
+  bookmarked?: ReadonlySet<string>;
 }) {
+  const library = useLibraryActions();
+  const navigate = useNavigate();
   const folders = nodes.filter((node) => node.type === "folder");
   const files = nodes.filter((node) => node.type === "file");
 
@@ -280,9 +295,10 @@ function FolderLevel({
             onToggle(folder.path);
           }
         };
+        const menuItems = () => (library ? listedFolderItems(library, folder.path, () => onSelectFolder(folder.path)) : []);
         return (
           <div key={folder.path}>
-            <div className="tree-row">
+            <div className="tree-row" onContextMenu={libraryContextMenu(folder.name, menuItems)}>
               {expandable ? (
                 <button
                   type="button"
@@ -319,6 +335,7 @@ function FolderLevel({
                 <span className="tree-label">{folder.name}</span>
                 {counted ? <span className="tree-count">{folderCountLabel(folder, cables, circuits, runbooks, racks, plans)}</span> : null}
               </button>
+              {library ? <MoreButton label={folder.name} items={menuItems} /> : null}
             </div>
             {expanded && folder.children ? (
               <FolderLevel
@@ -337,20 +354,27 @@ function FolderLevel({
                 runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlanCounts={ipPlanCounts}
+                bookmarked={bookmarked}
               />
             ) : null}
           </div>
         );
       })}
-      {files.map((file) => (
-        <div className="tree-row" key={file.path}>
+      {files.map((file) => {
+        const name = displayName(file.path);
+        const menuItems = () =>
+          library ? listedFileItems(library, file.path, bookmarked?.has(file.path) ?? false, () => navigate(`/edit/${file.path}`)) : [];
+        return (
+        <div className="tree-row" key={file.path} onContextMenu={libraryContextMenu(name, menuItems)}>
           <span className="tree-chevron-spacer" aria-hidden="true" />
           <Link className="tree-item" to={`/edit/${file.path}`} data-testid={`diagram-link-${file.path}`}>
-            <span className="tree-label">{displayName(file.path)}</span>
+            <span className="tree-label">{name}</span>
             {file.layers === true ? <LayeredTag /> : null}
           </Link>
+          {library ? <MoreButton label={name} items={menuItems} /> : null}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
