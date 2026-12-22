@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { MoreButton } from "../components/MoreButton";
+import { useLibraryActions } from "../lib/libraryActionsContext";
+import { onLibraryChange } from "../lib/libraryChange";
+import { libraryContextMenu } from "../lib/libraryMenu";
+import { listedFileItems } from "../lib/libraryMenuItems";
+import { libraryEditHref } from "../lib/circuitPaths";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
@@ -160,6 +166,12 @@ export function HealthPage() {
     walk(tree);
     return names.sort();
   }, [tree]);
+
+  const library = useLibraryActions();
+  const bookmarked = new Set((bookmarks ?? EMPTY_BOOKMARKS).items.map((item) => item.path));
+  const menuItems = (path: string) => () =>
+    library ? listedFileItems(library, path, bookmarked.has(path), () => navigate(libraryEditHref(path))) : [];
+  useEffect(() => onLibraryChange(() => setPass((value) => value + 1)), []);
 
   const inFolder = (filePath: string) => !folder || filePath === folder || filePath.startsWith(`${folder}/`);
   const matchesName = (filePath: string) => {
@@ -357,9 +369,10 @@ export function HealthPage() {
           <p className="muted-warnings-note">
             {mutedWarningNote(visibleMuted.length)}{" "}
             {visibleMuted.map((item) => (
-              <Link key={item} to={editorHref(item, 1, "")}>
-                {displayName(item)}
-              </Link>
+              <span key={item} className="health-muted-file" onContextMenu={libraryContextMenu(displayName(item), menuItems(item))}>
+                <Link to={editorHref(item, 1, "")}>{displayName(item)}</Link>
+                {library ? <MoreButton label={displayName(item)} items={menuItems(item)} /> : null}
+              </span>
             ))}
           </p>
         ) : null}
@@ -367,7 +380,12 @@ export function HealthPage() {
           ? groups.map((group) => {
               const open = !collapsed.has(group.path);
               return (
-                <section key={group.path} className="health-group">
+                <section
+                  key={group.path}
+                  className="health-group"
+                  onContextMenu={libraryContextMenu(displayName(group.path), menuItems(group.path))}
+                >
+                  <div className="health-group-head">
                   <button
                     type="button"
                     className="health-group-toggle"
@@ -384,6 +402,8 @@ export function HealthPage() {
                     {displayName(group.path)}
                     <span>{group.path}</span>
                   </button>
+                  {library ? <MoreButton label={displayName(group.path)} items={menuItems(group.path)} /> : null}
+                  </div>
                   {open ? (
                     <ul>
                       {group.findings.map((item, index) => {

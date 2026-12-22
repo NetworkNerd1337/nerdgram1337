@@ -1,26 +1,17 @@
+import type { LibraryMenuItem } from "../lib/libraryMenu";
+import { MoreButton } from "./MoreButton";
+
 type ItemActionsProps = {
   label: string;
+  /** Everything the item can do, also shown by right-click. */
+  items: () => readonly LibraryMenuItem[];
   favorited?: boolean;
   onFavorite?: () => void;
   onPresent?: () => void;
-  onRename: () => void;
-  onMove: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  onShare?: () => void;
 };
 
-export function ItemActions({
-  label,
-  favorited = false,
-  onFavorite,
-  onPresent,
-  onRename,
-  onMove,
-  onDuplicate,
-  onDelete,
-  onShare,
-}: ItemActionsProps) {
+/** The buttons on a card or row: Bookmark and Present, then ⋮ for the rest. */
+export function ItemActions({ label, items, favorited = false, onFavorite, onPresent }: ItemActionsProps) {
   return (
     <div className="card-actions">
       {onFavorite ? (
@@ -33,28 +24,7 @@ export function ItemActions({
           Present
         </button>
       ) : null}
-      {onShare ? (
-        <button type="button" className="btn btn-ghost" onClick={onShare} aria-label={`Share ${label} as HTML`}>
-          Share
-        </button>
-      ) : null}
-      <button type="button" className="btn btn-ghost" onClick={onRename}>
-        Rename
-      </button>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={onMove}
-        aria-label={`Move ${label} to another folder`}
-      >
-        Move to folder
-      </button>
-      <button type="button" className="btn btn-ghost" onClick={onDuplicate} aria-label={`Duplicate ${label}`}>
-        Duplicate
-      </button>
-      <button type="button" className="btn btn-danger" onClick={onDelete}>
-        Delete
-      </button>
+      <MoreButton label={label} items={items} />
     </div>
   );
 }

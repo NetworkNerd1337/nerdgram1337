@@ -42,7 +42,7 @@ export function Modal({
   const [returnFocus] = useState<HTMLElement | null>(() =>
     typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
-  useCloseOnEscape(onClose);
+  const isTop = useCloseOnEscape(onClose);
   useEffect(() => {
     const root = formRef.current;
     (
@@ -50,7 +50,7 @@ export function Modal({
       root?.querySelector<HTMLElement>("input, select, textarea, button:not(.banner-dismiss)")
     )?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || !root) return;
+      if (event.key !== "Tab" || !root || !isTop()) return;
       const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => !item.hasAttribute("disabled"));
       if (items.length === 0) {
         event.preventDefault();
@@ -71,7 +71,7 @@ export function Modal({
       window.removeEventListener("keydown", onKey, true);
       returnFocus?.focus();
     };
-  }, [returnFocus]);
+  }, [isTop, returnFocus]);
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (confirmDisabled) return;

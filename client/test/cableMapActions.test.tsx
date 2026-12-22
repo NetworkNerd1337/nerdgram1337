@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api";
 import { CableStart } from "../src/cable/CableStart";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
+import { pickFromMore } from "./libraryMenuHelp";
 
 const rename = vi.hoisted(() => vi.fn());
 const move = vi.hoisted(() => vi.fn());
@@ -77,14 +78,6 @@ describe("cable map action notices", () => {
     return host;
   }
 
-  function clickNamed(label: string, rootNode: ParentNode = document) {
-    const button = [...rootNode.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
-    act(() => {
-      button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    return button;
-  }
-
   function setDialogName(value: string) {
     const input = document.querySelector<HTMLInputElement>("[role='dialog'] input");
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -107,7 +100,7 @@ describe("cable map action notices", () => {
   it("shows a rename conflict in the dialog and in a dismissible banner", async () => {
     rename.mockRejectedValue(new ApiError(409, { error: "That name is already taken.", code: "collision" }));
     const host = render();
-    clickNamed("Rename", host);
+    pickFromMore("Rename", host);
     setDialogName("beta");
     await confirmDialog("Rename");
     const dialog = document.querySelector("[role='dialog']");
@@ -124,7 +117,7 @@ describe("cable map action notices", () => {
   it("toasts a rename and undoes it", async () => {
     rename.mockResolvedValue({ path: "renamed.cablemap.json" });
     render();
-    clickNamed("Rename");
+    pickFromMore("Rename", document);
     setDialogName("renamed");
     await confirmDialog("Rename");
     expect(document.body.textContent).toContain('Renamed to "renamed".');
@@ -145,13 +138,13 @@ describe("cable map action notices", () => {
       items: [{ id: "t1", originalPath: "lab/alpha.cablemap.json", deletedAt: "2026-12-15T00:00:00.000Z" }],
     });
     const host = render([map("lab/alpha.cablemap.json")]);
-    clickNamed("Duplicate", host);
+    pickFromMore("Duplicate", host);
     await act(async () => {
       await Promise.resolve();
     });
     expect(document.querySelector(".toast")).toBeNull();
 
-    clickNamed("Move to folder", host);
+    pickFromMore("Move to folder", host);
     const rootChoice = document.querySelector<HTMLButtonElement>("[role='treeitem'][data-path='']");
     act(() => {
       rootChoice?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -164,7 +157,7 @@ describe("cable map action notices", () => {
     });
     expect(document.body.textContent).toContain('Moved "alpha" to the workspace root.');
 
-    clickNamed("Delete", host);
+    pickFromMore("Delete", host);
     await confirmDialog("Move to trash");
     expect(document.body.textContent).toContain('Moved "alpha" to trash.');
   });

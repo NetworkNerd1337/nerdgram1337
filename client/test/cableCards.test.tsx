@@ -14,6 +14,7 @@ import { CableStart } from "../src/cable/CableStart";
 import { cableFolderLabel, cableMapsInFolder, cableMapsMatching, cableMatchReason, sortCableMaps } from "../src/lib/cableLibrary";
 import { CableMapCards } from "../src/pages/DashboardPage";
 import type { CableMapIndex } from "../src/hooks/useWorkspace";
+import { menuItem, menuLabels, openMore, pickFromMore } from "./libraryMenuHelp";
 
 const maps: CableMapIndex[] = [
   { path: "Sites/Zebra.cablemap.json", name: "Zebra", mtimeMs: 10, runs: 0, labels: [], preview: cablePreviewSvg(emptyCableMap("Zebra")) },
@@ -85,17 +86,14 @@ describe("cable map cards", () => {
     expect(host.textContent).not.toContain("Sites");
     expect(host.textContent).toContain("No cable runs yet");
     expect(host.querySelector("a[aria-label='Open Alpha']")?.getAttribute("href")).toBe("/tools/cables/edit/Sites/Alpha.cablemap.json");
-    const rename = [...host.querySelectorAll("button")].find((button) => button.textContent === "Rename");
-    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "Delete");
-    await act(async () => {
-      rename?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      remove?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+    const alpha = host.querySelector("[data-path='Sites/Alpha.cablemap.json']");
+    expect([...(alpha?.querySelectorAll(".card-actions button") ?? [])].map((button) => button.textContent)).toEqual(["Bookmark", "Present", ""]);
+    pickFromMore("Rename", alpha);
+    pickFromMore("Delete", alpha);
     expect(onRename).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
     expect(onDelete).toHaveBeenCalledWith("Sites/Alpha.cablemap.json");
-    const share = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Share Alpha as HTML");
-    expect(share?.textContent).toBe("Share");
-    expect(share?.className).toContain("btn btn-ghost");
+    openMore(alpha);
+    expect(menuLabels()).toEqual(["Open", "Open in new tab", "Present", "Bookmark", "Share", "Rename", "Move to folder", "Duplicate", "Delete"]);
     expect(host.textContent).toContain("fiber");
   });
 
@@ -257,8 +255,8 @@ describe("cable map cards", () => {
     expect(host.textContent).not.toContain("Workspace root");
     expect(host.querySelector(".search-snippet")?.textContent).toContain("Tag");
     expect(host.querySelector(".search-snippet")?.textContent).toContain("fiber");
-    const share = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Share Alpha as HTML");
-    expect(share?.textContent).toBe("Share");
+    openMore(host);
+    expect(menuItem("Share")).toBeTruthy();
   });
 
   it("puts Share on a list row and calls it with the map path", async () => {
@@ -292,11 +290,7 @@ describe("cable map cards", () => {
       );
     });
     expect(host.querySelector(".list-view")).toBeTruthy();
-    const share = host.querySelector<HTMLButtonElement>("[aria-label='Share Zebra as HTML']");
-    expect(share?.textContent).toBe("Share");
-    await act(async () => {
-      share?.click();
-    });
+    pickFromMore("Share", host.querySelector(".list-row"));
     expect(onShare).toHaveBeenCalledWith("Sites/Zebra.cablemap.json");
   });
 });

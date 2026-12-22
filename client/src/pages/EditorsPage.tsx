@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { MoreButton } from "../components/MoreButton";
+import { useLibraryActions } from "../lib/libraryActionsContext";
+import { onLibraryChange } from "../lib/libraryChange";
+import { libraryContextMenu } from "../lib/libraryMenu";
+import { listedFileItems } from "../lib/libraryMenuItems";
+import { displayName } from "../lib/paths";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
@@ -57,6 +63,8 @@ export function EditorsPage() {
   const [recentRevision, setRecentRevision] = useState(0);
   const [rows, setRows] = useState<EditorRow[] | null>(null);
   const [error, setError] = useState("");
+  const library = useLibraryActions();
+  const bookmarked = new Set((bookmarks ?? EMPTY_BOOKMARKS).items.map((item) => item.path));
   useCommandHost({
     route: "other",
     actions: {},
@@ -112,9 +120,11 @@ export function EditorsPage() {
     };
     load();
     timer = window.setInterval(load, 15_000);
+    const stopListening = onLibraryChange(load);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      stopListening();
     };
   }, []);
 
@@ -178,12 +188,19 @@ export function EditorsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={`${row.path}:${row.instanceId}:${row.acquiredAt}`}>
-                  <td>
+              {rows.map((row) => {
+                const name = displayName(row.path);
+                const menuItems = () =>
+                  library
+                    ? listedFileItems(library, row.path, bookmarked.has(row.path), () => navigate(libraryEditHref(row.path)))
+                    : [];
+                return (
+                <tr key={`${row.path}:${row.instanceId}:${row.acquiredAt}`} onContextMenu={libraryContextMenu(name, menuItems)}>
+                  <td className="editors-file">
                     <Link to={libraryEditHref(row.path)}>
                       {row.path.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.mmd$/i, "")}
                     </Link>
+                    {library ? <MoreButton label={name} items={menuItems} /> : null}
                   </td>
                   <td>
                     {row.instanceName}
@@ -193,7 +210,8 @@ export function EditorsPage() {
                   <td>{formatDateTime(row.acquiredAt)}</td>
                   <td>{row.stale ? "Stale" : "Editing"}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         ) : null}

@@ -52,6 +52,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
     - [Actions menu](#actions-menu)
     - [Reordering](#reordering)
   - [Diagram health count](#diagram-health-count)
+  - [File and folder menu](#file-and-folder-menu)
   - [Select](#select)
   - [Move to](#move-to)
   - [Folder chooser](#folder-chooser)
@@ -253,7 +254,7 @@ Export from the editor is SVG, PNG, JPG, PDF, or one HTML file, and a lab or inv
 - Each picture uses the diagram's theme and background, the same colors you see in the editor. PNG can be saved transparent from the export menu.
 - PNG, JPG, and a PDF that is drawn from the picture scale down from 2× when that canvas would pass the browser's size limit, and a note says the scale that was used.
 - Mermaid 13 draws every label as SVG text, so the words are in the SVG, PDF, and HTML files. Those exports are drawn again with fixed colors in place of theme CSS variables, so the file looks the same in any viewer. If that PDF cannot be built, the PDF is the same picture as the PNG.
-- The HTML file is one page you can send to someone who does not have NerdGram. The dashboard **Share** button writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file.
+- The HTML file is one page you can send to someone who does not have NerdGram. **Share** on the dashboard writes the same kind of file. The API renders SVG or PNG. The CLI can also write the HTML file.
 
 [Share a diagram](#share-a-diagram) and [Suggest groups](#suggest-groups) are the two 2.5.5 pieces. [Diagram checks](#diagram-checks) lists the warnings and the quick fixes.
 
@@ -796,6 +797,24 @@ The **Diagram health** link carries the problem count. It reads `GET /api/diagra
 - A warning that is muted on that diagram is left out of the count. An error is not.
 - An old `?attention=1` link opens Diagram health. There is no separate Needs attention view.
 
+### File and folder menu
+
+Right-click any file or folder in the library, anywhere it is listed, and you get a menu of its actions. The **⋮** button on the item opens the same menu, so it also works on a phone or tablet.
+
+| Where | What the menu offers |
+| --- | --- |
+| A file on the dashboard, in search results, on a tool's start screen, or in the sidebar tree, Recent, Bookmarks, Diagram health, or Who's editing | Open, Open in new tab, Present, Bookmark, Share, Rename, Move to folder, Duplicate, Delete |
+| A folder on the dashboard or in the sidebar tree | Open, Open in new tab, New diagram here, Rename, Move to folder, Duplicate, Delete |
+| **Root** in the sidebar tree | Open, Open in new tab, New diagram here |
+| An item in Trash, by right-click. Its row already has both buttons, so it has no ⋮. | Restore, Delete permanently |
+| One of several selected items on the dashboard | Move to folder, Tag, Move to trash, and Clear selection, for the whole selection |
+
+- **Bookmark** and **Present** also stay on the cards and rows. Tags stay where they were.
+- In Recent, **Remove from Recent** takes the entry off the list and leaves the file alone. In Bookmarks, **Actions** still arranges the bookmark. A missing file has no ⋮ menu.
+- The Menu key, or Shift+F10, opens the menu on the focused item. Up, Down, Home, End, and the first letter of an action move through it. Enter chooses, and Escape closes it and returns to the item.
+- In the sidebar tree, ⋮ appears when you point at a row or focus it. A touch screen always shows it.
+- Everywhere else, such as text boxes, the editor, previews, and empty space, right-click opens the browser's own menu. Hold Shift to get the browser's menu on a file or folder.
+
 ### Select
 
 **Select** in the dashboard toolbar shows a checkbox on each folder, diagram, and cable map, in Grid and in List. Ctrl or Cmd-click toggles one item, and Shift-click selects a range in that section, even before you press **Select**. Each section has **Select all** for every item that matches the tag filter, Layered only, and search, including items on other pages. The count reads **Select all 137**. Changing folders clears the selection. A filter drops items that no longer match. Escape, **Clear**, or × clears the selection and leaves select mode.
@@ -806,7 +825,7 @@ A toast appears at the bottom of the window after a trash (including a drag onto
 
 ### Move to
 
-**Move to folder** is on every diagram and folder, next to Rename and Delete. It opens the folder chooser. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root.
+**Move to folder** is in the [menu](#file-and-folder-menu) of every diagram and folder, next to Rename and Delete. It opens the folder chooser. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root.
 
 Drag a diagram, a folder, or a tool document onto **Trash** at the bottom of the sidebar to delete it. This works on the dashboard and on the start screens for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. Trash is outlined while the item is over it. The drop asks the same question as **Delete**, and **Undo** or Trash puts the item back. On the dashboard, dragging one selected item offers to trash the whole selection. Files from your computer cannot be dropped on Trash.
 
@@ -1592,7 +1611,7 @@ The grid's **Columns** setting is not changed by an export, and the file is not 
 - **CSV** has the chosen columns, with their names as the header row, so any set of columns imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
 - **PDF** is a white landscape table of the chosen columns. It repeats the first chosen column, Circuit ID by default, when the columns continue on another page.
 - **Print** prints a table of the chosen columns, in black on white, and the grid on screen does not change.
-- **Share (HTML)** is one offline HTML file with the chosen columns. The card **Share** button on the circuit inventory screen and the dashboard downloads the visible columns without asking.
+- **Share (HTML)** is one offline HTML file with the chosen columns. **Share** in a card's ⋮ menu on the circuit inventory screen and the dashboard downloads the visible columns without asking.
 
 ### Circuit templates
 
@@ -1660,7 +1679,7 @@ Saving works the same way as a cable map: a new runbook is written to disk right
 - **CSV** is the whole runbook in one file, `<name>-runbook.csv`. A **Change record** title row comes first, then a `Group,Field,Value` header and one row for every record field in the order above, blank or not. One blank row and a **Steps** title row follow, then the step table with a Step column first and every step column. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. Line breaks stay inside the quoted cell.
 - **PDF** is a white landscape document. The change record comes first: the title, then each record group that has text as a heading with a Field and Value table. Long text such as the plans wraps in full and continues onto the next page. The steps start on a new page under a **Steps** heading, as a table of the visible step columns with a Step column (`Rollback 2`) first. It repeats the Step column when the columns continue on another page.
 - **Print** prints the change record, then the steps on a new page, whichever tab is open. The printout is the same layout as the PDF, in black on white, and the editor on screen does not change.
-- **Share (HTML)** is one offline HTML file with the record and a step table per phase. The card **Share** button downloads that same file.
+- **Share (HTML)** is one offline HTML file with the record and a step table per phase. **Share** in a card's ⋮ menu downloads that same file.
 
 ### Runbook templates
 
@@ -1815,7 +1834,7 @@ Saving works the same way as a cable map: a new rack elevation is written to dis
 - **PDF** is a white landscape document. Each row of racks is on its own page, scaled to fit. The site record and the Racks, Devices, Ports, and Power tables follow, each on a new page.
 - **Print** prints the same pages, whichever tab is open, and the editor on screen does not change.
 - **CSV** is the whole document in one file, `<name>-racks.csv`: a **Site** section, then **Racks**, **Devices**, **Ports** when there are any, and **PDUs**, each with a title row and a header row. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula.
-- **Share (HTML)** is one offline HTML file with the row pictures, the site, and the tables. The card **Share** button downloads that same file.
+- **Share (HTML)** is one offline HTML file with the row pictures, the site, and the tables. **Share** in a card's ⋮ menu downloads that same file.
 
 ### Rack elevation templates
 
@@ -2350,9 +2369,9 @@ IPv6, VRFs, and administrative distance are not supported on a show ip route wal
 
 ### HTML file
 
-**HTML** in the editor's Export menu, and **Share** on a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. Node labels and subgraph titles are SVG text, not HTML inside the picture. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A `url()` or an `@import` in the diagram's theme CSS that points off the page is removed. A diagram that is not ready to draw is not exported.
+**HTML** in the editor's Export menu, and **Share** in the ⋮ menu of a dashboard card or list row, download one `.html` file. `nerdgram render file.mmd -o file.html` writes the same kind of file from a diagram on this computer. The page holds the diagram as an inline SVG, plus the title and description from the file. Node labels and subgraph titles are SVG text, not HTML inside the picture. It opens in a browser with no network. Drag pans. The scroll wheel zooms. There is no editor in the file, and it does not call NerdGram. A label is text. A `url()` or an `@import` in the diagram's theme CSS that points off the page is removed. A diagram that is not ready to draw is not exported.
 
-**Share** on a cable map card or list row, in Grid or List, on any page, and in search results, downloads one `.html` file for that map. **Share (HTML)** in the cable map editor's Export menu writes the same file. The page has the map name, the grid and rack pictures with their export colours inlined, and the cable schedule as a table. It uses the same page background and text colour as a diagram share file, so it stays readable in a light or dark theme. It does not call NerdGram, and it does not load anything from the network. `nerdgram render` still writes a diagram HTML file.
+**Share** in the ⋮ menu of a cable map card or list row, in Grid or List, on any page, and in search results, downloads one `.html` file for that map. **Share (HTML)** in the cable map editor's Export menu writes the same file. The page has the map name, the grid and rack pictures with their export colours inlined, and the cable schedule as a table. It uses the same page background and text colour as a diagram share file, so it stays readable in a light or dark theme. It does not call NerdGram, and it does not load anything from the network. `nerdgram render` still writes a diagram HTML file.
 
 ### Other formats
 

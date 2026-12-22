@@ -8,13 +8,10 @@ import { HighlightedText } from "../components/HighlightedText";
 import { MermaidThumbnail, type ThumbnailStatus } from "../components/MermaidThumbnail";
 import { DiagramHealthBadge } from "../components/DiagramHealthBadge";
 import { LayeredTag } from "../components/LayeredTag";
-import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
-import { DataFileDialog } from "../components/DataFileDialog";
 import { FileNameField } from "../components/FileNameField";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { TagCombobox } from "../components/TagCombobox";
 import { Modal } from "../components/Modal";
-import { MoveDialog } from "../components/MoveDialog";
 import { Sidebar } from "../components/Sidebar";
 import { TrashList } from "../components/TrashList";
 import { WorkspaceShell } from "../components/WorkspaceShell";
@@ -30,7 +27,7 @@ import { confirmChoice } from "../lib/confirmChoice";
 import { restoreSummary, restoreTrashSelection, type RestoreChoice } from "../lib/restoreSelection";
 import { BulkMoveDialog, BulkTagDialog } from "../components/BulkDialogs";
 import { ItemCheckbox, SelectAllButton, SelectionBar } from "../components/SelectionBar";
-import { ToastStack, type ToastItem } from "../components/ToastStack";
+import { ToastStack } from "../components/ToastStack";
 import {
   bulkSummary,
   keepVisible,
@@ -50,40 +47,31 @@ import {
   bulkTagToast,
   bulkTrashToast,
   bulkUndoSteps,
-  isTextField,
-  moveToast,
-  newestTrashId,
-  pushToastList,
-  renameToast,
-  runUndo,
-  trashToast,
-  undoSummary,
-  type UndoStep,
 } from "../lib/dashboardUndo";
-import { downloadCableShareHtml } from "../lib/shareCable";
-import { downloadShareHtml } from "../lib/shareDiagram";
 import { readFlag, writeFlag } from "../lib/bookmarks";
 import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
+import { useLibraryItemActions } from "../hooks/useLibraryItemActions";
+import { useUndoToasts } from "../hooks/useUndoToasts";
 import { useWorkspace } from "../hooks/useWorkspace";
+import { LibraryActionsContext, useLibraryActions, type LibraryActions } from "../lib/libraryActionsContext";
+import { libraryContextMenu, type LibraryMenuItem } from "../lib/libraryMenu";
+import { fileMenuItems, folderMenuItems } from "../lib/libraryMenuItems";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
-import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, cableRenameMessage, cableRenameTarget, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
+import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
 import type { CableMapIndex, CircuitInventoryIndex, IpPlanIndex, RacksIndex, RunbookIndex } from "../hooks/useWorkspace";
 import { NO_RUNBOOKS, RUNBOOKS_HOME, runbookEditHref, runbookPresentHref } from "../lib/runbookPaths";
 import {
   isRunbookFile,
   runbookCountsByFolder,
   runbookMatchReason,
-  runbookRenameMessage,
-  runbookRenameTarget,
   runbooksInFolder,
   runbooksMatching,
   sortRunbooks,
 } from "../lib/runbookLibrary";
-import { downloadRunbookShareHtml } from "../runbooks/shareRunbooks";
 import { NO_RACKS, RACKS_HOME, racksEditHref, racksPresentHref } from "../lib/rackPaths";
 import {
   isRacksFile,
@@ -91,35 +79,26 @@ import {
   racksInFolder,
   racksMatchReason,
   racksMatching,
-  racksRenameMessage,
-  racksRenameTarget,
   sortRackElevations,
 } from "../lib/rackLibrary";
-import { downloadRacksShareHtml } from "../racks/shareRacks";
 import { IPPLAN_HOME, NO_IPPLANS, ipPlanEditHref, ipPlanPresentHref } from "../lib/ipPlanPaths";
 import {
   ipPlanCountsByFolder,
   ipPlanMatchReason,
-  ipPlanRenameMessage,
-  ipPlanRenameTarget,
   ipPlansInFolder,
   ipPlansMatching,
   isIpPlanFile,
   sortIpPlans,
 } from "../lib/ipPlanLibrary";
-import { downloadIpPlanShareHtml } from "../ipplans/shareIpPlan";
 import { NO_CIRCUIT_INVENTORIES, CIRCUITS_HOME, circuitInventoryEditHref, circuitInventoryPresentHref } from "../lib/circuitPaths";
 import {
   circuitCountsByFolder,
   circuitInventoriesInFolder,
   circuitInventoriesMatching,
   circuitMatchReason,
-  circuitRenameMessage,
-  circuitRenameTarget,
   isCircuitInventoryFile,
   sortCircuitInventories,
 } from "../lib/circuitLibrary";
-import { downloadCircuitShareHtml } from "../lib/shareCircuits";
 import { circuitTemplatesHref, ipPlanTemplatesHref, racksTemplatesHref, runbookTemplatesHref } from "../lib/templateGallery";
 import {
   classifyDrag,
@@ -132,14 +111,12 @@ import {
 import { applyDiagramPatch, parseDiagram } from "../lib/frontMatter";
 import { useDashboardDragScroll } from "../lib/dragScroll";
 import { attentionBadgeCount } from "../lib/attention";
-import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
 import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import {
   collectPaths,
   dropMoveState,
   explainOrganizeError,
-  moveBlockReason,
   relocatedFolder,
 } from "../lib/organize";
 import type { WorkspaceItem } from "../lib/commands";
@@ -154,13 +131,11 @@ import { nearestExistingFolder } from "../lib/editorBreadcrumb";
 import { folderTagCounts, tagsKeptInFolder } from "../lib/folderTags";
 import { fileNameIssue, sanitizeFileStem } from "../lib/fileName";
 import {
-  basename,
   displayName,
   ensureMmd,
   flattenFiles,
   formatRelativeTime,
   joinPath,
-  parentPath,
   presentHref,
 } from "../lib/paths";
 import { pageTitle } from "../lib/pageTitle";
@@ -174,9 +149,12 @@ import {
   withValueHits,
 } from "../lib/valueFindMatches";
 import type { FindDocument, FindResult } from "../../../server/src/valueFind.ts";
-import { pruneRecent, readRecent, removeRecent, rewriteRecent, writeRecent, type RecentEntry } from "../lib/recent";
+import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { DiagramMeta, DiagramSearchHit, TrashItem, TreeNode } from "../types";
+
+/** The menu for a card that is part of a selection of two or more. */
+type BulkMenu = { title: string; items: readonly LibraryMenuItem[] };
 
 type OverTarget =
   | { kind: "folder"; path: string; valid: boolean }
@@ -190,23 +168,6 @@ function sameOver(current: OverTarget | null, next: OverTarget | null): boolean 
   if (!current || !next || current.kind !== next.kind || current.valid !== next.valid) return false;
   if (current.kind === "folder" && next.kind === "folder") return current.path === next.path;
   return true;
-}
-
-function organizeStatus(
-  fallback: string,
-  result: { updated?: string[]; skippedLocked?: string[]; dataFiles?: { from: string; to: string }[] },
-): string {
-  const parts: string[] = [];
-  if (result.updated?.length) parts.push(`Updated links in ${result.updated.join(", ")}.`);
-  if (result.skippedLocked?.length) {
-    parts.push(
-      `Left links unchanged in ${result.skippedLocked.join(", ")} because that diagram is open in an editor.`,
-    );
-  }
-  const data = dataMoveSentence(result.dataFiles ?? []);
-  if (data) parts.push(data);
-  if (parts.length === 0) return fallback;
-  return fallback ? `${fallback} ${parts.join(" ")}` : parts.join(" ");
 }
 
 function browserStore(): Storage | null {
@@ -246,11 +207,6 @@ function browseSection(
 
 function rememberPageSize(key: string) {
   return (size: PageSize) => writeDashboardPageSize(browserStorage(), key, size);
-}
-
-function noteMoved(from: string, to: string, isDir: boolean) {
-  const store = browserStore();
-  writeRecent(store, rewriteRecent(readRecent(store), from, to, isDir));
 }
 
 export function DashboardPage() {
@@ -355,31 +311,12 @@ export function DashboardPage() {
     | null
     | { type: "folder" }
     | { type: "diagram" }
-    | { type: "rename"; path: string; isFolder: boolean }
   >(null);
   const [nameValue, setNameValue] = useState("");
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [actionError, setActionError] = useState<string | null>(null);
   const [graceful, setGraceful] = useState(false);
   const [hiddenWorkspaceError, setHiddenWorkspaceError] = useState<string | null>(null);
-  const [linkPrompt, setLinkPrompt] = useState<{
-    title: string;
-    intro: string;
-    files: string[];
-    confirmLabel: string;
-    run: () => Promise<void>;
-  } | null>(null);
-  const [linkBusy, setLinkBusy] = useState(false);
-  const [dataPrompt, setDataPrompt] = useState<{
-    title: string;
-    intro: string;
-    files: string[];
-    primaryLabel: string;
-    secondaryLabel: string;
-    primary: () => Promise<void>;
-    secondary: () => Promise<void>;
-  } | null>(null);
-  const [dataBusy, setDataBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const bannerRef = useRef({ actionError: null as string | null, graceful: false, status: null as string | null });
   bannerRef.current = { actionError, graceful, status };
@@ -422,7 +359,6 @@ export function DashboardPage() {
   const [diagramMeta, setDiagramMeta] = useState<DiagramMeta[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [layeredOnly, setLayeredOnly] = useState(false);
-  const [moveTarget, setMoveTarget] = useState<{ path: string; isFolder: boolean } | null>(null);
   const [importDrafts, setImportDrafts] = useState<ImportDraft[] | null>(null);
   const [importFolder, setImportFolder] = useState("");
   const [dragPath, setDragPath] = useState<string | null>(null);
@@ -433,8 +369,6 @@ export function DashboardPage() {
   const selectAnchor = useRef<{ section: string; path: string } | null>(null);
   const dragGroupRef = useRef<DragItem[] | null>(null);
   const lastBulk = useRef<BulkItemOutcome[]>([]);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const toastsRef = useRef<ToastItem[]>([]);
   useDashboardDragScroll(dragPath !== null);
   const [over, setOver] = useState<OverTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -450,6 +384,7 @@ export function DashboardPage() {
     params.delete("trash");
     setSearchParams(params);
   };
+  const movedFolder = useRef<{ from: string; to: string } | null>(null);
   const dragItemRef = useRef<DragItem | null>(null);
   const rejectRef = useRef<string | null>(null);
   const landedRef = useRef(false);
@@ -463,8 +398,13 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (loading) return;
-    const resolved = nearestExistingFolder(tree, requestedFolder);
-    if (resolved === requestedFolder) return;
+    if (nearestExistingFolder(tree, requestedFolder) === requestedFolder) return;
+    // The open folder is gone. If it was just renamed or moved, open it at its new path.
+    const moved = movedFolder.current;
+    const resolved = nearestExistingFolder(
+      tree,
+      moved ? relocatedFolder(requestedFolder, moved.from, moved.to, true) : requestedFolder,
+    );
     const params = new URLSearchParams(searchParams);
     if (resolved) params.set("folder", resolved);
     else params.delete("folder");
@@ -715,10 +655,24 @@ export function DashboardPage() {
     selectAnchor.current = { section, path: item.path };
     if (gesture.metaKey || gesture.ctrlKey) setSelectMode(true);
   };
+  /** Right-click on one of several selected items acts on all of them, with what the selection bar offers. */
+  const bulkMenu = (path: string) =>
+    selected.length > 1 && selectedPaths.has(path)
+      ? {
+          title: `${selected.length} selected`,
+          items: [
+            { label: "Move to folder", onSelect: () => setBulkMoveOpen(true) },
+            { label: "Tag", onSelect: () => setBulkTagOpen(true) },
+            { label: "Move to trash", onSelect: () => void runBulkTrash(), danger: true, separated: true },
+            { label: "Clear selection", onSelect: clearSelection, separated: true },
+          ],
+        }
+      : undefined;
   const selectProps = (section: string, order: readonly SelectableItem[], item: SelectableItem, label: string) => ({
     selected: selectedPaths.has(item.path),
     showSelect,
     selectLabel: label,
+    bulkMenu: bulkMenu(item.path),
     onToggleSelect: () => modifySelect(section, order, item, { shiftKey: false, metaKey: false, ctrlKey: false }),
     onModifySelect: (gesture: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => modifySelect(section, order, item, gesture),
   });
@@ -919,94 +873,48 @@ export function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newFlag]);
 
-  const replaceToasts = (recipe: (current: ToastItem[]) => ToastItem[]) => {
-    setToasts((current) => {
-      const next = recipe(current);
-      toastsRef.current = next;
-      return next;
-    });
-  };
-  const dismissToast = useCallback((id: string) => {
-    replaceToasts((current) => current.filter((item) => item.id !== id));
-  }, []);
-  const performUndo = async (id: string, steps: UndoStep[]) => {
-    replaceToasts((current) => current.filter((item) => item.id !== id));
-    const results = await runUndo(steps, {
-      restoreTrash: (trashId) => api.restoreTrash(trashId),
-      move: (path, folder, updateLinks) => api.move(path, folder, updateLinks),
-      rename: (from, to, updateLinks) => api.rename(from, to, updateLinks),
-      readFile: (path) => api.readFile(path),
-      writeFile: (path, content, options) => api.writeFile(path, content, options),
-      readCableMap: async (path) => {
-        const file = await api.readCableMap(path);
-        return { hash: file.hash, document: file.document };
-      },
-      writeCableMap: (path, document, options) =>
-        api.writeCableMap(path, { ...document } as Parameters<typeof api.writeCableMap>[1], options),
-      readCircuitInventory: async (path) => {
-        const file = await api.readCircuitInventory(path);
-        return { hash: file.hash, document: file.document };
-      },
-      writeCircuitInventory: (path, document, options) =>
-        api.writeCircuitInventory(path, { ...document } as Parameters<typeof api.writeCircuitInventory>[1], options),
-      readRunbook: async (path) => {
-        const file = await api.readRunbook(path);
-        return { hash: file.hash, document: file.document };
-      },
-      writeRunbook: (path, document, options) =>
-        api.writeRunbook(path, { ...document } as Parameters<typeof api.writeRunbook>[1], options),
-      readRackElevation: async (path) => {
-        const file = await api.readRackElevation(path);
-        return { hash: file.hash, document: file.document };
-      },
-      writeRackElevation: (path, document, options) =>
-        api.writeRackElevation(path, { ...document } as Parameters<typeof api.writeRackElevation>[1], options),
-      readIpPlan: async (path) => {
-        const file = await api.readIpPlan(path);
-        return { hash: file.hash, document: file.document };
-      },
-      writeIpPlan: (path, document, options) =>
-        api.writeIpPlan(path, { ...document } as Parameters<typeof api.writeIpPlan>[1], options),
-    });
-    const summary = undoSummary(results);
-    if (summary) setStatus(summary);
-    await refresh();
-    await loadTrash();
-  };
-  const offerUndo = (message: string, steps: readonly UndoStep[]) => {
-    if (steps.length === 0) return;
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const copy = [...steps];
-    replaceToasts((current) =>
-      pushToastList(current, {
-        id,
-        message,
-        onUndo: () => {
-          void performUndo(id, copy);
-        },
-      }),
-    );
-  };
-  const undoLatest = () => {
-    const latest = toastsRef.current[0];
-    latest?.onUndo?.();
-  };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.altKey || event.shiftKey || event.defaultPrevented) return;
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
-      if (isTextField(event.target)) return;
-      if (!toastsRef.current[0]) return;
-      event.preventDefault();
-      undoLatest();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const openRename = (path: string, isFolder: boolean) => {
-    setNameValue(displayName(path));
-    setModal({ type: "rename", path, isFolder });
+  const { toasts, dismissToast, offerUndo, undoLatest } = useUndoToasts({
+    onSummary: setStatus,
+    onMoved: (from, to) => {
+      movedFolder.current = { from, to };
+    },
+    onUndone: async () => {
+      await refresh();
+      await loadTrash();
+    },
+  });
+  const itemActions = useLibraryItemActions({
+    tree,
+    moveFolder: folder,
+    titleOf: (path) => metaByPath.get(path)?.title,
+    offerUndo,
+    onStatus: setStatus,
+    onWarning: showWarning,
+    onError: showFailure,
+    clearError: clearActionError,
+    refresh,
+    onMoved: (from, to, isFolder) => {
+      if (isFolder) movedFolder.current = { from, to };
+    },
+    onDeleted: (path) => {
+      if (folder === path || folder.startsWith(`${path}/`)) setFolder("");
+    },
+    onTrash: setTrash,
+  });
+  const libraryActions: LibraryActions = {
+    openFolder: (path) => {
+      setShowTrash(false);
+      setFolder(path);
+    },
+    newDiagram: (path) => navigate(path ? `/?folder=${encodeURIComponent(path)}&new=diagram` : "/?new=diagram"),
+    present: presentFile,
+    toggleBookmark: (path) => void toggleFavorite(path),
+    share: itemActions.share,
+    rename: itemActions.rename,
+    move: itemActions.move,
+    duplicate: (path) => void itemActions.duplicate(path),
+    trash: (path) => void itemActions.trash(path),
+    offerUndo,
   };
 
   const handleConfirm = async () => {
@@ -1029,139 +937,10 @@ export function DashboardPage() {
         await refresh();
         navigate(`/edit/${path}`);
         return;
-      } else if (modal.type === "rename") {
-        if (!modal.isFolder && isCableMapFile(modal.path)) {
-          const rejected = cableRenameMessage(nameValue);
-          if (rejected) throw new Error(rejected);
-        }
-        if (!modal.isFolder && isCircuitInventoryFile(modal.path)) {
-          const rejected = circuitRenameMessage(nameValue);
-          if (rejected) throw new Error(rejected);
-        }
-        if (!modal.isFolder && isRunbookFile(modal.path)) {
-          const rejected = runbookRenameMessage(nameValue);
-          if (rejected) throw new Error(rejected);
-        }
-        if (!modal.isFolder && isRacksFile(modal.path)) {
-          const rejected = racksRenameMessage(nameValue);
-          if (rejected) throw new Error(rejected);
-        }
-        if (!modal.isFolder && isIpPlanFile(modal.path)) {
-          const rejected = ipPlanRenameMessage(nameValue);
-          if (rejected) throw new Error(rejected);
-        }
-        const nextName = modal.isFolder
-          ? nameValue.trim()
-          : isCableMapFile(modal.path)
-            ? cableRenameTarget(nameValue)
-            : isCircuitInventoryFile(modal.path)
-              ? circuitRenameTarget(nameValue)
-              : isRunbookFile(modal.path)
-                ? runbookRenameTarget(nameValue)
-                : isRacksFile(modal.path)
-                  ? racksRenameTarget(nameValue)
-                  : isIpPlanFile(modal.path)
-                    ? ipPlanRenameTarget(nameValue)
-                    : ensureMmd(nameValue);
-        if (!nextName) throw new Error("Name is required");
-        const parent = modal.path.includes("/")
-          ? modal.path.slice(0, modal.path.lastIndexOf("/"))
-          : "";
-        const to = joinPath(parent, nextName);
-        const from = modal.path;
-        try {
-          const result = await api.rename(from, to);
-          noteMoved(from, result.path, modal.isFolder);
-          await refresh();
-          setStatus(organizeStatus("Renamed.", result));
-          offerUndo(renameToast(displayName(result.path)), [
-            { op: "rename", path: result.path, to: from, name: displayName(from) },
-          ]);
-        } catch (err) {
-          if (err instanceof ApiError && err.code === "links") {
-            setModal(null);
-            setLinkPrompt({
-              title: "Update diagram links?",
-              intro: "These diagrams in this library have click links that point here. Renaming updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
-              files: err.files ?? [],
-              confirmLabel: "Rename and update links",
-              run: async () => {
-                const result = await api.rename(from, to, true);
-                noteMoved(from, result.path, modal.isFolder);
-                await refresh();
-                setStatus(organizeStatus("Renamed.", result));
-                offerUndo(renameToast(displayName(result.path)), [
-                  { op: "rename", path: result.path, to: from, name: displayName(from) },
-                ]);
-              },
-            });
-            return;
-          }
-          throw err;
-        }
       }
       setModal(null);
     } catch (err) {
       showFailure(err instanceof Error ? err.message : "Action failed");
-    }
-  };
-
-  const finishDelete = async (path: string, confirmLinks: boolean, deleteData?: boolean) => {
-    try {
-      const deleted = await api.delete(path, confirmLinks, deleteData);
-      if (deleted?.message) setStatus(deleted.message);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "data") {
-        const prompt = deleteDataPrompt();
-        setDataPrompt({
-          ...prompt,
-          files: err.files ?? [],
-          primary: async () => {
-            await finishDelete(path, confirmLinks, true);
-          },
-          secondary: async () => {
-            await finishDelete(path, confirmLinks, false);
-          },
-        });
-        return;
-      }
-      throw err;
-    }
-    if (folder === path || folder.startsWith(`${path}/`)) setFolder("");
-    await refresh();
-    const listed = await api.trash();
-    setTrash(listed.items);
-    const id = newestTrashId(listed.items, path);
-    if (id) {
-      offerUndo(trashToast(displayName(path)), [{ op: "restore", trashId: id, name: displayName(path) }]);
-    }
-  };
-
-  const handleDelete = async (path: string) => {
-    const ok = await confirmChoice({
-      title: "Move to trash",
-      message: `Move "${displayName(path)}" to the trash? You can restore it later.`,
-      confirmLabel: "Move to trash",
-      danger: true,
-    });
-    if (!ok) return;
-    clearActionError();
-    try {
-      await finishDelete(path, false);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "linked") {
-        setLinkPrompt({
-          title: "Other diagrams link here",
-          intro: "Moving this to the trash leaves a broken link in these diagrams. The editor will warn about each one.",
-          files: err.files ?? [],
-          confirmLabel: "Move to trash anyway",
-          run: async () => {
-            await finishDelete(path, true);
-          },
-        });
-        return;
-      }
-      showFailure(explainOrganizeError(err));
     }
   };
 
@@ -1245,126 +1024,6 @@ export function DashboardPage() {
     } catch (err) {
       showFailure(err instanceof Error ? err.message : "Could not empty the trash");
     }
-  };
-
-  const afterMove = async (
-    from: string,
-    to: string,
-    isFolder: boolean,
-    detail?: string,
-  ) => {
-    noteMoved(from, to, isFolder);
-    setFolder((current) => relocatedFolder(current, from, to, isFolder));
-    setMoveTarget(null);
-    clearActionError();
-    const base = `Moved ${basename(from)} to ${to || "the workspace root"}.`;
-    setStatus(detail ? `${base} ${detail}` : base);
-    offerUndo(moveToast(displayName(from), parentPath(to)), [
-      { op: "move", path: to, folder: parentPath(from), name: displayName(from) },
-    ]);
-    await refresh();
-  };
-
-  const commitMove = async (from: string, toFolder: string, isFolder: boolean) => {
-    const reason = moveBlockReason(from, isFolder, toFolder);
-    if (reason) {
-      showWarning(reason);
-      return;
-    }
-    try {
-      const result = await api.move(from, toFolder);
-      await afterMove(from, result.path, isFolder, organizeStatus("", result));
-    } catch (err) {
-      setStatus(null);
-      if (err instanceof ApiError && err.code === "links") {
-        setLinkPrompt({
-          title: "Update diagram links?",
-          intro: "These diagrams in this library have click links that point here. Moving updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
-          files: err.files ?? [],
-          confirmLabel: "Move and update links",
-          run: async () => {
-            const result = await api.move(from, toFolder, true);
-            await afterMove(from, result.path, isFolder, organizeStatus("", result));
-          },
-        });
-        return;
-      }
-      if (err instanceof ApiError && err.code === "collision") {
-        showWarning("That folder already has an item with this name. Use Move to folder to keep both.");
-        return;
-      }
-      showFailure(explainOrganizeError(err));
-    }
-  };
-
-  const duplicateItem = async (itemPath: string, copyData?: boolean) => {
-    clearActionError();
-    try {
-      const result = await api.duplicate(itemPath, copyData);
-      setStatus(duplicateStatus(result.path, result.dataFiles ?? [], copyData === false));
-      await refresh();
-    } catch (err) {
-      setStatus(null);
-      if (err instanceof ApiError && err.code === "data") {
-        const prompt = duplicateDataPrompt();
-        setDataPrompt({
-          ...prompt,
-          files: err.files ?? [],
-          primary: async () => {
-            await duplicateItem(itemPath, true);
-          },
-          secondary: async () => {
-            await duplicateItem(itemPath, false);
-          },
-        });
-        return;
-      }
-      showFailure(explainOrganizeError(err));
-    }
-  };
-
-  const shareFile = (itemPath: string) => {
-    const meta = metaByPath.get(itemPath);
-    const fallback = itemPath.split("/").pop()?.replace(/\.mmd$/i, "") || "diagram";
-    clearActionError();
-    void downloadShareHtml(itemPath, meta?.title?.trim() || fallback).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that diagram.");
-    });
-  };
-
-  const shareCable = (itemPath: string) => {
-    clearActionError();
-    void downloadCableShareHtml(itemPath).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that cable map.");
-    });
-  };
-
-  const shareCircuits = (itemPath: string) => {
-    clearActionError();
-    void downloadCircuitShareHtml(itemPath).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that circuit inventory.");
-    });
-  };
-
-  const shareRunbooks = (itemPath: string) => {
-    clearActionError();
-    void downloadRunbookShareHtml(itemPath).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that change runbook.");
-    });
-  };
-
-  const shareRacks = (itemPath: string) => {
-    clearActionError();
-    void downloadRacksShareHtml(itemPath).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that rack elevation.");
-    });
-  };
-
-  const shareIpPlan = (itemPath: string) => {
-    clearActionError();
-    void downloadIpPlanShareHtml(itemPath).catch((err: unknown) => {
-      showFailure(err instanceof Error ? err.message : "Could not share that IP and VLAN plan.");
-    });
   };
 
   const beginImport = async (toFolder: string, picked: File[], sawDirectory: boolean) => {
@@ -1650,7 +1309,7 @@ export function DashboardPage() {
       showWarning(decision.reason);
       return;
     }
-    void commitMove(item.path, toFolder, item.type === "folder");
+    void itemActions.moveTo(item.path, toFolder, item.type === "folder");
   };
 
   const markTrash = (event: DragPayload) => {
@@ -1690,7 +1349,7 @@ export function DashboardPage() {
       return;
     }
     if (group) void runBulkTrash();
-    else void handleDelete(item.path);
+    else void itemActions.trash(item.path);
   };
 
   const markPane = (event: DragEvent<HTMLElement>) => {
@@ -1774,13 +1433,13 @@ export function DashboardPage() {
         setShowTrash(false);
         setFolder(path);
       },
-      renameItem: openRename,
-      moveItem: (path, isFolder) => setMoveTarget({ path, isFolder }),
+      renameItem: itemActions.rename,
+      moveItem: (path, isFolder) => itemActions.move(path, isFolder),
       duplicateItem: (itemPath) => {
-        void duplicateItem(itemPath);
+        void itemActions.duplicate(itemPath);
       },
       trashItem: (path) => {
-        void handleDelete(path);
+        void itemActions.trash(path);
       },
       restoreTrash: (id) => {
         void restoreItem(id);
@@ -1856,17 +1515,15 @@ export function DashboardPage() {
     () => ({
       dialogOpen:
         modal !== null ||
-        linkPrompt !== null ||
-        dataPrompt !== null ||
+        itemActions.open ||
         collision !== null ||
-        moveTarget !== null ||
         importDrafts !== null ||
         document.querySelector("[role='dialog'], [role='menu']") !== null,
-      renameOpen: modal?.type === "rename",
+      renameOpen: itemActions.renaming,
       dragActive: dragPath !== null,
-      bulkBusy: linkBusy || dataBusy || importDrafts !== null,
+      bulkBusy: itemActions.busy || importDrafts !== null,
     }),
-    [modal, linkPrompt, dataPrompt, collision, moveTarget, importDrafts, dragPath, linkBusy, dataBusy],
+    [modal, itemActions.open, itemActions.renaming, itemActions.busy, collision, importDrafts, dragPath],
   );
 
   const autoRefresh = useDashboardAutoRefresh({
@@ -1882,6 +1539,7 @@ export function DashboardPage() {
       : null;
 
   return (
+    <LibraryActionsContext.Provider value={libraryActions}>
     <WorkspaceShell
       docs="dashboard"
       width={sidebar}
@@ -2165,11 +1823,11 @@ export function DashboardPage() {
                         onDrop={dropOnFile}
                         onFavorite={() => void toggleFavorite(hit.path)}
                         onPresent={() => presentFile(hit.path)}
-                        onRename={() => openRename(hit.path, false)}
-                        onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
-                        onDuplicate={() => void duplicateItem(hit.path)}
-                        onDelete={() => void handleDelete(hit.path)}
-                        onShare={() => shareFile(hit.path)}
+                        onRename={() => itemActions.rename(hit.path, false)}
+                        onMove={() => itemActions.move(hit.path, false)}
+                        onDuplicate={() => void itemActions.duplicate(hit.path)}
+                        onDelete={() => void itemActions.trash(hit.path)}
+                        onShare={() => itemActions.share(hit.path)}
                         {...selectProps("search-diagrams", diagramSelectItems, { path: hit.path, kind: "diagram" }, `Select diagram ${displayName(hit.path)}`)}
                       />
                     ))}
@@ -2194,11 +1852,11 @@ export function DashboardPage() {
                         onDrop={dropOnFile}
                         onFavorite={() => void toggleFavorite(hit.path)}
                         onPresent={() => presentFile(hit.path)}
-                        onRename={() => openRename(hit.path, false)}
-                        onMove={() => setMoveTarget({ path: hit.path, isFolder: false })}
-                        onDuplicate={() => void duplicateItem(hit.path)}
-                        onDelete={() => void handleDelete(hit.path)}
-                        onShare={() => shareFile(hit.path)}
+                        onRename={() => itemActions.rename(hit.path, false)}
+                        onMove={() => itemActions.move(hit.path, false)}
+                        onDuplicate={() => void itemActions.duplicate(hit.path)}
+                        onDelete={() => void itemActions.trash(hit.path)}
+                        onShare={() => itemActions.share(hit.path)}
                         {...selectProps("search-diagrams", diagramSelectItems, { path: hit.path, kind: "diagram" }, `Select diagram ${displayName(hit.path)}`)}
                       />
                     ))}
@@ -2243,11 +1901,11 @@ export function DashboardPage() {
                   onDrop={dropOnFile}
                   onFavorite={(item) => void toggleFavorite(item)}
                   onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
-                  onRename={(item) => openRename(item, false)}
-                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                  onDuplicate={(item) => void duplicateItem(item)}
-                  onDelete={(item) => void handleDelete(item)}
-                  onShare={(item) => shareCable(item)}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
                   onTag={toggleTag}
                   selectFor={(item, name) => selectProps("search-cables", cableSelectItems, { path: item, kind: "cable" }, `Select cable map ${name}`)}
                 />
@@ -2290,11 +1948,11 @@ export function DashboardPage() {
                   onDrop={dropOnFile}
                   onFavorite={(item) => void toggleFavorite(item)}
                   onPresent={(item) => startPresentation(() => navigate(circuitInventoryPresentHref(item)))}
-                  onRename={(item) => openRename(item, false)}
-                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                  onDuplicate={(item) => void duplicateItem(item)}
-                  onDelete={(item) => void handleDelete(item)}
-                  onShare={(item) => shareCircuits(item)}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
                   onTag={toggleTag}
                   selectFor={(item, name) =>
                     selectProps("search-circuits", circuitSelectItems, { path: item, kind: "circuits" }, `Select circuit inventory ${name}`)
@@ -2339,11 +1997,11 @@ export function DashboardPage() {
                   onDrop={dropOnFile}
                   onFavorite={(item) => void toggleFavorite(item)}
                   onPresent={(item) => startPresentation(() => navigate(runbookPresentHref(item)))}
-                  onRename={(item) => openRename(item, false)}
-                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                  onDuplicate={(item) => void duplicateItem(item)}
-                  onDelete={(item) => void handleDelete(item)}
-                  onShare={(item) => shareRunbooks(item)}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
                   onTag={toggleTag}
                   selectFor={(item, name) =>
                     selectProps("search-runbooks", runbookSelectItems, { path: item, kind: "runbooks" }, `Select change runbook ${name}`)
@@ -2388,11 +2046,11 @@ export function DashboardPage() {
                   onDrop={dropOnFile}
                   onFavorite={(item) => void toggleFavorite(item)}
                   onPresent={(item) => startPresentation(() => navigate(racksPresentHref(item)))}
-                  onRename={(item) => openRename(item, false)}
-                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                  onDuplicate={(item) => void duplicateItem(item)}
-                  onDelete={(item) => void handleDelete(item)}
-                  onShare={(item) => shareRacks(item)}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
                   onTag={toggleTag}
                   selectFor={(item, name) =>
                     selectProps("search-racks", rackSelectItems, { path: item, kind: "racks" }, `Select rack elevation ${name}`)
@@ -2437,11 +2095,11 @@ export function DashboardPage() {
                   onDrop={dropOnFile}
                   onFavorite={(item) => void toggleFavorite(item)}
                   onPresent={(item) => startPresentation(() => navigate(ipPlanPresentHref(item)))}
-                  onRename={(item) => openRename(item, false)}
-                  onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                  onDuplicate={(item) => void duplicateItem(item)}
-                  onDelete={(item) => void handleDelete(item)}
-                  onShare={(item) => shareIpPlan(item)}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
                   onTag={toggleTag}
                   selectFor={(item, name) =>
                     selectProps("search-ipplans", ipPlanSelectItems, { path: item, kind: "ipplans" }, `Select IP and VLAN plan ${name}`)
@@ -2509,10 +2167,10 @@ export function DashboardPage() {
                         onDragEnd={endDrag}
                         onDragOver={(event) => markFolder(item.path, event)}
                         onDrop={(event) => dropOnFolder(item.path, event)}
-                        onRename={() => openRename(item.path, true)}
-                        onMove={() => setMoveTarget({ path: item.path, isFolder: true })}
-                        onDuplicate={() => void duplicateItem(item.path)}
-                        onDelete={() => void handleDelete(item.path)}
+                        onRename={() => itemActions.rename(item.path, true)}
+                        onMove={() => itemActions.move(item.path, true)}
+                        onDuplicate={() => void itemActions.duplicate(item.path)}
+                        onDelete={() => void itemActions.trash(item.path)}
                         cableMaps={cableCounts.get(item.path) ?? 0}
                         circuitInventories={circuitCounts.get(item.path) ?? 0}
                         runbooks={runbookCounts.get(item.path) ?? 0}
@@ -2578,11 +2236,11 @@ export function DashboardPage() {
                     onDrop={dropOnFile}
                     onFavorite={() => void toggleFavorite(file.path)}
                     onPresent={() => presentFile(file.path)}
-                    onRename={() => openRename(file.path, false)}
-                    onMove={() => setMoveTarget({ path: file.path, isFolder: false })}
-                    onDuplicate={() => void duplicateItem(file.path)}
-                    onDelete={() => void handleDelete(file.path)}
-                    onShare={() => shareFile(file.path)}
+                    onRename={() => itemActions.rename(file.path, false)}
+                    onMove={() => itemActions.move(file.path, false)}
+                    onDuplicate={() => void itemActions.duplicate(file.path)}
+                    onDelete={() => void itemActions.trash(file.path)}
+                    onShare={() => itemActions.share(file.path)}
                     {...selectProps("diagrams", diagramSelectItems, { path: file.path, kind: "diagram" }, `Select diagram ${displayName(file.path)}`)}
                   />
                 ))}
@@ -2605,11 +2263,11 @@ export function DashboardPage() {
                     onDrop={dropOnFile}
                     onFavorite={() => void toggleFavorite(file.path)}
                     onPresent={() => presentFile(file.path)}
-                    onRename={() => openRename(file.path, false)}
-                    onMove={() => setMoveTarget({ path: file.path, isFolder: false })}
-                    onDuplicate={() => void duplicateItem(file.path)}
-                    onDelete={() => void handleDelete(file.path)}
-                    onShare={() => shareFile(file.path)}
+                    onRename={() => itemActions.rename(file.path, false)}
+                    onMove={() => itemActions.move(file.path, false)}
+                    onDuplicate={() => void itemActions.duplicate(file.path)}
+                    onDelete={() => void itemActions.trash(file.path)}
+                    onShare={() => itemActions.share(file.path)}
                     {...selectProps("diagrams", diagramSelectItems, { path: file.path, kind: "diagram" }, `Select diagram ${displayName(file.path)}`)}
                   />
                 ))}
@@ -2649,11 +2307,11 @@ export function DashboardPage() {
                 onDrop={dropOnFile}
                 onFavorite={(item) => void toggleFavorite(item)}
                 onPresent={(item) => startPresentation(() => navigate(cableMapPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onShare={(item) => shareCable(item)}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
                 onTag={toggleTag}
                 selectFor={(item, name) => selectProps("cables", cableSelectItems, { path: item, kind: "cable" }, `Select cable map ${name}`)}
               />
@@ -2691,11 +2349,11 @@ export function DashboardPage() {
                 onDrop={dropOnFile}
                 onFavorite={(item) => void toggleFavorite(item)}
                 onPresent={(item) => startPresentation(() => navigate(circuitInventoryPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onShare={(item) => shareCircuits(item)}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
                 onTag={toggleTag}
                 selectFor={(item, name) =>
                   selectProps("circuits", circuitSelectItems, { path: item, kind: "circuits" }, `Select circuit inventory ${name}`)
@@ -2740,11 +2398,11 @@ export function DashboardPage() {
                 onDrop={dropOnFile}
                 onFavorite={(item) => void toggleFavorite(item)}
                 onPresent={(item) => startPresentation(() => navigate(runbookPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onShare={(item) => shareRunbooks(item)}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
                 onTag={toggleTag}
                 selectFor={(item, name) =>
                   selectProps("runbooks", runbookSelectItems, { path: item, kind: "runbooks" }, `Select change runbook ${name}`)
@@ -2789,11 +2447,11 @@ export function DashboardPage() {
                 onDrop={dropOnFile}
                 onFavorite={(item) => void toggleFavorite(item)}
                 onPresent={(item) => startPresentation(() => navigate(racksPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onShare={(item) => shareRacks(item)}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
                 onTag={toggleTag}
                 selectFor={(item, name) =>
                   selectProps("racks", rackSelectItems, { path: item, kind: "racks" }, `Select rack elevation ${name}`)
@@ -2838,11 +2496,11 @@ export function DashboardPage() {
                 onDrop={dropOnFile}
                 onFavorite={(item) => void toggleFavorite(item)}
                 onPresent={(item) => startPresentation(() => navigate(ipPlanPresentHref(item)))}
-                onRename={(item) => openRename(item, false)}
-                onMove={(item) => setMoveTarget({ path: item, isFolder: false })}
-                onDuplicate={(item) => void duplicateItem(item)}
-                onDelete={(item) => void handleDelete(item)}
-                onShare={(item) => shareIpPlan(item)}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
                 onTag={toggleTag}
                 selectFor={(item, name) =>
                   selectProps("ipplans", ipPlanSelectItems, { path: item, kind: "ipplans" }, `Select IP and VLAN plan ${name}`)
@@ -2980,9 +2638,9 @@ export function DashboardPage() {
       {modal && (
         <Modal
           title={
-            modal.type === "folder" ? "New folder" : modal.type === "diagram" ? "New diagram" : "Rename"
+            modal.type === "folder" ? "New folder" : "New diagram"
           }
-          confirmLabel={modal.type === "rename" ? "Rename" : "Create"}
+          confirmLabel="Create"
           onClose={() => setModal(null)}
           onConfirm={() => void handleConfirm()}
         >
@@ -3010,13 +2668,13 @@ export function DashboardPage() {
             </>
           ) : (
             <>
-              <label htmlFor="name-input">{modal.type === "folder" ? "Folder name" : "File name"}</label>
+              <label htmlFor="name-input">Folder name</label>
               <input
                 id="name-input"
                 autoFocus
                 value={nameValue}
                 onChange={(e) => setNameValue(e.target.value)}
-                placeholder={modal.type === "folder" ? "Projects" : "Campus core"}
+                placeholder="Projects"
               />
             </>
           )}
@@ -3026,73 +2684,7 @@ export function DashboardPage() {
         </Modal>
       )}
 
-      {dataPrompt ? (
-        <DataFileDialog
-          title={dataPrompt.title}
-          intro={dataPrompt.intro}
-          files={dataPrompt.files}
-          primaryLabel={dataPrompt.primaryLabel}
-          secondaryLabel={dataPrompt.secondaryLabel}
-          busy={dataBusy}
-          onClose={() => {
-            if (!dataBusy) setDataPrompt(null);
-          }}
-          onPrimary={() => {
-            const prompt = dataPrompt;
-            setDataBusy(true);
-            clearActionError();
-            void prompt
-              .primary()
-              .then(() => setDataPrompt(null))
-              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
-              .finally(() => setDataBusy(false));
-          }}
-          onSecondary={() => {
-            const prompt = dataPrompt;
-            setDataBusy(true);
-            clearActionError();
-            void prompt
-              .secondary()
-              .then(() => setDataPrompt(null))
-              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
-              .finally(() => setDataBusy(false));
-          }}
-        />
-      ) : null}
-
-      {linkPrompt ? (
-        <AffectedLinksDialog
-          title={linkPrompt.title}
-          intro={linkPrompt.intro}
-          files={linkPrompt.files}
-          confirmLabel={linkPrompt.confirmLabel}
-          busy={linkBusy}
-          onClose={() => {
-            if (!linkBusy) setLinkPrompt(null);
-          }}
-          onConfirm={() => {
-            const prompt = linkPrompt;
-            setLinkBusy(true);
-            clearActionError();
-            void prompt
-              .run()
-              .then(() => setLinkPrompt(null))
-              .catch((err: unknown) => showFailure(explainOrganizeError(err)))
-              .finally(() => setLinkBusy(false));
-          }}
-        />
-      ) : null}
-
-      {moveTarget ? (
-        <MoveDialog
-          itemPath={moveTarget.path}
-          isFolder={moveTarget.isFolder}
-          tree={tree}
-          initialFolder={folder}
-          onClose={() => setMoveTarget(null)}
-          onMoved={(from, to, detail) => void afterMove(from, to, moveTarget.isFolder, detail)}
-        />
-      ) : null}
+      {itemActions.dialogs}
 
       {importDrafts ? (
         <ImportDialog
@@ -3110,6 +2702,7 @@ export function DashboardPage() {
         />
       ) : null}
     </WorkspaceShell>
+    </LibraryActionsContext.Provider>
   );
 }
 
@@ -3161,6 +2754,7 @@ export function DiagramCard({
   selected = false,
   showSelect = false,
   selectLabel,
+  bulkMenu,
   onToggleSelect,
   onModifySelect,
 }: {
@@ -3190,10 +2784,16 @@ export function DiagramCard({
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
+  bulkMenu?: BulkMenu;
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
+  const navigate = useNavigate();
+  const menuTitle = bulkMenu?.title ?? label.name;
+  const menuItems = () =>
+    bulkMenu?.items ??
+    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onRename, onMove, onDuplicate, onDelete });
   const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus | null>(null);
   const onThumbStatus = useCallback((status: ThumbnailStatus) => {
     setThumbStatus((current) => (current === status ? current : status));
@@ -3214,6 +2814,7 @@ export function DiagramCard({
       data-path={path}
       draggable
       aria-describedby="drag-help"
+      onContextMenu={libraryContextMenu(menuTitle, menuItems)}
       onClick={(event) => {
         if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
         event.preventDefault();
@@ -3267,15 +2868,11 @@ export function DiagramCard({
         <TagList tags={meta?.tags ?? []} onTag={onTag} />
         <p>Updated {formatRelativeTime(mtimeMs)}</p>
         <ItemActions
-          label={label.name}
+          label={menuTitle}
+          items={menuItems}
           favorited={favorited}
           onFavorite={onFavorite}
           onPresent={onPresent}
-          onRename={onRename}
-          onMove={onMove}
-          onDuplicate={onDuplicate}
-          onDelete={onDelete}
-          onShare={onShare}
         />
       </div>
     </article>
@@ -3307,6 +2904,7 @@ export function ListRow({
   selected = false,
   showSelect = false,
   selectLabel,
+  bulkMenu,
   onToggleSelect,
   onModifySelect,
 }: {
@@ -3334,10 +2932,16 @@ export function ListRow({
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
+  bulkMenu?: BulkMenu;
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
+  const navigate = useNavigate();
+  const menuTitle = bulkMenu?.title ?? label.name;
+  const menuItems = () =>
+    bulkMenu?.items ??
+    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onRename, onMove, onDuplicate, onDelete });
   const health = diagramSurfaceHealth({
     errors: problems?.errors,
     warnings: problems?.warnings,
@@ -3352,6 +2956,7 @@ export function ListRow({
       data-path={path}
       draggable
       aria-describedby="drag-help"
+      onContextMenu={libraryContextMenu(menuTitle, menuItems)}
       onClick={(event) => {
         if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
         event.preventDefault();
@@ -3391,15 +2996,11 @@ export function ListRow({
         </div>
       </div>
       <ItemActions
-        label={label.name}
+        label={menuTitle}
+        items={menuItems}
         favorited={favorited}
         onFavorite={onFavorite}
         onPresent={onPresent}
-        onRename={onRename}
-        onMove={onMove}
-        onDuplicate={onDuplicate}
-        onDelete={onDelete}
-        onShare={onShare}
       />
     </div>
   );
@@ -3449,6 +3050,7 @@ function FolderCard({
   selected = false,
   showSelect = false,
   selectLabel,
+  bulkMenu,
   onToggleSelect,
   onModifySelect,
 }: {
@@ -3472,16 +3074,30 @@ function FolderCard({
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
+  bulkMenu?: BulkMenu;
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
   const suppressClick = useRef(false);
+  const library = useLibraryActions();
+  const menuTitle = bulkMenu?.title ?? node.name;
+  const menuItems = () =>
+    bulkMenu?.items ??
+    folderMenuItems(node.path, {
+      onOpen,
+      onNewDiagram: library ? () => library.newDiagram(node.path) : undefined,
+      onRename,
+      onMove,
+      onDuplicate,
+      onDelete,
+    });
   return (
     <article
       className={`card folder-card${dragging ? " is-dragging" : ""}${dropClass}${selected ? " is-selected" : ""}`}
       data-path={node.path}
       draggable
       aria-describedby="drag-help"
+      onContextMenu={libraryContextMenu(menuTitle, menuItems)}
       onClick={(event) => {
         if (!onModifySelect || !(event.shiftKey || event.metaKey || event.ctrlKey)) return;
         event.preventDefault();
@@ -3514,6 +3130,8 @@ function FolderCard({
             suppressClick.current = false;
             return;
           }
+          // The card selects the folder instead.
+          if (onModifySelect && (event.shiftKey || event.metaKey || event.ctrlKey)) return;
           onOpen();
         }}
       >
@@ -3525,11 +3143,8 @@ function FolderCard({
       </button>
       <div className="card-body">
         <ItemActions
-          label={node.name}
-          onRename={onRename}
-          onMove={onMove}
-          onDuplicate={onDuplicate}
-          onDelete={onDelete}
+          label={menuTitle}
+          items={menuItems}
         />
       </div>
     </article>
@@ -3582,6 +3197,7 @@ export function CableMapCards({
     selected: boolean;
     showSelect: boolean;
     selectLabel: string;
+    bulkMenu?: BulkMenu;
     onToggleSelect: () => void;
     onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
   };
@@ -3709,6 +3325,7 @@ export function CircuitInventoryCards({
     selected: boolean;
     showSelect: boolean;
     selectLabel: string;
+    bulkMenu?: BulkMenu;
     onToggleSelect: () => void;
     onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
   };
@@ -3834,6 +3451,7 @@ export function RunbookCards({
     selected: boolean;
     showSelect: boolean;
     selectLabel: string;
+    bulkMenu?: BulkMenu;
     onToggleSelect: () => void;
     onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
   };
@@ -3959,6 +3577,7 @@ export function RackCards({
     selected: boolean;
     showSelect: boolean;
     selectLabel: string;
+    bulkMenu?: BulkMenu;
     onToggleSelect: () => void;
     onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
   };
@@ -4084,6 +3703,7 @@ export function IpPlanCards({
     selected: boolean;
     showSelect: boolean;
     selectLabel: string;
+    bulkMenu?: BulkMenu;
     onToggleSelect: () => void;
     onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
   };

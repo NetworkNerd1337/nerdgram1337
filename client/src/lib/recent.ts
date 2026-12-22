@@ -89,3 +89,12 @@ export function pruneRecent(
     })
     .slice(0, RECENT_LIMIT);
 }
+
+/** Keep the Recent entries of a file or folder that was renamed or moved in this browser. */
+export function noteRecentMove(from: string, to: string, isDir: boolean): void {
+  try {
+    writeRecent(localStorage, rewriteRecent(readRecent(localStorage), from, to, isDir));
+  } catch {
+    // Recent is a convenience. A blocked store must not stop a rename.
+  }
+}

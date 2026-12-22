@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { bookmarkPaths, EMPTY_BOOKMARKS, normalizeBookmarks, type BookmarkState } from "../lib/bookmarks";
+import { onLibraryChange } from "../lib/libraryChange";
 import type { TreeNode } from "../types";
 
 export type CableMapIndex = {
@@ -153,6 +154,9 @@ export function useWorkspace() {
       dead = true;
     };
   }, [applyTree]);
+
+  // A menu outside the page that owns the list changed a file or folder.
+  useEffect(() => onLibraryChange(() => void applyTree().catch(() => undefined)), [applyTree]);
 
   const toggleFavorite = useCallback(async (path: string) => {
     const result = await api.toggleFavorite(path);

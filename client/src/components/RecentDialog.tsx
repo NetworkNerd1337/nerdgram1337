@@ -12,12 +12,18 @@ import type { RecentEntry } from "../lib/recent";
 import { ListPager, useListPager } from "./ListPager";
 import { MermaidThumbnail } from "./MermaidThumbnail";
 import { Modal } from "./Modal";
+import { MoreButton } from "./MoreButton";
+import { useLibraryActions } from "../lib/libraryActionsContext";
+import { libraryContextMenu } from "../lib/libraryMenu";
+import { listedFileItems } from "../lib/libraryMenuItems";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 
 type RecentDialogProps = {
   recent: RecentEntry[];
   /** Cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan path to the same preview SVG the dashboard card draws. */
   cablePreviews?: ReadonlyMap<string, string>;
+  /** Paths of bookmarked files, so a menu says Bookmark or Remove bookmark. */
+  bookmarked?: ReadonlySet<string>;
   onClear: () => void;
   onRemove: (path: string) => void;
   onClose: () => void;
@@ -62,8 +68,9 @@ const IPPLAN_PREVIEW =
 type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
 
 /** Room dialog for the Recent workspace entry. Replaces the collapsed inline list. */
-export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose }: RecentDialogProps) {
+export function RecentDialog({ recent, cablePreviews, bookmarked, onClear, onRemove, onClose }: RecentDialogProps) {
   const navigate = useNavigate();
+  const library = useLibraryActions();
   const [filter, setFilter] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -173,8 +180,25 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
               const cablePreview = isCable
                 ? cablePreviews?.get(item.path) || (isIpPlan ? IPPLAN_PREVIEW : isRacks ? RACKS_PREVIEW : isRunbook ? RUNBOOK_PREVIEW : isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
                 : "";
+              const removeItem = () => {
+                const staying = filtered.length > 1;
+                onRemove(item.path);
+                if (!staying) return;
+                const nextIndex = Math.min(index, pager.items.length - 2);
+                requestAnimationFrame(() => {
+                  const buttons = document.querySelectorAll<HTMLButtonElement>(".recent-row-button");
+                  (buttons[nextIndex] ?? document.getElementById("recent-filter"))?.focus();
+                });
+              };
+              const menuItems = () =>
+                library
+                  ? [
+                      ...listedFileItems(library, item.path, bookmarked?.has(item.path) ?? false, () => openItem(item)),
+                      { label: "Remove from Recent", onSelect: removeItem },
+                    ]
+                  : [];
               return (
-                <li key={item.path} className="recent-row" role="gridcell">
+                <li key={item.path} className="recent-row" role="gridcell" onContextMenu={libraryContextMenu(name, menuItems)}>
                   <button
                     type="button"
                     className="recent-row-button"
@@ -209,21 +233,13 @@ export function RecentDialog({ recent, cablePreviews, onClear, onRemove, onClose
                       <div className="recent-time">{formatDateTime(item.at)}</div>
                     </div>
                   </button>
+                  {library ? <MoreButton label={name} items={menuItems} className="recent-more" /> : null}
                   <button
                     type="button"
                     className="recent-remove"
                     aria-label={`Remove ${name} from Recent`}
                     title={`Remove ${name} from Recent`}
-                    onClick={() => {
-                      const staying = filtered.length > 1;
-                      onRemove(item.path);
-                      if (!staying) return;
-                      const nextIndex = Math.min(index, pager.items.length - 2);
-                      requestAnimationFrame(() => {
-                        const buttons = document.querySelectorAll<HTMLButtonElement>(".recent-row-button");
-                        (buttons[nextIndex] ?? document.getElementById("recent-filter"))?.focus();
-                      });
-                    }}
+                    onClick={removeItem}
                   >
                     <span aria-hidden="true">×</span>
                   </button>
