@@ -77,7 +77,7 @@ export function consumeLockHandoff(path: string, token: string): boolean {
 }
 
 const epochs = new Map<string, number>();
-const releaseTimers = new Map<string, number>();
+const releaseTimers = new Map<string, { id: number; release: () => void }>();
 
 export function nextEditorEpoch(path: string): number {
   const next = (epochs.get(path) ?? 0) + 1;
@@ -92,16 +92,26 @@ export function editorEpochIsCurrent(path: string, epoch: number): boolean {
 export function cancelScheduledLockRelease(path: string): void {
   const timer = releaseTimers.get(path);
   if (timer == null) return;
-  window.clearTimeout(timer);
+  window.clearTimeout(timer.id);
   releaseTimers.delete(path);
 }
 
 /** Delay release so React's development remount does not drop the lock. */
 export function scheduleLockRelease(path: string, release: () => void): void {
   cancelScheduledLockRelease(path);
-  const timer = window.setTimeout(() => {
+  const id = window.setTimeout(() => {
     releaseTimers.delete(path);
     release();
   }, 400);
-  releaseTimers.set(path, timer);
+  releaseTimers.set(path, { id, release });
 }
+
+/** The page is closing, so a delayed release would never run. */
+export function flushScheduledLockReleases(): void {
+  for (const [path, { release }] of [...releaseTimers]) {
+    cancelScheduledLockRelease(path);
+    release();
+  }
+}
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", flushScheduledLockReleases);

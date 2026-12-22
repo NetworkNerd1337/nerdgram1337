@@ -16,6 +16,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** With one dialog open over another, Escape closes only the top one.
 - **Added:** [Add shortcut](docs/features.md#add-a-shortcut) puts a NerdGram1337 icon on the desktop, Dock, or Home Screen. It is in Settings, About, and the command palette. It offers an install button in Chrome and Edge, short steps for Safari, iPhone, iPad, and Android, and a shortcut file for any browser on a computer.
 - **Fixed:** `npm audit` on an install of the `nerdgram1337` CLI no longer reports `cheerio`, `parse5`, or `css-what`. The CLI bundles the one part of `cheerio` it uses, to clean SVG, instead of installing the package. See [the CLI guide](docs/cli.md).
+- **Fixed:** Closing a tab could leave its lock behind, so the file opened read-only for up to 90 seconds. It happened when the tab closed while the file was still opening, just as the lock was refreshed, right after leaving the editor, or after **Take over** (#1003).
+- **Fixed:** After **Take over** in a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan, the lock was not refreshed, so another window could take it after 90 seconds while you were still editing (#1003).
 
 ## 3.5.1 "Lodestar" - 2026-12-22
 

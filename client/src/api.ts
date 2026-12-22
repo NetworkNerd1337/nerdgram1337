@@ -12,6 +12,7 @@ import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts
 import type { DeviceRename, DeviceRenameResult, DeviceUsage } from "../../server/src/deviceUsage.ts";
 import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
 import type { BookmarkState } from "./lib/bookmarks";
+import { trackLockRequest } from "./lib/lockRequests";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
 import type { StylePreset, StylePresetDocument, StyleSnapshot } from "./lib/stylePresets";
 import type { SkippedReferenceSync } from "./lib/referenceSkippedSync";
@@ -699,7 +700,7 @@ export const api = {
       body: JSON.stringify({ path, id, lockToken: lockToken ?? undefined }),
     }),
   acquireLock: (path: string, sessionId: string) =>
-    request<{
+    trackLockRequest(path, (requestId) => request<{
       path: string;
       token: string;
       sessionId: string;
@@ -709,14 +710,14 @@ export const api = {
       staleAfterMs: number;
     }>("/api/lock", {
       method: "POST",
-      body: JSON.stringify({ path, sessionId }),
-    }),
+      body: JSON.stringify({ path, sessionId, requestId }),
+    })),
   /**
    * Ask for the lock without a 423 while another window still holds it.
    * A held lock is `{ held: true }` so a retry does not log a failed request.
    */
   pollLock: (path: string, sessionId: string) =>
-    request<
+    trackLockRequest(path, (requestId) => request<
       | {
           held: true;
           error: string;
@@ -734,8 +735,8 @@ export const api = {
         }
     >("/api/lock", {
       method: "POST",
-      body: JSON.stringify({ path, sessionId, poll: true }),
-    }),
+      body: JSON.stringify({ path, sessionId, requestId, poll: true }),
+    })),
   heartbeatLock: (path: string, token: string) =>
     request<{
       token: string;
@@ -753,7 +754,7 @@ export const api = {
       keepalive: init?.keepalive,
     }),
   takeoverLock: (path: string, sessionId: string) =>
-    request<{
+    trackLockRequest(path, (requestId) => request<{
       path: string;
       token: string;
       sessionId: string;
@@ -763,8 +764,8 @@ export const api = {
       staleAfterMs: number;
     }>("/api/lock/takeover", {
       method: "POST",
-      body: JSON.stringify({ path, sessionId }),
-    }),
+      body: JSON.stringify({ path, sessionId, requestId }),
+    })),
   bookmarks: () => request<BookmarkState>("/api/bookmarks"),
   setBookmarks: (body: BookmarkState) =>
     request<BookmarkState>("/api/bookmarks", {

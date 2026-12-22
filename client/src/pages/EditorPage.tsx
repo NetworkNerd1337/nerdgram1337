@@ -698,7 +698,7 @@ export function EditorPage() {
   }, [loaded, filePath, searchParams]);
 
   useEffect(() => {
-    if (access !== "edit") return;
+    // Not only while editing: a lock can be held before the editor is ready to type in.
     const onHide = () => {
       const token = lockTokenRef.current;
       if (!token) return;
@@ -707,7 +707,7 @@ export function EditorPage() {
     };
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
-  }, [access, filePath]);
+  }, [filePath]);
 
   useEffect(() => {
     if (access !== "edit" || !loaded) return;
@@ -745,12 +745,12 @@ export function EditorPage() {
             void api.releaseLock(filePath, lock.token).catch(() => undefined);
             return;
           }
+          lockTokenRef.current = lock.token;
           const file = await api.readFile(filePath);
           if (pathRef.current !== filePath) {
             void api.releaseLock(filePath, lock.token).catch(() => undefined);
             return;
           }
-          lockTokenRef.current = lock.token;
           setLockToken(lock.token);
           heartbeatEveryRef.current = lock.heartbeatEveryMs || heartbeatEveryRef.current;
           writeStoredLock(filePath, { token: lock.token, sessionId: lock.sessionId });
@@ -960,12 +960,12 @@ export function EditorPage() {
         releaseEditorLock(currentPath, lock.token);
         return;
       }
+      lockTokenRef.current = lock.token;
       const disk = await api.readFile(currentPath);
       if (pathRef.current !== currentPath) {
         releaseEditorLock(currentPath, lock.token);
         return;
       }
-      lockTokenRef.current = lock.token;
       setLockToken(lock.token);
       heartbeatEveryRef.current = lock.heartbeatEveryMs || heartbeatEveryRef.current;
       writeStoredLock(currentPath, { token: lock.token, sessionId: lock.sessionId });
