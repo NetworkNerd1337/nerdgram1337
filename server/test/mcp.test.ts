@@ -610,6 +610,8 @@ describe("MCP server", () => {
       await call("nerdgram_ipplan_usage", { path: "Sites/Lab.ipplan.json" });
       await call("nerdgram_ipplan_next_free", { path: "Sites/Lab.ipplan.json", block: "198.51.100.0/24", length: 25 });
       await call("nerdgram_ipplan_config", { path: "Sites/Lab.ipplan.json", vendor: "eos" });
+      const compared = JSON.parse(textOf(await call("nerdgram_ipplan_check_config", { path: "Sites/Lab.ipplan.json", config: "hostname lab\nvlan 3999\n" }))) as { findings: { message: string }[] };
+      expect(compared.findings.map((item) => item.message)).toEqual(["VLAN 3999 is defined in the configuration but not in the plan."]);
       await call("nerdgram_ipplan_retag", { path: "Sites/Lab.ipplan.json", changes: [{ kind: "vlan", from: 10, to: 110 }] });
       await call("nerdgram_create", { path: "Sites/Tagged.mmd", content: SOURCE });
       await call("nerdgram_link_document", { path: "Sites/Tagged.mmd", document: "Sites/Campus.cablemap.json" });

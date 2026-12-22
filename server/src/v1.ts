@@ -26,7 +26,7 @@ import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ippla
 import { readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
-import { readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
+import { checkConfigText, readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
 import {
   GRAPH_SCHEMA_FILE,
   NETWORK_SCHEMA_FILE,
@@ -687,6 +687,11 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   handlers.getIpPlanConfig = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "ipplans");
     res.json(await readIpPlanConfig(target.path, req.query));
+  });
+  handlers.checkIpPlanConfig = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    const target = toolDocuments.requireToolPath(req.body.path, "ipplans");
+    res.json(await checkConfigText(target.path, req.body));
   });
   handlers.retagIpPlanDiagrams = asyncHandler(async (req, res) => {
     if (!jsonObject(req, res)) return;

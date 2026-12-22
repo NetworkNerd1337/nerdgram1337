@@ -9,6 +9,7 @@ import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
 import { REVISION_RETENTION } from "./storage.js";
 import type { ImpactReport } from "./impact.js";
+import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
 import { toolExtensionsText, toolKindOfPath } from "./toolKinds.js";
 import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
@@ -27,7 +28,7 @@ type Io = {
   stdout: (chunk: string) => void;
   stderr: (chunk: string) => void;
   env: NodeJS.ProcessEnv;
-  /** When set, `convert` reads this instead of stdin. */
+  /** When set, a command that reads stdin reads this instead. */
   stdin?: string;
 };
 
@@ -85,6 +86,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   impact: [],
   trace: [],
   "next-free": ["vrf", "count"],
+  "check-config": ["format"],
   get: ["output", "bake-labels"],
   put: [],
   export: ["output", "map"],
@@ -118,6 +120,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   impact: 32,
   trace: 32,
   "next-free": 3,
+  "check-config": 2,
   get: 1,
   put: 2,
   export: 2,
@@ -153,6 +156,7 @@ Usage
   nerdgram impact device|pdu|cable|fiber|circuit <document> <name>
   nerdgram trace <cable map> <cable>
   nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
+  nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]
   nerdgram get <path> [-o file] [--bake-labels]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -196,7 +200,9 @@ check prints the warnings the editor shows for a cable map, circuit
 inventory, change runbook, rack elevation, or IP and VLAN plan. impact lists
 what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
 a cable or a port through the patch panels. next-free lists the lowest free
-prefixes in a block, and does not write the plan.
+prefixes in a block, and does not write the plan. check-config compares a
+device configuration, from a file or stdin, with an IP and VLAN plan. The
+server does not save or log it, and nothing connects to a device.
 A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
@@ -209,6 +215,7 @@ Exit status
   0  The command succeeded. doctor is 0 only when the data folder is ok.
   1  A runtime error, or lint found an error. doctor is 1 for a warning.
      check is 1 when the document has a warning. trace is 1 when no cable matches.
+     check-config is 1 when the configuration differs from the plan.
   2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
@@ -1080,6 +1087,29 @@ async function nextFreeCommand(parsed: Parsed, io: Io): Promise<void> {
   const lines = body.prefixes.map((item) => item.prefix);
   if (body.message) lines.push(body.message);
   writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no free prefix)");
+}
+
+/** Any difference exits 1, so a job can fail on it. The configuration goes to the NerdGram server only. */
+async function checkConfigCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [itemPath, file] = parsed.positionals;
+  if (!itemPath) throw usageError("check-config needs a plan path, and a configuration file or stdin.");
+  if (toolKindOfPath(itemPath) !== "ipplans") throw usageError("check-config needs the IP and VLAN plan first, a path that ends in .ipplan.json.");
+  const format = flagString(parsed.flags, "format");
+  if (format && !isConfigFormat(format)) throw usageError(`--format must be one of ${CONFIG_FORMATS.join(", ")}.`);
+  const { base, token } = configOf(parsed.flags, io.env);
+  const auth = requireToken(token);
+  let config: string;
+  if (file && file !== "-") config = await fs.readFile(file, "utf8");
+  else if (io.stdin != null) config = io.stdin;
+  else if (process.stdin.isTTY) throw usageError("check-config needs a configuration file or stdin.");
+  else config = await readStdin();
+  const result = await callApi(base, auth, "POST", "/api/v1/ipplans/check-config", { path: itemPath, config, ...(format ? { format } : {}) });
+  const body = result.json as { findings: { line: number; message: string }[]; summary: string };
+  const clean = body.findings.length === 0;
+  const label = file && file !== "-" ? file : "stdin";
+  const lines = [...body.findings.map((item) => `${label}:${item.line}: ${item.message}`), body.summary];
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n"), clean);
+  return clean ? 0 : 1;
 }
 
 async function getCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2125,6 +2155,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
       case "next-free":
         await nextFreeCommand(parsed, streams);
         return 0;
+      case "check-config":
+        return await checkConfigCommand(parsed, streams);
       case "get":
         await getCommand(parsed, streams);
         return 0;

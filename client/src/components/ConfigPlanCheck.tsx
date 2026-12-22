@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { checkConfigAgainstPlan, planFindingSummary, readConfigFacts } from "../../../server/src/ipplans/configCheck.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import { api } from "../api";
-import { checkConfigAgainstPlan, planFindingSummary, readConfigFacts } from "../lib/configPlanCheck";
 import type { ConfigFormat } from "../lib/configTree";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
 

@@ -1422,6 +1422,8 @@ EOS adds `vrf instance`, `peer group`, management access groups, interface NAT, 
 
 **Check against IP plan**, after **References**, compares the paste with one [IP and VLAN plan](#ip-and-vlan-plans) in the library. The first time, it opens the same plan list as **Add from IP plan**: type to find a plan, use the arrow keys, and choose **Check**. With one plan in the library, that plan is checked without asking. **Change plan** picks another. The plan is only read, and it is read again when the window regains focus, so an edit made in another tab is checked. The comparison runs in this page. The configuration is not sent to the server.
 
+A script or an agent can run the same check with `nerdgram check-config` in the [CLI](cli.md), `POST /api/v1/ipplans/check-config` in the [automation API](api.md), or `nerdgram_ipplan_check_config` in [MCP](mcp.md). Those send the text to your NerdGram server, which does not save or log it.
+
 The check reads interface addresses written as `ip address 10.1.1.1 255.255.255.0` or `ip address 10.1.1.1/24`, VRFs from `vrf forwarding`, `ip vrf forwarding`, `vrf member`, and EOS `vrf NAME`, and VLANs from `vlan` stanzas and their `name`, `switchport access vlan`, `switchport trunk native vlan`, `switchport trunk allowed vlan` (with `add`), and `interface VlanN`. Junos reads `family inet` and `family inet6` unit addresses as `ge-0/0/0.0`, `vlans` with `vlan-id` and `l3-interface`, VLAN `members` by name, ID, or range, `native-vlan-id`, and the interfaces of each `routing-instances` entry, in braces or `set` form. Secondary addresses are skipped.
 
 It lists:

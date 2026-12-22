@@ -1,3 +1,4 @@
+import { CONFIG_FORMATS } from "./configText.js";
 import { createRequire } from "node:module";
 import { jsonSuccess, REQUEST_EXAMPLES, RESPONSE_SCHEMAS, SHARED_SCHEMAS } from "./openapiShapes.js";
 import { graphOpenApiSchemas, networkOpenApiSchemas } from "./publishedSchemas.js";
@@ -137,6 +138,14 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     scope: "read",
     operationId: "getIpPlanConfig",
     summary: "VLAN, gateway interface, and DHCP relay config snippets for IOS, EOS, or Junos from an IP and VLAN plan, with CHANGE_ME placeholders.",
+    tag: "IP and VLAN plans",
+  },
+  {
+    method: "post",
+    path: "/ipplans/check-config",
+    scope: "read",
+    operationId: "checkIpPlanConfig",
+    summary: "Compare device configuration text with an IP and VLAN plan. The text is not saved or logged.",
     tag: "IP and VLAN plans",
   },
   {
@@ -690,6 +699,12 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
       }, [], undefined, false);
     case "createFolder":
       return jsonBody("Folder.", { path: { type: "string" } }, ["path"]);
+    case "checkIpPlanConfig":
+      return jsonBody("The plan and the configuration.", {
+        path: { type: "string", description: "IP and VLAN plan path ending in .ipplan.json." },
+        config: { type: "string", description: "The configuration as text, up to 2 MB." },
+        format: { type: "string", enum: [...CONFIG_FORMATS], description: "Omit to detect it." },
+      }, ["path", "config"]);
     case "lintSource":
       return jsonBody("Source to lint.", {
         source: { type: "string" },

@@ -57,7 +57,7 @@ An info note, such as a case-insensitive disk, prints as `Info:` and does not ch
 
 It does not change diagrams. `--restore <ts>` copies that quarantine set back. Both refuse while a live server holds the lock. Stop the app first, or restore a quarantine set from Settings. `--url http://127.0.0.1:8787` reads `GET /api/doctor` from a running server instead of the local folder. `--json` prints one JSON object and nothing else. Success is `{"ok":true, ...}` with that command's fields, such as `path`, `hits`, `diagnostics`, `folders`, and `files`. Failure is `{"ok":false,"error","status"}` on stdout, and the process exits `1`.
 
-`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse, or `null` when it does not. `code` is set when one is known. Exit 0 is success. Exit 1 is a runtime error, a lint finding, a `check` warning, or a `trace` that matches no cable. Exit 2 is a usage error, including an unknown flag, or a degraded doctor report. `ok` is true only for exit 0. `--quiet` and `-q` hide the human success text. `nerdgram <command> --help` prints that command. Accepted flags include `--output` / `-o`, `--direction`, `--title`, and `--no-update-links`.
+`status` is the HTTP status when the failure has one, such as `500` when a render's SVG would not parse, or `null` when it does not. `code` is set when one is known. Exit 0 is success. Exit 1 is a runtime error, a lint finding, a `check` warning, a `check-config` difference, or a `trace` that matches no cable. Exit 2 is a usage error, including an unknown flag, or a degraded doctor report. `ok` is true only for exit 0. `--quiet` and `-q` hide the human success text. `nerdgram <command> --help` prints that command. Accepted flags include `--output` / `-o`, `--direction`, `--title`, and `--no-update-links`.
 
 `generate --format network` needs `--view l3` (subnets), `--view l2` (VLANs, trunks, and LAGs), or `--view layered` (both, with element tags). `--group-by` and `--vlan` are not used with layered. `--include-down` draws shutdown and down interfaces. `--vlan` is an integer from 1 to 4094 and keeps Layer 2 links that carry that VLAN. `--group-by` is `platform` or `capability` for CDP and LLDP, `vrf` for a Layer 3 network view, and `site`, `role`, or `platform` for a Layer 2 network view. `refresh` rejects `--view`. The view is already in the diagram. `render <file> --server` renders a workspace path such as `Sites/Campus.mmd`. A file on this computer is rendered without `--server`. Passing that file with `--server` says so, instead of `Not found`.
 
@@ -77,6 +77,7 @@ nerdgram check Sites/Campus.cablemap.json
 nerdgram impact device Sites/Hall.racks.json core-sw1
 nerdgram trace Sites/Campus.cablemap.json B1-07
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
+nerdgram check-config Sites/Campus.ipplan.json core-sw1.cfg
 nerdgram get Welcome.mmd -o Welcome.mmd
 nerdgram get Campus.mmd --bake-labels -o Campus-labels.mmd
 nerdgram put Notes.mmd ./Notes.mmd
@@ -161,7 +162,9 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]` lists the lowest free prefixes of that length in a block. Without `--vrf` it looks in the global table. `--count` is from 1 to 64. It does not write the plan. When no space is free it says so and exits 0.
 
-These four need a running server and a read token. `--json` prints the API body.
+`nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]` compares a device configuration with an IP and VLAN plan, the same as [Check against an IP plan](features.md#check-against-an-ip-plan). Without a file, or with `-`, it reads standard input. It detects the format unless `--format` names one. Each difference prints with its line, and it exits 1 when there is one, so a CI job can fail on it. The text goes to your NerdGram server, which does not save or log it. The limit is 2 MB.
+
+These five need a running server and a read token. `--json` prints the API body.
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
@@ -325,6 +328,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/ipplans/usage` |
 | `nerdgram next-free` | `GET /api/v1/ipplans/next-free` |
 | none | `GET /api/v1/ipplans/config` |
+| `nerdgram check-config` | `POST /api/v1/ipplans/check-config` |
 | none | `POST /api/v1/ipplans/retag` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |

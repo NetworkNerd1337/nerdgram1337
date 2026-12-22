@@ -356,6 +356,31 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
       },
     },
   },
+  checkIpPlanConfig: {
+    type: "object",
+    properties: {
+      path: { type: "string" },
+      format: { type: "string", enum: ["ios", "nxos", "eos", "junos", "junos-set"], description: "The format used, sent or detected." },
+      addresses: { type: "integer", description: "Interface addresses read." },
+      vlans: { type: "integer", description: "Different VLANs read." },
+      findings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["no-subnet", "prefix-length", "gateway", "vrf", "duplicate", "vlan-missing", "vlan-name"] },
+            line: { type: "integer", description: "Line in the configuration, from 1." },
+            message: { type: "string" },
+            table: { type: "string", enum: ["subnets", "vlans"] },
+            rowId: { type: "string", nullable: true, description: "The plan row, when one is involved." },
+          },
+          required: ["kind", "line", "message", "table", "rowId"],
+        },
+      },
+      summary: { type: "string" },
+    },
+    required: ["path", "format", "addresses", "vlans", "findings", "summary"],
+  },
   lintSource: {
     type: "object",
     properties: { diagnostics: { type: "array", items: lintDiagnostic } },
@@ -594,6 +619,12 @@ export const REQUEST_EXAMPLES: Record<string, Record<string, { summary: string; 
   },
   createFolder: {
     folder: { summary: "Create a folder", value: { path: "Sites" } },
+  },
+  checkIpPlanConfig: {
+    ios: {
+      summary: "Check a Cisco IOS configuration",
+      value: { path: "Sites/Campus.ipplan.json", config: "interface Vlan10\n ip address 192.0.2.1 255.255.255.0\n", format: "ios" },
+    },
   },
   lintSource: {
     source: { summary: "Lint unsaved source", value: { source: "flowchart LR\n  A-->B\n" } },
