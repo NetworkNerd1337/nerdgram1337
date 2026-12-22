@@ -106,7 +106,10 @@ type SidebarProps = {
   onFolderDragOver?: (path: string, event: DragPayload) => void;
   onFolderDragLeave?: () => void;
   onFolderDrop?: (path: string, event: DragPayload) => void;
+  /** True while a dragged item is over Trash. */
+  trashHighlight?: boolean;
   onTrashDragOver?: (event: DragPayload) => void;
+  onTrashDragLeave?: () => void;
   onTrashDrop?: (event: DragPayload) => void;
   healthActive?: boolean;
   /** Direct cable maps in each folder. The tree shows a count only when a folder has one. */
@@ -153,7 +156,9 @@ export function Sidebar({
   onFolderDragOver,
   onFolderDragLeave,
   onFolderDrop,
+  trashHighlight = false,
   onTrashDragOver,
+  onTrashDragLeave,
   onTrashDrop,
   healthActive = false,
   cableCounts,
@@ -355,9 +360,16 @@ export function Sidebar({
         </Link>
         <button
           type="button"
-          className={`nav-link${trashActive ? " active" : ""}`}
+          className={`nav-link${trashActive ? " active" : ""}${trashHighlight ? " drop-valid" : ""}`}
           onClick={() => onOpenTrash?.()}
           onDragOver={onTrashDragOver}
+          onDragLeave={
+            onTrashDragLeave
+              ? (event) => {
+                  if (dragLeftTarget(event)) onTrashDragLeave();
+                }
+              : undefined
+          }
           onDrop={onTrashDrop}
         >
           <NavLabel icon="trash">Trash{shownTrashCount > 0 ? ` (${shownTrashCount})` : ""}</NavLabel>

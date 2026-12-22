@@ -289,6 +289,10 @@ export function RunbookPage() {
           onFolderDragOver={folderDrag?.onFolderDragOver}
           onFolderDragLeave={folderDrag?.onFolderDragLeave}
           onFolderDrop={folderDrag?.onFolderDrop}
+          trashHighlight={folderDrag?.trashHighlight}
+          onTrashDragOver={folderDrag?.onTrashDragOver}
+          onTrashDragLeave={folderDrag?.onTrashDragLeave}
+          onTrashDrop={folderDrag?.onTrashDrop}
         />
       }
     >

@@ -83,8 +83,8 @@ describe("dashboard notice timing", () => {
   });
 
   it("replaces the previous notice instead of stacking", () => {
-    const next = replaceNotice({ text: "Trash is not a drop target.", tone: "warning", graceful: true });
-    expect(next.text).toBe("Trash is not a drop target.");
+    const next = replaceNotice({ text: "Lab is already in that folder.", tone: "warning", graceful: true });
+    expect(next.text).toBe("Lab is already in that folder.");
     expect(next).not.toBe(warning);
   });
 });

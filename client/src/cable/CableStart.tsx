@@ -64,6 +64,10 @@ export function CableStart({
     onFolderDragOver: actions.onFolderDragOver,
     onFolderDragLeave: actions.onFolderDragLeave,
     onFolderDrop: actions.onFolderDrop,
+    trashHighlight: actions.trashHighlight,
+    onTrashDragOver: actions.onTrashDragOver,
+    onTrashDragLeave: actions.onTrashDragLeave,
+    onTrashDrop: actions.onTrashDrop,
   });
   useEffect(() => {
     folderDragRef.current = {
@@ -71,6 +75,10 @@ export function CableStart({
       onFolderDragOver: actions.onFolderDragOver,
       onFolderDragLeave: actions.onFolderDragLeave,
       onFolderDrop: actions.onFolderDrop,
+      trashHighlight: actions.trashHighlight,
+      onTrashDragOver: actions.onTrashDragOver,
+      onTrashDragLeave: actions.onTrashDragLeave,
+      onTrashDrop: actions.onTrashDrop,
     };
   });
   useEffect(() => {
@@ -79,8 +87,12 @@ export function CableStart({
       onFolderDragOver: (path, event) => folderDragRef.current.onFolderDragOver(path, event),
       onFolderDragLeave: () => folderDragRef.current.onFolderDragLeave(),
       onFolderDrop: (path, event) => folderDragRef.current.onFolderDrop(path, event),
+      trashHighlight: folderDragRef.current.trashHighlight,
+      onTrashDragOver: (event) => folderDragRef.current.onTrashDragOver(event),
+      onTrashDragLeave: () => folderDragRef.current.onTrashDragLeave(),
+      onTrashDrop: (event) => folderDragRef.current.onTrashDrop(event),
     });
-  }, [actions.dropHighlight, onFolderDrag]);
+  }, [actions.dropHighlight, actions.trashHighlight, onFolderDrag]);
   useEffect(() => () => onFolderDrag?.(null), [onFolderDrag]);
   const tags = useMemo(() => folderTagCounts(maps.map((map) => ({ tags: map.tags ?? [] }))), [maps]);
   const tagKey = tags.map((item) => item.tag).join("\0");

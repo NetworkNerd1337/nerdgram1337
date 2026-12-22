@@ -14,6 +14,8 @@ const bookmarks = vi.hoisted(() => vi.fn());
 const listCableMaps = vi.hoisted(() => vi.fn());
 const diagramLintSummary = vi.hoisted(() => vi.fn());
 const move = vi.hoisted(() => vi.fn());
+const remove = vi.hoisted(() => vi.fn());
+const trash = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/api", async () => {
   const actual = await vi.importActual<typeof import("../src/api")>("../src/api");
@@ -30,6 +32,8 @@ vi.mock("../src/api", async () => {
       listIpPlans: async () => ({ plans: [] }),
       diagramLintSummary,
       move,
+      delete: remove,
+      trash,
     },
   };
 });
@@ -46,6 +50,7 @@ describe("cable map drop onto a folder", () => {
     root = null;
     document.body.innerHTML = "";
     move.mockReset();
+    remove.mockReset();
   });
 
   function mount(node: ReactNode) {
@@ -74,6 +79,7 @@ describe("cable map drop onto a folder", () => {
     });
     bookmarks.mockResolvedValue({ folders: [], items: [] });
     listCableMaps.mockResolvedValue({ maps });
+    trash.mockResolvedValue({ items: [] });
     diagramLintSummary.mockResolvedValue({
       status: "ready",
       checkedAt: "2026-12-15T00:00:00.000Z",
@@ -117,6 +123,27 @@ describe("cable map drop onto a folder", () => {
     await flush();
     expect(move).toHaveBeenCalledWith("gamma.cablemap.json", "lab");
     expect(document.querySelector(".toast")?.textContent).toContain('Moved "gamma" to lab.');
+    expect(document.querySelector(".error-banner")).toBeNull();
+  });
+
+  it("asks, then trashes a cable map dropped on Trash", async () => {
+    remove.mockResolvedValue({});
+    await openLibrary([mapFile("gamma.cablemap.json", "gamma")]);
+    const target = document.querySelector<HTMLElement>(".sidebar-foot button");
+    drag("gamma.cablemap.json", target, "over");
+    expect(target?.className).toContain("drop-valid");
+    drag("gamma.cablemap.json", target, "drop");
+    await flush();
+    expect(target?.className).not.toContain("drop-valid");
+    expect(remove).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Move "gamma" to the trash?');
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Move to trash",
+    );
+    act(() => confirm?.click());
+    await flush();
+    expect(remove).toHaveBeenCalledWith("gamma.cablemap.json", true);
+    expect(move).not.toHaveBeenCalled();
     expect(document.querySelector(".error-banner")).toBeNull();
   });
 
