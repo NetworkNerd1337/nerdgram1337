@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to 3.5.2 Lodestar](#upgrading-to-352-lodestar)
 - [Upgrading to 3.5.1 Lodestar](#upgrading-to-351-lodestar)
 - [Upgrading to 3.5.0 Lodestar](#upgrading-to-350-lodestar)
 - [Upgrade a shared data folder](#upgrade-a-shared-data-folder)
@@ -29,6 +30,15 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Upgrading to 3.5.2 Lodestar
+
+3.5.2 Lodestar shipped on 2026-12-23. It is a maintenance release on the 3.5 line, after 3.5.1. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.0 or earlier, read [Upgrading to 3.5.1 Lodestar](#upgrading-to-351-lodestar) too.
+
+- **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder). An install on 3.5.1 or earlier can still leave a lock behind for up to 90 seconds when a tab closes. After the upgrade, reload any NerdGram1337 tab that was open, because an open tab keeps the old code.
+- **Dashboard.** Share, Rename, Move to folder, Duplicate, and Delete moved from the cards into the **⋮** menu, which also opens with a right-click.
+- **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. `nerdgram check-config` and `nerdgram trace --strand` need a 3.5.2 server. Existing commands and `/api/v1` routes work as before.
+- **Support.** 3.5.1 is deprecated on 2026-12-23, with grace through 2027-01-21. See [Supported versions](releases.md#supported-versions).
 
 ## Upgrading to 3.5.1 Lodestar
 
@@ -255,7 +265,7 @@ There is no **Update now** for a ZIP. About shows the hand steps.
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.1 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.2 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, the MIT license, and Ko-fi. The header **Support** button opens Ko-fi directly. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 
