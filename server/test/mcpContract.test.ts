@@ -267,7 +267,6 @@ describe("MCP contract", () => {
 
   it("expires an idle session, caps open sessions, and notifies resource list changes", async () => {
     resetMcpSessionsForTests();
-    process.env.NERDGRAM_MCP_IDLE_MS = "30";
     process.env.NERDGRAM_MCP_MAX_SESSIONS = "1";
     const server = app();
     const writer = await issueToken(server, "read-write");
@@ -286,6 +285,8 @@ describe("MCP contract", () => {
     expect(capped.status).toBe(429);
     expect(capped.body.code).toBe("session_limit");
 
+    // Set only now, so a slow machine cannot expire the first session before the cap is checked.
+    process.env.NERDGRAM_MCP_IDLE_MS = "30";
     await new Promise((resolve) => setTimeout(resolve, 50));
     const stale = await rpc(running.port, writer.token, first.session, "tools/list", {});
     expect(stale.status).toBe(404);
