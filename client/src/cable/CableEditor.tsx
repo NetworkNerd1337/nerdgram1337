@@ -63,6 +63,10 @@ import { downloadBlob, downloadCableJson, downloadLabelCsv, downloadScheduleCsv,
 import { downloadCableShareDocument } from "../lib/shareCable";
 import { FiberStrandsView } from "./FiberStrandsView";
 import { useCircuitDirectory } from "../hooks/useCircuitDirectory";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { circuitInventoryEditHref } from "../lib/circuitPaths";
+import type { LibraryMenuItem } from "../lib/libraryMenu";
+import { circuitKey } from "../../../server/src/strandCircuits.ts";
 import { IpPlanRackLinksDialog, useLinkedRacks } from "../ipplans/IpPlanRackLinks";
 import { cableRackWarnings } from "../../../server/src/cableMap/rackCheck.ts";
 import { CABLE_RACK_LINKS_NOTE, withRackLinks } from "../lib/cableRackLinks";
@@ -195,7 +199,37 @@ export function CableEditor({
       setView("splices");
     }
   }
-  const circuitDirectory = useCircuitDirectory(view === "strands" || view === "grid");
+  const circuitDirectory = useCircuitDirectory(view === "strands" || view === "grid" || view === "racks");
+  const openHref = useOpenHref();
+  /** Choosing a view shows all of it. A filter from a link or a port's menu does not come back with the schedule. */
+  const showView = (next: ViewId) => {
+    setCableFromNav("");
+    setView(next);
+  };
+  /** The menu of a port in the Rack and panel view, for the cable on it. */
+  const portMenu = (runId: string): LibraryMenuItem[] => {
+    const run = doc?.runs.find((item) => item.id === runId);
+    if (!run) return [];
+    const home = run.circuit ? circuitDirectory?.ids.get(circuitKey(run.circuit)) : undefined;
+    return [
+      {
+        label: "Show in schedule",
+        onSelect: () => {
+          setCableFromNav(run.label);
+          setView("grid");
+        },
+      },
+      {
+        label: "Trace",
+        onSelect: () => {
+          setTraceQuery(run.label);
+          setView("trace");
+        },
+      },
+      ...(openImpact ? [{ label: "Impact", onSelect: () => openImpact("cable", runId) }] : []),
+      ...(home ? [{ label: "Open in circuit inventory", onSelect: () => openHref(circuitInventoryEditHref(home.path)) }] : []),
+    ];
+  };
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linkedRacks = useLinkedRacks(doc?.rackElevations ?? NO_RACK_LINKS);
   const rackWarnings = useMemo(() => {
@@ -1069,7 +1103,7 @@ export function CableEditor({
         onRename: startRename,
         onBookmark: toggleBookmark,
         onExport: (id) => chooseExport(id),
-        onView: (id: CableViewId) => setView(id),
+        onView: (id: CableViewId) => showView(id),
         onAddRow: () => {
           if (!doc || readOnly) return;
           setView("grid");
@@ -1100,7 +1134,7 @@ export function CableEditor({
       ) : null}
       {view === "connection" ? <ConnectionView doc={doc} theme={resolved} /> : null}
       {view === "trace" ? <TraceView doc={doc} query={traceQuery} onQuery={setTraceQuery} /> : null}
-      {view === "racks" ? <RackView doc={doc} /> : null}
+      {view === "racks" ? <RackView doc={doc} menuFor={portMenu} /> : null}
       {view === "hierarchy" ? <HierarchyView doc={doc} themeKey={resolved} /> : null}
       {view === "strands" ? (
         <FiberStrandsView
@@ -1267,8 +1301,8 @@ export function CableEditor({
               aria-controls={`cable-panel-${id}`}
               tabIndex={view === id ? 0 : -1}
               className={view === id ? "btn is-selected" : "btn"}
-              onClick={() => { setError(""); setView(id); }}
-              onKeyDown={(event) => onViewKey(event, id, setView)}
+              onClick={() => { setError(""); showView(id); }}
+              onKeyDown={(event) => onViewKey(event, id, showView)}
             >
               {viewTitle(id)}
             </button>

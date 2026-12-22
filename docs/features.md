@@ -841,19 +841,21 @@ Right-click a row in any table you can edit in a tool, or choose **⋮** beside 
 
 ### Drawing menu
 
-Right-click a device or link in a drawing for the actions that apply to it.
+Right-click a device, link, or port in a drawing for the actions that apply to it.
 
 | Drawing | What the menu offers |
 | --- | --- |
 | The editor's preview, on a node or link | Open link, Show in code, Inspect, Add tag, Impact, and Open in cable map, rack elevation, circuit inventory, or IP plan |
 | The 3-D and 2-D [topology views](#topology-view), on a device or link | Show details, Impact, and Open in cable map, rack elevation, circuit inventory, or IP plan |
 | The picture of a rack [elevation](#elevation), on a device, PDU, or rack | Show in the Devices, Power, or Racks table, Show ports or Add ports, Impact, Show only this rack or Show every rack |
+| The **Rack and panel** view of a cable map, on a port with a cable | Show in schedule, Trace, Impact, Open in circuit inventory |
 
 - **Inspect** and **Add tag** need [layers on](#turning-layers-on). **Impact** and the **Open in** actions come from the element's tags and the documents the diagram links. When a tool has several, each action names its item, such as **Open VLAN 10 in IP plan**, up to four for each tool. The [inspector](#inspector) lists them all.
 - In the 3-D view, dragging with the right button still pans. The menu opens only for a right-click without a drag.
 - Empty space, selected text, and drawings with no nodes or links, such as a pie chart, keep the browser's menu. Hold Shift to get the browser's menu on an item. The 3-D view has no browser menu.
 - On a touch screen, a long press opens the menu where the browser reports one. Safari on iPhone and iPad does not. Tap the item there to open the inspector or the device's details.
-- Present has no drawing menus.
+- In **Rack and panel**, clicking or tapping a port opens the same menu. An open port and a cable with no ID have none. The **Connection** and **Hierarchy** views have no menu.
+- A read-only document offers only what changes nothing. Present has no drawing menus.
 
 ### Select
 
@@ -1498,7 +1500,7 @@ A new map writes `.cablemap.json` to disk right away, in the folder you pick, wi
 
 ### Views
 
-**Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. An SVG, PNG, PDF, or print of the Hierarchy view shows the folds as they are on screen, with the colours written in.
+**Connection view** draws rooms and the runs in Mermaid, using the light or dark theme. A panel or device that several runs share is one node, keyed by building, room, rack, and panel or outlet. **Trace a cable** follows a cable ID or a port from end to end, including the next run that starts on that port and a trunk strand. **Rack and panel** draws the full panel. Unused ports stay dimmed, and an outlet with no panel is drawn. Ports are colored by status. Click or right-click a port with a cable for its [menu](#drawing-menu). **Hierarchy** is a Markmap of building, room, rack, panel, and port. The Markmap engine is the one already bundled. An SVG, PNG, PDF, or print of the Hierarchy view shows the folds as they are on screen, with the colours written in.
 
 The view tabs are a tab list: arrow keys move between them, and the view is a tab panel. **Present** shows the current view on its own, in the app theme. Switching the app theme updates the page, the grid, the rack colors, and the connection view without a reload. Dialogs move focus inside and put it back when they close.
 
