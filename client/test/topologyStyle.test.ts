@@ -290,6 +290,20 @@ describe("topology labels and look", () => {
     }
   });
 
+  it("puts the middle device's card straight above it", () => {
+    const placed = placeLabels([{ id: "hub", x: 0.1, z: 0.12, halfWidth: 1.6, halfHeight: 0.28 }], { x: 0, z: 0 });
+    expect(placed.get("hub")?.x).toBeCloseTo(0.1, 6);
+    expect(placed.get("hub")!.z).toBeLessThan(0.12 - NODE_MARK_RADIUS - 0.28);
+  });
+
+  it("gives Present the same label size the cards are measured for, and room under the button", () => {
+    const css = readFileSync(path.resolve("src/index.css"), "utf8");
+    expect(css).not.toMatch(/is-presenting \.topology-label/);
+    const rem = Number(css.match(/\.is-presenting \.topology-hint\s*\{\s*top:\s*([\d.]+)rem/)?.[1]);
+    // The button starts at 0.75rem and is about 2.5rem tall.
+    expect(rem).toBeGreaterThanOrEqual(4);
+  });
+
   it("anchors a 2-D label on its spoke and leads a card that had to move", () => {
     const alone = placeLabels(
       [{ id: "edge", x: 4, z: 0, halfWidth: 1.2, halfHeight: 0.2 }],
@@ -392,7 +406,7 @@ function spokeOf(node: { x: number; z: number }, center: { x: number; z: number 
   let dx = node.x - center.x;
   let dz = node.z - center.z;
   let len = Math.hypot(dx, dz);
-  if (len < 1e-6) {
+  if (len < NODE_MARK_RADIUS) {
     dx = 0;
     dz = -1;
     len = 1;

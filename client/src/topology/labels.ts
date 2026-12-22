@@ -92,11 +92,12 @@ export const LABEL_ANCHOR_GAP = 0.08;
 /** A nudge smaller than this is still "next to the node" and draws no leader. */
 const LEADER_SLACK = 0.06;
 
-function spokeUnit(x: number, z: number, center: { x: number; z: number }): { ux: number; uz: number } {
+function spokeUnit(x: number, z: number, center: { x: number; z: number }, middle = 1e-6): { ux: number; uz: number } {
   let dx = x - center.x;
   let dz = z - center.z;
   let len = Math.hypot(dx, dz);
-  if (len < 1e-6) {
+  // A device in the middle has no spoke. Straight up keeps its card closest and off its neighbors.
+  if (len < middle) {
     dx = 0;
     dz = -1;
     len = 1;
@@ -119,7 +120,7 @@ export function anchorOnSpoke(
   halfWidth: number,
   halfHeight: number,
 ): { x: number; z: number } {
-  const { ux, uz } = spokeUnit(node.x, node.z, center);
+  const { ux, uz } = spokeUnit(node.x, node.z, center, NODE_MARK_RADIUS);
   const reach = NODE_MARK_RADIUS + LABEL_ANCHOR_GAP + radialHalfExtent(halfWidth, halfHeight, ux, uz);
   return { x: node.x + ux * reach, z: node.z + uz * reach };
 }
@@ -171,7 +172,7 @@ export function placeLabels(
         shown = true;
         break;
       }
-      const { ux, uz } = spokeUnit(anchor.x, anchor.z, center);
+      const { ux, uz } = spokeUnit(anchor.x, anchor.z, center, NODE_MARK_RADIUS);
       const stepOut = Math.min(anchor.halfWidth * 0.22 + 0.08, 0.55);
       x += ux * stepOut;
       z += uz * stepOut;
