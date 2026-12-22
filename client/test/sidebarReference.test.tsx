@@ -65,15 +65,12 @@ describe("sidebar syntax reference", () => {
     const order = [...(space?.querySelectorAll(".nav-link, .sidebar-block-title") ?? [])].map((item) =>
       item.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(order.slice(0, 18)).toEqual([
+    expect(order).toEqual([
       "Workspace",
       "Dashboard",
       "Recent",
       "Bookmarks",
       "Template gallery",
-      "Syntax reference",
-      "Settings",
-      "Trash",
       "Tools",
       "Cable map",
       "Circuit inventory",
@@ -85,9 +82,11 @@ describe("sidebar syntax reference", () => {
       "Diagram health",
       "Who's editing",
     ]);
-    expect(space?.querySelector('a[href="/settings"]')?.textContent).toBe("Settings");
-    expect(space?.querySelector('.nav-link[href^="/settings#"]')).toBeNull();
-    const reference = space?.querySelector('a[href="/reference"]');
+    const foot = document.querySelector(".sidebar-foot");
+    expect([...(foot?.querySelectorAll(".nav-link") ?? [])].map((item) => item.textContent)).toEqual(["Syntax reference", "Settings", "Trash"]);
+    expect(foot?.querySelector('a[href="/settings"]')).toBeTruthy();
+    expect(document.querySelector('.nav-link[href^="/settings#"]')).toBeNull();
+    const reference = foot?.querySelector('a[href="/reference"]');
     expect(reference?.getAttribute("target")).toBe("_blank");
     expect(reference?.textContent).toBe("Syntax reference");
     expect(space?.querySelector('button.nav-link.active')?.textContent).toBe("Dashboard");
@@ -157,6 +156,52 @@ describe("sidebar syntax reference", () => {
     const css = readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
     expect(css).toMatch(/\.palette ul button \{/);
     expect(css).not.toMatch(/^\.palette button \{/m);
+  });
+
+  it("shrinks a section to icons, keeps every link, and remembers it", () => {
+    const show = () => {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      root = createRoot(host);
+      act(() =>
+        root?.render(
+          <MemoryRouter>
+            <Sidebar
+              tree={[]}
+              bookmarks={EMPTY_BOOKMARKS}
+              onBookmarks={() => undefined}
+              knownPaths={new Set()}
+              recent={[]}
+              onClearRecent={() => undefined}
+              onRemoveRecent={() => undefined}
+              attentionCount={null}
+              currentFolder=""
+              search=""
+              onSearch={() => undefined}
+              onSelectFolder={() => undefined}
+            />
+          </MemoryRouter>,
+        ),
+      );
+    };
+    const block = (id: string) => document.querySelector(`#${id}-heading`)!.closest(".sidebar-block")!;
+    const names = () => [...block("tools").querySelectorAll(".nav-link")].map((item) => [item.textContent, item.getAttribute("title")]);
+    show();
+    const before = names();
+    const toggle = () => block("tools").querySelector<HTMLButtonElement>('button[aria-label="Tools names"]')!;
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    act(() => toggle().click());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(block("tools").classList.contains("is-icons")).toBe(true);
+    expect(block("workspace").classList.contains("is-icons")).toBe(false);
+    expect(names()).toEqual(before);
+    expect(before).toHaveLength(9);
+    expect(before.every(([text, title]) => text === title)).toBe(true);
+    act(() => root?.unmount());
+    show();
+    expect(block("tools").classList.contains("is-icons")).toBe(true);
+    act(() => toggle().click());
+    expect(block("tools").classList.contains("is-icons")).toBe(false);
   });
 
   it("shows a health count only when there is at least one issue", () => {

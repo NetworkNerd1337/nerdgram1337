@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { dragLeftTarget, type DragPayload } from "../lib/drag";
 import type { TreeNode } from "../types";
@@ -6,14 +6,77 @@ import { Brand } from "./Brand";
 import { ReleaseNotice } from "./ReleaseNotice";
 import { BookmarksDialog } from "./BookmarksDialog";
 import { FolderTree } from "./FolderTree";
+import { NavIcon, type NavIconName } from "./NavIcon";
 import { RecentDialog } from "./RecentDialog";
-import { type BookmarkState } from "../lib/bookmarks";
+import { readFlag, writeFlag, type BookmarkState } from "../lib/bookmarks";
 import type { RecentEntry } from "../lib/recent";
 import { useTrashCount } from "../hooks/useTrashCount";
 
 function diagramHealthLinkLabel(count: number | null): string {
   if (count == null || count <= 0) return "Diagram health";
   return `Diagram health, ${count} ${count === 1 ? "issue" : "issues"}`;
+}
+
+const WORKSPACE_NAMES_KEY = "nerdgram.sidebar.workspaceNames";
+const TOOLS_NAMES_KEY = "nerdgram.sidebar.toolsNames";
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function NavLabel({ icon, children }: { icon: NavIconName; children: ReactNode }) {
+  return (
+    <>
+      <NavIcon name={icon} />
+      <span className="nav-text">{children}</span>
+    </>
+  );
+}
+
+/** A number at the end of a row. It reads as `Recent (3)`. */
+function NavCount({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="nav-count">
+      <span className="visually-hidden"> (</span>
+      {count}
+      <span className="visually-hidden">)</span>
+    </span>
+  );
+}
+
+/** A section of links. Its heading switches between named rows and a row of icons, and every link stays in reach. */
+function NavBlock({ id, title, storageKey, children }: { id: string; title: string; storageKey: string; children: ReactNode }) {
+  const [names, setNames] = useState(() => readFlag(browserStorage(), storageKey, true));
+  const toggle = () => {
+    writeFlag(browserStorage(), storageKey, !names);
+    setNames(!names);
+  };
+  return (
+    <section className={`sidebar-block${names ? "" : " is-icons"}`} aria-labelledby={`${id}-heading`}>
+      <div className="sidebar-block-head">
+        <h2 id={`${id}-heading`} className="sidebar-block-title sidebar-section-title">
+          {title}
+        </h2>
+        <button
+          type="button"
+          className="tree-chevron"
+          aria-expanded={names}
+          aria-controls={`${id}-links`}
+          aria-label={`${title} names`}
+          title={names ? "Show icons only" : "Show names"}
+          onClick={toggle}
+        />
+      </div>
+      <div className="nav-links" id={`${id}-links`}>
+        {children}
+      </div>
+    </section>
+  );
 }
 
 type SidebarProps = {
@@ -179,102 +242,89 @@ export function Sidebar({
         Names only
       </label>
       <nav className="nav-section" aria-label="Navigation">
-        <section className="sidebar-block" aria-labelledby="workspace-heading">
-          <div className="sidebar-block-head">
-            <h2 id="workspace-heading" className="sidebar-block-title sidebar-section-title">Workspace</h2>
-          </div>
-        <button
-          type="button"
-          className={`nav-link${dashboardActive ? " active" : ""}${rootDrop}`}
-          onClick={() => onSelectFolder("")}
-          onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
-          onDragLeave={
-            onFolderDragLeave
-              ? (event) => {
-                  if (dragLeftTarget(event)) onFolderDragLeave();
-                }
-              : undefined
-          }
-          onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
-        >
-          Dashboard
-        </button>
-        <button
-          type="button"
-          className="nav-link"
-          aria-haspopup="dialog"
-          aria-expanded={recentDialogOpen}
-          onClick={() => setRecentDialogOpen(true)}
-        >
-          Recent{recent.length > 0 ? ` (${recent.length})` : ""}
-        </button>
-        <button
-          type="button"
-          className="nav-link"
-          aria-haspopup="dialog"
-          aria-expanded={bookmarksDialogOpen}
-          onClick={() => setBookmarksDialogOpen(true)}
-        >
-          Bookmarks{bookmarks.items.length > 0 ? ` (${bookmarks.items.length})` : ""}
-        </button>
-        <Link className={`nav-link${templatesActive ? " active" : ""}`} to="/templates">
-          Template gallery
-        </Link>
-        <Link className={`nav-link${referenceActive ? " active" : ""}`} to="/reference" target="_blank" rel="noopener">
-          Syntax reference
-        </Link>
-        <Link className={`nav-link${settingsActive ? " active" : ""}`} to="/settings">
-          Settings
-        </Link>
-        <button
-          type="button"
-          className={`nav-link${trashActive ? " active" : ""}`}
-          onClick={() => onOpenTrash?.()}
-          onDragOver={onTrashDragOver}
-          onDrop={onTrashDrop}
-        >
-          Trash{shownTrashCount > 0 ? ` (${shownTrashCount})` : ""}
-        </button>
-        </section>
-        <section className="sidebar-block" aria-labelledby="tools-heading">
-          <div className="sidebar-block-head">
-            <h2 id="tools-heading" className="sidebar-block-title sidebar-section-title">Tools</h2>
-          </div>
-          <Link className={`nav-link${cableActive ? " active" : ""}`} to="/tools/cables">
-            Cable map
+        <NavBlock id="workspace" title="Workspace" storageKey={WORKSPACE_NAMES_KEY}>
+          <button
+            type="button"
+            className={`nav-link${dashboardActive ? " active" : ""}${rootDrop}`}
+            title="Dashboard"
+            onClick={() => onSelectFolder("")}
+            onDragOver={onFolderDragOver ? (event) => onFolderDragOver("", event) : undefined}
+            onDragLeave={
+              onFolderDragLeave
+                ? (event) => {
+                    if (dragLeftTarget(event)) onFolderDragLeave();
+                  }
+                : undefined
+            }
+            onDrop={onFolderDrop ? (event) => onFolderDrop("", event) : undefined}
+          >
+            <NavLabel icon="dashboard">Dashboard</NavLabel>
+          </button>
+          <button
+            type="button"
+            className="nav-link"
+            title="Recent"
+            aria-haspopup="dialog"
+            aria-expanded={recentDialogOpen}
+            onClick={() => setRecentDialogOpen(true)}
+          >
+            <NavLabel icon="recent">Recent</NavLabel>
+            <NavCount count={recent.length} />
+          </button>
+          <button
+            type="button"
+            className="nav-link"
+            title="Bookmarks"
+            aria-haspopup="dialog"
+            aria-expanded={bookmarksDialogOpen}
+            onClick={() => setBookmarksDialogOpen(true)}
+          >
+            <NavLabel icon="bookmarks">Bookmarks</NavLabel>
+            <NavCount count={bookmarks.items.length} />
+          </button>
+          <Link className={`nav-link${templatesActive ? " active" : ""}`} to="/templates" title="Template gallery">
+            <NavLabel icon="templates">Template gallery</NavLabel>
           </Link>
-          <Link className={`nav-link${circuitsActive ? " active" : ""}`} to="/tools/circuits">
-            Circuit inventory
+        </NavBlock>
+        <NavBlock id="tools" title="Tools" storageKey={TOOLS_NAMES_KEY}>
+          <Link className={`nav-link${cableActive ? " active" : ""}`} to="/tools/cables" title="Cable map">
+            <NavLabel icon="cables">Cable map</NavLabel>
           </Link>
-          <Link className={`nav-link${runbooksActive ? " active" : ""}`} to="/tools/runbooks">
-            Change runbook
+          <Link className={`nav-link${circuitsActive ? " active" : ""}`} to="/tools/circuits" title="Circuit inventory">
+            <NavLabel icon="circuits">Circuit inventory</NavLabel>
           </Link>
-          <Link className={`nav-link${racksActive ? " active" : ""}`} to="/tools/racks">
-            Rack elevation
+          <Link className={`nav-link${runbooksActive ? " active" : ""}`} to="/tools/runbooks" title="Change runbook">
+            <NavLabel icon="runbooks">Change runbook</NavLabel>
           </Link>
-          <Link className={`nav-link${ipPlansActive ? " active" : ""}`} to="/tools/ipplans">
-            IP and VLAN plan
+          <Link className={`nav-link${racksActive ? " active" : ""}`} to="/tools/racks" title="Rack elevation">
+            <NavLabel icon="racks">Rack elevation</NavLabel>
           </Link>
-          <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config">
-            Config explorer
+          <Link className={`nav-link${ipPlansActive ? " active" : ""}`} to="/tools/ipplans" title="IP and VLAN plan">
+            <NavLabel icon="ipplans">IP and VLAN plan</NavLabel>
           </Link>
-          <Link className={`nav-link${impactActive ? " active" : ""}`} to="/impact">
-            Impact view
+          <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config" title="Config explorer">
+            <NavLabel icon="config">Config explorer</NavLabel>
+          </Link>
+          <Link className={`nav-link${impactActive ? " active" : ""}`} to="/impact" title="Impact view">
+            <NavLabel icon="impact">Impact view</NavLabel>
           </Link>
           <Link
             className={`nav-link nav-link-health${healthActive ? " active" : ""}`}
             to="/health"
+            title="Diagram health"
             aria-label={diagramHealthLinkLabel(attentionCount)}
           >
-            Diagram health
+            <NavLabel icon="health">Diagram health</NavLabel>
             {attentionCount != null && attentionCount > 0 ? (
-              <span className="attention-badge" aria-hidden="true">{` (${attentionCount})`}</span>
+              <span className="attention-badge" aria-hidden="true">
+                <NavCount count={attentionCount} />
+              </span>
             ) : null}
           </Link>
-          <Link className={`nav-link${editingActive ? " active" : ""}`} to="/editing">
-            Who's editing
+          <Link className={`nav-link${editingActive ? " active" : ""}`} to="/editing" title="Who's editing">
+            <NavLabel icon="editing">Who's editing</NavLabel>
           </Link>
-        </section>
+        </NavBlock>
       </nav>
       <div className="sidebar-split" role="separator" />
       <FolderTree
@@ -292,6 +342,27 @@ export function Sidebar({
         rackCounts={rackCounts}
         ipPlanCounts={ipPlanCounts}
       />
+
+      <nav className="sidebar-foot" aria-label="Reference, settings, and trash">
+        <Link className={`nav-link${referenceActive ? " active" : ""}`} to="/reference" target="_blank" rel="noopener" title="Syntax reference">
+          <NavIcon name="reference" />
+          <span className="nav-text">
+            Syntax<span className="visually-hidden"> reference</span>
+          </span>
+        </Link>
+        <Link className={`nav-link${settingsActive ? " active" : ""}`} to="/settings">
+          <NavLabel icon="settings">Settings</NavLabel>
+        </Link>
+        <button
+          type="button"
+          className={`nav-link${trashActive ? " active" : ""}`}
+          onClick={() => onOpenTrash?.()}
+          onDragOver={onTrashDragOver}
+          onDrop={onTrashDrop}
+        >
+          <NavLabel icon="trash">Trash{shownTrashCount > 0 ? ` (${shownTrashCount})` : ""}</NavLabel>
+        </button>
+      </nav>
 
       {recentDialogOpen && (
         <RecentDialog
