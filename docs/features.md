@@ -2020,21 +2020,37 @@ The picture is saved as `<name>.topology.json` next to the diagram, and the path
 
 ### How it looks
 
-Both views use the same starburst. Devices are small chassis shapes coloured by role: router, switch, firewall, access point, phone, server, or other. The colours come from the app theme. Router, switch, firewall, phone, access point, host, and other each have their own hue, tuned for light and dark. Links use one colour and a port-channel bundle uses another. In 3-D those colours, and the pulse dots, stay the same from every camera angle. The floor and the ring can stay softer. Selecting or hovering a device uses the theme accent. The cards use the theme surface and text, and the legend matches the chassis.
+Both views use the same starburst, and each device looks like the equipment it is:
 
-Switching the theme updates both views. A legend sits on the picture. Links are gentle curves, and parallel links between the same pair fan apart. **Link pulses** sends a dot along each curve. Labels are cards sized to the whole name, so a long hostname is not cut off at either end. The card stays wider than that name after the picture is fitted to the pane. **Short names** shows only the first label of the name. The full name stays on the button and in the details. This browser remembers the choice. With nothing saved, a diagram of 24 or more neighbors starts on short names, and you can switch back to the full name.
+| Role | What it looks like |
+| --- | --- |
+| Router | A chassis with interface cards, vents, and the four-arrow mark |
+| Switch | A rack unit with two rows of ports, SFP cages, and the two-arrow mark |
+| Firewall | A chassis with a shield and a lit brick pattern |
+| Access point | A flat unit on a stand with a Wi-Fi mark |
+| Phone | A desk phone with a handset, a screen, and keys |
+| Server | A tower of drive bays |
+| Other | A small appliance with a light band |
 
-Each card sits next to its device, offset along that device's spoke. A card that has to move to avoid another card keeps a thin line back to the device. A card that cannot find a free spot stays off until you select, focus, or hover that device. Hovering shows the full name, including when short names are on.
+In a routing view, **Upstream** is a cloud. In a MAC view, a switch port is a network jack. The device the paste came from is larger and has a ring around it. A device that is not known is see-through in 3-D and dashed in 2-D. The legend and the neighbor list use a small symbol for each role.
 
-![A synthetic lab in 3-D: role-coloured chassis, curved links, and hostnames that fit on their cards.](images/topology-3d.png)
+The colours come from the app theme. Router, switch, firewall, phone, access point, server, and other each have their own hue, tuned for light and dark. Links use one colour and a port-channel bundle uses another. In 3-D those colours stay the same from every camera angle. Selecting or hovering a device lights it in the theme accent. A selected device grows a little, and the devices it connects to stay lit while the rest fade.
 
-![The same synthetic lab in 2-D, with the same roles, curves, and label cards.](images/topology-2d.png)
+In 3-D the devices reflect light, cast soft shadows, and stand on a ringed floor. Links are round cables that plug into the side of each device. With more than 80 devices, the models leave out their smallest parts so that the picture stays smooth.
+
+Switching the theme updates both views. A legend sits on the picture. Links are gentle curves, and parallel links between the same pair fan apart. **Link pulses** sends light along each link and makes the status lights blink. In 2-D the status lights hold still with more than 80 devices. When your system asks for reduced motion, the lights stay still and the camera moves at once. Labels are cards sized to the whole name, so a long hostname is not cut off at either end. The card stays wider than that name after the picture is fitted to the pane. **Short names** shows only the first label of the name. The full name stays on the button and in the details. This browser remembers the choice. With nothing saved, a diagram of 24 or more neighbors starts on short names, and you can switch back to the full name.
+
+Each card sits next to its device, offset along that device's spoke. In 3-D the card moves as you orbit so that it does not cover its device, and it stops growing when it is close to the camera. A card that has to move to avoid another card keeps a thin line back to the device. A card that cannot find a free spot stays off until you select, focus, or hover that device. Hovering shows the full name, including when short names are on.
+
+![A synthetic lab in 3-D: a switch, routers, a firewall, access points, a phone, and servers, joined by curved links to the device in the middle.](images/topology-3d.png)
+
+![The same synthetic lab in 2-D, with the same devices drawn from the front.](images/topology-2d.png)
 
 ### Controls
 
-The side list shows a role colour, the platform, the management address, and how many links that device has. Choosing a row or a device highlights that device and its links and quiets the rest. The detail card names the platform, the role, the address, the software, and each interface.
+The side list shows a role symbol, the platform, the management address, and how many links that device has. Choosing a row or a device highlights that device and its links and quiets the rest. The detail card names the platform, the role, the address, the software, and each interface.
 
-**Top view** looks down on the starburst. **Reset view** returns to the first angle. **Auto-rotate** turns the 3-D picture until you drag it. Drag orbits, scroll moves, and Ctrl or Cmd with the wheel, or a pinch, zooms. `T` is Top view when focus is not in a text field. The 3-D scene has a soft floor, a pad under each device, and light from the theme. There is no separate colour picked for one theme only.
+**Top view** looks down on the starburst. **Reset view** returns to the first angle. Both glide there, and both set the distance so that every device and card is in the picture. **Auto-rotate** turns the 3-D picture until you drag it. Drag orbits and stays above the floor, scroll moves, and Ctrl or Cmd with the wheel, or a pinch, zooms. `T` is Top view when focus is not in a text field. The 3-D scene is lit from the theme. There is no separate colour picked for one theme only.
 
 Both views list neighbors, stats, and the device you select, including the management address, software version, and MTU when the paste had them. The diagram and the details panel fill the window, and each one scrolls on its own. The page itself does not scroll. A plain wheel scroll moves the 2-D diagram and pans the 3-D diagram. Shift and the wheel moves sideways. Hold Ctrl or Cmd and scroll, or pinch, to zoom. **Zoom in**, **Zoom out**, and **Reset view** do the same, and `+` and `-` zoom when focus is not in a text field. A short hint on the picture says so.
 

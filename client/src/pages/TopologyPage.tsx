@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { EditorDivider } from "../components/EditorDivider";
@@ -20,8 +20,10 @@ import {
   readShortNamesRaw,
   shortNamesFromStorage,
   writeShortNames,
+  NODE_MARK_RADIUS,
 } from "../topology/labels";
-import { curvePoints, deviceRole, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, TOPO_CARD_VAR, TOPO_CARD_INK_VAR, TOPO_LINK_VAR, usedThemeColor, type DeviceRole } from "../topology/look";
+import { DeviceMark, DeviceMarkDefs, DeviceSwatch } from "../topology/DeviceMark";
+import { curvePoints, deviceRole, deviceShape, ROLE_COLOR_VAR, ROLE_LABEL, ROLE_ORDER, TOPO_CARD_VAR, TOPO_CARD_INK_VAR, TOPO_LINK_VAR, usedThemeColor, type DeviceRole, type DeviceShape } from "../topology/look";
 import type { SceneHandle } from "../topology/scene";
 import { clampZoom, drawingBufferSize, wheelPan, wheelZooms } from "../topology/viewport";
 import { editorHref, returnToEditor, type OpenerTab } from "../lib/topologyReturn";
@@ -59,6 +61,10 @@ function themeColor(name: string): string {
 
 function roleOf(device: Device): DeviceRole {
   return deviceRole(device.capabilityClass, device.capability, device.platform);
+}
+
+function shapeOf(device: Device): DeviceShape {
+  return deviceShape(roleOf(device), device.id, device.capability);
 }
 
 function nodeColor(device: Device): string {
@@ -264,7 +270,7 @@ export function TopologyPage() {
       themeColor(TOPO_LINK_VAR),
       themeColor(TOPO_CARD_INK_VAR),
       themeColor(TOPO_CARD_VAR),
-      devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source, role: roleOf(device) })),
+      devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source, shape: shapeOf(device), unknown: device.unknown })),
     );
   }, [devices]);
   const paintRef = useRef(paint);
@@ -316,7 +322,7 @@ export function TopologyPage() {
       try {
         const handle = await mountTopologyScene(
           canvasRef.current,
-          devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source, role: roleOf(device) })),
+          devices.map((device) => ({ id: device.id, name: device.name, color: nodeColor(device), source: device.source, shape: shapeOf(device), unknown: device.unknown })),
           links.map((link) => ({
             localDevice: link.localDevice,
             remoteDevice: link.remoteDevice,
@@ -592,13 +598,13 @@ export function TopologyPage() {
           <ul className="topology-legend" aria-label="Legend">
             {ROLE_ORDER.filter((role) => devices.some((device) => roleOf(device) === role)).map((role) => (
               <li key={role}>
-                <span className="topology-swatch" style={{ background: `var(${ROLE_COLOR_VAR[role]})` }} />
+                <DeviceSwatch shape={role} role={role} />
                 {ROLE_LABEL[role]}
               </li>
             ))}
             {devices.some((device) => device.unknown) ? (
               <li>
-                <span className="topology-swatch is-unknown" />
+                <DeviceSwatch shape={kind === "ports" ? "other" : "router"} role="other" unknown />
                 {kind === "ports" ? "Unknown vendor" : "Unknown neighbor"}
               </li>
             ) : null}
@@ -688,7 +694,7 @@ export function TopologyPage() {
                 return (
                   <li key={device.id}>
                     <button type="button" className="topology-neighbor" aria-pressed={device.id === selected} aria-label={device.name} title={device.name} onClick={() => setSelected(device.id)}>
-                      <span className="topology-swatch" style={{ background: `var(${ROLE_COLOR_VAR[role]})` }} />
+                      <DeviceSwatch shape={shapeOf(device)} role={role} unknown={device.unknown} />
                       <span className="topology-neighbor-copy">
                         <span className="topology-neighbor-name">{labelText(device.name, shortNames)}</span>
                         <span className="topology-neighbor-meta">{meta || ROLE_LABEL[role]}</span>
@@ -771,19 +777,6 @@ function LabelLeader({
       y2={line.z2 - node.y}
     />
   );
-}
-
-function RoleMark({ role, source, selected, hot, unknown, traced }: { role: DeviceRole; source: boolean; selected: boolean; hot: boolean; unknown?: boolean; traced?: boolean }) {
-  const fill = unknown ? "var(--bg-muted)" : `var(${ROLE_COLOR_VAR[role]})`;
-  const mark = `${source ? "topology-node is-source" : "topology-node"}${unknown ? " is-unknown" : ""}${traced ? " is-traced" : ""}`;
-  const className = `${mark}${selected ? " is-selected" : hot ? " is-hot" : ""}`;
-  if (role === "ap") return <ellipse className={className} cx={0} cy={0} rx={0.22} ry={0.14} style={{ fill }} />;
-  if (role === "phone") return <rect className={className} x={-0.08} y={-0.16} width={0.16} height={0.32} rx={0.04} style={{ fill }} />;
-  if (role === "server") return <rect className={className} x={-0.12} y={-0.16} width={0.24} height={0.32} rx={0.03} style={{ fill }} />;
-  if (role === "router") return <rect className={className} x={-0.18} y={-0.12} width={0.36} height={0.24} rx={0.06} style={{ fill }} />;
-  if (role === "firewall") return <rect className={className} x={-0.16} y={-0.16} width={0.32} height={0.32} rx={0.04} style={{ fill }} />;
-  if (role === "switch") return <rect className={className} x={-0.26} y={-0.1} width={0.52} height={0.2} rx={0.04} style={{ fill }} />;
-  return <circle className={className} r={0.16} style={{ fill }} />;
 }
 
 function offsetLinks(links: LinkEdge[]): (LinkEdge & { index: number; count: number })[] {
@@ -893,6 +886,8 @@ function FlatView({
     if (!changed) break;
   }
   const half = fitted.half;
+  // The devices a selected one connects to stay lit with it.
+  const beside = new Set(links.flatMap((link) => (link.localDevice === selected ? [link.remoteDevice] : link.remoteDevice === selected ? [link.localDevice] : [])));
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -924,7 +919,7 @@ function FlatView({
   return (
     <svg
       ref={svgRef}
-      className="topology-flat"
+      className={`topology-flat${pulses && devices.length <= 80 ? " is-live" : ""}`}
       viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
       role="img"
       aria-label="2-D topology"
@@ -952,8 +947,9 @@ function FlatView({
         panDrag.current = null;
       }}
     >
+      <DeviceMarkDefs />
       <g transform={`translate(${pan.x} ${pan.y})`}>
-        {offsetLinks(links).map((link) => {
+        {offsetLinks(links).map((link, order) => {
           const a = point(link.localDevice);
           const b = point(link.remoteDevice);
           const curve = curvePoints({ x: a.x, y: 0, z: a.y }, { x: b.x, y: 0, z: b.y }, link.index, link.count);
@@ -962,12 +958,16 @@ function FlatView({
           const traced = traceIds.has(link.localDevice) && traceIds.has(link.remoteDevice);
           const outside = dimmed.links.has(link.id);
           return (
-            <path
-              key={link.id}
-              d={d}
-              data-link={link.id}
-              className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses && !outside ? " is-pulse" : ""}${dim ? " is-dim" : ""}${traced ? " is-traced" : ""}${outside ? " is-lens-dim" : ""}`}
-            />
+            <Fragment key={link.id}>
+              <path
+                d={d}
+                data-link={link.id}
+                className={`topology-link${link.count > 1 ? " is-bundle" : ""}${pulses && !outside ? " is-pulse" : ""}${dim ? " is-dim" : ""}${traced ? " is-traced" : ""}${outside ? " is-lens-dim" : ""}`}
+              />
+              {pulses && !outside && !dim ? (
+                <path d={d} pathLength={1} className={`topology-flow${link.count > 1 ? " is-bundle" : ""}`} style={{ animationDelay: `${((order * 0.37) % 1) * -2.6}s` }} />
+              ) : null}
+            </Fragment>
           );
         })}
         {devices.map((device) => {
@@ -978,7 +978,7 @@ function FlatView({
           const shown = stored?.shown ?? device.name;
           const card = stored ?? flatLabelCard(shown, measureFlatText);
           const width = fitted.widths.get(device.id) ?? card.width;
-          const dim = Boolean(selected) && device.id !== selected;
+          const dim = Boolean(selected) && device.id !== selected && !beside.has(device.id);
           const outside = dimmed.devices.has(device.id);
           const place = labelPlaces.get(device.id);
           const showLabel = labels && (place?.visible || revealed);
@@ -991,9 +991,9 @@ function FlatView({
               onPointerEnter={() => setHovered(device.id)}
               onPointerLeave={() => setHovered((current) => (current === device.id ? "" : current))}
             >
-              <RoleMark role={role} source={device.source} selected={device.id === selected} hot={device.id === hovered} unknown={device.unknown} traced={traceIds.has(device.id)} />
+              <DeviceMark shape={shapeOf(device)} role={role} source={device.source} selected={device.id === selected} hot={device.id === hovered} unknown={device.unknown} traced={traceIds.has(device.id)} />
               <circle
-                r={0.34}
+                r={NODE_MARK_RADIUS}
                 className="topology-hit"
                 tabIndex={0}
                 role="button"

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { appendLinkBeam, beamFacesCamera, colorDistance, sampledSurfaceColor } from "../src/topology/beams";
+import { appendLinkTube, beamFacesCamera, colorDistance, sampledSurfaceColor, emptyLinkTube } from "../src/topology/beams";
 import {
   anchorOnSpoke,
   countLabelOverlaps,
@@ -245,7 +245,6 @@ describe("topology labels and look", () => {
     expect(scene).toContain('import("three")');
     expect(scene).toContain("DoubleSide");
     expect(scene).toContain("LINK_RENDER_ORDER");
-    expect(scene).toContain("PULSE_RENDER_ORDER");
     expect(scene).not.toContain("scene.fog");
   });
 
@@ -274,8 +273,9 @@ describe("topology labels and look", () => {
           const b = positions.get(edge.remoteDevice);
           expect(a && b).toBeTruthy();
           const curve = curvePoints(a!, b!, 0, 1);
-          const beam: number[] = [];
-          appendLinkBeam(beam, curve, 0.1);
+          const tube = emptyLinkTube();
+          appendLinkTube(tube, curve, 0.1);
+          const beam = tube.positions;
           for (const yaw of yaws) {
             const facing = beamFacesCamera(beam, yaw);
             expect(facing).toBe(true);

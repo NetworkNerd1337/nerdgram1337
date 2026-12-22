@@ -13,7 +13,7 @@ const LAYOUT_STEPS = 36;
 
 /** Fit pose shared by the 3-D view. Tests use the same numbers. */
 export const FIT_YAW = 0.6;
-export const FIT_PITCH = 0.35;
+export const FIT_PITCH = 0.52;
 export const FIT_FOV_DEG = 50;
 
 function hash(value: string): number {
@@ -229,6 +229,36 @@ export function fitCamera(bounds: Bounds): FitCamera {
     near,
     far,
   };
+}
+
+/**
+ * How far back the camera sits so every point is in the pane, with a margin.
+ * The starburst is flat, so this is closer than a sphere of the same radius needs.
+ */
+export function framingDistance(
+  points: readonly Point[],
+  target: Point,
+  yaw: number,
+  pitch: number,
+  aspect: number,
+  margin = 0.9,
+): number {
+  const tanY = Math.tan((FIT_FOV_DEG * Math.PI) / 360) * margin;
+  const tanX = tanY * Math.max(aspect, 0.01);
+  const back = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
+  const right = { x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) };
+  const up = { x: -Math.sin(pitch) * Math.sin(yaw), y: Math.cos(pitch), z: -Math.sin(pitch) * Math.cos(yaw) };
+  let distance = 0;
+  for (const point of points) {
+    const x = point.x - target.x;
+    const y = point.y - target.y;
+    const z = point.z - target.z;
+    const near = x * back.x + y * back.y + z * back.z;
+    const across = Math.abs(x * right.x + y * right.y + z * right.z);
+    const tall = Math.abs(x * up.x + y * up.y + z * up.z);
+    distance = Math.max(distance, near + across / tanX, near + tall / tanY);
+  }
+  return distance;
 }
 
 /** True when the point is inside the fit camera's frustum at 1920×1080, and in front of the far plane. */
