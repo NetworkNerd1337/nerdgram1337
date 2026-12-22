@@ -54,12 +54,40 @@ export function pointerDragged(down: { x: number; y: number }, up: { x: number; 
   return Math.hypot(up.x - down.x, up.y - down.y) > threshold;
 }
 
+/** The drawn link nearest a point, within a few pixels of its line. Blank when none is. */
+export function nearestLink(
+  links: readonly { id: string; points: readonly { x: number; y: number }[] }[],
+  point: { x: number; y: number },
+  reach = 8,
+): string {
+  let best = "";
+  let bestGap = reach;
+  for (const link of links) {
+    for (let index = 1; index < link.points.length; index += 1) {
+      const a = link.points[index - 1]!;
+      const b = link.points[index]!;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const length = dx * dx + dy * dy;
+      const along = length > 0 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length)) : 0;
+      const gap = Math.hypot(point.x - a.x - dx * along, point.y - a.y - dy * along);
+      if (gap <= bestGap) {
+        best = link.id;
+        bestGap = gap;
+      }
+    }
+  }
+  return best;
+}
+
 export async function mountTopologyScene(
   canvas: HTMLCanvasElement,
   nodes: SceneNode[],
   links: SceneLink[],
   onPick: (id: string) => void,
   onError?: (message: string) => void,
+  /** A right-click, or a long press, on a device or link. A right-button drag pans and never opens it. */
+  onMenu?: (item: { device: string } | { link: string }, at: { x: number; y: number }) => void,
 ): Promise<SceneHandle> {
   const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }] = await Promise.all([
     import("three"),
@@ -611,9 +639,12 @@ export async function mountTopologyScene(
   lookFrom(FIT_YAW, FIT_PITCH);
   snap();
 
+  // A right-click menu waits for the button to come up, because some systems report it on the way down.
+  let menuAsked = false;
   const onPointerDown = (event: PointerEvent) => {
     dragging = true;
     dragged = false;
+    menuAsked = event.button === 2;
     panning = event.shiftKey || event.button === 2;
     lastX = event.clientX;
     lastY = event.clientY;
@@ -654,9 +685,22 @@ export async function mountTopologyScene(
     }
     snap();
   };
-  const onPointerUp = () => {
+  const onPointerUp = (event: PointerEvent) => {
     dragging = false;
     panning = false;
+    if (!menuAsked) return;
+    menuAsked = false;
+    if (dragged) return;
+    const device = pointerHit(event);
+    const link = device ? "" : linkHit(event);
+    if (device || link) onMenu?.(device ? { device } : { link }, { x: event.clientX, y: event.clientY });
+    // A click can follow the press, and it should not also choose the device.
+    dragged = true;
+  };
+  const onContextMenu = (event: MouseEvent) => {
+    event.preventDefault();
+    // Ctrl-click on a Mac and a long press on a touch screen report only this event.
+    if (dragging) menuAsked = true;
   };
   const zoomBy = (factor: number) => {
     if (!Number.isFinite(factor) || factor <= 0) return;
@@ -682,6 +726,21 @@ export async function mountTopologyScene(
     const hits = raycaster.intersectObjects(pickables, false);
     return hits[0]?.object.userData.id ?? "";
   };
+  const linkHit = (event: { clientX: number; clientY: number }) => {
+    const rect = canvas.getBoundingClientRect();
+    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const spot = new THREE.Vector3();
+    return nearestLink(
+      linkDraw.map((link) => ({
+        id: link.id,
+        points: link.curve.map(({ x, y, z }) => {
+          spot.set(x, y, z).project(camera);
+          return { x: ((spot.x + 1) / 2) * rect.width, y: ((1 - spot.y) / 2) * rect.height };
+        }),
+      })),
+      point,
+    );
+  };
   hoverFromPointer = (event) => {
     const id = pointerHit(event);
     if (id === hoverId) return;
@@ -706,7 +765,7 @@ export async function mountTopologyScene(
   canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("click", onClick);
-  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  canvas.addEventListener("contextmenu", onContextMenu);
   canvas.addEventListener("webglcontextlost", onLost);
 
   let frame = 0;
@@ -833,6 +892,7 @@ export async function mountTopologyScene(
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("contextmenu", onContextMenu);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.style.cursor = "";
       for (const item of trash) item.dispose();

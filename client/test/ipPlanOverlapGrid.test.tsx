@@ -3,6 +3,7 @@
  */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { IpPlanTableGrid } from "../src/ipplans/IpPlanTableGrid";
 import { approveOverlaps, subnetOverlaps } from "../../server/src/ipplans/grid.ts";
@@ -33,7 +34,7 @@ describe("allowed overlaps in the subnet grid", () => {
     root = createRoot(host);
     const revoked: SubnetOverlap[] = [];
     act(() => {
-      root?.render(createElement(IpPlanTableGrid, { doc, table: "subnets", onChange: () => undefined, onRevokeOverlap: (overlap) => revoked.push(overlap) }));
+      root?.render(createElement(MemoryRouter, null, createElement(IpPlanTableGrid, { doc, table: "subnets", onChange: () => undefined, onRevokeOverlap: (overlap) => revoked.push(overlap) })));
     });
     const marked = host.querySelectorAll("tr.ipplan-row-overlap-approved");
     expect(marked).toHaveLength(2);

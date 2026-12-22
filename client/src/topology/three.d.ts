@@ -30,6 +30,7 @@ declare module "three" {
     z: number;
     set(x: number, y: number, z: number): this;
     copy(other: Vector3): this;
+    project(camera: Object3D): this;
     add(other: Vector3): this;
     sub(other: Vector3): this;
     multiplyScalar(value: number): this;

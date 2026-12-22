@@ -28,7 +28,7 @@ export function readOpenAt(params: URLSearchParams): OpenAt | null {
  * names a place, so a table keyed by it opens without an old filter. `onLink`
  * runs when such a link is followed while the document is already open.
  */
-export function useOpenAt(onLink?: (place: OpenAt) => void): { openAt: OpenAt | null; linkKey: number; clearOpenAt: () => void } {
+export function useOpenAt(onLink?: (place: OpenAt) => void): { openAt: OpenAt | null; linkKey: number; clearOpenAt: () => void; goTo: (place: OpenAt) => void } {
   const { key } = useLocation();
   const [params] = useSearchParams();
   const [openAt, setOpenAt] = useState(() => readOpenAt(params));
@@ -44,7 +44,13 @@ export function useOpenAt(onLink?: (place: OpenAt) => void): { openAt: OpenAt | 
     }
   }
   const clearOpenAt = useCallback(() => setOpenAt(null), []);
-  return { openAt, linkKey, clearOpenAt };
+  /** Go to a place in the open document, as a link to it does. */
+  const goTo = (place: OpenAt) => {
+    setOpenAt(place);
+    setLinkKey(linkKey + 1);
+    onLink?.(place);
+  };
+  return { openAt, linkKey, clearOpenAt, goTo };
 }
 
 /**

@@ -56,7 +56,7 @@ describe("inspector panel", () => {
     host = null;
   });
 
-  function render(options: { target?: TagTarget; readOnly?: boolean; addFrom?: MenuItem[] } = {}) {
+  function render(options: { focusTag?: number; target?: TagTarget; readOnly?: boolean; addFrom?: MenuItem[] } = {}) {
     const onSource = vi.fn();
     const onClose = vi.fn();
     const onShowInCode = vi.fn();
@@ -68,6 +68,7 @@ describe("inspector panel", () => {
         <MemoryRouter>
           <InspectorPanel
             target={options.target ?? TARGETS[2]!}
+            focusTag={options.focusTag}
             targets={TARGETS}
             source={SOURCE}
             readOnly={options.readOnly ?? false}
@@ -178,5 +179,14 @@ describe("inspector panel", () => {
     expect(item).toBeTruthy();
     act(() => item?.click());
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the cursor in the tag box for Add tag, and leaves it alone otherwise", () => {
+    render({ focusTag: 1 });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("New tag");
+    act(() => root?.unmount());
+    host?.remove();
+    render();
+    expect(document.activeElement?.getAttribute("aria-label")).not.toBe("New tag");
   });
 });

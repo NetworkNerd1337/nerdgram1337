@@ -69,7 +69,11 @@ import { NodeFindBar } from "../components/NodeFindBar";
 import { DiagramToolsMenu } from "../components/DiagramToolsMenu";
 import { LayerControls } from "../components/LayerControls";
 import { InspectorPanel } from "../components/InspectorPanel";
-import { hitTarget, markInspected, previewElements, readyPathDocuments, tagLineRange } from "../lib/inspector";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { drawnElementAt, drawnItemName, linkedDocumentItems } from "../lib/drawingMenu";
+import { onSelectedText } from "../lib/itemMenu";
+import { openLibraryMenu, type LibraryMenuItem } from "../lib/libraryMenu";
+import { elementTags, hitTarget, inspectorHeading, markInspected, previewElements, readyPathDocuments, tagLineRange } from "../lib/inspector";
 import { readAstFacts } from "../lib/mermaidFacts";
 import { SuggestGroupsDialog } from "../components/SuggestGroupsDialog";
 import { saveStatusLabel } from "../lib/saveStatus";
@@ -1196,7 +1200,8 @@ export function EditorPage() {
   /** The lens or finer view the preview shows, for Present this lens and Use current lens. Null shows everything. */
   const lensOutput = useLensOutput(filePath, code, storedLens, lensLayersOn, viewTick);
   /** The node or link the inspector shows. Only a flowchart with layers on gets one. */
-  const [inspected, setInspected] = useState<{ path: string; target: TagTarget; targets: TagTarget[] } | null>(null);
+  const [inspected, setInspected] = useState<{ path: string; target: TagTarget; targets: TagTarget[]; focusTag?: number } | null>(null);
+  const openHref = useOpenHref();
   const inspection = lensLayersOn && inspected?.path === filePath ? inspected : null;
   const inspectDocs = useMemo(
     () => ({
@@ -1500,6 +1505,12 @@ export function EditorPage() {
       return;
     }
     event.preventDefault();
+    followLink(event.target);
+  };
+  /** Open the page or diagram a node's `click` line names. */
+  const followLink = (element: EventTarget | null) => {
+    const raw = clickTargetOnElement(code, element);
+    if (!raw) return;
     const action = actionForClickTarget(raw, filePath, diagramPaths ?? null);
     if (action.type === "ignore") return;
     if (action.type === "broken") {
@@ -1520,6 +1531,42 @@ export function EditorPage() {
       return;
     }
     openDiagram(action.path);
+  };
+
+  /**
+   * Right-click on a node or link in the preview. Empty space, selected text,
+   * and a drawing with no nodes or links keep the browser's menu.
+   */
+  const openPreviewMenu = (event: MouseEvent<HTMLElement>) => {
+    const root = previewCanvasRef.current;
+    if (event.shiftKey && event.button === 2) return;
+    if (!root || !(event.target instanceof Element) || onSelectedText(event.target)) return;
+    const at = { x: event.clientX, y: event.clientY };
+    const element = drawnElementAt(root, event.target, at);
+    if (!element) return;
+    event.preventDefault();
+    const anchors = anchorsFromElement(element);
+    const active = document.activeElement;
+    const source = code;
+    const path = filePath;
+    void inspectMermaid(source)
+      .then((result) => {
+        if (latestCodeRef.current !== source) return;
+        const targets = lensLayersOn ? tagTargets(result.ok ? readAstFacts(result.diagram) : null) : [];
+        const target = hitTarget(root, element, targets);
+        const items: LibraryMenuItem[] = [];
+        if (clickTargetOnElement(source, element)) items.push({ label: "Open link", onSelect: () => followLink(element) });
+        items.push({ label: "Show in code", onSelect: () => revealSourceOf(anchors) });
+        if (target) {
+          items.push({ label: "Inspect", onSelect: () => setInspected({ path, target, targets }) });
+          if (!readOnly) items.push({ label: "Add tag", onSelect: () => setInspected({ path, target, targets, focusTag: Date.now() }) });
+          linkedDocumentItems(elementTags(source, target), inspectDocs, openHref).forEach((item, index) =>
+            items.push(index === 0 ? { ...item, separated: true } : item),
+          );
+        }
+        openLibraryMenu({ title: target ? inspectorHeading(target, targets) : drawnItemName(anchors), items, at, returnFocus: active instanceof HTMLElement ? active : null });
+      })
+      .catch(() => undefined);
   };
 
   const linksToRows: DiagramLinkRow[] = linkRows.map((link) => ({
@@ -2258,6 +2305,7 @@ export function EditorPage() {
             onPointerUp={previewGestures.onPointerUp}
             onPointerCancel={previewGestures.onPointerCancel}
             onClick={followPreviewClick}
+            onContextMenu={openPreviewMenu}
           >
             {renderOverlay ? <RenderProgress text={renderOverlay} onCancel={cancelRender} /> : null}
             {svgHtml ? (
@@ -2285,6 +2333,7 @@ export function EditorPage() {
                 onSource={setCode}
                 onShowInCode={showInspectedInCode}
                 onClose={closeInspector}
+                focusTag={inspection.focusTag}
               />
             ) : null}
             {cancelledPreviewNotice(Boolean(svgHtml), renderError) ? (

@@ -126,7 +126,7 @@ describe("tool pagination", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     act(() => {
-      root?.render(node);
+      root?.render(<MemoryRouter>{node}</MemoryRouter>);
     });
     return host;
   }
@@ -213,7 +213,7 @@ describe("tool pagination", () => {
     const host = render(<IpPlanTableGrid doc={doc} table="subnets" onChange={() => undefined} />);
     expect(host.querySelector(`[data-ipplan-cell^="subnets:${target.id}:"]`)).toBeNull();
     act(() => {
-      root?.render(<IpPlanTableGrid doc={doc} table="subnets" onChange={() => undefined} revealRowId={target.id} />);
+      root?.render(<MemoryRouter><IpPlanTableGrid doc={doc} table="subnets" onChange={() => undefined} revealRowId={target.id} /></MemoryRouter>);
     });
     expect(status(host)).toBe("Showing 51–70 of 70. Page 2 of 2");
     expect(document.activeElement?.getAttribute("data-ipplan-cell")?.startsWith(`subnets:${target.id}:`)).toBe(true);
@@ -277,9 +277,9 @@ describe("tool pagination", () => {
       return { path: `${name}.cablemap.json`, name, mtimeMs: 1, runs: 0, labels: [], tags: [] };
     });
     const host = render(
-      <MemoryRouter>
+      <>
         <CableStart maps={maps} query="" onQuery={() => undefined} onDraft={() => undefined} tree={[]} onChanged={() => undefined} />
-      </MemoryRouter>,
+      </>,
     );
     const nav = host.querySelector<HTMLElement>(".dashboard-section nav.history-pager.dashboard-pager");
     expect(nav?.getAttribute("aria-label")).toBe("Cable map pages");

@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandPaletteRoot } from "../src/components/CommandPalette";
 import { TopologyPage } from "../src/pages/TopologyPage";
+import { menuItem, menuLabels, rightClick } from "./libraryMenuHelp";
 import { topologyDim, topologyLensChoice, topologyLensSource } from "../src/lib/topologyLens";
 
 const topology = vi.hoisted(() => vi.fn());
@@ -265,5 +266,20 @@ describe("topology view lens row", () => {
 
     act(() => lensButton(view.host, "Everything").click());
     expect(setDimmed.mock.calls.at(-1)).toEqual([[], []]);
+  });
+
+  it("opens a menu on a device and on a link in the 2-D view", async () => {
+    mockTopology("2d", TAGGED);
+    const { root, host } = render(page());
+    await settle();
+    rightClick(host.querySelector("[data-device='ap-1'] .topology-hit"));
+    expect(menuLabels()).toEqual(["Show details"]);
+    act(() => menuItem("Show details")!.click());
+    expect(host.querySelector("section[aria-label='Device detail'] h2")?.textContent).toBe("AP-1");
+    rightClick(host.querySelector("[data-link-hit='l3']"));
+    expect(menuLabels()).toEqual(["Show details of core-sw", "Show details of AP-1"]);
+    act(() => menuItem("Show details of core-sw")!.click());
+    expect(rightClick(host.querySelector(".topology-flat")).defaultPrevented).toBe(false);
+    act(() => root.unmount());
   });
 });

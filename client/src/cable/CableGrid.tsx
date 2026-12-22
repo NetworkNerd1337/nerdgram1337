@@ -1,6 +1,9 @@
 import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import type { CircuitDirectory } from "../hooks/useCircuitDirectory";
 import { circuitInventoryEditHref } from "../lib/circuitPaths";
 import { circuitKey, unknownRunCircuits } from "../../../server/src/strandCircuits.ts";
@@ -120,6 +123,40 @@ export function CableGrid({
   };
 
   const locked = readOnly || presenting;
+  const openHref = useOpenHref();
+  const rowMenu = useRowMenu({
+    rows: doc.runs,
+    selected,
+    plural: "cable runs",
+    cell: "data-cable-cell",
+    build: (ids, id, column) => {
+      const run = doc.runs.find((item) => item.id === id);
+      if (!run || presenting) return [];
+      const one = ids.length === 1;
+      const home = one && run.circuit ? circuits?.ids.get(circuitKey(run.circuit)) : undefined;
+      return rowActionItems({
+        count: ids.length,
+        open: [
+          one && onImpact && { label: "Impact", onSelect: () => onImpact(id) },
+          home && { label: "Open in circuit inventory", onSelect: () => openHref(circuitInventoryEditHref(home.path)) },
+        ],
+        ...(readOnly
+          ? {}
+          : {
+              duplicate: () => changeAndReveal(ids.reduce(duplicateRun, doc)),
+              fillDown: {
+                column: columns.find((item) => item.id === column)?.label,
+                run: () => onChange(fillDownVisible(doc, column, groups.flatMap((item) => item.runs.map((row) => row.id)), id, fieldValue(run, column), one ? [] : ids)),
+              },
+              bulkEdit: () => setBulkOpen(true),
+              remove: () => {
+                onChange(deleteRuns(doc, ids));
+                setSelected((current) => current.filter((item) => !ids.includes(item)));
+              },
+            }),
+      });
+    },
+  });
 
   return (
     <div className="cable-grid-wrap">
@@ -221,6 +258,7 @@ export function CableGrid({
                   listId={listId}
                   doc={doc}
                   onToggle={toggleSelected}
+                  menu={rowMenu}
                   onChange={onChange}
                   onFocus={setFocus}
                   onMove={moveFocus}
@@ -363,6 +401,7 @@ function GroupRows({
   listId,
   doc,
   onToggle,
+  menu,
   onChange,
   onFocus,
   onMove,
@@ -379,6 +418,7 @@ function GroupRows({
   listId: string;
   doc: CableMapDocument;
   onToggle: (id: string, on: boolean) => void;
+  menu: RowMenu;
   onChange: (next: CableMapDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
@@ -396,10 +436,14 @@ function GroupRows({
         </tr>
       ) : null}
       {runs.map((run) => (
-        <tr key={run.id}>
+        <tr key={run.id} {...menu.row(run.id, run.label || run.id)}>
           {presenting ? null : (
             <td>
-              <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />
+              {menu.tools(
+                run.id,
+                run.label || run.id,
+                <input type="checkbox" disabled={readOnly} aria-label={`Select ${run.label || run.id}`} checked={selected.includes(run.id)} onChange={(event) => onToggle(run.id, event.target.checked)} />,
+              )}
             </td>
           )}
           {columns.map((column) => {

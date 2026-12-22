@@ -1,9 +1,23 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, type MouseEvent } from "react";
 import { ELEVATION_FACE_CHOICES, elevationRows, rackElevationSvg, type ElevationFace } from "../../../server/src/racks/elevation.ts";
 import { rackElevationSummary, validateRackElevation } from "../../../server/src/racks/grid.ts";
 import { formatWatts, formatWeight, rackRows, rackTotals, weightUnit } from "../../../server/src/racks/layout.ts";
 import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
 import type { ElevationView } from "./download";
+import { openMenuAt } from "../lib/itemMenu";
+import type { LibraryMenuItem } from "../lib/libraryMenu";
+
+/** What a right-click in the picture landed on. */
+export type RackDrawingItem = { table: "racks" | "devices" | "pdus"; id: string };
+
+/** A device or PDU is drawn inside its rack, so the nearest one wins. */
+function drawnItem(target: EventTarget): RackDrawingItem | null {
+  const found = target instanceof Element ? target.closest<SVGElement>("[data-device-id], [data-pdu-id], [data-rack-id]") : null;
+  if (!found) return null;
+  const { deviceId, pduId, rackId } = found.dataset;
+  if (deviceId) return { table: "devices", id: deviceId };
+  return pduId ? { table: "pdus", id: pduId } : { table: "racks", id: rackId ?? "" };
+}
 
 /** One line with totals for the whole document. Filters do not change it. */
 export function RackSummaryLine({ doc }: { doc: RackElevationDocument }) {
@@ -29,11 +43,14 @@ export function RackElevationView({
   view,
   onView,
   presenting = false,
+  menuFor,
 }: {
   doc: RackElevationDocument;
   view: ElevationView;
   onView: (next: ElevationView) => void;
   presenting?: boolean;
+  /** The right-click menu of a rack, device, or PDU in the picture. Left out in Present. */
+  menuFor?: (item: RackDrawingItem) => { title: string; items: LibraryMenuItem[] };
 }) {
   const baseId = useId();
   const rows = elevationRows(doc);
@@ -52,6 +69,13 @@ export function RackElevationView({
   );
   const warnings = useMemo(() => validateRackElevation(doc), [doc]);
   const empty = doc.racks.length === 0;
+  const onContextMenu = (event: MouseEvent<HTMLElement>) => {
+    if (!menuFor || (event.shiftKey && event.button === 2)) return;
+    const item = drawnItem(event.target);
+    if (!item) return;
+    const { title, items } = menuFor(item);
+    openMenuAt(event, title, items);
+  };
   return (
     <div className="rack-elevation-wrap">
       {presenting ? null : (
@@ -103,7 +127,7 @@ export function RackElevationView({
       ) : (
         <div className="rack-elevation-scroll" tabIndex={0} aria-label="Rack elevation picture">
           {/* NerdGram draws this SVG from escaped text. It is not read from a file. */}
-          <div className="rack-elevation" dangerouslySetInnerHTML={{ __html: svg }} />
+          <div className="rack-elevation" onContextMenu={onContextMenu} dangerouslySetInnerHTML={{ __html: svg }} />
         </div>
       )}
       {presenting ? null : (

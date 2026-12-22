@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { INSPECT_KINDS, inspectTags, type InspectDocuments, type InspectEntry, type InspectKind } from "../../../server/src/diagramInspect.ts";
 import type { TagTarget } from "../lib/ipPlanLink";
@@ -40,6 +40,7 @@ export function InspectorPanel({
   onSource,
   onShowInCode,
   onClose,
+  focusTag = 0,
 }: {
   target: TagTarget;
   targets: readonly TagTarget[];
@@ -50,7 +51,13 @@ export function InspectorPanel({
   onSource: (next: string) => void;
   onShowInCode: () => void;
   onClose: () => void;
+  /** A new number puts the cursor in the tag box, for Add tag in the preview's menu. */
+  focusTag?: number;
 }) {
+  const tagBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusTag > 0) tagBox.current?.focus();
+  }, [focusTag]);
   const headingId = useId();
   const listId = useId();
   const [draft, setDraft] = useState("");
@@ -139,6 +146,7 @@ export function InspectorPanel({
               }}
             >
               <input
+                ref={tagBox}
                 type="text"
                 aria-label="New tag"
                 placeholder="Add a tag, such as l2 or vlan:10"

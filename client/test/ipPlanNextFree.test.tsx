@@ -3,6 +3,7 @@
  */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { IpPlanTableGrid } from "../src/ipplans/IpPlanTableGrid";
 import { planVrfs } from "../src/ipplans/NextFreeSubnetDialog";
@@ -55,7 +56,7 @@ describe("Next free subnet", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     act(() => {
-      root?.render(createElement(IpPlanTableGrid, { doc, table: "subnets", onChange: (next) => changes.push(next) }));
+      root?.render(createElement(MemoryRouter, null, createElement(IpPlanTableGrid, { doc, table: "subnets", onChange: (next) => changes.push(next) })));
     });
     const open = [...host.querySelectorAll("button")].find((item) => item.textContent === "Next free subnet");
     act(() => open?.click());

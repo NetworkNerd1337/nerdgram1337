@@ -327,7 +327,7 @@ describe("cable map autosave", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(<CableGrid doc={doc} onChange={onChange} />);
+      root?.render(<MemoryRouter><CableGrid doc={doc} onChange={onChange} /></MemoryRouter>);
     });
     const cell = host.querySelector<HTMLInputElement>("input[aria-label='Cable ID for C-1']");
     if (!cell) throw new Error("missing cell");

@@ -9,6 +9,8 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import { ipPlanEditHref } from "../lib/ipPlanPaths";
 import { libraryEditHref } from "../lib/circuitPaths";
 import { targetSearch } from "../lib/valueFindMatches";
@@ -218,11 +220,53 @@ export function RackTableGrid({
 
   const locked = readOnly || presenting;
   const filtered = filter.trim() !== "" && groups.every((item) => item.rows.length === 0) && rows.length > 0;
-  const moveDisabled = readOnly || targetIds().length === 0 || group !== "none" || filter.trim() !== "";
+  const moveBlocked = readOnly || group !== "none" || filter.trim() !== "";
+  const moveDisabled = moveBlocked || targetIds().length === 0;
+  const openBulkEdit = () => {
+    setBulkStatus("");
+    setBulkPatch({});
+    setBulkOpen(true);
+  };
   const showUnits = table === "devices";
   // The port count sits by the device name, where it is on screen without scrolling.
   const portsAfter = table !== "devices" && !links ? "" : columns.some((column) => column.id === "name") ? "name" : (columns.at(-1)?.id ?? "");
   const deviceEmpty = Boolean(device) && !filter.trim() && pageRows.length === 0;
+  const rowMenu = useRowMenu({
+    rows,
+    selected,
+    plural: spec.nounPlural,
+    cell: "data-rack-cell",
+    build: (ids, id, column) => {
+      const row = rows.find((item) => item.id === id);
+      if (!row || presenting) return [];
+      const one = ids.length === 1;
+      const named = one && (row.name ?? "").trim() !== "";
+      const portTotal = named && table === "devices" ? (counts.get(portDeviceKey(row.rack ?? "", row.name ?? "")) ?? 0) : 0;
+      return rowActionItems({
+        count: ids.length,
+        open: [
+          named && onImpact && impactKind && { label: "Impact", onSelect: () => onImpact(impactKind, id) },
+          portTotal > 0 && onPortDevice && { label: "Show ports", onSelect: () => onPortDevice(id) },
+          named && table === "devices" && portTotal === 0 && !readOnly && onAddPorts && roleHasPorts(row.role ?? "") && { label: "Add ports", onSelect: () => onAddPorts(id) },
+        ],
+        ...(readOnly
+          ? {}
+          : {
+              duplicate: () => changeAndReveal(ids.reduce((next, item) => duplicateRow(next, table, item), doc)),
+              fillDown: {
+                column: columns.find((item) => item.id === column)?.label,
+                run: () => onChange(fillDownVisibleRows(doc, table, column, visibleIds(), id, rowFieldValue(row, column), one ? [] : ids)),
+              },
+              move: moveBlocked ? undefined : (direction) => changeAndReveal(moveRows(doc, table, ids, direction), ids[0]),
+              bulkEdit: openBulkEdit,
+              remove: () => {
+                onChange(deleteRows(doc, table, ids));
+                setSelected((current) => current.filter((item) => !ids.includes(item)));
+              },
+            }),
+      });
+    },
+  });
 
   return (
     <div className="cable-grid-wrap">
@@ -314,11 +358,7 @@ export function RackTableGrid({
             type="button"
             className="btn"
             disabled={readOnly || selected.length === 0}
-            onClick={() => {
-              setBulkStatus("");
-              setBulkPatch({});
-              setBulkOpen(true);
-            }}
+            onClick={openBulkEdit}
           >
             Bulk edit
           </button>
@@ -427,6 +467,7 @@ export function RackTableGrid({
                   onPortDevice={onPortDevice}
                   onAddPorts={onAddPorts}
                   onToggle={toggleSelected}
+                  menu={rowMenu}
                   onChange={onChange}
                   onFocus={setFocus}
                   onMove={moveFocus}
@@ -575,6 +616,7 @@ function GroupRows({
   onPortDevice,
   onAddPorts,
   onToggle,
+  menu,
   onChange,
   onFocus,
   onMove,
@@ -599,6 +641,7 @@ function GroupRows({
   onPortDevice?: (deviceId: string) => void;
   onAddPorts?: (deviceId: string) => void;
   onToggle: (id: string, on: boolean) => void;
+  menu: RowMenu;
   onChange: (next: RackElevationDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
@@ -621,16 +664,20 @@ function GroupRows({
         const name = tableRowLabel(doc, table, row.id);
         const status = (row.status ?? "").trim().toLowerCase().replace(/\s+/g, "-");
         return (
-          <tr key={row.id} data-status={status || undefined}>
+          <tr key={row.id} data-status={status || undefined} {...menu.row(row.id, name)}>
             {presenting ? null : (
               <td>
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  aria-label={`Select ${name}`}
-                  checked={selected.includes(row.id)}
-                  onChange={(event) => onToggle(row.id, event.target.checked)}
-                />
+                {menu.tools(
+                  row.id,
+                  name,
+                  <input
+                    type="checkbox"
+                    disabled={readOnly}
+                    aria-label={`Select ${name}`}
+                    checked={selected.includes(row.id)}
+                    onChange={(event) => onToggle(row.id, event.target.checked)}
+                  />,
+                )}
               </td>
             )}
             {columns.map((column) => (

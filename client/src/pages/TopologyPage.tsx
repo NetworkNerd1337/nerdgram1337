@@ -31,8 +31,14 @@ import { LensRow } from "../components/LensRow";
 import { useLens } from "../hooks/useLens";
 import { useLayerChoice } from "../hooks/useLayerChoice";
 import { lensById, type LensId } from "../lib/lenses";
-import { topologyDim, topologyLensChoice, topologyLensSource } from "../lib/topologyLens";
+import { topologyDim, topologyLensChoice, topologyLensSource, topologyTags } from "../lib/topologyLens";
 import { viewGroups } from "../lib/viewPicker";
+import { useLinkedDocuments } from "../hooks/useLinkedDocuments";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { linkedDocumentItems } from "../lib/drawingMenu";
+import { parseDiagram } from "../lib/frontMatter";
+import { readyPathDocuments } from "../lib/inspector";
+import { openLibraryMenu } from "../lib/libraryMenu";
 
 type Device = {
   id: string;
@@ -312,6 +318,45 @@ export function TopologyPage() {
     fittedRef.current = false;
   }, [devices, links, view]);
 
+  const info = useMemo(() => parseDiagram(diagramSource), [diagramSource]);
+  const linkedPlans = useLinkedDocuments(info.ipPlans, api.readIpPlan);
+  const linkedCables = useLinkedDocuments(info.cableMaps, api.readCableMap);
+  const linkedCircuits = useLinkedDocuments(info.circuitInventories, api.readCircuitInventory);
+  const linkedRacks = useLinkedDocuments(info.rackElevations, api.readRackElevation);
+  const nameOf = (id: string) => devices.find((device) => device.id === id)?.name ?? id;
+  const openHref = useOpenHref();
+  /** What a device or link offers on right-click: its details here, then the documents its tags name. */
+  const openItemMenu = (item: { device: string } | { link: string }, at: { x: number; y: number }) => {
+    if (presenting) return;
+    const link = "link" in item ? links.find((edge) => edge.id === item.link) : undefined;
+    const ends = "device" in item ? [item.device] : link ? [...new Set([link.localDevice, link.remoteDevice])] : [];
+    if (ends.length === 0) return;
+    const linked = linkedDocumentItems(
+      topologyTags(diagramSource, devices, links, item),
+      {
+        ipPlans: readyPathDocuments(linkedPlans),
+        cableMaps: readyPathDocuments(linkedCables),
+        circuitInventories: readyPathDocuments(linkedCircuits),
+        rackElevations: readyPathDocuments(linkedRacks),
+      },
+      openHref,
+    );
+    const active = document.activeElement;
+    openLibraryMenu({
+      title: ends.map(nameOf).join(" – "),
+      items: [
+        ...ends.map((id) => ({ label: link ? `Show details of ${nameOf(id)}` : "Show details", onSelect: () => setSelected(id) })),
+        ...linked.map((entry, index) => (index === 0 ? { ...entry, separated: true } : entry)),
+      ],
+      at,
+      returnFocus: active instanceof HTMLElement || active instanceof SVGElement ? active : null,
+    });
+  };
+  const menuRef = useRef(openItemMenu);
+  useLayoutEffect(() => {
+    menuRef.current = openItemMenu;
+  });
+
   useEffect(() => {
     if (view !== "3d" || !webgl || devices.length === 0 || layoutProblem) return;
     const canvas = canvasRef.current;
@@ -335,6 +380,7 @@ export function TopologyPage() {
           (message) => {
             if (!dead) setRenderError(message);
           },
+          (item, at) => menuRef.current(item, at),
         );
         if (dead) {
           handle.dispose();
@@ -473,7 +519,6 @@ export function TopologyPage() {
   const selectedDevice = devices.find((device) => device.id === selected) ?? null;
   const selectedLinks = links.filter((link) => link.localDevice === selected || link.remoteDevice === selected);
   const platforms = new Set(devices.map((device) => device.platform).filter(Boolean));
-  const nameOf = (id: string) => devices.find((device) => device.id === id)?.name ?? id;
 
   const bodyStyle = { "--topology-side-width": `${split.side}px` } as CSSProperties;
   const backToDiagram = useCallback(() => {
@@ -580,6 +625,7 @@ export function TopologyPage() {
                   traceIds={new Set(traceOn ? traceHops : [])}
                   dimmed={dimmed}
                   onSelect={setSelected}
+                  onMenu={openItemMenu}
                 />
               </div>
             ) : null}
@@ -594,7 +640,7 @@ export function TopologyPage() {
               ) : null}
             </div>
           ) : null}
-          <p className="topology-hint">Drag to orbit. Scroll to move. Hold Ctrl or Cmd and scroll, or pinch, to zoom. Click a device to inspect.</p>
+          <p className="topology-hint">Drag to orbit. Scroll to move. Hold Ctrl or Cmd and scroll, or pinch, to zoom. Click a device to inspect, or right-click for more.</p>
           <ul className="topology-legend" aria-label="Legend">
             {ROLE_ORDER.filter((role) => devices.some((device) => roleOf(device) === role)).map((role) => (
               <li key={role}>
@@ -811,6 +857,7 @@ function FlatView({
   traceIds,
   dimmed,
   onSelect,
+  onMenu,
 }: {
   devices: Device[];
   links: LinkEdge[];
@@ -827,6 +874,8 @@ function FlatView({
   /** Devices and links the lens leaves out. */
   dimmed: { devices: Set<string>; links: Set<string> };
   onSelect: (id: string) => void;
+  /** Right-click, a long press, or the Menu key on a device or link. */
+  onMenu: (item: { device: string } | { link: string }, at: { x: number; y: number }) => void;
 }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panDrag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
@@ -923,8 +972,23 @@ function FlatView({
       viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
       role="img"
       aria-label="2-D topology"
+      onContextMenu={(event) => {
+        // The menu can take the pointer before the button comes up.
+        drag.current = null;
+        panDrag.current = null;
+        if (event.shiftKey && event.button === 2) return;
+        const target = event.target as Element;
+        const device = target.closest<SVGElement>("[data-device]")?.dataset.device;
+        const link = target.closest<SVGElement>("[data-link-hit]")?.dataset.linkHit;
+        if (!device && !link) return;
+        event.preventDefault();
+        const box = target.getBoundingClientRect();
+        const at = event.clientX === 0 && event.clientY === 0 ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: event.clientX, y: event.clientY };
+        onMenu(device ? { device } : { link: link ?? "" }, at);
+      }}
       onPointerDown={(event) => {
-        if (event.target !== event.currentTarget) return;
+        if (event.button === 2) return;
+        if (event.target !== event.currentTarget && !(event.target as Element).matches("[data-link-hit]")) return;
         panDrag.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
       }}
       onPointerMove={(event) => {
@@ -967,6 +1031,7 @@ function FlatView({
               {pulses && !outside && !dim ? (
                 <path d={d} pathLength={1} className={`topology-flow${link.count > 1 ? " is-bundle" : ""}`} style={{ animationDelay: `${((order * 0.37) % 1) * -2.6}s` }} />
               ) : null}
+              <path d={d} data-link-hit={link.id} className="topology-link-hit" />
             </Fragment>
           );
         })}
@@ -1001,6 +1066,7 @@ function FlatView({
                 onFocus={() => setHovered(device.id)}
                 onBlur={() => setHovered((current) => (current === device.id ? "" : current))}
                 onPointerDown={(event) => {
+                  if (event.button === 2) return;
                   drag.current = { id: device.id, x: at.x, y: at.y };
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}

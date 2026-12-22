@@ -4,6 +4,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addClosure, addFiberCable, addSplice } from "../../server/src/cableMap/fiber.ts";
 import { emptyCableMap, type CableMapDocument } from "../../server/src/cableMap/model.ts";
@@ -62,7 +63,7 @@ describe("fiber strands and splices tabs", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
-    act(() => root?.render(<Harness start={start} view={view} />));
+    act(() => root?.render(<MemoryRouter><Harness start={start} view={view} /></MemoryRouter>));
     return host;
   }
 

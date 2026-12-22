@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useRowMenu, type RowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import {
   CIRCUIT_GROUP_CHOICES,
   addCircuit,
@@ -171,6 +173,40 @@ export function CircuitGrid({
   };
 
   const locked = readOnly || presenting;
+  const openBulkEdit = () => {
+    setBulkStatus("");
+    setBulkPatch({});
+    setBulkOpen(true);
+  };
+  const rowMenu = useRowMenu({
+    rows: doc.circuits,
+    selected,
+    plural: "circuits",
+    cell: "data-circuit-cell",
+    build: (ids, id, column) => {
+      const circuit = doc.circuits.find((item) => item.id === id);
+      if (!circuit || presenting) return [];
+      const one = ids.length === 1;
+      return rowActionItems({
+        count: ids.length,
+        open: [one && onImpact && circuit.circuitId.trim() !== "" && { label: "Impact", onSelect: () => onImpact(id) }],
+        ...(readOnly
+          ? {}
+          : {
+              duplicate: () => changeAndReveal(ids.reduce(duplicateCircuit, doc)),
+              fillDown: {
+                column: columns.find((item) => item.id === column)?.label,
+                run: () => onChange(fillDownVisibleCircuits(doc, column, visibleIds(), id, circuitFieldValue(circuit, column), one ? [] : ids)),
+              },
+              bulkEdit: openBulkEdit,
+              remove: () => {
+                onChange(deleteCircuits(doc, ids));
+                setSelected((current) => current.filter((item) => !ids.includes(item)));
+              },
+            }),
+      });
+    },
+  });
   const filtered = filter.trim() !== "" && groups.every((item) => item.circuits.length === 0) && doc.circuits.length > 0;
 
   return (
@@ -235,11 +271,7 @@ export function CircuitGrid({
             type="button"
             className="btn"
             disabled={readOnly || selected.length === 0}
-            onClick={() => {
-              setBulkStatus("");
-              setBulkPatch({});
-              setBulkOpen(true);
-            }}
+            onClick={openBulkEdit}
           >
             Bulk edit
           </button>
@@ -316,6 +348,7 @@ export function CircuitGrid({
                   listId={listId}
                   doc={doc}
                   onToggle={toggleSelected}
+                  menu={rowMenu}
                   onChange={onChange}
                   onFocus={setFocus}
                   onMove={moveFocus}
@@ -451,6 +484,7 @@ function GroupRows({
   listId,
   doc,
   onToggle,
+  menu,
   onChange,
   onFocus,
   onMove,
@@ -466,6 +500,7 @@ function GroupRows({
   listId: string;
   doc: CircuitInventoryDocument;
   onToggle: (id: string, on: boolean) => void;
+  menu: RowMenu;
   onChange: (next: CircuitInventoryDocument) => void;
   onFocus: (focus: { id: string; column: string }) => void;
   onMove: (id: string, column: string, rowDelta: number, colDelta: number) => void;
@@ -486,16 +521,20 @@ function GroupRows({
       {circuits.map((circuit) => {
         const name = circuit.circuitId.trim() || circuit.id;
         return (
-          <tr key={circuit.id}>
+          <tr key={circuit.id} {...menu.row(circuit.id, name)}>
             {presenting ? null : (
               <td>
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  aria-label={`Select ${name}`}
-                  checked={selected.includes(circuit.id)}
-                  onChange={(event) => onToggle(circuit.id, event.target.checked)}
-                />
+                {menu.tools(
+                  circuit.id,
+                  name,
+                  <input
+                    type="checkbox"
+                    disabled={readOnly}
+                    aria-label={`Select ${name}`}
+                    checked={selected.includes(circuit.id)}
+                    onChange={(event) => onToggle(circuit.id, event.target.checked)}
+                  />,
+                )}
               </td>
             )}
             {columns.map((column) => (

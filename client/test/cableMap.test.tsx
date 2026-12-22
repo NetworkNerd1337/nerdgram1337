@@ -79,7 +79,7 @@ describe("cable map ui", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(<CableGrid doc={doc} onChange={() => undefined} />);
+      root?.render(<MemoryRouter><CableGrid doc={doc} onChange={() => undefined} /></MemoryRouter>);
     });
     const live = host.querySelector("[role='status'][aria-live='polite']");
     expect(live).toBeTruthy();
@@ -179,7 +179,7 @@ describe("cable map ui", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(<CableGrid doc={doc} onChange={() => undefined} />);
+      root?.render(<MemoryRouter><CableGrid doc={doc} onChange={() => undefined} /></MemoryRouter>);
     });
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(host.textContent).toContain("also used");

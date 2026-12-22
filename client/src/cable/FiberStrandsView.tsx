@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
+import { useOpenHref } from "../hooks/useOpenHref";
+import { useRowMenu } from "../hooks/useRowMenu";
+import { rowActionItems } from "../lib/rowActions";
 import { FIBER_STRANDS_PAGE_KEY, PagerBar, TABLE_DEFAULT_PAGE_SIZE, useRowPager } from "../components/SectionPager";
 import { confirmChoice } from "../lib/confirmChoice";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
@@ -111,6 +114,32 @@ export function FiberStrandsView({
 
   const strandList = strandsOf(doc, id);
   const strandPager = useRowPager(strandList, strandKey, { storageKey: FIBER_STRANDS_PAGE_KEY, resetKey: id });
+
+  const openHref = useOpenHref();
+  const openBulkEdit = () => {
+    setBulk({});
+    setBulkOpen(true);
+  };
+  const toggleTrace = (strand: number) => setTracing(tracing === strand ? 0 : strand);
+  const rowMenu = useRowMenu({
+    rows: strandList.map((row) => ({ id: strandKey(row) })),
+    selected: selected.map(String),
+    plural: "strands",
+    build: (ids, key) => {
+      const row = strandList.find((item) => strandKey(item) === key);
+      if (!row) return [];
+      const one = ids.length === 1;
+      const home = one ? circuits?.ids.get(circuitKey(row.record.circuit)) : undefined;
+      return rowActionItems({
+        count: ids.length,
+        bulkEdit: readOnly ? undefined : openBulkEdit,
+        open: [
+          one && { label: tracing === row.strand ? "Close trace" : "Trace", onSelect: () => toggleTrace(row.strand) },
+          home && { label: "Open in circuit inventory", onSelect: () => openHref(circuitInventoryEditHref(home.path)) },
+        ],
+      });
+    },
+  });
 
   const openAdd = () => {
     setDraft({ ...BLANK_CABLE, label: `FDR-${doc.trunks.length + 1}` });
@@ -318,10 +347,7 @@ export function FiberStrandsView({
           type="button"
           className="btn"
           disabled={readOnly || selected.length === 0}
-          onClick={() => {
-            setBulk({});
-            setBulkOpen(true);
-          }}
+          onClick={openBulkEdit}
         >
           Bulk edit
         </button>
@@ -367,19 +393,23 @@ export function FiberStrandsView({
             {strandPager.items.map((row) => {
               const name = `strand ${row.strand}`;
               return (
-                <tr key={row.strand} data-status={row.record.status || undefined} className={tracing === row.strand ? "is-traced" : undefined}>
+                <tr key={row.strand} data-status={row.record.status || undefined} className={tracing === row.strand ? "is-traced" : undefined} {...rowMenu.row(strandKey(row), `Strand ${row.strand}`)}>
                   <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${name}`}
-                      disabled={readOnly}
-                      checked={selected.includes(row.strand)}
-                      onChange={(event) =>
-                        setSelected((current) =>
-                          event.target.checked ? [...current, row.strand] : current.filter((item) => item !== row.strand),
-                        )
-                      }
-                    />
+                    {rowMenu.tools(
+                      strandKey(row),
+                      name,
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${name}`}
+                        disabled={readOnly}
+                        checked={selected.includes(row.strand)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked ? [...current, row.strand] : current.filter((item) => item !== row.strand),
+                          )
+                        }
+                      />,
+                    )}
                   </td>
                   <th scope="row" className="fiber-number">
                     {row.strand}
@@ -444,7 +474,7 @@ export function FiberStrandsView({
                       className="btn btn-ghost"
                       aria-pressed={tracing === row.strand}
                       aria-label={`Trace ${name}`}
-                      onClick={() => setTracing(tracing === row.strand ? 0 : row.strand)}
+                      onClick={() => toggleTrace(row.strand)}
                     >
                       Trace
                     </button>
