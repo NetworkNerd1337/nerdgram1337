@@ -686,10 +686,14 @@ The timer waits while the browser tab is hidden, and refreshes once when the tab
 
 The sidebar navigation is, from top to bottom:
 
-1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery, Syntax reference, Settings, Trash
-2. **Tools:** Cable map, Config explorer, Diagram health, Who's editing
+1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery
+2. **Tools:** Cable map, Circuit inventory, Change runbook, Rack elevation, IP and VLAN plan, Config explorer, Impact view, Diagram health, Who's editing
+3. The folder tree, under a divider
+4. **Syntax**, which opens the Syntax reference, **Settings**, and **Trash**, in a bar that stays at the bottom while the rest scrolls
 
-A divider separates that list from the folder tree. Workspace and Tools are section headings. Recent and Bookmarks are compact rows in that list; clicking one opens a roomy dialog with the full list. The navigation keeps its own accessible name.
+Each item has an icon. The arrow beside **Workspace** or **Tools** shrinks that section to a row of icons, which leaves more room for folders. Every item is still one click away, and pointing at an icon shows its name. A dot on the Diagram health icon means it has issues. Choose the arrow again to bring the names back. This browser remembers the choice for each section, on every page with this sidebar.
+
+Workspace and Tools are section headings. Recent and Bookmarks are compact rows in that list; clicking one opens a roomy dialog with the full list. The navigation keeps its own accessible name.
 
 **Trash** shows how many items are in the trash, such as **Trash (3)**, and no number when it is empty. The count shows on every page that has this sidebar, not only the dashboard: Settings, the Template gallery, each tool, the Config explorer, Diagram health, and Who's editing. It updates when you move something to the trash from that page. **Trash** opens the trash view on the dashboard from any of those pages.
 
