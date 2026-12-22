@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -256,5 +258,25 @@ describe("table row menus", () => {
     openMore(row(host, 2));
     choose("Close trace");
     expect(host.querySelector(".fiber-trace")).toBeNull();
+  });
+
+  it("keeps the menus reachable by mouse on a read-only document, and nothing inside a cell", () => {
+    const css = readFileSync(join(import.meta.dirname, "../src/index.css"), "utf8");
+    const style = document.createElement("style");
+    // Only these rules: the whole stylesheet is slow to match here.
+    style.textContent = [...css.matchAll(/(?:^\.cable-stage\.is-readonly[^{}]*)\{[^}]*\}/gm)].map((rule) => rule[0]).join("\n");
+    document.head.appendChild(style);
+    const doc = rackDoc();
+    const host = render(
+      <div className="cable-stage is-readonly">
+        <RackTableGrid doc={doc} table="devices" readOnly onChange={() => undefined} onImpact={() => undefined} />
+        <div className="rack-elevation" />
+        <div className="cable-ports" />
+      </div>,
+    );
+    const pointer = (selector: string) => getComputedStyle(host.querySelector(selector)!).pointerEvents;
+    for (const on of ["tbody td", ".library-more", ".rack-elevation", ".cable-ports"]) expect(pointer(on), on).toBe("auto");
+    for (const off of [".cable-stage", ".row-tools", "tbody td > input"]) expect(pointer(off), off).toBe("none");
+    style.remove();
   });
 });

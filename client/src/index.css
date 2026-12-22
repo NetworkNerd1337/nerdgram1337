@@ -11737,12 +11737,30 @@ path.is-inspected {
   color: var(--ink);
   text-align: center;
 }
+button.cable-port {
+  font: inherit;
+  cursor: pointer;
+}
+button.cable-port:hover,
+button.cable-port[aria-expanded="true"] {
+  border-color: var(--accent);
+}
 .cable-port[data-status="planned"] { background: var(--accent-soft); }
 .cable-port[data-status="installed"] { background: var(--banner-ok-bg); color: var(--banner-ok-ink); }
 .cable-port[data-status="tested"] { background: var(--accent); color: var(--bg-elevated); }
 .cable-port[data-status="abandoned"] { color: var(--ink-soft); text-decoration: line-through; }
 .cable-port[data-status="open"] { background: var(--bg); color: var(--ink-soft); border-style: dashed; }
 .cable-stage.is-readonly { pointer-events: none; opacity: 0.72; }
+/* Menus offer only what changes nothing here, so they still open. What is inside a cell stays off. */
+.cable-stage.is-readonly tbody td,
+.cable-stage.is-readonly .row-tools .library-more,
+.cable-stage.is-readonly .cable-ports,
+.cable-stage.is-readonly .rack-elevation {
+  pointer-events: auto;
+}
+.cable-stage.is-readonly tbody td > * {
+  pointer-events: none;
+}
 .cable-port[data-media="OM3"],
 .cable-port[data-media="OM4"],
 .cable-port[data-media="OS2"] { box-shadow: inset 3px 0 0 var(--accent); }

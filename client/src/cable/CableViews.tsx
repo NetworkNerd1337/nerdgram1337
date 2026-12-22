@@ -2,9 +2,13 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import type { Markmap } from "@markmap/view";
 import { fitMarkmapInLayout, markmapHostIsReady, markmapPalette } from "../lib/configMapTheme";
 import { createMarkmap, isAbortError, mapLook } from "../lib/markmapEngine";
+import { openMenuAt } from "../lib/itemMenu";
+import { closeLibraryMenu, libraryMenuOpenFor, openLibraryMenu, type LibraryMenuItem } from "../lib/libraryMenu";
 import { renderMermaid } from "../lib/mermaidRender";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
-import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyTree, rackLayout, traceCable } from "../../../server/src/cableMap/views.ts";
+import { CONNECTION_MERMAID_LIMIT, connectionFastSvg, connectionMermaid, hierarchyTree, rackLayout, traceCable, type RackPanel } from "../../../server/src/cableMap/views.ts";
+
+type RackPort = RackPanel["ports"][number];
 
 export function ConnectionView({ doc, theme }: { doc: CableMapDocument; theme: "light" | "dark" }) {
   const fast = doc.runs.length > CONNECTION_MERMAID_LIMIT;
@@ -64,7 +68,46 @@ export function TraceView({ doc, query, onQuery }: { doc: CableMapDocument; quer
   );
 }
 
-export function RackView({ doc }: { doc: CableMapDocument }) {
+/** A port with a cable. A click and a right-click open the same menu, because a block this small has no room for ⋮. */
+function PortButton({ port, place, items }: { port: RackPort; place: string; items: () => LibraryMenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      className="cable-port"
+      data-status={port.status || "planned"}
+      data-media={port.media}
+      title={port.label}
+      aria-label={`${place} port ${port.port}, cable ${port.label}`}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onContextMenu={(event) => {
+        if (event.shiftKey && event.button === 2) return;
+        openMenuAt(event, port.label, items());
+      }}
+      onClick={(event) => {
+        const button = event.currentTarget;
+        if (libraryMenuOpenFor(button)) {
+          closeLibraryMenu();
+          return;
+        }
+        openLibraryMenu({ title: port.label, items: items(), at: button, returnFocus: button, onClose: () => setOpen(false) });
+        setOpen(true);
+      }}
+    >
+      {port.port}
+    </button>
+  );
+}
+
+export function RackView({
+  doc,
+  menuFor,
+}: {
+  doc: CableMapDocument;
+  /** The actions for a port's cable. Left out in Present. */
+  menuFor?: (runId: string) => LibraryMenuItem[];
+}) {
   const panels = rackLayout(doc);
   if (panels.length === 0) return <p className="empty-state">Add panels and ports to see the rack view.</p>;
   return (
@@ -73,11 +116,15 @@ export function RackView({ doc }: { doc: CableMapDocument }) {
         <section key={panel.key} className="cable-panel" aria-label={[panel.room, panel.rack, panel.panel].filter(Boolean).join(" ")}>
           <h3>{[panel.room, panel.rack, panel.panel].filter(Boolean).join(" · ")}</h3>
           <div className="cable-ports">
-            {panel.ports.map((port) => (
-              <span key={`${port.runId}-${port.port}`} className="cable-port" data-status={port.status || "planned"} data-media={port.media} title={port.label}>
-                {port.port}
-              </span>
-            ))}
+            {panel.ports.map((port) =>
+              menuFor && port.runId && port.label.trim() ? (
+                <PortButton key={`${port.runId}-${port.port}`} port={port} place={panel.panel} items={() => menuFor(port.runId)} />
+              ) : (
+                <span key={`${port.runId}-${port.port}`} className="cable-port" data-status={port.status || "planned"} data-media={port.media} title={port.label}>
+                  {port.port}
+                </span>
+              ),
+            )}
           </div>
         </section>
       ))}
