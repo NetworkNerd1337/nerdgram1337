@@ -7251,6 +7251,109 @@ button.status-pill {
   padding: 0.7rem 0;
 }
 
+/* Backups. The two short fields share a row, and the list reuses the token rows. */
+.backup-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1rem;
+}
+
+.folder-path {
+  position: relative;
+}
+
+.folder-path .tag-suggestions {
+  top: calc(100% - 0.65rem);
+  right: 0;
+}
+
+.folder-path .tag-suggestions button {
+  overflow-wrap: anywhere;
+}
+
+.sync-card .backup-list {
+  margin-top: 1.1rem;
+}
+
+.sync-card .backup-list h3 {
+  font-size: 1rem;
+}
+
+.backup-list > .btn {
+  margin-top: 0.4rem;
+}
+
+.modal.backup-restore .appearance-choices {
+  display: grid;
+  gap: var(--dialog-gap);
+  margin: var(--dialog-gap) 0;
+}
+
+.modal.backup-restore label.sync-check {
+  align-items: flex-start;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.backup-restore .modal-scroll {
+  padding-bottom: var(--dialog-gap);
+}
+
+.backup-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 var(--dialog-gap);
+}
+
+.backup-counts > div {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+}
+
+.backup-counts dt {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.backup-counts dd {
+  margin: 0.1rem 0 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-paths {
+  max-height: 11rem;
+  margin: var(--dialog-gap) 0 0;
+  padding: 0.3rem 0.75rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.backup-paths li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.backup-paths li > span + span {
+  flex: none;
+  color: var(--ink-soft);
+}
+
+.backup-paths:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .token-row-actions {
   display: flex;
   gap: 0.4rem;
@@ -8016,7 +8119,7 @@ body[data-presenting="true"] .support-link {
   flex: 1 1 auto;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.7rem;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;

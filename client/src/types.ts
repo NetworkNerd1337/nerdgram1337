@@ -197,6 +197,50 @@ export type SyncConflict = {
   remotePreview: string | null;
 };
 
+export type BackupEvery = "off" | "daily" | "weekly";
+export type BackupRestoreMode = "copy" | "replace";
+
+export type BackupEntry = {
+  name: string;
+  createdAt: string;
+  sizeBytes: number;
+  own: boolean;
+  beforeRestore: boolean;
+  /** Null when the archive cannot be read. */
+  manifest: { createdAt: string; version: string; instanceName: string; documents: number; files: number } | null;
+};
+
+export type BackupStatus = {
+  folder: string | null;
+  folderSource: "env" | "saved" | null;
+  every: BackupEvery;
+  keep: number;
+  running: boolean;
+  last: { at: string; ok: boolean; message: string } | null;
+  nextAt: string | null;
+  folderError: string | null;
+  backups: BackupEntry[];
+};
+
+export type BackupRestorePreview = {
+  name: string;
+  createdAt: string;
+  added: number;
+  changed: number;
+  same: number;
+  onlyHere: number;
+  settings: number;
+  paths: { path: string; change: "added" | "changed" }[];
+  open: string[];
+};
+
+export type BackupRestoreResult = {
+  mode: BackupRestoreMode;
+  written: number;
+  folder: string | null;
+  safetyBackup: string | null;
+};
+
 export type SyncStatus = {
   enabled: boolean;
   login: string | null;

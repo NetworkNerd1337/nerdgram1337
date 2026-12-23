@@ -378,14 +378,14 @@ async function keepStateBak(absolutePath: string): Promise<void> {
 }
 
 /** Write a file by renaming a temp file into place. Callers on the same disk get an atomic replace. */
-export async function atomicWriteText(absolutePath: string, content: string): Promise<void> {
+export async function atomicWriteText(absolutePath: string, content: string | Uint8Array): Promise<void> {
   const dir = path.dirname(absolutePath);
   await fs.mkdir(dir, { recursive: true });
   const tmp = path.join(dir, `.ng-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
   let handle: fs.FileHandle | null = null;
   try {
     handle = await fs.open(tmp, "w");
-    await handle.writeFile(content, "utf8");
+    await handle.writeFile(content, typeof content === "string" ? "utf8" : undefined);
     await handle.sync();
     await handle.close();
     handle = null;

@@ -75,17 +75,17 @@ async function probeWritable(dir: string): Promise<boolean> {
 
 /**
  * The path must exist and be a writable directory, or its parent must exist
- * so the folder can be created. The saved value is absolute. It is stored
- * as NERDGRAM_DATA_DIR.
+ * so the folder can be created. The saved value is absolute. `label` names the
+ * setting in an error.
  */
-export async function validateDataDir(value: unknown): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
-  if (typeof value !== "string") return { ok: false, error: "Diagram folder must be a path." };
+export async function validateFolder(value: unknown, label: string): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  if (typeof value !== "string") return { ok: false, error: `${label} must be a path.` };
   const trimmed = value.trim();
-  if (!trimmed) return { ok: false, error: "Diagram folder is required." };
-  if (trimmed.length > PATH_MAX) return { ok: false, error: "Diagram folder is too long." };
+  if (!trimmed) return { ok: false, error: `${label} is required.` };
+  if (trimmed.length > PATH_MAX) return { ok: false, error: `${label} is too long.` };
   if (!path.isAbsolute(trimmed)) return { ok: false, error: "An absolute path is required." };
   if (trimmed.includes("\0") || /[\u0000-\u001f]/.test(trimmed)) {
-    return { ok: false, error: "Diagram folder cannot include control characters." };
+    return { ok: false, error: `${label} cannot include control characters.` };
   }
   const resolved = path.resolve(trimmed);
   let stat: Awaited<ReturnType<typeof fs.stat>> | null = null;
@@ -118,6 +118,10 @@ export async function validateDataDir(value: unknown): Promise<{ ok: true; path:
     };
   }
   return { ok: true, path: resolved };
+}
+
+export async function validateDataDir(value: unknown): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  return validateFolder(value, "Diagram folder");
 }
 
 export async function describeDataDir(): Promise<DataDirStatus> {

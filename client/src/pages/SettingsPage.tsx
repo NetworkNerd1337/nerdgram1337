@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
@@ -24,6 +24,7 @@ import { DocsLink } from "../components/DocsLink";
 import { ShortcutSettings } from "../components/ShortcutHost";
 import { SettingsCard, SettingsCardsProvider } from "../components/SettingsCard";
 import { useSettingsCards } from "../lib/settingsCardModel";
+import { BackupSettings } from "../components/BackupSettings";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -46,6 +47,7 @@ const SETTINGS_LINKS = [
   ["bookmarks", "Bookmarks", "Bookmarks"],
   ["shortcut", "Shortcut", "Shortcut"],
   ["app-updates", "Updates", "App updates"],
+  ["backups", "Backups", "Backups"],
   ["github-sync", "Sync", "GitHub sync"],
 ] as const;
 
@@ -57,6 +59,20 @@ function syncCli(docker: boolean, args: string): string {
 function SettingsAnchorBar() {
   const cards = useSettingsCards();
   const ids = SETTINGS_LINKS.map(([id]) => id);
+  const strip = useRef<HTMLDivElement>(null);
+  const current = cards?.spyId ?? null;
+
+  // Only the strip scrolls. scrollIntoView could also move the page.
+  useEffect(() => {
+    const box = strip.current;
+    const link = box?.querySelector('[aria-current="true"]');
+    if (!box || !link) return;
+    const outer = box.getBoundingClientRect();
+    const inner = link.getBoundingClientRect();
+    if (inner.right > outer.right) box.scrollLeft += inner.right - outer.right;
+    else if (inner.left < outer.left) box.scrollLeft += inner.left - outer.left;
+  }, [current]);
+
   return (
     <nav className="settings-nav" aria-label="Settings sections">
       <div className="tree-fold-control" role="group" aria-label="Settings cards">
@@ -67,7 +83,7 @@ function SettingsAnchorBar() {
           Collapse all
         </button>
       </div>
-      <div className="settings-nav-links">
+      <div className="settings-nav-links" ref={strip}>
         {SETTINGS_LINKS.map(([id, label, title]) => (
           <a
             key={id}
@@ -284,7 +300,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, and GitHub sync.
+        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and GitHub sync.
       </p>
       <SettingsAnchorBar />
 
@@ -309,6 +325,7 @@ export function SettingsPage() {
           <UpdateSettingsFields />
         </SettingsCard>
         </SettingsColumns>
+        <BackupSettings localPeer={localPeer} docker={docker} />
         <SettingsCard id="github-sync" title="GitHub sync" summary={syncCopy?.label ?? "Optional backup of the library to a private repository."}>
           <p>
             GitHub sync keeps a copy of your library in a GitHub repository you own. You keep editing
