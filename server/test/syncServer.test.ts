@@ -193,6 +193,9 @@ describe("sync with another Git server", () => {
     expect((await bad({ url: "git@git.example.com:team/repo.git" })).error).toMatch(/HTTPS/);
     expect((await bad({ url: "file:///etc" })).code).toBe("invalid");
     expect((await bad({ url: "https://git.example.com" })).code).toBe("invalid");
+    const started = performance.now();
+    expect((await bad({ url: `${"/".repeat(90_000)}x` })).code).toBe("invalid");
+    expect(performance.now() - started).toBeLessThan(1000);
     expect((await bad({ url: "https://git.example.com/a.git", branch: "../x" })).error).toMatch(/branch/);
     expect((await bad({ url: "https://git.example.com/a.git", username: "a:b" })).error).toMatch(/user name/);
     expect((await bad({ url: "https://git.example.com/a.git", signIn: "ldap" })).code).toBe("invalid");

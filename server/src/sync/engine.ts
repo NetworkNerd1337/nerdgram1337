@@ -464,8 +464,15 @@ function nameRepo(config: SyncConfig): void {
   config.htmlUrl = page;
 }
 
+/** A loop, because a pattern is slow on a long run of slashes. */
+function withoutTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "/") end -= 1;
+  return text.slice(0, end);
+}
+
 function assertServerUrl(raw: string, allowHttp: boolean): string {
-  const text = raw.trim().replace(/\/+$/, "");
+  const text = withoutTrailingSlashes(raw.trim());
   if (/^(ssh:|git:|git@)/i.test(text)) {
     throw httpFail(400, "Use the HTTPS address of the repository. NerdGram does not connect over SSH.", "invalid");
   }
@@ -486,7 +493,7 @@ function assertServerUrl(raw: string, allowHttp: boolean): string {
       "insecure_http",
     );
   }
-  return url.href.replace(/\/+$/, "");
+  return withoutTrailingSlashes(url.href);
 }
 
 /** An empty branch means the repository's default one. */
