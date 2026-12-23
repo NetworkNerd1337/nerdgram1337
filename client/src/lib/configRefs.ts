@@ -4,6 +4,7 @@
  */
 
 import { expandVlanIds, parseVlanList } from "../../../server/src/configText.ts";
+import { finishWork, WORK_STEP, type Work } from "./longWork";
 import type { ConfigFormat, ConfigNode } from "./configTree";
 
 export type RefKind =
@@ -63,11 +64,16 @@ const KIND_LABEL: Record<Exclude<RefKind, "site">, string> = {
 };
 
 export function buildConfigRefs(text: string, format: ConfigFormat): RefReport {
+  return finishWork(buildConfigRefsWork(text, format));
+}
+
+/** `buildConfigRefs` in parts, for a large file. */
+export function* buildConfigRefsWork(text: string, format: ConfigFormat): Work<RefReport> {
   const graph = new Graph();
-  if (format === "junos") walkJunosBraces(text, graph);
-  else if (format === "junos-set") walkJunosSet(text, graph);
-  else walkCisco(text, graph);
-  graph.finish();
+  if (format === "junos") yield* walkJunosBraces(text, graph);
+  else if (format === "junos-set") yield* walkJunosSet(text, graph);
+  else yield* walkCisco(text, graph);
+  yield* graph.finish();
   const incoming = incomingCounts(graph);
   const objects = [...graph.objects.values()];
   const missing = objects.filter((obj) => !obj.defined && !obj.builtin);
@@ -76,6 +82,11 @@ export function buildConfigRefs(text: string, format: ConfigFormat): RefReport {
 }
 
 export function refsToTree(report: RefReport, direction: RefDirection): ConfigNode {
+  return finishWork(refsToTreeWork(report, direction));
+}
+
+/** `refsToTree` in parts, for a large file. */
+export function* refsToTreeWork(report: RefReport, direction: RefDirection): Work<ConfigNode> {
   const all = new Map<string, RefObject>();
   for (const obj of report.objects) all.set(obj.key, obj);
   for (const site of report.sites) all.set(site.key, site);
@@ -83,7 +94,7 @@ export function refsToTree(report: RefReport, direction: RefDirection): ConfigNo
   for (const obj of all.values()) {
     for (const use of obj.uses) {
       const list = reverse.get(use) ?? [];
-      if (!list.includes(obj.key)) list.push(obj.key);
+      if (list[list.length - 1] !== obj.key) list.push(obj.key);
       reverse.set(use, list);
     }
   }
@@ -109,7 +120,8 @@ export function refsToTree(report: RefReport, direction: RefDirection): ConfigNo
     for (const site of report.sites) {
       for (const use of site.uses) if (use.startsWith("site:")) nested.add(use);
     }
-    for (const site of report.sites) {
+    for (const [index, site] of report.sites.entries()) {
+      yield index / report.sites.length;
       if (nested.has(site.key)) continue;
       root.children.push(walk(site, new Set([site.key])));
     }
@@ -121,7 +133,10 @@ export function refsToTree(report: RefReport, direction: RefDirection): ConfigNo
     }
   } else {
     const roots = report.objects.filter((obj) => !obj.builtin || (incoming.get(obj.key) ?? 0) > 0);
-    for (const obj of roots) root.children.push(walk(obj, new Set([obj.key])));
+    for (const [index, obj] of roots.entries()) {
+      yield index / roots.length;
+      root.children.push(walk(obj, new Set([obj.key])));
+    }
   }
   fillLines(root);
   return root;
@@ -133,6 +148,10 @@ class Graph {
   objects = new Map<string, RefObject>();
   sites: RefObject[] = [];
   vlanCovers: VlanCover[] = [];
+  /** The same sites, covers, and links by key. A large file has too many to search a list for each line. */
+  private siteByKey = new Map<string, RefObject>();
+  private coverBySite = new Map<RefObject, VlanCover>();
+  private links = new Map<RefObject, Set<string>>();
 
   ensure(kind: Exclude<RefKind, "site">, name: string, defined: boolean): RefObject {
     const key = `${kind}:${name}`;
@@ -161,39 +180,48 @@ class Graph {
 
   site(id: string, name: string): RefObject {
     const key = `site:${id}`;
-    let found = this.sites.find((item) => item.key === key);
+    let found = this.siteByKey.get(key);
     if (!found) {
       found = { key, kind: "site", name, defined: true, builtin: false, uses: [] };
       this.sites.push(found);
+      this.siteByKey.set(key, found);
     }
     return found;
   }
 
   link(from: RefObject, to: RefObject) {
-    if (from.key === to.key || from.uses.includes(to.key)) return;
+    if (from.key === to.key) return;
+    let links = this.links.get(from);
+    if (!links) this.links.set(from, (links = new Set(from.uses)));
+    if (links.has(to.key)) return;
+    links.add(to.key);
     from.uses.push(to.key);
   }
 
-  finish() {
+  *finish(): Work<void> {
     for (const site of [...this.sites]) {
       if (!site.key.startsWith("site:neighbor:")) continue;
       const name = site.key.slice("site:neighbor:".length);
       const group = this.objects.get(`peer-group:${name}`);
       if (!group?.defined) continue;
       for (const use of site.uses) {
-        const target = this.objects.get(use) ?? this.sites.find((item) => item.key === use);
+        const target = this.objects.get(use) ?? this.siteByKey.get(use);
         if (target) this.link(group, target);
       }
       for (const owner of [...this.objects.values(), ...this.sites]) {
         if (owner === site || !owner.uses.includes(site.key)) continue;
         owner.uses = owner.uses.filter((key) => key !== site.key);
+        this.links.delete(owner);
         this.link(owner, group);
       }
       this.sites = this.sites.filter((item) => item !== site);
+      this.siteByKey.delete(site.key);
     }
-    for (const cover of this.vlanCovers) {
-      for (const obj of this.objects.values()) {
-        if (obj.kind !== "vlan" || !obj.defined || cover.except.has(obj.name)) continue;
+    const vlans = [...this.objects.values()].filter((obj) => obj.kind === "vlan" && obj.defined);
+    for (const [index, cover] of this.vlanCovers.entries()) {
+      yield index / this.vlanCovers.length;
+      for (const obj of vlans) {
+        if (cover.except.has(obj.name)) continue;
         const id = Number(obj.name);
         if (!Number.isInteger(id)) continue;
         const hit = cover.all || cover.intervals.some(([start, end]) => id >= start && id <= end);
@@ -203,10 +231,11 @@ class Graph {
   }
 
   coverVlans(site: RefObject): VlanCover {
-    const found = this.vlanCovers.find((item) => item.site === site);
+    const found = this.coverBySite.get(site);
     if (found) return found;
     const cover: VlanCover = { site, all: false, intervals: [], except: new Set() };
     this.vlanCovers.push(cover);
+    this.coverBySite.set(site, cover);
     return cover;
   }
 }
@@ -304,9 +333,11 @@ function protocolLabel(name: string): string {
   return "IS-IS";
 }
 
-function walkCisco(text: string, graph: Graph) {
+function* walkCisco(text: string, graph: Graph): Work<void> {
   const stack: Frame[] = [];
-  for (const raw of withoutBanners(text)) {
+  const source = withoutBanners(text);
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     if (!raw.trim() || raw.trim() === "!" || raw.trim() === "end") continue;
     if (/^[0-9A-Fa-f]{32,}$/.test(raw.trim())) continue;
     const indent = raw.match(/^\s*/)?.[0].replace(/\t/g, "    ").length ?? 0;
@@ -660,8 +691,10 @@ function takeStanza(graph: Graph, stack: Frame[], line: string, indent: number) 
   }
 }
 
-function walkJunosSet(text: string, graph: Graph) {
-  for (const raw of text.split(/\r?\n/)) {
+function* walkJunosSet(text: string, graph: Graph): Work<void> {
+  const source = text.split(/\r?\n/);
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     const line = raw.trim();
     if (!/^set\s+/i.test(line)) continue;
     const parts = line.replace(/^set\s+/i, "").split(/\s+/).filter(Boolean);
@@ -696,9 +729,11 @@ function walkJunosSet(text: string, graph: Graph) {
   }
 }
 
-function walkJunosBraces(text: string, graph: Graph) {
+function* walkJunosBraces(text: string, graph: Graph): Work<void> {
   const path: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  const source = text.split(/\r?\n/);
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     const line = raw.trim();
     if (!line || line.startsWith("#") || line.startsWith("/*")) continue;
     if (line === "}" || line === "};") {

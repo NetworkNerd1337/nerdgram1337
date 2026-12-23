@@ -7,6 +7,7 @@ import { FolderPicker } from "../components/FolderPicker";
 import { GenerateWizard } from "../components/GenerateWizard";
 import { StylePresetChoice, type PresetChoice } from "../components/StylePresetChoice";
 import { useCommandHost } from "../components/commandPaletteContext";
+import { useProgressTask } from "../hooks/useProgressTask";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -31,6 +32,7 @@ export function GeneratePage() {
   const { tree } = useWorkspace();
   const [state, dispatch] = useReducer(wizardReducer, params.get("folder") ?? "", initialWizardState);
   const [busy, setBusy] = useState(false);
+  const runProgress = useProgressTask();
   const [preset, setPreset] = useState<PresetChoice>({ id: "", style: null });
   const [translators, setTranslators] = useState<TranslatorChoice[]>([]);
 
@@ -82,7 +84,12 @@ export function GeneratePage() {
       const current: WizardState = patch
         ? { ...state, documentText: patch.documentText, mapperWarnings: patch.mapperWarnings }
         : state;
-      const result = await api.previewGenerate(previewRequest(current));
+      const outcome = await runProgress("Reading the data", (progress) => {
+        progress.step(step === "preview" ? "Building the preview" : "Finding devices and links");
+        return api.previewGenerate(previewRequest(current), progress.signal);
+      });
+      if (outcome.status !== "done") return;
+      const result = outcome.value;
       const mapper = (patch?.mapperWarnings ?? current.mapperWarnings).map((warning) => ({
         path: warning.path,
         message: warning.message,
@@ -106,13 +113,23 @@ export function GeneratePage() {
     setBusy(true);
     try {
       const request = previewRequest(state);
-      const created = await api.createGenerate({
-        ...request,
-        path: diagramFilePath(state),
-        storeData: true,
-        dataName: request.sourceFile,
-        ...(split ? { split: true, acceptProposal: split.acceptProposal, childName: split.childName } : {}),
-      });
+      // The server is writing files, so this cannot be cancelled part way.
+      const outcome = await runProgress(
+        "Creating the diagram",
+        (progress) => {
+          progress.step("Writing the diagram and its data file");
+          return api.createGenerate({
+            ...request,
+            path: diagramFilePath(state),
+            storeData: true,
+            dataName: request.sourceFile,
+            ...(split ? { split: true, acceptProposal: split.acceptProposal, childName: split.childName } : {}),
+          });
+        },
+        { cancellable: false },
+      );
+      if (outcome.status !== "done") return;
+      const created = outcome.value;
       let next = created.mermaid;
       if (preset.style) next = contentWithStyle(next, preset.style);
       if (state.hubLayout === "compact" || state.hubLayout === "radial") {
@@ -156,7 +173,12 @@ export function GeneratePage() {
             } catch {
               throw new Error("The export is not valid JSON.");
             }
-            const converted = await api.convertTranslator(id, body);
+            const outcome = await runProgress("Reading the data", (progress) => {
+              progress.step("Converting the export");
+              return api.convertTranslator(id, body, progress.signal);
+            });
+            if (outcome.status !== "done") return null;
+            const converted = outcome.value;
             return {
               documentText: JSON.stringify(converted.document),
               mapperWarnings: converted.warnings,

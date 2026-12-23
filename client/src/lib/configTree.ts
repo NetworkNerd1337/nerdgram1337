@@ -4,6 +4,7 @@
  */
 
 import { detectConfig, type ConfigFormat } from "../../../server/src/configText.ts";
+import { finishWork, WORK_STEP, type Work } from "./longWork";
 import type { MapItem } from "./markmapEngine";
 
 export { detectConfig };
@@ -32,9 +33,14 @@ const MASK = "••••";
 const GROUPS = ["Interfaces", "Routing", "ACLs", "Route policy", "QoS", "VLANs", "Management", "Other"] as const;
 
 export function parseConfig(text: string, override?: ConfigFormat): ConfigParse {
+  return finishWork(parseConfigWork(text, override));
+}
+
+/** `parseConfig` in parts, for a large file. */
+export function* parseConfigWork(text: string, override?: ConfigFormat): Work<ConfigParse> {
   const format = override ?? detectConfig(text);
   if (!format) return { ok: false, error: UNSUPPORTED };
-  const root = format === "junos" ? finish(parseJunosBraces(text), format) : format === "junos-set" ? finish(parseJunosSet(text), format) : finish(parseIos(text), format);
+  const root = finish(yield* format === "junos" ? parseJunosBraces(text) : format === "junos-set" ? parseJunosSet(text) : parseIos(text), format);
   if (root.children.length === 0) return { ok: false, error: UNSUPPORTED };
   return { ok: true, document: { format, root } };
 }
@@ -85,11 +91,12 @@ function finish(children: ConfigNode[], format: ConfigFormat): ConfigNode {
   return root;
 }
 
-function parseIos(text: string): ConfigNode[] {
+function* parseIos(text: string): Work<ConfigNode[]> {
   const source = absorbBanners(text.replace(/^\uFEFF/, "").split(/\r?\n/));
   const roots: ConfigNode[] = [];
   const stack: { indent: number; item: ConfigNode }[] = [];
-  for (const raw of source) {
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     if (!raw.trim() || raw.trim() === "!" || raw.trim() === "end") continue;
     if (/^[0-9A-Fa-f]{32,}$/.test(raw.trim())) {
       const previous = stack[stack.length - 1]?.item;
@@ -111,12 +118,14 @@ function parseIos(text: string): ConfigNode[] {
   return roots;
 }
 
-function parseJunosBraces(text: string): ConfigNode[] {
+function* parseJunosBraces(text: string): Work<ConfigNode[]> {
   const roots: ConfigNode[] = [];
   const stack: ConfigNode[] = [];
   let carrySecret = false;
   let carryCommunity = false;
-  for (const raw of expandJunosLines(text)) {
+  const source = expandJunosLines(text);
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     if (line === "}" || line === "};") {
@@ -387,19 +396,26 @@ function splitJunosLine(line: string): string[] {
   return out;
 }
 
-function parseJunosSet(text: string): ConfigNode[] {
+function* parseJunosSet(text: string): Work<ConfigNode[]> {
   const root = node("Configuration", []);
-  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+  const source = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  // A large device has thousands of interfaces under one node, too many to search by hand for each line.
+  const byLabel = new Map<ConfigNode, Map<string, ConfigNode>>();
+  for (const [index, raw] of source.entries()) {
+    if (index % WORK_STEP === 0) yield index / source.length;
     const line = raw.trim();
     if (!/^set\s+/i.test(line)) continue;
     const masked = maskLine(line);
     const parts = masked.text.replace(/^set\s+/i, "").split(/\s+/).filter(Boolean);
     let cursor = root;
     for (const part of parts) {
-      let child = cursor.children.find((item) => item.label === part);
+      let children = byLabel.get(cursor);
+      if (!children) byLabel.set(cursor, (children = new Map()));
+      let child = children.get(part);
       if (!child) {
         child = node(part, []);
         cursor.children.push(child);
+        children.set(part, child);
       }
       cursor = child;
     }
@@ -493,7 +509,8 @@ function absorbBanners(lines: string[]): string[] {
 
 function collectLines(item: ConfigNode): string[] {
   const lines = [...item.lines];
-  for (const child of item.children) lines.push(...collectLines(child));
+  // One line at a time: a spread of a very long list overflows the stack.
+  for (const child of item.children) for (const line of collectLines(child)) lines.push(line);
   item.lines = lines;
   item.masked = item.masked || item.children.some((child) => child.masked);
   return lines;

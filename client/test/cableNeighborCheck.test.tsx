@@ -83,7 +83,7 @@ describe("Check neighbors", () => {
     type("textarea", "sw1#show cdp neighbors detail");
     type("input", "sw1");
     await click("Check");
-    expect(check).toHaveBeenCalledWith("Lab.cablemap.json", "sw1#show cdp neighbors detail", "sw1");
+    expect(check).toHaveBeenCalledWith("Lab.cablemap.json", "sw1#show cdp neighbors detail", "sw1", expect.anything());
     expect([...host.querySelectorAll("h3")].map((item) => item.textContent)).toEqual(["Goes to another device (2)", "Not in the map (1)", "Not seen (1)"]);
     expect(host.textContent).toContain("This does not mean the map is wrong.");
     expect(host.querySelector("li a")!.getAttribute("href")).toContain("Other.cablemap.json");

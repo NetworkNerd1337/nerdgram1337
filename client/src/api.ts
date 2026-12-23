@@ -467,10 +467,10 @@ export const api = {
     }),
   listTranslators: () =>
     request<{ translators: { id: string; name: string; formatHint: string; placeholder: string; acceptedExtensions?: string[] }[] }>("/api/translators"),
-  convertTranslator: (source: string, body: unknown) =>
+  convertTranslator: (source: string, body: unknown, signal?: AbortSignal) =>
     request<{ source: string; document: unknown; warnings: { path: string; message: string }[] }>(
       `/api/convert/${encodeURIComponent(source)}`,
-      { method: "POST", body: JSON.stringify(body) },
+      { method: "POST", body: JSON.stringify(body), signal },
     ),
   previewGenerate: (body: {
     text: string;
@@ -492,7 +492,7 @@ export const api = {
     title?: string;
     sourceFile?: string;
     edgesFile?: string;
-  }) =>
+  }, signal?: AbortSignal) =>
     request<{
       format: "csv" | "json" | "cdp" | "lldp" | "network" | "route" | "arpmac";
       shape: "links" | "nodes" | "edges" | "graph";
@@ -510,6 +510,7 @@ export const api = {
     }>("/api/generate/preview", {
       method: "POST",
       body: JSON.stringify(body),
+      signal,
     }),
   createGenerate: (body: {
     text: string;
@@ -1220,10 +1221,11 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ path, lockToken: lockToken ?? undefined }),
     }),
-  checkCableNeighbors: (path: string, output: string, localDevice: string) =>
+  checkCableNeighbors: (path: string, output: string, localDevice: string, signal?: AbortSignal) =>
     request<NeighborCheckResult>("/api/cablemaps/check-neighbors", {
       method: "POST",
       body: JSON.stringify({ path, output, ...(localDevice.trim() ? { localDevice: localDevice.trim() } : {}) }),
+      signal,
     }),
   exportCableDiagram: (name: string, mermaid: string, folder: string = "") =>
     request<{ path: string }>("/api/cablemaps/diagram", {
