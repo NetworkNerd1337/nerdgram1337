@@ -146,7 +146,7 @@ export function FiberSplicesView({
             Add splice point
           </button>
         </div>
-        <FiberWarnings warnings={warnings} />
+        <FiberWarnings doc={doc} warnings={warnings} onChange={readOnly ? undefined : onChange} />
       </div>
     );
   }
@@ -478,7 +478,7 @@ export function FiberSplicesView({
         aria-label={`Splice diagram for ${closure.label || closure.id}`}
         dangerouslySetInnerHTML={{ __html: spliceScreenSvg(doc, closure.id) }}
       />
-      <FiberWarnings warnings={warnings} />
+      <FiberWarnings doc={doc} warnings={warnings} onChange={readOnly ? undefined : onChange} />
       {straightOpen && straight ? (
         <Modal
           title="Splice straight through"

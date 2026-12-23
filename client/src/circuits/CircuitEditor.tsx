@@ -320,7 +320,7 @@ export function CircuitEditor({
         (err: unknown) => {
           if (dead) return;
           const fallback = err instanceof Error ? err.message : "The file could not be read";
-          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback}.`);
+          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback.replace(/\.$/, "")}.`);
           setDoc(null);
         },
       )

@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import { useEffect, useId, useMemo, useState } from "react";
 import { validateRunbook } from "../../../server/src/runbooks/grid.ts";
 import {
@@ -102,15 +103,11 @@ export function RunbookRecord({
 
   return (
     <div className="runbook-record">
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning) => (
-              <p key={`${warning.field ?? ""}-${warning.message}`}>{warning.message}</p>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length} onChange={readOnly || presenting ? undefined : onChange}>
+        {warnings.map((warning) => (
+          <p key={`${warning.field ?? ""}-${warning.message}`}>{warning.message}</p>
+        ))}
+      </CheckWarnings>
       {RECORD_GROUPS.map((group) => {
         const open = !closed.includes(group.id);
         const filled = group.fields.filter((spec) => doc.fields[spec.id].trim()).length;

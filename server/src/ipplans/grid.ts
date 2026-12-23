@@ -718,7 +718,11 @@ function checkSubnet(doc: IpPlanDocument, row: IpPlanSubnet, index: number, vlan
  * names, which only the caller can read.
  */
 export function validateIpPlan(doc: IpPlanDocument, context: HostCheckContext = {}): IpPlanWarning[] {
-  const warnings: IpPlanWarning[] = [];
+  const warnings: IpPlanWarning[] = (context.missingRacks ?? []).map((link) => ({
+    table: null,
+    rowId: null,
+    message: `Linked rack elevation ${link} could not be read.`,
+  }));
   checkAllocations(doc, warnings);
 
   const vlanIds = new Set<number>();

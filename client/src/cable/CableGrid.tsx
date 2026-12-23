@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import { useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
@@ -284,13 +285,9 @@ export function CableGrid({
           ))}
         </datalist>
       ))}
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning) => <p key={`${warning.runId}-${warning.message}`}>{warning.message}</p>)}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length} onChange={readOnly || presenting ? undefined : onChange}>
+        {warnings.map((warning) => <p key={`${warning.runId}-${warning.message}`}>{warning.message}</p>)}
+      </CheckWarnings>
       {columnsOpen ? (
         <Modal title="Columns" confirmLabel="Apply" onClose={() => setColumnsOpen(false)} onConfirm={() => { onChange({ ...doc, hiddenColumns: hiddenDraft }); setColumnsOpen(false); }}>
           <div className="cable-checks">

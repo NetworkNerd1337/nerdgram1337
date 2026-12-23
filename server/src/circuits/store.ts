@@ -39,7 +39,7 @@ export async function listCircuitInventories(): Promise<CircuitInventorySummary[
   return found;
 }
 
-function uniqueValues(values: readonly string[]): string[] {
+function uniqueValues(values: readonly string[], cap = SEARCH_CAP): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of values) {
@@ -47,7 +47,7 @@ function uniqueValues(values: readonly string[]): string[] {
     if (!value || seen.has(value.toLowerCase())) continue;
     seen.add(value.toLowerCase());
     out.push(value);
-    if (out.length >= SEARCH_CAP) break;
+    if (out.length >= cap) break;
   }
   return out;
 }
@@ -80,7 +80,8 @@ async function walk(dir: string, prefix: string, out: CircuitInventorySummary[])
         name: document?.name || entry.name,
         mtimeMs: stat.mtimeMs,
         circuits: document?.circuits.length ?? 0,
-        circuitIds: uniqueValues((document?.circuits ?? []).map((circuit) => circuit.circuitId)),
+        // Every ID, not a search sample: cable maps check their circuits against this list.
+        circuitIds: uniqueValues((document?.circuits ?? []).map((circuit) => circuit.circuitId), Infinity),
         carriers: uniqueValues((document?.circuits ?? []).map((circuit) => circuit.carrier)),
         preview: circuitPreviewSvg(document ? { ...document, name: fileTitle } : emptyCircuitInventory(fileTitle)),
         tags: document?.tags ?? [],
@@ -89,7 +90,7 @@ async function walk(dir: string, prefix: string, out: CircuitInventorySummary[])
       out.push({
         path: rel,
         name: entry.name,
-        mtimeMs: 0,
+        mtimeMs: (await fs.stat(abs).catch(() => null))?.mtimeMs ?? 0,
         circuits: 0,
         circuitIds: [],
         carriers: [],

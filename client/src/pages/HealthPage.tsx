@@ -24,8 +24,10 @@ import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
-import { findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
+import { findingsFromDocuments, findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
+import { DASHBOARD_FIND_KINDS, KIND_LABELS, fileKind, targetSearch } from "../lib/valueFindMatches";
+import type { FindKind } from "../../../server/src/valueFind.ts";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle } from "../lib/pageTitle";
 import { editorHref } from "../lib/diagramSearch";
@@ -38,6 +40,14 @@ import type { DataHealthIssue } from "../types";
 import { DataFolderNotes } from "../components/DataHealthNotice";
 import { formatDateTime, relativeAgo } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
+
+/** The kinds in the Type filter, in the order the dashboard lists them. */
+const HEALTH_KINDS: readonly FindKind[] = ["diagram", ...DASHBOARD_FIND_KINDS];
+
+/** Where a finding opens: a diagram on its line, a document on its row. */
+function findingHref(item: DiagramCheckFinding): string {
+  return item.where === undefined ? editorHref(item.path, item.line, "") : libraryEditHref(item.path) + targetSearch(item.target);
+}
 
 type SeverityFilter = "all" | "errors" | "warnings" | "unreadable" | "muted";
 
@@ -72,6 +82,7 @@ export function HealthPage() {
   const [error, setError] = useState<string | null>(null);
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [folder, setFolder] = useState("");
+  const [kind, setKind] = useState<FindKind | "">("");
   const [query, setQuery] = useState(params.get("path") ?? "");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [repairOpen, setRepairOpen] = useState(false);
@@ -108,10 +119,11 @@ export function HealthPage() {
     void api.diagramLint().then(
       (result) => {
         if (cancelled) return;
-        setFindings(findingsFromLint(result));
-        setUnreadable(result.unreadable ?? []);
-        setMuted(result.muted ?? []);
-        setChecked(result.checked);
+        const documents = result.documents;
+        setFindings([...findingsFromLint(result), ...findingsFromDocuments(documents?.items ?? [])]);
+        setUnreadable([...(result.unreadable ?? []), ...(documents?.unreadable ?? [])]);
+        setMuted([...(result.muted ?? []), ...(documents?.muted ?? [])]);
+        setChecked(result.checked + (documents?.checked ?? 0));
         const stamp = result.cachedAt ?? new Date().toISOString();
         setCheckedAt(stamp);
         setCheckedNow(Date.now());
@@ -120,7 +132,7 @@ export function HealthPage() {
       },
       (err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not check the diagrams");
+        setError(err instanceof Error ? err.message : "Could not check the library");
         setChecking(false);
       },
     );
@@ -175,6 +187,7 @@ export function HealthPage() {
 
   const inFolder = (filePath: string) => !folder || filePath === folder || filePath.startsWith(`${folder}/`);
   const matchesName = (filePath: string) => {
+    if (kind && fileKind(filePath) !== kind) return false;
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
     return filePath.toLowerCase().includes(needle) || displayName(filePath).toLowerCase().includes(needle);
@@ -196,7 +209,7 @@ export function HealthPage() {
   const visibleMuted = muted.filter((item) => inFolder(item) && matchesName(item));
   const errorCount = (findings ?? []).filter((item) => item.severity === "error").length;
   const warningCount = (findings ?? []).filter((item) => item.severity === "warning").length;
-  const attentionDiagrams = new Set((findings ?? []).map((item) => item.path)).size;
+  const attentionFiles = new Set((findings ?? []).map((item) => item.path)).size;
   usePageTitle(pageTitle("Diagram health"));
   const showUnreadable = severity === "all" || severity === "unreadable";
   const showMuted = severity === "all" || severity === "muted";
@@ -234,7 +247,7 @@ export function HealthPage() {
             });
           }}
           cableMaps={cableMaps}
-          attentionCount={findings == null ? null : attentionDiagrams}
+          attentionCount={findings == null ? null : attentionFiles}
           currentFolder="__health__"
           cableCounts={cableCounts}
           circuitInventories={circuitInventories}
@@ -257,7 +270,7 @@ export function HealthPage() {
         <header className="health-head">
           <div>
             <h1>Diagram health</h1>
-            <p className="reference-meta">Every diagram in the library, checked when you open this page.</p>
+            <p className="reference-meta">Every diagram and document in the library, checked when you open this page.</p>
           </div>
           <HeaderActions className="header-actions" docs="health" backToDashboard />
         </header>
@@ -298,6 +311,17 @@ export function HealthPage() {
             </select>
           </label>
           <label>
+            Type
+            <select aria-label="Type" value={kind} onChange={(event) => setKind(event.target.value as FindKind | "")}>
+              <option value="">All types</option>
+              {HEALTH_KINDS.map((item) => (
+                <option key={item} value={item}>
+                  {KIND_LABELS[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Folder
             <select aria-label="Folder" value={folder} onChange={(event) => setFolder(event.target.value)}>
               <option value="">All folders</option>
@@ -324,7 +348,7 @@ export function HealthPage() {
             <span className="attention-check" aria-hidden="true">
               ✓
             </span>
-            <p>Every diagram looks good.</p>
+            <p>{kind || folder || query.trim() || severity !== "all" ? "Nothing to show with these filters." : "Everything looks good."}</p>
           </div>
         ) : null}
         {groups.length > 0 && showFindings ? (
@@ -370,7 +394,7 @@ export function HealthPage() {
             {mutedWarningNote(visibleMuted.length)}{" "}
             {visibleMuted.map((item) => (
               <span key={item} className="health-muted-file" onContextMenu={libraryContextMenu(displayName(item), menuItems(item))}>
-                <Link to={editorHref(item, 1, "")}>{displayName(item)}</Link>
+                <Link to={libraryEditHref(item)}>{displayName(item)}</Link>
                 {library ? <MoreButton label={displayName(item)} items={menuItems(item)} /> : null}
               </span>
             ))}
@@ -400,7 +424,9 @@ export function HealthPage() {
                     }
                   >
                     {displayName(group.path)}
-                    <span>{group.path}</span>
+                    <span>
+                      {KIND_LABELS[fileKind(group.path)]} · {group.path}
+                    </span>
                   </button>
                   {library ? <MoreButton label={displayName(group.path)} items={menuItems(group.path)} /> : null}
                   </div>
@@ -410,11 +436,13 @@ export function HealthPage() {
                         const view = formatProblem(item);
                         return (
                         <li key={`${item.ruleId}-${item.line}-${index}`}>
-                          <Link className="health-finding" to={editorHref(item.path, item.line, "")} title={view.title || undefined}>
+                          <Link className="health-finding" to={findingHref(item)} title={view.title || undefined}>
                             <span className={`diagram-checks-severity ${item.severity}`}>
                               {item.severity === "error" ? "Error" : "Warning"}
                             </span>
-                            <span className="health-finding-where">{view.where}</span>
+                            {item.where === "" ? null : (
+                              <span className="health-finding-where">{item.where === undefined ? view.where : `${item.where}:`}</span>
+                            )}
                             <span className="health-finding-message">{view.message}</span>
                           </Link>
                         </li>

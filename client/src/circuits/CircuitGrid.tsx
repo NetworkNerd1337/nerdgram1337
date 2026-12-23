@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import { useEffect, useId, useMemo, useState, type ClipboardEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
@@ -379,28 +380,24 @@ export function CircuitGrid({
               ))}
             </datalist>
           ))}
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 || endWarnings.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning) => (
-              <p key={`${warning.circuitId}-${warning.message}`}>{warning.message}</p>
-            ))}
-            {endWarnings.map((warning) => (
-              <p key={`end-${warning.circuitId}-${warning.message}`}>
-                {warning.message}
-                {warning.link ? (
-                  <>
-                    {" "}
-                    <Link className="rack-plan-open" to={libraryEditHref(warning.link.path) + targetSearch(warning.link.target)}>
-                      {warning.link.label}
-                    </Link>
-                  </>
-                ) : null}
-              </p>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length + endWarnings.length} onChange={locked ? undefined : onChange}>
+        {warnings.map((warning) => (
+          <p key={`${warning.circuitId}-${warning.message}`}>{warning.message}</p>
+        ))}
+        {endWarnings.map((warning) => (
+          <p key={`end-${warning.circuitId}-${warning.message}`}>
+            {warning.message}
+            {warning.link ? (
+              <>
+                {" "}
+                <Link className="rack-plan-open" to={libraryEditHref(warning.link.path) + targetSearch(warning.link.target)}>
+                  {warning.link.label}
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ))}
+      </CheckWarnings>
       {columnsOpen ? (
         <Modal
           title="Columns"

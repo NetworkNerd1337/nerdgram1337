@@ -11,7 +11,7 @@ import { REVISION_RETENTION } from "./storage.js";
 import type { StrandTrace } from "./cableMap/fiber.js";
 import type { ImpactReport } from "./impact.js";
 import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
-import { toolExtensionsText, toolKindOfPath } from "./toolKinds.js";
+import { toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
 
@@ -1335,10 +1335,34 @@ async function designExportCommand(parsed: Parsed, io: Io, target: string): Prom
   io.stdout(text);
 }
 
+type LintedDiagram = { severity: string; line: number; message: string; ruleId: string };
+type LintedDocument = { severity: string; where: string; message: string };
+
+function documentLine(filePath: string, item: LintedDocument): string {
+  return `${filePath}: ${item.severity}: ${item.where ? `${item.where}: ` : ""}${item.message}`;
+}
+
+/** One tool document. A file on disk is checked by itself, and a library path is checked by the server with the documents it uses. */
+async function lintDocumentCommand(parsed: Parsed, io: Io, kind: ToolKind, target: string, strict: boolean): Promise<number> {
+  let body: { path: string; kind: ToolKind; diagnostics: LintedDocument[]; muted: boolean };
+  if (flagString(parsed.flags, "source") || (await pathExists(target))) {
+    const { lintDocumentText } = await import("./documentDiagnostics.js");
+    body = { path: target, kind, ...lintDocumentText(kind, await fs.readFile(target, "utf8")) };
+  } else {
+    const { base, token } = configOf(parsed.flags, io.env);
+    body = (await callApi(base, requireToken(token), "GET", `/api/v1/lint?path=${encodeURIComponent(target)}`)).json as typeof body;
+  }
+  const failed = body.diagnostics.some((item) => strict || item.severity === "error");
+  writeOut(io, isJson(parsed.flags), body, body.diagnostics.map((item) => documentLine(body.path, item)).join("\n") || "No problems.", !failed);
+  return failed ? 1 : 0;
+}
+
 async function lintCommand(parsed: Parsed, io: Io): Promise<number> {
   const target = parsed.positionals[0] ?? flagString(parsed.flags, "source");
   const strict = parsed.flags.get("strict") === true;
-  let diagnostics: { severity: string; line: number; message: string; ruleId: string }[];
+  const kind = target ? toolKindOfPath(target) : null;
+  if (target && kind) return lintDocumentCommand(parsed, io, kind, target, strict);
+  let diagnostics: LintedDiagram[];
   let label = target ?? "(workspace)";
   if (target && (flagString(parsed.flags, "source") || (await pathExists(target)))) {
     const source = await fs.readFile(target, "utf8");
@@ -1350,30 +1374,38 @@ async function lintCommand(parsed: Parsed, io: Io): Promise<number> {
     const apiPath = target ? `/api/v1/lint?path=${encodeURIComponent(target)}` : "/api/v1/lint";
     const result = await callApi(base, requireToken(token), "GET", apiPath);
     const body = result.json as {
-      diagnostics?: { severity: string; line: number; message: string; ruleId: string }[];
-      diagrams?: { path: string; diagnostics: { severity: string; line: number; message: string; ruleId: string }[] }[];
+      diagnostics?: LintedDiagram[];
+      diagrams?: { path: string; diagnostics: LintedDiagram[] }[];
       unreadable?: { path: string; code: string; message: string }[];
       checked?: number;
+      /** Left out by a server from before documents were checked here. */
+      documents?: {
+        checked: number;
+        items: { path: string; diagnostics: LintedDocument[] }[];
+        unreadable: { path: string; code: string; message: string }[];
+      };
     };
     if (body.diagrams) {
       const unreadable = body.unreadable ?? [];
+      const documents = body.documents;
       diagnostics = body.diagrams.flatMap((diagram) =>
         diagram.diagnostics.map((item) => ({ ...item, message: `${diagram.path}: ${item.message}` })),
       );
+      const documentItems = (documents?.items ?? []).flatMap((item) => item.diagnostics.map((diagnostic) => ({ path: item.path, diagnostic })));
       const lines = [
-        ...unreadable.map((item) => item.message),
+        ...[...unreadable, ...(documents?.unreadable ?? [])].map((item) => item.message),
         ...diagnostics.map((item) => `${item.ruleId}: ${item.message}`),
+        ...documentItems.map((item) => documentLine(item.path, item.diagnostic)),
       ];
       const failed =
-        unreadable.length > 0 ||
-        body.diagrams.some((diagram) =>
-          diagram.diagnostics.some((item) => item.severity === "error" || (strict && diagram.diagnostics.length > 0)),
-        );
+        unreadable.length + (documents?.unreadable.length ?? 0) > 0 ||
+        [...diagnostics, ...documentItems.map((item) => item.diagnostic)].some((item) => strict || item.severity === "error");
+      const counts = `${body.checked ?? 0} diagrams${documents ? ` and ${documents.checked} documents` : ""}`;
       writeOut(
         io,
         isJson(parsed.flags),
-        { checked: body.checked ?? 0, diagrams: body.diagrams, unreadable },
-        lines.join("\n") || `Checked ${body.checked ?? 0} diagrams.`,
+        { checked: body.checked ?? 0, diagrams: body.diagrams, unreadable, ...(documents ? { documents } : {}) },
+        lines.join("\n") || `Checked ${counts}.`,
         !failed,
       );
       return failed ? 1 : 0;

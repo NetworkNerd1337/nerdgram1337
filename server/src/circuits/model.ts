@@ -2,6 +2,7 @@
  * Circuit inventory documents. An inventory is a `.circuits.json` file that
  * lists carrier circuits. It is not a diagram and not a cable map.
  */
+import { readWarningsMuted } from "../documentMute.js";
 
 export const CIRCUITS_EXT = ".circuits.json";
 export const CIRCUITS_KIND = "nerdgram.circuits";
@@ -77,6 +78,8 @@ export type CircuitInventoryDocument = {
   circuits: Circuit[];
   /** Omitted when the file has no tags. */
   tags?: string[];
+  /** Check warnings are hidden for this document. Omitted when they are not. */
+  warningsMuted?: true;
 };
 
 export type CircuitWarning = {
@@ -229,6 +232,7 @@ export function normalizeCircuitInventory(value: unknown): CircuitInventoryDocum
     hiddenColumns: hidden,
     circuits,
     ...(tags ? { tags } : {}),
+    ...readWarningsMuted(record),
   };
 }
 

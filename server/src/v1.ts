@@ -7,6 +7,8 @@ import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "./mermaidSyntax.js";
 import { readLinkedDoc } from "./linkedDocLoader.js";
 import { lintWorkspaceCached } from "./diagramLintCache.js";
+import { lintDocument, lintDocuments } from "./documentHealth.js";
+import { toolKindOfPath } from "./toolKinds.js";
 import fs from "node:fs/promises";
 import { resolveSafePath } from "./paths.js";
 import * as store from "./fsStore.js";
@@ -399,8 +401,12 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
       res.json(await store.repairDiagramLinks(store.repairOptionsFromBody(req.body)));
     }),
     lintWorkspace: asyncHandler(async (req, res) => {
-      const paths = await workspaceDiagramPaths();
       const requested = optionalString(req.query.path, "path");
+      if (requested && toolKindOfPath(requested)) {
+        res.json(await lintDocument(requested));
+        return;
+      }
+      const paths = await workspaceDiagramPaths();
       if (requested) {
         const file = await store.readFile(requested);
         res.json({
@@ -409,13 +415,15 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
         });
         return;
       }
-      res.json(
-        await lintWorkspaceCached({
+      const [pass, documents] = await Promise.all([
+        lintWorkspaceCached({
           files: paths.map((filePath) => ({ path: filePath })),
           stat: (filePath) => statWorkspaceFile(filePath),
           read: async (filePath) => store.readFile(filePath),
         }),
-      );
+        lintDocuments(),
+      ]);
+      res.json({ ...pass, documents });
     }),
     lintSource: asyncHandler(async (req, res) => {
       if (!jsonObject(req, res)) return;

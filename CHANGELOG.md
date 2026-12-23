@@ -7,6 +7,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** [Check a cable map against CDP or LLDP output](docs/features.md#check-a-cable-map-against-cdp-or-lldp-output) with **Check neighbors** in the cable map editor. Paste what a device reports, and it lists links that differ, links that are not in the map, and cables that are not seen, following patch panels to the device at the far end. Also `nerdgram check-neighbors`, `POST /api/v1/cablemaps/check-neighbors`, and the MCP tool `nerdgram_cablemap_check_neighbors`. Nothing connects to a device, and the output is not saved or logged (#1016).
+- **Added:** [Diagram health](docs/features.md#document-checks) covers every document type. Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans are checked with the diagrams, each finding opens its row, and a **Type** filter narrows the list. The sidebar count and the dashboard cards include them (#1020).
+- **Added:** A document file that is damaged, or is not the kind its name says, is reported as an error. It used to show as an empty card with no reason, updated in 1970 (#1020).
+- **Added:** [Mute warnings](docs/features.md#mute-warnings) in every tool document, the same as in a diagram (#1020).
+- **Added:** More checks. Cable maps: a repeated Cable ID, and a run on a fiber cable or strand that is not there. Runbooks: steps longer than the planned window. Rack elevations: a serial number, asset tag, or management address on two devices, and a management address that is not valid. IP plans: a linked rack elevation that is missing (#1020).
+- **Changed:** `nerdgram lint`, `GET /api/v1/lint`, and `nerdgram_lint` check tool documents too. `nerdgram lint --strict` on a library now also fails on a warning in one of them (#1020).
+- **Fixed:** A cable map no longer warns that a circuit is in no inventory when the inventory has more than 200 circuits (#1021).
 - **Added:** A progress dialog while a large file is read. In the [Config explorer](docs/features.md#config-explorer) it shows the percentage done. In **From data** and **Check neighbors** it names the step. **Cancel** stops the work (#1018).
 - **Fixed:** The Config explorer reads large files much faster. A 4 MB Junos `set` configuration took about 18 seconds and now takes under 1. A configuration with hundreds of trunks and thousands of VLANs could hang the tab (#1018).
 - **Fixed:** Typing in the cable map **From data** paste no longer reads the whole paste again on every key (#1018).

@@ -5,6 +5,7 @@
  * those devices, and PDUs.
  * It is not a diagram, a cable map, a circuit inventory, or a runbook.
  */
+import { readWarningsMuted } from "../documentMute.js";
 
 export const RACKS_EXT = ".racks.json";
 export const RACKS_KIND = "nerdgram.racks";
@@ -399,6 +400,8 @@ export type RackElevationDocument = {
   pdus: RackPdu[];
   /** Omitted when the file has no tags. */
   tags?: string[];
+  /** Check warnings are hidden for this document. Omitted when they are not. */
+  warningsMuted?: true;
 };
 
 export type RackWarning = {
@@ -536,6 +539,7 @@ export function normalizeRackElevation(value: unknown): RackElevationDocument | 
     ports: readRows("ports", record.ports) as RackPort[],
     pdus: readRows("pdus", record.pdus) as RackPdu[],
     ...(tags ? { tags } : {}),
+    ...readWarningsMuted(record),
   };
 }
 

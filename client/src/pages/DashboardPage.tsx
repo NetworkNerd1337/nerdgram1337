@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useCommandHost } from "../components/commandPaletteContext";
@@ -110,7 +110,7 @@ import {
 } from "../lib/drag";
 import { applyDiagramPatch, parseDiagram } from "../lib/frontMatter";
 import { useDashboardDragScroll } from "../lib/dragScroll";
-import { attentionBadgeCount } from "../lib/attention";
+import { LibraryHealthContext } from "../lib/libraryHealth";
 import { draftsFromFiles, type ImportDraft } from "../lib/importDrafts";
 import { IMPORT_DATA_KEY, IMPORT_PRESET_KEY } from "../lib/importRecognize";
 import {
@@ -347,7 +347,7 @@ export function DashboardPage() {
     } else params.delete("trash");
     setSearchParams(params);
   };
-  const { summary } = useDiagramLintSummary(revision);
+  const { summary, attentionCount: problemCount, health: healthByPath } = useDiagramLintSummary(revision);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [trash, setTrash] = useState<TrashItem[]>([]);
   const [collision, setCollision] = useState<{
@@ -439,18 +439,6 @@ export function DashboardPage() {
     };
   }, [tree]);
 
-  const healthByPath = useMemo(() => {
-    const map = new Map<string, { errors: number; warnings: number; parse: boolean; muted: boolean }>();
-    for (const row of summary?.diagrams ?? []) {
-      map.set(row.path, {
-        errors: row.errors,
-        warnings: row.warnings,
-        parse: row.parse === true,
-        muted: row.muted === true,
-      });
-    }
-    return map;
-  }, [summary]);
 
   const metaByPath = useMemo(() => {
     const map = new Map<string, DiagramMeta>();
@@ -1478,8 +1466,6 @@ export function DashboardPage() {
   const folderNames = files.map((file) => file.name);
   const diagramNameIssue = modal?.type === "diagram" ? fileNameIssue(nameValue, folderNames) : null;
 
-  const problemCount =
-    summary?.status === "ready" && summary.checked != null ? attentionBadgeCount(summary.diagrams) : null;
   const heading = showTrash ? "Trash" : search.trim() ? "Search" : title;
   usePageTitle(pageTitle(heading));
 
@@ -1539,6 +1525,7 @@ export function DashboardPage() {
       : null;
 
   return (
+    <LibraryHealthContext.Provider value={healthByPath}>
     <LibraryActionsContext.Provider value={libraryActions}>
     <WorkspaceShell
       docs="dashboard"
@@ -2703,6 +2690,7 @@ export function DashboardPage() {
       ) : null}
     </WorkspaceShell>
     </LibraryActionsContext.Provider>
+    </LibraryHealthContext.Provider>
   );
 }
 
@@ -2735,7 +2723,7 @@ export function DiagramCard({
   meta,
   onTag,
   mtimeMs,
-  problems,
+  problems: ownProblems,
   favorited,
   dragging,
   onDragStart,
@@ -2788,6 +2776,8 @@ export function DiagramCard({
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
+  const libraryHealth = useContext(LibraryHealthContext);
+  const problems = ownProblems ?? libraryHealth?.get(path);
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const navigate = useNavigate();
   const menuTitle = bulkMenu?.title ?? label.name;
@@ -2842,7 +2832,7 @@ export function DiagramCard({
             onStatus={onThumbStatus}
           />
         )}
-        {previewSvg ? null : <DiagramHealthBadge health={health} thumbnailShowsParseError={parseError} />}
+        <DiagramHealthBadge health={health} thumbnailShowsParseError={parseError} />
         <Link className="card-thumb-open" to={href} draggable={false} aria-label={`Open ${label.name}`} />
       </div>
       <div className="card-body">
@@ -2886,7 +2876,7 @@ export function ListRow({
   meta,
   onTag,
   mtimeMs,
-  problems,
+  problems: ownProblems,
   favorited,
   dragging,
   onDragStart,
@@ -2936,6 +2926,8 @@ export function ListRow({
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
+  const libraryHealth = useContext(LibraryHealthContext);
+  const problems = ownProblems ?? libraryHealth?.get(path);
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
   const navigate = useNavigate();
   const menuTitle = bulkMenu?.title ?? label.name;

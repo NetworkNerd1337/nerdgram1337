@@ -18,7 +18,7 @@ import { validateMap } from "./cableMap/grid.js";
 import { traceStrand, validateFiber, type StrandHop } from "./cableMap/fiber.js";
 import { cableRackWarnings, type LinkedElevation } from "./cableMap/rackCheck.js";
 import { traceCable } from "./cableMap/views.js";
-import { circuitDirectory, runCircuitWarnings, strandCircuitWarnings } from "./strandCircuits.js";
+import { runCircuitWarnings, strandCircuitWarnings } from "./strandCircuits.js";
 import { circuitCsvRows, importCircuitTable } from "./circuits/csv.js";
 import { listCircuitInventories, readCircuitInventory, writeCircuitInventory } from "./circuits/store.js";
 import { CIRCUIT_TEMPLATES, circuitTemplateById } from "./circuits/templates.js";
@@ -44,11 +44,10 @@ import { listUserIpPlanTemplates, readUserIpPlanTemplate } from "./ipplans/userT
 import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
 import { rackHostContext, type HostCheckContext } from "./ipplans/hosts.js";
 import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "./ipplans/rackAddresses.js";
-import { readPlansForRack } from "./ipplans/rackLinks.js";
 import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { circuitEndWarnings } from "./circuits/ends.js";
-import { readCircuitEnds } from "./circuits/endsStore.js";
-import { readPortLinks } from "./deviceUsageStore.js";
+import { documentLibrary, type DocumentLibrary } from "./documentLibrary.js";
+import { documentWarningsMuted, type MutableWarnings } from "./documentMute.js";
 
 import { CABLE_IMPORT_FORMATS, TOOL_KIND_INFO, TOOL_KINDS, toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 
@@ -91,8 +90,8 @@ type Kind = {
   list: () => Promise<Record<string, unknown>[]>;
   read: (path: string) => Promise<{ path: string; hash: string; document: unknown }>;
   write: (path: string, document: unknown, options: ToolWriteOptions) => Promise<ToolWriteResult>;
-  /** `filePath` is the document's library path, for checks that read the documents linking it. */
-  warnings: (document: never, filePath: string) => unknown[] | Promise<unknown[]>;
+  /** `filePath` is the document's library path, for checks that read the documents linking it. `library` reads those. */
+  warnings: (document: never, filePath: string, library: DocumentLibrary) => unknown[] | Promise<unknown[]>;
   csvRows: (document: never) => string[][];
   importText: (text: string, name: string, options: ToolImportOptions) => ToolImport;
   builtinTemplates: readonly { id: string; title: string; description: string; tags: readonly string[]; summary: readonly string[] }[];
@@ -116,13 +115,13 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listCableMaps,
     read: readCableMap,
     write: writeCableMap,
-    warnings: async (document) => {
+    warnings: async (document, _filePath, library) => {
       const doc = document as Parameters<typeof validateMap>[0];
       return [
         ...validateMap(doc),
         ...validateFiber(doc).map((warning) => ({ fiberId: warning.id, message: warning.message })),
-        ...(await linkedRackWarnings(doc)),
-        ...(await unknownCircuitWarnings(doc)),
+        ...(await linkedRackWarnings(doc, library)),
+        ...(await unknownCircuitWarnings(doc, library)),
       ];
     },
     csvRows: (document) => documentCsvRows(document),
@@ -144,9 +143,9 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listCircuitInventories,
     read: readCircuitInventory,
     write: writeCircuitInventory,
-    warnings: async (document: CircuitInventoryDocument) => [
+    warnings: async (document: CircuitInventoryDocument, _filePath, library) => [
       ...validateInventory(document),
-      ...circuitEndWarnings(document, await readCircuitEnds()).map(({ circuitId, message }) => ({ circuitId, message })),
+      ...circuitEndWarnings(document, await library.circuitEnds()).map(({ circuitId, message }) => ({ circuitId, message })),
     ],
     csvRows: (document) => circuitCsvRows(document),
     importText: (text, name) => ignoredOnly(importCircuitTable(text, name)),
@@ -175,10 +174,10 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listRackElevations,
     read: readRackElevation,
     write: writeRackElevation,
-    warnings: async (document: RackElevationDocument, filePath: string) => [
+    warnings: async (document: RackElevationDocument, filePath, library) => [
       ...validateRackElevation(document),
-      ...(await linkedPlanWarnings(document, filePath)),
-      ...(await portLinkWarnings(document, filePath)),
+      ...(await linkedPlanWarnings(document, filePath, library)),
+      ...(await portLinkWarnings(document, filePath, library)),
     ],
     csvRows: (document) => rackElevationCsvRows(document),
     importText: (text, name) => ignoredOnly(importRackTable(text, name)),
@@ -193,7 +192,7 @@ const KINDS: Record<ToolKind, Kind> = {
     list: listIpPlans,
     read: readIpPlan,
     write: writeIpPlan,
-    warnings: async (document: IpPlanDocument) => validateIpPlan(document, await linkedRackContext(document)),
+    warnings: async (document: IpPlanDocument, _filePath, library) => validateIpPlan(document, await linkedRackContext(document, library)),
     csvRows: (document) => ipPlanCsvRows(document),
     importText: (text, name, options) => {
       const result = importIpPlanTable(text, name);
@@ -211,28 +210,29 @@ const KINDS: Record<ToolKind, Kind> = {
 
 /**
  * Device names and management addresses in the rack elevations a plan
- * links, for the host checks. A link that cannot be read is skipped. Empty
- * when the plan links no readable rack, so those checks are left out, as in
- * the editor.
+ * links, for the host checks. A link that cannot be read is a warning of its
+ * own. When the plan links no readable rack the device checks are left out, as
+ * in the editor.
  */
-async function linkedRackContext(document: IpPlanDocument): Promise<HostCheckContext> {
+async function linkedRackContext(document: IpPlanDocument, library: DocumentLibrary): Promise<HostCheckContext> {
   const racks = [];
+  const missingRacks: string[] = [];
   for (const link of document.rackElevations) {
     try {
-      racks.push((await readRackElevation(link)).document);
+      racks.push((await library.read("racks", link)).document);
     } catch {
-      // Missing or unreadable: no devices from it.
+      missingRacks.push(link);
     }
   }
-  return rackHostContext(racks);
+  return { ...rackHostContext(racks), missingRacks };
 }
 
 /**
  * Device management addresses checked against the plans that link this rack
  * elevation, as the Devices table shows them.
  */
-async function linkedPlanWarnings(document: RackElevationDocument, filePath: string): Promise<RackWarning[]> {
-  const plans = await readPlansForRack(filePath);
+async function linkedPlanWarnings(document: RackElevationDocument, filePath: string, library: DocumentLibrary): Promise<RackWarning[]> {
+  const plans = await library.plansForRack(filePath);
   if (plans.length === 0) return [];
   return [...rackPlanAddressWarnings(document.devices, plans), ...rackPlanVlanWarnings(document.ports, plans)].map((warning) => ({
     table: warning.portId ? "ports" : "devices",
@@ -242,22 +242,22 @@ async function linkedPlanWarnings(document: RackElevationDocument, filePath: str
 }
 
 /** Cable runs and circuits that do not fit the elevation's device ports, as the Ports table shows them. */
-async function portLinkWarnings(document: RackElevationDocument, filePath: string): Promise<RackWarning[]> {
-  return (await readPortLinks(filePath, document)).warnings.map((warning) => ({ table: "ports", rowId: "", message: warning.message }));
+async function portLinkWarnings(document: RackElevationDocument, filePath: string, library: DocumentLibrary): Promise<RackWarning[]> {
+  return (await library.portLinks(filePath, document)).warnings.map((warning) => ({ table: "ports", rowId: "", message: warning.message }));
 }
 
 /**
  * A cable map's runs checked against the rack elevations it links, as the
  * schedule shows them. A link that cannot be read is a warning of its own.
  */
-async function linkedRackWarnings(document: CableMapDocument): Promise<{ runId: string; message: string }[]> {
+async function linkedRackWarnings(document: CableMapDocument, library: DocumentLibrary): Promise<{ runId: string; message: string }[]> {
   const links = document.rackElevations ?? [];
   if (links.length === 0) return [];
   const elevations: LinkedElevation[] = [];
   const missing: { runId: string; message: string }[] = [];
   for (const link of links) {
     try {
-      elevations.push({ path: link, document: (await readRackElevation(link)).document });
+      elevations.push({ path: link, document: (await library.read("racks", link)).document });
     } catch {
       missing.push({ runId: "", message: `Linked rack elevation ${link} could not be read.` });
     }
@@ -269,10 +269,12 @@ async function linkedRackWarnings(document: CableMapDocument): Promise<{ runId: 
  * Runs and strands whose circuit no inventory lists, as the schedule and the
  * strand table show them. A library with no circuit inventory is not checked.
  */
-async function unknownCircuitWarnings(document: CableMapDocument): Promise<{ runId?: string; fiberId?: string; message: string }[]> {
-  const inventories = await listCircuitInventories();
-  if (inventories.length === 0) return [];
-  const known = circuitDirectory(inventories);
+async function unknownCircuitWarnings(
+  document: CableMapDocument,
+  library: DocumentLibrary,
+): Promise<{ runId?: string; fiberId?: string; message: string }[]> {
+  const known = await library.circuitIds();
+  if (!known) return [];
   return [...runCircuitWarnings(document, known), ...strandCircuitWarnings(document, known)];
 }
 
@@ -441,8 +443,14 @@ export async function trashToolDocument(filePath: unknown, kind?: ToolKind, lock
 
 export async function checkToolDocument(filePath: unknown, kind?: ToolKind) {
   const read = await readToolDocument(filePath, kind);
-  const warnings = await KINDS[read.kind].warnings(read.document as never, read.path);
-  return { kind: read.kind, path: read.path, hash: read.hash, warnings };
+  const muted = documentWarningsMuted(read.document as MutableWarnings);
+  const warnings = muted ? [] : await documentWarnings(read.kind, read.document, read.path, documentLibrary());
+  return { kind: read.kind, path: read.path, hash: read.hash, warnings, muted };
+}
+
+/** The warnings for a document already in hand, muted or not. */
+export async function documentWarnings(kind: ToolKind, document: unknown, filePath: string, library: DocumentLibrary): Promise<unknown[]> {
+  return KINDS[kind].warnings(document as never, filePath, library);
 }
 
 export async function toolDocumentCsv(filePath: unknown, kind?: ToolKind) {

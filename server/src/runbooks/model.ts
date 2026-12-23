@@ -4,6 +4,7 @@
  * review. It has change record fields and a list of steps. It is not a diagram,
  * a cable map, or a circuit inventory.
  */
+import { readWarningsMuted } from "../documentMute.js";
 
 export const RUNBOOK_EXT = ".runbook.json";
 export const RUNBOOK_KIND = "nerdgram.runbook";
@@ -247,6 +248,8 @@ export type RunbookDocument = {
   steps: RunbookStep[];
   /** Omitted when the file has no tags. */
   tags?: string[];
+  /** Check warnings are hidden for this document. Omitted when they are not. */
+  warningsMuted?: true;
 };
 
 export type RunbookWarning = {
@@ -358,6 +361,7 @@ export function normalizeRunbook(value: unknown): RunbookDocument | null {
     fields,
     steps,
     ...(tags ? { tags } : {}),
+    ...readWarningsMuted(record),
   };
 }
 

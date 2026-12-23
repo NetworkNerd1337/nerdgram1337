@@ -156,7 +156,9 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]` lists every document that holds one value, with each match on its own line: where it is, the field, and the value. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. `--kinds` limits the document kinds. `--json` prints the `GET /api/v1/find` body.
 
-`nerdgram check <document>` prints the warnings the editor shows for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The file extension picks the kind. It exits 1 when there is a warning, so a CI job can fail on it, and 0 when there is none. A diagram uses `nerdgram lint`.
+`nerdgram check <document>` prints the warnings the editor shows for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The file extension picks the kind. It exits 1 when there is a warning, so a CI job can fail on it, and 0 when there is none. When the document has its warnings muted, the list is empty and `--json` has `muted: true`. A diagram uses `nerdgram lint`.
+
+`nerdgram lint` also takes one of those documents, and `nerdgram lint` with no path checks them all with the diagrams. It treats their findings the way it treats a diagram's: a file that is not valid is an error and exits 1, and a warning exits 1 only with `--strict`. Use `check` to fail on any warning in one document. A document file on disk is checked by itself, with no server and without the checks against other documents.
 
 `nerdgram impact device|pdu|cable|fiber|circuit <document> <name>` lists what depends on one item, the same as the [Impact view](features.md#impact-view). `<document>` is the rack elevation, cable map, or circuit inventory that holds it, and `<name>` is its name or row id. A name that two rows share is refused, and the message asks for the row id. It covers recorded cabling only, not routing or failover.
 

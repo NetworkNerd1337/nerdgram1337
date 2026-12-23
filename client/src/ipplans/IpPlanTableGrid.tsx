@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import {
   useEffect,
   useId,
@@ -543,15 +544,11 @@ export function IpPlanTableGrid({
               ))}
             </datalist>
           ))}
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning, index) => (
-              <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length} onChange={locked ? undefined : onChange}>
+        {warnings.map((warning, index) => (
+          <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
+        ))}
+      </CheckWarnings>
       {nextFree && !locked ? (
         <NextFreeSubnetDialog
           doc={doc}

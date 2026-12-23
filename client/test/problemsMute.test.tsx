@@ -91,7 +91,7 @@ describe("muted warnings in the editor and attention counts", () => {
     expect(attentionRows(loud, []).map((row) => row.path)).toEqual(["Loud.mmd"]);
     expect(attentionRows([], []).map((row) => row.path)).toEqual([]);
     expect(attentionRows(withError, []).map((row) => row.path)).toEqual(["Loud.mmd", "Bad.mmd"]);
-    expect(mutedWarningNote(1)).toBe("1 diagram has muted warnings");
-    expect(mutedWarningNote(7)).toBe("7 diagrams have muted warnings");
+    expect(mutedWarningNote(1)).toBe("1 file has muted warnings");
+    expect(mutedWarningNote(7)).toBe("7 files have muted warnings");
   });
 });

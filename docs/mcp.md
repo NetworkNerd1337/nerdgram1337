@@ -218,7 +218,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_search` | **`q`**, `names`, `contents` (default true), `regex`, `limit`, `cursor` | `hits` and `truncated`, plus `total` and `nextCursor` when paged |
 | `nerdgram_get` | **`path`**, `bakeLabels` | `path`, `name`, `content`, `hash`, `mtimeMs`, and `size`. With `bakeLabels: true`, `content` has the diagram's IP, cable, and circuit labels written in and the label settings removed, and `labels` is `baked`. The file is not changed |
 | `nerdgram_export` | `path` (omit for the whole workspace) | `files`: every diagram under the folder, with its source |
-| `nerdgram_lint` | `path` or `source`, not both. Omit both to lint the workspace | `diagnostics` for one diagram. For the workspace, `diagrams`, `unreadable`, `muted`, `checked`, and `relinted` |
+| `nerdgram_lint` | `path` or `source`, not both. Omit both to lint the workspace | `diagnostics` for one diagram or tool document. For the workspace, `diagrams`, `unreadable`, `muted`, `checked`, and `relinted`, and the tool documents under `documents` |
 | `nerdgram_render` | `path` or `source`, **`format`** (`svg` or `png`), `background` (a hex color), `lens` (`physical`, `switching`, `routing`, `wan`, or `everything`), `view` (`l1`, `l2`, `l3`, `circuits`, `vlan:<id>`, `vrf:<name>`, `site:<name>`, or `subnet:<prefix>`) | `{format, svg}`, or `{format, path, uri}` and a resource link for PNG |
 | `nerdgram_history` | **`path`**, `limit`, `cursor` | `revisions`, `retention`, `baselineCap`, and `baselineCount` |
 | `nerdgram_diff` | **`path`**, **`from`**, **`to`** (a revision id, a baseline name, or `current`) | `summary`, `counts`, `nodes`, `edges`, `clicks`, `subgraphs`, `text`, and `markdown`. The file is not changed |
@@ -236,7 +236,7 @@ These are the arguments of the diagram tools. A name in **bold** is required. Th
 | `nerdgram_replace_apply` | The preview arguments and **`files`** (`path`, `hash`, `skipMatchIds`) | `changed`, `skipped`, `errors`, `totals`, and `operationId` |
 | `nerdgram_baseline` | **`path`**, `name` (required without `id`), `note`, `id` (an existing revision) | The revision: `id`, `name`, `note`, `namedAt`, and `hash` |
 
-`nerdgram_lint` with neither `path` nor `source` checks every diagram in the workspace, the same as `GET /api/v1/lint`. A diagram that links an IP plan, cable map, or circuit inventory also gets the [linked-data warnings](features.md#linked-data-checks), whose `ruleId` starts with `linked-`. `nerdgram_generate` and `nerdgram_upsert` do not take `mapping`, `shape`, `split`, or `dataName`. CSV and JSON columns are matched from the headers. Use `/api/v1/generate` for those fields.
+`nerdgram_lint` with neither `path` nor `source` checks every diagram and tool document in the workspace, the same as `GET /api/v1/lint`. A diagram that links an IP plan, cable map, or circuit inventory also gets the [linked-data warnings](features.md#linked-data-checks), whose `ruleId` starts with `linked-`. `nerdgram_generate` and `nerdgram_upsert` do not take `mapping`, `shape`, `split`, or `dataName`. CSV and JSON columns are matched from the headers. Use `/api/v1/generate` for those fields.
 
 There is no undo tool for a replace. Send the `operationId` from `nerdgram_replace_apply` as `id` to `POST /api/v1/replace/undo`, or use **Undo** in the browser.
 
