@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parseSvg, walkSvg } from "../svgTree.js";
 import { sanitizeThumbnailSvg } from "../thumbnails.js";
 
 const DROP = new Set(["script", "foreignobject", "iframe", "object", "embed", "link", "meta", "base"]);
@@ -12,28 +12,26 @@ const DROP = new Set(["script", "foreignobject", "iframe", "object", "embed", "l
 export function sanitizeSvg(svg: string): string {
   const trimmed = svg.trim();
   if (!trimmed) return svg;
-  const $ = cheerio.load(trimmed, { xml: true });
-  $("*").each((_, el) => {
-    if (el.type !== "tag") return;
+  const $ = parseSvg(trimmed);
+  walkSvg($, (el) => {
+    if (el.type !== "tag") return "keep";
     const name = el.name.toLowerCase();
-    if (DROP.has(name)) {
-      $(el).remove();
-      return;
-    }
+    if (DROP.has(name)) return "remove";
     for (const attr of Object.keys(el.attribs ?? {})) {
       const lower = attr.toLowerCase();
       const value = el.attribs[attr] ?? "";
       if (lower.startsWith("on") || lower.includes(":on")) {
-        $(el).removeAttr(attr);
+        delete el.attribs[attr];
         continue;
       }
       if (lower === "href" || lower === "src" || lower.endsWith(":href")) {
-        if (isActiveUrl(value)) $(el).removeAttr(attr);
+        if (isActiveUrl(value)) delete el.attribs[attr];
       }
       if (lower === "style" && /javascript\s*:|expression\s*\(|behavior\s*:|-moz-binding|@import/i.test(value)) {
-        $(el).removeAttr(attr);
+        delete el.attribs[attr];
       }
     }
+    return "keep";
   });
   return sanitizeThumbnailSvg($.xml());
 }
