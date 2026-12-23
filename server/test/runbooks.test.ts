@@ -9,7 +9,7 @@ import { importStepTable, runbookCsvRows, stepCsvRows, stepImportSummary, visibl
 import { diffRunbookText } from "../src/runbooks/diff.js";
 import { phaseOrder, runbookMarkdown } from "../src/runbooks/markdown.js";
 import { runbookPreviewSvg } from "../src/runbooks/preview.js";
-import { isSyncedFile } from "../src/sync/layout.js";
+import { isDataFile, syncFilter } from "../src/sync/layout.js";
 import {
   addStep,
   bulkEditSteps,
@@ -388,7 +388,9 @@ describe("change runbook files", () => {
 
   it("is not treated as diagram data", () => {
     expect(dataFileExtension("Edge.runbook.json")).toBe("");
-    expect(isSyncedFile("Changes/Edge.runbook.json")).toBe(false);
+    expect(isDataFile("Changes/Edge.runbook.json")).toBe(false);
+    expect(syncFilter(false)("Changes/Edge.runbook.json")).toBe(false);
+    expect(syncFilter(true)("Changes/Edge.runbook.json")).toBe(true);
   });
 
   it("creates, lists, reads, and refuses to overwrite by accident", async () => {

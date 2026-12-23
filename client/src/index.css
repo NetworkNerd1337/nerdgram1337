@@ -7191,6 +7191,10 @@ button.status-pill {
   gap: 0.5rem;
 }
 
+.sync-card .sync-check + .modal-actions {
+  margin-top: var(--dialog-gap);
+}
+
 .sync-check input {
   width: auto;
   flex: none;

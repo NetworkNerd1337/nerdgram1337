@@ -939,10 +939,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({}),
     }),
-  connectGithub: (input: { name?: string; private?: boolean; confirmNonEmpty?: boolean }) =>
+  connectGithub: (input: { name?: string; private?: boolean; confirmNonEmpty?: boolean; documents?: boolean }) =>
     request<SyncStatus>("/api/sync/connect", {
       method: "POST",
       body: JSON.stringify(input),
+    }),
+  setSyncDocuments: (include: boolean) =>
+    request<SyncStatus>("/api/sync/documents", {
+      method: "POST",
+      body: JSON.stringify({ include }),
     }),
   syncNow: () =>
     request<SyncStatus>("/api/sync/now", {

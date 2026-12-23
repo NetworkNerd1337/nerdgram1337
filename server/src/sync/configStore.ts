@@ -10,6 +10,8 @@ export type SyncConfig = {
   owner: string | null;
   repo: string | null;
   private: boolean;
+  /** Sync tool documents too. Null when sync was turned on by a release that did not have the choice. */
+  documents: boolean | null;
   htmlUrl: string | null;
   remoteUrl: string | null;
   branch: string;
@@ -28,6 +30,7 @@ export function emptyConfig(): SyncConfig {
     owner: null,
     repo: null,
     private: true,
+    documents: null,
     htmlUrl: null,
     remoteUrl: null,
     branch: BRANCH,
@@ -55,6 +58,7 @@ export async function loadConfig(): Promise<SyncConfig> {
       config.owner = typeof parsed.owner === "string" ? parsed.owner : null;
       config.repo = typeof parsed.repo === "string" ? parsed.repo : null;
       config.private = parsed.private !== false;
+      config.documents = typeof parsed.documents === "boolean" ? parsed.documents : null;
       config.htmlUrl = typeof parsed.htmlUrl === "string" ? parsed.htmlUrl : null;
       config.remoteUrl = typeof parsed.remoteUrl === "string" ? parsed.remoteUrl : null;
       config.branch = typeof parsed.branch === "string" && parsed.branch ? parsed.branch : BRANCH;

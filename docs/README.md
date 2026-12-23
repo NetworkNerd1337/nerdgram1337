@@ -12,7 +12,7 @@ Guides for installing NerdGram1337, using it, and working on it. These pages shi
 - [Translators](translators.md). A saved export becomes network JSON. The command does not log in.
 - [Design exports](exports.md). A diagram and its network JSON can be written as a pyATS testbed, a lab file, or an inventory. Credentials are placeholders.
 - [Schema compatibility](schema/README.md). Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
-- [GitHub sync](github-sync.md). GitHub sync is optional.
+- [GitHub sync](github-sync.md). Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
 - [Configuration](configuration.md). Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
 - [Team use](team-use.md). One instance on the LAN, or several instances on one shared library. There are no accounts.
 - [Automation API](api.md). `/api/v1` is for scripts, CI, and other tools.

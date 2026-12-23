@@ -109,9 +109,15 @@ Use SMB or NFS. The folder has to show new and removed files promptly. A stale c
 
 GitHub sync is optional. Use it when the cloud is allowed and you do not want one shared folder.
 
-Each install keeps its own copy of one repository. Sync copies diagrams and their data files. It does not copy `.meta` or `.templates/`, so trash, bookmarks, presets, history, and user templates are not shared that way. There is no live lock that says who has a diagram open.
+Each install keeps its own copy of one repository.
 
-If two people change the same diagram before either one syncs, the conflict screen asks which version to keep. [GitHub sync](github-sync.md) has the setup.
+- **Shared:** diagrams, their data files, and tool documents when each install includes them.
+- **Not shared:** Trash, bookmarks, presets, history, and user templates. No lock shows who has a file open.
+- **Sending** is automatic. **Receiving** is not: each person selects **Pull**.
+- When two people change the same file, the second one chooses which copy to keep.
+- Every install must run the same release. See [Use the same release](github-sync.md#use-the-same-release).
+
+[GitHub sync](github-sync.md) has the setup.
 
 ## See also
 

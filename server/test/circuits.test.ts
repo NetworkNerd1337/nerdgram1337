@@ -7,7 +7,7 @@ import { dataFileExtension } from "../src/dataFiles.js";
 import { listWorkspaceTags } from "../src/tags.js";
 import { circuitCsvRows, circuitRowsForColumns, importCircuitTable, visibleCircuitRows } from "../src/circuits/csv.js";
 import { diffCircuitText } from "../src/circuits/diff.js";
-import { isSyncedFile } from "../src/sync/layout.js";
+import { isDataFile, syncFilter } from "../src/sync/layout.js";
 import {
   addCircuit,
   bulkEditCircuits,
@@ -319,7 +319,9 @@ describe("circuit inventory files", () => {
   it("is not treated as diagram data", () => {
     expect(dataFileExtension("WAN.circuits.json")).toBe("");
     expect(dataFileExtension("WAN.json")).toBe(".json");
-    expect(isSyncedFile("Sites/WAN.circuits.json")).toBe(false);
+    expect(isDataFile("Sites/WAN.circuits.json")).toBe(false);
+    expect(syncFilter(false)("Sites/WAN.circuits.json")).toBe(false);
+    expect(syncFilter(true)("Sites/WAN.circuits.json")).toBe(true);
   });
 
   it("creates, lists, reads, and refuses to overwrite by accident", async () => {

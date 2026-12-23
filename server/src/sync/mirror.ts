@@ -14,7 +14,7 @@ import {
   ensureAccessToken,
   refreshAfterUnauthorized,
 } from "./github.js";
-import { isSyncedFile, listUserFilesDetailed } from "./layout.js";
+import { listUserFilesDetailed, type SyncFilter } from "./layout.js";
 import { rememberSecret, scrubError } from "./redact.js";
 
 const nodeFs = fs;
@@ -99,13 +99,23 @@ export async function readRemoteUrl(dir: string): Promise<string | null> {
   }
 }
 
-const README = `# NerdGram diagrams
+const README = `# NerdGram library
 
-This repository is a copy of diagrams from NerdGram1337.
+This repository is a copy of a NerdGram1337 library.
 
-The files are Mermaid \`.mmd\` diagrams, plus \`.csv\`, \`.json\`, \`.network.json\`, \`.cdp\`, and \`.lldp\` data files stored next to a generated diagram. Favorites, syntax overrides, trash, version history, thumbnails, the search index, and the GitHub token stay on the computer that runs NerdGram. They are not in this repository.
+| File | What it is |
+| --- | --- |
+| \`.mmd\` | Mermaid diagram |
+| \`.csv\`, \`.json\`, \`.cdp\`, \`.lldp\`, \`.route\`, \`.arpmac\` | Data a diagram was made from |
+| \`.cablemap.json\` | Cable map |
+| \`.circuits.json\` | Circuit inventory |
+| \`.runbook.json\` | Change runbook |
+| \`.racks.json\` | Rack elevation |
+| \`.ipplan.json\` | IP and VLAN plan |
 
-Editing a file on GitHub does not change NerdGram until you pull in the app. NerdGram will not force-push over commits made here.
+An edit made here reaches NerdGram when someone selects **Pull** in Settings. NerdGram never force-pushes, and it leaves other files in this repository alone. You can change this README.
+
+Bookmarks, Trash, version history, and the GitHub token stay on the computer that runs NerdGram.
 `;
 
 const GITIGNORE = `# Tokens, trash, history, and caches are not copied into this repository.
@@ -117,6 +127,8 @@ const GITATTRIBUTES = `*.mmd text eol=lf
 *.json text eol=lf
 *.cdp text eol=lf
 *.lldp text eol=lf
+*.route text eol=lf
+*.arpmac text eol=lf
 `;
 
 const STARTER_FILES: readonly { path: string; text: string }[] = [
@@ -172,19 +184,19 @@ export async function loadIndex(dir: string, commit: string, include: (filepath:
 }
 
 /** Take the files NerdGram does not sync from `commit`, so a merge keeps them as they are on GitHub. */
-export async function keepOtherFiles(dir: string, commit: string): Promise<void> {
-  await loadIndex(dir, commit, (filepath) => !isSyncedFile(filepath));
+export async function keepOtherFiles(dir: string, commit: string, synced: SyncFilter): Promise<void> {
+  await loadIndex(dir, commit, (filepath) => !synced(filepath));
 }
 
-/** Copy user diagrams into the mirror and delete mirror diagrams that are gone locally. */
-export async function copyDataToMirror(dataRoot: string, dir: string): Promise<string[]> {
-  const listed = await listUserFilesDetailed(dataRoot);
+/** Copy synced files into the mirror and delete the ones that are gone locally. */
+export async function copyDataToMirror(dataRoot: string, dir: string, synced: SyncFilter): Promise<string[]> {
+  const listed = await listUserFilesDetailed(dataRoot, synced);
   const desired = listed.files;
   const preserve = new Set(listed.unreadable.map((item) => item.path));
   await addStarterFiles(dir);
   const changed: string[] = [];
   for (const [rel, content] of desired) {
-    const abs = mirrorFile(dir, rel);
+    const abs = path.join(dir, ...rel.split("/"));
     const current = await readTextIfFile(abs);
     if (current === content) continue;
     await fsp.mkdir(path.dirname(abs), { recursive: true });
@@ -195,9 +207,14 @@ export async function copyDataToMirror(dataRoot: string, dir: string): Promise<s
   return changed;
 }
 
-export async function commitMirror(dir: string, message: string, parents?: string[]): Promise<string | null> {
+export async function commitMirror(
+  dir: string,
+  message: string,
+  synced: SyncFilter,
+  parents?: string[],
+): Promise<string | null> {
   // Other files in the repository are not in the working folder. They stay as the index has them.
-  const matrix = await git.statusMatrix({ fs: nodeFs, dir, filter: isSyncedFile });
+  const matrix = await git.statusMatrix({ fs: nodeFs, dir, filter: synced });
   for (const [filepath, inHead, workdir, stage] of matrix) {
     if (inHead === 1 && workdir === 1 && stage === 1) continue;
     if (inHead === 0 && workdir === 0 && stage === 0) continue;
@@ -207,7 +224,7 @@ export async function commitMirror(dir: string, message: string, parents?: strin
 
   const head = await headOid(dir);
   const parentOids = parents && parents.length > 0 ? parents : head ? [head] : [];
-  const text = message.trim() || "Update diagrams";
+  const text = message.trim() || "Update library";
   // A one-parent commit whose tree matches that parent is an empty commit.
   // A merge still records both parents when the tree matches one side.
   const onlyParentIsHead = parentOids.length === 1 && parentOids[0] === head;
@@ -342,7 +359,7 @@ export async function isAncestor(dir: string, ancestor: string, oid: string): Pr
   }
 }
 
-export async function readUserFilesAt(dir: string, ref: string): Promise<Map<string, string>> {
+export async function readUserFilesAt(dir: string, ref: string, include: SyncFilter): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let oid = ref;
   try {
@@ -357,7 +374,7 @@ export async function readUserFilesAt(dir: string, ref: string): Promise<Map<str
     return out;
   }
   for (const filepath of files) {
-    if (!isSyncedFile(filepath)) continue;
+    if (!include(filepath)) continue;
     const { blob } = await git.readBlob({ fs: nodeFs, dir, oid, filepath });
     out.set(filepath, Buffer.from(blob).toString("utf8"));
   }
@@ -377,13 +394,6 @@ async function authHeaders(): Promise<Record<string, string>> {
   const token = await ensureAccessToken();
   if (!token) return {};
   return { Authorization: gitBasicAuthorization(token) };
-}
-
-function mirrorFile(dir: string, relativePath: string): string {
-  if (!isSyncedFile(relativePath)) {
-    throw httpFail(400, "Invalid path", "invalid");
-  }
-  return path.join(dir, ...relativePath.split("/"));
 }
 
 async function readTextIfFile(file: string): Promise<string | null> {
@@ -426,7 +436,7 @@ async function deleteExtra(
       continue;
     }
     if (preserve.has(rel)) continue;
-    if (entry.name.startsWith(".") || !isSyncedFile(rel) || !desired.has(rel)) {
+    if (!desired.has(rel)) {
       await fsp.rm(abs, { force: true });
     }
   }

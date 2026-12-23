@@ -26,7 +26,8 @@ import { SettingsCard, SettingsCardsProvider } from "../components/SettingsCard"
 import { useSettingsCards } from "../lib/settingsCardModel";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
-import { githubSyncStatusCopy } from "../lib/githubSyncStatus";
+import { confirmChoice } from "../lib/confirmChoice";
+import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
@@ -158,6 +159,7 @@ export function SettingsPage() {
   useDateTimeFormat();
   usePageTitle(pageTitle("Settings"));
   const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [includeDocuments, setIncludeDocuments] = useState(true);
   const [clientId, setClientId] = useState("");
   const [repoName, setRepoName] = useState("nerdgram-diagrams");
   const [isPrivate, setIsPrivate] = useState(true);
@@ -185,7 +187,6 @@ export function SettingsPage() {
       const next = await api.syncStatus();
       setStatus(next);
       setClientId((current) => current || next.clientId || "");
-      if (next.error) setError(next.error.message);
     } catch (err) {
       setError(messageOf(err));
     }
@@ -205,7 +206,6 @@ export function SettingsPage() {
       (next) => {
         setStatus(next);
         setClientId((current) => current || next.clientId || "");
-        if (next.error) setError(next.error.message);
       },
       (err: unknown) => setError(messageOf(err)),
     );
@@ -235,6 +235,36 @@ export function SettingsPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const chooseDocuments = async (include: boolean) => {
+    if (include) {
+      const isPublic = status?.repo?.private === false;
+      const accepted = await confirmChoice({
+        title: "Send tool documents to GitHub?",
+        message: (
+          <>
+            Your cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans
+            will be copied to <strong>{status?.repo ? `${status.repo.owner}/${status.repo.name}` : "the repository"}</strong>. {SYNC_DOCUMENTS_NOTE}{" "}
+            {isPublic ? "This repository is public, so anyone can read them." : "The repository is private."}
+          </>
+        ),
+        confirmLabel: "Include them",
+      });
+      if (!accepted) return;
+    }
+    await run(async () => {
+      const next = await api.setSyncDocuments(include);
+      setNotice(
+        !include
+          ? "Tool documents are not synced. Copies already on GitHub were left as they are."
+          : next.conflicts.length > 0
+            ? "Some documents differ from the ones on GitHub. Choose which copy to keep."
+            : next.error
+              ? next.error.message
+              : "Tool documents are synced now.",
+      );
+    });
   };
 
   const sidebar = useSidebarWidth();
@@ -279,11 +309,16 @@ export function SettingsPage() {
           <UpdateSettingsFields />
         </SettingsCard>
         </SettingsColumns>
-        <SettingsCard id="github-sync" title="GitHub sync" summary={syncCopy?.label ?? "Optional backup of diagrams to a private repository."}>
+        <SettingsCard id="github-sync" title="GitHub sync" summary={syncCopy?.label ?? "Optional backup of the library to a private repository."}>
           <p>
-            GitHub sync keeps a private repository you own as a backup of the diagrams on this
-            computer. You keep editing the local copies.
+            GitHub sync keeps a copy of your library in a GitHub repository you own. You keep editing
+            the files on this computer.
           </p>
+          <ul className="sync-steps">
+            <li>Edits are sent after {idleSeconds} seconds without a change. A rename, move, or delete is sent right away.</li>
+            <li>Changes made on GitHub come in only when you select <strong>Pull</strong>.</li>
+            <li>Bookmarks, Trash, history, and the sign-in token are never uploaded.</li>
+          </ul>
           {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} /> : null}
           {syncCopy && syncCopy.state !== "setup" ? (
             <p className="sync-status" data-state={syncCopy.state} data-testid="github-sync-status">
@@ -370,12 +405,6 @@ export function SettingsPage() {
               </div>
             </>
           ) : null}
-          <p>
-            Typing is saved locally right away. GitHub commits wait until the workspace has been idle
-            for {idleSeconds} seconds, so autosave does not create a commit per keystroke. Renames,
-            moves, deletes, and imports commit after about a second. Favorites, trash, history,
-            thumbnails, and the token are not pushed to GitHub. They stay in the library.
-          </p>
         </SettingsCard>
 
         {error ? <div className="error-banner">{error}</div> : null}
@@ -421,6 +450,21 @@ export function SettingsPage() {
             {localPeer === false ? (
               <p>From another machine this stays private. A different repository is chosen on the NerdGram machine.</p>
             ) : null}
+            <label className="sync-check">
+              <input
+                type="checkbox"
+                data-testid="sync-documents-connect"
+                checked={includeDocuments}
+                onChange={(event) => setIncludeDocuments(event.target.checked)}
+              />
+              {SYNC_DOCUMENTS_LABEL}
+            </label>
+            {includeDocuments ? (
+              <p>
+                {SYNC_DOCUMENTS_NOTE}
+                {localPeer !== false && !isPrivate ? " Anyone can read a public repository." : ""}
+              </p>
+            ) : null}
             {needsConfirm ? (
               <label className="sync-check">
                 <input
@@ -446,6 +490,7 @@ export function SettingsPage() {
                           : repoName.trim() || "nerdgram-diagrams",
                       private: localPeer === false ? true : isPrivate,
                       confirmNonEmpty,
+                      documents: includeDocuments,
                     });
                     setNotice(
                       next.conflicts.length > 0
@@ -459,6 +504,28 @@ export function SettingsPage() {
                 }
               >
                 Create repository and sync
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {status?.enabled && status.documents === null ? (
+          <section className="sync-card" data-testid="sync-documents-ask">
+            <h2>Back up your other documents too?</h2>
+            <p>
+              GitHub sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, and IP and
+              VLAN plans.{" "}
+              {status.documentsLeftOut > 0
+                ? `This library has ${status.documentsLeftOut} that ${status.documentsLeftOut === 1 ? "is" : "are"} not backed up. `
+                : ""}
+              Nothing is sent until you choose.
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void chooseDocuments(false)}>
+                Leave them out
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void chooseDocuments(true)}>
+                Include them
               </button>
             </div>
           </section>
@@ -487,10 +554,22 @@ export function SettingsPage() {
                 <dd>{formatWhen(status.lastSyncAt)}</dd>
               </div>
               <div>
-                <dt>Pending</dt>
-                <dd>{status.pending ? "Yes, waiting to push" : "No"}</dd>
+                <dt>Waiting to send</dt>
+                <dd>{status.pending ? "Yes" : "No"}</dd>
               </div>
             </dl>
+            {status.documents !== null ? (
+              <label className="sync-check">
+                <input
+                  type="checkbox"
+                  data-testid="sync-documents"
+                  checked={status.documents}
+                  disabled={busy}
+                  onChange={(event) => void chooseDocuments(event.target.checked)}
+                />
+                {SYNC_DOCUMENTS_LABEL}
+              </label>
+            ) : null}
             {status.behind > 0 || status.error?.code === "not_fast_forward" ? (
               <p>
                 GitHub has changes that are not on this computer yet. Select <strong>Pull</strong> to
@@ -505,8 +584,8 @@ export function SettingsPage() {
                 onClick={() =>
                   void run(async () => {
                     const next = await api.syncNow();
-                    setNotice(next.error ? next.error.message : "Sync finished.");
                     if (next.error) setError(next.error.message);
+                    else setNotice("Sync finished.");
                   })
                 }
               >
@@ -548,13 +627,7 @@ export function SettingsPage() {
               <article key={conflict.path} className="sync-conflict">
                 <h3>{conflict.path}</h3>
                 <p>
-                  {conflict.locked
-                    ? "This file is open in an editor. Close it before using the GitHub copy."
-                    : conflict.reason === "remote_deleted"
-                      ? "This file was deleted on GitHub and changed on this computer."
-                      : conflict.reason === "local_deleted"
-                        ? "This file was deleted on this computer and changed on GitHub."
-                        : "Both copies changed."}
+                  {syncConflictText(conflict)}
                 </p>
                 <div className="compare-grid">
                   <div>
@@ -582,7 +655,7 @@ export function SettingsPage() {
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={busy || conflict.remotePreview == null}
+                    disabled={busy || conflict.remotePreview == null || conflict.reason === "damaged"}
                     onClick={() =>
                       void run(async () => {
                         await api.resolveGithub([{ path: conflict.path, choice: "both" }]);
@@ -625,14 +698,14 @@ export function SettingsPage() {
                   ? ` Revoke the app any time at ${result.revokeUrl}.`
                   : "";
               setNotice(
-                `Disconnected. The local mirror and saved authorization on this computer were removed. The GitHub repository stays in your account. Your diagrams stay in the local folder.${revoke}`,
+                `Disconnected. The local mirror and saved authorization on this computer were removed. The GitHub repository stays in your account. Your files stay in the local folder.${revoke}`,
               );
             });
           }}
         >
           <p>
             NerdGram will delete the local mirror and the saved authorization on this computer.
-            The GitHub repository stays in your account. Your diagrams in the local folder stay
+            The GitHub repository stays in your account. Your files in the local folder stay
             put. This does not delete the OAuth app you created.
           </p>
         </Modal>

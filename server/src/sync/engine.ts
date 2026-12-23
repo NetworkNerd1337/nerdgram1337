@@ -3,11 +3,14 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { writeDataFile } from "../diagramDataFiles.js";
 import { withoutSightingNotes } from "../diagramSightings.js";
+import { assertDataWritable } from "../dataHealth.js";
+import { isReadableDocument } from "../documentDiagnostics.js";
+import { snapshotPrevious } from "../history.js";
 import { captureDiagramSightings, deleteItem, readFile, writeFile } from "../fsStore.js";
 import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
-import { httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
+import { atomicWriteText, hashContent, httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
 import { remoteSyncConnectError } from "../security.js";
 import type { SyncConfig } from "./configStore.js";
 import { clientIdOf, emptyConfig, loadConfig, saveConfig } from "./configStore.js";
@@ -44,12 +47,16 @@ import { clearRememberedSecrets, redactText } from "./redact.js";
 import {
   configPath,
   conflictsPath,
+  countToolDocuments,
   isDataFile,
-  isSyncedFile,
+  isSyncableFile,
   listUserFilesDetailed,
   mirrorPath,
   removePrivateFile,
+  syncFilter,
+  toolDocumentKind,
   writePrivateFile,
+  type SyncFilter,
 } from "./layout.js";
 import {
   commitMirror,
@@ -71,7 +78,11 @@ export type SyncChoice = "local" | "remote" | "both";
 
 export type PublicConflict = {
   path: string;
-  reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted";
+  /**
+   * `documents_missing`: every tool document left the repository at once, which
+   * is what an older release does. `damaged`: GitHub's copy cannot be opened.
+   */
+  reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted" | "documents_missing" | "damaged";
   locked: boolean;
   localPreview: string | null;
   remotePreview: string | null;
@@ -84,6 +95,10 @@ export type SyncStatus = {
   clientIdSource: "env" | "config" | null;
   tokenSource: TokenSource | null;
   repo: { owner: string; name: string; private: boolean; htmlUrl: string } | null;
+  /** Whether tool documents are synced. Null until someone chooses. */
+  documents: boolean | null;
+  /** Tool documents in the library that are not being synced. */
+  documentsLeftOut: number;
   lastSyncAt: string | null;
   pending: boolean;
   ahead: number;
@@ -256,7 +271,7 @@ async function discardCleanNotes(): Promise<void> {
 
 async function workspaceDiffersFromHead(): Promise<boolean> {
   try {
-    return await copyWouldChange();
+    return await copyWouldChange(filterOf(await loadConfig()));
   } catch {
     return true;
   }
@@ -325,6 +340,8 @@ export async function connectRepo(input: {
   name?: string;
   private?: boolean;
   confirmNonEmpty?: boolean;
+  /** Tool documents too. Defaults to true. */
+  documents?: boolean;
   /** False when the TCP peer is not the machine that runs NerdGram. */
   local?: boolean;
 }): Promise<SyncStatus> {
@@ -346,6 +363,7 @@ async function connectRepoBody(input: {
   name?: string;
   private?: boolean;
   confirmNonEmpty?: boolean;
+  documents?: boolean;
   local?: boolean;
 }): Promise<SyncStatus> {
   const config = await loadConfig();
@@ -358,6 +376,8 @@ async function connectRepoBody(input: {
   });
   if (blocked) throw httpFail(403, blocked, "local_only");
   const isPrivate = input.private !== false;
+  config.documents = input.documents !== false;
+  const synced = filterOf(config);
     const auth = await requireToken();
     const user = await getAuthenticatedUser(auth.token);
     config.login = user.login;
@@ -389,8 +409,8 @@ async function connectRepoBody(input: {
       // merge below treats every file as new on both sides, so neither side
       // can delete the other's files.
       await initMirror(mirror, repo.cloneUrl);
-      await copyDataToMirror(ensureDataRoot(), mirror);
-      await commitMirror(mirror, "Initial import of NerdGram diagrams");
+      await copyDataToMirror(ensureDataRoot(), mirror, synced);
+      await commitMirror(mirror, "Initial import of the NerdGram library", synced);
       if (repo.cloneUrl.startsWith("http://") || repo.cloneUrl.startsWith("https://")) {
         const seen = await getRepo(auth.token, repo.owner, repo.name);
         if (!seen) throw httpFail(404, "That GitHub repository was not found.", "repo_missing");
@@ -417,7 +437,7 @@ async function connectRepoBody(input: {
         : "";
       throw httpFail(
         failure.status,
-        `Sync is not on.${createdNote} Your diagrams were not changed. ${failure.message}`.replace(/\s+/g, " ").trim(),
+        `Sync is not on.${createdNote} Your files were not changed. ${failure.message}`.replace(/\s+/g, " ").trim(),
         failure.code,
       );
     }
@@ -497,14 +517,14 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
         if (choice.choice === "remote") {
           if (conflict.remoteContent == null) await deleteWorkspaceFile(conflict.path);
           else await writeWorkspaceFile(conflict.path, conflict.remoteContent, { force: true });
-          if (conflict.remoteContent != null && !isDataFile(conflict.path)) await invalidateDiagram(conflict.path);
+          if (conflict.remoteContent != null && conflict.path.toLowerCase().endsWith(".mmd")) await invalidateDiagram(conflict.path);
           continue;
         }
         const desired = githubCopyPath(conflict.path);
         const taken = async (candidate: string) => pathExists(resolveSafePath(candidate));
         const dest = await resolveAvailablePath(desired, taken);
         await writeWorkspaceFile(dest, conflict.remoteContent ?? "", {});
-        if (!isDataFile(dest)) await invalidateDiagram(dest);
+        if (dest.toLowerCase().endsWith(".mmd")) await invalidateDiagram(dest);
       }
     });
     const remaining = file.conflicts.filter((conflict) => !choices.some((choice) => choice.path === conflict.path));
@@ -514,7 +534,7 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       return publicStatus();
     }
     // The pull stopped before it applied anything, so the rest of it runs now.
-    await mergeRemote(file.remoteOid, new Set(resolved));
+    await mergeRemote(config, file.remoteOid, new Set(resolved));
     return publicStatus();
   });
 }
@@ -572,6 +592,59 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
   });
 }
 
+/**
+ * Turn tool documents on or off. Turning them off leaves the copies already on
+ * GitHub as they are. Turning them on compares them with GitHub first, so an
+ * older local copy never replaces a newer one there.
+ */
+export async function setDocuments(include: boolean, local = true): Promise<SyncStatus> {
+  return exclusive(async () => {
+    const config = await loadConfig();
+    if (!config.enabled) throw httpFail(409, "GitHub sync is not on.", "invalid");
+    if (include && !config.private && !local) {
+      throw httpFail(
+        403,
+        "This repository is public. Tool documents can only be added to it from the NerdGram machine, with Settings or nerdgram sync documents on.",
+        "local_only",
+      );
+    }
+    if (config.documents === include) return publicStatus();
+    if (!include) {
+      config.documents = false;
+      await saveConfig(config);
+      const mirror = mirrorPath();
+      const local = await headOid(mirror);
+      if (config.remoteUrl && local !== (await remoteOid(mirror))) {
+        // A commit that has not been pushed can hold tool documents. Drop it, so they are never uploaded.
+        await initMirror(mirror, config.remoteUrl);
+        await clearConflicts();
+        memoryError = null;
+        await pushLocal(config, false);
+        await pullLocked(config);
+      }
+      return publicStatus();
+    }
+    await pushLocal(config, false);
+    await pullLocked(config);
+    if (memoryError) throw httpFail(409, `Finish the current sync first. ${memoryError.message}`, memoryError.code);
+    const next = await loadConfig();
+    next.documents = true;
+    await saveConfig(next);
+    const mirror = mirrorPath();
+    const head = await remoteOid(mirror);
+    const onGithub = head ? await readUserFilesAt(mirror, head, syncFilter(true)) : new Map<string, string>();
+    if (hasToolDocument(onGithub)) {
+      // Start the mirror again. With no shared commit, both sides count as new and neither can delete the other's.
+      await initMirror(mirror, next.remoteUrl ?? "");
+      await pushLocal(next, false);
+      await pullLocked(next);
+    } else {
+      await pushLocal(next, true);
+    }
+    return publicStatus();
+  });
+}
+
 async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   if (timer) {
     clearTimeout(timer);
@@ -579,9 +652,9 @@ async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   }
   const mirror = mirrorPath();
   await rebuildMissingMirror(mirror, config);
-  const changed = await copyDataToMirror(ensureDataRoot(), mirror);
-  const message = commitMessage(changed);
-  await commitMirror(mirror, message);
+  const synced = filterOf(config);
+  const changed = await copyDataToMirror(ensureDataRoot(), mirror, synced);
+  await commitMirror(mirror, commitMessage(changed), synced);
   if (!push) return;
   try {
     await probeIfHttp(config);
@@ -628,7 +701,7 @@ async function pullLocked(config: SyncConfig): Promise<void> {
   }
   const earlier = await loadConflicts();
   const resolved = earlier?.remoteOid === compared.remote ? (earlier.resolved ?? []) : [];
-  await mergeRemote(compared.remote, new Set(resolved));
+  await mergeRemote(config, compared.remote, new Set(resolved));
 }
 
 /**
@@ -636,13 +709,14 @@ async function pullLocked(config: SyncConfig): Promise<void> {
  * written while a conflict is open. `resolved` names files the person has
  * already chosen, which keep the content they have now.
  */
-async function mergeRemote(remoteCommit: string, resolved: ReadonlySet<string>): Promise<void> {
+async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: ReadonlySet<string>): Promise<void> {
   const mirror = mirrorPath();
+  const synced = filterOf(config);
   const localCommit = await headOid(mirror);
   const base = localCommit ? await mergeBase(mirror, localCommit, remoteCommit) : null;
-  const baseFiles = base ? await readUserFilesAt(mirror, base) : new Map<string, string>();
-  const remoteFiles = await readUserFilesAt(mirror, remoteCommit);
-  const listed = await listUserFilesDetailed(ensureDataRoot());
+  const baseFiles = base ? await readUserFilesAt(mirror, base, synced) : new Map<string, string>();
+  const remoteFiles = await readUserFilesAt(mirror, remoteCommit, synced);
+  const listed = await listUserFilesDetailed(ensureDataRoot(), synced);
   const unreadable = listed.unreadable.find((item) => remoteFiles.get(item.path) !== baseFiles.get(item.path));
   if (unreadable) {
     memoryError = asFailure(
@@ -673,7 +747,7 @@ async function mergeRemote(remoteCommit: string, resolved: ReadonlySet<string>):
       await applyPlan(plan.actions);
     });
     await captureDiagramSightings();
-    const afterListed = await listUserFilesDetailed(ensureDataRoot());
+    const afterListed = await listUserFilesDetailed(ensureDataRoot(), synced);
     for (const item of afterListed.unreadable) remoteFiles.delete(item.path);
     const same = mapsEqual(afterListed.files, remoteFiles);
     // With no shared commit, matching files mean this computer has nothing to add.
@@ -681,10 +755,10 @@ async function mergeRemote(remoteCommit: string, resolved: ReadonlySet<string>):
     if (same && nothingToAdd) {
       await moveBranchTo(mirror, remoteCommit);
     } else {
-      await copyDataToMirror(ensureDataRoot(), mirror);
-      await keepOtherFiles(mirror, remoteCommit);
+      await copyDataToMirror(ensureDataRoot(), mirror, synced);
+      await keepOtherFiles(mirror, remoteCommit, synced);
       const parents = localCommit ? [localCommit, remoteCommit] : [remoteCommit];
-      await commitMirror(mirror, "Merge GitHub changes", parents);
+      await commitMirror(mirror, "Merge GitHub changes", synced, parents);
     }
   });
   await clearConflicts();
@@ -783,6 +857,7 @@ async function planMerge(
   const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
   const actions: MergeAction[] = [];
   const conflicts: StoredConflict[] = [];
+  const documentsGone = hasToolDocument(base) && !hasToolDocument(remote);
   for (const filePath of [...paths].sort()) {
     if (hold.has(filePath)) continue;
     const baseContent = base.get(filePath) ?? null;
@@ -798,6 +873,15 @@ async function planMerge(
     if (localContent === baseContent) {
       if (await isLocked(filePath)) {
         conflicts.push({ path: filePath, reason: "locked", locked: true, localContent, remoteContent });
+        continue;
+      }
+      const kind = toolDocumentKind(filePath);
+      if (kind && remoteContent === null && documentsGone) {
+        conflicts.push({ path: filePath, reason: "documents_missing", locked: false, localContent, remoteContent });
+        continue;
+      }
+      if (kind && remoteContent !== null && localContent !== null && !isReadableDocument(kind, remoteContent) && isReadableDocument(kind, localContent)) {
+        conflicts.push({ path: filePath, reason: "damaged", locked: false, localContent, remoteContent });
         continue;
       }
       if (remoteContent === null) actions.push({ type: "delete", path: filePath });
@@ -817,6 +901,11 @@ async function planMerge(
   return { actions, conflicts };
 }
 
+function hasToolDocument(files: Map<string, string>): boolean {
+  for (const filePath of files.keys()) if (toolDocumentKind(filePath)) return true;
+  return false;
+}
+
 async function applyPlan(actions: MergeAction[]): Promise<void> {
   await withoutSyncNotes(async () => {
     for (const action of actions) {
@@ -825,8 +914,8 @@ async function applyPlan(actions: MergeAction[]): Promise<void> {
         continue;
       }
       if (action.type === "write") {
-        if (isDataFile(action.path)) {
-          await writeDataFile(action.path, action.content);
+        if (isDataFile(action.path) || toolDocumentKind(action.path)) {
+          await writeWorkspaceFile(action.path, action.content);
           continue;
         }
         let expectedHash: string | undefined;
@@ -881,15 +970,15 @@ function commitMessage(changed: string[]): string {
   const named = summaries.filter((summary) => summary.trim().length > 0);
   summaries = [];
   structuralPending = false;
-  if (named.length === 1) return named[0] ?? "Update diagrams";
+  if (named.length === 1) return named[0] ?? "Update library";
   if (named.length > 1 && named.length <= 4) return named.join("; ");
-  if (named.length > 4) return `Update ${named.length} diagrams`;
+  if (named.length > 4) return `Update ${named.length} files`;
   if (changed.length === 1) return `Update ${changed[0]}`;
   if (changed.length > 1 && changed.length <= 3) return `Update ${changed.join(", ")}`;
   if (changed.length > 3) {
     return `Update ${changed.slice(0, 3).join(", ")} and ${changed.length - 3} more`;
   }
-  return "Update diagrams";
+  return "Update library";
 }
 
 async function publicStatus(): Promise<SyncStatus> {
@@ -933,6 +1022,8 @@ async function publicStatus(): Promise<SyncStatus> {
             htmlUrl: config.htmlUrl || `https://github.com/${config.owner}/${config.repo}`,
           }
         : null,
+    documents: config.documents,
+    documentsLeftOut: config.enabled && config.documents !== true ? await countToolDocuments(ensureDataRoot()) : 0,
     lastSyncAt: config.lastSyncAt,
     pending,
     ahead: config.ahead,
@@ -940,13 +1031,10 @@ async function publicStatus(): Promise<SyncStatus> {
     idleMs: idleMs(),
     syncing: active > 0,
     error,
-    conflicts: (conflicts?.conflicts ?? []).map((conflict) => ({
-      path: conflict.path,
-      reason: conflict.reason,
-      locked: conflict.locked,
-      localPreview: preview(conflict.localContent),
-      remotePreview: preview(conflict.remoteContent),
-    })),
+    conflicts: (conflicts?.conflicts ?? []).map((conflict) => {
+      const [localPreview, remotePreview] = previewPair(conflict.path, conflict.localContent, conflict.remoteContent);
+      return { path: conflict.path, reason: conflict.reason, locked: conflict.locked, localPreview, remotePreview };
+    }),
     device: deviceView,
     docsUrl: SYNC_DOCS_URL,
     docsGuide: SYNC_DOCS_GUIDE,
@@ -960,22 +1048,21 @@ async function hasPending(config: SyncConfig): Promise<boolean> {
   try {
     const head = await headOid(mirrorPath());
     if (head && config.lastPushedOid && head !== config.lastPushedOid) return true;
-    const changed = await copyWouldChange();
-    return changed;
+    return await copyWouldChange(filterOf(config));
   } catch {
     return false;
   }
 }
 
-async function copyWouldChange(): Promise<boolean> {
+async function copyWouldChange(synced: SyncFilter): Promise<boolean> {
   const mirror = mirrorPath();
   try {
     await fsp.access(mirror);
   } catch {
     return false;
   }
-  const listed = await listUserFilesDetailed(ensureDataRoot());
-  const committed = await readUserFilesAt(mirror, "HEAD");
+  const listed = await listUserFilesDetailed(ensureDataRoot(), synced);
+  const committed = await readUserFilesAt(mirror, "HEAD", synced);
   for (const item of listed.unreadable) committed.delete(item.path);
   return !mapsEqual(listed.files, committed);
 }
@@ -1063,9 +1150,39 @@ function isMissing(err: unknown): boolean {
   return Boolean(err && typeof err === "object" && (err as { status?: number }).status === 404);
 }
 
-function preview(content: string | null): string | null {
-  if (content == null) return null;
-  return content.length > 1500 ? `${content.slice(0, 1500)}\n…` : content;
+function filterOf(config: SyncConfig): SyncFilter {
+  return syncFilter(config.documents === true);
+}
+
+const PREVIEW_CHARS = 1500;
+const PREVIEW_LEAD_LINES = 3;
+
+/** Both sides of a conflict, starting just above the first line that differs. JSON is shown with line breaks. */
+export function previewPair(filePath: string, local: string | null, remote: string | null): [string | null, string | null] {
+  const sides = [local, remote].map((content) => (content == null ? null : previewLines(filePath, content)));
+  const [left, right] = sides;
+  let start = 0;
+  if (left && right) {
+    while (start < left.length && start < right.length && left[start] === right[start]) start += 1;
+    start = Math.max(0, start - PREVIEW_LEAD_LINES);
+  }
+  const cut = (lines: string[] | null | undefined): string | null => {
+    if (!lines) return null;
+    const text = `${start > 0 ? "…\n" : ""}${lines.slice(start).join("\n")}`;
+    return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}\n…` : text;
+  };
+  return [cut(left), cut(right)];
+}
+
+function previewLines(filePath: string, content: string): string[] {
+  if (filePath.toLowerCase().endsWith(".json")) {
+    try {
+      return JSON.stringify(JSON.parse(content), null, 2).split("\n");
+    } catch {
+      /* A damaged file is shown as it is. */
+    }
+  }
+  return content.split("\n");
 }
 
 function githubCopyPath(relativePath: string): string {
@@ -1081,7 +1198,33 @@ async function writeWorkspaceFile(
     await writeDataFile(relativePath, content);
     return;
   }
+  if (toolDocumentKind(relativePath)) {
+    await writeToolDocument(relativePath, content);
+    return;
+  }
   await writeFile(relativePath, content, options ?? {});
+}
+
+/** Write GitHub's exact bytes, so the two sides match, and keep the previous text in History. */
+async function writeToolDocument(relativePath: string, content: string): Promise<void> {
+  assertDataWritable();
+  await assertWriteAllowed(relativePath, null);
+  const abs = resolveSafePath(relativePath);
+  const previous = await fsp.readFile(abs, "utf8").catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (previous === content) return;
+  if (previous !== null) {
+    await snapshotPrevious(relativePath, {
+      content: previous,
+      mtimeMs: (await fsp.stat(abs)).mtimeMs,
+      size: Buffer.byteLength(previous),
+      hash: hashContent(previous),
+    });
+  }
+  await fsp.mkdir(path.dirname(abs), { recursive: true });
+  await atomicWriteText(abs, content);
 }
 
 async function deleteWorkspaceFile(relativePath: string): Promise<void> {
@@ -1181,7 +1324,7 @@ function startWatch(root: string): void {
       if (filename) {
         const rel = String(filename).split(path.sep).join("/");
         if (rel.split("/").some((part) => part.startsWith("."))) return;
-        if (!isSyncedFile(rel)) return;
+        if (!isSyncableFile(rel)) return;
       }
       noteLocalChange({ kind: "content", summary: "" });
     });

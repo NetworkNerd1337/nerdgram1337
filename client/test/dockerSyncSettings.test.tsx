@@ -27,6 +27,8 @@ function signedIn(): SyncStatus {
     clientIdSource: "config",
     tokenSource: "file",
     repo: null,
+    documents: true,
+    documentsLeftOut: 0,
     lastSyncAt: null,
     pending: false,
     ahead: 0,
@@ -53,6 +55,8 @@ vi.mock("../src/api", () => ({
     version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local })),
     syncStatus: vi.fn(async () => sync.status),
     connectGithub: vi.fn(),
+    setSyncDocuments: vi.fn(),
+    resolveGithub: vi.fn(),
     tree: vi.fn(async () => ({ tree: [] })),
     bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
     tokens: vi.fn(async () => ({ tokens: [] })),
@@ -174,6 +178,64 @@ describe("Docker GitHub sync settings", () => {
     await act(async () => button().click());
     expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ confirmNonEmpty: true }));
     expect(document.querySelector(".status-banner")?.textContent).toContain("Choose which copy to keep");
+  });
+
+  const connected = (): SyncStatus => ({
+    ...signedIn(),
+    enabled: true,
+    repo: { owner: "octocat", name: "nerdgram-diagrams", private: true, htmlUrl: "https://github.com/octocat/nerdgram-diagrams" },
+  });
+  const press = (label: string) =>
+    act(async () => [...document.querySelectorAll("button")].filter((item) => item.textContent?.trim() === label).at(-1)!.click());
+
+  it("asks an install that was already connected before it sends tool documents", async () => {
+    const { api } = await import("../src/api");
+    const choose = vi.mocked(api.setSyncDocuments);
+    choose.mockReset().mockResolvedValue(connected());
+    sync.status = { ...connected(), documents: null, documentsLeftOut: 3 };
+    await render(<SettingsPage />);
+    expect(document.querySelector("[data-testid='sync-documents-ask']")?.textContent).toContain("This library has 3 that are not backed up");
+    expect(document.querySelector("[data-testid='sync-documents']")).toBeNull();
+
+    await press("Include them");
+    expect(document.querySelector("[role='alertdialog'], [role='dialog']")?.textContent).toContain("octocat/nerdgram-diagrams");
+    expect(choose).not.toHaveBeenCalled();
+    await press("Include them");
+    expect(choose).toHaveBeenLastCalledWith(true);
+    await press("Leave them out");
+    expect(choose).toHaveBeenLastCalledWith(false);
+  });
+
+  it("warns that a public repository can be read by anyone", async () => {
+    const status = connected();
+    sync.status = { ...status, documents: false, repo: { ...status.repo!, private: false } };
+    await render(<SettingsPage />);
+    await act(async () => (document.querySelector("[data-testid='sync-documents']") as HTMLInputElement).click());
+    expect(document.querySelector("[role='alertdialog'], [role='dialog']")?.textContent).toContain("This repository is public, so anyone can read them.");
+    await press("Cancel");
+    expect((document.querySelector("[data-testid='sync-documents']") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("offers only the choices that make sense for a damaged or deleted copy", async () => {
+    const conflict = { locked: false, localPreview: "a", remotePreview: "b" };
+    sync.status = {
+      ...connected(),
+      error: { code: "conflicts", message: "Choose which copy to keep." },
+      conflicts: [
+        { ...conflict, path: "Room.racks.json", reason: "damaged" },
+        { ...conflict, path: "WAN.circuits.json", reason: "documents_missing", remotePreview: null },
+        { ...conflict, path: "Core.mmd", reason: "both_changed" },
+      ],
+    };
+    await render(<SettingsPage />);
+    const cards = [...document.querySelectorAll(".sync-conflict")];
+    expect(cards.map((card) => [...card.querySelectorAll("button")].filter((button) => !button.disabled).map((button) => button.textContent?.trim()))).toEqual([
+      ["Keep local", "Use GitHub copy"],
+      ["Keep local", "Use GitHub copy"],
+      ["Keep local", "Keep both", "Use GitHub copy"],
+    ]);
+    expect(cards[1]?.textContent).toContain("An older NerdGram release");
+    expect(document.querySelector("[data-testid='github-sync-status']")?.textContent).toContain("Choose which copy to keep");
   });
 
   it("hides Disconnect after sync is on and still shows the docker exec command", async () => {

@@ -69,6 +69,7 @@ const BOOL_FLAGS = new Set([
   "q",
   "repair",
   "confirm-non-empty",
+  "diagrams-only",
   "public",
   "all",
 ]);
@@ -107,7 +108,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   replace: ["undo", "folder", "regex", "whole-word", "match-case", "front-matter", "no-recursive", "dry-run", "yes"],
   template: ["name", "replace"],
   token: ["name", "scope"],
-  sync: ["client-id", "name", "public", "confirm-non-empty"],
+  sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
 };
@@ -177,7 +178,11 @@ Usage
   nerdgram token revoke <id>
   nerdgram sync status
   nerdgram sync login [--client-id <id>]
-  nerdgram sync connect [--name <repo>] [--public] [--confirm-non-empty]
+  nerdgram sync connect [--name <repo>] [--public] [--diagrams-only] [--confirm-non-empty]
+  nerdgram sync now
+  nerdgram sync pull
+  nerdgram sync resolve [path] --keep local|remote|both
+  nerdgram sync documents on|off
   nerdgram sync disconnect
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
@@ -297,12 +302,15 @@ token create, list, and revoke talk to this machine over loopback. They do
 not use NERDGRAM_TOKEN. create prints the token once, on this terminal.
 In Docker, run them with docker exec so the connection stays inside the
 container. A browser on another machine cannot create a token.
-sync status, sync login, sync connect, and sync disconnect do not use
-NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
+sync commands do not use NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
 then waits. sync connect creates the repository. Omit --name to use
 nerdgram-diagrams. The default repository is private. --public makes it
 public. --confirm-non-empty is required when that repository
-already has commits. login and disconnect accept only a connection from this
+already has commits. sync now sends local changes, and sync pull brings in
+changes from GitHub. When the same file changed in both places, sync resolve
+picks a copy for one path, or for every conflict when no path is given. sync
+documents turns cable maps, circuit inventories, change runbooks, rack
+elevations, and IP and VLAN plans on or off. login and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
 NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
@@ -389,26 +397,83 @@ export async function tokenCommand(parsed: Parsed, io: Io): Promise<void> {
   throw new CliError("Usage: nerdgram token create --name <name> --scope read|read-write | nerdgram token list | nerdgram token revoke <id>");
 }
 
-async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
+type SyncStatusBody = {
+  enabled?: boolean;
+  login?: string | null;
+  repo?: { htmlUrl?: string; private?: boolean } | null;
+  documents?: boolean | null;
+  documentsLeftOut?: number;
+  lastSyncAt?: string | null;
+  pending?: boolean;
+  error?: { code?: string; message?: string } | null;
+  conflicts?: { path: string; reason: string }[];
+  device?: { userCode?: string; verificationUri?: string } | null;
+};
+
+const CONFLICT_TEXT: Record<string, string> = {
+  both_changed: "changed in both places",
+  locked: "open in an editor",
+  remote_deleted: "deleted on GitHub, changed here",
+  local_deleted: "deleted here, changed on GitHub",
+  documents_missing: "no longer on GitHub",
+  damaged: "the GitHub copy is damaged",
+};
+
+function syncStatusText(body: SyncStatusBody): string {
+  const conflicts = body.conflicts ?? [];
+  const lines = [
+    body.enabled ? "Sync is on." : "Sync is off.",
+    body.login ? `Signed in as ${body.login}.` : "Not signed in.",
+    body.repo?.htmlUrl ? `Repository: ${body.repo.htmlUrl} (${body.repo.private === false ? "public" : "private"})` : "",
+    body.enabled ? `Copies: ${body.documents ? "diagrams and tool documents" : "diagrams only"}` : "",
+    body.documentsLeftOut ? `${body.documentsLeftOut} tool documents are not copied. Run nerdgram sync documents on to include them.` : "",
+    body.enabled ? `Last sync: ${body.lastSyncAt ?? "not yet"}` : "",
+    body.enabled && body.pending ? "Local changes are waiting to be sent." : "",
+    body.error?.message ? `Problem: ${body.error.message}` : "",
+    ...conflicts.map((conflict) => `Conflict: ${conflict.path} (${CONFLICT_TEXT[conflict.reason] ?? conflict.reason})`),
+    conflicts.length > 0 ? "Choose with nerdgram sync resolve [path] --keep local|remote|both." : "",
+    body.device?.userCode ? `Open ${body.device.verificationUri} and enter ${body.device.userCode}.` : "",
+  ].filter((line) => line.length > 0);
+  return `${lines.join("\n")}\n`;
+}
+
+/** Print the result of a sync command. A problem or an open conflict exits 1, so a scheduled job notices. */
+function finishSync(io: Io, parsed: Parsed, body: SyncStatusBody): number {
+  writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, syncStatusText(body));
+  return body.error ? 1 : 0;
+}
+
+async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
   const sub = parsed.positionals[0];
   const { base } = configOf(parsed.flags, io.env);
   if (sub === "status") {
     const result = await callApi(base, "", "GET", "/api/sync/status");
-    const body = result.json as {
-      enabled?: boolean;
-      login?: string | null;
-      tokenSource?: string | null;
-      repo?: { htmlUrl?: string } | null;
-      device?: { userCode?: string; verificationUri?: string } | null;
-    };
-    const lines = [
-      body.enabled ? "Sync is on." : "Sync is off.",
-      body.login ? `Signed in as ${body.login}.` : "Not signed in.",
-      body.repo?.htmlUrl ? body.repo.htmlUrl : "",
-      body.device?.userCode ? `Open ${body.device.verificationUri} and enter ${body.device.userCode}.` : "",
-    ].filter((line) => line.length > 0);
-    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, `${lines.join("\n")}\n`);
-    return;
+    writeOut(io, isJson(parsed.flags), result.json as Record<string, unknown>, syncStatusText(result.json as SyncStatusBody));
+    return 0;
+  }
+  if (sub === "now" || sub === "pull") {
+    const result = await callApi(base, "", "POST", `/api/sync/${sub}`, {});
+    return finishSync(io, parsed, result.json as SyncStatusBody);
+  }
+  if (sub === "resolve") {
+    const keep = flagString(parsed.flags, "keep");
+    if (keep !== "local" && keep !== "remote" && keep !== "both") {
+      throw new CliError("Usage: nerdgram sync resolve [path] --keep local|remote|both");
+    }
+    const target = parsed.positionals[1];
+    const open = ((await callApi(base, "", "GET", "/api/sync/status")).json as SyncStatusBody).conflicts ?? [];
+    if (open.length === 0) throw new CliError("There are no GitHub conflicts to resolve.");
+    const chosen = target ? open.filter((conflict) => conflict.path === target) : open;
+    if (chosen.length === 0) throw new CliError(`${target} is not in the conflict list. Run nerdgram sync status to see it.`);
+    const choices = chosen.map((conflict) => ({ path: conflict.path, choice: keep }));
+    const result = await callApi(base, "", "POST", "/api/sync/resolve", { choices });
+    return finishSync(io, parsed, result.json as SyncStatusBody);
+  }
+  if (sub === "documents") {
+    const value = parsed.positionals[1];
+    if (value !== "on" && value !== "off") throw new CliError("Usage: nerdgram sync documents on|off");
+    const result = await callApi(base, "", "POST", "/api/sync/documents", { include: value === "on" });
+    return finishSync(io, parsed, result.json as SyncStatusBody);
   }
   if (sub === "login") {
     const clientId = flagString(parsed.flags, "client-id")?.trim();
@@ -432,7 +497,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
       };
       if (current.tokenSource && !current.device?.userCode) {
         io.stdout("Signed in. The token stays on this computer and is not printed.\n");
-        return;
+        return 0;
       }
       if (current.error && !current.device?.userCode) throw new CliError(current.error.message || "GitHub sign-in failed.");
     }
@@ -440,22 +505,20 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<void> {
   }
   if (sub === "connect") {
     const name = flagString(parsed.flags, "name")?.trim();
-    const payload: { name?: string; private?: boolean; confirmNonEmpty?: boolean } = {};
+    const payload: { name?: string; private?: boolean; confirmNonEmpty?: boolean; documents?: boolean } = {};
     if (name) payload.name = name;
     if (parsed.flags.get("public") === true) payload.private = false;
+    if (parsed.flags.get("diagrams-only") === true) payload.documents = false;
     if (parsed.flags.get("confirm-non-empty") === true) payload.confirmNonEmpty = true;
     const result = await callApi(base, "", "POST", "/api/sync/connect", payload);
-    const body = result.json as { repo?: { htmlUrl?: string } | null };
-    const line = body.repo?.htmlUrl ? `Sync is on. ${body.repo.htmlUrl}` : "Sync is on.";
-    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, `${line}\n`);
-    return;
+    return finishSync(io, parsed, result.json as SyncStatusBody);
   }
   if (sub === "disconnect") {
     await callApi(base, "", "POST", "/api/sync/disable", { confirm: true });
     writeOut(io, isJson(parsed.flags), { disconnected: true }, "Disconnected. The GitHub repository stays in your account.\n");
-    return;
+    return 0;
   }
-  throw new CliError("Usage: nerdgram sync status | nerdgram sync login [--client-id <id>] | nerdgram sync connect [--name <repo>] [--public] [--confirm-non-empty] | nerdgram sync disconnect");
+  throw new CliError("Usage: nerdgram sync status|login|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
 }
 
 async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2287,8 +2350,7 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         await tokenCommand(parsed, streams);
         return 0;
       case "sync":
-        await syncCommand(parsed, streams);
-        return 0;
+        return await syncCommand(parsed, streams);
       case "doctor":
         return await doctorCommand(streams, parsed.flags);
       case "mcp":
