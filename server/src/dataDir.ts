@@ -29,7 +29,7 @@ export type DataDirStatus = {
   envSource: "shell" | "docker" | null;
   envManaged: boolean;
   docker: boolean;
-  /** GitHub sync is on, so this field is not the shared-folder setup. */
+  /** Git sync is on, so this field is not the shared-folder setup. */
   githubSync: boolean;
   readOnly: boolean;
   /** True while the saved folder differs from the folder this process started with. */
@@ -184,7 +184,7 @@ export async function saveDataDir(value: unknown): Promise<DataDirStatus> {
   if (current.githubSync) {
     throw httpFail(
       409,
-      "The Diagram folder setting is disabled while GitHub sync is on. Each instance keeps its own copy.",
+      "The Diagram folder setting is disabled while Git sync is on. Each instance keeps its own copy.",
       "read_only",
     );
   }

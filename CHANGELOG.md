@@ -10,6 +10,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Added:** [GitHub sync](docs/github-sync.md#tool-documents) copies cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans, with history, Trash, locks, and conflicts like a diagram (#1027).
 - **Added:** `nerdgram sync now`, `sync pull`, `sync resolve`, and `sync documents`, so a Docker or headless install can sync without a browser. `nerdgram sync status` now shows waiting changes, problems, and conflicts (#1028).
 - **Added:** [Scheduled backups](docs/data-and-backups.md#scheduled-backups) of the whole library to a folder you choose, every day or week, with a guided restore. **Settings → Backups** and `nerdgram backup` both run it. Sign-in tokens are left out. It is off until you choose a folder (#1032).
+- **Added:** Sync works with [any Git server](docs/github-sync.md#another-git-server) over HTTPS, not only GitHub. Sign in with an access token, or with company sign-in on GitLab and GitHub Enterprise Server. Branches with any name, private certificates, and `nerdgram sync server` for Docker are covered. GitHub connections keep working with no change (#1033).
+- **Changed:** GitHub sync is now called **Git sync** in Settings, the command palette, and the guides (#1033).
 - **Changed:** GitHub conflict previews start at the first difference, and show JSON with line breaks (#1027).
 - **Fixed:** After you disconnect GitHub sync, the link to withdraw access opens the page that lists OAuth apps (#1028).
 - **Docs:** [Data and backups](docs/data-and-backups.md) starts with scheduled backups, restore, and Docker (#1032).

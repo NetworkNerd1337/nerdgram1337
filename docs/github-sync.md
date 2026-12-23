@@ -1,6 +1,6 @@
-# GitHub sync
+# Git sync
 
-GitHub sync keeps a copy of your library in a GitHub repository you own.
+Git sync keeps a copy of your library in a repository you own, on GitHub or on [another Git server](#another-git-server) such as GitLab or Gitea.
 
 [Back to the documentation index](README.md)
 
@@ -15,6 +15,7 @@ Sync copies documents. For a full copy with history, Trash, bookmarks, and prese
 - [How it works](#how-it-works)
 - [What is copied](#what-is-copied)
 - [Set up](#set-up)
+- [Another Git server](#another-git-server)
 - [Everyday use](#everyday-use)
 - [Conflicts](#conflicts)
 - [Several computers, or a new one](#several-computers-or-a-new-one)
@@ -23,6 +24,8 @@ Sync copies documents. For a full copy with history, Trash, bookmarks, and prese
 - [Troubleshooting](#troubleshooting)
 
 ## How it works
+
+Everything works the same on every server. This page says GitHub where another server would be named instead.
 
 | Direction | When it happens |
 | --- | --- |
@@ -46,7 +49,7 @@ The timing can be changed with the `NERDGRAM_SYNC_*` variables in [Configuration
 
 These stay on this computer:
 
-- `<data>/.meta`: bookmarks, Trash, version history, locks, settings, and the GitHub token
+- `<data>/.meta`: bookmarks, Trash, version history, locks, settings, and the sign-in token
 - `<data>/.templates`: templates you saved
 - Any other hidden file, any other file type, and empty folders
 
@@ -65,6 +68,8 @@ NerdGram changes only the file types above. A LICENSE, a workflow, or a page you
 A new repository starts with a README, `.gitignore`, and `.gitattributes`. They are written once. Edit or delete them as you like.
 
 ## Set up
+
+These steps are for github.com. For any other server, see [Another Git server](#another-git-server).
 
 You need a GitHub account and an OAuth app that you create. NerdGram does not ship one.
 
@@ -88,7 +93,7 @@ Where you sign in depends on how you open NerdGram.
 
 #### In Settings
 
-1. Open **Settings**, then **GitHub sync**.
+1. Open **Settings**, then **Git sync**. Leave **GitHub** selected.
 2. Paste the Client ID and select **Connect to GitHub**.
 3. Open the link shown, and enter the code.
 4. Choose a repository name, whether it is private, and whether to include tool documents.
@@ -123,13 +128,91 @@ NerdGram asks before it uses one. Then it combines the two sides:
 - Files only on this computer are added to GitHub.
 - The same name with different content is a [conflict](#conflicts), and you choose.
 
-The repository must use a branch named `main`.
+On GitHub, the repository must use a branch named `main`. Another server can use any branch.
+
+## Another Git server
+
+Use a server your company runs, such as GitLab, Gitea, Forgejo, or GitHub Enterprise Server. NerdGram needs Git over HTTPS. It does not use SSH.
+
+### 1. Prepare the repository
+
+1. Create an empty, private repository on the server. NerdGram does not create one there.
+2. Copy its HTTPS address, such as `https://git.example.com/team/diagrams.git`.
+3. Choose how to sign in.
+
+| Sign in with | Use it when |
+| --- | --- |
+| [Access token](#access-token) | The server lets you create a personal or project token. This works with the most servers. |
+| [Company sign-in](#company-sign-in) | Your company requires its own sign-in page (OAuth or single sign-on), on GitLab or GitHub Enterprise Server. |
+
+#### Access token
+
+Create a token that can read and write this one repository, if the server can limit it. On GitLab, the scope is `write_repository`.
+
+Some servers also need your user name. Enter it if the token alone is refused.
+
+#### Company sign-in
+
+You approve NerdGram in your browser with your company account. NerdGram never sees your password. Someone registers an application on the server once, and everyone can use its client ID.
+
+| Server | Register the application |
+| --- | --- |
+| GitLab 17.3 or later | Add an application for a user, a group, or the whole server. Clear **Confidential**, and select the `write_repository` scope. Any redirect address works. NerdGram does not use it. |
+| GitHub Enterprise Server | Add an OAuth app in **Developer settings** on your server, and turn on **Device Flow**. The steps are the same as [for github.com](#1-create-an-oauth-app). |
+
+Copy the client ID. GitLab calls it the **Application ID**. No client secret is needed.
+
+Company sign-in uses the server's own host name. If the server is installed under a path, such as `https://example.com/gitlab`, use an access token.
+
+### 2. Sign in and start
+
+In Settings, on the computer that runs NerdGram:
+
+1. Open **Settings**, then **Git sync**, and select **Another Git server**.
+2. Enter the repository address and your sign-in. Leave **Branch** empty to use the default branch.
+3. Select **Sign in**. For company sign-in, open the link shown and enter the code.
+4. Check the address and branch, choose whether to include tool documents, and select **Start syncing**.
+
+In Docker, or from the command line, the token is asked for and not shown:
+
+```bash
+docker exec -it nerdgram1337 nerdgram sync server https://git.example.com/team/diagrams.git --username casey
+```
+
+```bash
+docker exec nerdgram1337 nerdgram sync connect
+```
+
+| Option for `sync server` | What it does |
+| --- | --- |
+| `--username <name>` | User name to send with the token. |
+| `--branch <name>` | Branch to use. The default is the repository's default branch. A branch that does not exist is created. |
+| `--sign-in gitlab` or `--sign-in github-enterprise` | Company sign-in. Add `--client-id <id>`. |
+| `--allow-http` | Accepts an address that starts with `http://`. |
+
+For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on standard input.
+
+### Server requirements
+
+- **Protected branches.** The account must be allowed to push to the branch. If it is not, use `--branch` or the **Branch** field to choose another one.
+- **Private certificates.** If your company signs its own certificates, set `NODE_EXTRA_CA_CERTS` to its certificate file and restart. The steps are in [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
+- **Unencrypted addresses.** NerdGram asks before it uses `http://`, because the token and your documents can be read on the network.
+- **Public repositories.** NerdGram tells you when the server shows the repository without a sign-in.
+
+### What has been tested
+
+| Server | State |
+| --- | --- |
+| Git's own HTTP server, over HTTPS, with a user name and token | Tested |
+| GitLab and GitHub Enterprise Server company sign-in | Tested against a stand-in that follows their documentation, not a real server |
+| Gitea, Forgejo, and Bitbucket | Not tested. An access token should work. |
+| Azure DevOps | Not tested |
 
 ## Everyday use
 
 | To do this | In Settings | On the command line |
 | --- | --- | --- |
-| See the state | The **GitHub sync** card | `nerdgram sync status` |
+| See the state | The **Git sync** card | `nerdgram sync status` |
 | Send changes now | **Sync now** | `nerdgram sync now` |
 | Bring in changes from GitHub | **Pull** | `nerdgram sync pull` |
 | Settle a conflict | **Keep local**, **Keep both**, or **Use GitHub copy** | `nerdgram sync resolve [path] --keep local\|both\|remote` |
@@ -163,7 +246,7 @@ A conflict is a file that needs your choice. **Nothing from that pull is applied
 | --- | --- |
 | **Keep local** | This computer's copy goes to GitHub. |
 | **Use GitHub copy** | GitHub's copy replaces the local one, or deletes it when GitHub deleted the file. |
-| **Keep both** | The local copy keeps its name. GitHub's copy is saved next to it, such as `Core (from GitHub).mmd`. |
+| **Keep both** | The local copy keeps its name. GitHub's copy is saved next to it, such as `Core (from GitHub).mmd`. For another server the name ends in `(from server)`. |
 
 The two previews start just above the first difference. NerdGram compares whole files. It does not merge lines inside a file.
 
@@ -194,10 +277,12 @@ To limit access to one repository, create the repository yourself and set `NERDG
 | --- | --- |
 | Access token and refresh token | `<data>/.meta/github-token`, readable only by the user that runs NerdGram (mode `0600`) |
 | Token from `NERDGRAM_GITHUB_TOKEN` | Memory only. It is never written to disk. |
-| Account and repository name | `<data>/.meta/github-sync.json`. It holds no token. |
+| Access token for another Git server | `<data>/.meta/git-token`, with the same protection, or `NERDGRAM_GIT_TOKEN` |
+| Account and repository name | `<data>/.meta/github-sync.json`, or `git-sync.json` for another server. They hold no token. |
 | Working copy for git | `<data>/.nerdgram-git`. It is hidden, and rebuilt when it is missing. |
 
 - The token is never sent to the browser, logged, committed, or put in a URL.
+- A GitHub token is never sent to another server, and another server's token is never sent to GitHub.
 - There is no system keychain, so protect the data folder with your operating system's permissions.
 
 ### Token refresh and expiry
@@ -224,6 +309,8 @@ Select **Disconnect** in Settings, or run `nerdgram sync disconnect`.
 | --- | --- |
 | The token, the sync settings, and `.nerdgram-git` | Every file in your library, the GitHub repository, and your OAuth app |
 
+On another Git server, revoke the token or the application there to withdraw access.
+
 To withdraw access on GitHub too, open [Authorized OAuth Apps](https://github.com/settings/applications). NerdGram does this for you when `NERDGRAM_GITHUB_CLIENT_SECRET` is set.
 
 If you connect again, a file you deleted while disconnected comes back from GitHub.
@@ -239,9 +326,13 @@ If you connect again, a file you deleted while disconnected comes back from GitH
 | GitHub refused this request | Check that the token still has access to the repository. |
 | GitHub rejected this client ID | Copy the Client ID again, and check that **Device Flow** is on. |
 | That GitHub repository was not found | It was deleted or renamed, or the token cannot see it. Connect again with the right name. |
+| The server did not accept that user name and access token | Check both. Try your user name if you left it empty. |
+| NerdGram does not trust the certificate | See [Server requirements](#server-requirements). |
+| The server did not answer as a Git repository | Copy the HTTPS clone address from the repository page. |
+| The server refused the push | The branch is protected. See [Server requirements](#server-requirements). |
 | GitHub rate limit reached | Wait. Changes stay on this computer until the limit resets. |
 | GitHub changed a file, but NerdGram cannot read it on this computer | Fix that file's permissions, then pull again. |
-| Sync does nothing on a shared folder | Only one install syncs at a time. See [Team use](team-use.md#github-sync). |
+| Sync does nothing on a shared folder | Only one install syncs at a time. See [Team use](team-use.md#git-sync). |
 
 ## See also
 

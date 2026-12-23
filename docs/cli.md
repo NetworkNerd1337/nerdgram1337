@@ -135,6 +135,7 @@ nerdgram backup restore latest
 nerdgram sync status
 nerdgram sync login --client-id Iv1.yourClientId
 nerdgram sync connect --name nerdgram-diagrams
+nerdgram sync server https://git.example.com/team/diagrams.git --username casey
 nerdgram sync now
 nerdgram sync pull
 nerdgram sync resolve Sites/Campus.mmd --keep local
@@ -197,15 +198,16 @@ The `backup` commands need the server and do not use `NERDGRAM_TOKEN`. [Schedule
 
 They exit with 1 when there is a problem.
 
-The `sync` commands do not use `NERDGRAM_TOKEN` either. [GitHub sync](github-sync.md) has the setup.
+The `sync` commands do not use `NERDGRAM_TOKEN` either. [Git sync](github-sync.md) has the setup.
 
 | Command | What it does |
 | --- | --- |
 | `sync status` | Shows the account, the repository, what is copied, waiting changes, problems, and conflicts. |
 | `sync login --client-id <id>` | Prints a GitHub link and a code, then waits. Runs only on the NerdGram machine. |
-| `sync connect` | Creates or reuses a repository. `--name` sets it (default `nerdgram-diagrams`), `--public` makes it public, `--diagrams-only` leaves tool documents out, and `--confirm-non-empty` allows one that already has commits. |
+| `sync server <address>` | Signs in to [another Git server](github-sync.md#another-git-server). It asks for the access token, or reads it from stdin. `--username` and `--branch` are optional. `--sign-in gitlab\|github-enterprise --client-id <id>` uses company sign-in. `--allow-http` accepts an unencrypted address. Runs only on the NerdGram machine. |
+| `sync connect` | Creates or reuses a repository. `--name` sets it (default `nerdgram-diagrams`), `--public` makes it public, `--diagrams-only` leaves tool documents out, and `--confirm-non-empty` allows one that already has commits. After `sync server`, it starts syncing with that repository, and `--name` and `--public` do nothing. |
 | `sync now` | Sends local changes. |
-| `sync pull` | Brings in changes from GitHub. |
+| `sync pull` | Brings in changes from the server. |
 | `sync resolve [path] --keep local\|remote\|both` | Settles one conflict, or all of them without a path. |
 | `sync documents on\|off` | Includes tool documents, or leaves them out. |
 | `sync disconnect` | Deletes the saved token and the sync settings. Runs only on the NerdGram machine. |

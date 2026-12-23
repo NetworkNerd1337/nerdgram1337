@@ -196,7 +196,7 @@ How long the previous tag stays is in [Supported versions](releases.md#supported
 docker pull ghcr.io/networknerd1337/nerdgram1337:latest
 ```
 
-2. Stop the old container. `docker stop` asks the process to finish the write it is in and any GitHub sync already running.
+2. Stop the old container. `docker stop` asks the process to finish the write it is in and any Git sync already running.
 
 ```bash
 docker stop nerdgram1337
@@ -271,7 +271,7 @@ The running version is the **About** button in the top-right header, next to **S
 
 The version still comes from the tag. The code name comes from the milestone key for that tag. 1.5.y is Compass. Later minors use the name in the `codenames` map.
 
-The server asks GitHub, with no token, whether `NetworkNerd1337/NerdGram1337` has a newer full release. That request uses the public Releases API for the latest stable release. It does not offer a prerelease. It does not use the GitHub sync token or `NERDGRAM_GITHUB_TOKEN`, and it does not send telemetry. The server asks when it starts, and then about once an hour. It calls GitHub when the saved answer is older than about 12 hours, or when that answer was saved by a different version. A normal check sends the saved ETag, so GitHub can answer that nothing changed. The answer is stored in `<data>/.meta/updates.json`.
+The server asks GitHub, with no token, whether `NetworkNerd1337/NerdGram1337` has a newer full release. That request uses the public Releases API for the latest stable release. It does not offer a prerelease. It does not use the Git sync token or `NERDGRAM_GITHUB_TOKEN`, and it does not send telemetry. The server asks when it starts, and then about once an hour. It calls GitHub when the saved answer is older than about 12 hours, or when that answer was saved by a different version. A normal check sends the saved ETag, so GitHub can answer that nothing changed. The answer is stored in `<data>/.meta/updates.json`.
 
 A cache that names a release older than the version that is running is not reused. The page reads that answer. It does not start the check, and neither does dashboard auto-refresh. If GitHub is offline, rate-limits the check, or has not published a release yet, the automatic check stays quiet. **Check for updates** says which of those it was: GitHub could not be reached, GitHub rate-limited the check, or a proxy or TLS inspection on this network is likely intercepting HTTPS. The TLS message links to [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). **Check for updates** has no keyboard shortcut.
 

@@ -122,7 +122,7 @@ export function dockerGuideForTag(tag: string, facts?: DockerRunFacts | null): D
     steps,
     compose,
     composeNote: variants[0]?.note ?? "",
-    persistNote: `Diagrams in the ${dataDir} volume are kept. Favorites, trash, history, the GitHub token, and the rest of .meta live there, along with the GitHub sync mirror .nerdgram-git. Recreating the container keeps that volume. Do not run ${cli} volume rm, and do not change the volume you already mounted on ${dataDir}.`,
+    persistNote: `Diagrams in the ${dataDir} volume are kept. Favorites, trash, history, the GitHub token, and the rest of .meta live there, along with the Git sync mirror .nerdgram-git. Recreating the container keeps that volume. Do not run ${cli} volume rm, and do not change the volume you already mounted on ${dataDir}.`,
     detected: seen.start,
     unsureLabel: unsure ? UNSURE_LABEL : null,
     variants,

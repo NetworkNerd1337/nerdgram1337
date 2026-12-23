@@ -12,6 +12,7 @@ import type { StrandTrace } from "./cableMap/fiber.js";
 import type { ImpactReport } from "./impact.js";
 import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
 import { toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
+import { isLoopbackBindHost } from "./security.js";
 import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
 
@@ -69,6 +70,7 @@ const BOOL_FLAGS = new Set([
   "q",
   "repair",
   "confirm-non-empty",
+  "allow-http",
   "diagrams-only",
   "public",
   "all",
@@ -109,7 +111,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   replace: ["undo", "folder", "regex", "whole-word", "match-case", "front-matter", "no-recursive", "dry-run", "yes"],
   template: ["name", "replace"],
   token: ["name", "scope"],
-  sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep"],
+  sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
@@ -181,6 +183,8 @@ Usage
   nerdgram token revoke <id>
   nerdgram sync status
   nerdgram sync login [--client-id <id>]
+  nerdgram sync server <address> [--username <name>] [--branch <name>] [--allow-http]
+  nerdgram sync server <address> --sign-in gitlab|github-enterprise --client-id <id> [--branch <name>]
   nerdgram sync connect [--name <repo>] [--public] [--diagrams-only] [--confirm-non-empty]
   nerdgram sync now
   nerdgram sync pull
@@ -313,11 +317,14 @@ sync commands do not use NERDGRAM_TOKEN. sync login prints the GitHub device URL
 then waits. sync connect creates the repository. Omit --name to use
 nerdgram-diagrams. The default repository is private. --public makes it
 public. --confirm-non-empty is required when that repository
-already has commits. sync now sends local changes, and sync pull brings in
-changes from GitHub. When the same file changed in both places, sync resolve
+already has commits. sync server uses a repository that exists on any other
+Git server. It asks for the access token, or reads it from stdin, and never
+takes it as an argument. --sign-in uses the company sign-in of GitLab or
+GitHub Enterprise Server instead. Run sync connect after it. sync now sends local changes, and sync pull brings in
+changes from the server. When the same file changed in both places, sync resolve
 picks a copy for one path, or for every conflict when no path is given. sync
 documents turns cable maps, circuit inventories, change runbooks, rack
-elevations, and IP and VLAN plans on or off. login and disconnect accept only a connection from this
+elevations, and IP and VLAN plans on or off. login, server, and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
 NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
@@ -405,6 +412,10 @@ export async function tokenCommand(parsed: Parsed, io: Io): Promise<void> {
 }
 
 type SyncStatusBody = {
+  place?: string;
+  provider?: string;
+  tokenSource?: string | null;
+  server?: { branch?: string } | null;
   enabled?: boolean;
   login?: string | null;
   repo?: { htmlUrl?: string; private?: boolean } | null;
@@ -417,27 +428,38 @@ type SyncStatusBody = {
   device?: { userCode?: string; verificationUri?: string } | null;
 };
 
-const CONFLICT_TEXT: Record<string, string> = {
-  both_changed: "changed in both places",
-  locked: "open in an editor",
-  remote_deleted: "deleted on GitHub, changed here",
-  local_deleted: "deleted here, changed on GitHub",
-  documents_missing: "no longer on GitHub",
-  damaged: "the GitHub copy is damaged",
-};
+function conflictText(reason: string, place: string): string {
+  switch (reason) {
+    case "both_changed":
+      return "changed in both places";
+    case "locked":
+      return "open in an editor";
+    case "remote_deleted":
+      return `deleted on ${place}, changed here`;
+    case "local_deleted":
+      return `deleted here, changed on ${place}`;
+    case "documents_missing":
+      return `no longer on ${place}`;
+    case "damaged":
+      return `the ${place} copy is damaged`;
+    default:
+      return reason;
+  }
+}
 
 function syncStatusText(body: SyncStatusBody): string {
   const conflicts = body.conflicts ?? [];
   const lines = [
     body.enabled ? "Sync is on." : "Sync is off.",
-    body.login ? `Signed in as ${body.login}.` : "Not signed in.",
+    body.login ? `Signed in as ${body.login}.` : body.provider === "git" && body.tokenSource ? "Signed in." : "Not signed in.",
     body.repo?.htmlUrl ? `Repository: ${body.repo.htmlUrl} (${body.repo.private === false ? "public" : "private"})` : "",
+    body.server?.branch ? `Branch: ${body.server.branch}` : "",
     body.enabled ? `Copies: ${body.documents ? "diagrams and tool documents" : "diagrams only"}` : "",
     body.documentsLeftOut ? `${body.documentsLeftOut} tool documents are not copied. Run nerdgram sync documents on to include them.` : "",
     body.enabled ? `Last sync: ${body.lastSyncAt ?? "not yet"}` : "",
     body.enabled && body.pending ? "Local changes are waiting to be sent." : "",
     body.error?.message ? `Problem: ${body.error.message}` : "",
-    ...conflicts.map((conflict) => `Conflict: ${conflict.path} (${CONFLICT_TEXT[conflict.reason] ?? conflict.reason})`),
+    ...conflicts.map((conflict) => `Conflict: ${conflict.path} (${conflictText(conflict.reason, body.place ?? "GitHub")})`),
     conflicts.length > 0 ? "Choose with nerdgram sync resolve [path] --keep local|remote|both." : "",
     body.device?.userCode ? `Open ${body.device.verificationUri} and enter ${body.device.userCode}.` : "",
   ].filter((line) => line.length > 0);
@@ -448,6 +470,103 @@ function syncStatusText(body: SyncStatusBody): string {
 function finishSync(io: Io, parsed: Parsed, body: SyncStatusBody): number {
   writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, syncStatusText(body));
   return body.error ? 1 : 0;
+}
+
+/** Print the code from a device sign-in, then wait until the person approves it in a browser. */
+async function waitForDevice(base: string, io: Io, first: SyncStatusBody): Promise<number> {
+  const place = first.place ?? "GitHub";
+  const code = first.device?.userCode ?? "";
+  const uri = first.device?.verificationUri ?? "";
+  if (!code || !uri) throw new CliError(first.error?.message || `${place} did not return a device code.`);
+  io.stdout(`Open ${uri}\n`);
+  io.stdout(`Enter this code: ${code}\n`);
+  io.stdout("Waiting for approval. This terminal is the only place the code is printed.\n");
+  const deadline = Date.now() + 15 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const polled = await callApi(base, "", "GET", "/api/sync/status");
+    const current = polled.json as {
+      tokenSource?: string | null;
+      device?: { userCode?: string } | null;
+      error?: { message?: string } | null;
+    };
+    if (current.error && !current.device?.userCode) throw new CliError(current.error.message || `${place} sign-in failed.`);
+    if (current.tokenSource && !current.device?.userCode) {
+      io.stdout("Signed in. The token stays on this computer and is not printed.\n");
+      return 0;
+    }
+  }
+  throw new CliError(`${place} sign-in timed out. Run the command again.`);
+}
+
+/** Sign in to a Git server other than GitHub. The token is asked for or read from stdin, so it stays out of shell history. */
+async function syncServerCommand(parsed: Parsed, io: Io, base: string): Promise<number> {
+  const address = parsed.positionals[1];
+  if (!address) throw new CliError("Usage: nerdgram sync server <address> [--username <name>] [--branch <name>]");
+  const signIn = flagString(parsed.flags, "sign-in") ?? "token";
+  if (signIn !== "token" && signIn !== "gitlab" && signIn !== "github-enterprise") {
+    throw new CliError("--sign-in is gitlab or github-enterprise. Leave it out to use an access token.");
+  }
+  if (!isLoopbackUrl(base)) {
+    throw new CliError("Run nerdgram sync server on the computer that runs NerdGram. A sign-in is not sent over the network.");
+  }
+  const payload: Record<string, unknown> = { url: address, signIn, allowHttp: parsed.flags.get("allow-http") === true };
+  for (const key of ["username", "branch"]) {
+    const value = flagString(parsed.flags, key)?.trim();
+    if (value) payload[key] = value;
+  }
+  if (signIn === "token") {
+    const token = (io.stdin ?? (process.stdin.isTTY ? await askHidden("Access token: ") : await readStdin())).trim();
+    // With no token here, the server uses NERDGRAM_GIT_TOKEN when it has one.
+    if (token) payload.token = token;
+  } else {
+    payload.clientId = flagString(parsed.flags, "client-id")?.trim() ?? "";
+  }
+  const result = (await callApi(base, "", "POST", "/api/sync/server", payload)).json as SyncStatusBody;
+  if (signIn !== "token") return waitForDevice(base, io, result);
+  writeOut(
+    io,
+    isJson(parsed.flags),
+    result as Record<string, unknown>,
+    `Signed in to ${result.place}. The token is not printed. Run nerdgram sync connect to start copying.\n`,
+  );
+  return 0;
+}
+
+function isLoopbackUrl(base: string): boolean {
+  try {
+    return isLoopbackBindHost(new URL(base).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Read one line from the terminal without showing it. */
+function askHidden(question: string): Promise<string> {
+  process.stderr.write(question);
+  const input = process.stdin;
+  return new Promise((resolve, reject) => {
+    let typed = "";
+    const finish = (error: Error | null) => {
+      input.off("data", onData);
+      input.setRawMode(false);
+      input.pause();
+      process.stderr.write("\n");
+      if (error) reject(error);
+      else resolve(typed);
+    };
+    const onData = (chunk: Buffer | string) => {
+      for (const char of chunk.toString()) {
+        if (char === "\r" || char === "\n") return finish(null);
+        if (char === "\u0003") return finish(new CliError("Cancelled."));
+        if (char === "\u007f" || char === "\b") typed = typed.slice(0, -1);
+        else typed += char;
+      }
+    };
+    input.setRawMode(true);
+    input.resume();
+    input.on("data", onData);
+  });
 }
 
 async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
@@ -469,7 +588,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     }
     const target = parsed.positionals[1];
     const open = ((await callApi(base, "", "GET", "/api/sync/status")).json as SyncStatusBody).conflicts ?? [];
-    if (open.length === 0) throw new CliError("There are no GitHub conflicts to resolve.");
+    if (open.length === 0) throw new CliError("There are no conflicts to resolve.");
     const chosen = target ? open.filter((conflict) => conflict.path === target) : open;
     if (chosen.length === 0) throw new CliError(`${target} is not in the conflict list. Run nerdgram sync status to see it.`);
     const choices = chosen.map((conflict) => ({ path: conflict.path, choice: keep }));
@@ -486,30 +605,9 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     const clientId = flagString(parsed.flags, "client-id")?.trim();
     if (clientId) await callApi(base, "", "POST", "/api/sync/client-id", { clientId });
     const started = await callApi(base, "", "POST", "/api/sync/device/start", {});
-    const first = started.json as { device?: { userCode?: string; verificationUri?: string } | null; error?: { message?: string } | null };
-    const code = first.device?.userCode ?? "";
-    const uri = first.device?.verificationUri ?? "";
-    if (!code || !uri) throw new CliError(first.error?.message || "GitHub did not return a device code.");
-    io.stdout(`Open ${uri}\n`);
-    io.stdout(`Enter this code: ${code}\n`);
-    io.stdout("Waiting for approval. This terminal is the only place the code is printed.\n");
-    const deadline = Date.now() + 15 * 60 * 1000;
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      const polled = await callApi(base, "", "GET", "/api/sync/status");
-      const current = polled.json as {
-        tokenSource?: string | null;
-        device?: { userCode?: string } | null;
-        error?: { message?: string } | null;
-      };
-      if (current.tokenSource && !current.device?.userCode) {
-        io.stdout("Signed in. The token stays on this computer and is not printed.\n");
-        return 0;
-      }
-      if (current.error && !current.device?.userCode) throw new CliError(current.error.message || "GitHub sign-in failed.");
-    }
-    throw new CliError("GitHub sign-in timed out. Run nerdgram sync login again.");
+    return waitForDevice(base, io, started.json as SyncStatusBody);
   }
+  if (sub === "server") return syncServerCommand(parsed, io, base);
   if (sub === "connect") {
     const name = flagString(parsed.flags, "name")?.trim();
     const payload: { name?: string; private?: boolean; confirmNonEmpty?: boolean; documents?: boolean } = {};
@@ -521,11 +619,13 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     return finishSync(io, parsed, result.json as SyncStatusBody);
   }
   if (sub === "disconnect") {
+    const before = (await callApi(base, "", "GET", "/api/sync/status")).json as SyncStatusBody;
     await callApi(base, "", "POST", "/api/sync/disable", { confirm: true });
-    writeOut(io, isJson(parsed.flags), { disconnected: true }, "Disconnected. The GitHub repository stays in your account.\n");
+    const kept = before.provider === "git" ? `The repository on ${before.place} was not changed.` : "The GitHub repository stays in your account.";
+    writeOut(io, isJson(parsed.flags), { disconnected: true }, `Disconnected. ${kept}\n`);
     return 0;
   }
-  throw new CliError("Usage: nerdgram sync status|login|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
+  throw new CliError("Usage: nerdgram sync status|login|server|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
 }
 
 type BackupStatusBody = {

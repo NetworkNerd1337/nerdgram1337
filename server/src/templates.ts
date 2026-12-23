@@ -23,7 +23,7 @@ import {
  * User templates live in `<NERDGRAM_DATA_DIR>/.templates/<id>.mmd`. The name
  * starts with a dot, so the dashboard, trash, and search skip them the same
  * way they skip `.meta`. They survive a container rebuild because they are
- * on the data volume. GitHub sync already skips hidden paths, so these files
+ * on the data volume. Git sync already skips hidden paths, so these files
  * stay on this computer and are not pushed.
  *
  * Only Create as template (or `nerdgram template save`) writes a user

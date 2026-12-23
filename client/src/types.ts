@@ -243,6 +243,16 @@ export type BackupRestoreResult = {
 
 export type SyncStatus = {
   enabled: boolean;
+  /** `git` is any server other than github.com. */
+  provider: "github" | "git";
+  /** What to call the other side: "GitHub", or the server's host. */
+  place: string;
+  server: {
+    url: string;
+    branch: string;
+    signIn: "token" | "gitlab" | "github-enterprise";
+    username: string | null;
+  } | null;
   login: string | null;
   clientId: string | null;
   clientIdSource: "env" | "config" | null;

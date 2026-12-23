@@ -29,14 +29,14 @@ export { trimChar, trimSlashes } from "./trim.js";
  * Move, duplicate, and import (#9) should reuse `atomicWriteText`,
  * `evaluateWrite`, and `resolveAvailablePath` instead of calling
  * `fs.writeFile` on a diagram directly. Creating a diagram from a bundled
- * template (#17) uses the same helpers. GitHub sync (#14) copies `.mmd`
+ * template (#17) uses the same helpers. Git sync (#14) copies `.mmd`
  * files and the `.csv`, `.json`, `.network.json`, `.cdp`, and `.lldp` data files stored next to a generated
  * diagram. It does not copy `.meta` (favorites, style presets, syntax overrides, trash,
  * revisions, locks, thumbnails, the search index, or tokens). Bundled
  * templates live outside this directory, in the repo `templates/` folder,
  * and are not part of the mirror. User templates live in `.templates/`
  * under the data directory. That name starts with a dot, so the tree,
- * trash, and search skip it, and GitHub sync does not copy it.
+ * trash, and search skip it, and Git sync does not copy it.
  */
 
 /** How many previous revisions to keep for each diagram. Newest are kept. */
@@ -391,7 +391,7 @@ export async function atomicWriteText(absolutePath: string, content: string | Ui
     handle = null;
     await keepStateBak(absolutePath);
     await replaceFile(tmp, absolutePath);
-    if (path.basename(absolutePath) === "api-tokens.json" || path.basename(absolutePath) === "github-sync.json") {
+    if (path.basename(absolutePath) === "api-tokens.json" || path.basename(absolutePath) === "github-sync.json" || path.basename(absolutePath) === "git-sync.json") {
       await fs.chmod(absolutePath, 0o600);
     }
     await syncDirectory(dir);

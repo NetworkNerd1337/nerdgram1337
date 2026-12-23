@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ensureDataRoot, getMetaPath } from "../paths.js";
@@ -10,15 +11,24 @@ import {
   CONFIG_FILE_NAME,
   CONFLICTS_FILE_NAME,
   MIRROR_DIR_NAME,
+  SERVER_CONFIG_FILE_NAME,
+  SERVER_TOKEN_FILE_NAME,
   TOKEN_FILE_NAME,
 } from "./constants.js";
 
-export function tokenPath(): string {
-  return path.join(getMetaPath(), TOKEN_FILE_NAME);
+export type SyncProvider = "github" | "git";
+
+/** Another Git server is in use while its settings file exists. */
+export function activeProvider(): SyncProvider {
+  return existsSync(configPath("git")) ? "git" : "github";
 }
 
-export function configPath(): string {
-  return path.join(getMetaPath(), CONFIG_FILE_NAME);
+export function tokenPath(provider: SyncProvider = activeProvider()): string {
+  return path.join(getMetaPath(), provider === "git" ? SERVER_TOKEN_FILE_NAME : TOKEN_FILE_NAME);
+}
+
+export function configPath(provider: SyncProvider = activeProvider()): string {
+  return path.join(getMetaPath(), provider === "git" ? SERVER_CONFIG_FILE_NAME : CONFIG_FILE_NAME);
 }
 
 export function conflictsPath(): string {

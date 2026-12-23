@@ -26,7 +26,7 @@ export function DateTimeFormatSettings() {
   return (
     <SettingsCard id="date-time" title="Date and time format" summary={LABELS[format]}>
       <p>
-        History, compare, trash, Diagram health, GitHub sync, automation tokens, the syntax
+        History, compare, trash, Diagram health, Git sync, automation tokens, the syntax
         reference, and editor locks use this choice. It is saved in this browser. It is not stored
         on the server. Every choice uses this browser's time zone. Changing it updates the times
         already on screen.

@@ -11,7 +11,7 @@ function installSignalHandlers(servers: readonly Server[]): void {
   const onSignal = (signal: NodeJS.Signals) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`NerdGram1337 received ${signal}. Finishing open writes and GitHub sync.`);
+    console.log(`NerdGram1337 received ${signal}. Finishing open writes and Git sync.`);
     const timer = setTimeout(() => {
       console.error("NerdGram1337 shutdown timed out.");
       process.exit(1);

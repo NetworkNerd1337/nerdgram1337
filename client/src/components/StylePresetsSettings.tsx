@@ -119,7 +119,7 @@ export function StylePresetsSettings() {
         A preset is a named copy of theme, look, layout, font, colors, and the other style fields
         from Diagram info. It is stored in <code>.meta/style-presets.json</code> on this computer.
         Applying one copies those values into the diagram file. Deleting a preset does not change
-        diagrams that already used it. GitHub sync does not copy this file.
+        diagrams that already used it. Git sync does not copy this file.
       </p>
       {error ? (
         <p className="info-error" role="alert">

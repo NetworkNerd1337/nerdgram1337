@@ -175,7 +175,7 @@ describe("data folder health", () => {
       "NerdGram does not support cloud-synced folders such as OneDrive, iCloud Drive, Dropbox, or Google Drive for diagram libraries.",
     );
     expect(syncIssue.message).toContain("SMB (Samba or Windows file share) or NFS share");
-    expect(syncIssue.message).toContain("Move it to a local folder or a Docker volume for one machine, and use GitHub sync to share diagrams.");
+    expect(syncIssue.message).toContain("Move it to a local folder or a Docker volume for one machine, and use Git sync to share diagrams.");
     expect(syncIssue.message).toContain("docs/troubleshooting.md in the repo");
     expect(syncIssue.message).not.toContain("/docs/docs/");
     expect(JSON.stringify(doctor.body)).not.toContain("ghp_");

@@ -1,6 +1,6 @@
 # Security policy
 
-NerdGram handles API tokens, GitHub sync credentials, and network inventory on your machine. Report a vulnerability in private. Do not open a public issue, and do not send real credentials.
+NerdGram handles API tokens, Git sync credentials, and network inventory on your machine. Report a vulnerability in private. Do not open a public issue, and do not send real credentials.
 
 ## Supported versions
 

@@ -6,7 +6,7 @@
 
 NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https://mermaid.js.org/). It is [MIT](LICENSE) licensed, © Ryan Thomas Huff.
 
-You edit a diagram, preview it live, and keep it as a real `.mmd` file on disk. Generate a diagram from CSV, JSON, network JSON, CDP and LLDP, a routing table, or ARP and MAC tables you already have, and keep hand edits outside the generated block. Exports use the diagram theme and background. Export **SVG**, **PNG**, **JPG**, or **PDF**. JPG and PDF are exports from the browser. The API and the CLI render SVG or PNG. Optional GitHub sync can copy those diagrams to a private repository you own.
+You edit a diagram, preview it live, and keep it as a real `.mmd` file on disk. Generate a diagram from CSV, JSON, network JSON, CDP and LLDP, a routing table, or ARP and MAC tables you already have, and keep hand edits outside the generated block. Exports use the diagram theme and background. Export **SVG**, **PNG**, **JPG**, or **PDF**. JPG and PDF are exports from the browser. The API and the CLI render SVG or PNG. Optional Git sync can copy those diagrams to a private repository you own.
 
 There is no account, no hosted service, no AI generation, and no paywall.
 
@@ -132,7 +132,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Suggest groups](docs/features.md#suggest-groups).** On a flowchart, **Suggest groups** previews site, tier, zone, or name groups. Nothing is written until you accept.
 - **[Dashboard refresh](docs/features.md#dashboard-refresh).** Auto-refresh re-reads the diagram list while the dashboard is open. Off is the default. It does not check for a new release.
 - **[Template gallery](docs/features.md#template-gallery).** Templates are grouped by category. **Create as template** saves the open diagram under User created.
-- **[GitHub sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
+- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
 - **[In-app updates](docs/upgrading.md#in-app-updates).** The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette.
 - **[New release notice](docs/features.md#new-release-notice).** When this install is behind the latest release, the side pane shows **New release available!** and opens About.
 - **[Syntax reference](docs/features.md#syntax-reference).** NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs. **Syntax reference** under Workspace opens it in a new tab.
@@ -150,7 +150,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Translators](docs/translators.md).** A saved export becomes network JSON. The command does not log in.
 - **[Design exports](docs/exports.md).** A diagram and its network JSON can be written as a pyATS testbed, a lab file, or an inventory. Credentials are placeholders.
 - **[Schema compatibility](docs/schema/README.md).** Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
-- **[GitHub sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
+- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
 - **[Configuration](docs/configuration.md).** Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
 - **[Team use](docs/team-use.md).** One instance on the LAN, or several instances on one shared library. There are no accounts.
 - **[Automation API](docs/api.md).** `/api/v1` is for scripts, CI, and other tools.

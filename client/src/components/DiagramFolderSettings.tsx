@@ -75,7 +75,7 @@ export function DiagramFolderSettings({ githubSync = false }: { githubSync?: boo
       ) : null}
       {status?.githubSync || githubSync ? (
         <p data-testid="data-dir-github-note">
-          GitHub sync is on, so this field is disabled. Each instance keeps its own copy of the
+          Git sync is on, so this field is disabled. Each instance keeps its own copy of the
           repository. The diagram folder setting is for a shared folder on local or on-premises
           storage.
         </p>

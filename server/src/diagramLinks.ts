@@ -8,7 +8,7 @@ import { trimSlashes } from "./trim.js";
  * form the broken-link check already understood) or a relative `.mmd` path.
  * Both stay inside the workspace: `..` that would leave it is rejected, and
  * hidden segments such as `.meta` are rejected, matching `resolveSafePath`.
- * The strings live in the `.mmd` file, so GitHub sync copies them with the
+ * The strings live in the `.mmd` file, so Git sync copies them with the
  * diagram and they still resolve after a pull.
  */
 

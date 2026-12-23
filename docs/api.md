@@ -81,7 +81,7 @@ Settings routes used by the settings page, not by `nerdgram`, are `GET` and `POS
 
 Style presets are also browser routes, not `/api/v1`: `GET` and `POST /api/style-presets`, `PUT` and `DELETE /api/style-presets/<id>`, and `POST /api/style-presets/import`. `GET /api/fonts` and `GET /api/colors` are read-only lists for the font box and the color swatches. The fields and the file format are in [Style presets](features.md#style-presets). Host and Diagram folder each report `saved` and `running`. The restart notice is shown only while those two differ. `POST /api/host` answers **409** in Docker, where `HOST` stays the bind.
 
-`POST /api/data-dir` answers **400** when the path is not absolute, is not a writable folder, or cannot be created, and **409** when Docker, an external `NERDGRAM_DATA_DIR`, or GitHub sync makes the field read-only. A relative diagram folder, such as `relative/path`, answers **400** with `An absolute path is required.`
+`POST /api/data-dir` answers **400** when the path is not absolute, is not a writable folder, or cannot be created, and **409** when Docker, an external `NERDGRAM_DATA_DIR`, or Git sync makes the field read-only. A relative diagram folder, such as `relative/path`, answers **400** with `An absolute path is required.`
 
 `GET /api/host` and `POST /api/host` use these fields. `saved` is the Host setting for the next start. A missing file is shown as `127.0.0.1`. `savedHosts` is the bind that setting will use on the next start. A saved `127.0.0.1`, or a missing save, is `127.0.0.1` and `::1`. `effectiveHosts` is the bind of the process that is running now. It does not change when you save a new Host. Compare `savedHosts` with `effectiveHosts` to see whether a restart is still waiting.
 

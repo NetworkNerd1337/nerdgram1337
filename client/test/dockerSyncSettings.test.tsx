@@ -365,7 +365,7 @@ describe("Docker GitHub sync settings", () => {
     ]);
     expect(links[0]?.getAttribute("aria-label")).toBe("Data folder");
     expect(links[0]?.getAttribute("title")).toBe("Data folder");
-    expect(links.at(-1)?.getAttribute("aria-label")).toBe("GitHub sync");
+    expect(links.at(-1)?.getAttribute("aria-label")).toBe("Git sync");
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Expand all")).toBe(true);
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Collapse all")).toBe(true);
     const css = readFileSync(resolve("src/index.css"), "utf8");

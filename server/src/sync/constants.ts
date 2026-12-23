@@ -3,7 +3,7 @@ export const SYNC_DOCS_URL = "/docs/docs/github-sync.md";
 /** Repo path named by `sync status --json` as docsGuide. docsUrl is the in-app route. */
 export const SYNC_DOCS_GUIDE = "docs/github-sync.md";
 export const SYNC_DOCS_TEXT =
-  "See the GitHub sync guide (Docs in the NerdGram app, or docs/github-sync.md in the repo).";
+  "See the Git sync guide (Docs in the NerdGram app, or docs/github-sync.md in the repo).";
 
 /** Where the user finishes Device Flow. The server never sends the device code here. */
 export const GITHUB_DEVICE_URL = "https://github.com/login/device";
@@ -29,6 +29,12 @@ export const DEFAULT_GITHUB_TIMEOUT_MS = 20_000;
 export const MIRROR_DIR_NAME = ".nerdgram-git";
 export const TOKEN_FILE_NAME = "github-token";
 export const CONFIG_FILE_NAME = "github-sync.json";
+/**
+ * Another Git server keeps its own files. A release that knows only GitHub does
+ * not read them, so it can never send that server's token to GitHub.
+ */
+export const SERVER_TOKEN_FILE_NAME = "git-token";
+export const SERVER_CONFIG_FILE_NAME = "git-sync.json";
 export const CONFLICTS_FILE_NAME = "github-conflicts.json";
 
 export const BRANCH = "main";

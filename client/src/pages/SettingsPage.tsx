@@ -19,6 +19,7 @@ import { InstanceSettings } from "../components/InstanceSettings";
 import { BookmarkManager } from "../components/BookmarkManager";
 import { LintSettings } from "../components/LintSettings";
 import { TokenSettings } from "../components/TokenSettings";
+import { GitServerForm } from "../components/GitServerForm";
 import { UpdateSettingsFields } from "../components/UpdateHost";
 import { DocsLink } from "../components/DocsLink";
 import { ShortcutSettings } from "../components/ShortcutHost";
@@ -28,7 +29,7 @@ import { BackupSettings } from "../components/BackupSettings";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
-import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText } from "../lib/githubSyncStatus";
+import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText, syncRepoName } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
@@ -48,7 +49,7 @@ const SETTINGS_LINKS = [
   ["shortcut", "Shortcut", "Shortcut"],
   ["app-updates", "Updates", "App updates"],
   ["backups", "Backups", "Backups"],
-  ["github-sync", "Sync", "GitHub sync"],
+  ["github-sync", "Sync", "Git sync"],
 ] as const;
 
 function syncCli(docker: boolean, args: string): string {
@@ -108,12 +109,109 @@ function SettingsAnchorBar() {
   );
 }
 
-function RemoteSyncSteps({ docker, docs }: { docker: boolean; docs: string }) {
+const SERVER_PUBLIC = "The server shows this repository without a sign-in, so anyone who can reach the server can read it.";
+
+/** Signed in to another Git server. Nothing has been copied yet. */
+function ServerStart({
+  status,
+  server,
+  local,
+  busy,
+  includeDocuments,
+  setIncludeDocuments,
+  needsConfirm,
+  confirmNonEmpty,
+  setConfirmNonEmpty,
+  onStart,
+  onStartOver,
+}: {
+  status: SyncStatus;
+  server: NonNullable<SyncStatus["server"]>;
+  local: boolean;
+  busy: boolean;
+  includeDocuments: boolean;
+  setIncludeDocuments: (next: boolean) => void;
+  needsConfirm: boolean;
+  confirmNonEmpty: boolean;
+  setConfirmNonEmpty: (next: boolean) => void;
+  onStart: () => void;
+  onStartOver: () => void;
+}) {
+  const open = status.repo?.private === false;
+  return (
+    <section className="sync-card" data-testid="git-server-start">
+      <h2>Start syncing</h2>
+      <p>
+        Signed in to <strong>{status.place}</strong>.{" "}
+        {status.tokenSource === "env"
+          ? "The access token comes from NERDGRAM_GIT_TOKEN and is not written to disk."
+          : "The access token is stored on this computer and is not shown here."}
+      </p>
+      <dl className="sync-grid">
+        <div>
+          <dt>Repository</dt>
+          <dd>
+            <a href={status.repo?.htmlUrl ?? server.url}>{server.url}</a>
+          </dd>
+        </div>
+        <div>
+          <dt>Branch</dt>
+          <dd>{server.branch}</dd>
+        </div>
+      </dl>
+      {open ? <p>{SERVER_PUBLIC}</p> : null}
+      <label className="sync-check">
+        <input type="checkbox" checked={includeDocuments} onChange={(event) => setIncludeDocuments(event.target.checked)} />
+        {SYNC_DOCUMENTS_LABEL}
+      </label>
+      {includeDocuments ? <p>{SYNC_DOCUMENTS_NOTE}</p> : null}
+      {needsConfirm ? (
+        <label className="sync-check">
+          <input type="checkbox" checked={confirmNonEmpty} onChange={(event) => setConfirmNonEmpty(event.target.checked)} />
+          This repository already has files. Combine them with the ones on this computer. If both have a different file
+          with the same name, I choose which to keep.
+        </label>
+      ) : null}
+      <div className="modal-actions">
+        {local ? (
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStartOver}>
+            Start over
+          </button>
+        ) : null}
+        <button type="button" className="btn btn-primary" disabled={busy || (needsConfirm && !confirmNonEmpty)} onClick={onStart}>
+          Start syncing
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: string; other: boolean }) {
   const login = syncCli(docker, "sync login --client-id <Client ID>");
   const connect = syncCli(docker, "sync connect --name <repo>");
   const status = syncCli(docker, "sync status");
   const disconnect = syncCli(docker, "sync disconnect");
   const connectPublic = syncCli(docker, "sync connect --name <repo> --public");
+  // The token is typed at a prompt, so Docker needs a terminal.
+  const server = syncCli(docker, "sync server <address>").replace("docker exec ", "docker exec -it ");
+  if (other) {
+    return (
+      <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
+        <p>Sign-in and tokens can only be changed on the NerdGram machine.</p>
+        <ul className="sync-steps">
+          <li>
+            See the state: <code>{status}</code>
+          </li>
+          <li>
+            Disconnect, or use another server: <code>{disconnect}</code>
+          </li>
+        </ul>
+        <p>
+          <DocsLink href={docs}>Setup guide</DocsLink>
+        </p>
+      </div>
+    );
+  }
   return (
     <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
       <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
@@ -136,6 +234,10 @@ function RemoteSyncSteps({ docker, docs }: { docker: boolean; docs: string }) {
           <code>{status}</code>
         </li>
       </ol>
+      <p>
+        For another Git server, such as GitLab or Gitea, run <code>{server}</code> instead. It asks for an access
+        token. Then select <strong>Start syncing</strong> here.
+      </p>
       <p>
         Disconnect deletes the saved token, so that button is not shown here. <code>{disconnect}</code>
       </p>
@@ -168,7 +270,7 @@ function formatWhen(iso: string | null): string {
 
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message;
-  return "GitHub sync failed";
+  return "Git sync failed";
 }
 
 export function SettingsPage() {
@@ -184,6 +286,7 @@ export function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [where, setWhere] = useState<"github" | "git">("github");
   const [docker, setDocker] = useState(false);
   const [localPeer, setLocalPeer] = useState<boolean | null>(null);
 
@@ -253,16 +356,40 @@ export function SettingsPage() {
     }
   };
 
+  const place = status?.place ?? "GitHub";
+  const onServer = status?.provider === "git";
+  /** Not connected yet, so either kind of server can still be chosen here. */
+  const choosing = status !== null && localPeer === true && !status.enabled && !onServer && !status.device;
+
+  const startSync = async (input: Parameters<typeof api.connectGithub>[0]) => {
+    const next = await api.connectGithub(input);
+    const there = next.place ?? place;
+    setNotice(
+      next.conflicts.length > 0
+        ? `Git sync is on. Some files differ from the ones on ${there}. Choose which copy to keep.`
+        : next.error
+          ? "Git sync is on, but the first sync did not finish."
+          : `Git sync is on. This computer and ${there} match.`,
+    );
+    setConfirmNonEmpty(false);
+  };
+
   const chooseDocuments = async (include: boolean) => {
     if (include) {
       const isPublic = status?.repo?.private === false;
       const accepted = await confirmChoice({
-        title: "Send tool documents to GitHub?",
+        title: `Send tool documents to ${place}?`,
         message: (
           <>
             Your cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans
-            will be copied to <strong>{status?.repo ? `${status.repo.owner}/${status.repo.name}` : "the repository"}</strong>. {SYNC_DOCUMENTS_NOTE}{" "}
-            {isPublic ? "This repository is public, so anyone can read them." : "The repository is private."}
+            will be copied to <strong>{status?.repo ? syncRepoName(status.repo) : "the repository"}</strong>. {SYNC_DOCUMENTS_NOTE}{" "}
+            {isPublic
+              ? onServer
+                ? SERVER_PUBLIC
+                : "This repository is public, so anyone can read them."
+              : onServer
+                ? ""
+                : "The repository is private."}
           </>
         ),
         confirmLabel: "Include them",
@@ -273,9 +400,9 @@ export function SettingsPage() {
       const next = await api.setSyncDocuments(include);
       setNotice(
         !include
-          ? "Tool documents are not synced. Copies already on GitHub were left as they are."
+          ? `Tool documents are not synced. Copies already on ${place} were left as they are.`
           : next.conflicts.length > 0
-            ? "Some documents differ from the ones on GitHub. Choose which copy to keep."
+            ? `Some documents differ from the ones on ${place}. Choose which copy to keep.`
             : next.error
               ? next.error.message
               : "Tool documents are synced now.",
@@ -300,7 +427,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and GitHub sync.
+        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
       </p>
       <SettingsAnchorBar />
 
@@ -319,24 +446,24 @@ export function SettingsPage() {
         <ShortcutSettings />
         <SettingsCard id="app-updates" title="App updates" summary="Checks GitHub for a newer stable release.">
           <p>
-            Version checks are separate from GitHub sync. The sync token is not used. The server
+            Version checks are separate from Git sync. The sync token is not used. The server
             asks the public GitHub releases API whether a newer stable version of NerdGram exists.
           </p>
           <UpdateSettingsFields />
         </SettingsCard>
         </SettingsColumns>
         <BackupSettings localPeer={localPeer} docker={docker} />
-        <SettingsCard id="github-sync" title="GitHub sync" summary={syncCopy?.label ?? "Optional backup of the library to a private repository."}>
+        <SettingsCard id="github-sync" title="Git sync" summary={syncCopy?.label ?? "Optional copy of the library in a private repository."}>
           <p>
-            GitHub sync keeps a copy of your library in a GitHub repository you own. You keep editing
-            the files on this computer.
+            Git sync keeps a copy of your library in a repository you own, on GitHub or on another Git
+            server. You keep editing the files on this computer.
           </p>
           <ul className="sync-steps">
             <li>Edits are sent after {idleSeconds} seconds without a change. A rename, move, or delete is sent right away.</li>
-            <li>Changes made on GitHub come in only when you select <strong>Pull</strong>.</li>
+            <li>Changes made on {status?.enabled ? place : "the server"} come in only when you select <strong>Pull</strong>.</li>
             <li>Bookmarks, Trash, history, and the sign-in token are never uploaded.</li>
           </ul>
-          {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} /> : null}
+          {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} other={onServer} /> : null}
           {syncCopy && syncCopy.state !== "setup" ? (
             <p className="sync-status" data-state={syncCopy.state} data-testid="github-sync-status">
               <span className="sync-status-label">{syncCopy.label}</span>
@@ -345,7 +472,24 @@ export function SettingsPage() {
           ) : syncCopy?.detail ? (
             <p data-testid="github-sync-status">{syncCopy.detail}</p>
           ) : null}
-          {status?.clientId ? (
+          {choosing ? (
+            <fieldset className="appearance-choices sync-where">
+              <legend>Where to keep the copy</legend>
+              {(
+                [
+                  ["github", "GitHub"],
+                  ["git", "Another Git server"],
+                ] as const
+              ).map(([id, label]) => (
+                <label key={id} className="sync-check">
+                  <input type="radio" name="sync-where" checked={where === id} onChange={() => setWhere(id)} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          {choosing && where === "git" ? <GitServerForm busy={busy} run={run} /> : null}
+          {onServer || (choosing && where === "git") ? null : status?.clientId ? (
             <p>
               Saved client ID: <code>{status.clientId}</code>. This is not a secret.
               {status.clientIdSource === "env"
@@ -355,7 +499,7 @@ export function SettingsPage() {
           ) : (
             <p>No client secret is needed. NerdGram does not ship one, and this page does not ask for one.</p>
           )}
-          {localPeer === true && !status?.tokenSource && !status?.device ? (
+          {localPeer === true && where === "github" && !onServer && !status?.tokenSource && !status?.device ? (
             <>
               <ol className="sync-steps">
                 <li>
@@ -429,7 +573,7 @@ export function SettingsPage() {
 
         {status?.device && localPeer === true ? (
           <section className="sync-card">
-            <h2>Confirm on GitHub</h2>
+            <h2>Confirm on {place}</h2>
             <p>
               Open <a href={status.device.verificationUri}>{status.device.verificationUri}</a> and
               enter this code. NerdGram never sends the code to the page as a token.
@@ -438,7 +582,23 @@ export function SettingsPage() {
           </section>
         ) : null}
 
-        {status?.tokenSource && !status.enabled ? (
+        {status?.server && !status.enabled ? (
+          <ServerStart
+            status={status}
+            server={status.server}
+            local={localPeer === true}
+            busy={busy}
+            includeDocuments={includeDocuments}
+            setIncludeDocuments={setIncludeDocuments}
+            needsConfirm={needsConfirm}
+            confirmNonEmpty={confirmNonEmpty}
+            setConfirmNonEmpty={setConfirmNonEmpty}
+            onStart={() => void run(() => startSync({ confirmNonEmpty, documents: includeDocuments }))}
+            onStartOver={() => void run(async () => void (await api.disableGithub(true)))}
+          />
+        ) : null}
+
+        {status?.tokenSource && !status.enabled && !onServer && !(choosing && where === "git") ? (
           <section className="sync-card">
             <h2>Create the repository</h2>
             <p>
@@ -500,7 +660,7 @@ export function SettingsPage() {
                 disabled={busy || (needsConfirm && !confirmNonEmpty)}
                 onClick={() =>
                   void run(async () => {
-                    const next = await api.connectGithub({
+                    await startSync({
                       name:
                         localPeer === false && status.repo?.name
                           ? status.repo.name
@@ -509,14 +669,6 @@ export function SettingsPage() {
                       confirmNonEmpty,
                       documents: includeDocuments,
                     });
-                    setNotice(
-                      next.conflicts.length > 0
-                        ? "GitHub sync is on. Some files differ from the ones on GitHub. Choose which copy to keep."
-                        : next.error
-                          ? "GitHub sync is on, but the first sync did not finish."
-                          : "GitHub sync is on. This computer and GitHub match.",
-                    );
-                    setConfirmNonEmpty(false);
                   })
                 }
               >
@@ -530,7 +682,7 @@ export function SettingsPage() {
           <section className="sync-card" data-testid="sync-documents-ask">
             <h2>Back up your other documents too?</h2>
             <p>
-              GitHub sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, and IP and
+              Git sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, and IP and
               VLAN plans.{" "}
               {status.documentsLeftOut > 0
                 ? `This library has ${status.documentsLeftOut} that ${status.documentsLeftOut === 1 ? "is" : "are"} not backed up. `
@@ -566,6 +718,12 @@ export function SettingsPage() {
                   )}
                 </dd>
               </div>
+              {status.server ? (
+                <div>
+                  <dt>Branch</dt>
+                  <dd>{status.server.branch}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Last sync</dt>
                 <dd>{formatWhen(status.lastSyncAt)}</dd>
@@ -589,7 +747,7 @@ export function SettingsPage() {
             ) : null}
             {status.behind > 0 || status.error?.code === "not_fast_forward" ? (
               <p>
-                GitHub has changes that are not on this computer yet. Select <strong>Pull</strong> to
+                {place} has changes that are not on this computer yet. Select <strong>Pull</strong> to
                 bring them in. NerdGram never force-pushes.
               </p>
             ) : null}
@@ -617,10 +775,10 @@ export function SettingsPage() {
                     const next = await api.pullGithub();
                     setNotice(
                       next.conflicts.length > 0
-                        ? "GitHub changes overlap local edits. Choose which copy to keep."
+                        ? `Changes on ${place} overlap local edits. Choose which copy to keep.`
                         : next.error
                           ? next.error.message
-                          : "This computer and GitHub match.",
+                          : `This computer and ${place} match.`,
                     );
                   })
                 }
@@ -644,7 +802,7 @@ export function SettingsPage() {
               <article key={conflict.path} className="sync-conflict">
                 <h3>{conflict.path}</h3>
                 <p>
-                  {syncConflictText(conflict)}
+                  {syncConflictText(conflict, place)}
                 </p>
                 <div className="compare-grid">
                   <div>
@@ -652,8 +810,8 @@ export function SettingsPage() {
                     <pre>{conflict.localPreview ?? "Deleted locally"}</pre>
                   </div>
                   <div>
-                    <strong>On GitHub</strong>
-                    <pre>{conflict.remotePreview ?? "Deleted on GitHub"}</pre>
+                    <strong>On {place}</strong>
+                    <pre>{conflict.remotePreview ?? `Deleted on ${place}`}</pre>
                   </div>
                 </div>
                 <div className="modal-actions">
@@ -691,7 +849,7 @@ export function SettingsPage() {
                       })
                     }
                   >
-                    Use GitHub copy
+                    Use {onServer ? "server" : "GitHub"} copy
                   </button>
                 </div>
               </article>
@@ -702,7 +860,7 @@ export function SettingsPage() {
 
       {disconnectOpen ? (
         <Modal
-          title="Disconnect GitHub sync?"
+          title="Disconnect Git sync?"
           confirmLabel="Disconnect"
           onClose={() => setDisconnectOpen(false)}
           onConfirm={() => {
@@ -715,15 +873,18 @@ export function SettingsPage() {
                   ? ` Revoke the app any time at ${result.revokeUrl}.`
                   : "";
               setNotice(
-                `Disconnected. The local mirror and saved authorization on this computer were removed. The GitHub repository stays in your account. Your files stay in the local folder.${revoke}`,
+                `Disconnected. The local mirror and saved authorization on this computer were removed. ${onServer ? `The repository on ${place} was not changed.` : "The GitHub repository stays in your account."} Your files stay in the local folder.${revoke}`,
               );
             });
           }}
         >
           <p>
             NerdGram will delete the local mirror and the saved authorization on this computer.
-            The GitHub repository stays in your account. Your files in the local folder stay
-            put. This does not delete the OAuth app you created.
+            {onServer ? `The repository on ${place} is not deleted.` : "The GitHub repository stays in your account."} Your
+            files in the local folder stay put.
+            {onServer
+              ? " To withdraw access, revoke the token or the application on the server."
+              : " This does not delete the OAuth app you created."}
           </p>
         </Modal>
       ) : null}
