@@ -1,4 +1,4 @@
-import { cleanCli, cleanSentinel, clipIssue, promptHost, stripSubtype } from "./clean.js";
+import { cleanSentinel, clipIssue, clipLines, promptHost, stripCli, stripSubtype } from "./clean.js";
 import { finalizeNeighbors, isMacAddress, macOf, normalizeCapability, platformOf } from "./normalize.js";
 import type { NeighborParseOptions, NeighborParseResult, NeighborParser, RawNeighbor, RowIssue } from "./types.js";
 import { MAX_NEIGHBOR_BLOCKS } from "./types.js";
@@ -169,7 +169,7 @@ function splitLabel(line: string): { label: string; value: string } | null {
 
 function parsePairs(line: string): { key: string; value: string }[] {
   const pairs: { key: string; value: string }[] = [];
-  const pattern = /([A-Za-z][\w-]*)=(?:"([^"]*)"|(\S+))/g;
+  const pattern = /(?<![\w-])([A-Za-z][\w-]*)=(?:"([^"]*)"|(\S+))/g;
   let match = pattern.exec(line);
   while (match) {
     pairs.push({ key: (match[1] ?? "").toLowerCase(), value: match[2] ?? match[3] ?? "" });
@@ -226,6 +226,7 @@ type Collected = {
   warnings: RowIssue[];
   preferred: string[];
   overflow: boolean;
+  limit: number;
 };
 
 function bagToNeighbor(
@@ -252,7 +253,7 @@ function bagToNeighbor(
   const remoteDevice = systemName || macOf(chassisId) || chassisId;
   const hasAny = Boolean(systemName || chassisId || bag.portId || localPort || bag.systemDescription || bag.platform);
   if (!hasAny) return;
-  if (collected.raw.length + collected.errors.length >= MAX_NEIGHBOR_BLOCKS) {
+  if (collected.raw.length + collected.errors.length >= collected.limit) {
     collected.overflow = true;
     return;
   }
@@ -296,14 +297,14 @@ function finish(collected: Collected, emptyMessage: string): NeighborParseResult
       parserId: "lldp",
       links: [],
       warnings: [],
-      errors: [{ row: 1, message: `A file can have at most ${MAX_NEIGHBOR_BLOCKS} neighbor blocks.` }],
+      errors: [{ row: 1, message: `A file can have at most ${collected.limit} neighbor blocks.` }],
     };
   }
   return finalizeNeighbors("lldp", collected.raw, collected.errors, collected.warnings, collected.preferred, emptyMessage);
 }
 
 function parseLldpText(text: string, options: NeighborParseOptions): Collected {
-  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false };
+  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false, limit: options.maxNeighbors ?? MAX_NEIGHBOR_BLOCKS };
   let localDevice = cleanSentinel(options.localDevice ?? "");
   if (localDevice) collected.preferred.push(localDevice);
   let pendingLocal = "";
@@ -473,7 +474,7 @@ function parseLldpText(text: string, options: NeighborParseOptions): Collected {
 type KvBag = Bag & { iface: string };
 
 function parseLldpKeyvalue(text: string, options: NeighborParseOptions): Collected {
-  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false };
+  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false, limit: options.maxNeighbors ?? MAX_NEIGHBOR_BLOCKS };
   let localDevice = cleanSentinel(options.localDevice ?? "");
   if (localDevice) collected.preferred.push(localDevice);
   let bag: KvBag | null = null;
@@ -622,7 +623,7 @@ function interfaceRecords(node: unknown): { name: string; value: Record<string, 
 }
 
 function parseLldpJson(text: string, options: NeighborParseOptions): Collected {
-  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false };
+  const collected: Collected = { raw: [], errors: [], warnings: [], preferred: [], overflow: false, limit: options.maxNeighbors ?? MAX_NEIGHBOR_BLOCKS };
   const localDevice = cleanSentinel(options.localDevice ?? "");
   if (localDevice) collected.preferred.push(localDevice);
   let parsed: unknown;
@@ -676,9 +677,10 @@ function emptyMessage(text: string): string {
 }
 
 export function parseLldpNeighbors(text: string, options: NeighborParseOptions = {}): NeighborParseResult {
-  const cleaned = cleanCli(text);
-  if (looksLikeLldpJson(cleaned)) {
-    return finish(parseLldpJson(cleaned, options), emptyMessage(cleaned));
+  const stripped = stripCli(text);
+  const cleaned = clipLines(stripped);
+  if (looksLikeLldpJson(stripped)) {
+    return finish(parseLldpJson(stripped, options), emptyMessage(cleaned));
   }
   if (looksLikeKeyvalue(cleaned)) {
     return finish(parseLldpKeyvalue(cleaned, options), emptyMessage(cleaned));

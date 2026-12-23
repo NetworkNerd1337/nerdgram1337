@@ -721,7 +721,7 @@ const TOOLS: ToolDef[] = [
       "Compare device configuration text with an IP and VLAN plan. Reads interface addresses, VRFs, and VLANs from Cisco IOS, IOS-XE, NX-OS, Arista EOS, or Junos, and lists what differs from the plan with the line. The text is not saved or logged. Remove passwords and keys first: the check does not need them. Does not write the plan, and never connects to a device.",
     inputSchema: {
       path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
-      config: z.string().describe("The configuration as text, not a file path. Up to 2 MB."),
+      config: z.string().describe("The configuration as text, not a file path. Up to 5 MB."),
       format: z.enum(CONFIG_FORMATS).optional().describe("ios, nxos, eos, junos, or junos-set. Omit to detect it."),
     },
     run: (backend, args) =>
@@ -742,7 +742,7 @@ const TOOLS: ToolDef[] = [
       "Compare CDP or LLDP neighbor detail, as text, with a cable map. Follows recorded cabling through patch panels, strands, and splices to the next device, and lists links that differ, links with no cable recorded, and recorded cables whose port reports no neighbor. A cable that is not seen may only be down, so it is not counted as a difference. The text is not saved or logged. Does not change the map, and never connects to a device.",
     inputSchema: {
       path: z.string().describe("Cable map path ending in .cablemap.json."),
-      output: z.string().describe("show cdp neighbors detail or LLDP detail as text, not a file path. Up to 2 MB, one protocol per call."),
+      output: z.string().describe("show cdp neighbors detail or LLDP detail as text, not a file path. Up to 5 MB, one protocol per call."),
       localDevice: z.string().optional().describe("The device the output came from. Needed only when the text has no prompt that names it."),
     },
     run: (backend, args) =>

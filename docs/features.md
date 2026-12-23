@@ -1565,7 +1565,7 @@ Each neighbor is looked up by its port. The recorded cabling is followed through
 - A device whose **Role** in a rack elevation is **Patch panel** is a panel. With no role recorded, so is one whose cable end has a side of front or rear, and one with two cables on the same port, unless it is in the output.
 - A server or phone may report a MAC address or a description as its port. That is not compared with the recorded port.
 - When a phone and a recorded device share a port, the phone is counted in a note and not compared.
-- Each check lists up to 500 findings.
+- One paste can be up to 5 MB and 50,000 neighbors. Each check lists up to 500 findings.
 
 A script or an agent can run the same check with `nerdgram check-neighbors` in the [CLI](cli.md), `POST /api/v1/cablemaps/check-neighbors` in the [automation API](api.md), or `nerdgram_cablemap_check_neighbors` in [MCP](mcp.md).
 

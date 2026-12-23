@@ -9,7 +9,7 @@ import { emptyCableMap, normalizeDocument } from "../src/cableMap/model.js";
 import { compareNeighbors, MAX_NEIGHBOR_FINDINGS, neighborSummary } from "../src/cableMap/neighborCheck.js";
 import { NEIGHBOR_CHECK_MAX_BYTES } from "../src/cableMap/neighborCheckStore.js";
 import { main } from "../src/cli.js";
-import { parseNeighborSource, type NeighborKind } from "../src/neighbors/index.js";
+import { detectNeighborKind, parseNeighborSource, type NeighborKind } from "../src/neighbors/index.js";
 import { blankRow, emptyRackElevation, normalizeRackElevation } from "../src/racks/model.js";
 import type { FindSource } from "../src/valueFind.js";
 import { makeTempDataDir } from "./helpers.js";
@@ -154,6 +154,34 @@ describe("compareNeighbors", () => {
   });
 });
 
+describe("hostile neighbor text", () => {
+  const SIZE = NEIGHBOR_CHECK_MAX_BYTES - 100;
+  // One long line, and as many lines as fit at the length that is still read.
+  for (const [name, pad] of [["interface=", "interface="], ["a long word", "a"], ["spaces", " "], ["commas", ", "]] as const) {
+    it(`reads 5 MB of ${name} quickly`, () => {
+      const long = `sw1#show lldp neighbors detail\n${pad.repeat(SIZE / pad.length)}`;
+      const lines = `sw1#show lldp neighbors detail\n${`${pad.repeat(1_999 / pad.length)}\n`.repeat(SIZE / 2_000)}`;
+      const started = Date.now();
+      for (const text of [long, lines]) {
+        detectNeighborKind(text);
+        for (const kind of ["cdp", "lldp"] as const) parseNeighborSource(kind, text);
+      }
+      expect(Date.now() - started).toBeLessThan(5_000);
+    });
+  }
+
+  it("still reads LLDP JSON on one long line, and a MikroTik row", () => {
+    const item = (index: number) => ({ [`eth${index}`]: { chassis: { [`sw${index}`]: { id: { type: "mac", value: "00:11:22:33:44:55" } } }, port: { id: { type: "ifname", value: "Gi1/0/1" } } } });
+    const text = JSON.stringify({ interface: Array.from({ length: 100 }, (_, index) => item(index)).reduce((all, one) => ({ ...all, ...one }), {}) });
+    const json = `{"lldp":${text}}`;
+    expect(json.length).toBeGreaterThan(4_000);
+    expect(detectNeighborKind(json)).toBe("lldp");
+    expect(parseNeighborSource("lldp", json, { localDevice: "srv" }).links).toHaveLength(100);
+    expect(detectNeighborKind('0 interface=ether1 address=192.0.2.1 identity="core"')).toBe("lldp");
+    expect(detectNeighborKind("identity=core interface=ether1")).toBeNull();
+  });
+});
+
 describe("checking a cable map over the API and CLI", () => {
   const json = { "Content-Type": "application/json", Origin: "http://localhost:8787", Host: "localhost:8787" };
   let dir = "";
@@ -203,6 +231,19 @@ describe("checking a cable map over the API and CLI", () => {
     expect((await fs.readdir(dir, { recursive: true })).sort()).toEqual(before);
     expect(await fs.readFile(path.join(dir, MAP), "utf8")).toBe(DOC);
     expect((await request(app).post("/api/v1/cablemaps/check-neighbors").set(json).send({ path: MAP, output: BAD })).status).toBe(401);
+  });
+
+  it("reads a 4 MB file with more neighbors than a diagram allows", async () => {
+    const block = (index: number) => `-------------------------\r\nDevice ID: acc-${index}.example.com\r\nEntry address(es): \r\n  IP address: 192.0.2.1\r\nPlatform: cisco WS-C2960X,  Capabilities: Switch IGMP \r\nInterface: GigabitEthernet${index}/0/1,  Port ID (outgoing port): GigabitEthernet1/0/48\r\nHoldtime : 150 sec\r\n\r\nVersion :\r\n${"Cisco IOS Software, Version 15.2(7)E, RELEASE SOFTWARE ".repeat(5)}\r\n\r\n`;
+    let output = "sw1#show cdp neighbors detail\r\n";
+    let count = 0;
+    while (output.length < 4.4 * 1024 * 1024) output += block((count += 1));
+    expect(count).toBeGreaterThan(5_000);
+    const started = Date.now();
+    const res = await post({ path: MAP, output });
+    expect(res.status, res.text.slice(0, 200)).toBe(200);
+    expect(res.body).toMatchObject({ neighbors: count, differences: count });
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 
   it("reads output with no prompt when the device is named, and notes a neighbor it cannot read", async () => {

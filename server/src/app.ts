@@ -196,6 +196,9 @@ function walkDiagramFiles(nodes: DiagramFile[]): DiagramFile[] {
   return files;
 }
 
+/** The text checks take a 5 MB file, which is longer once it is JSON. */
+const TEXT_CHECK = /^\/api\/(?:v1\/)?(?:cablemaps\/check-neighbors|ipplans\/check-config)$/;
+
 const V1_TOOL_WRITE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans)(\/import)?$/;
 
 const DEFAULT_PAGE_RATE: RateLimit = { limit: 600, windowMs: 60_000 };
@@ -264,7 +267,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const cableWrite = req.method === "PUT" && req.path === "/api/cablemaps/file";
     // Tool documents can be 8 MB, so their /api/v1 writes get the same room as the cable map editor.
     const toolWrite = (req.method === "PUT" || req.method === "POST") && V1_TOOL_WRITE.test(req.path);
-    express.json({ limit: cableWrite || toolWrite ? "9mb" : "5mb" })(req, res, (err: unknown) => {
+    const textCheck = req.method === "POST" && TEXT_CHECK.test(req.path);
+    express.json({ limit: cableWrite || toolWrite || textCheck ? "9mb" : "5mb" })(req, res, (err: unknown) => {
       if (!err) {
         next();
         return;

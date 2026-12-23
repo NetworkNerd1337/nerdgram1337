@@ -7,6 +7,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** [Check a cable map against CDP or LLDP output](docs/features.md#check-a-cable-map-against-cdp-or-lldp-output) with **Check neighbors** in the cable map editor. Paste what a device reports, and it lists links that differ, links that are not in the map, and cables that are not seen, following patch panels to the device at the far end. Also `nerdgram check-neighbors`, `POST /api/v1/cablemaps/check-neighbors`, and the MCP tool `nerdgram_cablemap_check_neighbors`. Nothing connects to a device, and the output is not saved or logged (#1016).
+- **Changed:** `nerdgram check-config`, `POST /api/v1/ipplans/check-config`, and `nerdgram_ipplan_check_config` take a configuration up to 5 MB, up from 2 MB (#1016).
+- **Fixed:** A crafted CDP or LLDP paste with a very long line can no longer block the server while it is read. Only the first 2,000 characters of a line are used. LLDP JSON is read whole (#1016).
 - **Fixed:** SVG cleanup for thumbnails and drawings removes blocked elements, such as `<iframe>`, that sit inside a malformed comment, a CDATA section, or a malformed tag. A browser can read those as live elements. Ordinary diagrams come out unchanged (#1014).
 - **Changed:** The server reads SVG and the Mermaid docs pages with `htmlparser2`, `css-select`, and `dom-serializer` instead of `cheerio`. This removes the `domutils` release with six open advisories, two of them high severity (#1014).
 

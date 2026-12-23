@@ -76,7 +76,7 @@ export async function readIpPlanConfig(
 }
 
 /** The largest configuration the check reads, in bytes. */
-export const CONFIG_CHECK_MAX_BYTES = 2 * 1024 * 1024;
+export const CONFIG_CHECK_MAX_BYTES = 5 * 1024 * 1024;
 
 export type ConfigCheckResult = { path: string; format: ConfigFormat; addresses: number; vlans: number; findings: PlanFinding[]; summary: string };
 
@@ -87,7 +87,7 @@ export type ConfigCheckResult = { path: string; format: ConfigFormat; addresses:
 export async function checkConfigText(path: string, input: { config?: unknown; format?: unknown }): Promise<ConfigCheckResult> {
   const { config } = input;
   if (typeof config !== "string" || !config.trim()) throw httpFail(400, "config is required: the device configuration as text.", "invalid");
-  if (Buffer.byteLength(config) > CONFIG_CHECK_MAX_BYTES) throw httpFail(413, "That configuration is larger than 2 MB.", "too_large");
+  if (Buffer.byteLength(config) > CONFIG_CHECK_MAX_BYTES) throw httpFail(413, "That configuration is larger than 5 MB.", "too_large");
   const named = text(input.format).trim().toLowerCase();
   if (named && !isConfigFormat(named)) throw httpFail(400, `format must be one of ${CONFIG_FORMATS.join(", ")}.`, "invalid");
   const format = isConfigFormat(named) ? named : detectConfig(config);
