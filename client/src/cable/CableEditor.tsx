@@ -39,6 +39,7 @@ import { emptyCableMap, normalizeDocument, type CableMapDocument } from "../../.
 import { useCommandHost } from "../components/commandPaletteContext";
 import { Modal } from "../components/Modal";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
+import { CableNeighborCheck } from "./CableNeighborCheck";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
 import { cableIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
@@ -275,6 +276,7 @@ export function CableEditor({
   const refreshUsage = linkedUse.refresh;
   const usageRef = linkedUse.usageRef;
   const [usageOpen, setUsageOpen] = useState(false);
+  const [neighborsOpen, setNeighborsOpen] = useState(false);
   const [usedPrompt, setUsedPrompt] = useState<{ next: CableMapDocument; changes: UsedIdChange[] } | null>(null);
   const [retagNotice, setRetagNotice] = useState("");
 
@@ -1108,6 +1110,7 @@ export function CableEditor({
         onBookmark: toggleBookmark,
         onExport: (id) => chooseExport(id),
         onView: (id: CableViewId) => showView(id),
+        onCheckNeighbors: () => setNeighborsOpen(true),
         onAddRow: () => {
           if (!doc || readOnly) return;
           setView("grid");
@@ -1323,6 +1326,17 @@ export function CableEditor({
             Where used
           </button>
         )}
+        {templateId ? null : (
+          <button
+            type="button"
+            className={neighborsOpen ? "btn is-selected" : "btn"}
+            aria-expanded={neighborsOpen}
+            aria-controls="cable-neighbor-check"
+            onClick={() => setNeighborsOpen((open) => !open)}
+          >
+            Check neighbors
+          </button>
+        )}
         <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>Present</button>
       </div>
       ) : readError ? null : <p className="reference-hint">Opening cable map…</p>}
@@ -1335,6 +1349,19 @@ export function CableEditor({
             error={linkedUse.error}
             saved={Boolean(path)}
             onRefresh={() => refreshUsage()}
+          />
+        </div>
+      ) : null}
+      {doc && neighborsOpen && !presenting && !templateId ? (
+        <div id="cable-neighbor-check" className="linked-use-wrap">
+          <CableNeighborCheck
+            path={path}
+            onShowCable={(cable) => {
+              setCableFromNav(cable);
+              // An open schedule reads its filter only when it mounts.
+              setGridKey((key) => key + 1);
+              setView("grid");
+            }}
           />
         </div>
       ) : null}

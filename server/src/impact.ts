@@ -229,7 +229,7 @@ export function findSubjects(sources: Iterable<FindSource>, kind: ImpactKind, pa
 
 /* ---------------------------------------------------------------- cabling */
 
-type KnownDevice = { source: RackSource; device: RackDevice };
+export type KnownDevice = { source: RackSource; device: RackDevice };
 
 /** A device or patch panel at a cable end. */
 type Node = {
@@ -242,8 +242,8 @@ type Node = {
   panel: boolean;
 };
 
-type RunEnd = { node: Node; port: string; side: string };
-type RunItem = { map: MapSource; run: CableRun; id: string; ends: RunEnd[]; strand: string; retired: boolean };
+export type RunEnd = { node: Node; port: string; side: string };
+export type RunItem = { map: MapSource; run: CableRun; id: string; ends: RunEnd[]; strand: string; retired: boolean };
 type StrandItem = { map: MapSource; trunk: FiberTrunk; strand: number };
 
 function knownId(known: KnownDevice): string {
@@ -255,7 +255,7 @@ function strandId(path: string, trunkId: string, strand: number): string {
 }
 
 /** Every device in the library's rack elevations, with a lookup from a cable end to the one it names. */
-class Devices {
+export class Devices {
   private readonly byName = new Map<string, { known: KnownDevice; matches: DeviceMatcher }[]>();
 
   constructor(sources: readonly RackSource[]) {
@@ -296,7 +296,7 @@ class Devices {
 }
 
 /** Every cable run and strand in the library's cable maps, joined where one continues as another. */
-class Cabling {
+export class Cabling {
   readonly runs = new Map<string, RunItem>();
   /** Runs on each device or panel. */
   readonly onNode = new Map<string, RunItem[]>();
@@ -304,11 +304,13 @@ class Cabling {
   private readonly onPanelPort = new Map<string, { item: RunItem; side: string }[]>();
   private readonly maps = new Map<string, MapSource>();
 
-  constructor(sources: readonly MapSource[], devices: Devices) {
-    for (const map of sources) {
+  /** `refine` sees every end before the cables are joined, and may mark more of them as panels. */
+  constructor(sources: readonly MapSource[], devices: Devices, refine?: (runs: readonly { run: CableRun; ends: RunEnd[] }[]) => void) {
+    const ended = sources.map((map) => map.document.runs.map((run) => ({ run, ends: [run.source, run.destination].flatMap((end) => this.runEnd(map, end, devices)) })));
+    refine?.(ended.flat());
+    for (const [index, map] of sources.entries()) {
       this.maps.set(map.path, map);
-      for (const run of map.document.runs) {
-        const ends = [run.source, run.destination].flatMap((end) => this.runEnd(map, end, devices));
+      for (const { run, ends } of ended[index]!) {
         const strand = Number(run.strand);
         const onStrand = run.trunkId && Number.isInteger(strand) && strand > 0 ? strandId(map.path, run.trunkId, strand) : "";
         const item: RunItem = { map, run, id: `${map.path}\n${run.id}`, ends, strand: onStrand, retired: key(run.status) === "abandoned" };

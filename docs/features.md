@@ -104,6 +104,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Start screen](#start-screen)
   - [Views](#views)
   - [Fiber strands and splices](#fiber-strands-and-splices)
+  - [Check a cable map against CDP or LLDP output](#check-a-cable-map-against-cdp-or-lldp-output)
   - [Where a cable map is used](#where-a-cable-map-is-used)
   - [Export](#export)
   - [Sharing and locks](#sharing-and-locks)
@@ -1540,6 +1541,33 @@ On these tabs, **Export** writes the strand report or the splice report. CSV has
 Racks match by name, with case ignored. Building, floor, and room narrow the match only when both the cable end and the rack elevation fill them in. An RU can be written `12`, `U12`, or `RU 12`. A device covers every unit of its height, and a rack numbered top to bottom is read by its own rail labels. An end with no rack is not checked, and an end with a rack and no RU checks the rack only. The warnings sit with the schedule's own and never block a save.
 
 Renaming or moving a linked rack elevation, or a folder that holds one, asks first, as a renamed diagram link target does, then rewrites the link in each cable map, the same way it does for [IP and VLAN plans](#hosts). A map with no rack links is saved exactly as before. The `/api/v1/cablemaps` routes and the MCP document tools read and write `rackElevations` with the rest of the document, and `GET /api/v1/cablemaps/check` adds the rack warnings. See [Tool documents](api.md#tool-documents).
+
+### Check a cable map against CDP or LLDP output
+
+**Check neighbors**, after **Where used**, compares the map with what your devices report. Run `show cdp neighbors detail` or `show lldp neighbors detail` on a device yourself, paste the output with its prompt, and choose **Check**. Output from several devices can go in one paste, with one protocol at a time. If the output has no prompt, type the device name. NerdGram does not connect to a device. The paste goes to your NerdGram server, which does not save or log it, and the map is not changed. Open edits are saved first.
+
+Each neighbor is looked up by its port. The recorded cabling is followed through patch panels, fiber strands, and splices to the next device, across every cable map in the library, and that device and port are compared with the neighbor. The result is grouped:
+
+| Group | What it means |
+| --- | --- |
+| **Goes to another device** | The port has a cable in the map, and it leads to a different device |
+| **Goes to another port** | The device is right and the port is not |
+| **Not in the map** | No cable in use is recorded on either port |
+| **Port left blank in the map** | The cable is recorded between the two devices, with a port missing |
+| **Path stops at a panel** | The cable leads to a patch panel, and nothing is recorded past it |
+| **Neighbor gives no name** | The neighbor reports only an address, so it cannot be compared with the recorded device |
+| **Not seen** | A cable is recorded on a port that reports no neighbor |
+
+**Not seen** does not mean the map is wrong. The port may be down, or the device at the other end may not run CDP or LLDP. Planned and abandoned cables are left out of it. **Show in schedule** filters the schedule to that cable.
+
+- `Gi1/0/1` matches `GigabitEthernet1/0/1`, and `core-sw1` matches `core-sw1.example.com`. Two different full names are two devices.
+- CDP and LLDP do not see patch panels. A match means that the right two devices are connected, not that the panel ports on the way are right.
+- A device whose **Role** in a rack elevation is **Patch panel** is a panel. With no role recorded, so is one whose cable end has a side of front or rear, and one with two cables on the same port, unless it is in the output.
+- A server or phone may report a MAC address or a description as its port. That is not compared with the recorded port.
+- When a phone and a recorded device share a port, the phone is counted in a note and not compared.
+- One paste can be up to 5 MB and 50,000 neighbors. Each check lists up to 500 findings.
+
+A script or an agent can run the same check with `nerdgram check-neighbors` in the [CLI](cli.md), `POST /api/v1/cablemaps/check-neighbors` in the [automation API](api.md), or `nerdgram_cablemap_check_neighbors` in [MCP](mcp.md).
 
 ### Where a cable map is used
 

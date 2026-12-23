@@ -1,5 +1,23 @@
+/**
+ * The most of one line that is read. A CDP or LLDP field is far shorter, and
+ * the line patterns can take quadratic time on a very long line.
+ */
+export const MAX_CLI_LINE = 2_000;
+
+export function clipLines(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => (line.length > MAX_CLI_LINE ? line.slice(0, MAX_CLI_LINE) : line))
+    .join("\n");
+}
+
 /** Turn pasted CLI output into plain lines without pagination or ANSI noise. */
 export function cleanCli(text: string): string {
+  return clipLines(stripCli(text));
+}
+
+/** The same without the line limit, for JSON, which can be one long line. */
+export function stripCli(text: string): string {
   return text
     .replace(/^\uFEFF/, "")
     .replace(/\u0000/g, "")

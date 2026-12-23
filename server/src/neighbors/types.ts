@@ -13,6 +13,8 @@ export type RowIssue = {
 export type NeighborParseOptions = {
   /** Used when the paste has no CLI prompt. */
   localDevice?: string;
+  /** The most neighbor blocks to read. Defaults to MAX_NEIGHBOR_BLOCKS. */
+  maxNeighbors?: number;
 };
 
 export type RawNeighbor = {
@@ -47,6 +49,8 @@ export type NormalizedNeighbor = {
 export type NeighborParseResult = {
   parserId: string;
   links: NormalizedNeighbor[];
+  /** Every device whose own output is in the paste, including one whose links were all combined with the other end's. */
+  reporters?: string[];
   errors: RowIssue[];
   warnings: RowIssue[];
 };

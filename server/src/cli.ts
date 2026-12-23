@@ -88,6 +88,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   trace: ["strand"],
   "next-free": ["vrf", "count"],
   "check-config": ["format"],
+  "check-neighbors": ["local-device"],
   get: ["output", "bake-labels"],
   put: [],
   export: ["output", "map"],
@@ -122,6 +123,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   trace: 32,
   "next-free": 3,
   "check-config": 2,
+  "check-neighbors": 2,
   get: 1,
   put: 2,
   export: 2,
@@ -158,6 +160,7 @@ Usage
   nerdgram trace <cable map> <cable> [--strand n]
   nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
   nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]
+  nerdgram check-neighbors <cable map> [output file] [--local-device name]
   nerdgram get <path> [-o file] [--bake-labels]
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
@@ -203,8 +206,9 @@ what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
 a cable or a port through the patch panels. With --strand, it follows that
 strand of a fiber cable through its splices. next-free lists the lowest free
 prefixes in a block, and does not write the plan. check-config compares a
-device configuration, from a file or stdin, with an IP and VLAN plan. The
-server does not save or log it, and nothing connects to a device.
+device configuration, from a file or stdin, with an IP and VLAN plan.
+check-neighbors compares CDP or LLDP detail with a cable map. The server does
+not save or log either one, and nothing connects to a device.
 A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
@@ -218,6 +222,7 @@ Exit status
   1  A runtime error, or lint found an error. doctor is 1 for a warning.
      check is 1 when the document has a warning. trace is 1 when no cable matches.
      check-config is 1 when the configuration differs from the plan.
+     check-neighbors is 1 when the output differs from the cable map.
   2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
@@ -1123,6 +1128,29 @@ async function checkConfigCommand(parsed: Parsed, io: Io): Promise<number> {
   const label = file && file !== "-" ? file : "stdin";
   const lines = [...body.findings.map((item) => `${label}:${item.line}: ${item.message}`), body.summary];
   writeOut(io, isJson(parsed.flags), body, lines.join("\n"), clean);
+  return clean ? 0 : 1;
+}
+
+/** A difference exits 1. A cable that is only not seen does not: its port may be down. */
+async function checkNeighborsCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [itemPath, file] = parsed.positionals;
+  if (!itemPath) throw usageError("check-neighbors needs a cable map path, and a file of CDP or LLDP output or stdin.");
+  if (toolKindOfPath(itemPath) !== "cablemaps") throw usageError("check-neighbors needs the cable map first, a path that ends in .cablemap.json.");
+  const localDevice = flagString(parsed.flags, "local-device");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const auth = requireToken(token);
+  let output: string;
+  if (file && file !== "-") output = await fs.readFile(file, "utf8");
+  else if (io.stdin != null) output = io.stdin;
+  else if (process.stdin.isTTY) throw usageError("check-neighbors needs a file of CDP or LLDP output or stdin.");
+  else output = await readStdin();
+  const result = await callApi(base, auth, "POST", "/api/v1/cablemaps/check-neighbors", { path: itemPath, output, ...(localDevice ? { localDevice } : {}) });
+  const body = result.json as { findings: { line: number; message: string }[]; more: number; notes: string[]; differences: number; summary: string };
+  const clean = body.differences === 0;
+  const label = file && file !== "-" ? file : "stdin";
+  const lines = body.findings.map((item) => (item.line > 0 ? `${label}:${item.line}: ${item.message}` : `not seen: ${item.message}`));
+  if (body.more > 0) lines.push(`${body.more} more not shown.`);
+  writeOut(io, isJson(parsed.flags), body, [...lines, ...body.notes.map((note) => `note: ${note}`), body.summary].join("\n"), clean);
   return clean ? 0 : 1;
 }
 
@@ -2169,6 +2197,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
       case "next-free":
         await nextFreeCommand(parsed, streams);
         return 0;
+      case "check-neighbors":
+        return await checkNeighborsCommand(parsed, streams);
       case "check-config":
         return await checkConfigCommand(parsed, streams);
       case "get":

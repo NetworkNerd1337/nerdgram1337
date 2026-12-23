@@ -24,6 +24,7 @@ import {
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
+import { checkCableMapNeighbors } from "../cableMap/neighborCheckStore.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
 import { readImpact } from "../impactStore.js";
@@ -306,6 +307,9 @@ export function createLocalBackend(options: {
     },
     ipPlanConfig(input) {
       return readIpPlanConfig(toolDocuments.requireToolPath(input.path, "ipplans").path, input);
+    },
+    cableMapCheckNeighbors(input) {
+      return checkCableMapNeighbors(input);
     },
     ipPlanCheckConfig(input) {
       return checkConfigText(toolDocuments.requireToolPath(input.path, "ipplans").path, input);

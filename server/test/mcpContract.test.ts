@@ -51,6 +51,7 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_ipplan_next_free: ["path", "block", "length", "vrf", "count"],
   nerdgram_ipplan_config: ["path", "vendor", "vrf", "includeDeprecated", "sections"],
   nerdgram_ipplan_check_config: ["path", "config", "format"],
+  nerdgram_cablemap_check_neighbors: ["path", "output", "localDevice"],
   nerdgram_document_create: ["path", "document", "template", "name"],
   nerdgram_document_put: ["path", "document", "expectedHash"],
   nerdgram_document_import: ["path", "text", "name", "format", "overlapNote", "force"],

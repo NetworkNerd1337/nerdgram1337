@@ -52,6 +52,7 @@ function clipMtu(value: string): string {
 }
 
 function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): NeighborParseResult {
+  const maxBlocks = options.maxNeighbors ?? MAX_NEIGHBOR_BLOCKS;
   const cleaned = cleanCli(text);
   if (/local intrfce/i.test(cleaned) && !/port id \(outgoing port\)/i.test(cleaned)) {
     return {
@@ -82,7 +83,7 @@ function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): Ne
     bag = null;
     if (!current.deviceId && !current.localPort && !current.remotePort) return;
     count += 1;
-    if (count > MAX_NEIGHBOR_BLOCKS) return;
+    if (count > maxBlocks) return;
     const remote = cleanSentinel(current.deviceId).replace(/\(([A-Za-z0-9_-]{4,})\)\s*$/, "").trim();
     const localPort = cleanSentinel(current.localPort);
     const remotePort = cleanSentinel(current.remotePort);
@@ -115,7 +116,7 @@ function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): Ne
 
   const lines = cleaned.split("\n");
   for (let index = 0; index < lines.length; index += 1) {
-    if (count > MAX_NEIGHBOR_BLOCKS) break;
+    if (count > maxBlocks) break;
     const lineNo = index + 1;
     const trimmed = (lines[index] ?? "").trim();
     if (!trimmed) {
@@ -204,12 +205,12 @@ function parseCdpNeighbors(text: string, options: NeighborParseOptions = {}): Ne
     }
   }
   flush();
-  if (count > MAX_NEIGHBOR_BLOCKS) {
+  if (count > maxBlocks) {
     return {
       parserId: "cisco-cdp",
       links: [],
       warnings: [],
-      errors: [{ row: 1, message: `A file can have at most ${MAX_NEIGHBOR_BLOCKS} neighbor blocks.` }],
+      errors: [{ row: 1, message: `A file can have at most ${maxBlocks} neighbor blocks.` }],
     };
   }
   return finalizeNeighbors(

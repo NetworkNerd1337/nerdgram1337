@@ -3,6 +3,7 @@ import type { CircuitInventoryDocument } from "../../server/src/circuits/model.t
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { RackElevationDocument } from "../../server/src/racks/model.ts";
 import type { RackCableUse } from "../../server/src/cableMap/rackCheck.ts";
+import type { NeighborCheckResult } from "../../server/src/cableMap/neighborCheck.ts";
 import type { ImpactReport, ImpactSubject } from "../../server/src/impact.ts";
 import type { CircuitEnds } from "../../server/src/circuits/ends.ts";
 import type { PortUsage } from "../../server/src/racks/portLinks.ts";
@@ -1218,6 +1219,11 @@ export const api = {
     request<{ id: string; originalPath: string; name: string }>("/api/cablemaps/file", {
       method: "DELETE",
       body: JSON.stringify({ path, lockToken: lockToken ?? undefined }),
+    }),
+  checkCableNeighbors: (path: string, output: string, localDevice: string) =>
+    request<NeighborCheckResult>("/api/cablemaps/check-neighbors", {
+      method: "POST",
+      body: JSON.stringify({ path, output, ...(localDevice.trim() ? { localDevice: localDevice.trim() } : {}) }),
     }),
   exportCableDiagram: (name: string, mermaid: string, folder: string = "") =>
     request<{ path: string }>("/api/cablemaps/diagram", {
