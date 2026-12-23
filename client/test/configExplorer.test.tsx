@@ -91,29 +91,43 @@ describe("config explorer page", () => {
     };
     const button = (name: string) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
     const progress = () => document.querySelector(".progress-dialog");
+    // The dialog can open and close between two polls, so an observer sees every one.
+    const shown: string[] = [];
+    let cancelNext = false;
+    const observer = new MutationObserver(() => {
+      const dialog = progress();
+      if (!dialog) return;
+      shown.push(dialog.textContent ?? "");
+      if (cancelNext) {
+        cancelNext = false;
+        button("Cancel")?.click();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
     // Not inside act, which would hold back every render until it ends.
     const until = (check: () => void) => vi.waitFor(check, { timeout: 10_000, interval: 5 });
 
     open(large("first-sw"));
-    await until(() => expect(progress()?.textContent).toContain("Reading the configuration"));
+    await until(() => expect(shown.join()).toContain("Reading the configuration"));
     await until(() => expect(transformed.markdown).toContain("first-sw"));
     await until(() => expect(progress()).toBeNull());
     expect(paste.value).toContain("first-sw");
 
     act(() => button("References")?.click());
-    await until(() => expect(progress()?.textContent).toContain("Finding references"));
+    await until(() => expect(shown.join()).toContain("Finding references"));
     await until(() => expect(host.textContent).toContain("Missing: acl EDGE"));
     await until(() => expect(progress()).toBeNull());
     act(() => button("Used by")?.click());
     await until(() => expect(transformed.markdown).toContain("Used by"));
 
+    cancelNext = true;
     open(large("second-sw"));
-    await until(() => expect(progress()).not.toBeNull());
-    act(() => button("Cancel")?.click());
+    await until(() => expect(cancelNext).toBe(false));
     expect(progress()).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(paste.value).toContain("first-sw");
     expect(host.textContent).toContain("Missing: acl EDGE");
+    observer.disconnect();
   }, 30_000);
 
   it("renders a synthetic IOS config and the map controls without a native dialog", async () => {
