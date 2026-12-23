@@ -277,5 +277,6 @@ export function finalizeNeighbors(
   if (links.length === 0 && errors.length === 0) {
     errors.push({ row: 1, message: emptyMessage });
   }
-  return { parserId, links, errors, warnings };
+  const reporters = [...new Set(prepared.map((link) => display.get(link.localKey) ?? link.localKey))];
+  return { parserId, links, reporters, errors, warnings };
 }

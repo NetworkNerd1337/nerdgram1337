@@ -166,6 +166,14 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
   },
   {
     method: "post",
+    path: "/cablemaps/check-neighbors",
+    scope: "read",
+    operationId: "checkCableMapNeighbors",
+    summary: "Compare CDP or LLDP neighbor output with a cable map. The text is not saved or logged.",
+    tag: "Cable maps",
+  },
+  {
+    method: "post",
     path: "/cablemaps/retag",
     scope: "write",
     operationId: "retagCableMapDiagrams",
@@ -705,6 +713,12 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         config: { type: "string", description: "The configuration as text, up to 2 MB." },
         format: { type: "string", enum: [...CONFIG_FORMATS], description: "Omit to detect it." },
       }, ["path", "config"]);
+    case "checkCableMapNeighbors":
+      return jsonBody("The cable map and the neighbor output.", {
+        path: { type: "string", description: "Cable map path ending in .cablemap.json." },
+        output: { type: "string", description: "CDP or LLDP neighbor detail as text, up to 2 MB. One protocol per request." },
+        localDevice: { type: "string", description: "The device the output came from. Needed only when the text has no prompt that names it." },
+      }, ["path", "output"]);
     case "lintSource":
       return jsonBody("Source to lint.", {
         source: { type: "string" },

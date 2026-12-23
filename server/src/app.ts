@@ -12,6 +12,7 @@ import { localDocUrl, readBundledDoc, resolveBundledDoc, sampleDirectoryMarkdown
 import { ensureDataRoot, REPO_ROOT, resolveSafePath, toRelativePath } from "./paths.js";
 import { httpFail } from "./storage.js";
 import * as trash from "./trash.js";
+import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
 import { isCableMapPath } from "./cableMap/model.js";
 import * as cableMaps from "./cableMap/store.js";
 import * as cableUserTemplates from "./cableMap/userTemplates.js";
@@ -1732,6 +1733,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       }
     });
   }
+
+  app.post("/api/cablemaps/check-neighbors", async (req, res) => {
+    try {
+      res.json(await checkCableMapNeighbors(req.body ?? {}));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
 
   app.post("/api/cablemaps/diagram", async (req, res) => {
     try {

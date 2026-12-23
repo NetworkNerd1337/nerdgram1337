@@ -601,6 +601,10 @@ describe("MCP server", () => {
       await call("nerdgram_device_rename", { path: "Sites/Hall.racks.json", changes: [{ from: device.name, to: "renamed-device", rack: device.rack }] });
       await call("nerdgram_document_import", { path: "Sites/Campus.cablemap.json", text: "Cable ID,Source panel,Destination panel\nC-1,FPP1,FPP2\n" });
       await call("nerdgram_cable_trace", { path: "Sites/Campus.cablemap.json", cable: "C-1" });
+      const neighbors = JSON.parse(
+        textOf(await call("nerdgram_cablemap_check_neighbors", { path: "Sites/Campus.cablemap.json", output: "Device ID: sw2\nInterface: Gi0/1,  Port ID (outgoing port): Gi0/2\n", localDevice: "sw1" })),
+      ) as { findings: { kind: string }[] };
+      expect(neighbors.findings.map((item) => item.kind)).toEqual(["missing"]);
       await call("nerdgram_cablemap_usage", { path: "Sites/Campus.cablemap.json" });
       await call("nerdgram_cablemap_retag", { path: "Sites/Campus.cablemap.json", changes: [{ from: "C-1", to: "C-2" }] });
       await call("nerdgram_document_import", { path: "Sites/Wan.circuits.json", text: "Circuit ID,Carrier\nEXA-1,Example Fiber\n" });

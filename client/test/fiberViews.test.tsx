@@ -78,6 +78,7 @@ describe("fiber strands and splices tabs", () => {
       onBookmark: () => undefined,
       onExport: () => undefined,
       onView: () => undefined,
+      onCheckNeighbors: () => undefined,
       onAddRow: () => undefined,
       onCreateTemplate: () => undefined,
     })

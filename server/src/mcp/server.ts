@@ -734,6 +734,27 @@ const TOOLS: ToolDef[] = [
       ),
   },
   {
+    name: "nerdgram_cablemap_check_neighbors",
+    scope: "read",
+    title: "Check a cable map against CDP or LLDP output",
+    annotations: readHints,
+    description:
+      "Compare CDP or LLDP neighbor detail, as text, with a cable map. Follows recorded cabling through patch panels, strands, and splices to the next device, and lists links that differ, links with no cable recorded, and recorded cables whose port reports no neighbor. A cable that is not seen may only be down, so it is not counted as a difference. The text is not saved or logged. Does not change the map, and never connects to a device.",
+    inputSchema: {
+      path: z.string().describe("Cable map path ending in .cablemap.json."),
+      output: z.string().describe("show cdp neighbors detail or LLDP detail as text, not a file path. Up to 2 MB, one protocol per call."),
+      localDevice: z.string().optional().describe("The device the output came from. Needed only when the text has no prompt that names it."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.cableMapCheckNeighbors({
+          path: String(args.path),
+          output: String(args.output),
+          localDevice: typeof args.localDevice === "string" ? args.localDevice : undefined,
+        }),
+      ),
+  },
+  {
     name: "nerdgram_document_create",
     scope: "write",
     title: "Create a tool document",

@@ -10866,6 +10866,32 @@ path.is-inspected {
   padding-left: 1.2rem;
   color: var(--ink);
 }
+.neighbor-check .runbook-group {
+  display: grid;
+  gap: 0.5rem;
+}
+.config-plan-findings.neighbor-check-findings {
+  border: 0;
+}
+.neighbor-check-findings.config-plan-findings li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-left: 0;
+  padding-right: 0;
+}
+.neighbor-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--dialog-gap);
+}
+.neighbor-check-actions .cable-field {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+.neighbor-check-notes {
+  margin: 0;
+  padding-left: 1.2rem;
+}
 .config-plan-check {
   display: grid;
   gap: var(--dialog-gap);
@@ -10912,6 +10938,14 @@ path.is-inspected {
   }
   .config-plan-findings .rack-plan-open {
     grid-column: 2;
+  }
+  .neighbor-check-findings.config-plan-findings li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .neighbor-check-findings.config-plan-findings .rack-plan-open {
+    grid-column: 1;
+    white-space: normal;
   }
 }
 @media (max-width: 800px) {

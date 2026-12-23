@@ -40,6 +40,7 @@ export type CableCommandHandlers = {
   onBookmark: () => void;
   onExport: (id: CableExportId) => void;
   onView: (id: CableViewId) => void;
+  onCheckNeighbors: () => void;
   onAddRow: () => void;
   onCreateTemplate: () => void;
 };
@@ -69,6 +70,15 @@ export function cableEditorCommands(handlers: CableCommandHandlers): PaletteComm
       order: 201,
       when: ready,
       run: () => handlers.onPresent(),
+    },
+    {
+      id: "cable.neighbors",
+      title: "Check against CDP or LLDP output",
+      section: "Editor",
+      keywords: ["neighbors", "compare", "verify"],
+      order: 201,
+      when: (ctx) => ready(ctx) && handlers.saved && !handlers.template,
+      run: () => handlers.onCheckNeighbors(),
     },
     {
       id: "cable.rename",

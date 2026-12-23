@@ -26,6 +26,7 @@ import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ippla
 import { readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
+import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
 import {
   GRAPH_SCHEMA_FILE,
@@ -692,6 +693,10 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     if (!jsonObject(req, res)) return;
     const target = toolDocuments.requireToolPath(req.body.path, "ipplans");
     res.json(await checkConfigText(target.path, req.body));
+  });
+  handlers.checkCableMapNeighbors = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    res.json(await checkCableMapNeighbors(req.body));
   });
   handlers.retagIpPlanDiagrams = asyncHandler(async (req, res) => {
     if (!jsonObject(req, res)) return;

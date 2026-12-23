@@ -22,6 +22,7 @@ NerdGram1337 is a local, single-user personal tool.
 - Your data stays in the data folder, and OS permissions are the access control.
 - A configuration pasted into Config explorer stays in that browser. It is not saved, uploaded, or added to a diagram. The map, a copy, and the SVG and HTML exports show the masked text. Masking is best-effort.
 - `nerdgram check-config`, `POST /api/v1/ipplans/check-config`, and the MCP tool `nerdgram_ipplan_check_config` send a configuration to your NerdGram server. The server compares it in memory and does not save or log it. A finding names interfaces, addresses, VLANs, and VRFs only.
+- **Check neighbors** in a cable map, `nerdgram check-neighbors`, `POST /api/v1/cablemaps/check-neighbors`, and the MCP tool `nerdgram_cablemap_check_neighbors` send pasted CDP or LLDP output to your NerdGram server. The server compares it in memory and does not save or log it. Nothing connects to a device.
 - Opening the port beyond loopback is your choice, and NerdGram warns when it is open.
 - Supply chain: Actions are pinned to SHAs, npm publishes through trusted publishing, and code owners review `.github/` and `package.json` changes.
 - Dependabot and CodeQL run passively and only send alerts. Nothing changes the code automatically, and each finding is triaged: fixed in a release, or dismissed with a written reason.

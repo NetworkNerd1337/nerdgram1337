@@ -356,6 +356,38 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
       },
     },
   },
+  checkCableMapNeighbors: {
+    type: "object",
+    properties: {
+      path: { type: "string" },
+      protocol: { type: "string", enum: ["cdp", "lldp"] },
+      devices: { type: "array", items: { type: "string" }, description: "The devices whose output was read." },
+      neighbors: { type: "integer", description: "Links read. One link seen from both ends counts once." },
+      matched: { type: "integer" },
+      differences: { type: "integer", description: "Findings other than unnamed and unseen." },
+      unseen: { type: "integer", description: "Recorded cables whose port reports no neighbor." },
+      findings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["different", "port", "missing", "no-port", "incomplete", "unnamed", "unseen"] },
+            line: { type: "integer", description: "Line in the output, from 1. 0 for a cable the output does not show." },
+            device: { type: "string" },
+            port: { type: "string" },
+            neighbor: { type: "string" },
+            neighborPort: { type: "string" },
+            cable: { type: "string", description: "The recorded cable, or blank when there is none." },
+            path: { type: "string", description: "The cable map that records it, or blank." },
+            message: { type: "string" },
+          },
+        },
+      },
+      more: { type: "integer", description: "Findings past the first 500." },
+      notes: { type: "array", items: { type: "string" } },
+      summary: { type: "string" },
+    },
+  },
   checkIpPlanConfig: {
     type: "object",
     properties: {
@@ -619,6 +651,15 @@ export const REQUEST_EXAMPLES: Record<string, Record<string, { summary: string; 
   },
   createFolder: {
     folder: { summary: "Create a folder", value: { path: "Sites" } },
+  },
+  checkCableMapNeighbors: {
+    cdp: {
+      summary: "Check a cable map against CDP output",
+      value: {
+        path: "Sites/Campus.cablemap.json",
+        output: "core-sw1#show cdp neighbors detail\nDevice ID: access-sw1\nInterface: GigabitEthernet1/0/1,  Port ID (outgoing port): GigabitEthernet1/0/48\n",
+      },
+    },
   },
   checkIpPlanConfig: {
     ios: {

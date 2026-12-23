@@ -47,6 +47,8 @@ export type NormalizedNeighbor = {
 export type NeighborParseResult = {
   parserId: string;
   links: NormalizedNeighbor[];
+  /** Every device whose own output is in the paste, including one whose links were all combined with the other end's. */
+  reporters?: string[];
   errors: RowIssue[];
   warnings: RowIssue[];
 };
