@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { onInstanceStartupNote, resetInstanceStartupForTests } from "./instanceConfig.js";
 import { syncFolderMessage } from "./syncFolderHint.js";
+import { backupIssues } from "./backup/status.js";
 import { resetPresenceForTests, versionIssues } from "./instancePresence.js";
 import { claimInstanceLock, currentInstanceConflict, resetInstanceLockForTests, StrictInstanceConflict, type InstanceConflict } from "./instanceLock.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, META_DIR_NAME } from "./paths.js";
@@ -170,7 +171,7 @@ export function upgradeBlockers(report: Pick<DataHealthReport, "writable" | "iss
 
 export function dataHealthReport(): DataHealthReport {
   // Mixed releases are worked out from the latest presence refresh, not recorded once.
-  const all = [...issues, ...versionIssues()];
+  const all = [...issues, ...versionIssues(), ...backupIssues()];
   const report: DataHealthReport = {
     status: statusOf(all, writable),
     issues: all.map((issue) => ({ ...issue })),

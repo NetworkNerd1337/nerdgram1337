@@ -72,6 +72,7 @@ const BOOL_FLAGS = new Set([
   "diagrams-only",
   "public",
   "all",
+  "in-place",
 ]);
 
 /** Flags every command accepts. `-q` is stored as `quiet` and `-v` as `version`. */
@@ -109,6 +110,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   template: ["name", "replace"],
   token: ["name", "scope"],
   sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep"],
+  backup: ["folder", "every", "keep", "in-place", "yes"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
 };
@@ -144,6 +146,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   template: 3,
   token: 2,
   sync: 2,
+  backup: 2,
   doctor: 0,
   mcp: 0,
 };
@@ -183,6 +186,10 @@ Usage
   nerdgram sync pull
   nerdgram sync resolve [path] --keep local|remote|both
   nerdgram sync documents on|off
+  nerdgram backup status
+  nerdgram backup now
+  nerdgram backup set [--folder <path>] [--every daily|weekly|off] [--keep n]
+  nerdgram backup restore <name|latest> [--in-place [--yes]]
   nerdgram sync disconnect
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
@@ -519,6 +526,107 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     return 0;
   }
   throw new CliError("Usage: nerdgram sync status|login|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
+}
+
+type BackupStatusBody = {
+  folder?: string | null;
+  every?: string;
+  keep?: number;
+  last?: { ok?: boolean; message?: string } | null;
+  nextAt?: string | null;
+  folderError?: string | null;
+  backups?: { name: string; createdAt: string; sizeBytes: number; beforeRestore?: boolean; manifest?: { documents?: number; instanceName?: string } | null }[];
+};
+
+function sizeText(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function backupStatusText(body: BackupStatusBody): string {
+  if (!body.folder) return "Backups are off. Choose a folder with nerdgram backup set --folder <path>.\n";
+  const backups = body.backups ?? [];
+  const lines = [
+    `Folder: ${body.folder}`,
+    `Schedule: ${body.every ?? "daily"}, keep ${body.keep ?? 0}`,
+    body.nextAt ? `Next backup: ${body.nextAt}` : "",
+    body.folderError ? `Problem: ${body.folderError}` : "",
+    body.last?.message ? `Last run: ${body.last.message}` : "",
+    backups.length === 0 ? "No backups yet." : "",
+    ...backups.map((item) =>
+      item.manifest
+        ? `${item.name}  ${item.manifest.documents ?? 0} documents, ${sizeText(item.sizeBytes)}, from ${item.manifest.instanceName ?? ""}${item.beforeRestore ? ", made before a restore" : ""}`
+        : `${item.name}  damaged`,
+    ),
+  ].filter((line) => line.length > 0);
+  return `${lines.join("\n")}\n`;
+}
+
+async function backupCommand(parsed: Parsed, io: Io): Promise<number> {
+  const sub = parsed.positionals[0];
+  const { base } = configOf(parsed.flags, io.env);
+  const print = (body: BackupStatusBody): number => {
+    writeOut(io, isJson(parsed.flags), body as Record<string, unknown>, backupStatusText(body));
+    return body.folderError || body.last?.ok === false ? 1 : 0;
+  };
+  if (sub === "status") return print((await callApi(base, "", "GET", "/api/backups")).json as BackupStatusBody);
+  if (sub === "now") return print((await callApi(base, "", "POST", "/api/backups/run", {})).json as BackupStatusBody);
+  if (sub === "set") {
+    const folder = flagString(parsed.flags, "folder");
+    const every = flagString(parsed.flags, "every");
+    const keep = flagString(parsed.flags, "keep");
+    const payload: Record<string, unknown> = {};
+    if (folder !== undefined) payload.folder = folder;
+    if (every !== undefined) payload.every = every;
+    if (keep !== undefined) payload.keep = Number(keep);
+    if (Object.keys(payload).length === 0) {
+      throw new CliError("Usage: nerdgram backup set [--folder <path>] [--every daily|weekly|off] [--keep n]");
+    }
+    return print((await callApi(base, "", "POST", "/api/backups/settings", payload)).json as BackupStatusBody);
+  }
+  if (sub === "restore") {
+    let name = parsed.positionals[1];
+    if (!name) throw new CliError("Usage: nerdgram backup restore <name|latest> [--in-place [--yes]]");
+    if (name === "latest") {
+      const status = (await callApi(base, "", "GET", "/api/backups")).json as BackupStatusBody;
+      const newest = (status.backups ?? []).find((item) => item.manifest && !item.beforeRestore);
+      if (!newest) throw new CliError(status.folderError || "There are no backups to restore.");
+      name = newest.name;
+    }
+    const inPlace = parsed.flags.get("in-place") === true;
+    if (inPlace && parsed.flags.get("yes") !== true) {
+      const preview = (await callApi(base, "", "POST", "/api/backups/preview", { name })).json as {
+        added: number; changed: number; same: number; onlyHere: number; settings: number; open: string[];
+      };
+      writeOut(
+        io,
+        isJson(parsed.flags),
+        preview as unknown as Record<string, unknown>,
+        [
+          `${name}`,
+          `Would add ${preview.added} and replace ${preview.changed} library files, and write ${preview.settings} settings, template, history, and Trash files.`,
+          `${preview.same} files are the same. ${preview.onlyHere} files that are only here stay.`,
+          preview.open.length > 0 ? `Open in an editor, close first: ${preview.open.join(", ")}` : "",
+          "Nothing was changed. Run it again with --yes to restore. A safety backup is made first.",
+        ].filter(Boolean).join("\n") + "\n",
+      );
+      return 0;
+    }
+    const result = (await callApi(base, "", "POST", "/api/backups/restore", { name, mode: inPlace ? "replace" : "copy" })).json as {
+      written: number; folder: string | null; safetyBackup: string | null;
+    };
+    writeOut(
+      io,
+      isJson(parsed.flags),
+      result as unknown as Record<string, unknown>,
+      result.folder
+        ? `Restored ${result.written} ${result.written === 1 ? "file" : "files"} into ${result.folder}.\n`
+        : inPlace
+          ? `Restored ${result.written} library ${result.written === 1 ? "file" : "files"}. The library before this is in ${result.safetyBackup}.\n`
+          : "That backup has no library files.\n",
+    );
+    return 0;
+  }
+  throw new CliError("Usage: nerdgram backup status|now|set|restore. Run nerdgram help for the options.");
 }
 
 async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2351,6 +2459,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return 0;
       case "sync":
         return await syncCommand(parsed, streams);
+      case "backup":
+        return await backupCommand(parsed, streams);
       case "doctor":
         return await doctorCommand(streams, parsed.flags);
       case "mcp":

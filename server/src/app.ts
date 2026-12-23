@@ -92,6 +92,7 @@ import {
   readSavedListenHost,
   writeSavedListenHost,
 } from "./listenHost.js";
+import * as backups from "./backup/backups.js";
 import { describeDataDir, saveDataDir } from "./dataDir.js";
 import { getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
 import { detectInstallKind } from "./updates/installKind.js";
@@ -438,6 +439,56 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const { restoreQuarantineSet } = await import("./dataHealth.js");
       const restored = await restoreQuarantineSet(id);
       res.json({ ok: true, restored });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.get("/api/backups", async (_req, res) => {
+    try {
+      res.json(await backups.backupStatus());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/backups/settings", async (req, res) => {
+    try {
+      if (!jsonObject(req, res)) return;
+      const { folder, every, keep } = req.body as Record<string, unknown>;
+      // A folder is a path on the server, so only a person at the server picks one.
+      if (folder !== undefined && !isLoopbackPeerAddress(requestPeerAddress(req))) {
+        res.status(403).json({
+          error: "The backup folder can only be chosen on the NerdGram machine, in Settings or with nerdgram backup set --folder.",
+          code: "local_only",
+        });
+        return;
+      }
+      res.json(await backups.saveBackupSettings({ folder, every, keep }));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/backups/run", async (_req, res) => {
+    try {
+      res.json(await backups.runBackup());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/backups/preview", async (req, res) => {
+    try {
+      res.json(await backups.previewRestore(req.body?.name));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/backups/restore", async (req, res) => {
+    try {
+      res.json(await backups.restoreBackup(req.body?.name, req.body?.mode));
     } catch (err) {
       sendError(res, err);
     }

@@ -9,8 +9,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Upgrade:** If GitHub sync is on, open Settings after the upgrade and choose whether to back up tool documents. Nothing new is sent until you do. Upgrade every install that shares the repository, because an older release deletes these files from GitHub (#1027).
 - **Added:** [GitHub sync](docs/github-sync.md#tool-documents) copies cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans, with history, Trash, locks, and conflicts like a diagram (#1027).
 - **Added:** `nerdgram sync now`, `sync pull`, `sync resolve`, and `sync documents`, so a Docker or headless install can sync without a browser. `nerdgram sync status` now shows waiting changes, problems, and conflicts (#1028).
+- **Added:** [Scheduled backups](docs/data-and-backups.md#scheduled-backups) of the whole library to a folder you choose, every day or week, with a guided restore. **Settings → Backups** and `nerdgram backup` both run it. Sign-in tokens are left out. It is off until you choose a folder (#1032).
 - **Changed:** GitHub conflict previews start at the first difference, and show JSON with line breaks (#1027).
 - **Fixed:** After you disconnect GitHub sync, the link to withdraw access opens the page that lists OAuth apps (#1028).
+- **Docs:** [Data and backups](docs/data-and-backups.md) starts with scheduled backups, restore, and Docker (#1032).
 - **Docs:** The [GitHub sync](docs/github-sync.md) guide is rewritten with short steps, tables, and troubleshooting (#1028).
 - **Fixed:** Choosing a copy for a [GitHub sync](docs/github-sync.md) conflict no longer undoes the other changes in the same pull (#1023).
 - **Fixed:** Connecting GitHub sync to a repository that already has files combines the two sides. Files that were only on GitHub used to be deleted from the repository. They are now copied to this computer (#1024).

@@ -128,6 +128,10 @@ nerdgram cluster Campus.mmd --accept all -o Campus-grouped.mmd
 nerdgram token create --name ci --scope read-write
 nerdgram token list
 nerdgram token revoke <id>
+nerdgram backup status
+nerdgram backup now
+nerdgram backup set --folder /mnt/nas/nerdgram --every daily --keep 14
+nerdgram backup restore latest
 nerdgram sync status
 nerdgram sync login --client-id Iv1.yourClientId
 nerdgram sync connect --name nerdgram-diagrams
@@ -181,6 +185,17 @@ These six need a running server and a read token. `--json` prints the API body.
 `nerdgram replace --undo <id>` restores that operation and skips a file edited since. Preview is `POST /api/v1/replace/preview` and needs a read token. Apply is `POST /api/v1/replace/apply` and undo is `POST /api/v1/replace/undo`. Both need a read-write token. The same three paths exist under `/api`. Mutating calls need `Content-Type: application/json`.
 
 The `generate` lines that pass `docs/samples` are run from the repository root, and they need the server and token. `convert` is run from the repository root when the sample path is `docs/samples`, and it does not need the server or a token. `export <target>` is the same: it reads a file on this computer and does not need the server. `export <folder>` still needs the server. `cluster` reads a local file and does not need the server. Offline `lint`, `render`, `cluster`, `convert`, and design `export` do not need the server. `nerdgram token` needs the server on this machine and does not use `NERDGRAM_TOKEN`.
+
+The `backup` commands need the server and do not use `NERDGRAM_TOKEN`. [Scheduled backups](data-and-backups.md#scheduled-backups) has the setup.
+
+| Command | What it does |
+| --- | --- |
+| `backup status` | Shows the folder, the schedule, the last result, and the backups in the folder. |
+| `backup now` | Makes a backup and reads it back. |
+| `backup set` | Changes the settings. `--folder` is an absolute path and works only on the NerdGram machine. `--every` is `daily`, `weekly`, or `off`. `--keep` is 1 to 365. |
+| `backup restore <name\|latest>` | Copies the documents into a new library folder. `--in-place` shows what restoring over the library would change, and `--in-place --yes` does it. |
+
+They exit with 1 when there is a problem.
 
 The `sync` commands do not use `NERDGRAM_TOKEN` either. [GitHub sync](github-sync.md) has the setup.
 
@@ -356,6 +371,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `POST /api/v1/ipplans/retag` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |
+| `nerdgram backup` | `GET /api/backups` and `POST /api/backups/...`. Changing the folder is limited to loopback. |
 | `nerdgram sync` | loopback sign-in. `GET /api/sync/status` is not limited to loopback. |
 | `nerdgram mcp` | stdio proxy. Each tool calls `/api/v1`. See [MCP](mcp.md). |
 | `nerdgram doctor` | none |

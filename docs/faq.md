@@ -60,7 +60,7 @@ Upgrade with `npm i -g nerdgram1337@latest`, or pull `ghcr.io/networknerd1337/ne
 
 ## Where are my files stored?
 
-Diagrams are `.mmd` files in the data directory. By default that is `diagrams/` inside the project. Docker uses the `nerdgram-data` volume. Copy that directory, including the hidden `.meta` folder, to back it up. See [Data and backups](data-and-backups.md).
+Diagrams are `.mmd` files in the data directory. By default that is `diagrams/` inside the project. Docker uses the `nerdgram-data` volume. To keep copies, turn on [scheduled backups](data-and-backups.md#scheduled-backups).
 
 ## How do I feed it from other tools?
 

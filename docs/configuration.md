@@ -20,13 +20,14 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `HOST` | unset, which binds `127.0.0.1` and `::1` | One address replaces that pair. When set, it wins over the saved Host. See [Bind](#bind). |
 | `NODE_ENV` | unset | `npm start` and `npm run dev` do not set this. NerdGram infers a mode from the entry file. See [Bind](#bind). |
 | `NERDGRAM_DATA_DIR` | `<repo>/diagrams` | Absolute path of the workspace. The image uses `/data`. See [Diagram folder](#diagram-folder). |
+| `NERDGRAM_BACKUP_DIR` | unset | Absolute path of the backup folder. When set, it wins over the folder saved in Settings. See [Scheduled backups](data-and-backups.md#scheduled-backups). |
 | `NERDGRAM_ALLOWED_HOSTS` | empty | Comma-separated extra `Host` names. A star, `0.0.0.0`, and `::` are ignored. See [Bind](#bind). |
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
 | `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
 | `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
 | `NERDGRAM_IMAGE_TAG` | unset | `latest` or a stable `vX.Y.Z`. Any other value is ignored. See [Docker publish](#docker-publish). |
 | `NERDGRAM_STRICT_INSTANCE` | unset | `1` refuses to start when another live instance holds the lock. See [Instance file](#instance-file). |
-| `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | Instance id, name, saved data directory, and saved Host. See [Instance file](#instance-file). |
+| `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | Instance id, name, saved data directory, saved Host, and the backup schedule. See [Instance file](#instance-file). |
 | `NERDGRAM_COMMIT` | git `HEAD` on a git install, otherwise unset | Hex SHA of 7 to 40 characters baked into an image. Docker does not run git to find one. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | unset | OAuth client ID. Not a secret. |
 | `NERDGRAM_GITHUB_TOKEN` | unset | Access token. When set, it is used instead of `.meta/github-token` and is not copied to disk. |
@@ -79,7 +80,7 @@ The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the p
 
 ### Instance file
 
-`NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, and saved Host. It is not in the diagram folder. Set this variable only to put that file somewhere else.
+`NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved Host, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 
 Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` instead. Docker also keeps a copy at `<data>/.meta/instance.json` when this install saves its name or Host, so recreating the only container keeps them. A second live install does not rewrite that copy. It does not choose which folder the diagrams are in, and it does not choose the bind address by itself.
 

@@ -68,6 +68,7 @@ vi.mock("../src/api", () => ({
   },
 }));
 
+vi.mock("../src/components/BackupSettings", () => ({ BackupSettings: () => null }));
 vi.mock("../src/components/DataFolderSettings", () => ({ DataFolderSettings: () => null }));
 vi.mock("../src/components/AppearanceSettings", () => ({ AppearanceSettings: () => null }));
 vi.mock("../src/components/DateTimeFormatSettings", () => ({ DateTimeFormatSettings: () => null }));
@@ -359,6 +360,7 @@ describe("Docker GitHub sync settings", () => {
       "Bookmarks",
       "Shortcut",
       "Updates",
+      "Backups",
       "Sync",
     ]);
     expect(links[0]?.getAttribute("aria-label")).toBe("Data folder");

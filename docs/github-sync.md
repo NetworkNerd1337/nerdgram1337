@@ -6,6 +6,8 @@ GitHub sync keeps a copy of your library in a GitHub repository you own.
 
 Sync is off until you connect it. You keep editing the files on this computer. Sync needs no `git` program and no shared folder.
 
+Sync copies documents. For a full copy with history, Trash, bookmarks, and presets, use [scheduled backups](data-and-backups.md#scheduled-backups).
+
 `<data>` in this page is the data folder: `NERDGRAM_DATA_DIR`, or `diagrams/` inside the project when that is not set.
 
 ## Contents

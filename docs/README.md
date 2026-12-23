@@ -21,7 +21,7 @@ Guides for installing NerdGram1337, using it, and working on it. These pages shi
 - [FAQ](faq.md). Short answers to the questions that come up first, with a link to the page that has the detail.
 - [Security model](security.md). NerdGram1337 is a local, single-user personal tool. Principles are the short list at the top. How to report a vulnerability is in the [security policy](../SECURITY.md). Actions pins and the owner settings are in that security page.
 - [Questions and ideas](https://github.com/NetworkNerd1337/NerdGram1337/discussions). Discussions is where questions and ideas go. Issues stay bugs and features.
-- [Data and backups](data-and-backups.md). By default, diagrams live in `diagrams/` inside the project.
+- [Data and backups](data-and-backups.md). Where your library is, and how to keep and restore copies of it.
 - [Upgrading](upgrading.md). Stop the app before you replace it.
 - [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. A pull request adds to Unreleased and does not bump the version. Support is in [Supported versions](releases.md#supported-versions).
 - [Roadmap](roadmap.md). 3.5.2 Lodestar is the current release, a maintenance release on the 3.5 line. 3.5.0 moved the diagram engine to Mermaid 13. 3.5.1 is the previous release. Future ideas at the end are not committed.

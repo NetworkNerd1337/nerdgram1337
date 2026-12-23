@@ -14,7 +14,8 @@ export async function makeTempDataDir(): Promise<{
     cleanup: async () => {
       if (previous === undefined) delete process.env.NERDGRAM_DATA_DIR;
       else process.env.NERDGRAM_DATA_DIR = previous;
-      await fs.rm(dir, { recursive: true, force: true });
+      // A background write can add a file while the folder is being removed.
+      await fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     },
   };
 }

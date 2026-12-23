@@ -22,7 +22,22 @@ export type InstanceFile = {
   NERDGRAM_DATA_DIR?: string;
   /** Saved Host setting. Absent until a save or a one-time migration from the data folder. */
   listenHost?: string;
+  /** Backup folder and schedule. They belong to this install, not to the library. */
+  backup?: BackupSettings;
 };
+
+export type BackupEvery = "off" | "daily" | "weekly";
+export type BackupSettings = { folder?: string | null; every?: BackupEvery; keep?: number };
+
+function normalizeBackup(value: unknown): BackupSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record = value as Record<string, unknown>;
+  const out: BackupSettings = {};
+  if (typeof record.folder === "string" && record.folder.trim()) out.folder = record.folder.trim();
+  if (record.every === "off" || record.every === "daily" || record.every === "weekly") out.every = record.every;
+  if (typeof record.keep === "number" && Number.isInteger(record.keep) && record.keep >= 1) out.keep = record.keep;
+  return out;
+}
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -207,6 +222,8 @@ function normalizeInstance(parsed: unknown): InstanceFile | null {
   if (hostname) file.hostname = hostname;
   if (dataDir) file.NERDGRAM_DATA_DIR = dataDir;
   if (listenHost) file.listenHost = listenHost;
+  const backup = normalizeBackup(record.backup);
+  if (Object.keys(backup).length > 0) file.backup = backup;
   return file;
 }
 
@@ -455,5 +472,20 @@ export async function saveInstanceListenHost(host: string): Promise<void> {
   if (identity.configuredName) file.instanceName = identity.configuredName;
   else delete file.instanceName;
   file.listenHost = host;
+  await writeInstanceFile(file, { snapshot: true });
+}
+
+export function readInstanceBackup(): BackupSettings {
+  return readInstanceFileSync()?.backup ?? {};
+}
+
+export async function saveInstanceBackup(backup: BackupSettings): Promise<void> {
+  const identity = await getInstanceIdentity();
+  const file = readInstanceFileSync() ?? { instanceId: identity.instanceId };
+  file.instanceId = identity.instanceId;
+  file.hostname = identity.hostname;
+  if (identity.configuredName) file.instanceName = identity.configuredName;
+  else delete file.instanceName;
+  file.backup = normalizeBackup(backup);
   await writeInstanceFile(file, { snapshot: true });
 }

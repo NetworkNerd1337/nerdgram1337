@@ -1,10 +1,132 @@
 # Data and backups
 
-By default, diagrams live in `diagrams/` inside the project.
+Where your library is, and how to keep and restore copies of it.
 
 [Back to the documentation index](README.md)
 
-By default, diagrams live in `diagrams/` inside the project. The server creates that directory on startup if it is missing and prints the absolute path as `Data directory:`.
+## Contents
+
+- [Scheduled backups](#scheduled-backups)
+- [Restore](#restore)
+- [Backups in Docker](#backups-in-docker)
+- [What is in the data folder](#what-is-in-the-data-folder)
+- [Copy the folder yourself](#copy-the-folder-yourself)
+- [Settings files and quarantine](#settings-files-and-quarantine)
+
+## Scheduled backups
+
+NerdGram writes a full copy of the library to a folder you choose, every day or every week. Backups are off until you choose the folder.
+
+1. Open **Settings**, then **Backups**.
+2. Enter the **Backup folder**. It must be an absolute path outside the library, and it must exist or have a parent that exists.
+3. Choose how often to back up and how many backups to keep. The defaults are every day and 14.
+4. Select **Save**, then **Back up now** to make the first one.
+
+Only a browser on the NerdGram machine can change the folder. On a headless machine, use the command line:
+
+```bash
+nerdgram backup set --folder /mnt/nas/nerdgram --every daily --keep 14
+nerdgram backup now
+```
+
+### Where to keep them
+
+| Folder | Good for |
+| --- | --- |
+| Another drive | A failed disk |
+| A network share (SMB or NFS) | A failed computer |
+| A OneDrive, Dropbox, or Google Drive folder | A failed computer, or a site problem |
+
+A cloud-synced folder is fine for backups, because each backup is one finished file. It is not a good place for the library itself.
+
+### What is in a backup
+
+| Included | Left out |
+| --- | --- |
+| Diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and data files | Sign-in and automation tokens |
+| Your templates | GitHub sync settings and its mirror |
+| History and Trash | Host and instance settings, which belong to one install |
+| Bookmarks, style presets, and other library settings | Locks, thumbnails, and the search index, which NerdGram makes again |
+
+A backup holds your network documentation and is not encrypted. Keep it where only the right people can read it.
+
+### How it behaves
+
+- Each backup is a standard `.tar.gz` file named `nerdgram-backup-<install>-<date>-<time>.tar.gz`, in UTC. Any archive tool opens it. Your files are under `library/`.
+- NerdGram reads each new backup from start to end before it counts it as finished.
+- A backup that was missed because NerdGram was not running is made soon after the next start.
+- Old backups are removed only after a new one succeeds. NerdGram removes only its own files, so several installs can share one folder.
+- An empty or incomplete backup never removes an older one.
+- If the folder is not there, such as an unplugged drive, NerdGram does not create it. The Backups card and the data folder checks show the problem until a backup succeeds.
+
+[GitHub sync](github-sync.md) is not a replacement. It copies documents only, without history, Trash, bookmarks, or presets.
+
+## Restore
+
+In **Settings**, **Backups**, select **Restore** beside a backup. Neither choice deletes anything.
+
+| Choice | What it does |
+| --- | --- |
+| **Into a new folder** | Puts the documents in a new library folder, such as `Restored 2026-01-15`. Nothing you have now changes. Use it to get a few files back. |
+| **Over the library** | Shows which files are added and replaced, makes a safety backup, then writes them. Templates and settings go back too. |
+
+With **Over the library**:
+
+- Files that are only in the library now stay.
+- History and Trash that are missing are put back. What you have now is kept.
+- NerdGram stops before it writes anything if a file it would replace is open in an editor.
+- To undo it, restore the backup marked **made before a restore**. The newest 3 are kept.
+
+From the command line:
+
+```bash
+nerdgram backup status
+nerdgram backup restore latest
+nerdgram backup restore latest --in-place
+nerdgram backup restore latest --in-place --yes
+```
+
+`restore` alone copies into a new folder. `--in-place` shows what would change, and `--yes` does it.
+
+### Move to a new computer
+
+1. Install NerdGram on the new computer.
+2. Copy the backup file into a folder there, and set it as the backup folder.
+3. Restore it **Over the library**.
+4. Sign in to GitHub sync and create automation tokens again. They are not in the backup.
+
+## Backups in Docker
+
+A container sees only the folders you mount, so the backup folder needs a mount and `NERDGRAM_BACKUP_DIR`. The container runs as uid 1001, which must be able to write there.
+
+```bash
+sudo mkdir -p /srv/nerdgram-backups
+sudo chown 1001:1001 /srv/nerdgram-backups
+```
+
+With `docker run`, add these two options before the image name:
+
+```text
+-e NERDGRAM_BACKUP_DIR=/backups
+-v /srv/nerdgram-backups:/backups
+```
+
+With Compose, put this in `compose.override.yaml` next to `compose.yaml`, then run `docker compose up -d`:
+
+```yaml
+services:
+  nerdgram:
+    environment:
+      NERDGRAM_BACKUP_DIR: /backups
+    volumes:
+      - /srv/nerdgram-backups:/backups
+```
+
+The schedule starts on its own, every day. Change it in Settings, or with `docker exec nerdgram1337 nerdgram backup set --every weekly --keep 8`.
+
+## What is in the data folder
+
+By default, the library is `diagrams/` inside the project. The server creates that folder on startup if it is missing and prints its path as `Data directory:`.
 
 In Docker, the named volume `nerdgram-data` mounted at `/data` is the whole library:
 
@@ -20,6 +142,10 @@ Copy the whole volume, including those hidden directories. One volume is one wor
 Startup checks the folder and records problems in `GET /api/doctor`. A bad settings or history file is copied to `.meta/quarantine` and replaced with a fresh copy. Diagrams are not part of that copy.
 
 A copy at `/data/.meta/instance.json` keeps the name, Host, and id across a recreate of the only container. A second live container does not rewrite that copy. The image's `HOST=0.0.0.0` still overrides the saved Host setting.
+
+## Copy the folder yourself
+
+Scheduled backups do this for you. Use these steps for an exact copy of everything, including tokens.
 
 Stop the container, then copy the volume out. `tar` is in the image. The entrypoint is the server, so replace it, and use the image you actually run. A checkout build is `nerdgram1337:local`. The published image is `ghcr.io/networknerd1337/nerdgram1337:latest`. [`compose.yaml`](../compose.yaml) uses that tag. A cached `:latest` moves when you pull again. To stay on one release, see [Pin a version](upgrading.md#pin-a-version). How long an older tag stays is in [Supported versions](releases.md#supported-versions). The process runs as uid 1001, so the folder that receives the archive has to be writable by that user.
 
@@ -58,6 +184,8 @@ On a Node install, copy the `diagrams/` folder, or the directory `NERDGRAM_DATA_
 `git` ignores extra files under `diagrams/` and ignores `diagrams/.meta/`. The sample diagrams, including `WAN.mmd` and `Sites/Atlanta.mmd`, are tracked. A custom `NERDGRAM_DATA_DIR` outside the repo is not part of the git checkout.
 
 Do not run `docker volume rm` on a volume you still want.
+
+## Settings files and quarantine
 
 NerdGram's own settings and history files under `.meta` carry `schemaVersion`. Files that already had `version` keep it as a legacy alias. A file from an older build is migrated in place after a copy is written to `.meta/backups/<fromVersion>-<time>/`. The last 3 of those backups are kept. A file from a newer build is not overwritten. NerdGram serves a fresh copy and asks you to upgrade or restore. Diagram files are not migrated by this step.
 

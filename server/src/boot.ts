@@ -1,3 +1,4 @@
+import { startBackupSchedule, stopBackupsForShutdown } from "./backup/backups.js";
 import { startDiagramLintScan } from "./diagramLintCache.js";
 import { lintDocuments } from "./documentHealth.js";
 import { backgroundWritersPaused, releaseInstanceLock } from "./instanceLock.js";
@@ -20,6 +21,7 @@ export async function bootBackgroundTasks(): Promise<void> {
   // Tests start and stop servers against a data dir that the next test replaces.
   // A scan still running would read that next directory. Production runs it.
   if (!process.env.VITEST) {
+    startBackupSchedule();
     void Promise.all([startDiagramLintScan(), lintDocuments()]).catch((err) => {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Diagram health startup scan failed: ${message}`);
@@ -36,6 +38,7 @@ export async function bootBackgroundTasks(): Promise<void> {
  */
 export async function shutdownBackgroundTasks(): Promise<void> {
   await stopSyncForShutdown();
+  await stopBackupsForShutdown();
   await drainUpdateWork();
   await stopPresence();
   await releaseInstanceLock();
