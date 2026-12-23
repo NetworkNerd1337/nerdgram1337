@@ -33,8 +33,6 @@ export const CONFLICTS_FILE_NAME = "github-conflicts.json";
 
 export const BRANCH = "main";
 
-export const BOILERPLATE = new Set(["README.md", ".gitignore", ".gitattributes"]);
-
 export function idleMs(): number {
   return boundedInt(process.env.NERDGRAM_SYNC_IDLE_MS, DEFAULT_IDLE_MS, 0, 10 * 60 * 1000);
 }
