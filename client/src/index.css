@@ -7059,7 +7059,7 @@ button.status-pill {
   gap: 1rem;
 }
 
-/* Wide windows place cards in two columns of about the same height. GitHub sync stays full width under that block. */
+/* Wide windows place cards in two columns of about the same height. Git sync stays full width under that block. */
 @media (min-width: 1100px) {
   .settings-screen .sync-page {
     max-width: none;
@@ -7209,6 +7209,37 @@ button.status-pill {
 
 .appearance-choices .sync-check input[type="radio"] {
   margin-top: 0;
+}
+
+.sync-card .sync-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.25rem;
+  margin: 0 0 0.9rem;
+}
+
+.sync-where legend {
+  padding: 0;
+  margin-bottom: 0.45rem;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.sync-card .sync-where label.sync-check {
+  margin: 0;
+}
+
+/* Side by side when there is room. One column on a phone. */
+.sync-server-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0 1rem;
+}
+
+.sync-server-fields input,
+.sync-server-fields select {
+  box-sizing: border-box;
+  height: 2.75rem;
 }
 
 .token-reveal {

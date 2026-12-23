@@ -213,15 +213,18 @@ export type LocalGit = {
   bare: string;
   url: string;
   requests: { method: string; url: string; authorization: string }[];
+  /** Change the one Authorization header the server accepts. Null accepts any request. */
+  setAccept: (authorization: string | null) => void;
   close: () => Promise<void>;
 };
 
-export async function startGitHttp(options?: { rejectStatus?: number }): Promise<LocalGit> {
+export async function startGitHttp(options?: { rejectStatus?: number; accept?: string }): Promise<LocalGit> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "nerdgram-git-"));
   const bare = path.join(root, "remote.git");
   await runGit(["init", "--bare", "-b", "main", bare]);
   await runGit(["-C", bare, "config", "http.receivepack", "true"]);
   const requests: LocalGit["requests"] = [];
+  let accept = options?.accept ?? null;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     requests.push({
@@ -233,6 +236,16 @@ export async function startGitHttp(options?: { rejectStatus?: number }): Promise
       res.statusCode = options.rejectStatus;
       res.setHeader("Content-Type", "text/plain");
       res.end(options.rejectStatus === 401 ? "Authentication failed" : "Forbidden");
+      return;
+    }
+    if (accept !== null && req.headers.authorization !== accept) {
+      res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Git"' });
+      res.end("Authentication failed");
+      return;
+    }
+    if (url.pathname.startsWith("/moved/")) {
+      res.writeHead(301, { Location: `${url.pathname.replace("/moved/", "/remote.git/")}${url.search}` });
+      res.end();
       return;
     }
     const child = spawn("git", ["http-backend"], {
@@ -282,6 +295,9 @@ export async function startGitHttp(options?: { rejectStatus?: number }): Promise
     bare,
     url: `http://127.0.0.1:${port}/remote.git`,
     requests,
+    setAccept: (authorization) => {
+      accept = authorization;
+    },
     close: () =>
       new Promise((resolve) => {
         server.close(() => {

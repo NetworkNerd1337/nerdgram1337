@@ -194,7 +194,7 @@ describe("diagram folder setting", () => {
     expect(stat.isDirectory()).toBe(true);
   });
 
-  it("disables the folder while GitHub sync is the storage mode", async () => {
+  it("disables the folder while Git sync is the storage mode", async () => {
     const temp = await setup();
     await fs.mkdir(path.join(temp.dir, ".meta"), { recursive: true });
     await fs.writeFile(
@@ -210,7 +210,7 @@ describe("diagram folder setting", () => {
       .set("Content-Type", "application/json")
       .send({ path: temp.dir });
     expect(denied.status).toBe(409);
-    expect(denied.body.error).toMatch(/GitHub sync/i);
+    expect(denied.body.error).toMatch(/Git sync/i);
   });
 
   it("saves an instance name on this install and defaults to the hostname", async () => {

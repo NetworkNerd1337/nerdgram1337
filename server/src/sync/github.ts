@@ -1,5 +1,6 @@
 import { SYNC_DOCS_TEXT, githubTimeoutMs } from "./constants.js";
-import { clientIdOf, loadConfig } from "./configStore.js";
+import { clientIdOf, loadConfig, type ServerSignIn, type SyncConfig } from "./configStore.js";
+import { place } from "./place.js";
 import { readErrorStatus, rememberSecret, redactText } from "./redact.js";
 import { readStoredAuth, writeToken, type StoredAuth } from "./secrets.js";
 import { httpFail } from "../storage.js";
@@ -7,11 +8,14 @@ import { httpFail } from "../storage.js";
 /** Refresh this long before the access token expires so a push is not cut off. */
 const REFRESH_SKEW_MS = 5 * 60 * 1000;
 
-export const AUTH_REVOKED_MESSAGE =
-  "GitHub rejected the saved authorization. It may have been revoked. Connect again.";
-export const AUTH_FORBIDDEN_MESSAGE =
-  "GitHub refused this request. Check that the authorization still includes repository access.";
-export const AUTH_EXPIRED_MESSAGE = "GitHub authorization expired. Connect again.";
+export const authRevokedMessage = () =>
+  `${place()} rejected the saved authorization. It may have been revoked. Connect again.`;
+export const authForbiddenMessage = () =>
+  `${place()} refused this request. Check that the authorization still includes repository access.`;
+export const authExpiredMessage = () => `${place()} authorization expired. Connect again.`;
+const missingMessage = () =>
+  place() === "GitHub" ? "That GitHub repository was not found." : `${place()} did not find that repository. Check the address, and that the sign-in can open it.`;
+const syncFailedMessage = () => `${place()} sync failed.`;
 
 const APP_CODES = new Set([
   "auth_revoked",
@@ -29,6 +33,9 @@ const APP_CODES = new Set([
   "repo_not_empty",
   "conflicts",
   "locked",
+  "tls",
+  "push_rejected",
+  "not_git",
 ]);
 
 export type GithubRepo = {
@@ -64,24 +71,89 @@ export function githubApi(): string {
   return (process.env.NERDGRAM_GITHUB_API || "https://api.github.com").replace(/\/$/, "");
 }
 
-const DEVICE_HELP =
-  "Create an OAuth app in your own GitHub account, enable Device flow, and paste that app's client ID. NerdGram does not ship a client ID or client secret. The steps are on the GitHub sync page.";
+/** Where one OAuth app signs in. The addresses are fixed by the kind of server. */
+export type SignInApp = {
+  server: boolean;
+  deviceUrl: string;
+  tokenUrl: string;
+  scope: string;
+  verifyUrl: string;
+};
 
-export async function requestDeviceCode(clientId: string): Promise<DeviceCode> {
-  const response = await githubFetch(`${githubWeb()}/login/device/code`, {
+function githubApp(): SignInApp {
+  return {
+    server: false,
+    deviceUrl: `${githubWeb()}/login/device/code`,
+    tokenUrl: `${githubWeb()}/login/oauth/access_token`,
+    scope: "repo",
+    verifyUrl: "https://github.com/login/device",
+  };
+}
+
+/** Company sign-in on the server that holds the repository, so the token never belongs to another one. */
+export function serverApp(signIn: ServerSignIn, remoteUrl: string): SignInApp {
+  const base = new URL(remoteUrl).origin;
+  if (signIn === "gitlab") {
+    return {
+      server: true,
+      deviceUrl: `${base}/oauth/authorize_device`,
+      tokenUrl: `${base}/oauth/token`,
+      scope: "write_repository",
+      verifyUrl: `${base}/oauth/device`,
+    };
+  }
+  return {
+    server: true,
+    deviceUrl: `${base}/login/device/code`,
+    tokenUrl: `${base}/login/oauth/access_token`,
+    scope: "repo",
+    verifyUrl: `${base}/login/device`,
+  };
+}
+
+function appOf(config: SyncConfig): SignInApp {
+  return config.provider === "git" && config.signIn && config.signIn !== "token" && config.remoteUrl
+    ? serverApp(config.signIn, config.remoteUrl)
+    : githubApp();
+}
+
+/** Post to a sign-in address. A company server is not followed to another address, because the body holds a code or token. */
+async function signInPost(app: SignInApp, url: string, payload: Record<string, string>): Promise<Response> {
+  if (!app.server) {
+    return githubFetch(url, {
+      method: "POST",
+      headers: acceptJson({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+  }
+  const response = await githubFetch(url, {
     method: "POST",
-    headers: acceptJson({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ client_id: clientId, scope: "repo" }),
+    redirect: "manual",
+    headers: acceptJson({ "Content-Type": "application/x-www-form-urlencoded" }),
+    body: new URLSearchParams(payload).toString(),
   });
+  if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    throw httpFail(502, `${place()} sent the sign-in to another address. Use the address the server gives for the repository.`, "invalid");
+  }
+  return response;
+}
+
+const DEVICE_HELP =
+  "Create an OAuth app in your own GitHub account, enable Device flow, and paste that app's client ID. NerdGram does not ship a client ID or client secret. The steps are on the Git sync page.";
+
+export async function requestDeviceCode(clientId: string, app: SignInApp = githubApp()): Promise<DeviceCode> {
+  const response = await signInPost(app, app.deviceUrl, { client_id: clientId, scope: app.scope });
   const body = await readBody(response);
   if (!response.ok || body.error) {
-    throw deviceStartError(response.status, body);
+    throw app.server ? serverStartError(response.status, body) : deviceStartError(response.status, body);
   }
   const deviceCode = stringField(body, "device_code");
   const userCode = stringField(body, "user_code");
-  const verificationUri = stringField(body, "verification_uri") || "https://github.com/login/device";
+  const verificationUri = webAddress(stringField(body, "verification_uri")) || app.verifyUrl;
   if (!deviceCode || !userCode) {
-    throw httpFail(502, `${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
+    throw app.server
+      ? serverStartError(response.status, body)
+      : httpFail(502, `${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   rememberSecret(deviceCode);
   return {
@@ -106,15 +178,15 @@ export type DevicePoll =
   | ({ status: "success" } & IssuedToken)
   | { status: "denied" | "expired" };
 
-export async function pollDeviceToken(clientId: string, deviceCode: string): Promise<DevicePoll> {
-  const response = await githubFetch(`${githubWeb()}/login/oauth/access_token`, {
-    method: "POST",
-    headers: acceptJson({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      client_id: clientId,
-      device_code: deviceCode,
-      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-    }),
+export async function pollDeviceToken(
+  clientId: string,
+  deviceCode: string,
+  app: SignInApp = githubApp(),
+): Promise<DevicePoll> {
+  const response = await signInPost(app, app.tokenUrl, {
+    client_id: clientId,
+    device_code: deviceCode,
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
   });
   const body = await readBody(response);
   if (body.access_token && typeof body.access_token === "string") {
@@ -126,7 +198,7 @@ export async function pollDeviceToken(clientId: string, deviceCode: string): Pro
   if (error === "expired_token") return { status: "expired" };
   if (error === "access_denied") return { status: "denied" };
   if (!response.ok) throw classifyResponse(response.status, body, response.headers);
-  throw httpFail(502, "GitHub did not return an authorization result.", "github");
+  throw httpFail(502, `${place()} did not return an authorization result.`, "github");
 }
 
 /**
@@ -140,6 +212,7 @@ export async function refreshAccessToken(input: {
   clientId: string;
   refreshToken: string;
   clientSecret?: string | null;
+  app?: SignInApp;
 }): Promise<IssuedToken> {
   rememberSecret(input.refreshToken);
   const secret = input.clientSecret?.trim() || "";
@@ -150,14 +223,11 @@ export async function refreshAccessToken(input: {
     refresh_token: input.refreshToken,
   };
   if (secret) payload.client_secret = secret;
-  const response = await githubFetch(`${githubWeb()}/login/oauth/access_token`, {
-    method: "POST",
-    headers: acceptJson({ "Content-Type": "application/json" }),
-    body: JSON.stringify(payload),
-  });
+  const app = input.app ?? githubApp();
+  const response = await signInPost(app, app.tokenUrl, payload);
   const body = await readBody(response);
   if (typeof body.access_token === "string" && body.access_token) return issuedFrom(body);
-  throw httpFail(401, AUTH_EXPIRED_MESSAGE, "auth_expired");
+  throw httpFail(401, authExpiredMessage(), "auth_expired");
 }
 
 export async function getAuthenticatedUser(token: string): Promise<{ login: string }> {
@@ -219,7 +289,7 @@ export async function repoIsEmpty(token: string, owner: string, name: string): P
   }
   if (response.status === 404) {
     await response.arrayBuffer().catch(() => undefined);
-    throw httpFail(404, "That GitHub repository was not found.", "repo_missing");
+    throw httpFail(404, missingMessage(), "repo_missing");
   }
   const body = await readBody(response);
   if (!response.ok) throw classifyResponse(response.status, body, response.headers);
@@ -286,7 +356,7 @@ export function assertCleanRemoteUrl(remoteUrl: string): void {
   if (remoteUrl.includes("\0") || /\s/.test(remoteUrl)) {
     throw httpFail(400, "The Git remote URL is not valid.", "invalid");
   }
-  if (/^(ghp_|github_pat_|gho_|ghu_|ghs_|ghr_)/.test(remoteUrl)) {
+  if (/^(ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|glpat-)/.test(remoteUrl)) {
     throw httpFail(400, "The Git remote URL must not contain a token.", "invalid");
   }
   if (remoteUrl.startsWith("https://") || remoteUrl.startsWith("http://")) {
@@ -309,6 +379,32 @@ export function assertCleanRemoteUrl(remoteUrl: string): void {
   if (remoteUrl.includes("://")) {
     throw httpFail(400, "The Git remote URL is not valid.", "invalid");
   }
+}
+
+/** A web address to show as a link, or null. A server cannot make NerdGram show any other kind of link. */
+function webAddress(value: string | null): string | null {
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function serverStartError(status: number, body: Record<string, unknown>): Error {
+  const error = typeof body.error === "string" ? body.error : "";
+  if (status === 429) return classifyResponse(status, body, new Headers());
+  if (error === "invalid_scope") {
+    return httpFail(400, `The application on ${place()} does not allow repository access. Add the scope in the setup steps, then try again. ${SYNC_DOCS_TEXT}`, "invalid_client");
+  }
+  if (status === 404 && !error) {
+    return httpFail(400, `${place()} does not offer company sign-in at the usual address. Use an access token instead. ${SYNC_DOCS_TEXT}`, "device_flow_disabled");
+  }
+  return httpFail(
+    400,
+    `${place()} did not accept this client ID. Check the ID, and that device sign-in is on for the application. ${SYNC_DOCS_TEXT}`,
+    "invalid_client",
+  );
 }
 
 function deviceStartError(status: number, body: Record<string, unknown>): Error {
@@ -344,16 +440,16 @@ function classifyResponse(status: number, body: Record<string, unknown>, headers
   if (status === 429 || remaining === "0" || /rate limit/i.test(message)) {
     return httpFail(
       429,
-      "GitHub rate limit reached. Local commits stay on this computer. Sync again after the limit resets.",
+      `${place()} rate limit reached. Local commits stay on this computer. Sync again after the limit resets.`,
       "rate_limit",
     );
   }
-  if (status === 401) return httpFail(401, AUTH_REVOKED_MESSAGE, "auth_revoked");
+  if (status === 401) return httpFail(401, authRevokedMessage(), "auth_revoked");
   if (status === 404) {
-    return httpFail(404, "That GitHub repository was not found.", "repo_missing");
+    return httpFail(404, missingMessage(), "repo_missing");
   }
-  if (status === 403) return httpFail(403, AUTH_FORBIDDEN_MESSAGE, "auth_revoked");
-  return httpFail(502, "GitHub sync failed.", "github");
+  if (status === 403) return httpFail(403, authForbiddenMessage(), "auth_revoked");
+  return httpFail(502, syncFailedMessage(), "github");
 }
 
 export function classifyNetworkError(err: unknown): Error {
@@ -366,13 +462,20 @@ export function classifyNetworkError(err: unknown): Error {
   const status = httpStatusOf(err) ?? statusFromMessage(message);
   if (code && APP_CODES.has(code) && err instanceof Error) {
     if ("status" in err && typeof (err as { status?: unknown }).status === "number") return err;
-    return httpFail(status ?? statusForAppCode(code), err.message || "GitHub sync failed.", code);
+    return httpFail(status ?? statusForAppCode(code), err.message || syncFailedMessage(), code);
   }
   if (status === 401 || code === "HttpError" && status === 401) {
-    return httpFail(401, AUTH_REVOKED_MESSAGE, "auth_revoked");
+    return httpFail(401, authRevokedMessage(), "auth_revoked");
   }
-  if (status === 403) return httpFail(403, AUTH_FORBIDDEN_MESSAGE, "auth_revoked");
+  if (status === 403) return httpFail(403, authForbiddenMessage(), "auth_revoked");
   if (err instanceof Error && "status" in err && "code" in err && code !== "HttpError") return err;
+  if (isCertificateError(err)) {
+    return httpFail(
+      502,
+      `NerdGram does not trust the certificate of ${place()}. If a private authority signed it, set NODE_EXTRA_CA_CERTS to that authority's certificate file and restart NerdGram.`,
+      "tls",
+    );
+  }
   if (
     name === "AbortError" ||
     code === "ABORT_ERR" ||
@@ -390,14 +493,25 @@ export function classifyNetworkError(err: unknown): Error {
       "offline",
     );
   }
+  if (status === 404) return httpFail(404, missingMessage(), "repo_missing");
+  if (name === "SmartHttpError" || code === "SmartHttpError") {
+    return httpFail(400, `${place()} did not answer as a Git repository. Check the address.`, "not_git");
+  }
+  if (/hook declined|protected branch|deny updating/i.test(message)) {
+    return httpFail(
+      403,
+      `${place()} refused the push. The branch may be protected. Allow this account to push to it, or connect again with another branch.`,
+      "push_rejected",
+    );
+  }
   if (/non-fast-forward|not fast[- ]forward|rejected non-fast-forward|cannot lock ref/i.test(message)) {
     return httpFail(
       409,
-      "The GitHub repository has commits that are not on this computer. NerdGram did not force-push. Pull when you want to reconcile.",
+      `The ${place()} repository has commits that are not on this computer. NerdGram did not force-push. Pull when you want to reconcile.`,
       "not_fast_forward",
     );
   }
-  return httpFail(502, "GitHub sync failed.", "github");
+  return httpFail(502, syncFailedMessage(), "github");
 }
 
 function acceptJson(extra: Record<string, string> = {}): Record<string, string> {
@@ -489,7 +603,7 @@ export async function authorizationBlock(): Promise<{ code: "auth_expired"; mess
   if (!auth.accessToken || auth.source !== "file") return null;
   if (auth.expiresAt == null || auth.expiresAt > Date.now()) return null;
   if (await canRefresh(auth)) return null;
-  return { code: "auth_expired", message: AUTH_EXPIRED_MESSAGE, status: 401 };
+  return { code: "auth_expired", message: authExpiredMessage(), status: 401 };
 }
 
 function refreshCoalesced(): Promise<string | null> {
@@ -506,22 +620,25 @@ async function performRefresh(): Promise<string | null> {
   if (!auth.accessToken || auth.source !== "file") return null;
   if (!auth.refreshToken) {
     if (auth.expiresAt != null && auth.expiresAt - Date.now() <= REFRESH_SKEW_MS) {
-      throw httpFail(401, AUTH_EXPIRED_MESSAGE, "auth_expired");
+      throw httpFail(401, authExpiredMessage(), "auth_expired");
     }
     return null;
   }
   if (auth.refreshExpiresAt != null && auth.refreshExpiresAt <= Date.now()) {
-    throw httpFail(401, AUTH_EXPIRED_MESSAGE, "auth_expired");
+    throw httpFail(401, authExpiredMessage(), "auth_expired");
   }
-  const secret = readClientSecret();
+  const config = await loadConfig();
+  // The secret belongs to an app on github.com, so another server never gets it.
+  const secret = config.provider === "git" ? null : readClientSecret();
   // GitHub: client_secret is required unless the token came from the device flow.
-  if (!auth.deviceFlow && !secret) throw httpFail(401, AUTH_EXPIRED_MESSAGE, "auth_expired");
-  const clientId = await clientIdForRefresh();
-  if (!clientId) throw httpFail(401, AUTH_EXPIRED_MESSAGE, "auth_expired");
+  if (!auth.deviceFlow && !secret) throw httpFail(401, authExpiredMessage(), "auth_expired");
+  const clientId = clientIdOf(config).id;
+  if (!clientId) throw httpFail(401, authExpiredMessage(), "auth_expired");
   const issued = await refreshAccessToken({
     clientId,
     refreshToken: auth.refreshToken,
     clientSecret: secret,
+    app: appOf(config),
   });
   await writeToken(issued.token, {
     refreshToken: issued.refreshToken ?? auth.refreshToken,
@@ -569,6 +686,16 @@ async function liveToken(fallback: string): Promise<string> {
   return fresh || fallback;
 }
 
+const CERTIFICATE_CODES =
+  /^(SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_GET_ISSUER_CERT(_LOCALLY)?|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERT_[A-Z_]+|ERR_TLS_CERT_ALTNAME_INVALID)$/;
+
+function isCertificateError(err: unknown): boolean {
+  const codes = [err, (err as { cause?: unknown } | null)?.cause].map((item) =>
+    item && typeof item === "object" ? String((item as { code?: unknown }).code ?? "") : "",
+  );
+  return codes.some((code) => CERTIFICATE_CODES.test(code));
+}
+
 function httpStatusOf(err: unknown): number | null {
   return readErrorStatus(err);
 }
@@ -585,6 +712,8 @@ function statusForAppCode(code: string): number {
   if (code === "not_fast_forward" || code === "conflicts" || code === "repo_not_empty") return 409;
   if (code === "repo_missing") return 404;
   if (code === "locked") return 423;
+  if (code === "push_rejected") return 403;
+  if (code === "not_git") return 400;
   if (code === "invalid" || code === "invalid_client" || code === "device_flow_disabled" || code === "name_taken") {
     return 400;
   }

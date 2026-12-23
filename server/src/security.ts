@@ -127,7 +127,7 @@ export function localCredentialMessage(req: Request, kind: "token" | "github"): 
   if (kind === "token") {
     return `Create tokens on the machine that runs NerdGram. On that machine, open http://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
   }
-  return `GitHub sign-in is only available on the machine that runs NerdGram. On Node.js, open http://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id>. A Host header does not make another machine local.`;
+  return `Sync sign-in is only available on the machine that runs NerdGram. On Node.js, open http://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id> for GitHub, or docker exec -it nerdgram1337 nerdgram sync server <address> for another Git server. A Host header does not make another machine local.`;
 }
 
 /**

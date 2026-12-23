@@ -234,8 +234,8 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
       severity: "warn",
       message:
         err instanceof Error
-          ? `NerdGram checked the data folder and a background task could not start. ${err.message} No action is needed unless GitHub sync or update checks stay off. Restart NerdGram if they do.`
-          : "NerdGram checked the data folder and a background task could not start. No action is needed unless GitHub sync or update checks stay off. Restart NerdGram if they do.",
+          ? `NerdGram checked the data folder and a background task could not start. ${err.message} No action is needed unless Git sync or update checks stay off. Restart NerdGram if they do.`
+          : "NerdGram checked the data folder and a background task could not start. No action is needed unless Git sync or update checks stay off. Restart NerdGram if they do.",
     });
   }
 

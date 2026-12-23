@@ -29,7 +29,7 @@ NerdGram1337 is a local, single-user personal tool.
 
 NerdGram1337 is a local, single-user personal tool. It has no accounts and no login, by design. Diagrams are plain `.mmd` files. An in-app login would not protect anything the operating system does not already protect. Your OS account and the permissions on the data directory are the access control. Automation tokens, described in [Automation API](api.md#automation-api), apply only to `/api/v1`. They do not cover the browser routes.
 
-The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the GitHub sign-in steps that save a client ID, start the device flow, or disconnect, accept only a TCP connection from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored GitHub token, revokes the grant, and deletes the token.
+The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, or disconnect, accept only a TCP connection from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
 
 Creating the repository does not take or return a credential. A browser that is not on this machine can create the first private repository, or reconnect the repository already configured, without changing its visibility. A different name, or `private: false`, is **403** with code `local_only`. `nerdgram sync connect --public` is how a public repository is chosen, from the NerdGram machine.
 
@@ -120,7 +120,7 @@ Production does not enable cross-origin browser access, because the UI and the A
 
 `/mcp` is streamable HTTP for an MCP client. It requires `Authorization: Bearer` and the automation token from Settings or from `nerdgram token create`. A missing, unknown, or revoked token is **401**. The call does not fall back to `/api`.
 
-The token does not stop someone who can reach the browser routes, and it does not let another machine create a token. Token routes, GitHub sign-in, and disconnect accept only a TCP connection from the machine that runs NerdGram. Creating the repository does not, because that call does not take or return a token. The check uses the socket address, not the Host header and not `X-Forwarded-For`.
+The token does not stop someone who can reach the browser routes, and it does not let another machine create a token. Token routes, Git sync sign-in, and disconnect accept only a TCP connection from the machine that runs NerdGram. Creating the repository does not, because that call does not take or return a token. The check uses the socket address, not the Host header and not `X-Forwarded-For`.
 
 Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, including GET. With a loopback bind and no `NERDGRAM_ALLOWED_HOSTS`, the Host has to be loopback (`localhost`, `127.0.0.1`, or `::1`). A missing Origin is allowed. An Origin that is present has to be one `/api/v1` allows. A Host or Origin the API rejects is **403**. When `NERDGRAM_ALLOWED_HOSTS` and the bind let `/api/v1` accept a Host, `/mcp` accepts that Host too.
 
@@ -131,6 +131,8 @@ Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, in
 Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. Editor locks only keep two windows from writing the same diagram.
 
 ### GitHub and updates
+
+**Another Git server.** [Git sync](github-sync.md#another-git-server) can use a server other than GitHub. Each kind of server has its own token file and variable, so a token is never sent to the wrong one. A redirect to another server is refused while signing in. An `http://` address is refused unless you accept it. Certificates are always checked.
 
 The sync token is stored as described in [Token storage](github-sync.md#token-storage). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
 
@@ -158,5 +160,5 @@ These are the owner settings. The files in the repo do not turn them on.
 - [Configuration](configuration.md)
 - [Automation API](api.md)
 - [MCP server](mcp.md)
-- [GitHub sync](github-sync.md)
+- [Git sync](github-sync.md)
 - [Team use](team-use.md)

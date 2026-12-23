@@ -1180,7 +1180,7 @@ A name you type for a new preset, or when you rename one, is at most 40 characte
 
 ### Preset file
 
-Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. GitHub sync does not copy it. On a shared library, the team shares this file. See [Team use](team-use.md#what-the-team-shares).
+Presets are stored in `<data>/.meta/style-presets.json`. That file is not a diagram. The folder tree, search, diagram checks, and trash skip it. Git sync does not copy it. On a shared library, the team shares this file. See [Team use](team-use.md#what-the-team-shares).
 
 **Style presets** on the settings page (`/settings#style-presets`) renames, duplicates, edits, and deletes a preset, and chooses the default for new diagrams. **Export JSON** downloads the list. **Import JSON** adds the presets in a file.
 
@@ -1218,9 +1218,9 @@ The jump labels are short: Data, Look, Dates, Presets, Host, Folder, Name, Token
 
 **Backups** is a full-width card after that block. It sets the folder, the schedule, and how many to keep, lists the backups, and restores one. See [Scheduled backups](data-and-backups.md#scheduled-backups).
 
-**GitHub sync** is the full-width card at the bottom. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [GitHub sync](github-sync.md). When sync is on, **Status** has **Sync now**, **Pull**, and the choice to include tool documents. Below about 1100 pixels every card stacks in one column, and GitHub sync is still last.
+**Git sync** is the full-width card at the bottom. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [Git sync](github-sync.md). When sync is on, **Status** has **Sync now**, **Pull**, and the choice to include tool documents. Below about 1100 pixels every card stacks in one column, and Git sync is still last.
 
-![Settings cards in two columns, with GitHub sync full width at the bottom.](images/settings.png)
+![Settings cards in two columns, with Git sync full width at the bottom.](images/settings.png)
 
 ### What follows the choice
 
@@ -1266,7 +1266,7 @@ NerdGram adds no service worker and keeps no offline copy.
 
 ### Where the format is used
 
-History, Compare, trash, Diagram health's last checked line, GitHub sync's last sync, an automation token's created and last used times, the syntax reference's last sync, and an editor lock from another instance all use that choice. A large-diagram count, such as the render wait and the import note, uses this browser's number format. The server keeps a lock time as an ISO timestamp in `acquiredAt`. The lock error names the instance and does not include a clock time. `nerdgram` prints that same sentence. The time stays in the lock details, and the editor formats it.
+History, Compare, trash, Diagram health's last checked line, Git sync's last sync, an automation token's created and last used times, the syntax reference's last sync, and an editor lock from another instance all use that choice. A large-diagram count, such as the render wait and the import note, uses this browser's number format. The server keeps a lock time as an ISO timestamp in `acquiredAt`. The lock error names the instance and does not include a clock time. `nerdgram` prints that same sentence. The time stays in the lock details, and the editor formats it.
 
 ## Diagram checks
 
@@ -1336,7 +1336,7 @@ In a diagram the mute is a Mermaid comment, so the rendered picture does not cha
 %% nerdgram: warnings=muted
 ```
 
-The editor writes that line near the top of the file, after the YAML front matter when the file has a header, and saves it like any other edit. Undo, history, and GitHub sync see it. Deleting the line unmutes. A rename or a move keeps the line because it is in the file. The mute is the whole diagram. It is not one warning, and it is not every diagram.
+The editor writes that line near the top of the file, after the YAML front matter when the file has a header, and saves it like any other edit. Undo, history, and Git sync see it. Deleting the line unmutes. A rename or a move keeps the line because it is in the file. The mute is the whole diagram. It is not one warning, and it is not every diagram.
 
 ### Checks while you type
 
@@ -1500,7 +1500,7 @@ A description that contains `secret`, `password`, `key`, or `key-string` hides t
 
 ## Cable maps
 
-**Cable map** is the first entry under **Tools**, and **Cable map** is in the command palette. It is a schedule for a cable plant, not a Mermaid diagram. A map is a `.cablemap.json` file in the library. Opening, saving, searching, bookmarking, and trash use that file. A `.mmd` file is never rewritten, moved, or deleted by this tool. The same library folder is what [Mode A and Mode B](team-use.md) share, so a saved map is there for every instance on that folder. [GitHub sync](github-sync.md#tool-documents) copies `.cablemap.json` files when you include tool documents.
+**Cable map** is the first entry under **Tools**, and **Cable map** is in the command palette. It is a schedule for a cable plant, not a Mermaid diagram. A map is a `.cablemap.json` file in the library. Opening, saving, searching, bookmarking, and trash use that file. A `.mmd` file is never rewritten, moved, or deleted by this tool. The same library folder is what [Mode A and Mode B](team-use.md) share, so a saved map is there for every instance on that folder. [Git sync](github-sync.md#tool-documents) copies `.cablemap.json` files when you include tool documents.
 
 ### Start screen
 
@@ -1613,7 +1613,7 @@ A saved map is compact JSON, up to 8 MB. The editor says when a map is close to 
 
 ### History
 
-**History** lists earlier saves of the open cable map. The pager is the same one diagram History uses: 5 per page, with 5, 10, 20, and All, First, Previous, Next, and Last, and the same page status, scroll, and focus behavior. Each row has the time and the instance name, the same way a diagram revision does. Preview shows the saved JSON with line breaks. **Diff** compares every schedule column, including rack, notes, and status. The views are **Merged**, **Side by side**, and **Text**, the same three a diagram compare offers. Merged is one read-only schedule: added, removed, changed, and unchanged rows use the legend colours, and a changed cell is marked. Name, tags, and trunk changes sit above that schedule. **Change Summary** lists the words, and **Copy** puts those lines on the clipboard. A tags-only edit is listed in Change Summary as added, removed, or changed tags, without a zero schedule count, and those lines are highlighted in Text and Side by side. The tag row is not numbered as a schedule row. Clearing the last tag says no tags. A change to the name, the label pattern, or a trunk is listed in Change Summary and marked in the Text view too. Side by side highlights the lines that changed, including a repeated line on the copy that changed. Side by side shows each version as JSON. Picture export and Present stay on diagrams. When the two versions differ, [Escalate to change runbook](#escalate-to-change-runbook) drafts a runbook with one step per changed cable, fiber cable, strand, splice point, or splice. Rename and move take the history with the file. A duplicate starts with no history, the same way a copied diagram does. **Restore** writes that revision back through the lock. The copy you had open becomes the newest revision, so it is not discarded. Autosave and **Save** both store the previous bytes. History lives in `.meta/versions`, so two installs that share one data folder (Mode B) see the same history. GitHub sync does not copy this history.
+**History** lists earlier saves of the open cable map. The pager is the same one diagram History uses: 5 per page, with 5, 10, 20, and All, First, Previous, Next, and Last, and the same page status, scroll, and focus behavior. Each row has the time and the instance name, the same way a diagram revision does. Preview shows the saved JSON with line breaks. **Diff** compares every schedule column, including rack, notes, and status. The views are **Merged**, **Side by side**, and **Text**, the same three a diagram compare offers. Merged is one read-only schedule: added, removed, changed, and unchanged rows use the legend colours, and a changed cell is marked. Name, tags, and trunk changes sit above that schedule. **Change Summary** lists the words, and **Copy** puts those lines on the clipboard. A tags-only edit is listed in Change Summary as added, removed, or changed tags, without a zero schedule count, and those lines are highlighted in Text and Side by side. The tag row is not numbered as a schedule row. Clearing the last tag says no tags. A change to the name, the label pattern, or a trunk is listed in Change Summary and marked in the Text view too. Side by side highlights the lines that changed, including a repeated line on the copy that changed. Side by side shows each version as JSON. Picture export and Present stay on diagrams. When the two versions differ, [Escalate to change runbook](#escalate-to-change-runbook) drafts a runbook with one step per changed cable, fiber cable, strand, splice point, or splice. Rename and move take the history with the file. A duplicate starts with no history, the same way a copied diagram does. **Restore** writes that revision back through the lock. The copy you had open becomes the newest revision, so it is not discarded. Autosave and **Save** both store the previous bytes. History lives in `.meta/versions`, so two installs that share one data folder (Mode B) see the same history. Git sync does not copy this history.
 
 ### Tags
 
@@ -1627,7 +1627,7 @@ A cable map can store tags in its JSON as an optional `tags` list. A file that h
 
 ## Circuit inventories
 
-**Circuit inventory** is under **Tools**, after **Cable map**, and **Circuit inventory** is in the command palette. It lists carrier circuits: who provides them, where they land, what they cost, and when the contract ends. An inventory is a `.circuits.json` file in the library, next to diagrams and cable maps. You can keep as many as you like, for example one per region or one per carrier, in any folder. A `.mmd` file and a cable map are never rewritten, moved, or deleted by this tool. [GitHub sync](github-sync.md#tool-documents) copies `.circuits.json` files when you include tool documents.
+**Circuit inventory** is under **Tools**, after **Cable map**, and **Circuit inventory** is in the command palette. It lists carrier circuits: who provides them, where they land, what they cost, and when the contract ends. An inventory is a `.circuits.json` file in the library, next to diagrams and cable maps. You can keep as many as you like, for example one per region or one per carrier, in any folder. A `.mmd` file and a cable map are never rewritten, moved, or deleted by this tool. [Git sync](github-sync.md#tool-documents) copies `.circuits.json` files when you include tool documents.
 
 ### Circuit inventory screen
 
@@ -1721,7 +1721,7 @@ Saved circuit templates are `<data>/.templates/circuits/<id>.json`, next to the 
 
 ## Change runbooks
 
-**Change runbook** is under **Tools**, after **Circuit inventory**, and **Change runbook** is in the command palette. A change runbook is a method of procedure (MOP) for one change: the change record that an ITSM platform such as ServiceNow asks for, plus the numbered steps for pre-checks, implementation, validation, rollback, and communication. It is written so it can be attached to a change request for a Change Approval Board (CAB) review, then followed and filled in during the window. A runbook is a `.runbook.json` file in the library, next to diagrams, cable maps, and circuit inventories. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, and a circuit inventory are never rewritten, moved, or deleted by this tool. [GitHub sync](github-sync.md#tool-documents) copies `.runbook.json` files when you include tool documents.
+**Change runbook** is under **Tools**, after **Circuit inventory**, and **Change runbook** is in the command palette. A change runbook is a method of procedure (MOP) for one change: the change record that an ITSM platform such as ServiceNow asks for, plus the numbered steps for pre-checks, implementation, validation, rollback, and communication. It is written so it can be attached to a change request for a Change Approval Board (CAB) review, then followed and filled in during the window. A runbook is a `.runbook.json` file in the library, next to diagrams, cable maps, and circuit inventories. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, and a circuit inventory are never rewritten, moved, or deleted by this tool. [Git sync](github-sync.md#tool-documents) copies `.runbook.json` files when you include tool documents.
 
 ### Change runbook screen
 
@@ -1822,7 +1822,7 @@ The same report is `GET /api/v1/impact` and the `nerdgram_impact` MCP tool.
 
 ## Rack elevations
 
-**Rack elevation** is under **Tools**, after **Change runbook**, and **Rack elevations** is in the command palette. A rack elevation records the racks in a room, the devices at their rack units, and the PDUs and feeds that power them. It draws the racks as you would see them standing in the aisle, one rack unit at a time. A rack elevation is a `.racks.json` file in the library, next to diagrams, cable maps, circuit inventories, and change runbooks. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, a circuit inventory, and a change runbook are never rewritten, moved, or deleted by this tool. [GitHub sync](github-sync.md#tool-documents) copies `.racks.json` files when you include tool documents.
+**Rack elevation** is under **Tools**, after **Change runbook**, and **Rack elevations** is in the command palette. A rack elevation records the racks in a room, the devices at their rack units, and the PDUs and feeds that power them. It draws the racks as you would see them standing in the aisle, one rack unit at a time. A rack elevation is a `.racks.json` file in the library, next to diagrams, cable maps, circuit inventories, and change runbooks. You can keep as many as you like, in any folder. A `.mmd` file, a cable map, a circuit inventory, and a change runbook are never rewritten, moved, or deleted by this tool. [Git sync](github-sync.md#tool-documents) copies `.racks.json` files when you include tool documents.
 
 ### Rack elevation screen
 
@@ -1981,7 +1981,7 @@ A document someone is editing, or one that changed since it was read, is skipped
 
 ## IP and VLAN plans
 
-**IP and VLAN plan** is under **Tools**, after **Rack elevation**, and **IP and VLAN plans** is in the command palette. A plan records a site's VLANs and subnets: prefixes, gateways, DHCP scopes, reserved ranges, VRFs, and the address blocks they come from. It works out masks and usable ranges, checks the plan as you type, and shows which diagrams use each VLAN and subnet. A plan is a `.ipplan.json` file in the library, next to diagrams and the other tools. Keep one plan for the whole network, one per site folder, or both. A diagram, cable map, circuit inventory, change runbook, and rack elevation are never rewritten, moved, or deleted by this tool, except for the diagram tag updates you confirm, described in [Where is this used?](#where-is-this-used). [GitHub sync](github-sync.md#tool-documents) copies `.ipplan.json` files when you include tool documents. Nothing here scans, pings, or reads a device. Every value is typed, pasted, or imported.
+**IP and VLAN plan** is under **Tools**, after **Rack elevation**, and **IP and VLAN plans** is in the command palette. A plan records a site's VLANs and subnets: prefixes, gateways, DHCP scopes, reserved ranges, VRFs, and the address blocks they come from. It works out masks and usable ranges, checks the plan as you type, and shows which diagrams use each VLAN and subnet. A plan is a `.ipplan.json` file in the library, next to diagrams and the other tools. Keep one plan for the whole network, one per site folder, or both. A diagram, cable map, circuit inventory, change runbook, and rack elevation are never rewritten, moved, or deleted by this tool, except for the diagram tag updates you confirm, described in [Where is this used?](#where-is-this-used). [Git sync](github-sync.md#tool-documents) copies `.ipplan.json` files when you include tool documents. Nothing here scans, pings, or reads a device. Every value is typed, pasted, or imported.
 
 ### IP and VLAN plan screen
 
@@ -2261,7 +2261,7 @@ click Atlanta "Sites/Core.mmd" "Open Core"
 
 ### Paths
 
-The path is counted from the folder that holds the current diagram. `Sites/Atlanta.mmd` written in `WAN.mmd` is that file. `../WAN.mmd` written in `Sites/Atlanta.mmd` is the overview. The last quoted string is an optional tooltip. An older `nerdgram:Sites/Atlanta.mmd` line, and the older `diagram:` prefix, still open. Those are counted from the library root, which is the data directory. The strings are in the `.mmd` file, so GitHub sync copies them with the diagram and they still resolve after a pull.
+The path is counted from the folder that holds the current diagram. `Sites/Atlanta.mmd` written in `WAN.mmd` is that file. `../WAN.mmd` written in `Sites/Atlanta.mmd` is the overview. The last quoted string is an optional tooltip. An older `nerdgram:Sites/Atlanta.mmd` line, and the older `diagram:` prefix, still open. Those are counted from the library root, which is the data directory. The strings are in the `.mmd` file, so Git sync copies them with the diagram and they still resolve after a pull.
 
 ### Opening a link
 
@@ -2285,7 +2285,7 @@ Only a library-relative `.mmd` path is a diagram link. An absolute path, and a `
 
 ### Repair links
 
-Renaming or moving a diagram inside the app asks first, and lists the diagrams whose click lines would change. The folder list is hidden while that confirmation is open. Escape returns to the list and moves nothing. Confirming updates those lines. A diagram that is open in an editor is skipped and named afterward, on one shared process and on a shared folder. A rename from the file manager, `git mv`, or a GitHub sync pull does not, so those links break. NerdGram remembers the path and content hash of each diagram it has seen, in `<data>/.meta/diagram-sightings.json`. **Repair links** compares that memory with the files now on disk.
+Renaming or moving a diagram inside the app asks first, and lists the diagrams whose click lines would change. The folder list is hidden while that confirmation is open. Escape returns to the list and moves nothing. Confirming updates those lines. A diagram that is open in an editor is skipped and named afterward, on one shared process and on a shared folder. A rename from the file manager, `git mv`, or a Git sync pull does not, so those links break. NerdGram remembers the path and content hash of each diagram it has seen, in `<data>/.meta/diagram-sightings.json`. **Repair links** compares that memory with the files now on disk.
 
 A path that disappeared and a new file that appeared in the same gap are a match when the content is the same, or, if the content is not, when the file name is the same and only one file fits. The dialog lists every rewrite. When the data file moved into the diagram's new folder, the same confirmation updates `nerdgram.source`. Confirming it saves those diagrams the same way an edit does, including revision history. Cancel, a dry run, or a preview writes nothing. If two files fit equally well, both are listed and neither is chosen. The same preview is `GET /api/link-repairs`, `GET /api/v1/link-repairs`, and `nerdgram repair-links`.
 
@@ -2338,7 +2338,7 @@ On Windows, AltGr is reported as Ctrl+Alt. On a layout where AltGr+G types a cha
 
 ### Palette actions
 
-The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, undo, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, GitHub sync, About, and check for updates. **Undo** is listed on the dashboard while an Undo toast is showing. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
+The palette lists the actions already in the app: new diagram, paste, folder, import, generate from data, refresh from data, search, replace across diagrams, undo, open, rename, move, duplicate, trash, restore, diagram info, apply style preset, save style as preset, link to diagram, history, theme, export, present, find, go to line, templates, Git sync, About, and check for updates. **Undo** is listed on the dashboard while an Undo toast is showing. Template, sync, and update commands do not add a shortcut. The app also leaves Ctrl+D for the browser bookmark and does not bind F11.
 
 ## Search
 
@@ -2375,7 +2375,7 @@ On the dashboard, diagrams keep their own text search. The server reads the libr
 
 Nothing is written until you preview and then replace. The preview shows each match with the line before and after, and a total such as “23 replacements in 9 diagrams”. A long list shows the first matches and says how many were left out. Those unlisted matches are still replaced in a diagram you leave selected. After the replacement, each diagram is checked. One that would not parse, or that gains a new error, is unchecked. A diagram generated from a CSV, JSON, network JSON, CDP, or LLDP file warns that **Refresh from data** would overwrite the change. A match inside a node id, a `click` target, or a path is marked, because changing an id can break styles or links from other diagrams. The data file itself is not edited.
 
-Replace saves each selected diagram the usual way, so the previous text is a revision first. Thumbnails, search, link sightings, and GitHub sync then update as they do for any save. A diagram open in an editor is skipped. A file that changed after the preview is skipped. The summary lists what changed and what was skipped. **Undo this replace** restores that batch and skips any file edited since. One diagram can also be restored from History.
+Replace saves each selected diagram the usual way, so the previous text is a revision first. Thumbnails, search, link sightings, and Git sync then update as they do for any save. A diagram open in an editor is skipped. A file that changed after the preview is skipped. The summary lists what changed and what was skipped. **Undo this replace** restores that batch and skips any file edited since. One diagram can also be restored from History.
 
 ### Replace API
 
@@ -2605,7 +2605,7 @@ Shipped files live in `templates/` at the project root, next to `reference/`. Th
 
 `templates/` is part of the app. The image copies that folder in and leaves it read-only, the same way it copies `reference/`.
 
-User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and search skip that hidden folder. They stay on the data volume across a container rebuild. GitHub sync does not copy hidden paths. They stay in the library, so a shared folder shares them. See [Team use](team-use.md#what-the-team-shares).
+User templates are `<data>/.templates/<id>.mmd`. The dashboard, trash, and search skip that hidden folder. They stay on the data volume across a container rebuild. Git sync does not copy hidden paths. They stay in the library, so a shared folder shares them. See [Team use](team-use.md#what-the-team-shares).
 
 `POST /api/templates` creates one from diagram content or a workspace path. `PUT /api/templates/:id` saves it. `POST /api/templates/:id/rename` renames it. `DELETE /api/templates/:id` deletes it. A shipped id answers **403**. `nerdgram template save <diagram>` and `nerdgram template rm <id>` do the same on this computer. They do not call the API. `--replace` overwrites a user template with the same id.
 
@@ -2652,7 +2652,7 @@ When this install is behind the latest GitHub release, the side pane shows **New
 ## See also
 
 - [Generate from data](generate-from-data.md)
-- [GitHub sync](github-sync.md)
+- [Git sync](github-sync.md)
 - [Configuration](configuration.md)
 - [Upgrading](upgrading.md)
 - [nerdgram command](cli.md)

@@ -93,7 +93,7 @@ Vite is bound to `localhost`, which can be `::1` only. Use [http://localhost:517
 
 ## Corporate TLS inspection
 
-Update checks and GitHub sync run inside the container. Both call GitHub over HTTPS from Node. A proxy that inspects TLS, such as Zscaler, re-signs that traffic with a corporate root CA. The host and Docker Desktop trust that CA. The container's Node does not, so the call fails before GitHub answers. **Check for updates** then says a proxy or TLS inspection on this network is likely intercepting HTTPS. GitHub sync fails for the same reason. On a network that does not inspect TLS, **Check for updates** reaches GitHub with no extra certificate.
+Update checks and Git sync run inside the container. Both call GitHub over HTTPS from Node. A proxy that inspects TLS, such as Zscaler, re-signs that traffic with a corporate root CA. The host and Docker Desktop trust that CA. The container's Node does not, so the call fails before GitHub answers. **Check for updates** then says a proxy or TLS inspection on this network is likely intercepting HTTPS. Git sync fails for the same reason. On a network that does not inspect TLS, **Check for updates** reaches GitHub with no extra certificate.
 
 Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns certificate verification off. Add the corporate root instead.
 
@@ -164,9 +164,9 @@ In Docker, and when the home directory is on `/tmp`, the instance id this proces
 
 The startup log has one summary line. `NERDGRAM_LOG_FORMAT=json` prints that summary as one JSON object. The report does not include file contents or tokens.
 
-Two processes on one data folder share `.meta/instance-lock.json`. The heartbeat refreshes that file in place about every 30 seconds. A second install on a shared folder is expected: the note names the other computer, and GitHub sync, the update checker, and diagram sightings stay paused so only one copy writes those files. Two processes with the same instance id are a warning. Stop the extra copy of that same install. `NERDGRAM_STRICT_INSTANCE=1` makes the second process refuse to start. `nerdgram doctor` does not count as that second process. While the server is running, doctor reads the server's own report when the lock names a port on this machine. `--repair` and `--restore` wait until the server has stopped, or you restore a quarantine set from Settings.
+Two processes on one data folder share `.meta/instance-lock.json`. The heartbeat refreshes that file in place about every 30 seconds. A second install on a shared folder is expected: the note names the other computer, and Git sync, the update checker, and diagram sightings stay paused so only one copy writes those files. Two processes with the same instance id are a warning. Stop the extra copy of that same install. `NERDGRAM_STRICT_INSTANCE=1` makes the second process refuse to start. `nerdgram doctor` does not count as that second process. While the server is running, doctor reads the server's own report when the lock names a port on this machine. `--repair` and `--restore` wait until the server has stopped, or you restore a quarantine set from Settings.
 
-exFAT and FAT are not supported for shared locking. Use ext4, NTFS, or APFS behind SMB or NFS. On Samba, `fruit:metadata = stream` together with `vfs objects = fruit streams_xattr` keeps macOS metadata in xattrs instead of extra AppleDouble files. `._*` files (AppleDouble) and `.smbdelete*` files are left by the operating system. They are safe to delete when every NerdGram is stopped. They are not diagrams, and NerdGram does not read them. One NerdGram process opened by several browsers, or GitHub sync, is the simpler way to share. [Team use](team-use.md) has both setups.
+exFAT and FAT are not supported for shared locking. Use ext4, NTFS, or APFS behind SMB or NFS. On Samba, `fruit:metadata = stream` together with `vfs objects = fruit streams_xattr` keeps macOS metadata in xattrs instead of extra AppleDouble files. `._*` files (AppleDouble) and `.smbdelete*` files are left by the operating system. They are safe to delete when every NerdGram is stopped. They are not diagrams, and NerdGram does not read them. One NerdGram process opened by several browsers, or Git sync, is the simpler way to share. [Team use](team-use.md) has both setups.
 
 One of NerdGram's own settings or history files with a newer `schemaVersion` is left as it is. Upgrade to the NerdGram that wrote it, or restore an older copy from `.meta/quarantine` or `.meta/backups`. The file is not replaced on disk.
 
@@ -182,6 +182,6 @@ If the click stays on the current diagram, a short note under the preview says w
 
 - [Install](install.md)
 - [Configuration](configuration.md)
-- [GitHub sync](github-sync.md)
+- [Git sync](github-sync.md)
 - [Team use](team-use.md)
 - [Security model](security.md)

@@ -1,9 +1,18 @@
 import { safeReadState } from "../dataHealth.js";
-import { BRANCH } from "./constants.js";
-import { configPath, writePrivateFile } from "./layout.js";
+import { BRANCH, CONFIG_FILE_NAME, SERVER_CONFIG_FILE_NAME } from "./constants.js";
+import { activeProvider, configPath, writePrivateFile, type SyncProvider } from "./layout.js";
+import { setPlace } from "./place.js";
+
+/** How NerdGram signs in to a Git server other than GitHub. */
+export type ServerSignIn = "token" | "gitlab" | "github-enterprise";
 
 export type SyncConfig = {
   version: 1;
+  provider: SyncProvider;
+  /** Null for GitHub. */
+  signIn: ServerSignIn | null;
+  /** The user name sent with the token. Null uses the one the sign-in expects. */
+  username: string | null;
   enabled: boolean;
   clientId: string | null;
   login: string | null;
@@ -21,9 +30,12 @@ export type SyncConfig = {
   behind: number;
 };
 
-export function emptyConfig(): SyncConfig {
+export function emptyConfig(provider: SyncProvider = "github"): SyncConfig {
   return {
     version: 1,
+    provider,
+    signIn: null,
+    username: null,
     enabled: false,
     clientId: null,
     login: null,
@@ -42,16 +54,21 @@ export function emptyConfig(): SyncConfig {
 }
 
 export async function loadConfig(): Promise<SyncConfig> {
-  return safeReadState({
-    file: configPath(),
-    name: "github-sync.json",
-    fallback: emptyConfig(),
-    restore: emptyConfig(),
+  const provider = activeProvider();
+  const loaded = await safeReadState({
+    file: configPath(provider),
+    name: provider === "git" ? SERVER_CONFIG_FILE_NAME : CONFIG_FILE_NAME,
+    fallback: emptyConfig(provider),
+    restore: emptyConfig(provider),
     parse: (value, raw) => {
       if (!value || typeof value !== "object" || Array.isArray(value)) return null;
       if (configContainsSecret(raw)) return null;
       const parsed = value as Partial<SyncConfig>;
-      const config = emptyConfig();
+      const config = emptyConfig(provider);
+      if (provider === "git") {
+        config.signIn = parsed.signIn === "gitlab" || parsed.signIn === "github-enterprise" ? parsed.signIn : "token";
+        config.username = typeof parsed.username === "string" && parsed.username ? parsed.username : null;
+      }
       config.enabled = parsed.enabled === true;
       config.clientId = typeof parsed.clientId === "string" ? parsed.clientId : null;
       config.login = typeof parsed.login === "string" ? parsed.login : null;
@@ -69,14 +86,31 @@ export async function loadConfig(): Promise<SyncConfig> {
       return config;
     },
   });
+  setPlace(placeOf(loaded));
+  return loaded;
+}
+
+function placeOf(config: SyncConfig): string {
+  if (config.provider !== "git") return "GitHub";
+  return serverHost(config.remoteUrl) || "The Git server";
+}
+
+/** Host and port of a repository address, or an empty string. */
+export function serverHost(remoteUrl: string | null): string {
+  try {
+    return remoteUrl ? new URL(remoteUrl).host : "";
+  } catch {
+    return "";
+  }
 }
 
 export async function saveConfig(config: SyncConfig): Promise<void> {
   const body = `${JSON.stringify({ ...config, schemaVersion: 1 }, null, 2)}\n`;
   if (configContainsSecret(body)) {
-    throw new Error("Refusing to store a token in GitHub sync config");
+    throw new Error("Refusing to store a token in the sync settings");
   }
-  await writePrivateFile(configPath(), body);
+  await writePrivateFile(configPath(config.provider), body);
+  setPlace(placeOf(config));
 }
 
 function configContainsSecret(body: string): boolean {
@@ -87,12 +121,14 @@ function configContainsSecret(body: string): boolean {
     /ghu_[A-Za-z0-9]/.test(body) ||
     /ghs_[A-Za-z0-9]/.test(body) ||
     /ghr_[A-Za-z0-9]/.test(body) ||
-    /github_pat_[A-Za-z0-9_]/.test(body)
+    /github_pat_[A-Za-z0-9_]/.test(body) ||
+    /glpat-[A-Za-z0-9_-]/.test(body)
   );
 }
 
 export function clientIdOf(config: SyncConfig): { id: string | null; source: "env" | "config" | null } {
-  const fromEnv = process.env.NERDGRAM_GITHUB_CLIENT_ID?.trim();
+  // The variable is an app on github.com. It means nothing to another server.
+  const fromEnv = config.provider === "git" ? "" : process.env.NERDGRAM_GITHUB_CLIENT_ID?.trim();
   if (fromEnv) return { id: fromEnv, source: "env" };
   if (config.clientId) return { id: config.clientId, source: "config" };
   return { id: null, source: null };

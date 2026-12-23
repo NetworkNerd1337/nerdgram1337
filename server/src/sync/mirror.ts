@@ -7,13 +7,14 @@ import type { GitHttpRequest } from "isomorphic-git/http/node";
 import { httpFail } from "../storage.js";
 import { BRANCH, githubTimeoutMs } from "./constants.js";
 import {
-  AUTH_FORBIDDEN_MESSAGE,
-  AUTH_REVOKED_MESSAGE,
+  authForbiddenMessage,
+  authRevokedMessage,
   assertCleanRemoteUrl,
   classifyNetworkError,
   ensureAccessToken,
   refreshAfterUnauthorized,
 } from "./github.js";
+import { loadConfig, type ServerSignIn } from "./configStore.js";
 import { listUserFilesDetailed, type SyncFilter } from "./layout.js";
 import { rememberSecret, scrubError } from "./redact.js";
 
@@ -30,14 +31,26 @@ const gitHttp = {
   },
 };
 
+/** The user name a server expects beside a token when the person gave none. */
+export function defaultUsername(signIn: ServerSignIn | null): string {
+  if (signIn === "gitlab") return "oauth2";
+  if (signIn === "token") return "git";
+  return "x-access-token";
+}
+
 /**
  * Git smart HTTP on GitHub rejects a Device Flow token sent as Bearer.
  * Basic `x-access-token:<token>` is the form that git-receive-pack accepts.
  * The token stays out of the remote URL.
  */
-export function gitBasicAuthorization(token: string): string {
+export function gitBasicAuthorization(token: string, username = "x-access-token"): string {
   rememberSecret(token);
-  return `Basic ${Buffer.from(`x-access-token:${token}`, "utf8").toString("base64")}`;
+  return `Basic ${Buffer.from(`${username}:${token}`, "utf8").toString("base64")}`;
+}
+
+async function savedAuthorization(token: string): Promise<string> {
+  const config = await loadConfig();
+  return gitBasicAuthorization(token, config.username ?? defaultUsername(config.signIn));
 }
 
 async function gitRequest(
@@ -47,7 +60,7 @@ async function gitRequest(
   assertCleanRemoteUrl(request.url);
   const token = await ensureAccessToken();
   const headers = { ...(request.headers ?? {}) };
-  if (token) headers.Authorization = gitBasicAuthorization(token);
+  if (token) headers.Authorization = await savedAuthorization(token);
   const timeout = AbortSignal.timeout(githubTimeoutMs());
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
   const response = await http.request({ ...request, headers, signal });
@@ -59,8 +72,8 @@ async function gitRequest(
   if (response.statusCode === 401 || response.statusCode === 403) {
     await drainBody(response.body);
     throw response.statusCode === 401
-      ? httpFail(401, AUTH_REVOKED_MESSAGE, "auth_revoked")
-      : httpFail(403, AUTH_FORBIDDEN_MESSAGE, "auth_revoked");
+      ? httpFail(401, authRevokedMessage(), "auth_revoked")
+      : httpFail(403, authForbiddenMessage(), "auth_revoked");
   }
   return response;
 }
@@ -76,12 +89,88 @@ async function drainBody(body: AsyncIterable<Uint8Array> | undefined): Promise<v
   }
 }
 
-export async function initMirror(dir: string, remoteUrl: string): Promise<void> {
+export type RemoteDetails = {
+  /** The address after any redirect on the same server. */
+  url: string;
+  branches: string[];
+  defaultBranch: string | null;
+};
+
+type GitHttpAnswer = Awaited<ReturnType<typeof http.request>>;
+
+/** One request with redirects left to the caller, so a token is never carried to another server. */
+function send(request: GitHttpRequest, url: string, headers: Record<string, string>): Promise<GitHttpAnswer> {
+  const options = { ...request, url, headers, signal: AbortSignal.timeout(githubTimeoutMs()), fetchOptions: { followRedirects: false } };
+  return http.request(options);
+}
+
+function isRedirect(response: GitHttpAnswer): boolean {
+  return response.statusCode >= 300 && response.statusCode < 400 && Boolean(response.headers?.location);
+}
+
+/**
+ * Read the branches of a repository without a mirror. `authorization` null asks
+ * as a stranger. `forPush` asks for the right to write as well.
+ */
+export async function inspectRemote(url: string, authorization: string | null, forPush: boolean): Promise<RemoteDetails> {
+  assertCleanRemoteUrl(url);
+  let finalUrl = url;
+  const client = {
+    async request(request: GitHttpRequest) {
+      const headers: Record<string, string> = { ...(request.headers ?? {}) };
+      if (authorization) headers.Authorization = authorization;
+      let reached = request.url;
+      let response = await send(request, reached, headers);
+      for (let hops = 0; hops < 5 && isRedirect(response); hops += 1) {
+        const next = new URL(String(response.headers?.location), reached);
+        await drainBody(response.body);
+        if (next.origin !== new URL(url).origin) {
+          throw httpFail(400, `${new URL(url).host} sends this repository to ${next.origin}. Use that address instead.`, "invalid");
+        }
+        reached = next.href;
+        response = await send(request, reached, headers);
+      }
+      const status = response.statusCode;
+      if (status === 401 || status === 403) {
+        await drainBody(response.body);
+        throw status === 401
+          ? httpFail(401, authRevokedMessage(), "auth_revoked")
+          : httpFail(403, authForbiddenMessage(), "auth_revoked");
+      }
+      const at = reached.indexOf("/info/refs");
+      if (status === 200 && at > 0) finalUrl = reached.slice(0, at);
+      return response;
+    },
+  };
+  const list = (push: boolean) =>
+    git.listServerRefs({ http: client, url: finalUrl, protocolVersion: 1, symrefs: true, forPush: push });
+  try {
+    const refs = await list(false);
+    if (forPush) await list(true);
+    const prefix = "refs/heads/";
+    const branches = refs.filter((item) => item.ref.startsWith(prefix)).map((item) => item.ref.slice(prefix.length));
+    const target = refs.find((item) => item.ref === "HEAD")?.target ?? "";
+    return { url: finalUrl, branches, defaultBranch: target.startsWith(prefix) ? target.slice(prefix.length) : null };
+  } catch (err) {
+    throw classifyNetworkError(scrubError(err));
+  }
+}
+
+/** The local branch is always `main`. Git's own upstream setting names the branch on the server. */
+const UPSTREAM = `branch.${BRANCH}.merge`;
+
+async function remoteBranch(dir: string): Promise<string> {
+  const value = await git.getConfig({ fs: nodeFs, dir, path: UPSTREAM }).catch(() => undefined);
+  return typeof value === "string" && value.startsWith("refs/heads/") ? value.slice("refs/heads/".length) : BRANCH;
+}
+
+export async function initMirror(dir: string, remoteUrl: string, branch: string = BRANCH): Promise<void> {
   assertCleanRemoteUrl(remoteUrl);
   await fsp.rm(dir, { recursive: true, force: true });
   await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
   await git.init({ fs: nodeFs, dir, defaultBranch: BRANCH });
   await git.addRemote({ fs: nodeFs, dir, remote: "origin", url: remoteUrl });
+  if (branch !== BRANCH) await git.setConfig({ fs: nodeFs, dir, path: UPSTREAM, value: `refs/heads/${branch}` });
   await fsp.chmod(dir, 0o700);
 }
 
@@ -115,7 +204,7 @@ This repository is a copy of a NerdGram1337 library.
 
 An edit made here reaches NerdGram when someone selects **Pull** in Settings. NerdGram never force-pushes, and it leaves other files in this repository alone. You can change this README.
 
-Bookmarks, Trash, version history, and the GitHub token stay on the computer that runs NerdGram.
+Bookmarks, Trash, version history, and the sign-in token stay on the computer that runs NerdGram.
 `;
 
 const GITIGNORE = `# Tokens, trash, history, and caches are not copied into this repository.
@@ -183,7 +272,7 @@ export async function loadIndex(dir: string, commit: string, include: (filepath:
   for (const item of set) await git.updateIndex({ fs: nodeFs, dir, ...item, add: true });
 }
 
-/** Take the files NerdGram does not sync from `commit`, so a merge keeps them as they are on GitHub. */
+/** Take the files NerdGram does not sync from `commit`, so a merge keeps them as they are on the server. */
 export async function keepOtherFiles(dir: string, commit: string, synced: SyncFilter): Promise<void> {
   await loadIndex(dir, commit, (filepath) => !synced(filepath));
 }
@@ -286,7 +375,7 @@ export async function fetchRemote(dir: string): Promise<void> {
       http: gitHttp,
       dir,
       remote: "origin",
-      ref: BRANCH,
+      ref: await remoteBranch(dir),
       singleBranch: true,
       tags: false,
       headers: await authHeaders(),
@@ -305,7 +394,7 @@ export async function pushBranch(dir: string): Promise<void> {
       dir,
       remote: "origin",
       ref: BRANCH,
-      remoteRef: BRANCH,
+      remoteRef: `refs/heads/${await remoteBranch(dir)}`,
       // Never force-push. A rejected update stays rejected.
       force: false,
       headers: await authHeaders(),
@@ -335,7 +424,7 @@ export async function headOid(dir: string): Promise<string | null> {
 
 export async function remoteOid(dir: string): Promise<string | null> {
   try {
-    return await git.resolveRef({ fs: nodeFs, dir, ref: `refs/remotes/origin/${BRANCH}` });
+    return await git.resolveRef({ fs: nodeFs, dir, ref: `refs/remotes/origin/${await remoteBranch(dir)}` });
   } catch {
     return null;
   }
@@ -393,7 +482,7 @@ export async function listHeadFiles(dir: string): Promise<string[]> {
 async function authHeaders(): Promise<Record<string, string>> {
   const token = await ensureAccessToken();
   if (!token) return {};
-  return { Authorization: gitBasicAuthorization(token) };
+  return { Authorization: await savedAuthorization(token) };
 }
 
 async function readTextIfFile(file: string): Promise<string | null> {

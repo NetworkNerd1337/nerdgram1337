@@ -6,7 +6,7 @@ import { atomicWriteJson, normalizeRelative, readJsonFile, rewriteMovedPath } fr
  * Memory of diagram paths and content hashes.
  *
  * A rename inside the app updates click targets itself. A rename from the
- * file manager, `git mv`, or a GitHub sync pull does not. This file is how
+ * file manager, `git mv`, or a Git sync pull does not. This file is how
  * the next look can tell a missing path from a file that showed up in the
  * same gap. It lives under `.meta/` and is not a diagram.
  *

@@ -11,9 +11,9 @@ import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
 import { atomicWriteText, hashContent, httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
-import { remoteSyncConnectError } from "../security.js";
+import { isLoopbackBindHost, remoteSyncConnectError } from "../security.js";
 import type { SyncConfig } from "./configStore.js";
-import { clientIdOf, emptyConfig, loadConfig, saveConfig } from "./configStore.js";
+import { clientIdOf, emptyConfig, loadConfig, saveConfig, serverHost, type ServerSignIn } from "./configStore.js";
 import {
   BRANCH,
   DEFAULT_REPO_NAME,
@@ -29,9 +29,11 @@ import {
   watchEnabled,
 } from "./constants.js";
 import {
+  assertCleanRemoteUrl,
   authorizationBlock,
   classifyNetworkError,
   createUserRepo,
+  ensureAccessToken,
   getAuthenticatedUser,
   getRepo,
   pollDeviceToken,
@@ -40,13 +42,18 @@ import {
   resetTokenRefreshForTests,
   revokeGrant,
   setDefaultBranch,
+  serverApp,
   setGithubFetch,
   type GithubRepo,
+  type IssuedToken,
+  type SignInApp,
 } from "./github.js";
+import { holdPlace, place } from "./place.js";
 import { clearRememberedSecrets, redactText } from "./redact.js";
 import {
   configPath,
   conflictsPath,
+  type SyncProvider,
   countToolDocuments,
   isDataFile,
   isSyncableFile,
@@ -61,9 +68,12 @@ import {
 import {
   commitMirror,
   copyDataToMirror,
+  defaultUsername,
   fetchRemote,
+  gitBasicAuthorization,
   headOid,
   initMirror,
+  inspectRemote,
   isAncestor,
   keepOtherFiles,
   mergeBase,
@@ -72,7 +82,7 @@ import {
   readUserFilesAt,
   remoteOid,
 } from "./mirror.js";
-import { deleteStoredToken, readToken, writeToken, type TokenSource } from "./secrets.js";
+import { deleteStoredToken, envToken, readToken, writeToken, type TokenSource } from "./secrets.js";
 
 export type SyncChoice = "local" | "remote" | "both";
 
@@ -80,7 +90,7 @@ export type PublicConflict = {
   path: string;
   /**
    * `documents_missing`: every tool document left the repository at once, which
-   * is what an older release does. `damaged`: GitHub's copy cannot be opened.
+   * is what an older release does. `damaged`: the server's copy cannot be opened.
    */
   reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted" | "documents_missing" | "damaged";
   locked: boolean;
@@ -90,6 +100,12 @@ export type PublicConflict = {
 
 export type SyncStatus = {
   enabled: boolean;
+  /** `git` is any server other than github.com. */
+  provider: SyncProvider;
+  /** What to call the other side: "GitHub", or the server's host. */
+  place: string;
+  /** The connection to another Git server, or null for GitHub. */
+  server: { url: string; branch: string; signIn: ServerSignIn; username: string | null } | null;
   login: string | null;
   clientId: string | null;
   clientIdSource: "env" | "config" | null;
@@ -141,7 +157,7 @@ type Failure = { code: string; message: string; status: number; docsUrl?: string
 const CLIENT_ID_RE = /^[A-Za-z0-9._-]{8,100}$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 const DEVICE_HELP =
-  "Create an OAuth app in your own GitHub account, enable Device flow, and paste that app's client ID. NerdGram does not ship a client ID or client secret. The GitHub sync page has the steps.";
+  "Create an OAuth app in your own GitHub account, enable Device flow, and paste that app's client ID. NerdGram does not ship a client ID or client secret. The Git sync page has the steps.";
 
 let suppress = 0;
 let noteGeneration = 0;
@@ -167,6 +183,8 @@ type DeviceSession = {
   expiresAt: number;
   intervalMs: number;
   phase: "pending" | "error";
+  /** Set for company sign-in on another Git server. */
+  server: { app: SignInApp; config: SyncConfig } | null;
   error: { code: string; message: string } | null;
 };
 
@@ -214,6 +232,7 @@ export function syncConcurrency(): { active: number; maxActive: number } {
 }
 
 export async function resetSyncForTests(): Promise<void> {
+  holdPlace(null);
   deviceGeneration += 1;
   device = null;
   testHook = null;
@@ -294,6 +313,7 @@ export async function getSyncStatus(): Promise<SyncStatus> {
 export async function saveClientId(clientId: string): Promise<SyncStatus> {
   const trimmed = clientId.trim();
   const config = await loadConfig();
+  assertGithubProvider(config);
   if (!trimmed) {
     config.clientId = null;
     await saveConfig(config);
@@ -305,8 +325,15 @@ export async function saveClientId(clientId: string): Promise<SyncStatus> {
   return publicStatus();
 }
 
+/** GitHub sign-in must not write over a connection to another server. */
+function assertGithubProvider(config: SyncConfig): void {
+  if (config.provider !== "git") return;
+  throw httpFail(409, `Sync is set up with ${place()}. Disconnect it before you use GitHub.`, "invalid");
+}
+
 export async function startDeviceFlow(): Promise<SyncStatus> {
   const config = await loadConfig();
+  assertGithubProvider(config);
   const client = clientIdOf(config);
   if (!client.id) {
     throw httpFail(400, `Add your GitHub OAuth app's client ID first. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
@@ -319,21 +346,182 @@ export async function startDeviceFlow(): Promise<SyncStatus> {
       "invalid",
     );
   }
-  const issued = await requestDeviceCode(client.id);
+  await beginDevice(client.id, null);
+  return publicStatus();
+}
+
+async function beginDevice(clientId: string, server: DeviceSession["server"]): Promise<void> {
+  const issued = await requestDeviceCode(clientId, server?.app);
   const generation = ++deviceGeneration;
+  memoryError = null;
   device = {
     generation,
-    clientId: client.id,
+    clientId,
     deviceCode: issued.deviceCode,
     userCode: issued.userCode,
     verificationUri: issued.verificationUri || GITHUB_DEVICE_URL,
     expiresAt: Date.now() + issued.expiresIn * 1000,
     intervalMs: Math.max(issued.interval, 0) * 1000,
     phase: "pending",
+    server,
     error: null,
   };
-  void pollDevice(generation);
-  return publicStatus();
+  holdPlace(server ? serverHost(server.config.remoteUrl) : null);
+  void pollDevice(generation).finally(() => {
+    if (deviceGeneration === generation) holdPlace(null);
+  });
+}
+
+export type ServerInput = {
+  url: string;
+  /** Empty uses the repository's default branch. */
+  branch?: string;
+  signIn: ServerSignIn;
+  username?: string;
+  token?: string;
+  clientId?: string;
+  /** The person accepted that the token travels unencrypted. */
+  allowHttp?: boolean;
+};
+
+/**
+ * Sign in to a Git server other than GitHub. Nothing is copied yet:
+ * `connectRepo` does that. A token is tried against the repository before
+ * anything is saved, so a wrong one leaves the settings as they were.
+ */
+export async function connectServer(input: ServerInput): Promise<SyncStatus> {
+  return exclusive(async () => {
+    const current = await loadConfig();
+    if (current.enabled) throw httpFail(409, `Sync is already on with ${place()}. Disconnect it first.`, "invalid");
+    const config = emptyConfig("git");
+    config.remoteUrl = assertServerUrl(input.url, input.allowHttp === true);
+    config.branch = assertBranch(input.branch ?? "");
+    config.signIn = input.signIn;
+    config.username = assertUsername(input.username ?? "");
+    config.login = config.username;
+    nameRepo(config);
+    holdPlace(serverHost(config.remoteUrl));
+    try {
+      if (input.signIn === "token") {
+        const token = input.token?.trim() || envToken("git");
+        if (!token) throw httpFail(400, "An access token is required.", "invalid");
+        if (/[\s\u0000-\u001f\u007f]/.test(token)) throw httpFail(400, "That access token is not valid.", "invalid");
+        await readServerDetails(config, token);
+        deviceGeneration += 1;
+        device = null;
+        cancelDevicePoll();
+        await writeToken(token, undefined, "git");
+        await saveConfig(config);
+        memoryError = null;
+      } else {
+        if (envToken("git")) {
+          throw httpFail(400, "NERDGRAM_GIT_TOKEN is set. Connect with an access token, or unset it to use company sign-in.", "invalid");
+        }
+        config.clientId = assertServerClientId(input.clientId ?? "");
+        await beginDevice(config.clientId, { app: serverApp(input.signIn, config.remoteUrl), config });
+      }
+    } catch (err) {
+      const failure = asFailure(err);
+      const refused = failure.code === "auth_revoked" && failure.status === 401;
+      throw httpFail(
+        failure.status,
+        refused ? `${place()} did not accept that user name and access token. Some servers need your user name. Check both, and try again.` : failure.message,
+        failure.code,
+      );
+    } finally {
+      if (!device?.server) holdPlace(null);
+    }
+    return publicStatus();
+  });
+}
+
+/** Fill in the branch, the final address, and who can read the repository. Returns the branches it has. */
+async function readServerDetails(config: SyncConfig, token: string): Promise<string[]> {
+  const authorization = gitBasicAuthorization(token, config.username ?? defaultUsername(config.signIn));
+  const details = await inspectRemote(config.remoteUrl ?? "", authorization, true);
+  config.remoteUrl = details.url;
+  nameRepo(config);
+  config.branch = config.branch || details.defaultBranch || BRANCH;
+  // A server that answers a stranger lets anyone who can reach it read the copy.
+  config.private = await inspectRemote(details.url, null, false).then(
+    () => false,
+    () => true,
+  );
+  return details.branches;
+}
+
+function nameRepo(config: SyncConfig): void {
+  const page = (config.remoteUrl ?? "").replace(/\.git$/, "");
+  const parts = new URL(page).pathname.split("/").filter(Boolean).map((part) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  });
+  config.repo = parts.pop() ?? null;
+  config.owner = parts.join("/");
+  config.htmlUrl = page;
+}
+
+/** A loop, because a pattern is slow on a long run of slashes. */
+function withoutTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "/") end -= 1;
+  return text.slice(0, end);
+}
+
+function assertServerUrl(raw: string, allowHttp: boolean): string {
+  const text = withoutTrailingSlashes(raw.trim());
+  if (/^(ssh:|git:|git@)/i.test(text)) {
+    throw httpFail(400, "Use the HTTPS address of the repository. NerdGram does not connect over SSH.", "invalid");
+  }
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    throw httpFail(400, "Enter the full address of the repository, such as https://git.example.com/team/diagrams.git.", "invalid");
+  }
+  assertCleanRemoteUrl(text);
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.search || url.pathname.length < 2) {
+    throw httpFail(400, "Enter the full address of the repository, such as https://git.example.com/team/diagrams.git.", "invalid");
+  }
+  if (url.protocol === "http:" && !allowHttp && !isLoopbackBindHost(url.hostname)) {
+    throw httpFail(
+      400,
+      `${url.host} is an http:// address, so the token and your documents would travel unencrypted. Use https://, or confirm that you accept this. From the terminal, pass --allow-http.`,
+      "insecure_http",
+    );
+  }
+  return withoutTrailingSlashes(url.href);
+}
+
+/** An empty branch means the repository's default one. */
+function assertBranch(raw: string): string {
+  const branch = raw.trim();
+  if (!branch) return "";
+  if (!/^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/.test(branch) || /\.\.|\/\/|\/\.|\/$|\.$|\.lock(\/|$)/.test(branch)) {
+    throw httpFail(400, "That branch name is not valid.", "invalid");
+  }
+  return branch;
+}
+
+function assertUsername(raw: string): string | null {
+  const username = raw.trim();
+  if (!username) return null;
+  // A colon ends the user name in the header Git sends.
+  if (username.length > 200 || /[:\u0000-\u001f\u007f]/.test(username)) {
+    throw httpFail(400, "That user name is not valid.", "invalid");
+  }
+  return username;
+}
+
+function assertServerClientId(raw: string): string {
+  const id = raw.trim();
+  if (!CLIENT_ID_RE.test(id) || /^(gh[pousr]_|github_pat_|gl[a-z]+-)/.test(id)) {
+    throw httpFail(400, `That client ID is not valid. Copy it from the application on your Git server. ${SYNC_DOCS_TEXT}`, "invalid_client");
+  }
+  return id;
 }
 
 export async function connectRepo(input: {
@@ -367,6 +555,7 @@ async function connectRepoBody(input: {
   local?: boolean;
 }): Promise<SyncStatus> {
   const config = await loadConfig();
+  if (config.provider === "git") return connectServerRepo(config, input);
   const name = assertRepoName(input.name?.trim() || DEFAULT_REPO_NAME);
   const blocked = remoteSyncConnectError({
     local: input.local !== false,
@@ -461,10 +650,60 @@ async function connectRepoBody(input: {
     return publicStatus();
 }
 
+/** Start copying to the repository `connectServer` signed in to. */
+async function connectServerRepo(
+  config: SyncConfig,
+  input: { confirmNonEmpty?: boolean; documents?: boolean; local?: boolean },
+): Promise<SyncStatus> {
+  if (config.enabled) throw httpFail(409, `Sync is already on with ${place()}.`, "invalid");
+  const token = await ensureAccessToken();
+  if (!token || !config.remoteUrl) throw httpFail(401, "Sign in to the Git server first.", "not_connected");
+  const branches = await readServerDetails(config, token);
+  if (input.local === false && !config.private) {
+    throw httpFail(
+      403,
+      "Anyone can read this repository without signing in. Open Settings on the NerdGram machine, or run nerdgram sync connect there, to use it.",
+      "local_only",
+    );
+  }
+  const combine = branches.includes(config.branch);
+  if (combine && input.confirmNonEmpty !== true) {
+    throw httpFail(
+      409,
+      `The branch ${config.branch} on ${place()} already has commits. NerdGram will not use it unless you confirm. In Settings, check the box. From the terminal, pass --confirm-non-empty. Confirming combines the two: files only on the server are copied to this computer, and files only on this computer are added to the server. When both have a different file with the same name, you choose. Nothing is force-pushed.`,
+      "repo_not_empty",
+      { htmlUrl: config.htmlUrl, repo: [config.owner, config.repo].filter(Boolean).join("/") },
+    );
+  }
+  config.documents = input.documents !== false;
+  const synced = filterOf(config);
+  const mirror = mirrorPath();
+  try {
+    await initMirror(mirror, config.remoteUrl, config.branch);
+    await copyDataToMirror(ensureDataRoot(), mirror, synced);
+    await commitMirror(mirror, "Initial import of the NerdGram library", synced);
+    if (combine) await fetchRemote(mirror);
+    else await pushBranch(mirror);
+  } catch (err) {
+    await fsp.rm(mirror, { recursive: true, force: true }).catch(() => undefined);
+    const failure = asFailure(err);
+    throw httpFail(failure.status, `Sync is not on. Your files were not changed. ${failure.message}`, failure.code);
+  }
+  config.enabled = true;
+  config.lastPushedOid = combine ? null : await headOid(mirror);
+  config.lastSyncAt = combine ? null : new Date().toISOString();
+  await saveConfig(config);
+  await clearConflicts();
+  memoryError = null;
+  if (combine) await pullLocked(config);
+  ensureLoops();
+  return publicStatus();
+}
+
 export async function syncNow(): Promise<SyncStatus> {
   return exclusive(async () => {
     const config = await loadConfig();
-    if (!config.enabled) throw httpFail(409, "GitHub sync is not on.", "invalid");
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
     await pushLocal(config, true);
     return publicStatus();
   });
@@ -473,7 +712,7 @@ export async function syncNow(): Promise<SyncStatus> {
 export async function pullFromRemote(): Promise<SyncStatus> {
   return exclusive(async () => {
     const config = await loadConfig();
-    if (!config.enabled) throw httpFail(409, "GitHub sync is not on.", "invalid");
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
     await pushLocal(config, false);
     const fresh = await loadConfig();
     if (!fresh.enabled) return publicStatus();
@@ -485,10 +724,10 @@ export async function pullFromRemote(): Promise<SyncStatus> {
 export async function resolveConflicts(choices: { path: string; choice: SyncChoice }[]): Promise<SyncStatus> {
   return exclusive(async () => {
     const config = await loadConfig();
-    if (!config.enabled) throw httpFail(409, "GitHub sync is not on.", "invalid");
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
     const file = await loadConflicts();
     if (!file || file.conflicts.length === 0) {
-      throw httpFail(409, "There are no GitHub conflicts to resolve.", "invalid");
+      throw httpFail(409, "There are no conflicts to resolve.", "invalid");
     }
     const byPath = new Map(file.conflicts.map((conflict) => [conflict.path, conflict]));
     for (const choice of choices) {
@@ -500,13 +739,13 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       if (choice.choice === "remote" && (conflict.locked || (await isLocked(conflict.path)))) {
         throw httpFail(
           423,
-          "This file is open in an editor. Close it before replacing it with the GitHub copy.",
+          `This file is open in an editor. Close it before replacing it with the ${place()} copy.`,
           "locked",
           { path: conflict.path },
         );
       }
       if (choice.choice === "both" && conflict.remoteContent == null) {
-        throw httpFail(400, "GitHub deleted that file, so there is no second copy to keep.", "invalid");
+        throw httpFail(400, `The file was deleted on ${place()}, so there is no second copy to keep.`, "invalid");
       }
     }
     await withoutSyncNotes(async () => {
@@ -520,7 +759,7 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
           if (conflict.remoteContent != null && conflict.path.toLowerCase().endsWith(".mmd")) await invalidateDiagram(conflict.path);
           continue;
         }
-        const desired = githubCopyPath(conflict.path);
+        const desired = remoteCopyPath(conflict.path, config);
         const taken = async (candidate: string) => pathExists(resolveSafePath(candidate));
         const dest = await resolveAvailablePath(desired, taken);
         await writeWorkspaceFile(dest, conflict.remoteContent ?? "", {});
@@ -546,15 +785,17 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
   revokeUrl: string;
 }> {
   if (confirm !== true) {
+    const kept = (await loadConfig()).provider === "git" ? `The repository on ${place()} is not deleted.` : "The GitHub repository stays in your account.";
     throw httpFail(
       400,
-      "Disconnecting removes the local mirror and the saved authorization on this computer. The GitHub repository stays in your account. Confirm to continue.",
+      `Disconnecting removes the local mirror and the saved authorization on this computer. ${kept} Confirm to continue.`,
       "invalid",
     );
   }
   return exclusive(async () => {
     deviceGeneration += 1;
     device = null;
+    holdPlace(null);
     stopLoops();
     const config = await loadConfig();
     const mirror = mirrorPath();
@@ -566,7 +807,7 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
     const auth = await readToken();
     const client = clientIdOf(config);
     let grantRevoked = false;
-    if (auth.token && client.id && auth.source === "file") {
+    if (config.provider === "github" && auth.token && client.id && auth.source === "file") {
       try {
         grantRevoked = await revokeGrant(client.id, auth.token);
       } catch {
@@ -587,7 +828,7 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
       disconnected: true,
       repoRemains: true,
       grantRevoked,
-      revokeUrl: GITHUB_GRANT_SETTINGS_URL,
+      revokeUrl: config.provider === "github" ? GITHUB_GRANT_SETTINGS_URL : "",
     };
   });
 }
@@ -600,7 +841,7 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
 export async function setDocuments(include: boolean, local = true): Promise<SyncStatus> {
   return exclusive(async () => {
     const config = await loadConfig();
-    if (!config.enabled) throw httpFail(409, "GitHub sync is not on.", "invalid");
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
     if (include && !config.private && !local) {
       throw httpFail(
         403,
@@ -616,7 +857,7 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
       const local = await headOid(mirror);
       if (config.remoteUrl && local !== (await remoteOid(mirror))) {
         // A commit that has not been pushed can hold tool documents. Drop it, so they are never uploaded.
-        await initMirror(mirror, config.remoteUrl);
+        await initMirror(mirror, config.remoteUrl, config.branch);
         await clearConflicts();
         memoryError = null;
         await pushLocal(config, false);
@@ -635,7 +876,7 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
     const onGithub = head ? await readUserFilesAt(mirror, head, syncFilter(true)) : new Map<string, string>();
     if (hasToolDocument(onGithub)) {
       // Start the mirror again. With no shared commit, both sides count as new and neither can delete the other's.
-      await initMirror(mirror, next.remoteUrl ?? "");
+      await initMirror(mirror, next.remoteUrl ?? "", next.branch);
       await pushLocal(next, false);
       await pullLocked(next);
     } else {
@@ -722,7 +963,7 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
     memoryError = asFailure(
       httpFail(
         409,
-        `GitHub changed ${unreadable.path}, but NerdGram cannot read that file on this computer. Nothing was changed. Fix the file's permissions, then pull again.`,
+        `${place()} changed ${unreadable.path}, but NerdGram cannot read that file on this computer. Nothing was changed. Fix the file's permissions, then pull again.`,
         "unreadable",
       ),
     );
@@ -758,7 +999,7 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
       await copyDataToMirror(ensureDataRoot(), mirror, synced);
       await keepOtherFiles(mirror, remoteCommit, synced);
       const parents = localCommit ? [localCommit, remoteCommit] : [remoteCommit];
-      await commitMirror(mirror, "Merge GitHub changes", synced, parents);
+      await commitMirror(mirror, `Merge ${place()} changes`, synced, parents);
     }
   });
   await clearConflicts();
@@ -773,12 +1014,12 @@ async function behindFailure(): Promise<Failure> {
     open > 0
       ? httpFail(
           409,
-          "The same file changed on GitHub and on this computer, or is open in an editor. Choose which copy to keep. NerdGram did not force-push.",
+          `The same file changed on ${place()} and on this computer, or is open in an editor. Choose which copy to keep. NerdGram did not force-push.`,
           "conflicts",
         )
       : httpFail(
           409,
-          "GitHub has changes that are not on this computer yet. Pull to bring them in. NerdGram did not force-push.",
+          `${place()} has changes that are not on this computer yet. Pull to bring them in. NerdGram did not force-push.`,
           "not_fast_forward",
         ),
   );
@@ -792,7 +1033,7 @@ async function rebuildMissingMirror(mirror: string, config: SyncConfig): Promise
   if (!config.remoteUrl || (await headOid(mirror))) return;
   const left = await fsp.readdir(mirror).catch(() => []);
   if (left.length > 0) return;
-  await initMirror(mirror, config.remoteUrl);
+  await initMirror(mirror, config.remoteUrl, config.branch);
 }
 
 async function pushIfForward(config: SyncConfig): Promise<void> {
@@ -1009,14 +1250,20 @@ async function publicStatus(): Promise<SyncStatus> {
         : null;
   return {
     enabled: config.enabled,
+    provider: config.provider,
+    place: place(),
+    server:
+      config.provider === "git" && config.remoteUrl
+        ? { url: config.remoteUrl, branch: config.branch, signIn: config.signIn ?? "token", username: config.username }
+        : null,
     login: config.login,
     clientId: client.id,
     clientIdSource: client.source,
     tokenSource: auth.source,
     repo:
-      config.owner && config.repo
+      config.repo && (config.owner || config.provider === "git")
         ? {
-            owner: config.owner,
+            owner: config.owner ?? "",
             name: config.repo,
             private: config.private,
             htmlUrl: config.htmlUrl || `https://github.com/${config.owner}/${config.repo}`,
@@ -1077,6 +1324,8 @@ function mapsEqual(left: Map<string, string>, right: Map<string, string>): boole
 
 async function probeIfHttp(config: SyncConfig): Promise<void> {
   const remote = config.remoteUrl;
+  // Only GitHub has this API. Any other server answers through Git itself.
+  if (config.provider !== "github") return;
   if (!remote || (!remote.startsWith("https://") && !remote.startsWith("http://"))) return;
   if (!config.owner || !config.repo) return;
   const auth = await readToken();
@@ -1112,7 +1361,7 @@ function assertRepoName(value: string): string {
 
 function logSyncFailure(failure: Failure): void {
   const message = redactText(failure.message).replace(/\s+/g, " ").trim();
-  console.error(`GitHub sync: ${failure.code} ${message}`);
+  console.error(`${place()} sync: ${failure.code} ${message}`);
 }
 
 function asFailure(err: unknown): Failure {
@@ -1133,7 +1382,7 @@ function asFailure(err: unknown): Failure {
   if (wrapped instanceof Error && "code" in wrapped) {
     return asFailure(wrapped);
   }
-  return { code: "github", message: "GitHub sync failed.", status: 502 };
+  return { code: "github", message: `${place()} sync failed.`, status: 502 };
 }
 
 async function isLocked(relativePath: string): Promise<boolean> {
@@ -1185,8 +1434,8 @@ function previewLines(filePath: string, content: string): string[] {
   return content.split("\n");
 }
 
-function githubCopyPath(relativePath: string): string {
-  return insertSuffix(relativePath, " (from GitHub)");
+function remoteCopyPath(relativePath: string, config: SyncConfig): string {
+  return insertSuffix(relativePath, config.provider === "git" ? " (from server)" : " (from GitHub)");
 }
 
 async function writeWorkspaceFile(
@@ -1277,7 +1526,7 @@ export async function startSyncLoopsIfEnabled(): Promise<void> {
     if (!config.enabled) return;
     ensureLoops();
   } catch {
-    console.error("GitHub sync: background loops did not start");
+    console.error("Git sync: background loops did not start");
   }
 }
 
@@ -1349,6 +1598,21 @@ function stopLoops(): void {
   watchedRoot = null;
 }
 
+async function finishServerSignIn(config: SyncConfig, issued: IssuedToken): Promise<void> {
+  await readServerDetails(config, issued.token);
+  await writeToken(
+    issued.token,
+    {
+      refreshToken: issued.refreshToken,
+      expiresIn: issued.expiresIn,
+      refreshExpiresIn: issued.refreshExpiresIn,
+      deviceFlow: true,
+    },
+    "git",
+  );
+  await saveConfig(config);
+}
+
 async function pollDevice(generation: number): Promise<void> {
   while (device && device.generation === generation && device.phase === "pending") {
     if (Date.now() >= device.expiresAt) {
@@ -1359,12 +1623,17 @@ async function pollDevice(generation: number): Promise<void> {
     await waitForDevicePoll(device?.intervalMs ?? 1000);
     if (!device || device.generation !== generation || device.phase !== "pending") return;
     try {
-      const result = await pollDeviceToken(device.clientId, device.deviceCode);
+      const result = await pollDeviceToken(device.clientId, device.deviceCode, device.server?.app);
       if (!device || device.generation !== generation) return;
       if (result.status === "pending") continue;
       if (result.status === "slow_down") {
         device.intervalMs += 5000;
         continue;
+      }
+      if (result.status === "success" && device.server) {
+        await finishServerSignIn(device.server.config, result);
+        if (device?.generation === generation) device = null;
+        return;
       }
       if (result.status === "success") {
         await writeToken(result.token, {
@@ -1383,7 +1652,7 @@ async function pollDevice(generation: number): Promise<void> {
       device.phase = "error";
       device.error = {
         code: "auth_revoked",
-        message: result.status === "denied" ? "The sign-in was denied on GitHub." : "The sign-in code expired. Start again.",
+        message: result.status === "denied" ? `The sign-in was denied on ${place()}.` : "The sign-in code expired. Start again.",
       };
       return;
     } catch (err) {

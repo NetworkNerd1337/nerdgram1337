@@ -1,4 +1,4 @@
-/** Extensions stored next to a generated diagram and copied by GitHub sync. */
+/** Extensions stored next to a generated diagram and copied by Git sync. */
 /** `.network.json` is listed before `.json` so a network file is not treated as a table. */
 export const DATA_FILE_EXTENSIONS = [".network.json", ".csv", ".json", ".cdp", ".lldp", ".route", ".arpmac"] as const;
 

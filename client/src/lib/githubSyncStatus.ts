@@ -5,6 +5,7 @@ export type GithubSyncStatusInput = {
   login: string | null;
   tokenSource: "env" | "file" | null;
   repo: { owner: string; name: string } | null;
+  place?: string;
   error: { code?: string; message: string } | null;
   device: unknown | null;
 };
@@ -21,24 +22,29 @@ const TOOL_DOCUMENTS = "cable maps, circuit inventories, change runbooks, rack e
 export const SYNC_DOCUMENTS_LABEL = `Include ${TOOL_DOCUMENTS}`;
 export const SYNC_DOCUMENTS_NOTE = "They can hold costs, account numbers, serial numbers, and addresses.";
 
+/** A repository as people write it. A server may have no owner or group. */
+export function syncRepoName(repo: { owner: string; name: string }): string {
+  return [repo.owner, repo.name].filter(Boolean).join("/");
+}
+
 /** One sentence on why a file needs a choice. */
-export function syncConflictText(conflict: { reason: SyncConflict["reason"]; locked: boolean }): string {
-  if (conflict.locked) return "This file is open in an editor. Close it before using the GitHub copy.";
+export function syncConflictText(conflict: { reason: SyncConflict["reason"]; locked: boolean }, place = "GitHub"): string {
+  if (conflict.locked) return `This file is open in an editor. Close it before using the ${place} copy.`;
   switch (conflict.reason) {
     case "remote_deleted":
-      return "This file was deleted on GitHub and changed on this computer.";
+      return `This file was deleted on ${place} and changed on this computer.`;
     case "local_deleted":
-      return "This file was deleted on this computer and changed on GitHub.";
+      return `This file was deleted on this computer and changed on ${place}.`;
     case "documents_missing":
-      return "GitHub no longer has any of your tool documents. An older NerdGram release on the same repository removes them. Keep local puts this one back.";
+      return `${place} no longer has any of your tool documents. An older NerdGram release on the same repository removes them. Keep local puts this one back.`;
     case "damaged":
-      return "The GitHub copy is damaged and cannot be opened.";
+      return `The ${place} copy is damaged and cannot be opened.`;
     default:
       return "Both copies changed.";
   }
 }
 
-/** Plain-language status for the Settings GitHub section. */
+/** Plain-language status for the Settings sync card. */
 export function githubSyncStatusCopy(status: GithubSyncStatusInput): GithubSyncStatusCopy {
   if (status.enabled && status.repo && status.error?.code === "not_fast_forward") {
     return { state: "attention", label: "Changes to pull", detail: status.error.message };
@@ -47,7 +53,7 @@ export function githubSyncStatusCopy(status: GithubSyncStatusInput): GithubSyncS
     return { state: "attention", label: "Choose which copy to keep", detail: status.error.message };
   }
   if (status.error) {
-    const repo = status.repo ? `${status.repo.owner}/${status.repo.name}. ` : "";
+    const repo = status.repo ? `${syncRepoName(status.repo)}. ` : "";
     return {
       state: "attention",
       label: "Needs attention",
@@ -57,20 +63,20 @@ export function githubSyncStatusCopy(status: GithubSyncStatusInput): GithubSyncS
   if (status.enabled && status.repo) {
     return {
       state: "connected",
-      label: `Connected to ${status.repo.owner}/${status.repo.name}`,
+      label: `Connected to ${syncRepoName(status.repo)}`,
       detail: "",
     };
   }
   if (status.tokenSource) {
     return {
       state: "signed-in",
-      label: status.login ? `Signed in as @${status.login}` : "Signed in",
+      label: status.login ? `Signed in as ${(status.place ?? "GitHub") === "GitHub" ? "@" : ""}${status.login}` : "Signed in",
       detail: "",
     };
   }
   return {
     state: "setup",
     label: "Not set up",
-    detail: status.device ? "Enter the code on GitHub to finish signing in." : "",
+    detail: status.device ? `Enter the code on ${status.place ?? "GitHub"} to finish signing in.` : "",
   };
 }

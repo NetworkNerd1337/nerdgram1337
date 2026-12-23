@@ -507,7 +507,7 @@ That command follows `PORT`. From the host, `http://127.0.0.1:8790/mcp`. From an
 
 Token management and GitHub sign-in accept only a TCP connection from the machine that runs NerdGram. The check is the socket address. A `Host: 127.0.0.1` header from another machine does not pass, and a different case or a trailing slash does not skip the route. In Docker, both a browser on the host and a browser on the LAN arrive from the bridge, so Settings cannot create a token or start the device flow. Use `docker exec nerdgram1337 nerdgram token create`. Sign in with `docker exec nerdgram1337 nerdgram sync login --client-id <id>`.
 
-Creating the repository does not take or return a token, so **Create repository and sync** works in that browser after sign-in. `nerdgram sync connect --name <repo>` is the same call from the terminal. Disconnect deletes the saved token, so that stays on `docker exec nerdgram1337 nerdgram sync disconnect`. The steps are also in [GitHub sync](github-sync.md).
+Creating the repository does not take or return a token, so **Create repository and sync** works in that browser after sign-in. `nerdgram sync connect --name <repo>` is the same call from the terminal. Disconnect deletes the saved token, so that stays on `docker exec nerdgram1337 nerdgram sync disconnect`. The steps are also in [Git sync](github-sync.md).
 
 `/mcp` is plain HTTP, the same as the rest of this tool port. Do not put it on the public internet. A reverse proxy can terminate HTTPS in front of NerdGram and forward to `127.0.0.1:8787`. NerdGram does not serve TLS itself, and it does not trust `X-Forwarded-For` unless trust proxy is turned on. It is not turned on. The Host the proxy sends still has to be allowed.
 
@@ -538,6 +538,6 @@ The listen address is unchanged. The host default is `127.0.0.1` and `::1`. Dock
 - [Automation API](api.md)
 - [Install](install.md)
 - [Command-line tool](cli.md)
-- [GitHub sync](github-sync.md)
+- [Git sync](github-sync.md)
 - [Security model](security.md)
 - [NetClaw MCP servers](https://netclaw.dev/configuration/mcp-servers/)

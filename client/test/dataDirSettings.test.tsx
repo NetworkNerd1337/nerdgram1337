@@ -137,7 +137,7 @@ describe("Diagram folder setting", () => {
 
   it("disables the field when GitHub sync is on", async () => {
     await renderStatus(status({ githubSync: true, readOnly: true, running: "/diagrams", saved: "/diagrams" }));
-    expect(document.querySelector('[data-testid="data-dir-github-note"]')?.textContent).toMatch(/GitHub sync is on/);
+    expect(document.querySelector('[data-testid="data-dir-github-note"]')?.textContent).toMatch(/Git sync is on/);
     expect((document.getElementById("diagram-folder-path") as HTMLInputElement).disabled).toBe(true);
     expect(document.body.textContent).not.toContain("Save diagram folder");
   });

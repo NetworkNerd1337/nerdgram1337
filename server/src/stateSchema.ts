@@ -41,6 +41,7 @@ export const STATE_CONTRACTS: StateContract[] = [
   contract("style-presets.json", (name) => name === "style-presets.json", STYLE_PRESETS_SCHEMA),
   contract("favorites.json", (name) => name === "favorites.json"),
   contract("github-sync.json", (name) => name === "github-sync.json"),
+  contract("git-sync.json", (name) => name === "git-sync.json"),
   contract("replace/operations.json", (name) => name === "replace/operations.json"),
   contract("versions/index.json", (name) => name === "versions/index.json" || name.endsWith("/index.json")),
   contract("trash/manifest.json", (name) => name.startsWith("trash/") && name.endsWith("/manifest.json")),

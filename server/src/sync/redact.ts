@@ -5,6 +5,7 @@ const TOKEN_SHAPES = [
   /ghu_[A-Za-z0-9]+/g,
   /ghs_[A-Za-z0-9]+/g,
   /ghr_[A-Za-z0-9]+/g,
+  /gl(?:pat|oas|dt|rt)-[A-Za-z0-9_.-]+/g,
 ];
 
 const extraSecrets = new Set<string>();
@@ -19,7 +20,7 @@ export function rememberSecret(value: string | null | undefined): void {
 
 export function redactText(input: string): string {
   let out = input;
-  const envValues = [process.env.NERDGRAM_GITHUB_TOKEN, process.env.NERDGRAM_GITHUB_CLIENT_SECRET];
+  const envValues = [process.env.NERDGRAM_GITHUB_TOKEN, process.env.NERDGRAM_GITHUB_CLIENT_SECRET, process.env.NERDGRAM_GIT_TOKEN];
   for (const secret of extraSecrets) out = out.split(secret).join("[redacted]");
   for (const secret of envValues) {
     if (secret && secret.trim().length >= 8) out = out.split(secret.trim()).join("[redacted]");

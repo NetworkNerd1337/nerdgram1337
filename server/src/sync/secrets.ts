@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { tokenPath, writePrivateFile, removePrivateFile } from "./layout.js";
+import { activeProvider, tokenPath, writePrivateFile, removePrivateFile, type SyncProvider } from "./layout.js";
 import { rememberSecret } from "./redact.js";
 
 export type TokenSource = "env" | "file";
@@ -10,7 +10,7 @@ export type TokenExtras = {
   expiresIn?: number | null;
   /** Seconds until the refresh token expires, from the moment it is stored. */
   refreshExpiresIn?: number | null;
-  /** True when this token was issued by GitHub's device flow. */
+  /** True when this token was issued by a device flow. */
   deviceFlow?: boolean;
 };
 
@@ -33,12 +33,21 @@ const EMPTY_AUTH: StoredAuth = {
   source: null,
 };
 
+/** The token variable for one kind of server. */
+export function envToken(provider: SyncProvider): string {
+  const raw = provider === "git" ? process.env.NERDGRAM_GIT_TOKEN : process.env.NERDGRAM_GITHUB_TOKEN;
+  return raw?.trim() ?? "";
+}
+
 /**
  * The access token is never returned to the client. An environment variable
  * wins and is not copied to disk. Otherwise the token is a mode-0600 file
  * under `.meta`, which the mirror excludes. A legacy file is the token alone.
  * A JSON file in the same path also holds the refresh token and expiry times.
  * Those values are never written to `github-sync.json`.
+ *
+ * GitHub and another Git server each have their own variable and file, so a
+ * token is only ever read for the server it belongs to.
  */
 export async function readToken(): Promise<{ token: string | null; source: TokenSource | null }> {
   const auth = await readStoredAuth();
@@ -46,7 +55,8 @@ export async function readToken(): Promise<{ token: string | null; source: Token
 }
 
 export async function readStoredAuth(): Promise<StoredAuth> {
-  const fromEnv = process.env.NERDGRAM_GITHUB_TOKEN?.trim();
+  const provider = activeProvider();
+  const fromEnv = envToken(provider);
   if (fromEnv) {
     rememberSecret(fromEnv);
     return {
@@ -60,7 +70,7 @@ export async function readStoredAuth(): Promise<StoredAuth> {
   }
   let text = "";
   try {
-    text = (await fs.readFile(tokenPath(), "utf8")).trim();
+    text = (await fs.readFile(tokenPath(provider), "utf8")).trim();
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT") return { ...EMPTY_AUTH };
@@ -79,11 +89,15 @@ export async function readStoredAuth(): Promise<StoredAuth> {
   };
 }
 
-export async function writeToken(token: string, extras?: TokenExtras): Promise<void> {
+export async function writeToken(
+  token: string,
+  extras?: TokenExtras,
+  provider: SyncProvider = activeProvider(),
+): Promise<void> {
   const trimmed = token.trim();
   if (!trimmed) throw new Error("Refusing to store an empty token");
   rememberSecret(trimmed);
-  if (process.env.NERDGRAM_GITHUB_TOKEN?.trim()) {
+  if (envToken(provider)) {
     // The environment variable is the source of truth and is not duplicated on disk.
     return;
   }
@@ -92,7 +106,7 @@ export async function writeToken(token: string, extras?: TokenExtras): Promise<v
   const expiresIn = finiteOrNull(extras?.expiresIn);
   const refreshExpiresIn = finiteOrNull(extras?.refreshExpiresIn);
   if (!refresh && expiresIn == null && refreshExpiresIn == null) {
-    await writePrivateFile(tokenPath(), `${trimmed}\n`);
+    await writePrivateFile(tokenPath(provider), `${trimmed}\n`);
     return;
   }
   const now = Date.now();
@@ -103,7 +117,7 @@ export async function writeToken(token: string, extras?: TokenExtras): Promise<v
     refreshExpiresAt: refreshExpiresIn == null ? null : now + refreshExpiresIn * 1000,
     deviceFlow: extras?.deviceFlow === true,
   };
-  await writePrivateFile(tokenPath(), `${JSON.stringify(record)}\n`);
+  await writePrivateFile(tokenPath(provider), `${JSON.stringify(record)}\n`);
 }
 
 export async function deleteStoredToken(): Promise<void> {
@@ -115,7 +129,7 @@ function parseTokenRecord(text: string): StoredAuth {
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
-    console.error("GitHub sync: token_file The saved GitHub token file could not be read.");
+    console.error("Git sync: token_file The saved token file could not be read.");
     return { ...EMPTY_AUTH };
   }
   if (!parsed || typeof parsed !== "object") return { ...EMPTY_AUTH };

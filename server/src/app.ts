@@ -2355,6 +2355,37 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.post("/api/sync/server", requireLocalPeer("github"), async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      for (const key of ["url", "branch", "username", "token", "clientId"]) {
+        if (body[key] != null && typeof body[key] !== "string") {
+          res.status(400).json({ error: `${key} must be a string`, code: "invalid" });
+          return;
+        }
+      }
+      const signIn = body.signIn ?? "token";
+      if (signIn !== "token" && signIn !== "gitlab" && signIn !== "github-enterprise") {
+        res.status(400).json({ error: "signIn must be token, gitlab, or github-enterprise", code: "invalid" });
+        return;
+      }
+      const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : undefined);
+      res.json(
+        await sync.connectServer({
+          url: text("url") ?? "",
+          branch: text("branch"),
+          signIn,
+          username: text("username"),
+          token: text("token"),
+          clientId: text("clientId"),
+          allowHttp: body.allowHttp === true,
+        }),
+      );
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/sync/connect", async (req, res) => {
     try {
       if (req.body?.name != null && typeof req.body.name !== "string") {

@@ -51,6 +51,7 @@ services:
       # Optional. An empty value is treated as unset.
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}
+      NERDGRAM_GIT_TOKEN: ${NERDGRAM_GIT_TOKEN:-}
       # LAN publish: change ports to "<lan-ip>:8787:8787", then set both.
       # The container cannot see the host's addresses. ALLOWED_HOSTS lets the
       # browser open the page. CORS_ORIGINS is required for saves from that

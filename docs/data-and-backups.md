@@ -44,7 +44,7 @@ A cloud-synced folder is fine for backups, because each backup is one finished f
 | Included | Left out |
 | --- | --- |
 | Diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and data files | Sign-in and automation tokens |
-| Your templates | GitHub sync settings and its mirror |
+| Your templates | Git sync settings and its mirror |
 | History and Trash | Host and instance settings, which belong to one install |
 | Bookmarks, style presets, and other library settings | Locks, thumbnails, and the search index, which NerdGram makes again |
 
@@ -59,7 +59,7 @@ A backup holds your network documentation and is not encrypted. Keep it where on
 - An empty or incomplete backup never removes an older one.
 - If the folder is not there, such as an unplugged drive, NerdGram does not create it. The Backups card and the data folder checks show the problem until a backup succeeds.
 
-[GitHub sync](github-sync.md) is not a replacement. It copies documents only, without history, Trash, bookmarks, or presets.
+[Git sync](github-sync.md) is not a replacement. It copies documents only, without history, Trash, bookmarks, or presets.
 
 ## Restore
 
@@ -93,7 +93,7 @@ nerdgram backup restore latest --in-place --yes
 1. Install NerdGram on the new computer.
 2. Copy the backup file into a folder there, and set it as the backup folder.
 3. Restore it **Over the library**.
-4. Sign in to GitHub sync and create automation tokens again. They are not in the backup.
+4. Sign in to Git sync and create automation tokens again. They are not in the backup.
 
 ## Backups in Docker
 
@@ -142,7 +142,7 @@ In Docker, the named volume `nerdgram-data` mounted at `/data` is the whole libr
 - `.mmd` files and the data files next to them
 - `.meta`, including trash, bookmarks (`favorites.json`), revision history and baselines, locks, thumbnails, the search index, style presets, `updates.json`, syntax-reference notes, a synced reference, API token hashes, and the GitHub token
 - `.templates/`, the templates you saved
-- `.nerdgram-git`, the GitHub sync mirror, once sync has been connected
+- `.nerdgram-git`, the Git sync mirror, once sync has been connected
 
 An older volume may still contain `.meta/listen-host.json`. That file is not the Host setting. The Host setting lives in the instance file. In Docker that file is `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set, and it stays off the volume.
 

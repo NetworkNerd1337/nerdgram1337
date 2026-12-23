@@ -70,7 +70,7 @@ sudo chown -R 1001:1001 /path/to/nerdgram-data
 
 If the directory is owned by root, the container stays up. The log says the data folder is not writable and names `chown` to `1001:1001`. `GET /api/health` is still ok, and its data report is degraded. Saves are refused. `nerdgram doctor` inside the container exits 2. Nothing is written into that mount. A shared sync folder can leave an empty or unreadable file. Startup still opens the app, copies that settings or history file under `/data/.meta/quarantine`, and shows the problem in the banner and in **Settings → Data folder**. `GET /api/doctor` is the same report.
 
-Share diagrams across machines with [GitHub sync](github-sync.md) instead. The instance id this process uses stays off the volume, at `/tmp/.nerdgram/instance.json`, unless `NERDGRAM_INSTANCE_FILE` is set. Docker also keeps a copy at `/data/.meta/instance.json` so recreating the only container keeps the name, Host, and id. Saving the name updates that copy. A second live container does not rewrite it. If that copy's id is already held, the new container takes its own id and keeps the saved name. An empty data directory is seeded once from the image's `diagrams/` folder.
+Share diagrams across machines with [Git sync](github-sync.md) instead. The instance id this process uses stays off the volume, at `/tmp/.nerdgram/instance.json`, unless `NERDGRAM_INSTANCE_FILE` is set. Docker also keeps a copy at `/data/.meta/instance.json` so recreating the only container keeps the name, Host, and id. Saving the name updates that copy. A second live container does not rewrite it. If that copy's id is already held, the new container takes its own id and keeps the saved name. An empty data directory is seeded once from the image's `diagrams/` folder.
 
 With `NERDGRAM_DATA_DIR=/data` the samples land at `/data/Welcome.mmd`, `/data/NetworkMap.mmd`, `/data/Examples/Sequence.mmd`, `/data/WAN.mmd`, and `/data/Sites/Atlanta.mmd`. The log says `Seeded empty data directory with the sample diagrams.` A directory that already has any entry is left alone.
 
@@ -103,6 +103,7 @@ services:
       NERDGRAM_INSTALL_HINT: compose
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}
+      NERDGRAM_GIT_TOKEN: ${NERDGRAM_GIT_TOKEN:-}
       NERDGRAM_ALLOWED_HOSTS: ${NERDGRAM_ALLOWED_HOSTS:-}
       NERDGRAM_CORS_ORIGINS: ${NERDGRAM_CORS_ORIGINS:-}
     volumes:
@@ -126,8 +127,9 @@ volumes:
 | `NERDGRAM_DATA_DIR` | Where diagrams are stored inside the container. Keep this `/data`, the path the volume is mounted on. |
 | `NERDGRAM_INSTALL` | `docker` tells the app this is a container, so **Update now** prints Docker steps instead of running git. |
 | `NERDGRAM_INSTALL_HINT` | `compose` opens the Compose upgrade steps. The `docker run` example sets `run`. Unset, both sets are shown. |
-| `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for GitHub sync. An empty value is unset. |
+| `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for Git sync. An empty value is unset. |
 | `NERDGRAM_GITHUB_TOKEN` | Optional GitHub token for sync. The token file inside the volume is `/data/.meta/github-token`. An empty value is unset. |
+| `NERDGRAM_GIT_TOKEN` | Optional access token for [another Git server](github-sync.md#another-git-server). An empty value is unset. |
 | `NERDGRAM_ALLOWED_HOSTS` | Extra hostname or address callers use. A LAN publish needs the host's address here, because the container cannot see the host's interfaces. |
 | `NERDGRAM_CORS_ORIGINS` | Origin allowed for browser saves. Required for a Docker LAN address, including `http://<lan-ip>:8787`, because `NERDGRAM_ALLOWED_HOSTS` does not add an origin. Also required when the origin is a different name. See [Publish on a LAN](#publish-on-a-lan). |
 | `nerdgram-data` | The named volume. Compose and `docker run` both use the name `nerdgram-data`. Keep it mounted on `/data`. |
@@ -206,7 +208,7 @@ docker build \
   -t nerdgram1337:local .
 ```
 
-`node` and `git` are only used for those two arguments. The image itself has no git binary, and GitHub sync does not need one. Omit the `--build-arg` lines if you do not have `node` or `git`. `NERDGRAM_VERSION` then stays at the default in the Dockerfile, which matches the root `package.json`.
+`node` and `git` are only used for those two arguments. The image itself has no git binary, and Git sync does not need one. Omit the `--build-arg` lines if you do not have `node` or `git`. `NERDGRAM_VERSION` then stays at the default in the Dockerfile, which matches the root `package.json`.
 
 Start it with the same `docker run` as step 3, and use `nerdgram1337:local` as the image name. With Compose, from the project root:
 
@@ -218,10 +220,10 @@ That tags the image `nerdgram1337:local`. It does not label the local build with
 
 Optional variables go on `docker run -e`, or in a `.env` file next to `compose.yaml` (that file is gitignored):
 
-- `NERDGRAM_GITHUB_CLIENT_ID` for GitHub sync. `NERDGRAM_GITHUB_TOKEN` is optional. The token file is `/data/.meta/github-token` with mode `0600`. The git working copy is `/data/.nerdgram-git`.
+- `NERDGRAM_GITHUB_CLIENT_ID` for Git sync. `NERDGRAM_GITHUB_TOKEN` is optional. The token file is `/data/.meta/github-token` with mode `0600`. The git working copy is `/data/.nerdgram-git`.
 - `NERDGRAM_ALLOWED_HOSTS` and `NERDGRAM_CORS_ORIGINS` for a LAN address or a DNS name. The steps are [Publish on a LAN](#publish-on-a-lan). That is still a single-user tool port, not a shared server. See [Security model](security.md#security-model).
 
-**Corporate TLS inspection.** Update checks and GitHub sync run inside the container. A proxy that re-signs HTTPS, such as Zscaler, uses a corporate root CA the container does not trust. Export that root as a PEM, mount it read-only, and set `NODE_EXTRA_CA_CERTS` to the path inside the container. The `docker run` and Compose steps are [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
+**Corporate TLS inspection.** Update checks and Git sync run inside the container. A proxy that re-signs HTTPS, such as Zscaler, uses a corporate root CA the container does not trust. Export that root as a PEM, mount it read-only, and set `NODE_EXTRA_CA_CERTS` to the path inside the container. The `docker run` and Compose steps are [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
 
 ### Node.js
 

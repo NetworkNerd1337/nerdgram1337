@@ -272,6 +272,16 @@ export class ApiError extends Error {
   }
 }
 
+export type GitServerInput = {
+  url: string;
+  branch?: string;
+  signIn: "token" | "gitlab" | "github-enterprise";
+  username?: string;
+  token?: string;
+  clientId?: string;
+  allowHttp?: boolean;
+};
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -953,6 +963,11 @@ export const api = {
     request<SyncStatus>("/api/sync/device/start", {
       method: "POST",
       body: JSON.stringify({}),
+    }),
+  connectGitServer: (input: GitServerInput) =>
+    request<SyncStatus>("/api/sync/server", {
+      method: "POST",
+      body: JSON.stringify(input),
     }),
   connectGithub: (input: { name?: string; private?: boolean; confirmNonEmpty?: boolean; documents?: boolean }) =>
     request<SyncStatus>("/api/sync/connect", {
