@@ -14,7 +14,7 @@ import {
   ensureAccessToken,
   refreshAfterUnauthorized,
 } from "./github.js";
-import { isBoilerplate, isSyncedFile, listUserFilesDetailed } from "./layout.js";
+import { isSyncedFile, listUserFilesDetailed } from "./layout.js";
 import { rememberSecret, scrubError } from "./redact.js";
 
 const nodeFs = fs;
@@ -85,27 +85,6 @@ export async function initMirror(dir: string, remoteUrl: string): Promise<void> 
   await fsp.chmod(dir, 0o700);
 }
 
-export async function cloneMirror(dir: string, remoteUrl: string): Promise<void> {
-  assertCleanRemoteUrl(remoteUrl);
-  await fsp.rm(dir, { recursive: true, force: true });
-  await fsp.mkdir(path.dirname(dir), { recursive: true });
-  try {
-    await git.clone({
-      fs: nodeFs,
-      http: gitHttp,
-      dir,
-      url: remoteUrl,
-      ref: BRANCH,
-      singleBranch: true,
-      headers: await authHeaders(),
-    });
-  } catch (err) {
-    await fsp.rm(dir, { recursive: true, force: true });
-    throw classifyNetworkError(scrubError(err));
-  }
-  await fsp.chmod(dir, 0o700);
-}
-
 export async function setRemoteUrl(dir: string, remoteUrl: string): Promise<void> {
   assertCleanRemoteUrl(remoteUrl);
   await git.setConfig({ fs: nodeFs, dir, path: "remote.origin.url", value: remoteUrl });
@@ -140,10 +119,61 @@ const GITATTRIBUTES = `*.mmd text eol=lf
 *.lldp text eol=lf
 `;
 
-export async function ensureBoilerplate(dir: string): Promise<void> {
-  await writeIfChanged(path.join(dir, "README.md"), README);
-  await writeIfChanged(path.join(dir, ".gitignore"), GITIGNORE);
-  await writeIfChanged(path.join(dir, ".gitattributes"), GITATTRIBUTES);
+const STARTER_FILES: readonly { path: string; text: string }[] = [
+  { path: "README.md", text: README },
+  { path: ".gitignore", text: GITIGNORE },
+  { path: ".gitattributes", text: GITATTRIBUTES },
+];
+
+/**
+ * Add the README and git settings to a repository NerdGram starts. They are
+ * written once. After that they belong to the person who owns the repository,
+ * so an edit or a delete on GitHub stays.
+ */
+async function addStarterFiles(dir: string): Promise<void> {
+  if (await headOid(dir)) return;
+  for (const file of STARTER_FILES) {
+    const oid = await git.writeBlob({ fs: nodeFs, dir, blob: Buffer.from(file.text, "utf8") });
+    await git.updateIndex({ fs: nodeFs, dir, filepath: file.path, oid, add: true });
+  }
+}
+
+/**
+ * Point the index entries that `include` accepts at the files in one commit.
+ * Only the index changes. Nothing from the repository is written to disk, so a
+ * file NerdGram does not own, a symlink included, never reaches the data folder.
+ */
+export async function loadIndex(dir: string, commit: string, include: (filepath: string) => boolean): Promise<void> {
+  const set: { filepath: string; oid: string; mode: number }[] = [];
+  const drop: string[] = [];
+  await git.walk({
+    fs: nodeFs,
+    dir,
+    trees: [git.TREE({ ref: commit }), git.STAGE()],
+    map: async (filepath, [target, staged]) => {
+      if (filepath === ".") return undefined;
+      const targetType = target ? await target.type() : null;
+      const stagedType = staged ? await staged.type() : null;
+      if (!include(filepath)) return undefined;
+      if (target && targetType !== "tree") {
+        const oid = await target.oid();
+        const mode = await target.mode();
+        const same = staged && stagedType !== "tree" && (await staged.oid()) === oid && (await staged.mode()) === mode;
+        if (oid && !same) set.push({ filepath, oid, mode });
+      } else if (staged && stagedType !== "tree") {
+        drop.push(filepath);
+      }
+      return undefined;
+    },
+  });
+  // Drops go first, so a folder can take the name of a file that is gone.
+  for (const filepath of drop) await git.remove({ fs: nodeFs, dir, filepath });
+  for (const item of set) await git.updateIndex({ fs: nodeFs, dir, ...item, add: true });
+}
+
+/** Take the files NerdGram does not sync from `commit`, so a merge keeps them as they are on GitHub. */
+export async function keepOtherFiles(dir: string, commit: string): Promise<void> {
+  await loadIndex(dir, commit, (filepath) => !isSyncedFile(filepath));
 }
 
 /** Copy user diagrams into the mirror and delete mirror diagrams that are gone locally. */
@@ -151,7 +181,7 @@ export async function copyDataToMirror(dataRoot: string, dir: string): Promise<s
   const listed = await listUserFilesDetailed(dataRoot);
   const desired = listed.files;
   const preserve = new Set(listed.unreadable.map((item) => item.path));
-  await ensureBoilerplate(dir);
+  await addStarterFiles(dir);
   const changed: string[] = [];
   for (const [rel, content] of desired) {
     const abs = mirrorFile(dir, rel);
@@ -166,16 +196,14 @@ export async function copyDataToMirror(dataRoot: string, dir: string): Promise<s
 }
 
 export async function commitMirror(dir: string, message: string, parents?: string[]): Promise<string | null> {
-  const matrix = await git.statusMatrix({ fs: nodeFs, dir });
-  let dirty = false;
-  for (const [filepath, head, workdir, stage] of matrix) {
-    if (head === 1 && workdir === 1 && stage === 1) continue;
-    if (head === 0 && workdir === 0) continue;
-    dirty = true;
+  // Other files in the repository are not in the working folder. They stay as the index has them.
+  const matrix = await git.statusMatrix({ fs: nodeFs, dir, filter: isSyncedFile });
+  for (const [filepath, inHead, workdir, stage] of matrix) {
+    if (inHead === 1 && workdir === 1 && stage === 1) continue;
+    if (inHead === 0 && workdir === 0 && stage === 0) continue;
     if (workdir === 0) await git.remove({ fs: nodeFs, dir, filepath });
     else await git.add({ fs: nodeFs, dir, filepath });
   }
-  if (!dirty && !parents) return null;
 
   const head = await headOid(dir);
   const parentOids = parents && parents.length > 0 ? parents : head ? [head] : [];
@@ -274,21 +302,10 @@ export async function pushBranch(dir: string): Promise<void> {
   }
 }
 
-export async function fastForwardBranch(dir: string): Promise<void> {
-  try {
-    await git.merge({
-      fs: nodeFs,
-      dir,
-      ours: BRANCH,
-      theirs: `remotes/origin/${BRANCH}`,
-      fastForwardOnly: true,
-      abortOnConflict: true,
-      author: PERSON,
-      committer: PERSON,
-    });
-  } catch (err) {
-    throw classifyNetworkError(scrubError(err));
-  }
+/** Move the local branch to a commit whose files the workspace already matches. */
+export async function moveBranchTo(dir: string, commit: string): Promise<void> {
+  await git.writeRef({ fs: nodeFs, dir, ref: `refs/heads/${BRANCH}`, value: commit, force: true });
+  await loadIndex(dir, commit, () => true);
 }
 
 export async function headOid(dir: string): Promise<string | null> {
@@ -379,13 +396,7 @@ async function readTextIfFile(file: string): Promise<string | null> {
   }
 }
 
-async function writeIfChanged(file: string, content: string): Promise<void> {
-  const current = await readTextIfFile(file);
-  if (current === content) return;
-  await fsp.mkdir(path.dirname(file), { recursive: true });
-  await fsp.writeFile(file, content, "utf8");
-}
-
+/** Clear the mirror's working folder of files that are not synced. The index keeps the repository's other files. */
 async function deleteExtra(
   mirror: string,
   dir: string,
@@ -414,7 +425,7 @@ async function deleteExtra(
       if (left.length === 0) await fsp.rmdir(abs).catch(() => undefined);
       continue;
     }
-    if (isBoilerplate(rel) || preserve.has(rel)) continue;
+    if (preserve.has(rel)) continue;
     if (entry.name.startsWith(".") || !isSyncedFile(rel) || !desired.has(rel)) {
       await fsp.rm(abs, { force: true });
     }

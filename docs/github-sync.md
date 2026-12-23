@@ -12,7 +12,7 @@ NerdGram does not ship a client ID or a client secret. You register an OAuth app
 
 ## What is copied
 
-Synced files are the `.mmd` diagrams, the `.csv`, `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` data files stored next to a generated diagram, and the folders that contain them. A `.cablemap.json` file is a cable map, not diagram data, so GitHub sync does not upload it. The map stays in the library folder. A `<name>.topology.json` file, once someone has opened a 3-D or 2-D view, is copied with that diagram. The commit also includes a short README, `.gitignore`, and `.gitattributes` so the GitHub repository can be read on its own. A one-file commit is `Update Network/Core.mmd`.
+Synced files are the `.mmd` diagrams, the `.csv`, `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` data files stored next to a generated diagram, and the folders that contain them. A `.cablemap.json` file is a cable map, not diagram data, so GitHub sync does not upload it. The map stays in the library folder. A `<name>.topology.json` file, once someone has opened a 3-D or 2-D view, is copied with that diagram. The first commit in a new repository also adds a short README, `.gitignore`, and `.gitattributes`. A one-file commit is `Update Network/Core.mmd`.
 
 These are not pushed to GitHub:
 
@@ -26,7 +26,9 @@ Empty folders are not stored, because git does not keep empty directories. A fol
 
 Edits wait until the workspace has been idle for 20 seconds (`NERDGRAM_SYNC_IDLE_MS`) and then become one commit. Autosave still writes the file about 500 ms after you type. That does not create a commit per keystroke. Renames, moves, deletes, imports, and restores commit after about a second. A change made in another program is picked up by a reconciliation scan about once a minute (`NERDGRAM_SYNC_RECONCILE_MS`), or when you choose **Sync now**.
 
-If GitHub has commits that this computer does not, NerdGram does not force-push. **Pull** brings those changes into the local folder through the normal save path, including a local revision snapshot. A pull that leaves the files matching that GitHub commit does not add another commit. An open editor is not overwritten. When both copies changed, you choose **Keep local**, **Keep both**, or **Use GitHub copy**.
+If GitHub has commits that this computer does not, NerdGram does not force-push. **Pull** brings those changes into the local folder through the normal save path, including a local revision snapshot. A pull that leaves the files matching that GitHub commit does not add another commit. An open editor is not overwritten. When both copies changed, you choose **Keep local**, **Keep both**, or **Use GitHub copy**. Nothing from that pull is applied until every conflict has an answer. Then the rest of it comes in too. A diagram deleted on GitHub goes to Trash.
+
+NerdGram changes only the files it syncs. Anything else in the repository, such as a LICENSE or an edited README, is left as it is.
 
 Connected sync resumes when the server starts again. **Last sync** on the settings page uses [Date and time format](features.md#date-and-time-format).
 
@@ -56,7 +58,7 @@ If the repository already exists, you can skip Device flow and set `NERDGRAM_GIT
 
 ### Connect
 
-Open **GitHub sync** in the app (the page is `/settings`), or run **GitHub sync status** from the command palette. Paste the client ID and choose **Connect to GitHub**. The page shows a code and a link to [https://github.com/login/device](https://github.com/login/device). Approve the app there. Then create the repository. The default name is `nerdgram-diagrams` and it is private. If that name already has commits, NerdGram asks before adding your diagrams on top. It does not erase the existing history and it does not force-push.
+Open **GitHub sync** in the app (the page is `/settings`), or run **GitHub sync status** from the command palette. Paste the client ID and choose **Connect to GitHub**. The page shows a code and a link to [https://github.com/login/device](https://github.com/login/device). Approve the app there. Then create the repository. The default name is `nerdgram-diagrams` and it is private. If that repository already has files, NerdGram asks before it combines the two sides. Files only on GitHub are copied to this computer, and files only on this computer are added to GitHub. When both have a different file with the same name, you choose. Nothing is force-pushed.
 
 You can set the client ID in the environment instead of the form. On macOS or Linux, `NERDGRAM_GITHUB_CLIENT_ID=Iv1.yourClientId` before the command. On a container, pass the same variable and keep the data directory on a volume. The token file is under that directory's `.meta` folder, so it survives a new container. See the [environment table](configuration.md#configuration) for the other shells.
 

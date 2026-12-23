@@ -7,7 +7,7 @@ import { captureDiagramSightings, deleteItem, readFile, writeFile } from "../fsS
 import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
-import { httpFail, resolveAvailablePath, pathExists } from "../storage.js";
+import { httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
 import { remoteSyncConnectError } from "../security.js";
 import type { SyncConfig } from "./configStore.js";
 import { clientIdOf, emptyConfig, loadConfig, saveConfig } from "./configStore.js";
@@ -52,15 +52,15 @@ import {
   writePrivateFile,
 } from "./layout.js";
 import {
-  cloneMirror,
   commitMirror,
   copyDataToMirror,
-  fastForwardBranch,
   fetchRemote,
   headOid,
   initMirror,
   isAncestor,
+  keepOtherFiles,
   mergeBase,
+  moveBranchTo,
   pushBranch,
   readUserFilesAt,
   remoteOid,
@@ -115,6 +115,8 @@ type ConflictFile = {
   remoteOid: string;
   localOid: string | null;
   conflicts: StoredConflict[];
+  /** Paths already chosen for this GitHub commit, so they are not asked about again. */
+  resolved?: string[];
 };
 
 type LocalChange = { kind: "content" | "structural"; summary: string };
@@ -373,7 +375,7 @@ async function connectRepoBody(input: {
       if (!empty && input.confirmNonEmpty !== true) {
         throw httpFail(
           409,
-          `The repository ${user.login}/${name} already has commits. NerdGram will not push into it unless you confirm. In Settings, check the box to add your diagrams on top of that history. From the terminal, pass --confirm-non-empty. Confirming adds your diagrams as new commits on top of that history. It does not erase the history and it does not force-push.`,
+          `The repository ${user.login}/${name} already has commits. NerdGram will not use it unless you confirm. In Settings, check the box. From the terminal, pass --confirm-non-empty. Confirming combines the two: files only on GitHub are copied to this computer, and files only on this computer are added to GitHub. When both have a different file with the same name, you choose. Nothing is force-pushed.`,
           "repo_not_empty",
           { htmlUrl: existing.htmlUrl, repo: `${user.login}/${name}` },
         );
@@ -381,20 +383,24 @@ async function connectRepoBody(input: {
       repo = existing;
     }
     const mirror = mirrorPath();
+    const combine = !created && !(await repoIsEmpty(auth.token, repo.owner, repo.name));
     try {
-      if (created || (await repoIsEmpty(auth.token, repo.owner, repo.name))) {
-        await initMirror(mirror, repo.cloneUrl);
-      } else {
-        await cloneMirror(mirror, repo.cloneUrl);
-      }
+      // The local files start their own history. With no shared commit, the
+      // merge below treats every file as new on both sides, so neither side
+      // can delete the other's files.
+      await initMirror(mirror, repo.cloneUrl);
       await copyDataToMirror(ensureDataRoot(), mirror);
       await commitMirror(mirror, "Initial import of NerdGram diagrams");
       if (repo.cloneUrl.startsWith("http://") || repo.cloneUrl.startsWith("https://")) {
         const seen = await getRepo(auth.token, repo.owner, repo.name);
         if (!seen) throw httpFail(404, "That GitHub repository was not found.", "repo_missing");
       }
-      await pushBranch(mirror);
-      await setDefaultBranch(auth.token, repo.owner, repo.name, BRANCH).catch(() => undefined);
+      if (combine) {
+        await fetchRemote(mirror);
+      } else {
+        await pushBranch(mirror);
+        await setDefaultBranch(auth.token, repo.owner, repo.name, BRANCH).catch(() => undefined);
+      }
     } catch (err) {
       await fsp.rm(mirror, { recursive: true, force: true }).catch(() => undefined);
       config.enabled = false;
@@ -415,7 +421,6 @@ async function connectRepoBody(input: {
         failure.code,
       );
     }
-    const head = await headOid(mirror);
     config.enabled = true;
     config.login = user.login;
     config.owner = repo.owner;
@@ -424,13 +429,14 @@ async function connectRepoBody(input: {
     config.htmlUrl = repo.htmlUrl;
     config.remoteUrl = repo.cloneUrl;
     config.branch = BRANCH;
-    config.lastPushedOid = head;
-    config.lastSyncAt = new Date().toISOString();
+    config.lastPushedOid = combine ? null : await headOid(mirror);
+    config.lastSyncAt = combine ? null : new Date().toISOString();
     config.ahead = 0;
     config.behind = 0;
     await saveConfig(config);
     await clearConflicts();
     memoryError = null;
+    if (combine) await pullLocked(config);
     ensureLoops();
     return publicStatus();
 }
@@ -474,13 +480,13 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       if (choice.choice === "remote" && (conflict.locked || (await isLocked(conflict.path)))) {
         throw httpFail(
           423,
-          "This diagram is open in an editor. Close it before replacing it with the GitHub copy.",
+          "This file is open in an editor. Close it before replacing it with the GitHub copy.",
           "locked",
           { path: conflict.path },
         );
       }
       if (choice.choice === "both" && conflict.remoteContent == null) {
-        throw httpFail(400, "GitHub deleted that diagram, so there is no second copy to keep.", "invalid");
+        throw httpFail(400, "GitHub deleted that file, so there is no second copy to keep.", "invalid");
       }
     }
     await withoutSyncNotes(async () => {
@@ -502,20 +508,13 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       }
     });
     const remaining = file.conflicts.filter((conflict) => !choices.some((choice) => choice.path === conflict.path));
+    const resolved = [...new Set([...(file.resolved ?? []), ...choices.map((choice) => choice.path)])];
     if (remaining.length > 0) {
-      await saveConflicts({ ...file, conflicts: remaining });
+      await saveConflicts({ ...file, conflicts: remaining, resolved });
       return publicStatus();
     }
-    await clearConflicts();
-    const mirror = mirrorPath();
-    const local = await headOid(mirror);
-    const remote = file.remoteOid;
-    await copyDataToMirror(ensureDataRoot(), mirror);
-    const parents = local ? [local, remote] : [remote];
-    await commitMirror(mirror, "Merge GitHub changes", parents);
-    memoryError = null;
-    await pushIfForward(config);
-    await discardCleanNotes();
+    // The pull stopped before it applied anything, so the rest of it runs now.
+    await mergeRemote(file.remoteOid, new Set(resolved));
     return publicStatus();
   });
 }
@@ -579,6 +578,7 @@ async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
     timer = null;
   }
   const mirror = mirrorPath();
+  await rebuildMissingMirror(mirror, config);
   const changed = await copyDataToMirror(ensureDataRoot(), mirror);
   const message = commitMessage(changed);
   await commitMirror(mirror, message);
@@ -600,13 +600,7 @@ async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   config.behind = compared.behind;
   await saveConfig(config);
   if (compared.behind > 0) {
-    memoryError = asFailure(
-      httpFail(
-        409,
-        "The GitHub repository has commits that are not on this computer. NerdGram did not force-push. Pull when you want to reconcile.",
-        "not_fast_forward",
-      ),
-    );
+    memoryError = await behindFailure();
     logSyncFailure(memoryError);
     return;
   }
@@ -628,48 +622,67 @@ async function pullLocked(config: SyncConfig): Promise<void> {
   config.behind = compared.behind;
   await saveConfig(config);
   if (!compared.remote || compared.behind === 0) {
+    await clearConflicts();
     memoryError = null;
     return;
   }
-  const baseFiles = compared.base ? await readUserFilesAt(mirror, compared.base) : new Map<string, string>();
-  const remoteFiles = await readUserFilesAt(mirror, compared.remote);
+  const earlier = await loadConflicts();
+  const resolved = earlier?.remoteOid === compared.remote ? (earlier.resolved ?? []) : [];
+  await mergeRemote(compared.remote, new Set(resolved));
+}
+
+/**
+ * Bring one GitHub commit into the workspace, then push the result. Nothing is
+ * written while a conflict is open. `resolved` names files the person has
+ * already chosen, which keep the content they have now.
+ */
+async function mergeRemote(remoteCommit: string, resolved: ReadonlySet<string>): Promise<void> {
+  const mirror = mirrorPath();
+  const localCommit = await headOid(mirror);
+  const base = localCommit ? await mergeBase(mirror, localCommit, remoteCommit) : null;
+  const baseFiles = base ? await readUserFilesAt(mirror, base) : new Map<string, string>();
+  const remoteFiles = await readUserFilesAt(mirror, remoteCommit);
   const listed = await listUserFilesDetailed(ensureDataRoot());
-  const localFiles = listed.files;
-  const held = new Set(listed.unreadable.map((item) => item.path));
-  const plan = await planMerge(baseFiles, localFiles, remoteFiles, held);
-  if (plan.conflicts.length > 0) {
-    await saveConflicts({
-      remoteOid: compared.remote,
-      localOid: compared.local,
-      conflicts: plan.conflicts,
-    });
+  const unreadable = listed.unreadable.find((item) => remoteFiles.get(item.path) !== baseFiles.get(item.path));
+  if (unreadable) {
     memoryError = asFailure(
       httpFail(
         409,
-        "GitHub has changes that overlap with local edits or an open editor. Choose which copy to keep. Nothing was force-pushed.",
-        "conflicts",
+        `GitHub changed ${unreadable.path}, but NerdGram cannot read that file on this computer. Nothing was changed. Fix the file's permissions, then pull again.`,
+        "unreadable",
       ),
     );
+    logSyncFailure(memoryError);
+    return;
+  }
+  const skip = new Set([...listed.unreadable.map((item) => item.path), ...resolved]);
+  const plan = await planMerge(baseFiles, listed.files, remoteFiles, skip);
+  if (plan.conflicts.length > 0) {
+    await saveConflicts({
+      remoteOid: remoteCommit,
+      localOid: localCommit,
+      conflicts: plan.conflicts,
+      resolved: [...resolved],
+    });
+    memoryError = await behindFailure();
     return;
   }
   await captureDiagramSightings();
-  const localCommit = compared.local;
-  const remoteCommit = compared.remote;
-  if (!remoteCommit) return;
   await withoutSyncNotes(async () => {
     await withoutSightingNotes(async () => {
       await applyPlan(plan.actions);
     });
     await captureDiagramSightings();
     const afterListed = await listUserFilesDetailed(ensureDataRoot());
-    const after = afterListed.files;
     for (const item of afterListed.unreadable) remoteFiles.delete(item.path);
-    const same = mapsEqual(after, remoteFiles);
-    const canFastForward = localCommit != null && (await isAncestor(mirror, localCommit, remoteCommit));
-    if (same && canFastForward) {
-      await fastForwardBranch(mirror);
+    const same = mapsEqual(afterListed.files, remoteFiles);
+    // With no shared commit, matching files mean this computer has nothing to add.
+    const nothingToAdd = !localCommit || !base || (await isAncestor(mirror, localCommit, remoteCommit));
+    if (same && nothingToAdd) {
+      await moveBranchTo(mirror, remoteCommit);
     } else {
       await copyDataToMirror(ensureDataRoot(), mirror);
+      await keepOtherFiles(mirror, remoteCommit);
       const parents = localCommit ? [localCommit, remoteCommit] : [remoteCommit];
       await commitMirror(mirror, "Merge GitHub changes", parents);
     }
@@ -678,6 +691,34 @@ async function pullLocked(config: SyncConfig): Promise<void> {
   memoryError = null;
   await pushIfForward(await loadConfig());
   await discardCleanNotes();
+}
+
+async function behindFailure(): Promise<Failure> {
+  const open = (await loadConflicts())?.conflicts.length ?? 0;
+  return asFailure(
+    open > 0
+      ? httpFail(
+          409,
+          "The same file changed on GitHub and on this computer, or is open in an editor. Choose which copy to keep. NerdGram did not force-push.",
+          "conflicts",
+        )
+      : httpFail(
+          409,
+          "GitHub has changes that are not on this computer yet. Pull to bring them in. NerdGram did not force-push.",
+          "not_fast_forward",
+        ),
+  );
+}
+
+/**
+ * The mirror is a hidden cache, so a backup or a cleanup can leave it out.
+ * Start a new one. The next pull compares every file with GitHub again.
+ */
+async function rebuildMissingMirror(mirror: string, config: SyncConfig): Promise<void> {
+  if (!config.remoteUrl || (await headOid(mirror))) return;
+  const left = await fsp.readdir(mirror).catch(() => []);
+  if (left.length > 0) return;
+  await initMirror(mirror, config.remoteUrl);
 }
 
 async function pushIfForward(config: SyncConfig): Promise<void> {
@@ -696,13 +737,7 @@ async function pushIfForward(config: SyncConfig): Promise<void> {
   config.ahead = compared.ahead;
   config.behind = compared.behind;
   if (compared.behind > 0) {
-    memoryError = asFailure(
-      httpFail(
-        409,
-        "The GitHub repository has commits that are not on this computer. NerdGram did not force-push. Pull when you want to reconcile.",
-        "not_fast_forward",
-      ),
-    );
+    memoryError = await behindFailure();
     await saveConfig(config);
     logSyncFailure(memoryError);
     return;
@@ -1034,7 +1069,7 @@ function preview(content: string | null): string | null {
 }
 
 function githubCopyPath(relativePath: string): string {
-  return relativePath.replace(/(\.[^./]+)$/i, " (from GitHub)$1");
+  return insertSuffix(relativePath, " (from GitHub)");
 }
 
 async function writeWorkspaceFile(
@@ -1054,7 +1089,8 @@ async function deleteWorkspaceFile(relativePath: string): Promise<void> {
     await fsp.rm(resolveSafePath(relativePath), { force: true });
     return;
   }
-  await deleteItem(relativePath);
+  // GitHub decided this delete. Links and data files beside it are not a reason to stop halfway.
+  await deleteItem(relativePath, { confirmLinks: true, deleteData: false });
 }
 
 async function loadConflicts(): Promise<ConflictFile | null> {

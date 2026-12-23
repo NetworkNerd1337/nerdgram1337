@@ -6,7 +6,6 @@ import { isDataFileName } from "../dataFiles.js";
 import { warnUnreadable } from "../readError.js";
 import { httpFail } from "../storage.js";
 import {
-  BOILERPLATE,
   CONFIG_FILE_NAME,
   CONFLICTS_FILE_NAME,
   MIRROR_DIR_NAME,
@@ -77,10 +76,6 @@ export function isDataFile(relativePath: string): boolean {
 
 export function isSyncedFile(relativePath: string): boolean {
   return isUserDiagram(relativePath) || isDataFile(relativePath);
-}
-
-export function isBoilerplate(relativePath: string): boolean {
-  return BOILERPLATE.has(relativePath);
 }
 
 /** Diagrams and their data files, skipping dot paths, symlinks, and other files. */

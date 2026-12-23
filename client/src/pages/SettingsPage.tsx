@@ -226,7 +226,7 @@ export function SettingsPage() {
       if (err instanceof ApiError && err.code === "repo_not_empty") {
         setConfirmNonEmpty(false);
         setError(
-          "This repository already has commits. Check the box to add your diagrams on top of that history. That does not erase the history and it does not force-push.",
+          "This repository already has files. Check the box to combine them with the ones on this computer. Nothing is deleted or force-pushed.",
         );
       } else {
         setError(messageOf(err));
@@ -240,7 +240,7 @@ export function SettingsPage() {
   const sidebar = useSidebarWidth();
   const docs = status?.docsUrl || status?.error?.docsUrl || DOCS;
   const idleSeconds = Math.round((status?.idleMs ?? 20_000) / 1000);
-  const needsConfirm = error?.includes("already has commits") || confirmNonEmpty;
+  const needsConfirm = error?.includes("already has files") || confirmNonEmpty;
   const syncCopy = status ? githubSyncStatusCopy(status) : null;
 
   return (
@@ -428,8 +428,8 @@ export function SettingsPage() {
                   checked={confirmNonEmpty}
                   onChange={(event) => setConfirmNonEmpty(event.target.checked)}
                 />
-                This repository already has commits. Add my diagrams as new commits on top.
-                Do not erase the existing history and do not force-push.
+                This repository already has files. Combine them with the ones on this computer.
+                If both have a different file with the same name, I choose which to keep.
               </label>
             ) : null}
             <div className="modal-actions">
@@ -439,7 +439,7 @@ export function SettingsPage() {
                 disabled={busy || (needsConfirm && !confirmNonEmpty)}
                 onClick={() =>
                   void run(async () => {
-                    await api.connectGithub({
+                    const next = await api.connectGithub({
                       name:
                         localPeer === false && status.repo?.name
                           ? status.repo.name
@@ -447,7 +447,13 @@ export function SettingsPage() {
                       private: localPeer === false ? true : isPrivate,
                       confirmNonEmpty,
                     });
-                    setNotice("GitHub sync is on. The first copy has been pushed.");
+                    setNotice(
+                      next.conflicts.length > 0
+                        ? "GitHub sync is on. Some files differ from the ones on GitHub. Choose which copy to keep."
+                        : next.error
+                          ? "GitHub sync is on, but the first sync did not finish."
+                          : "GitHub sync is on. This computer and GitHub match.",
+                    );
                     setConfirmNonEmpty(false);
                   })
                 }
@@ -487,8 +493,8 @@ export function SettingsPage() {
             </dl>
             {status.behind > 0 || status.error?.code === "not_fast_forward" ? (
               <p>
-                GitHub has commits that are not on this computer. NerdGram will not force-push.
-                Pull when you want to bring those commits into the local folder.
+                GitHub has changes that are not on this computer yet. Select <strong>Pull</strong> to
+                bring them in. NerdGram never force-pushes.
               </p>
             ) : null}
             <div className="modal-actions">
@@ -516,7 +522,9 @@ export function SettingsPage() {
                     setNotice(
                       next.conflicts.length > 0
                         ? "GitHub changes overlap local edits. Choose which copy to keep."
-                        : "Pulled GitHub changes into the local folder.",
+                        : next.error
+                          ? next.error.message
+                          : "This computer and GitHub match.",
                     );
                   })
                 }
@@ -541,10 +549,12 @@ export function SettingsPage() {
                 <h3>{conflict.path}</h3>
                 <p>
                   {conflict.locked
-                    ? "This diagram is open in an editor. Close it before using the GitHub copy."
+                    ? "This file is open in an editor. Close it before using the GitHub copy."
                     : conflict.reason === "remote_deleted"
-                      ? "GitHub deleted this diagram and the local copy also changed."
-                      : "Both copies changed."}
+                      ? "This file was deleted on GitHub and changed on this computer."
+                      : conflict.reason === "local_deleted"
+                        ? "This file was deleted on this computer and changed on GitHub."
+                        : "Both copies changed."}
                 </p>
                 <div className="compare-grid">
                   <div>

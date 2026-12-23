@@ -42,10 +42,17 @@ function signedIn(): SyncStatus {
 }
 
 vi.mock("../src/api", () => ({
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    code: string;
+    constructor(message: string, code = "") {
+      super(message);
+      this.code = code;
+    }
+  },
   api: {
     version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local })),
     syncStatus: vi.fn(async () => sync.status),
+    connectGithub: vi.fn(),
     tree: vi.fn(async () => ({ tree: [] })),
     bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
     tokens: vi.fn(async () => ({ tokens: [] })),
@@ -149,6 +156,24 @@ describe("Docker GitHub sync settings", () => {
       link.getAttribute("href")?.includes("github.com/settings/developers"),
     );
     expect(oauth?.className).toContain("docs-link");
+  });
+
+  it("asks before it combines a repository that has files", async () => {
+    const { api, ApiError } = await import("../src/api");
+    const connect = vi.mocked(api.connectGithub);
+    connect.mockRejectedValueOnce(new (ApiError as unknown as new (message: string, code: string) => Error)("has commits", "repo_not_empty"));
+    connect.mockResolvedValueOnce({ ...signedIn(), enabled: true, conflicts: [{ path: "A.mmd", reason: "both_changed", locked: false, localPreview: "a", remotePreview: "b" }] });
+    sync.local = true;
+    await render(<SettingsPage />);
+    const button = () => [...document.querySelectorAll("button")].find((item) => item.textContent?.includes("Create repository and sync"))!;
+    await act(async () => button().click());
+    const confirm = [...document.querySelectorAll("label.sync-check")].find((label) => label.textContent?.includes("Combine them"));
+    expect(confirm).toBeTruthy();
+    expect(button().disabled).toBe(true);
+    await act(async () => confirm!.querySelector("input")!.click());
+    await act(async () => button().click());
+    expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ confirmNonEmpty: true }));
+    expect(document.querySelector(".status-banner")?.textContent).toContain("Choose which copy to keep");
   });
 
   it("hides Disconnect after sync is on and still shows the docker exec command", async () => {

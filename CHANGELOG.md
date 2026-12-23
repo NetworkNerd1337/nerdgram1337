@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Fixed:** Choosing a copy for a [GitHub sync](docs/github-sync.md) conflict no longer undoes the other changes in the same pull (#1023).
+- **Fixed:** Connecting GitHub sync to a repository that already has files combines the two sides. Files that were only on GitHub used to be deleted from the repository. They are now copied to this computer (#1024).
+- **Fixed:** A pull finishes when GitHub deleted a diagram that others link to or that has a data file, and a file deleted on GitHub no longer comes back. **Keep both** keeps the whole extension (#1025).
+- **Fixed:** GitHub sync leaves files it does not sync, such as a LICENSE, a workflow, or an edited README, as they are in the repository (#1026).
 - **Added:** [Check a cable map against CDP or LLDP output](docs/features.md#check-a-cable-map-against-cdp-or-lldp-output) with **Check neighbors** in the cable map editor. Paste what a device reports, and it lists links that differ, links that are not in the map, and cables that are not seen, following patch panels to the device at the far end. Also `nerdgram check-neighbors`, `POST /api/v1/cablemaps/check-neighbors`, and the MCP tool `nerdgram_cablemap_check_neighbors`. Nothing connects to a device, and the output is not saved or logged (#1016).
 - **Added:** [Diagram health](docs/features.md#document-checks) covers every document type. Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans are checked with the diagrams, each finding opens its row, and a **Type** filter narrows the list. The sidebar count and the dashboard cards include them (#1020).
 - **Added:** A document file that is damaged, or is not the kind its name says, is reported as an error. It used to show as an empty card with no reason, updated in 1970 (#1020).

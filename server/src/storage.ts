@@ -238,7 +238,8 @@ export function evaluateWrite(disk: DiskState, intent: WriteIntent): WriteDecisi
   return { action: "overwrite" };
 }
 
-function insertSuffix(relativePath: string, suffix: string): string {
+/** Put `suffix` before the whole extension, so `Core.network.json` stays a network file. */
+export function insertSuffix(relativePath: string, suffix: string): string {
   const normalized = normalizeRelative(relativePath);
   const slash = normalized.lastIndexOf("/");
   const dir = slash >= 0 ? normalized.slice(0, slash) : "";
