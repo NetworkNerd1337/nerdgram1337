@@ -21,6 +21,8 @@ import { MIRROR_DIR_NAME } from "../sync/constants.js";
 import { noteSync } from "../sync/note.js";
 import { toolKindOfPath } from "../toolKinds.js";
 import { getVersionInfo } from "../updates/versionInfo.js";
+import { detectInstallKind } from "../updates/installKind.js";
+import { survivesContainer } from "./mounts.js";
 import { DamagedArchive, readTar, tarEnd, tarHeader, tarPadding, type TarBody, type TarEntry } from "./tar.js";
 import { setBackupFailure } from "./status.js";
 
@@ -163,14 +165,23 @@ function isInside(child: string, parent: string): boolean {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
+const NOT_MOUNTED =
+  "That folder is inside the container, so its backups would be lost when the container is recreated. Mount a folder from the host and use the path it has in the container.";
+
+async function lostWithContainer(folder: string): Promise<boolean> {
+  return detectInstallKind() === "docker" && !survivesContainer(await real(folder));
+}
+
 /** The folder must exist. Creating a missing one could fill the local disk while a drive is not connected. */
 async function usableFolder(): Promise<string> {
   const { folder } = settings();
   if (!folder) throw httpFail(409, "Choose a backup folder first.", "no_folder");
   const stat = await fs.stat(folder).catch(() => null);
   if (!stat?.isDirectory()) {
-    throw httpFail(409, "The backup folder was not found. Check that the drive or share is connected.", "folder_missing");
+    const check = detectInstallKind() === "docker" ? "the folder is mounted into the container" : "the drive or share is connected";
+    throw httpFail(409, `The backup folder was not found. Check that ${check}.`, "folder_missing");
   }
+  if (await lostWithContainer(folder)) throw httpFail(409, NOT_MOUNTED, "not_mounted");
   if (isInside(await real(folder), await real(ensureDataRoot()))) {
     throw httpFail(409, "The backup folder is inside the data folder. Choose a folder outside it.", "folder_inside");
   }
@@ -191,6 +202,7 @@ export async function saveBackupSettings(input: { folder?: unknown; every?: unkn
       if (isInside(target, await real(ensureDataRoot()))) {
         throw httpFail(400, "Choose a folder outside the data folder. A backup inside it is lost with it.", "invalid");
       }
+      if (await lostWithContainer(target)) throw httpFail(400, NOT_MOUNTED, "not_mounted");
       await fs.mkdir(parsed.path, { recursive: true });
       next.folder = parsed.path;
     }

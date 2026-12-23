@@ -7,6 +7,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { backupIfDue, isBackedUp, resetBackupsForTests, runBackup } from "../src/backup/backups.js";
+import { isOnMount } from "../src/backup/mounts.js";
 import { tarEnd, tarHeader, tarPadding } from "../src/backup/tar.js";
 import { main } from "../src/cli.js";
 import { dataHealthReport } from "../src/dataHealth.js";
@@ -16,6 +17,7 @@ import { captureConsole, makeTempDataDir } from "./helpers.js";
 import { json, lanAddress, makeApp, postLan } from "./syncHelpers.js";
 
 const DAY = 24 * 60 * 60 * 1000;
+const mountInfo = await fs.readFile("/proc/self/mountinfo", "utf8").catch(() => "");
 const LONG = `Sites/${"Région ".repeat(16).trim()}/Core — été.mmd`;
 
 describe("backups", () => {
@@ -176,6 +178,63 @@ describe("backups", () => {
     await put("WAN.mmd", "flowchart LR\n");
     expect((await post("run")).body).toMatchObject({ folder, folderSource: "env" });
     expect((await post("settings", { folder: dir })).body.code).toBe("read_only");
+  });
+
+  it("refuses a folder that a container would lose", async () => {
+    const mounts = [
+      "600 500 0:50 / / rw - overlay overlay rw",
+      "601 600 0:51 / /tmp rw - tmpfs tmpfs rw",
+      "602 600 8:1 /vol/_data /data rw - ext4 /dev/sda1 rw",
+      "603 600 8:1 /srv/b /my\\040backups rw - ext4 /dev/sda1 rw",
+      "604 600 0:60 / /nas rw - cifs //nas/share rw",
+      "605 604 0:61 / /nas/scratch rw - tmpfs tmpfs rw",
+    ].join("\n");
+    const kept = ["/data", "/my backups/a", "/nas", "/nas/nerdgram"];
+    const lost = ["/", "/backups", "/tmp/backups", "/database", "/nas/scratch/a"];
+    expect(kept.map((item) => isOnMount(item, mounts))).toEqual(kept.map(() => true));
+    expect(lost.map((item) => isOnMount(item, mounts))).toEqual(lost.map(() => false));
+  });
+
+  it.skipIf(!mountInfo || isOnMount(os.tmpdir(), mountInfo))("does not save or use an unmounted folder in Docker", async () => {
+    await put("WAN.mmd", "flowchart LR\n");
+    const install = process.env.NERDGRAM_INSTALL;
+    process.env.NERDGRAM_INSTALL = "docker";
+    try {
+      const fresh = path.join(folder, "new");
+      expect((await post("settings", { folder: fresh })).body.code).toBe("not_mounted");
+      expect(await fs.stat(fresh).catch(() => null)).toBeNull();
+      process.env.NERDGRAM_BACKUP_DIR = folder;
+      expect((await post("run")).body.code).toBe("not_mounted");
+      expect(await archives()).toEqual([]);
+    } finally {
+      if (install === undefined) delete process.env.NERDGRAM_INSTALL;
+      else process.env.NERDGRAM_INSTALL = install;
+    }
+  });
+
+  it("suggests folders that continue a typed path, and never files", async () => {
+    for (const name of ["Alpha", "alpine", "Beta", ".hidden"]) await fs.mkdir(path.join(folder, name));
+    await fs.writeFile(path.join(folder, "alphabet.txt"), "x");
+    await fs.symlink(path.join(folder, "Beta"), path.join(folder, "alias"));
+    const names = async (typed: unknown) => {
+      const reply = await post("folders", { typed });
+      expect(reply.status).toBe(200);
+      return reply.body.folders.map((item: { name: string }) => item.name);
+    };
+    expect(await names(`${folder}/`)).toEqual(["alias", "Alpha", "alpine", "Beta"]);
+    expect(await names(`${folder}/AL`)).toEqual(["alias", "Alpha", "alpine"]);
+    expect(await names(`${folder}/.h`)).toEqual([".hidden"]);
+    expect(await names("")).toContain("/");
+    for (const none of ["relative", `${folder}/none/x`, `${folder}/alphabet.txt/`, "/\0", 5]) expect(await names(none)).toEqual([]);
+    expect(await names(dir)).not.toContain(path.basename(dir));
+
+    const server = createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
+    const port = (server.address() as { port: number }).port;
+    const remote = await postLan(lanAddress(), port, "/api/backups/folders", JSON.stringify({ typed: "/" }));
+    await new Promise((resolve) => server.close(resolve));
+    expect(remote).toMatchObject({ status: 403, json: { code: "local_only" } });
+    expect(JSON.stringify(remote)).not.toContain("folders\":");
   });
 
   it("restores a copy into a new folder and changes nothing else", async () => {

@@ -7258,6 +7258,19 @@ button.status-pill {
   gap: 0 1rem;
 }
 
+.folder-path {
+  position: relative;
+}
+
+.folder-path .tag-suggestions {
+  top: calc(100% - 0.65rem);
+  right: 0;
+}
+
+.folder-path .tag-suggestions button {
+  overflow-wrap: anywhere;
+}
+
 .sync-card .backup-list {
   margin-top: 1.1rem;
 }

@@ -18,7 +18,7 @@ Where your library is, and how to keep and restore copies of it.
 NerdGram writes a full copy of the library to a folder you choose, every day or every week. Backups are off until you choose the folder.
 
 1. Open **Settings**, then **Backups**.
-2. Enter the **Backup folder**. It must be an absolute path outside the library, and it must exist or have a parent that exists.
+2. Enter the **Backup folder**. As you type, NerdGram lists the folders that match. Use Up and Down, then Enter or Tab to open one. It must be an absolute path outside the library, and it must exist or have a parent that exists.
 3. Choose how often to back up and how many backups to keep. The defaults are every day and 14.
 4. Select **Save**, then **Back up now** to make the first one.
 
@@ -97,12 +97,21 @@ nerdgram backup restore latest --in-place --yes
 
 ## Backups in Docker
 
-A container sees only the folders you mount, so the backup folder needs a mount and `NERDGRAM_BACKUP_DIR`. The container runs as uid 1001, which must be able to write there.
+A container cannot reach a folder on the host by its path. It sees only the folders you mount into it.
+
+| Path | Example |
+| --- | --- |
+| On the host | `/srv/nerdgram-backups` |
+| In the container, which `NERDGRAM_BACKUP_DIR` names | `/backups` |
+
+NerdGram refuses a folder that is not on a mount, because those backups would be lost when the container is recreated. The container runs as uid 1001, which must be able to write there.
 
 ```bash
 sudo mkdir -p /srv/nerdgram-backups
 sudo chown 1001:1001 /srv/nerdgram-backups
 ```
+
+For a network share, mount the share on the host first, then use that folder. On Docker Desktop for Windows or macOS, use a folder that Docker Desktop is allowed to share, and skip the `chown`.
 
 With `docker run`, add these two options before the image name:
 

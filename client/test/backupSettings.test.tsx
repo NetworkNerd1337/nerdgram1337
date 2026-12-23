@@ -16,6 +16,7 @@ const calls = vi.hoisted(() => ({
   backups: vi.fn(),
   saveBackupSettings: vi.fn(),
   runBackup: vi.fn(),
+  suggestFolders: vi.fn(),
   previewBackup: vi.fn(),
   restoreBackup: vi.fn(),
 }));
@@ -68,6 +69,7 @@ describe("Backups in Settings", () => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     calls.previewBackup.mockResolvedValue(preview);
+    calls.suggestFolders.mockResolvedValue({ folders: [] });
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -103,6 +105,35 @@ describe("Backups in Settings", () => {
     await type("Backups to keep", "5");
     await click(button("Save"));
     expect(calls.saveBackupSettings).toHaveBeenCalledWith({ every: "daily", keep: 5 });
+  });
+
+  it("shows the mount steps in Docker until a folder is set", async () => {
+    await show({ folder: null, folderSource: null }, { docker: true, localPeer: false });
+    expect(text()).toContain("Mount a folder to start.");
+    expect(document.querySelector('[data-testid="backup-docker-steps"]')?.textContent).toContain("NERDGRAM_BACKUP_DIR=/backups");
+  });
+
+  it("suggests folders, and opens one with the keyboard", async () => {
+    const wait = () => act(async () => void (await new Promise((done) => setTimeout(done, 160))));
+    await show({ folder: null, folderSource: null });
+    const field = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    const press = (key: string) => act(async () => void field.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    calls.suggestFolders.mockResolvedValue({ folders: [{ name: "media", path: "/media" }, { name: "mnt", path: "/mnt" }] });
+    await act(async () => field.focus());
+    await type("Backup folder", "/m");
+    await wait();
+    expect([...document.querySelectorAll('[role="option"]')].map((item) => item.textContent)).toEqual(["media", "mnt"]);
+    expect(field.getAttribute("aria-expanded")).toBe("true");
+    await press("ArrowDown");
+    await press("ArrowDown");
+    calls.suggestFolders.mockResolvedValue({ folders: [{ name: "nas", path: "/mnt/nas" }] });
+    await press("Enter");
+    expect(field.value).toBe("/mnt/");
+    await wait();
+    expect(calls.suggestFolders).toHaveBeenLastCalledWith("/mnt/");
+    await press("Escape");
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
+    expect(field.value).toBe("/mnt/");
   });
 
   it("shows a problem in the status, not only in a banner", async () => {

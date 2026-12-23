@@ -936,6 +936,8 @@ export const api = {
   backups: () => request<BackupStatus>("/api/backups"),
   saveBackupSettings: (input: { folder?: string; every?: BackupEvery; keep?: number }) =>
     request<BackupStatus>("/api/backups/settings", { method: "POST", body: JSON.stringify(input) }),
+  suggestFolders: (typed: string) =>
+    request<{ folders: { name: string; path: string }[] }>("/api/backups/folders", { method: "POST", body: JSON.stringify({ typed }) }),
   runBackup: () => request<BackupStatus>("/api/backups/run", { method: "POST", body: "{}" }),
   previewBackup: (name: string) =>
     request<BackupRestorePreview>("/api/backups/preview", { method: "POST", body: JSON.stringify({ name }) }),

@@ -95,6 +95,7 @@ import {
 import * as backups from "./backup/backups.js";
 import { describeDataDir, saveDataDir } from "./dataDir.js";
 import { getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
+import { suggestFolders } from "./folderSuggest.js";
 import { detectInstallKind } from "./updates/installKind.js";
 import { findValueInLibrary, readFindRequest } from "./valueFindStore.js";
 
@@ -465,6 +466,20 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       res.json(await backups.saveBackupSettings({ folder, every, keep }));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/backups/folders", async (req, res) => {
+    try {
+      if (!jsonObject(req, res)) return;
+      // The names of folders on this machine are for a person at this machine.
+      if (!isLoopbackPeerAddress(requestPeerAddress(req))) {
+        res.status(403).json({ error: "Folders are listed only on the NerdGram machine.", code: "local_only" });
+        return;
+      }
+      res.json({ folders: await suggestFolders(req.body.typed) });
     } catch (err) {
       sendError(res, err);
     }

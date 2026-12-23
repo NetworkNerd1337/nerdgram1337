@@ -6,10 +6,12 @@ import { formatDateTime } from "../lib/formatTime";
 import type { BackupEntry, BackupEvery, BackupRestoreMode, BackupRestorePreview, BackupStatus } from "../types";
 import { DialogHeader } from "./DialogHeader";
 import { DocsLink } from "./DocsLink";
+import { FolderPathInput } from "./FolderPathInput";
 import { SettingsCard } from "./SettingsCard";
 import { useCloseOnEscape } from "./useCloseOnEscape";
 
 const DOCS = "/docs/docs/data-and-backups.md#scheduled-backups";
+const DOCKER_DOCS = "/docs/docs/data-and-backups.md#backups-in-docker";
 const SHORT_LIST = 5;
 
 const EVERY: { id: BackupEvery; label: string }[] = [
@@ -31,8 +33,8 @@ function sizeText(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function statusCopy(status: BackupStatus, when: (iso: string) => string): { state: string; label: string; detail: string } {
-  if (!status.folder) return { state: "setup", label: "Not set up", detail: "Choose a folder to start." };
+function statusCopy(status: BackupStatus, when: (iso: string) => string, docker: boolean): { state: string; label: string; detail: string } {
+  if (!status.folder) return { state: "setup", label: "Not set up", detail: docker ? "Mount a folder to start." : "Choose a folder to start." };
   if (status.folderError) return { state: "attention", label: "Folder not available", detail: status.folderError };
   if (status.last && !status.last.ok) return { state: "attention", label: "Last backup had a problem", detail: status.last.message };
   const newest = status.backups.find((item) => item.own && !item.beforeRestore && item.manifest);
@@ -97,7 +99,7 @@ export function BackupSettings({ localPeer, docker }: { localPeer: boolean | nul
   const keepOk = Number.isInteger(keepNumber) && keepNumber >= 1 && keepNumber <= 365;
   const folderChanged = !folderFixed && folder.trim() !== (status?.folder ?? "");
   const changed = status !== null && (folderChanged || every !== status.every || keepNumber !== status.keep);
-  const copy = status ? statusCopy(status, when) : null;
+  const copy = status ? statusCopy(status, when, docker) : null;
   const backups = status?.backups ?? [];
   const listed = showAll ? backups : backups.slice(0, SHORT_LIST);
 
@@ -117,28 +119,33 @@ export function BackupSettings({ localPeer, docker }: { localPeer: boolean | nul
       {notice ? <div className="status-banner" role="status">{notice}</div> : null}
 
       <label htmlFor={`${ids}-folder`}>Backup folder</label>
-      <input
+      <FolderPathInput
         id={`${ids}-folder`}
-        type="text"
         value={folder}
         disabled={busy || status === null || folderFixed}
-        autoComplete="off"
-        spellCheck={false}
-        placeholder="An absolute path, such as /mnt/nas/nerdgram"
-        aria-describedby={`${ids}-folder-help`}
-        onChange={(event) => setFolder(event.target.value)}
+        placeholder={docker || localPeer === false ? "Not set" : "An absolute path, such as /mnt/nas/nerdgram"}
+        describedBy={`${ids}-folder-help`}
+        onChange={setFolder}
       />
       <p id={`${ids}-folder-help`}>
         {status?.folderSource === "env" ? (
           <><code>NERDGRAM_BACKUP_DIR</code> sets this folder.</>
         ) : docker ? (
-          <>In Docker, mount a folder and set <code>NERDGRAM_BACKUP_DIR</code> to it. The guide has the command.</>
+          <>A container can only use folders that are mounted into it.</>
         ) : localPeer === false ? (
           <>Choose the folder on the NerdGram machine, in Settings or with <code>nerdgram backup set --folder</code>.</>
         ) : (
           "Another drive or a network share protects you best. A OneDrive, Dropbox, or Google Drive folder works too."
         )}
       </p>
+      {docker && status && !status.folder ? (
+        <ol className="sync-steps" data-testid="backup-docker-steps">
+          <li>On the host, make a folder that uid 1001 can write, such as <code>/srv/nerdgram-backups</code>.</li>
+          <li>Mount it: <code>-v /srv/nerdgram-backups:/backups</code></li>
+          <li>Name it: <code>-e NERDGRAM_BACKUP_DIR=/backups</code></li>
+          <li>Recreate the container. <DocsLink href={DOCKER_DOCS}>Commands for docker run and Compose</DocsLink></li>
+        </ol>
+      ) : null}
       <div className="backup-fields">
         <div>
           <label htmlFor={`${ids}-every`}>Back up</label>
