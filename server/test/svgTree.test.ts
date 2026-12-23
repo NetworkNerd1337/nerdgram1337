@@ -104,6 +104,13 @@ describe("SVG markup that HTML and XML read differently", () => {
     expect(sanitizeThumbnailSvg(svg)).toBe(svg);
   });
 
+  it("accepts only complete tags with quoted attributes", () => {
+    for (const svg of ["<g/>", "<g />", '<g a="1" b = \'2\'\n/>', "<g></g >", "a > b"]) expect(isPlainMarkup(svg), svg).toBe(true);
+    for (const svg of ["<g", "<g a", "<g a>", "<g a=1>", '<g a="1"b="2">', '<g a="<">', '<g\u00a0a="1">', "<g a='1", "<g / >", "< g>", "</ g>"]) {
+      expect(isPlainMarkup(svg), svg).toBe(false);
+    }
+  });
+
   it("keeps the text of a CDATA section", () => {
     expect(sanitizeThumbnailSvg("<svg><text><![CDATA[a < b]]></text></svg>")).toBe("<svg><text>a &lt; b</text></svg>");
   });
@@ -119,6 +126,7 @@ describe("SVG cleanup on crafted documents", () => {
     "many stray closing script tags": `<svg>${"</script>".repeat(count)}</svg>`,
     "nested script fragments": `<svg><t>${"<scr".repeat(count)}${"ipt".repeat(count)}</t></svg>`,
     "unclosed comments": `<svg>${"<!--".repeat(count)}`,
+    "a long run of spaces before an attribute value": `<svg><g a${" ".repeat(count)}=${" ".repeat(count)}x</svg>`,
     "a long run of spaces in a tag": `<svg><g${" ".repeat(count)}"</svg>`,
     "deep nesting": `<svg>${"<g>".repeat(count)}`,
     "deep nesting behind stray closing tags": `<svg>${"<g></x>".repeat(count)}`,

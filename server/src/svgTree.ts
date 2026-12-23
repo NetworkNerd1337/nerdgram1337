@@ -117,10 +117,14 @@ export function renderSvg(document: SvgDocument): string {
   return render(document, { xmlMode: true });
 }
 
+// Each pattern matches one thing at one place, so none of them can backtrack over a long run.
 const TEXT = /[^<]+/y;
+const SPACE = /[ \t\n\f\r]+/y;
 const TAG_START = /<\/?[A-Za-z][A-Za-z0-9_.:-]*/y;
-const ATTRIBUTE = /\s+[^\s"'<>/=]+\s*=\s*(?:"[^"<]*"|'[^'<]*')/y;
-const TAG_END = /\s*\/?>/y;
+const TAG_END = /\/?>/y;
+const ATTRIBUTE_NAME = /[^ \t\n\f\r"'<>/=]+/y;
+const EQUALS = /=/y;
+const ATTRIBUTE_VALUE = /"[^"<]*"|'[^'<]*'/y;
 
 /**
  * True when the SVG is only text and complete tags with quoted attributes, so
@@ -139,10 +143,15 @@ export function isPlainMarkup(svg: string): boolean {
   while (index < svg.length) {
     if (skip(TEXT)) continue;
     if (!skip(TAG_START)) return false;
-    while (skip(ATTRIBUTE)) {
-      /* next attribute */
+    let spaced = skip(SPACE);
+    while (!skip(TAG_END)) {
+      if (!spaced || !skip(ATTRIBUTE_NAME)) return false;
+      skip(SPACE);
+      if (!skip(EQUALS)) return false;
+      skip(SPACE);
+      if (!skip(ATTRIBUTE_VALUE)) return false;
+      spaced = skip(SPACE);
     }
-    if (!skip(TAG_END)) return false;
   }
   return true;
 }
