@@ -1,3 +1,6 @@
+import type { DocumentFindings } from "../../../server/src/documentDiagnostics.ts";
+import type { FindTarget } from "../../../server/src/valueFind.ts";
+
 /** `"1"` is open. Anything else, including a missing key, stays closed. */
 export const DIAGRAM_CHECKS_OPEN_KEY = "nerdgram.diagramChecksOpen";
 
@@ -13,6 +16,10 @@ export type DiagramCheckFinding = {
   severity: DiagramCheckSeverity;
   message: string;
   ruleId: string;
+  /** Set for a tool document: the part of it the finding is about. A diagram has a line and column. */
+  where?: string;
+  /** Set for a tool document: what its link opens. */
+  target?: FindTarget;
 };
 
 export type DiagramCheckGroup = {
@@ -65,6 +72,21 @@ export function findingsFromLint(
       severity: item.severity === "error" ? "error" : "warning",
       message: item.message,
       ruleId: item.ruleId,
+    })),
+  );
+}
+
+/** Findings in tool documents, in the shape the diagram findings have. */
+export function findingsFromDocuments(items: readonly DocumentFindings[]): DiagramCheckFinding[] {
+  return items.flatMap((item) =>
+    item.diagnostics.map((diagnostic) => ({
+      path: item.path,
+      line: 1,
+      severity: diagnostic.severity,
+      message: diagnostic.message,
+      ruleId: "document",
+      where: diagnostic.where,
+      target: diagnostic.target,
     })),
   );
 }
@@ -124,5 +146,5 @@ function plural(count: number, word: string): string {
 /** Quiet line for diagrams whose warnings are hidden. It names no warning. */
 export function mutedWarningNote(count: number): string {
   if (count <= 0) return "";
-  return count === 1 ? "1 diagram has muted warnings" : `${count} diagrams have muted warnings`;
+  return count === 1 ? "1 file has muted warnings" : `${count} files have muted warnings`;
 }

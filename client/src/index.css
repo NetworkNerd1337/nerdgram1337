@@ -4137,6 +4137,12 @@ path.is-dimmed {
   pointer-events: none;
 }
 
+/* A document preview starts with its title at the top left. */
+.card-thumb-frame:has(.cable-card-preview) .diagram-card-health {
+  left: auto;
+  right: 0.45rem;
+}
+
 .list-row .diagram-card-health {
   position: static;
   display: inline-block;
@@ -11729,6 +11735,21 @@ path.is-inspected {
   border: 1px solid var(--banner-warn-line);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
+}
+.check-warnings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 0.35rem;
+}
+.cable-warnings.is-muted {
+  background: var(--bg-elevated);
+  border-color: var(--line);
+}
+.is-muted > .check-warnings-head {
+  margin: 0;
 }
 .cable-hint {
   margin: 0.35rem 0 0;

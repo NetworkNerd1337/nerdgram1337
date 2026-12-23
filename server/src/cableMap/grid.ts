@@ -260,8 +260,21 @@ const COPPER_CONNECTOR = /^rj45$/i;
 export function validateMap(doc: CableMapDocument): CableWarning[] {
   const warnings: CableWarning[] = [];
   const seen = new Map<string, string>();
+  const labels = new Set<string>();
+  const trunks = new Map(doc.trunks.map((trunk) => [trunk.id, trunk]));
   const size = doc.panelSize > 0 ? doc.panelSize : DEFAULT_PANEL_SIZE;
   for (const run of doc.runs) {
+    const label = run.label.trim().toLowerCase();
+    if (label && labels.has(label)) warnings.push({ runId: run.id, message: `Cable ID ${run.label.trim()} is on more than one run.` });
+    labels.add(label);
+    if (run.trunkId.trim()) {
+      const trunk = trunks.get(run.trunkId);
+      const strand = Number(run.strand);
+      if (!trunk) warnings.push({ runId: run.id, message: `${nameOf(run)} is on fiber cable ${run.trunkId}, which is not on the map.` });
+      else if (Number.isInteger(strand) && strand > trunk.strands) {
+        warnings.push({ runId: run.id, message: `${nameOf(run)} is on strand ${strand} of ${trunk.label || trunk.id}, which has ${trunk.strands}.` });
+      }
+    }
     if (endMissing(run.source, false)) warnings.push({ runId: run.id, message: `${nameOf(run)} is missing a source panel and port.` });
     if (endMissing(run.destination, true)) warnings.push({ runId: run.id, message: `${nameOf(run)} is missing a destination panel, port, or outlet.` });
     for (const end of [run.source, run.destination]) {

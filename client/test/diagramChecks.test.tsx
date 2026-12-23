@@ -394,7 +394,7 @@ describe("diagram checks panel", () => {
     await settle();
     expect(summaryText()).toContain("warning");
     expect(summaryText()).not.toContain("Quiet.mmd");
-    expect(document.body.textContent).toContain("1 diagram has muted warnings");
+    expect(document.body.textContent).toContain("1 file has muted warnings");
     expect(document.body.textContent).toContain("Quiet.mmd");
     const quiet = [...document.querySelectorAll("a")].find((link) => link.textContent === "Quiet.mmd");
     expect(quiet?.textContent).toBe("Quiet.mmd");

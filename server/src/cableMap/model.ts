@@ -1,6 +1,7 @@
 /**
  * Cable map documents. A map is a `.cablemap.json` file. It is not a diagram.
  */
+import { readWarningsMuted } from "../documentMute.js";
 import {
   readClosures,
   readSplices,
@@ -90,6 +91,8 @@ export type CableMapDocument = {
   rackElevations?: string[];
   /** Strand-to-strand splices inside a splice point. Omitted when empty. */
   splices?: FiberSplice[];
+  /** Check warnings are hidden for this document. Omitted when they are not. */
+  warningsMuted?: true;
 };
 
 export type CableWarning = {
@@ -275,6 +278,7 @@ export function normalizeDocument(value: unknown): CableMapDocument | null {
     runs,
     trunks,
     ...(tags ? { tags } : {}),
+    ...readWarningsMuted(record),
     ...(strands ? { strands } : {}),
     ...(closures ? { closures } : {}),
     ...(splices ? { splices } : {}),

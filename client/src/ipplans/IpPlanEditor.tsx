@@ -302,7 +302,10 @@ export function IpPlanEditor({
   });
   const [rackLinksOpen, setRackLinksOpen] = useState(false);
   const linked = useLinkedRacks(doc?.rackElevations ?? NO_LINKS);
-  const linkedRackContext = useMemo(() => rackHostContext((linked.racks ?? []).map((rack) => rack.document)), [linked.racks]);
+  const linkedRackContext = useMemo(
+    () => ({ ...rackHostContext((linked.racks ?? []).map((rack) => rack.document)), missingRacks: linked.missing }),
+    [linked.racks, linked.missing],
+  );
   /** Overlaps with no approval stop every save until someone allows them or changes a prefix. */
   const blockingOverlaps = doc ? unapprovedOverlaps(doc) : [];
   const blocked = blockingOverlaps.length > 0;
@@ -460,7 +463,7 @@ export function IpPlanEditor({
         (err: unknown) => {
           if (dead) return;
           const fallback = err instanceof Error ? err.message : "The file could not be read";
-          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback}.`);
+          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback.replace(/\.$/, "")}.`);
           setDoc(null);
         },
       )
@@ -1426,6 +1429,7 @@ export function IpPlanEditor({
                 onJump={jumpTo}
                 onFindFree={readOnly ? undefined : findFreeFromMap}
                 rackContext={linkedRackContext}
+                onChange={readOnly ? undefined : setDoc}
               />
             ) : view === "plan" ? (
               <IpPlanPlanFields

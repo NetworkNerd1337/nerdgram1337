@@ -237,6 +237,8 @@ export type HostCheckContext = {
    * name, in canonical text. Null or absent skips the address check.
    */
   rackAddresses?: ReadonlyMap<string, readonly string[]> | null;
+  /** Linked rack elevations that could not be read, as library paths. */
+  missingRacks?: readonly string[];
 };
 
 /** The check context for a plan's linked rack elevations. Empty when it links none. */

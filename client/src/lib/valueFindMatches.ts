@@ -1,4 +1,5 @@
 import type { FindDocument, FindKind, FindMatch, FindResult, FindTarget } from "../../../server/src/valueFind.ts";
+import { toolKindOfPath, type ToolKind } from "../../../server/src/toolKinds.ts";
 import { libraryEditHref } from "./circuitPaths";
 import { editorHref } from "./diagramSearch";
 import { displayName } from "./paths";
@@ -113,6 +114,20 @@ export const KIND_LABELS: Record<FindKind, string> = {
   racks: "Rack elevation",
   ipplan: "IP and VLAN plan",
 };
+
+const KIND_OF_TOOL: Record<ToolKind, FindKind> = {
+  cablemaps: "cablemap",
+  circuits: "circuits",
+  runbooks: "runbook",
+  racks: "racks",
+  ipplans: "ipplan",
+};
+
+/** The document kind a library path names. Anything that is not a tool document is a diagram. */
+export function fileKind(path: string): FindKind {
+  const tool = toolKindOfPath(path);
+  return tool ? KIND_OF_TOOL[tool] : "diagram";
+}
 
 /** Most value rows the command palette lists. */
 export const PALETTE_VALUE_ROWS = 12;

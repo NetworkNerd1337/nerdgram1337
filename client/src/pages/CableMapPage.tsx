@@ -10,6 +10,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
+import { LibraryHealthContext } from "../lib/libraryHealth";
 import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
@@ -68,7 +69,7 @@ export function CableMapPage() {
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
-  const { attentionCount } = useDiagramLintSummary(revision);
+  const { attentionCount, health } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
   const onFolderDrag = useCallback((drag: CableFolderDrag | null) => setFolderDrag(drag), []);
@@ -334,19 +335,21 @@ export function CableMapPage() {
           <RestoredNotice name={restoredNoticeFrom(location.state)!} />
         ) : null}
         {mode === "start" ? (
-          <CableStart
-            maps={cableMaps}
-            query={query}
-            namesOnly={namesOnly}
-            onQuery={setQuery}
-            onDraft={openCreate}
-            tree={tree}
-            favorites={favorites}
-            loading={loading}
-            error={error}
-            onChanged={() => refreshQuiet()}
-            onFolderDrag={onFolderDrag}
-          />
+          <LibraryHealthContext.Provider value={health}>
+            <CableStart
+              maps={cableMaps}
+              query={query}
+              namesOnly={namesOnly}
+              onQuery={setQuery}
+              onDraft={openCreate}
+              tree={tree}
+              favorites={favorites}
+              loading={loading}
+              error={error}
+              onChanged={() => refreshQuiet()}
+              onFolderDrag={onFolderDrag}
+            />
+          </LibraryHealthContext.Provider>
         ) : null}
         {mode === "data" ? <CableFromData onDraft={openCreate} /> : null}
       </main>

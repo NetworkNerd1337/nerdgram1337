@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import {
   Fragment,
   useEffect,
@@ -498,31 +499,27 @@ export function RackTableGrid({
               ))}
             </datalist>
           ))}
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 || fromPlans.length > 0 || fromLinks.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning, index) => (
-              <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
-            ))}
-            {fromLinks.map((warning, index) => (
-              <p key={`link-${index}`}>
-                {warning.message}{" "}
-                <Link className="rack-plan-open" to={portLinkHref(warning.link)} aria-label={`Open ${warning.link.name} at ${warning.link.where}`}>
-                  Open {warning.link.where}
-                </Link>
-              </p>
-            ))}
-            {fromPlans.map((warning, index) => (
-              <p key={`plan-${warning.deviceId}-${index}`}>
-                {warning.message}{" "}
-                <Link className="rack-plan-open" to={ipPlanEditHref(warning.planPath)} aria-label={`Open ${warning.planName} in IP plan`}>
-                  Open in IP plan
-                </Link>
-              </p>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length + fromPlans.length + fromLinks.length} onChange={locked ? undefined : onChange}>
+        {warnings.map((warning, index) => (
+          <p key={`${warning.rowId}-${index}`}>{warning.message}</p>
+        ))}
+        {fromLinks.map((warning, index) => (
+          <p key={`link-${index}`}>
+            {warning.message}{" "}
+            <Link className="rack-plan-open" to={portLinkHref(warning.link)} aria-label={`Open ${warning.link.name} at ${warning.link.where}`}>
+              Open {warning.link.where}
+            </Link>
+          </p>
+        ))}
+        {fromPlans.map((warning, index) => (
+          <p key={`plan-${warning.deviceId}-${index}`}>
+            {warning.message}{" "}
+            <Link className="rack-plan-open" to={ipPlanEditHref(warning.planPath)} aria-label={`Open ${warning.planName} in IP plan`}>
+              Open in IP plan
+            </Link>
+          </p>
+        ))}
+      </CheckWarnings>
       {columnsOpen ? (
         <Modal
           title={`${spec.label} columns`}

@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/Modal";
@@ -497,7 +498,7 @@ export function FiberStrandsView({
           <StrandTraceList trace={trace} title={`Trace of ${trunk.label || trunk.id} strand ${tracing}`} onClose={() => setTracing(0)} />
         </div>
       ) : null}
-      <FiberWarnings warnings={warnings} />
+      <FiberWarnings doc={doc} warnings={warnings} onChange={readOnly ? undefined : onChange} />
       {addDialog}
       {bulkOpen ? (
         <Modal
@@ -551,18 +552,22 @@ const STRAND_LABELS: Record<StrandField, string> = {
   notes: "Notes",
 };
 
-export function FiberWarnings({ warnings }: { warnings: readonly string[] }) {
+export function FiberWarnings({
+  doc,
+  warnings,
+  onChange,
+}: {
+  doc: CableMapDocument;
+  warnings: readonly string[];
+  onChange?: (next: CableMapDocument) => void;
+}) {
   return (
-    <div role="status" aria-live="polite">
-      {warnings.length > 0 ? (
-        <div className="cable-warnings">
-          {warnings.slice(0, 40).map((warning, index) => (
-            <p key={`${index}-${warning}`}>{warning}</p>
-          ))}
-          {warnings.length > 40 ? <p>{warnings.length - 40} more.</p> : null}
-        </div>
-      ) : null}
-    </div>
+    <CheckWarnings doc={doc} count={warnings.length} onChange={onChange}>
+      {warnings.slice(0, 40).map((warning, index) => (
+        <p key={`${index}-${warning}`}>{warning}</p>
+      ))}
+      {warnings.length > 40 ? <p>{warnings.length - 40} more.</p> : null}
+    </CheckWarnings>
   );
 }
 

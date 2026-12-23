@@ -1,3 +1,4 @@
+import type { DocumentHealthPass, DocumentHealthSummary } from "../../server/src/documentDiagnostics.ts";
 import type { CableMapDocument } from "../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../server/src/circuits/model.ts";
 import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
@@ -354,6 +355,7 @@ export const api = {
       diagrams: { path: string; diagnostics: LintDiagnostic[] }[];
       unreadable?: UnreadableDiagram[];
       muted?: string[];
+      documents?: DocumentHealthPass;
     }>("/api/diagram-lint"),
   diagramLintSummary: () =>
     request<{
@@ -366,6 +368,8 @@ export const api = {
       unreadable: number | null;
       muted: number | null;
       diagrams: { path: string; errors: number; warnings: number; parse: boolean; muted: boolean }[] | null;
+      /** Null or absent until the documents have been checked. */
+      documents?: DocumentHealthSummary | null;
     }>("/api/diagram-lint/summary"),
   listExporters: () =>
     request<{

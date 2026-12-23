@@ -1,3 +1,5 @@
+import { CheckWarnings } from "../components/CheckWarnings";
+import { documentWarningsMuted } from "../../../server/src/documentMute.ts";
 import { useMemo } from "react";
 import { formatCount } from "../../../server/src/ipplans/address.ts";
 import {
@@ -136,6 +138,7 @@ export function IpPlanOverview({
   onModeChange,
   onJump,
   onFindFree,
+  onChange,
   rackContext,
 }: {
   doc: IpPlanDocument;
@@ -147,6 +150,8 @@ export function IpPlanOverview({
   onJump?: (target: IpPlanJump) => void;
   /** Open Next free subnet for a block and VRF, from a free cell on the map. */
   onFindFree?: (block: string, vrf: string) => void;
+  /** Saves a mute of the check warnings. Left out when the plan is read-only. */
+  onChange?: (next: IpPlanDocument) => void;
   /** Device names and management addresses from the linked rack elevations, for the host checks. */
   rackContext?: HostCheckContext;
 }) {
@@ -177,34 +182,34 @@ export function IpPlanOverview({
         ))}
       </dl>
       {!presenting ? (
-        <div role="status" aria-live="polite">
-          {warnings.length > 0 ? (
-            <div className="cable-warnings ipplan-warnings">
-              <p className="ipplan-warnings-title">
-                {plural(warnings.length, "check needs", "checks need")} a look. Choose one to open its row.
-              </p>
-              <ul>
-                {warnings.map((warning, index) => (
-                  <li key={`${warning.table ?? "plan"}-${warning.rowId ?? ""}-${index}`}>
-                    {onJump ? (
-                      <button
-                        type="button"
-                        className="ipplan-link-button"
-                        onClick={() => onJump({ table: warning.table, rowId: warning.rowId, column: warning.column })}
-                      >
-                        {warning.message}
-                      </button>
-                    ) : (
-                      warning.message
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="cable-hint">No checks need a look.</p>
-          )}
-        </div>
+        <>
+          <CheckWarnings
+            doc={doc}
+            count={warnings.length}
+            title={`${plural(warnings.length, "check needs", "checks need")} a look. Choose one to open its row.`}
+            className="ipplan-warnings"
+            onChange={onChange}
+          >
+            <ul>
+              {warnings.map((warning, index) => (
+                <li key={`${warning.table ?? "plan"}-${warning.rowId ?? ""}-${index}`}>
+                  {onJump ? (
+                    <button
+                      type="button"
+                      className="ipplan-link-button"
+                      onClick={() => onJump({ table: warning.table, rowId: warning.rowId, column: warning.column })}
+                    >
+                      {warning.message}
+                    </button>
+                  ) : (
+                    warning.message
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CheckWarnings>
+          {warnings.length === 0 && !documentWarningsMuted(doc) ? <p className="cable-hint">No checks need a look.</p> : null}
+        </>
       ) : null}
       {onModeChange && overview.length > 0 ? (
         <div className="ipplan-overview-switch">

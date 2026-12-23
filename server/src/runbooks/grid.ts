@@ -281,6 +281,14 @@ export function validateRunbook(doc: RunbookDocument): RunbookWarning[] {
       warnings.push({ stepId: step.id, message: `The duration for ${label} is not a number of minutes.` });
     }
   });
+  const planned = runbookSummary(doc).minutes;
+  if (planned !== null && start !== null && end !== null && end > start && planned > end - start) {
+    warnings.push({
+      stepId: null,
+      field: "plannedEnd",
+      message: `The steps take ${formatMinutes(planned)}, longer than the planned window of ${formatMinutes(end - start)}.`,
+    });
+  }
   return warnings;
 }
 

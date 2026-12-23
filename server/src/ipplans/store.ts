@@ -98,7 +98,7 @@ async function walk(dir: string, prefix: string, out: IpPlanSummary[]): Promise<
       out.push({
         path: rel,
         name: entry.name,
-        mtimeMs: 0,
+        mtimeMs: (await fs.stat(abs).catch(() => null))?.mtimeMs ?? 0,
         subnets: 0,
         vlans: 0,
         site: "",

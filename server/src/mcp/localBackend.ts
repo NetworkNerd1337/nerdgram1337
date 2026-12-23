@@ -1,5 +1,7 @@
 import { createGeneratedDiagram, importInputFromBody, refreshGeneratedDiagram, upsertGeneratedDiagram } from "../diagramDataFiles.js";
 import { lintWorkspaceCached } from "../diagramLintCache.js";
+import { lintDocument, lintDocuments } from "../documentHealth.js";
+import { toolKindOfPath } from "../toolKinds.js";
 import * as historyApi from "../historyApi.js";
 import { lintDiagramSource, unsavableDiagramMessage } from "../mermaidSyntax.js";
 import { readLinkedDoc } from "../linkedDocLoader.js";
@@ -135,6 +137,7 @@ export function createLocalBackend(options: {
     },
     async lint(input) {
       oneOfPathOrSource(input, "lint");
+      if (input.path && input.source == null && toolKindOfPath(input.path)) return lintDocument(input.path);
       const paths = walkFiles(await store.buildTree()).map((file) => file.path);
       if (input.source != null) {
         if (input.source.length > 512 * 1024) throw httpFail(400, "source is too large", "invalid");
@@ -147,11 +150,15 @@ export function createLocalBackend(options: {
           diagnostics: await lintDiagramSource(file.content, { diagramPaths: paths, sourcePath: file.path, linkedDocs: readLinkedDoc }),
         };
       }
-      return lintWorkspaceCached({
-        files: paths.map((filePath) => ({ path: filePath })),
-        stat: (filePath) => statWorkspaceFile(filePath),
-        read: async (filePath) => store.readFile(filePath),
-      });
+      const [pass, documents] = await Promise.all([
+        lintWorkspaceCached({
+          files: paths.map((filePath) => ({ path: filePath })),
+          stat: (filePath) => statWorkspaceFile(filePath),
+          read: async (filePath) => store.readFile(filePath),
+        }),
+        lintDocuments(),
+      ]);
+      return { ...pass, documents };
     },
     async render(input: RenderArgs) {
       oneOfPathOrSource(input, "render");

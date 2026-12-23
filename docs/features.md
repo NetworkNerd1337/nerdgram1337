@@ -139,6 +139,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [IP and VLAN plan templates](#ip-and-vlan-plan-templates)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
+  - [Document checks](#document-checks)
   - [Check cache](#check-cache)
   - [Problem-count badge](#problem-count-badge)
   - [The open diagram](#the-open-diagram)
@@ -797,8 +798,8 @@ You can drag a bookmark folder in the sidebar and in **Settings → Bookmarks**.
 The **Diagram health** link carries the problem count. It reads `GET /api/diagram-lint/summary`.
 
 - The count is hidden until a check has run, and a zero is shown only after a check that found nothing.
-- The count is the number of diagrams with a problem, not each problem.
-- A warning that is muted on that diagram is left out of the count. An error is not.
+- The count is the number of diagrams and documents with a problem, not each problem.
+- A warning that is muted in that file is left out of the count. An error is not.
 - An old `?attention=1` link opens Diagram health. There is no separate Needs attention view.
 
 ### File and folder menu
@@ -1139,7 +1140,7 @@ The Paste Mermaid page heading is **What do you want to diagram?**, with a short
 
 The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**.
 
-The Syntax Reference Library opens in its own tab and has no back button. Diagram health stays in the dashboard view, so it shows **About**, **Docs**, **Support**, **Commands**, and **Rule settings** without a back button. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
+The Syntax Reference Library opens in its own tab and has no back button. Diagram health shows **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, and **Rule settings**. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
 
 If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. Under those rows, a sentence explains any state the badge does not cover: the newer release's name when an upgrade is available, a skipped release, an install newer than the latest release, a check that failed or could not reach GitHub, checks turned off, no check yet, or no stable release yet. When the badge reads **latest**, there is no sentence, because it would only repeat the version and code name. The update checkboxes in About do not repeat the version line that **Settings** shows above them.
 
@@ -1269,34 +1270,51 @@ History, Compare, trash, Diagram health's last checked line, GitHub sync's last 
 
 ### Diagram health page
 
-**Diagram health** (`/health`) is the library-wide check. Its link is under **Tools** in the sidebar, after Config explorer.
+**Diagram health** (`/health`) is the library-wide check. It covers every document type: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. Its link is under **Tools** in the sidebar, after Config explorer.
 
-The page header is **About**, **Docs**, **Support**, **Commands**, and **Rule settings**. There is no **Back to dashboard**, because the page stays in the dashboard view. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
+The page header is **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, and **Rule settings**. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
 
-Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Every diagram looks good**.
+Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Everything looks good**.
 
-A summary strip shows how many diagrams were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). Filters narrow the list by severity, by folder, and by name.
+A summary strip shows how many files were checked, and the error, warning, unreadable, and muted counts, plus when the library was last checked. That time uses [Date and time format](#date-and-time-format). Filters narrow the list by severity, by type, by folder, and by name.
 
-Findings are grouped by diagram.
+Findings are grouped by file, and each group names its type.
 
-- A line link opens the editor on that line.
+- A diagram finding gives the line, and the link opens the editor on that line.
+- A document finding gives the part of the document, such as **Schedule** or **Devices**, and the link opens the editor on that row. See [Document checks](#document-checks).
 - Groups collapse. **Expand all** and **Collapse all** use the same control as the folder tree.
 - A click that names a diagram that is not in this library is a warning, with a hint to use **Link to diagram** or **Repair links**.
 - **Repair links** is there when a diagram link is broken.
 - Files that could not be read are listed in plain words.
-- Muted diagrams are named without repeating the warning text.
+- Muted files are named without repeating the warning text.
 
-**Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for warning rules. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+**Rule settings** opens `/settings#diagram-checks`, which is only the on/off switches for the diagram warning rules. They do not change document checks. Those switches stay in this browser. The sidebar link for them is **Check rules**, so it is not the results page.
+
+### Document checks
+
+Diagram health runs the same checks on a tool document that its editor shows under the table, so the two always agree. All of them are warnings. Only one stops a save in the editor: two subnets that overlap in an IP and VLAN plan, until the overlap is allowed.
+
+| Document | What is checked |
+| --- | --- |
+| Cable map | A Cable ID on more than one run, a port used twice, port numbers that cannot be right, fiber cables and strands that are not on the map or are past the cable's count, splices, a linked rack elevation that is missing, a device or port that is not on the linked rack, and a circuit that is in no inventory |
+| Circuit inventory | A blank or repeated circuit ID, dates that cannot be read, a contract term that has ended or is close, and a circuit whose ends do not match the cable maps and IP plans that use it |
+| Change runbook | A blank change number, a missing backout plan, justification, Rollback step, or Validation step, a step with no task, times and durations that cannot be read, a planned end before its start, and steps that take longer than the planned window |
+| Rack elevation | Devices that overlap or do not fit, space, weight, power, and port problems, a serial number, asset tag, or management address on more than one device, a management address that is not valid, and ports and addresses that disagree with linked cable maps and IP plans |
+| IP and VLAN plan | Overlapping or invalid subnets, gateways, DHCP ranges, VLANs, and host addresses, and a linked rack elevation that is missing or disagrees with the plan |
+
+A document file that is not valid JSON, or is not the kind its name says, is an **error**. Its dashboard card gets the same red count and border as a diagram with an error.
 
 ### Check cache
 
-The check keeps a memory cache. A second pass over an unchanged library does not re-read or re-parse the files. Editing one diagram parses that diagram again. Renaming or deleting a diagram updates broken-link findings from the click targets already parsed. An edit made outside the app, in a file manager or `git pull`, is seen on the next full check, and on the check that runs when the server starts, because the file's size or modification time changed. The cache is discarded when the process stops. It is not written under `.meta`. `GET /api/diagram-lint` returns `checked`, `relinted`, `durationMs`, and `cachedAt`.
+The check keeps a memory cache. A second pass over an unchanged library does not re-read or re-parse the files. Editing one diagram parses that diagram again. Renaming or deleting a diagram updates broken-link findings from the click targets already parsed. An edit made outside the app, in a file manager or `git pull`, is seen on the next full check, and on the check that runs when the server starts, because the file's size or modification time changed. The cache is discarded when the process stops. It is not written under `.meta`. `GET /api/diagram-lint` returns `checked`, `relinted`, `durationMs`, and `cachedAt` for the diagrams, and the same kind of result for the other document types under `documents`.
+
+Tool documents have their own cache. A document is read again when it changes, or when a document it is checked against changes, such as the cable maps for a circuit inventory.
 
 `relinted` is how many files were parsed on that pass. A diagram that links an IP plan, cable map, or circuit inventory is checked against it again when that document is saved, renamed, moved, trashed, or changed outside the app, without parsing the diagram again. The cache notices from the document's size and modification time. Circuit term warnings are worked out again when the day changes, so a result from an earlier day never hides one. `GET /api/diagram-lint/summary` is what the dashboard reads. When diagrams were saved, renamed, moved, or deleted in NerdGram, that request re-parses only those files and patches the last result. It does not parse the rest of the library.
 
 ### Problem-count badge
 
-The problem-count badge on **Diagram health** does not run a library-wide check. It reads `GET /api/diagram-lint/summary`. Mute, unmute, and other edits show up on the next read, including after a reload, without opening Diagram health. If no check has run since the server started, or a check found nothing, the link is just **Diagram health**. After a check that found problems, it shows that number, such as **Diagram health (3)**. The number is how many diagrams are in that list. It appears and disappears as that number changes, and the row stays one line. The accessible name is **Diagram health** when there is no count, and **Diagram health, 3 issues** when there is one.
+The problem-count badge on **Diagram health** does not run a library-wide check. It reads `GET /api/diagram-lint/summary`. Mute, unmute, and other edits show up on the next read, including after a reload, without opening Diagram health. If no check has run since the server started, or a check found nothing, the link is just **Diagram health**. After a check that found problems, it shows that number, such as **Diagram health (3)**. The number is how many diagrams and documents are in that list. It appears and disappears as that number changes, and the row stays one line. The accessible name is **Diagram health** when there is no count, and **Diagram health, 3 issues** when there is one.
 
 ### The open diagram
 
@@ -1306,9 +1324,11 @@ The code pane still checks the diagram you are editing. That check is not the li
 
 **Mute warnings** on the problems list under the code pane hides that diagram's warnings. **Unmute** puts them back. The switch is there when the diagram has warnings, or when warnings are already muted. While they are muted, the editor shows **Warnings muted** and **Unmute**, and it does not show a warning count or warning marks in the code. The dashboard counts and the Diagram health badge drop that diagram's warnings. `nerdgram lint`, `POST /api/lint`, and `GET /api/diagram-lint` omit them too. Other diagrams are unchanged. Errors are never muted.
 
-A muted diagram that gains a parse error still shows that error, and it still appears in Diagram health for the error. The open checks panel and Diagram health can say how many diagrams have muted warnings and name those files. They do not repeat the warning text.
+A muted diagram that gains a parse error still shows that error, and it still appears in Diagram health for the error. The open checks panel and Diagram health can say how many files have muted warnings and name them. They do not repeat the warning text.
 
-The mute is a Mermaid comment, so the rendered picture does not change:
+Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have the same switch, on the warnings under the table. It covers every check in that document. It is saved in the document as `"warningsMuted": true`, so it travels with the file. **Undo** takes it back. A read-only document and Present do not show the button.
+
+In a diagram the mute is a Mermaid comment, so the rendered picture does not change:
 
 ```text
 %% nerdgram: warnings=muted
@@ -1374,7 +1394,7 @@ A diagram that links an [IP and VLAN plan](#link-a-diagram-to-an-ip-plan), a [ca
 
 A thumbnail whose file could not be read still shows **Can't read file**, with the reason and **Retry**. A thumbnail whose diagram cannot be drawn shows a **Parse error** badge, and the card border is the same red as that badge. A diagram that still draws, but has error-level check problems, shows a red error count and the same red border. Warnings that are not muted show a yellow pill, such as **3 warnings**, and a yellow border. The yellow is the warning color already used for checks, and the pill text is dark in the light theme and the dark theme. Muted warnings add no pill and no yellow border. An error hides the warning pill.
 
-The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment.
+The card reads the workspace check summary, the same one Diagram health and its sidebar badge use. Opening the dashboard re-checks only diagrams that changed in NerdGram, so a mute or unmute updates the yellow pill without a library-wide check. A folder, a search result, and a list row use the same treatment. So do the cards of every tool document, on the dashboard and on each tool's start screen.
 
 A header that cannot be parsed shows **Settings error** on the grid and in the list, with that same red border. Hovering the pill says the settings block at the top of the file (front matter) has an error, and it includes the line when the file has one. It does not say **Parse error**. **Parse error** stays the badge when Mermaid cannot draw the diagram, on the card and in the list. A syntax error is not shown as a count such as **1 error**. When the header is the only problem and the diagram body can still be drawn, the thumbnail draws the body and leaves the broken header out, so the card is not left on Preview unavailable.
 

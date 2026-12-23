@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { attentionBadgeCount } from "../lib/attention";
+import { healthByPath } from "../lib/libraryHealth";
 
 type DiagramLintSummary = Awaited<ReturnType<typeof api.diagramLintSummary>>;
 
@@ -27,6 +28,9 @@ export function useDiagramLintSummary(revision: number) {
     };
   }, [revision]);
   const attentionCount =
-    summary?.status === "ready" && summary.checked != null ? attentionBadgeCount(summary.diagrams) : null;
-  return { summary, attentionCount };
+    summary?.status === "ready" && summary.checked != null
+      ? attentionBadgeCount(summary.diagrams) + attentionBadgeCount(summary.documents?.items)
+      : null;
+  const health = useMemo(() => healthByPath(summary), [summary]);
+  return { summary, attentionCount, health };
 }

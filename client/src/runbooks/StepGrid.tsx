@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import {
   useEffect,
   useId,
@@ -394,15 +395,11 @@ export function StepGrid({
               ))}
             </datalist>
           ))}
-      <div role="status" aria-live="polite">
-        {warnings.length > 0 ? (
-          <div className="cable-warnings">
-            {warnings.map((warning) => (
-              <p key={`${warning.stepId}-${warning.message}`}>{warning.message}</p>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      <CheckWarnings doc={doc} count={warnings.length} onChange={locked ? undefined : onChange}>
+        {warnings.map((warning) => (
+          <p key={`${warning.stepId}-${warning.message}`}>{warning.message}</p>
+        ))}
+      </CheckWarnings>
       {columnsOpen ? (
         <Modal
           title="Columns"

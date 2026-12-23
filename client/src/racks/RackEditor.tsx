@@ -403,7 +403,7 @@ export function RackEditor({
         (err: unknown) => {
           if (dead) return;
           const fallback = err instanceof Error ? err.message : "The file could not be read";
-          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback}.`);
+          setReadError(readFailureMessage(filePath, err) ?? `Couldn't read \`${filePath}\`. ${fallback.replace(/\.$/, "")}.`);
           setDoc(null);
         },
       )
@@ -1159,7 +1159,7 @@ export function RackEditor({
             aria-labelledby={`racks-tab-${view}`}
           >
             {view === "elevation" ? (
-              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} menuFor={drawingMenu} />
+              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} menuFor={drawingMenu} onChange={readOnly ? undefined : setDoc} />
             ) : view === "site" ? (
               <RackSite
                 key={linkKey}

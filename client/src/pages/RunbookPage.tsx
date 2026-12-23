@@ -9,6 +9,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
+import { LibraryHealthContext } from "../lib/libraryHealth";
 import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
@@ -85,7 +86,7 @@ export function RunbookPage() {
   const runbooks = (loadedRunbooks ?? NO_RUNBOOKS) as RunbookIndex[];
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
-  const { attentionCount } = useDiagramLintSummary(revision);
+  const { attentionCount, health } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
   const onFolderDrag = useCallback((drag: CableFolderDrag | null) => setFolderDrag(drag), []);
@@ -303,18 +304,20 @@ export function RunbookPage() {
         </header>
         {mode === "start" && restoredNoticeFrom(location.state) ? <RestoredNotice name={restoredNoticeFrom(location.state)!} /> : null}
         {mode === "start" ? (
-          <RunbookStart
-            runbooks={runbooks}
-            query={query}
-            namesOnly={namesOnly}
-            onQuery={setQuery}
-            tree={tree}
-            favorites={favorites}
-            loading={loading}
-            error={error}
-            onChanged={() => refreshQuiet()}
-            onFolderDrag={onFolderDrag}
-          />
+          <LibraryHealthContext.Provider value={health}>
+            <RunbookStart
+              runbooks={runbooks}
+              query={query}
+              namesOnly={namesOnly}
+              onQuery={setQuery}
+              tree={tree}
+              favorites={favorites}
+              loading={loading}
+              error={error}
+              onChanged={() => refreshQuiet()}
+              onFolderDrag={onFolderDrag}
+            />
+          </LibraryHealthContext.Provider>
         ) : null}
         {mode === "import" ? <RunbookImport onDraft={openCreate} /> : null}
       </main>

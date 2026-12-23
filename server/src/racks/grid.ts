@@ -1,3 +1,4 @@
+import { hostAddressText } from "../ipplans/hosts.js";
 import { followDevicePorts, nextPortName, portNameTaken, portProblems, rackOfDevice } from "./ports.js";
 import {
   PORT_MODE_CHOICES,
@@ -486,8 +487,27 @@ export function validateRackElevation(doc: RackElevationDocument): RackWarning[]
   });
 
   const outletUse = new Map<string, string>();
+  const identity = new Map<string, string>();
   doc.devices.forEach((device, index) => {
     const label = rowName("devices", device, index);
+    const address = device.mgmtAddress.trim();
+    const parsed = hostAddressText(address);
+    // A host name in this column is left alone. Only text written as an IPv4 address is checked.
+    if (address && !parsed && /^[\d./]+$/.test(address)) {
+      warnings.push({ table: "devices", rowId: device.id, message: `${label}: management address ${address} is not a valid address.` });
+    }
+    for (const [what, value] of [
+      ["serial number", device.serial.trim()],
+      ["asset tag", device.assetTag.trim()],
+      ["management address", parsed ?? ""],
+    ] as const) {
+      if (!value || /^(n\/?a|none|tbd|unknown|-+|\?+)$/i.test(value)) continue;
+      const key = `${what}\n${value.toLowerCase()}`;
+      const first = identity.get(key);
+      if (first) {
+        warnings.push({ table: "devices", rowId: device.id, message: `${label}: ${what} ${value} is also on ${tableRowLabel(doc, "devices", first)}.` });
+      } else identity.set(key, device.id);
+    }
     if (!device.rack.trim()) {
       warnings.push({ table: "devices", rowId: device.id, message: `${label} has no rack.` });
     }

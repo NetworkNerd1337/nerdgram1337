@@ -2,6 +2,7 @@
  * Response bodies and request examples for the OpenAPI document.
  * Field names match the JSON the handlers return.
  */
+import { TOOL_KINDS } from "./toolKinds.js";
 
 const rowIssue = {
   type: "object",
@@ -318,7 +319,7 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
   applyLinkRepairs: { $ref: "#/components/schemas/LinkRepairPlan" },
   lintWorkspace: {
     type: "object",
-    description: "One diagram returns path and diagnostics. The whole workspace returns checked, diagrams, unreadable, and muted. muted is paths only, with no warning text. Muted warnings are omitted. Errors stay.",
+    description: "One diagram returns path and diagnostics. One tool document returns path, kind, diagnostics, and muted, and its diagnostics have the shape under documents. The whole workspace returns checked, diagrams, unreadable, and muted for the diagrams, and documents for the tool documents. muted is paths only, with no warning text. Muted warnings are omitted. Errors stay.",
     properties: {
       path: { type: "string" },
       diagnostics: { type: "array", items: lintDiagnostic },
@@ -353,6 +354,42 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
         type: "array",
         items: { type: "string" },
         description: "Diagrams whose warnings are muted. Paths only, with no warning text.",
+      },
+      documents: {
+        type: "object",
+        description: "Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans.",
+        properties: {
+          checked: { type: "integer" },
+          relinted: { type: "integer", description: "Documents read and checked on this pass." },
+          items: {
+            type: "array",
+            description: "Documents with a finding.",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                kind: { type: "string", enum: [...TOOL_KINDS] },
+                diagnostics: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      severity: { type: "string", enum: ["error", "warning"], description: "error is a file that is not the document its name says." },
+                      message: { type: "string" },
+                      where: { type: "string", description: "The part of the document, such as Devices. Blank for the whole file." },
+                      target: { type: "object", description: "The tab, row, and field the editor opens." },
+                    },
+                    required: ["severity", "message", "where"],
+                  },
+                },
+              },
+              required: ["path", "kind", "diagnostics"],
+            },
+          },
+          unreadable: { type: "array", items: { type: "object", properties: { path: { type: "string" }, code: { type: "string" }, message: { type: "string" } }, required: ["path", "code", "message"] } },
+          muted: { type: "array", items: { type: "string" } },
+        },
+        required: ["checked", "relinted", "items", "unreadable", "muted"],
       },
     },
   },

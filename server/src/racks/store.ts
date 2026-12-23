@@ -102,7 +102,7 @@ async function walk(dir: string, prefix: string, out: RacksSummary[]): Promise<v
       out.push({
         path: rel,
         name: entry.name,
-        mtimeMs: 0,
+        mtimeMs: (await fs.stat(abs).catch(() => null))?.mtimeMs ?? 0,
         racks: 0,
         devices: 0,
         pdus: 0,

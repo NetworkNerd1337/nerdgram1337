@@ -1,3 +1,4 @@
+import { CheckWarnings } from "../components/CheckWarnings";
 import { useId, useMemo, type MouseEvent } from "react";
 import { ELEVATION_FACE_CHOICES, elevationRows, rackElevationSvg, type ElevationFace } from "../../../server/src/racks/elevation.ts";
 import { rackElevationSummary, validateRackElevation } from "../../../server/src/racks/grid.ts";
@@ -44,11 +45,14 @@ export function RackElevationView({
   onView,
   presenting = false,
   menuFor,
+  onChange,
 }: {
   doc: RackElevationDocument;
   view: ElevationView;
   onView: (next: ElevationView) => void;
   presenting?: boolean;
+  /** Saves a mute of the check warnings. Left out when the document is read-only. */
+  onChange?: (next: RackElevationDocument) => void;
   /** The right-click menu of a rack, device, or PDU in the picture. Left out in Present. */
   menuFor?: (item: RackDrawingItem) => { title: string; items: LibraryMenuItem[] };
 }) {
@@ -131,16 +135,12 @@ export function RackElevationView({
         </div>
       )}
       {presenting ? null : (
-        <div role="status" aria-live="polite">
-          {warnings.length > 0 ? (
-            <div className="cable-warnings">
-              {warnings.slice(0, 40).map((warning, index) => (
-                <p key={`${warning.table}-${warning.rowId}-${index}`}>{warning.message}</p>
-              ))}
-              {warnings.length > 40 ? <p>{warnings.length - 40} more warnings are on the Racks, Devices, Ports, and Power tabs.</p> : null}
-            </div>
-          ) : null}
-        </div>
+        <CheckWarnings doc={doc} count={warnings.length} onChange={onChange}>
+          {warnings.slice(0, 40).map((warning, index) => (
+            <p key={`${warning.table}-${warning.rowId}-${index}`}>{warning.message}</p>
+          ))}
+          {warnings.length > 40 ? <p>{warnings.length - 40} more warnings are on the Racks, Devices, Ports, and Power tabs.</p> : null}
+        </CheckWarnings>
       )}
     </div>
   );

@@ -65,6 +65,7 @@ import { normalizeLintRules, type LintRuleId } from "./diagramLint.js";
 import { lintDiagramSource } from "./mermaidSyntax.js";
 import { readLinkedDoc } from "./linkedDocLoader.js";
 import { lintWorkspaceCached, diagramLintSummaryFresh } from "./diagramLintCache.js";
+import { documentHealthSummary, lintDocuments } from "./documentHealth.js";
 import { listWorkspaceTags } from "./tags.js";
 import {
   createStylePreset,
@@ -633,13 +634,15 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.get("/api/diagram-lint/summary", async (_req, res) => {
     try {
-      res.json(
-        await diagramLintSummaryFresh(async () => ({
+      const [summary, documents] = await Promise.all([
+        diagramLintSummaryFresh(async () => ({
           files: walkDiagramFiles(await store.buildTree()),
           stat: (filePath) => statDiagram(filePath),
           read: (filePath) => store.readFile(filePath),
         })),
-      );
+        documentHealthSummary(),
+      ]);
+      res.json({ ...summary, documents });
     } catch (err) {
       sendError(res, err);
     }
@@ -648,13 +651,15 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/diagram-lint", async (_req, res) => {
     try {
       const files = walkDiagramFiles(await store.buildTree());
-      res.json(
-        await lintWorkspaceCached({
+      const [pass, documents] = await Promise.all([
+        lintWorkspaceCached({
           files,
           stat: (filePath) => statDiagram(filePath),
           read: (filePath) => store.readFile(filePath),
         }),
-      );
+        lintDocuments(),
+      ]);
+      res.json({ ...pass, documents });
     } catch (err) {
       sendError(res, err);
     }

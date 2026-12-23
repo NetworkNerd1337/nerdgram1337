@@ -5,6 +5,7 @@
  * and nothing here discovers or checks a live network.
  */
 
+import { readWarningsMuted } from "../documentMute.js";
 import { canonicalPrefix } from "./address.js";
 
 export const IPPLAN_EXT = ".ipplan.json";
@@ -311,6 +312,8 @@ export type IpPlanDocument = {
   overlapApprovals: OverlapApproval[];
   /** Omitted when the file has no tags. */
   tags?: string[];
+  /** Check warnings are hidden for this document. Omitted when they are not. */
+  warningsMuted?: true;
 };
 
 export type IpPlanWarning = {
@@ -508,6 +511,7 @@ export function normalizeIpPlan(value: unknown): IpPlanDocument | null {
     rackElevations: readRackLinks(record.rackElevations),
     overlapApprovals: readApprovals(record.overlapApprovals),
     ...(tags ? { tags } : {}),
+    ...readWarningsMuted(record),
   };
 }
 

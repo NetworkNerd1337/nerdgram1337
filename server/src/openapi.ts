@@ -425,7 +425,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/lint",
     scope: "read",
     operationId: "lintWorkspace",
-    summary: "Lint one saved diagram, or every diagram when path is omitted. A file that cannot be read is listed under unreadable, and the other diagrams are still checked.",
+    summary: "Lint one saved diagram or tool document, or the whole library when path is omitted. A file that cannot be read is listed under unreadable, and the others are still checked.",
     tag: "Lint",
   },
   {

@@ -245,9 +245,9 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "Lint Mermaid",
     annotations: readHints,
-    description: `Lint Mermaid before saving. Pass path to lint a saved diagram, or source to lint text that is not saved. Do not send both. Omit both to lint the workspace. Warnings are omitted when the file contains %% nerdgram: warnings=muted. Errors stay. A diagram that links an IP plan, cable map, or circuit inventory also gets linked-data warnings, whose ruleId starts with linked-. ${MERMAID_RULES}`,
+    description: `Lint Mermaid before saving. Pass path to lint a saved diagram, or source to lint text that is not saved. Do not send both. Omit both to lint the workspace. path also takes a cable map, circuit inventory, change runbook, rack elevation, or IP plan, and the workspace result lists those under documents. Warnings are omitted when the file contains %% nerdgram: warnings=muted, or when a tool document has warningsMuted. Errors stay. A diagram that links an IP plan, cable map, or circuit inventory also gets linked-data warnings, whose ruleId starts with linked-. ${MERMAID_RULES}`,
     inputSchema: {
-      path: z.string().optional().describe("Saved diagram to lint."),
+      path: z.string().optional().describe("Saved diagram or tool document to lint."),
       source: z.string().optional().describe("Mermaid source that is not necessarily saved."),
     },
     run: (backend, args) =>
@@ -585,7 +585,7 @@ const TOOLS: ToolDef[] = [
     title: "Check a tool document",
     annotations: readHints,
     description:
-      "The warnings the editor shows for one tool document, such as a cable with no ends, a circuit contract that has ended, a runbook step with no owner, a rack device that overlaps another, or a subnet outside the plan's blocks. An empty list means nothing to fix. The file is not changed.",
+      "The warnings the editor shows for one tool document, such as a cable with no ends, a circuit contract that has ended, a runbook with no rollback steps, a rack device that overlaps another, or a subnet outside the plan's blocks. An empty list means nothing to fix, unless muted is true. The file is not changed.",
     inputSchema: { path: documentPath },
     run: (backend, args) => toolCall(() => backend.documentCheck(String(args.path))),
   },
