@@ -20,10 +20,12 @@
     "@mermaid-js/plugin-hand-drawn": "^13.0.0",
     "@mermaid-js/plugin-math": "^13.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "cheerio": "^1.2.0",
     "cors": "^2.8.5",
+    "css-select": "^7.0.0",
+    "dom-serializer": "^3.2.0",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "htmlparser2": "^12.0.0",
     "isomorphic-git": "^1.45.14",
     "mermaid": "^13.0.0",
     "puppeteer": "^26.3.0",
@@ -44,10 +46,5 @@
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "css-what": "^8.1.0",
-    "encoding-sniffer": "^1.0.2",
-    "parse5": "^8.1.1"
   }
 }

@@ -1,4 +1,4 @@
-import { parseSvg, walkSvg } from "../svgTree.js";
+import { parseSvg, renderSvg, walkSvg } from "../svgTree.js";
 import { sanitizeThumbnailSvg } from "../thumbnails.js";
 
 const DROP = new Set(["script", "foreignobject", "iframe", "object", "embed", "link", "meta", "base"]);
@@ -12,8 +12,8 @@ const DROP = new Set(["script", "foreignobject", "iframe", "object", "embed", "l
 export function sanitizeSvg(svg: string): string {
   const trimmed = svg.trim();
   if (!trimmed) return svg;
-  const $ = parseSvg(trimmed);
-  walkSvg($, (el) => {
+  const document = parseSvg(trimmed);
+  walkSvg(document, (el) => {
     if (el.type !== "tag") return "keep";
     const name = el.name.toLowerCase();
     if (DROP.has(name)) return "remove";
@@ -33,7 +33,7 @@ export function sanitizeSvg(svg: string): string {
     }
     return "keep";
   });
-  return sanitizeThumbnailSvg($.xml());
+  return sanitizeThumbnailSvg(renderSvg(document));
 }
 
 function isActiveUrl(value: string): boolean {
