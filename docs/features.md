@@ -2571,7 +2571,7 @@ NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs so you can 
 
 ### Sync
 
-While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest and records the bundled Mermaid version as `mermaidVersion`. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. From the project root:
+While online, **Sync Syntax Reference** on the reference page fetches [the Mermaid syntax reference](https://mermaid.js.org/intro/syntax-reference.html) and every page its sidebar lists for the syntax reference, rebuilds the mirror in a staging folder, then replaces the live copy. The sync rewrites a few retired Mermaid URLs, including the old Getting Started page, onto the current docs pages so they are not copied back in. A successful sync updates `lastSyncedAt` in the manifest and records the bundled Mermaid version as `mermaidVersion`. The page shows that time with [Date and time format](#date-and-time-format). A failed sync leaves the existing copy in place and the UI shows the error. A sync also stops when one page is larger than 5 MB or takes more than 30 seconds to read. From the project root:
 
 ```bash
 npm run sync:reference --prefix server
