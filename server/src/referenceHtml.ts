@@ -1,4 +1,6 @@
-import * as cheerio from "cheerio";
+import { is, selectAll, selectOne } from "css-select";
+import { render } from "dom-serializer";
+import { DomUtils, parseDocument } from "htmlparser2";
 import TurndownService from "turndown";
 import { parentPort, workerData } from "node:worker_threads";
 
@@ -8,6 +10,20 @@ import { parentPort, workerData } from "node:worker_threads";
  * tests start the worker from the .ts source, where a ./name.js import does
  * not resolve.
  */
+
+type HtmlDocument = ReturnType<typeof parseDocument>;
+type HtmlNode = HtmlDocument | HtmlDocument["children"][number];
+type HtmlElement = Extract<HtmlNode, { attribs: unknown }>;
+
+const findAll = (selector: string, within: HtmlNode): HtmlElement[] => selectAll<HtmlNode, HtmlElement>(selector, within);
+const findFirst = (selector: string, within: HtmlNode): HtmlElement | null =>
+  selectOne<HtmlNode, HtmlElement>(selector, within);
+const textOf = (node: HtmlNode | null): string => (node ? DomUtils.textContent(node) : "");
+const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+const innerHtml = (node: HtmlDocument | HtmlElement): string => render(node.children, { encodeEntities: "utf8" });
+const removeAll = (selector: string, within: HtmlNode): void => {
+  for (const element of findAll(selector, within)) DomUtils.removeElement(element);
+};
 
 export type ReferenceSource = { id: string; sourceUrl: string; title: string; group?: string };
 
@@ -43,33 +59,33 @@ export function referencePageId(pathname: string): string | null {
  * docs site, so the caller can use REFERENCE_SOURCES.
  */
 export function discoverReferenceSources(html: string): ReferenceSource[] | null {
-  const $ = cheerio.load(html);
+  const document = parseDocument(html);
   const sources: ReferenceSource[] = [];
   const seen = new Set<string>();
   const wanted = new Set<string>(REFERENCE_GROUPS);
-  $(".VPSidebar section.VPSidebarItem.level-0").each((_, section) => {
-    const heading = $(section).children(".item").find("h2.text, p.text").first().text().replace(/\s+/g, " ").trim();
-    if (!wanted.has(heading)) return;
-    $(section)
-      .find("a[href]")
-      .each((__, link) => {
-        let url: URL;
-        try {
-          url = new URL($(link).attr("href") ?? "", BASE);
-        } catch {
-          return;
-        }
-        if (url.origin !== BASE) return;
-        const id = referencePageId(url.pathname);
-        if (!id || seen.has(id)) return;
-        const label = $(link).find(".text").first().clone();
-        label.find(".VPBadge").remove();
-        const title = (label.text() || $(link).text()).replace(/\s+/g, " ").trim();
-        if (!title) return;
-        seen.add(id);
-        sources.push({ id, sourceUrl: `${BASE}${url.pathname}`, title, group: heading });
-      });
-  });
+  for (const section of findAll(".VPSidebar section.VPSidebarItem.level-0", document)) {
+    const item = section.children.find((child): child is HtmlElement => "attribs" in child && is<HtmlNode, HtmlElement>(child, ".item"));
+    const heading = item ? oneLine(textOf(findFirst("h2.text, p.text", item))) : "";
+    if (!wanted.has(heading)) continue;
+    for (const link of findAll("a[href]", section)) {
+      let url: URL;
+      try {
+        url = new URL(link.attribs.href ?? "", BASE);
+      } catch {
+        continue;
+      }
+      if (url.origin !== BASE) continue;
+      const id = referencePageId(url.pathname);
+      if (!id || seen.has(id)) continue;
+      const wholeText = textOf(link);
+      const label = findFirst(".text", link);
+      if (label) removeAll(".VPBadge", label);
+      const title = oneLine(textOf(label) || wholeText);
+      if (!title) continue;
+      seen.add(id);
+      sources.push({ id, sourceUrl: `${BASE}${url.pathname}`, title, group: heading });
+    }
+  }
   const ids = new Set(sources.map((source) => source.id));
   if (!ids.has("syntax-reference") || !ids.has("flowchart") || sources.length < 10) return null;
   return sources;
@@ -98,37 +114,33 @@ function createTurndown(): TurndownService {
 }
 
 export function extractMainHtml(html: string): { title: string; html: string } {
-  const $ = cheerio.load(html);
-  $("script, style, noscript, nav, header, footer, .VPNav, .VPSidebar, .VPLocalNav").remove();
+  const document = parseDocument(html);
+  removeAll("script, style, noscript, nav, header, footer, .VPNav, .VPSidebar, .VPLocalNav", document);
 
-  let main =
-    $("main .vp-doc").first().html() ||
-    $("main").first().html() ||
-    $("article").first().html() ||
-    $(".content").first().html() ||
-    $("body").html() ||
-    "";
-
-  const h1 = $("h1").first().text().trim();
-  const titleTag = $("title").first().text().trim();
+  const h1 = textOf(findFirst("h1", document)).trim();
+  const titleTag = textOf(findFirst("title", document)).trim();
   const title = h1 || titleTag.replace(/\s*\|\s*Mermaid.*$/i, "").trim() || "Untitled";
 
   // Absolute-ize relative links that point at mermaid docs
-  const $main = cheerio.load(`<div id="root">${main}</div>`);
-  $main("a[href]").each((_, el) => {
-    const href = $main(el).attr("href");
-    if (!href) return;
-    if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("#")) return;
+  for (const link of findAll("a[href]", document)) {
+    const href = link.attribs.href;
+    if (!href) continue;
+    if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("#")) continue;
     try {
-      const abs = new URL(href, BASE).toString();
-      $main(el).attr("href", abs);
+      link.attribs.href = new URL(href, BASE).toString();
     } catch {
       /* keep as-is */
     }
-  });
-  main = $main("#root").html() || main;
+  }
 
-  return { title, html: main };
+  for (const selector of ["main .vp-doc", "main", "article", ".content", "body"]) {
+    const element = findFirst(selector, document);
+    const main = element ? innerHtml(element) : "";
+    if (main) return { title, html: main };
+  }
+  // A page can leave out its body tag, so what is left after the head is the body.
+  removeAll("head, title, meta, link", document);
+  return { title, html: innerHtml(document) };
 }
 
 /** One docs page as Markdown, with its title. */

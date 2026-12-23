@@ -1,15 +1,20 @@
-// The slim build reads XML the same way and leaves out parse5. The published CLI bundles it.
-import type { CheerioAPI } from "cheerio/slim";
-import { load } from "cheerio/slim";
+import { render } from "dom-serializer";
+import { parseDocument } from "htmlparser2";
 import { httpFail } from "./storage.js";
 
 /** Mermaid nests a few dozen levels at most. Parsing slows with the square of the depth. */
 export const MAX_SVG_DEPTH = 1000;
 
-type SvgNode = ReturnType<CheerioAPI["root"]>[0]["children"][number];
+export type SvgDocument = ReturnType<typeof parseDocument>;
+type SvgNode = SvgDocument["children"][number];
 export type SvgElement = Extract<SvgNode, { attribs: unknown }>;
 /** What to do with an element: keep it and visit its children, or remove both. */
 export type SvgVisit = "keep" | "remove";
+
+/** Every SVG and HTML element fits. A browser reads `<<b>` as text and then a `<b>` element. */
+const ELEMENT_NAME = /^[A-Za-z][A-Za-z0-9_.:-]*$/;
+
+const COMMENT_END = /--!?>/g;
 
 function isSpace(code: number): boolean {
   return code === 32 || code === 10 || code === 9 || code === 12 || code === 13;
@@ -32,17 +37,19 @@ export function svgNestsDeeperThan(svg: string, limit: number): boolean {
     index += 1;
     const first = svg[index];
     if (first === "!") {
-      // `<!-->` is a whole comment, and `>` right after `<!` or `<!-` does not end the declaration.
-      if (svg.startsWith("--", index + 1)) index = after("-->", index + 1);
-      else if (svg.startsWith("[CDATA[", index + 1)) index = after("]]>", index + 8);
+      if (svg.startsWith("--", index + 1)) {
+        COMMENT_END.lastIndex = index + 3;
+        index = COMMENT_END.test(svg) ? COMMENT_END.lastIndex : length;
+      } else if (svg.startsWith("[CDATA[", index + 1)) index = after("]]>", index + 8);
+      // `>` right after `<!` or `<!-` does not end the declaration.
       else index = after(">", index + (svg[index + 1] === "-" ? 3 : 2));
     } else if (first === "?") {
-      index = after(">", index);
+      index = after("?>", index + 1);
     } else if (first === "/") {
       index += 1;
       while (index < length && isSpace(svg.charCodeAt(index))) index += 1;
       const start = index;
-      while (index < length && svg[index] !== ">" && !isSpace(svg.charCodeAt(index))) index += 1;
+      while (index < length && svg[index] !== ">" && svg[index] !== "/" && !isSpace(svg.charCodeAt(index))) index += 1;
       const at = open.lastIndexOf(svg.slice(start, index));
       if (at !== -1) open.length = at;
       index = after(">", index);
@@ -98,31 +105,73 @@ function tagEnd(svg: string, from: number): { index: number; selfClosed: boolean
 }
 
 /** Parse an SVG as XML. Refuses one that nests too deeply before the parser sees it. */
-export function parseSvg(svg: string): CheerioAPI {
+export function parseSvg(svg: string): SvgDocument {
   if (svgNestsDeeperThan(svg, MAX_SVG_DEPTH)) {
     throw httpFail(400, "The SVG is nested too deeply.", "invalid");
   }
-  return load(svg, { xml: true });
+  return parseDocument(svg, { xmlMode: true });
+}
+
+/** Write a parsed SVG back out as XML. */
+export function renderSvg(document: SvgDocument): string {
+  return render(document, { xmlMode: true });
+}
+
+const TEXT = /[^<]+/y;
+const TAG_START = /<\/?[A-Za-z][A-Za-z0-9_.:-]*/y;
+const ATTRIBUTE = /\s+[^\s"'<>/=]+\s*=\s*(?:"[^"<]*"|'[^'<]*')/y;
+const TAG_END = /\s*\/?>/y;
+
+/**
+ * True when the SVG is only text and complete tags with quoted attributes, so
+ * a browser that reads it as HTML sees the same tags as the XML parser. The
+ * page shows some drawings as HTML. `<!--><b>-->` is one comment in XML and a
+ * `<b>` element in HTML, for example. Write any other SVG out with `renderSvg`.
+ */
+export function isPlainMarkup(svg: string): boolean {
+  let index = 0;
+  const skip = (pattern: RegExp): boolean => {
+    pattern.lastIndex = index;
+    if (!pattern.test(svg)) return false;
+    index = pattern.lastIndex;
+    return true;
+  };
+  while (index < svg.length) {
+    if (skip(TEXT)) continue;
+    if (!skip(TAG_START)) return false;
+    while (skip(ATTRIBUTE)) {
+      /* next attribute */
+    }
+    if (!skip(TAG_END)) return false;
+  }
+  return true;
 }
 
 /**
- * Visit every element once and remove the ones `visit` asks for. This walks the
- * tree directly: a `$("*")` search and a `.remove()` per element take time that
- * grows with the square of the document (GHSA-42h4-gpjh-8xhf).
+ * Visit every element once and remove the ones `visit` asks for. Only elements
+ * and text stay: comments and declarations go, and a CDATA section becomes
+ * text, because HTML ends all three in other places than XML does. An element
+ * whose name is not a plain one goes too.
+ *
+ * This takes one pass over the tree. Removing elements one at a time from a
+ * long list of siblings takes time that grows with the square of its length.
  */
-export function walkSvg($: CheerioAPI, visit: (element: SvgElement) => SvgVisit): void {
-  const pending: { children: SvgNode[] }[] = [$.root()[0]!];
+export function walkSvg(document: SvgDocument, visit: (element: SvgElement) => SvgVisit): void {
+  const pending: { children: SvgNode[] }[] = [document];
   while (pending.length) {
     const parent = pending.pop()!;
-    let removed = false;
-    const kept = parent.children.filter((child) => {
-      if ("attribs" in child && visit(child) === "remove") {
-        removed = true;
-        return false;
+    const kept: SvgNode[] = [];
+    for (const child of parent.children) {
+      if ("attribs" in child) {
+        if (!ELEMENT_NAME.test(child.name) || visit(child) === "remove") continue;
+        pending.push(child);
+        kept.push(child);
+      } else if (child.type === "text") {
+        kept.push(child);
+      } else if (child.type === "cdata") {
+        for (const text of child.children) kept.push(text);
       }
-      if ("children" in child) pending.push(child);
-      return true;
-    });
-    if (removed) parent.children = kept;
+    }
+    parent.children = kept;
   }
 }

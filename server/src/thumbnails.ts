@@ -3,7 +3,7 @@ import path from "node:path";
 import { thumbnailCacheKey } from "./frontMatter.js";
 import { rethrowKnownReadError } from "./readFailure.js";
 import { svgForImage } from "./svgImage.js";
-import { parseSvg, walkSvg } from "./svgTree.js";
+import { isPlainMarkup, parseSvg, renderSvg, walkSvg } from "./svgTree.js";
 import { textFiles } from "./textFile.js";
 import { getMetaPath, resolveSafePath, toRelativePath } from "./paths.js";
 import {
@@ -197,16 +197,16 @@ function sweepMarkup(value: string): string {
 
 /**
  * Strip active content from an SVG before it is stored or drawn.
- * A clean document is returned unchanged. Event-handler attributes,
+ * A clean document is returned unchanged, unless its markup is not plain. Event-handler attributes,
  * scriptable URLs, and script-bearing markup are removed, including
  * markup nested in `foreignObject`.
  */
 export function sanitizeThumbnailSvg(svg: string): string {
   const trimmed = svg.trim();
   if (!trimmed) return svg;
-  let changed = false;
-  const $ = parseSvg(trimmed);
-  walkSvg($, (el) => {
+  let changed = !isPlainMarkup(trimmed);
+  const document = parseSvg(trimmed);
+  walkSvg(document, (el) => {
     if (el.type !== "tag" && el.type !== "script") return "keep";
     const name = el.name.toLowerCase();
     if (name === "script" || name === "iframe" || name === "object" || name === "embed" || name === "link" || name === "meta" || name === "base") {
@@ -243,7 +243,7 @@ export function sanitizeThumbnailSvg(svg: string): string {
     }
     return "keep";
   });
-  const structured = changed ? $.xml().trim() : trimmed;
+  const structured = changed ? renderSvg(document).trim() : trimmed;
   const swept = sweepMarkup(structured);
   const cleaned = swept === svg || swept === trimmed ? svg : swept;
   return svgForImage(cleaned);

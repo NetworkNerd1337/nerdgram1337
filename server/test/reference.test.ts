@@ -273,6 +273,18 @@ describe("reference sync layout", () => {
     await expect(fs.access(path.join(temp.dir, ".meta", "reference", "manifest.json"))).rejects.toThrow();
   });
 
+  it("reads a page that leaves out optional tags", () => {
+    const page = "<title>Pie | Mermaid</title><script>x()</script><p>One &amp; caf\u00e9<p>Two <a href=/syntax/pie.html>link</a> <a href=#top>top</a><ul><li>a<li>b</ul>";
+    const read = convertReferencePage(page);
+    expect(read.title).toBe("Pie");
+    expect(read.markdown.split(/\n+/)).toEqual([
+      "One & caf\u00e9",
+      "Two [link](https://mermaid.js.org/syntax/pie.html) [top](#top)",
+      "-   a",
+      "-   b",
+    ]);
+  });
+
   it("ships a bundled mirror of the whole Mermaid 13 syntax reference, grouped like the site", async () => {
     const raw = JSON.parse(await fs.readFile(path.join(REPO_ROOT, "reference", "manifest.json"), "utf8")) as {
       pages: { id: string; group?: string; filename: string }[];

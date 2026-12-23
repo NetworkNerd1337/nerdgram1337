@@ -59,10 +59,12 @@
     "server/package.json": {
       "dependencies": [
         "@modelcontextprotocol/sdk",
-        "cheerio",
         "cors",
+        "css-select",
+        "dom-serializer",
         "express",
         "express-rate-limit",
+        "htmlparser2",
         "isomorphic-git",
         "@mermaid-js/layout-elk",
         "@mermaid-js/layout-grid",

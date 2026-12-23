@@ -12,28 +12,21 @@ const EXPORTER_INFRA = ["bundled", "helpers", "index", "infra", "limits", "regis
 
 /**
  * Packages copied into cli/dist from server/node_modules instead of installed with the CLI.
- * npm ignores `overrides` in a published package, so a CLI install would get the versions
- * cheerio asks for, not the patched ones in server/package-lock.json. Only cheerio is
- * imported. The rest are what its slim build loads.
+ * They clean SVG, and the bundle has the exact versions in server/package-lock.json. Only
+ * dom-serializer and htmlparser2 are imported. The rest are what those two load.
  */
 const BUNDLED_PACKAGES = [
-  "cheerio",
-  "cheerio-select",
-  "boolbase",
-  "css-select",
-  "css-what",
   "dom-serializer",
   "domelementtype",
   "domhandler",
   "domutils",
   "entities",
   "htmlparser2",
-  "nth-check",
 ];
 
 /** The release job installs the root packages only, so fetch the locked server ones when they are missing. */
 function installServerPackages(repoRoot) {
-  if (existsSync(join(repoRoot, "server/node_modules/cheerio/package.json"))) return;
+  if (existsSync(join(repoRoot, "server/node_modules/htmlparser2/package.json"))) return;
   console.error("Installing the server packages that the CLI bundles.");
   // Drop the settings and tokens npm passes to a prepack script.
   const env = Object.fromEntries(
@@ -47,7 +40,7 @@ function installServerPackages(repoRoot) {
   });
 }
 
-/** The folder of each npm package that esbuild copied, such as server/node_modules/cheerio. */
+/** The folder of each npm package that esbuild copied, such as server/node_modules/htmlparser2. */
 function bundledFolders(metafile) {
   const folders = new Set();
   for (const input of Object.keys(metafile.inputs)) {

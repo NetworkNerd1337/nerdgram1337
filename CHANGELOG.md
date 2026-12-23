@@ -6,7 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Fixed:** SVG cleanup for thumbnails and drawings removes blocked elements, such as `<iframe>`, that sit inside a malformed comment, a CDATA section, or a malformed tag. A browser can read those as live elements. Ordinary diagrams come out unchanged (#1014).
+- **Changed:** The server reads SVG and the Mermaid docs pages with `htmlparser2`, `css-select`, and `dom-serializer` instead of `cheerio`. This removes the `domutils` release with six open advisories, two of them high severity (#1014).
 
 ## 3.5.2 "Lodestar" - 2026-12-23
 
