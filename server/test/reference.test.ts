@@ -7,6 +7,7 @@ import {
   getReferencePage,
   installedMermaidVersion,
   listReference,
+  MAX_REFERENCE_PAGE_BYTES,
   mermaidMajor,
   discoverReferenceSources,
   presentReferenceContent,
@@ -18,6 +19,8 @@ import {
   rewriteReferenceLinks,
   syncReference,
 } from "../src/syntaxReference.js";
+import { createReferenceConverter, ReferenceConverterStopped } from "../src/referenceConverter.js";
+import { convertReferencePage } from "../src/referenceHtml.js";
 import { makeTempDataDir } from "./helpers.js";
 
 const TOKEN = "SyncedTokenXY";
@@ -233,6 +236,40 @@ describe("reference sync layout", () => {
       return new Response(pageHtml(), { status: 200, headers: { "content-type": "text/html" } });
     };
     await expect(syncReference()).rejects.toThrow(/existing library left unchanged\. Could not copy pie:/);
+    await expect(fs.access(path.join(temp.dir, ".meta", "reference", "manifest.json"))).rejects.toThrow();
+  });
+
+  it("keeps the server free while a page is slow to read, and stops at the time limit", async () => {
+    // The search and the Markdown converter need minutes for this 300 KB page.
+    const slow = `<main>${"<div>".repeat(60_000)}`;
+    const converter = createReferenceConverter(3000);
+    let ticks = 0;
+    const timer = setInterval(() => (ticks += 1), 50);
+    try {
+      expect(await converter.convert(pageHtml())).toEqual(convertReferencePage(pageHtml()));
+      ticks = 0;
+      await expect(converter.convert(slow)).rejects.toThrow("The page took too long to read");
+      expect(ticks).toBeGreaterThan(20);
+      await expect(converter.convert(pageHtml())).rejects.toBeInstanceOf(ReferenceConverterStopped);
+    } finally {
+      clearInterval(timer);
+      await converter.close();
+    }
+  });
+
+  it("stops the sync, and keeps the mirror, when a page is far larger than a docs page", async () => {
+    const temp = await makeTempDataDir();
+    cleanup = temp.cleanup;
+    const calls: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      const body = url.endsWith("/syntax/pie.html") ? "x".repeat(MAX_REFERENCE_PAGE_BYTES + 1) : pageHtml();
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    };
+    await expect(syncReference()).rejects.toThrow(/existing library left unchanged.*pie\.html is too large to copy/);
+    // The size does not change, so the page is not tried again.
+    expect(calls.filter((url) => url.endsWith("/syntax/pie.html"))).toHaveLength(1);
     await expect(fs.access(path.join(temp.dir, ".meta", "reference", "manifest.json"))).rejects.toThrow();
   });
 

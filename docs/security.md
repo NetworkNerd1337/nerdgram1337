@@ -18,7 +18,7 @@ NerdGram1337 is a local, single-user personal tool.
 ## Principles
 
 - NerdGram is a local, single-user tool, and having no login is a deliberate choice.
-- Diagram, import, and template files and request parameters are treated as untrusted input. A crafted file must never escape the data folder, run a script in a rendered SVG, or hang the server. The server refuses a thumbnail SVG larger than 8 million characters, or one that nests more than 1,000 levels.
+- Diagram, import, and template files and request parameters are treated as untrusted input. A crafted file must never escape the data folder, run a script in a rendered SVG, or hang the server. The server refuses a thumbnail SVG larger than 8 million characters, or one that nests more than 1,000 levels. A syntax reference sync reads the pages from mermaid.js.org in a separate thread with time and memory limits.
 - Your data stays in the data folder, and OS permissions are the access control.
 - A configuration pasted into Config explorer stays in that browser. It is not saved, uploaded, or added to a diagram. The map, a copy, and the SVG and HTML exports show the masked text. Masking is best-effort.
 - `nerdgram check-config`, `POST /api/v1/ipplans/check-config`, and the MCP tool `nerdgram_ipplan_check_config` send a configuration to your NerdGram server. The server compares it in memory and does not save or log it. A finding names interfaces, addresses, VLANs, and VRFs only.

@@ -1,9 +1,11 @@
-import * as cheerio from "cheerio";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import TurndownService from "turndown";
 import { getMetaPath, REPO_ROOT } from "./paths.js";
+import { createReferenceConverter, ReferenceConverterStopped } from "./referenceConverter.js";
+import { BASE, REFERENCE_GROUPS, type ReferenceSource } from "./referenceHtml.js";
+
+export { discoverReferenceSources, REFERENCE_GROUPS, referencePageId, type ReferenceSource } from "./referenceHtml.js";
 
 export type ReferencePageMeta = {
   id: string;
@@ -13,8 +15,6 @@ export type ReferencePageMeta = {
   /** Sidebar section on mermaid.js.org, such as "Diagram syntax". Older mirrors have none. */
   group?: string;
 };
-
-export type ReferenceSource = { id: string; sourceUrl: string; title: string; group?: string };
 
 export type ReferenceManifest = {
   lastSyncedAt: string | null;
@@ -40,8 +40,6 @@ export type ReferencePagePayload = {
 const ATTRIBUTION =
   "Content mirrored from the Mermaid documentation (MIT License). Source: https://mermaid.js.org/";
 
-const BASE = "https://mermaid.js.org";
-
 /**
  * Retired docs URLs that still appear in older Mermaid pages. A sync copies
  * them through as absolute links, so rewrite them on the way in and on read.
@@ -66,13 +64,6 @@ export function rewriteReferenceLinks(markdown: string): string {
 
 /** The syntax reference page. Its sidebar lists every page the sync copies. */
 export const REFERENCE_INDEX_URL = `${BASE}/intro/syntax-reference.html`;
-
-/**
- * Sidebar sections on mermaid.js.org that make up the syntax reference.
- * Install, integrations, contributing, releases, and the Agentflow tutorials
- * are not syntax and are left out.
- */
-export const REFERENCE_GROUPS = ["Getting started", "Diagram syntax", "Customization"] as const;
 
 /**
  * Used when the live sidebar cannot be read, such as after a site redesign.
@@ -126,61 +117,6 @@ export const REFERENCE_SOURCES: ReferenceSource[] = [
   { id: "config-theming", sourceUrl: `${BASE}/config/theming.html`, title: "Themes", group: REFERENCE_GROUPS[2] },
   { id: "config-fonts", sourceUrl: `${BASE}/config/fonts.html`, title: "Fonts", group: REFERENCE_GROUPS[2] },
 ];
-
-const PAGE_PATH = /^\/(?:intro|syntax|config)\/(?:[A-Za-z0-9-]+\/)*(?:[A-Za-z0-9-]+\.html)?$/;
-
-/**
- * Page id from a docs path. A diagram page keeps its file name, such as
- * `flowchart`, so notes saved under an older mirror still match. A config page
- * is prefixed with `config-`, and the Quickstart at `/intro/` is `intro`.
- */
-export function referencePageId(pathname: string): string | null {
-  if (!PAGE_PATH.test(pathname)) return null;
-  const parts = pathname.replace(/\.html$/, "").split("/").filter(Boolean);
-  const [section, ...rest] = parts;
-  if (rest.length === 0) return section === "intro" ? "intro" : null;
-  const name = rest.join("-");
-  return section === "config" ? `config-${name}` : name;
-}
-
-/**
- * Read the syntax reference sections of the mermaid.js.org sidebar, in the
- * site's order. Only pages on mermaid.js.org under /intro/, /syntax/, or
- * /config/ are kept. Returns null when the sidebar does not look like the
- * docs site, so the caller can use REFERENCE_SOURCES.
- */
-export function discoverReferenceSources(html: string): ReferenceSource[] | null {
-  const $ = cheerio.load(html);
-  const sources: ReferenceSource[] = [];
-  const seen = new Set<string>();
-  const wanted = new Set<string>(REFERENCE_GROUPS);
-  $(".VPSidebar section.VPSidebarItem.level-0").each((_, section) => {
-    const heading = $(section).children(".item").find("h2.text, p.text").first().text().replace(/\s+/g, " ").trim();
-    if (!wanted.has(heading)) return;
-    $(section)
-      .find("a[href]")
-      .each((__, link) => {
-        let url: URL;
-        try {
-          url = new URL($(link).attr("href") ?? "", BASE);
-        } catch {
-          return;
-        }
-        if (url.origin !== BASE) return;
-        const id = referencePageId(url.pathname);
-        if (!id || seen.has(id)) return;
-        const label = $(link).find(".text").first().clone();
-        label.find(".VPBadge").remove();
-        const title = (label.text() || $(link).text()).replace(/\s+/g, " ").trim();
-        if (!title) return;
-        seen.add(id);
-        sources.push({ id, sourceUrl: `${BASE}${url.pathname}`, title, group: heading });
-      });
-  });
-  const ids = new Set(sources.map((source) => source.id));
-  if (!ids.has("syntax-reference") || !ids.has("flowchart") || sources.length < 10) return null;
-  return sources;
-}
 
 const OVERRIDES_FILE = "syntax-overrides.json";
 
@@ -456,64 +392,34 @@ export async function setOverride(id: string, text: string): Promise<{ override:
   return { override: overrides[pageId] || "" };
 }
 
-function createTurndown(): TurndownService {
-  const turndown = new TurndownService({
-    headingStyle: "atx",
-    codeBlockStyle: "fenced",
-    bulletListMarker: "-",
-  });
-  turndown.addRule("preCode", {
-    filter: (node) =>
-      node.nodeName === "PRE" &&
-      Boolean(node.firstChild && (node.firstChild as Element).nodeName === "CODE"),
-    replacement: (_content, node) => {
-      const code = (node as HTMLElement).querySelector("code");
-      const text = code?.textContent || node.textContent || "";
-      const className = code?.getAttribute("class") || "";
-      const langMatch = className.match(/language-([a-z0-9+-]+)/i);
-      const lang = langMatch?.[1] || "";
-      return `\n\n\`\`\`${lang}\n${text.replace(/\n$/, "")}\n\`\`\`\n\n`;
-    },
-  });
-  return turndown;
-}
-
-function extractMainHtml(html: string): { title: string; html: string } {
-  const $ = cheerio.load(html);
-  $("script, style, noscript, nav, header, footer, .VPNav, .VPSidebar, .VPLocalNav").remove();
-
-  let main =
-    $("main .vp-doc").first().html() ||
-    $("main").first().html() ||
-    $("article").first().html() ||
-    $(".content").first().html() ||
-    $("body").html() ||
-    "";
-
-  const h1 = $("h1").first().text().trim();
-  const titleTag = $("title").first().text().trim();
-  const title = h1 || titleTag.replace(/\s*\|\s*Mermaid.*$/i, "").trim() || "Untitled";
-
-  // Absolute-ize relative links that point at mermaid docs
-  const $main = cheerio.load(`<div id="root">${main}</div>`);
-  $main("a[href]").each((_, el) => {
-    const href = $main(el).attr("href");
-    if (!href) return;
-    if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("#")) return;
-    try {
-      const abs = new URL(href, BASE).toString();
-      $main(el).attr("href", abs);
-    } catch {
-      /* keep as-is */
-    }
-  });
-  main = $main("#root").html() || main;
-
-  return { title, html: main };
-}
-
 const FETCH_ATTEMPTS = 3;
 const FETCH_RETRY_MS = 400;
+/** The largest page on mermaid.js.org is about 0.2 MB. */
+export const MAX_REFERENCE_PAGE_BYTES = 5_000_000;
+
+/** Read a page body, and stop the download when it is larger than any docs page. */
+async function readPage(res: Response, sourceUrl: string): Promise<string> {
+  const tooLarge = () => Object.assign(new Error(`${sourceUrl} is too large to copy`), { tooLarge: true });
+  if (Number(res.headers.get("content-length") ?? 0) > MAX_REFERENCE_PAGE_BYTES) {
+    await res.body?.cancel();
+    throw tooLarge();
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_REFERENCE_PAGE_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
 
 function retryable(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
@@ -542,8 +448,9 @@ async function fetchPage(sourceUrl: string): Promise<string> {
     }
     if (res.ok) {
       try {
-        return await res.text();
+        return await readPage(res, sourceUrl);
       } catch (err) {
+        if (err instanceof Error && "tooLarge" in err) throw err;
         lastError = new Error(`Failed to read ${sourceUrl} (${err instanceof Error ? err.message : String(err)})`);
         continue;
       }
@@ -570,8 +477,19 @@ async function rmrf(p: string): Promise<void> {
 /**
  * Sync from mermaid.js.org into a staging directory, then atomically replace
  * the live reference. On any failure, the existing reference is left untouched.
+ * A worker thread reads the pages, so a page that is slow to read cannot hold
+ * up the server.
  */
 export async function syncReference(): Promise<ReferenceManifest> {
+  const converter = createReferenceConverter();
+  try {
+    return await syncWith(converter);
+  } finally {
+    await converter.close();
+  }
+}
+
+async function syncWith(converter: ReturnType<typeof createReferenceConverter>): Promise<ReferenceManifest> {
   const layout = referenceWriteLayout();
   const liveRoot = layout.live;
   const stagingRoot = layout.staging;
@@ -580,7 +498,6 @@ export async function syncReference(): Promise<ReferenceManifest> {
   await rmrf(stagingRoot);
   await fs.mkdir(path.join(stagingRoot, "pages"), { recursive: true });
 
-  const turndown = createTurndown();
   const pages: ReferencePageMeta[] = [];
   const errors: string[] = [];
 
@@ -591,14 +508,23 @@ export async function syncReference(): Promise<ReferenceManifest> {
   } catch (err) {
     errors.push(`syntax-reference: ${err instanceof Error ? err.message : String(err)}`);
   }
-  const sources = (indexHtml ? discoverReferenceSources(indexHtml) : null) ?? REFERENCE_SOURCES;
+  let sources = REFERENCE_SOURCES;
+  if (indexHtml) {
+    try {
+      sources = (await converter.discover(indexHtml)) ?? REFERENCE_SOURCES;
+    } catch (err) {
+      errors.push(`syntax-reference: ${err instanceof Error ? err.message : String(err)}`);
+      indexHtml = null;
+      if (err instanceof ReferenceConverterStopped) sources = [];
+    }
+  }
 
   for (const source of sources) {
     if (source.sourceUrl === REFERENCE_INDEX_URL && !indexHtml) continue;
     try {
       const html = source.sourceUrl === REFERENCE_INDEX_URL && indexHtml ? indexHtml : await fetchPage(source.sourceUrl);
-      const extracted = extractMainHtml(html);
-      const markdownBody = turndown.turndown(extracted.html).trim();
+      const extracted = await converter.convert(html);
+      const markdownBody = extracted.markdown;
       const title = source.title || extracted.title;
       const filename = `${source.id}.md`;
       const header = rewriteReferenceLinks(
@@ -630,6 +556,7 @@ export async function syncReference(): Promise<ReferenceManifest> {
       // left with a page missing.
       if (message.includes("(404)") && source.id !== "syntax-reference" && source.id !== "flowchart") continue;
       errors.push(`${source.id}: ${message}`);
+      if (err instanceof ReferenceConverterStopped) break;
     }
   }
 

@@ -28,6 +28,7 @@ _No unreleased items._
 - **Added:** Trace one fiber strand through its splices, with the splice count and total loss, from a script or an agent: `strand` on `GET /api/v1/cablemaps/trace` and `nerdgram_cable_trace`, and `--strand` on [`nerdgram trace`](docs/cli.md#use) (#1002).
 - **Fixed:** A crafted SVG can no longer block the server while it is cleaned for a dashboard thumbnail or a drawing. This covers the high-severity `domutils` advisory GHSA-42h4-gpjh-8xhf. An SVG that nests more than 1,000 levels is refused (#1010).
 - **Fixed:** The server uses `hono` 4.13.28, which fixes a low-severity advisory (GHSA-fchq-xxfc-3c5m). NerdGram1337 does not use the affected feature.
+- **Fixed:** **Sync Syntax Reference** reads the pages from mermaid.js.org in a separate thread with time, memory, and size limits, so a page that is slow to read cannot block the server. When a page passes a limit, the sync stops and the existing copy stays (#1012).
 
 ## 3.5.1 "Lodestar" - 2026-12-22
 
