@@ -7,6 +7,9 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** [Check a cable map against CDP or LLDP output](docs/features.md#check-a-cable-map-against-cdp-or-lldp-output) with **Check neighbors** in the cable map editor. Paste what a device reports, and it lists links that differ, links that are not in the map, and cables that are not seen, following patch panels to the device at the far end. Also `nerdgram check-neighbors`, `POST /api/v1/cablemaps/check-neighbors`, and the MCP tool `nerdgram_cablemap_check_neighbors`. Nothing connects to a device, and the output is not saved or logged (#1016).
+- **Added:** A progress dialog while a large file is read. In the [Config explorer](docs/features.md#config-explorer) it shows the percentage done. In **From data** and **Check neighbors** it names the step. **Cancel** stops the work (#1018).
+- **Fixed:** The Config explorer reads large files much faster. A 4 MB Junos `set` configuration took about 18 seconds and now takes under 1. A configuration with hundreds of trunks and thousands of VLANs could hang the tab (#1018).
+- **Fixed:** Typing in the cable map **From data** paste no longer reads the whole paste again on every key (#1018).
 - **Changed:** `nerdgram check-config`, `POST /api/v1/ipplans/check-config`, and `nerdgram_ipplan_check_config` take a configuration up to 5 MB, up from 2 MB (#1016).
 - **Fixed:** A crafted CDP or LLDP paste with a very long line can no longer block the server while it is read. Only the first 2,000 characters of a line are used. LLDP JSON is read whole (#1016).
 - **Fixed:** SVG cleanup for thumbnails and drawings removes blocked elements, such as `<iframe>`, that sit inside a malformed comment, a CDATA section, or a malformed tag. A browser can read those as live elements. Ordinary diagrams come out unchanged (#1014).

@@ -8,6 +8,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Sidebar } from "../components/Sidebar";
 import { WorkspaceShell } from "../components/WorkspaceShell";
 import { useCommandHost } from "../components/commandPaletteContext";
+import { useProgressTask } from "../hooks/useProgressTask";
 import { useAppearance } from "../hooks/useAppearance";
 import { useConfigSplit } from "../hooks/useConfigSplit";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -28,21 +29,29 @@ import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { offlineConfigHtml } from "../lib/configMapTheme";
 import type { MapItem } from "../lib/markmapEngine";
 import { startPresentation } from "../lib/presentationFullscreen";
-import { buildConfigRefs, refsToTree, type RefDirection, type RefReport } from "../lib/configRefs";
+import { buildConfigRefs, buildConfigRefsWork, refsToTree, refsToTreeWork, type RefDirection, type RefReport } from "../lib/configRefs";
 import {
   configToMapTree,
   countConfigNodes,
   filterConfigTree,
   findConfigNode,
   parseConfig,
+  parseConfigWork,
   type ConfigFormat,
   type ConfigNode,
+  type ConfigParse,
 } from "../lib/configTree";
 import { CONFIG_SPLIT_STEP } from "../lib/configSplit";
+import { SMALL_TEXT } from "../lib/longWork";
 import { pageTitle } from "../lib/pageTitle";
 import { pruneRecent, readRecent, removeRecent, writeRecent, type RecentEntry } from "../lib/recent";
 
 const LEVELS = [1, 2, 3, 4, 5, 6];
+/** From this size the work is long enough that the progress dialog opens at once. */
+const LARGE_TEXT = 1_000_000;
+
+/** References of a large configuration, found once and kept while it is shown. */
+type LargeRefs = { report: RefReport; trees: Partial<Record<RefDirection, ConfigNode>> };
 
 export function ConfigExplorerPage() {
   usePageTitle(pageTitle("Config explorer"));
@@ -78,6 +87,8 @@ export function ConfigExplorerPage() {
   const [notice, setNotice] = useState("");
   /** Present is open, with the branches the page map had closed when it opened. */
   const [presenting, setPresenting] = useState<{ folds: string[] } | null>(null);
+  const [largeRefs, setLargeRefs] = useState<LargeRefs | null>(null);
+  const runProgress = useProgressTask();
   const parsedWith = useRef(platform);
   const mapRef = useRef<ConfigMapHandle | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -121,8 +132,14 @@ export function ConfigExplorerPage() {
     remember();
   }, [knownPaths, loading]);
 
-  const report = useMemo(() => (source && format ? buildConfigRefs(source, format) : null), [format, source]);
-  const refRoot = useMemo(() => (report ? refsToTree(report, direction) : null), [direction, report]);
+  const isLarge = source.length > SMALL_TEXT;
+  const smallReport = useMemo(
+    () => (view === "references" && source && format && !isLarge ? buildConfigRefs(source, format) : null),
+    [format, isLarge, source, view],
+  );
+  const smallRefRoot = useMemo(() => (smallReport ? refsToTree(smallReport, direction) : null), [direction, smallReport]);
+  const report = isLarge ? (largeRefs?.report ?? null) : smallReport;
+  const refRoot = isLarge ? (largeRefs?.trees[direction] ?? null) : smallRefRoot;
   const active = view === "references" ? refRoot : root;
   const shown = useMemo(() => (active && query.trim() ? filterConfigTree(active, query) : active), [active, query]);
   const mapTree = useMemo(() => (shown ? configToMapTree(shown) : null), [shown]);
@@ -134,8 +151,8 @@ export function ConfigExplorerPage() {
     choose();
   }, [active, direction, source, view]);
 
-  const applyText = useCallback((text: string) => {
-    const parsed = parseConfig(text, platform === "auto" ? undefined : platform);
+  const showParsed = useCallback((parsed: ConfigParse, text: string, refs: LargeRefs | null) => {
+    setLargeRefs(refs);
     if (!parsed.ok) {
       setRoot(null);
       setSource("");
@@ -154,13 +171,67 @@ export function ConfigExplorerPage() {
     setNotice("");
   }, [platform]);
 
+  /** Read `text` and show its map. An opened file also fills the paste box. Resolves false when the user cancels. */
+  const applyText = useCallback(async (text: string, opened = false): Promise<boolean> => {
+    const override = platform === "auto" ? undefined : platform;
+    if (text.length <= SMALL_TEXT) {
+      if (opened) setPaste(text);
+      showParsed(parseConfig(text, override), text, null);
+      return true;
+    }
+    const outcome = await runProgress(
+      "Reading the configuration",
+      async (progress) => {
+        const parsed = await progress.work("Reading lines", parseConfigWork(text, override));
+        let refs: LargeRefs | null = null;
+        if (parsed.ok && view === "references") {
+          const { format: found } = parsed.document;
+          const nextReport = await progress.work("Finding references", buildConfigRefsWork(text, found));
+          const nextTree = await progress.work("Arranging references", refsToTreeWork(nextReport, direction));
+          refs = { report: nextReport, trees: { [direction]: nextTree } };
+        }
+        await progress.draw("Drawing the map", () => {
+          if (opened) setPaste(text);
+          showParsed(parsed, text, refs);
+        });
+      },
+      { now: text.length > LARGE_TEXT },
+    );
+    return outcome.status !== "cancelled";
+  }, [direction, platform, runProgress, showParsed, view]);
+
   // Parse again when the platform changes. Show map already parsed the text it set,
   // and parsing it twice built the map twice.
   useEffect(() => {
     if (!source || parsedWith.current === platform) return;
-    const refresh = () => applyText(source);
-    refresh();
-  }, [applyText, platform, source]);
+    const refresh = async () => {
+      // The map still shows the old platform after a cancel, so the list does too.
+      if (!(await applyText(source))) setPlatform(parsedWith.current);
+    };
+    void refresh();
+    // Only a new platform reads the text again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform]);
+
+  const showReferences = async (next: RefDirection) => {
+    const show = () => {
+      setDirection(next);
+      setView("references");
+    };
+    if (!isLarge || !format || largeRefs?.trees[next]) return show();
+    await runProgress(
+      "Finding references",
+      async (progress) => {
+        const nextReport = largeRefs?.report ?? (await progress.work("Reading lines", buildConfigRefsWork(source, format)));
+        const nextTree = await progress.work("Arranging references", refsToTreeWork(nextReport, next));
+        await progress.draw("Drawing the map", () => {
+          setLargeRefs({ report: nextReport, trees: { ...largeRefs?.trees, [next]: nextTree } });
+          show();
+        });
+      },
+      { now: source.length > LARGE_TEXT },
+    );
+  };
 
   return (
     <WorkspaceShell
@@ -240,7 +311,7 @@ export function ConfigExplorerPage() {
                 <option value="junos-set">Junos set</option>
               </select>
             </label>
-            <button type="button" className="btn btn-primary" onClick={() => applyText(paste)}>
+            <button type="button" className="btn btn-primary" onClick={() => void applyText(paste)}>
               Show map
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
@@ -256,10 +327,7 @@ export function ConfigExplorerPage() {
                 const file = event.target.files?.[0];
                 event.target.value = "";
                 if (!file) return;
-                void file.text().then((text) => {
-                  setPaste(text);
-                  applyText(text);
-                });
+                void file.text().then((text) => applyText(text, true));
               }}
             />
           </div>
@@ -271,7 +339,7 @@ export function ConfigExplorerPage() {
               <span className="config-format">{formatLabel(format)}</span>
               <div className="config-view" role="group" aria-label="Explorer view">
                 <button type="button" className={`btn ${view === "structure" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "structure"} onClick={() => setView("structure")}>Structure</button>
-                <button type="button" className={`btn ${view === "references" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "references"} onClick={() => setView("references")}>References</button>
+                <button type="button" className={`btn ${view === "references" ? "btn-primary" : "btn-ghost"}`} aria-pressed={view === "references"} onClick={() => void showReferences(direction)}>References</button>
                 <button
                   type="button"
                   className={`btn ${view === "plan" ? "btn-primary" : "btn-ghost"}`}
@@ -286,8 +354,8 @@ export function ConfigExplorerPage() {
               </div>
               {view === "references" ? (
                 <div className="config-view" role="group" aria-label="Reference direction">
-                  <button type="button" className={`btn ${direction === "uses" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "uses"} onClick={() => setDirection("uses")}>Uses</button>
-                  <button type="button" className={`btn ${direction === "usedBy" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "usedBy"} onClick={() => setDirection("usedBy")}>Used by</button>
+                  <button type="button" className={`btn ${direction === "uses" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "uses"} onClick={() => void showReferences("uses")}>Uses</button>
+                  <button type="button" className={`btn ${direction === "usedBy" ? "btn-primary" : "btn-ghost"}`} aria-pressed={direction === "usedBy"} onClick={() => void showReferences("usedBy")}>Used by</button>
                 </div>
               ) : null}
               {view === "plan" ? null : (

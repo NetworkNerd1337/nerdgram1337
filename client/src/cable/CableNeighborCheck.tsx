@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { NeighborCheckResult, NeighborFindingKind } from "../../../server/src/cableMap/neighborCheck.ts";
 import { api } from "../api";
+import { useProgressTask } from "../hooks/useProgressTask";
 import { flushCableLeave } from "../lib/cableLeave";
 import { cableMapEditHref } from "../lib/cablePaths";
 
@@ -29,6 +30,7 @@ export function CableNeighborCheck({ path, onShowCable }: { path: string | null;
   const [error, setError] = useState("");
   const [result, setResult] = useState<NeighborCheckResult | null>(null);
   const latest = useRef(0);
+  const runProgress = useProgressTask();
 
   const edit = (set: (value: string) => void) => (value: string) => {
     // A result that no longer belongs to the paste is not left on screen.
@@ -49,8 +51,11 @@ export function CableNeighborCheck({ path, onShowCable }: { path: string | null;
     try {
       // The check reads the saved map.
       if (!(await flushCableLeave())) throw new Error("Save or undo the open edits, then check again.");
-      const next = await api.checkCableNeighbors(path, output, localDevice);
-      if (latest.current === turn) setResult(next);
+      const outcome = await runProgress("Checking neighbors", (progress) => {
+        progress.step("Comparing the output with the cable map");
+        return api.checkCableNeighbors(path, output, localDevice, progress.signal);
+      });
+      if (latest.current === turn && outcome.status === "done") setResult(outcome.value);
     } catch (err) {
       if (latest.current !== turn) return;
       setResult(null);

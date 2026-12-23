@@ -44,7 +44,8 @@ type GenerateWizardProps = {
   translators?: readonly TranslatorChoice[];
   folderControl?: ReactNode;
   styleControl?: ReactNode;
-  onConvert?: (id: string, text: string) => Promise<{ documentText: string; mapperWarnings: MapperWarning[] }>;
+  /** Resolves null when the user cancels. */
+  onConvert?: (id: string, text: string) => Promise<{ documentText: string; mapperWarnings: MapperWarning[] } | null>;
   onInspect: (step: "map" | "preview", patch?: { documentText: string; mapperWarnings: MapperWarning[] }) => void;
   libraryPaths?: readonly string[];
   onCreate: (split?: { acceptProposal: boolean; childName: string }) => void;
@@ -135,6 +136,7 @@ export function GenerateWizard({
         setConverting(true);
         try {
           const converted = await onConvert(translator.id, state.text);
+          if (!converted) return;
           dispatch({ type: "translatorResult", documentText: converted.documentText, mapperWarnings: converted.mapperWarnings });
           patch = converted;
         } catch (err) {

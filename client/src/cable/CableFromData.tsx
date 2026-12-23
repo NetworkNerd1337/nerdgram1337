@@ -29,7 +29,8 @@ export function CableFromData({ onDraft }: { onDraft: (doc: CableMapDocument) =>
   const upload = uploadFileChoice(cableUploadExtensions(source));
 
   const parsed = useMemo(() => {
-    if (step === "source") return null;
+    // Only the review shows the result. Reading a large paste on each key would hold up typing.
+    if (step !== "review") return null;
     if (source === "labels") return parseCableLabels(text, pattern);
     if (source === "neighbors") return parseNeighborDraft(text, descriptions, localDevice);
     if (source === "netbox") return parseNetbox(text);

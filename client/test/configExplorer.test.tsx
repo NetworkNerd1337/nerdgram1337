@@ -68,6 +68,54 @@ describe("config explorer page", () => {
     fit.mockClear();
   });
 
+  it("reads a large configuration with progress, and keeps the page as it was on Cancel", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(
+        <MemoryRouter>
+          <CommandPaletteRoot>
+            <ConfigExplorerPage />
+          </CommandPaletteRoot>
+        </MemoryRouter>,
+      );
+    });
+    const large = (name: string) => `hostname ${name}\n${Array.from({ length: 16_000 }, (_, index) => `interface Gi1/0/${index}\n ip access-group EDGE in\n description ${"user port ".repeat(3)}\n`).join("")}`;
+    const input = host.querySelector<HTMLInputElement>('input[type="file"]');
+    const paste = host.querySelector("textarea");
+    if (!input || !paste) throw new Error("missing controls");
+    const open = (text: string) => {
+      Object.defineProperty(input, "files", { configurable: true, value: [{ text: async () => text }] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const button = (name: string) => [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+    const progress = () => document.querySelector(".progress-dialog");
+    // Not inside act, which would hold back every render until it ends.
+    const until = (check: () => void) => vi.waitFor(check, { timeout: 10_000, interval: 5 });
+
+    open(large("first-sw"));
+    await until(() => expect(progress()?.textContent).toContain("Reading the configuration"));
+    await until(() => expect(transformed.markdown).toContain("first-sw"));
+    await until(() => expect(progress()).toBeNull());
+    expect(paste.value).toContain("first-sw");
+
+    act(() => button("References")?.click());
+    await until(() => expect(progress()?.textContent).toContain("Finding references"));
+    await until(() => expect(host.textContent).toContain("Missing: acl EDGE"));
+    await until(() => expect(progress()).toBeNull());
+    act(() => button("Used by")?.click());
+    await until(() => expect(transformed.markdown).toContain("Used by"));
+
+    open(large("second-sw"));
+    await until(() => expect(progress()).not.toBeNull());
+    act(() => button("Cancel")?.click());
+    expect(progress()).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(paste.value).toContain("first-sw");
+    expect(host.textContent).toContain("Missing: acl EDGE");
+  }, 30_000);
+
   it("renders a synthetic IOS config and the map controls without a native dialog", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);

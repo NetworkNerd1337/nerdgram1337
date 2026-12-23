@@ -1407,6 +1407,8 @@ NerdGram draws the paste as a collapsible map. Interfaces, routing, ACLs, route 
 
 The map pane moves on its own, apart from the page. The mouse wheel or a trackpad pinch zooms the map at the pointer, and a drag pans it. The page does not scroll or zoom. The map has no scroll bars. Drag it to reach a branch past the edge. Click a circle to open or close a branch. Opening a branch keeps your zoom and position, so a large branch runs past the edge of the pane instead of shrinking the whole tree to fit. **Fit** brings the whole tree back into view. The map refits by itself when the window or the split between the panes changes size, until you zoom, pan, or open a branch. A node with many lines scrolls inside the lines pane, and the map pane keeps its size.
 
+A large configuration takes a few seconds. While it is read, a dialog shows the step, how much of the file is done, and **Cancel**, which leaves the page as it was. The last step draws the map, and that has no percentage because the browser does it in one piece. A 4 MB file, about 160,000 lines, works.
+
 **Export SVG**, **Export HTML**, and a copy of the shown lines use the masked text. A file that is not one of those configurations shows a message and does not draw a map. **Export SVG** and **Export HTML** save the current map with no link to a CDN. Every colour is written into the file, with no `var(--…)` left, so lines, text, and open circles look the same outside the app. The Markmap engine is bundled with the app, the same way Mermaid is, so the page works offline. The colours follow the active theme, including a live switch between light and dark.
 
 ![Config explorer with an Arista EOS paste. The map and the line panel hide the password and say Secret hidden.](images/config-explorer.png)
@@ -1565,7 +1567,7 @@ Each neighbor is looked up by its port. The recorded cabling is followed through
 - A device whose **Role** in a rack elevation is **Patch panel** is a panel. With no role recorded, so is one whose cable end has a side of front or rear, and one with two cables on the same port, unless it is in the output.
 - A server or phone may report a MAC address or a description as its port. That is not compared with the recorded port.
 - When a phone and a recorded device share a port, the phone is counted in a note and not compared.
-- One paste can be up to 5 MB and 50,000 neighbors. Each check lists up to 500 findings.
+- One paste can be up to 5 MB and 50,000 neighbors. Each check lists up to 500 findings. A check that takes more than a moment shows a dialog with **Cancel**.
 
 A script or an agent can run the same check with `nerdgram check-neighbors` in the [CLI](cli.md), `POST /api/v1/cablemaps/check-neighbors` in the [automation API](api.md), or `nerdgram_cablemap_check_neighbors` in [MCP](mcp.md).
 
@@ -2616,6 +2618,8 @@ Mirrored content is from the Mermaid documentation (MIT License). Each page keep
 ## Generate from data
 
 **From data** on the dashboard, and **Generate diagram from data** in the command palette, open `/generate`. The source list starts with **Auto-detect**, then CSV, JSON, network JSON, CDP, LLDP, **Routing (L3)**, and **ARP and MAC tables (L2)**, and adds each installed translator beside those. Every source shows the same note, **Your diagram reflects your data**, with a tip that opens that source's section. **Don't show again** remembers the choice for that source. A routing-table paste uses the same 4 MiB limit as the other sources. Prefixes that share a next hop collapse to one edge.
+
+When reading the data takes more than a moment, a dialog names the step and offers **Cancel**. The server does this work, so the dialog shows no percentage. Creating the diagram writes files, so that step has no **Cancel**.
 
 The layer 2 source places hosts from a MAC table, and a busy port is an uplink stub. The list is loaded from the server. A note above the input says the diagram reflects that export, and **Don't show again** hides it for that translator. An optional diagram column splits the import into an overview and child diagrams. The plan is shown first, and nothing is written until you confirm. The steps are in [Generate from data](generate-from-data.md). The field tables are in [Translators](translators.md).
 
