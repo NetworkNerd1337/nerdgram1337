@@ -10,6 +10,7 @@ import { assertWriteAllowed } from "../locks.js";
 import { moveToTrash } from "../trash.js";
 import { cablePreviewSvg } from "./views.js";
 import { cableMapFileName, emptyCableMap, isCableMapPath, normalizeDocument, type CableMapDocument } from "./model.js";
+import { noteSync } from "../sync/note.js";
 
 export type CableMapSummary = {
   path: string;
@@ -180,6 +181,7 @@ export async function writeCableMap(
   await fs.writeFile(temp, text, "utf8");
   await fs.rename(temp, abs);
   const stat = await fs.stat(abs);
+  noteSync({ kind: "content", summary: `Update ${toRelativePath(abs)}` });
   return { path: toRelativePath(abs), hash: hashContent(text), mtimeMs: stat.mtimeMs };
 }
 

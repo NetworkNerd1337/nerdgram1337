@@ -76,7 +76,7 @@ No. Generated lines sit between `%% nerdgram:generated` and `%% nerdgram:generat
 
 ## How does GitHub sync work?
 
-Sync is optional. It copies diagrams to a private repository you own. It uses an OAuth token you create. It does not copy `.meta`, tokens, or the trash. See [GitHub sync](github-sync.md).
+It is off until you connect it. It sends your diagrams, and your tool documents if you include them, to a GitHub repository you own. Changes made on GitHub come in when you select **Pull**. Tokens, Trash, and history are never sent. See [GitHub sync](github-sync.md).
 
 ## Can a team share it?
 

@@ -191,7 +191,7 @@ export type ImportFileResult = {
 
 export type SyncConflict = {
   path: string;
-  reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted";
+  reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted" | "documents_missing" | "damaged";
   locked: boolean;
   localPreview: string | null;
   remotePreview: string | null;
@@ -204,6 +204,10 @@ export type SyncStatus = {
   clientIdSource: "env" | "config" | null;
   tokenSource: "env" | "file" | null;
   repo: { owner: string; name: string; private: boolean; htmlUrl: string } | null;
+  /** Whether cable maps and the other tool documents are synced. Null until someone chooses. */
+  documents: boolean | null;
+  /** Tool documents in the library that are not being synced. */
+  documentsLeftOut: number;
   lastSyncAt: string | null;
   pending: boolean;
   ahead: number;

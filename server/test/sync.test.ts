@@ -315,7 +315,7 @@ describe("GitHub sync", () => {
     await fs.writeFile(path.join(dir, "Notes.mmd"), "flowchart LR\n  A-->B\n");
     const connected = await connect();
     expect(connected.status).toBe(200);
-    expect(await logMessages(bare)).toEqual(["Initial import of NerdGram diagrams"]);
+    expect(await logMessages(bare)).toEqual(["Initial import of the NerdGram library"]);
 
     const first = await save(app, "Notes.mmd", "flowchart LR\n  A-->C\n");
     expect(first.status).toBe(200);

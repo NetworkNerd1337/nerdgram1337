@@ -9,7 +9,7 @@ export const SYNC_DOCS_TEXT =
 export const GITHUB_DEVICE_URL = "https://github.com/login/device";
 
 /** OAuth grants the user can revoke after disconnect, when the app has no client secret. */
-export const GITHUB_GRANT_SETTINGS_URL = "https://github.com/settings/apps/authorizations";
+export const GITHUB_GRANT_SETTINGS_URL = "https://github.com/settings/applications";
 
 export const DEFAULT_REPO_NAME = "nerdgram-diagrams";
 

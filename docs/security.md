@@ -132,7 +132,7 @@ Paths stay inside the data directory. The server rejects null bytes, hidden path
 
 ### GitHub and updates
 
-The sync token is stored as described in [GitHub sync](github-sync.md#github-sync). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
+The sync token is stored as described in [Token storage](github-sync.md#token-storage). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
 
 ## Repository supply chain
 

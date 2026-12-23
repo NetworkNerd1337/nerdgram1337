@@ -2299,6 +2299,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "private must be a boolean", code: "invalid" });
         return;
       }
+      if (req.body?.documents != null && typeof req.body.documents !== "boolean") {
+        res.status(400).json({ error: "documents must be a boolean", code: "invalid" });
+        return;
+      }
       if (req.body?.confirmNonEmpty != null && typeof req.body.confirmNonEmpty !== "boolean") {
         res.status(400).json({ error: "confirmNonEmpty must be a boolean", code: "invalid" });
         return;
@@ -2308,9 +2312,22 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           name: typeof req.body?.name === "string" ? req.body.name : undefined,
           private: typeof req.body?.private === "boolean" ? req.body.private : undefined,
           confirmNonEmpty: req.body?.confirmNonEmpty === true,
+          documents: req.body?.documents !== false,
           local: isLoopbackPeerAddress(requestPeerAddress(req)),
         }),
       );
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/sync/documents", async (req, res) => {
+    try {
+      if (typeof req.body?.include !== "boolean") {
+        res.status(400).json({ error: "include must be a boolean", code: "invalid" });
+        return;
+      }
+      res.json(await sync.setDocuments(req.body.include, isLoopbackPeerAddress(requestPeerAddress(req))));
     } catch (err) {
       sendError(res, err);
     }

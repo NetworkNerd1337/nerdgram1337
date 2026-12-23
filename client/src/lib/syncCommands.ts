@@ -10,7 +10,7 @@ registerCommands([
     id: "sync.now",
     title: "Sync now",
     section: "GitHub",
-    keywords: ["github", "push", "backup", "diagrams"],
+    keywords: ["github", "push", "backup", "diagrams", "documents"],
     order: 10,
     run: async (ctx) => {
       await api.syncNow();

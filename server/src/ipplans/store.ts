@@ -17,6 +17,7 @@ import {
   type IpPlanDocument,
   ipPlanFileText,
 } from "./model.js";
+import { noteSync } from "../sync/note.js";
 
 export type IpPlanSummary = {
   path: string;
@@ -205,6 +206,7 @@ export async function writeIpPlan(
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await atomicWriteText(abs, text);
   const stat = await fs.stat(abs);
+  noteSync({ kind: "content", summary: `Update ${toRelativePath(abs)}` });
   return { path: toRelativePath(abs), hash: hashContent(text), mtimeMs: stat.mtimeMs };
 }
 

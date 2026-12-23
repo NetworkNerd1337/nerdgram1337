@@ -7,6 +7,7 @@ import {
   pathExists,
   resolveAvailablePath,
 } from "./storage.js";
+import { noteSync } from "./sync/note.js";
 
 /** How many files one import request may carry. */
 export const MAX_IMPORT_FILES = 25;
@@ -248,12 +249,4 @@ export async function importDiagrams(
     noteSync({ kind: "structural", summary: `Import ${saved.length} diagrams` });
   }
   return { folder: destination, results };
-}
-
-function noteSync(change: { kind: "content" | "structural"; summary: string }): void {
-  void import("./sync/hooks.js")
-    .then((mod) => mod.noteLocalChange(change))
-    .catch(() => {
-      console.error("GitHub sync could not record a local change");
-    });
 }

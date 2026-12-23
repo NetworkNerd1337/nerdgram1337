@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ensureDataRoot, getMetaPath } from "../paths.js";
 import { isDataFileName } from "../dataFiles.js";
+import { toolKindOfPath, type ToolKind } from "../toolKinds.js";
 import { warnUnreadable } from "../readError.js";
 import { httpFail } from "../storage.js";
 import {
@@ -74,13 +75,31 @@ export function isDataFile(relativePath: string): boolean {
   return isDataFileName(name);
 }
 
-export function isSyncedFile(relativePath: string): boolean {
-  return isUserDiagram(relativePath) || isDataFile(relativePath);
+/** The tool a library path belongs to, such as a cable map, or null for any other file. */
+export function toolDocumentKind(relativePath: string): ToolKind | null {
+  return safeWorkspacePath(relativePath) ? toolKindOfPath(relativePath) : null;
 }
 
-/** Diagrams and their data files, skipping dot paths, symlinks, and other files. */
-export async function listUserFiles(root: string): Promise<Map<string, string>> {
-  return (await listUserFilesDetailed(root)).files;
+/** Which files one install syncs. A path it turns down is never copied, changed, or deleted. */
+export type SyncFilter = (relativePath: string) => boolean;
+
+const everyFile: SyncFilter = (relativePath) =>
+  isUserDiagram(relativePath) || isDataFile(relativePath) || toolDocumentKind(relativePath) !== null;
+const diagramsOnly: SyncFilter = (relativePath) => isUserDiagram(relativePath) || isDataFile(relativePath);
+
+/** `documents` is false while tool documents are turned off, or the person has not been asked yet. */
+export function syncFilter(documents: boolean): SyncFilter {
+  return documents ? everyFile : diagramsOnly;
+}
+
+/** Any file sync could copy, whatever this install has chosen. */
+export function isSyncableFile(relativePath: string): boolean {
+  return everyFile(relativePath);
+}
+
+/** The files `include` accepts, skipping dot paths and symlinks. */
+export async function listUserFiles(root: string, include: SyncFilter = everyFile): Promise<Map<string, string>> {
+  return (await listUserFilesDetailed(root, include)).files;
 }
 
 export type UnreadableUserFile = { path: string; code: string };
@@ -89,13 +108,13 @@ export type UnreadableUserFile = { path: string; code: string };
  * Same listing as `listUserFiles`. A file that cannot be read is named in
  * `unreadable` and left out of `files`, so a sync does not treat it as deleted.
  */
-export async function listUserFilesDetailed(root: string): Promise<{
+export async function listUserFilesDetailed(root: string, include: SyncFilter = everyFile): Promise<{
   files: Map<string, string>;
   unreadable: UnreadableUserFile[];
 }> {
   const files = new Map<string, string>();
   const unreadable: UnreadableUserFile[] = [];
-  await walkUserFiles(root, root, files, unreadable);
+  await walkUserFiles(root, root, include, files, unreadable);
   warnUnreadable(unreadable);
   return { files, unreadable };
 }
@@ -105,6 +124,7 @@ const READ_SKIP = new Set(["EACCES", "EPERM", "EIO", "EBUSY", "ETIMEDOUT", "ENOE
 async function walkUserFiles(
   root: string,
   dir: string,
+  include: SyncFilter,
   out: Map<string, string>,
   unreadable: UnreadableUserFile[],
 ): Promise<void> {
@@ -120,12 +140,12 @@ async function walkUserFiles(
     if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      await walkUserFiles(root, abs, out, unreadable);
+      await walkUserFiles(root, abs, include, out, unreadable);
       continue;
     }
     if (!entry.isFile()) continue;
     const rel = path.relative(root, abs).split(path.sep).join("/");
-    if (!isSyncedFile(rel)) continue;
+    if (!include(rel)) continue;
     try {
       out.set(rel, await fs.readFile(abs, "utf8"));
     } catch (err) {
@@ -134,6 +154,18 @@ async function walkUserFiles(
       unreadable.push({ path: rel, code });
     }
   }
+}
+
+/** How many tool documents the library holds. Reads names only. */
+export async function countToolDocuments(root: string): Promise<number> {
+  let count = 0;
+  const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) count += await countToolDocuments(path.join(root, entry.name));
+    else if (entry.isFile() && toolKindOfPath(entry.name)) count += 1;
+  }
+  return count;
 }
 
 export async function writePrivateFile(file: string, content: string): Promise<void> {

@@ -15,6 +15,7 @@ import {
   normalizeRackElevation,
   type RackElevationDocument,
 } from "./model.js";
+import { noteSync } from "../sync/note.js";
 
 export type RacksSummary = {
   path: string;
@@ -199,6 +200,7 @@ export async function writeRackElevation(
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await atomicWriteText(abs, text);
   const stat = await fs.stat(abs);
+  noteSync({ kind: "content", summary: `Update ${toRelativePath(abs)}` });
   return { path: toRelativePath(abs), hash: hashContent(text), mtimeMs: stat.mtimeMs };
 }
 

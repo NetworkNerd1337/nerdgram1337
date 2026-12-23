@@ -131,6 +131,10 @@ nerdgram token revoke <id>
 nerdgram sync status
 nerdgram sync login --client-id Iv1.yourClientId
 nerdgram sync connect --name nerdgram-diagrams
+nerdgram sync now
+nerdgram sync pull
+nerdgram sync resolve Sites/Campus.mmd --keep local
+nerdgram sync documents on
 nerdgram sync disconnect
 ```
 
@@ -178,7 +182,20 @@ These six need a running server and a read token. `--json` prints the API body.
 
 The `generate` lines that pass `docs/samples` are run from the repository root, and they need the server and token. `convert` is run from the repository root when the sample path is `docs/samples`, and it does not need the server or a token. `export <target>` is the same: it reads a file on this computer and does not need the server. `export <folder>` still needs the server. `cluster` reads a local file and does not need the server. Offline `lint`, `render`, `cluster`, `convert`, and design `export` do not need the server. `nerdgram token` needs the server on this machine and does not use `NERDGRAM_TOKEN`.
 
-`nerdgram sync status`, `nerdgram sync login`, `nerdgram sync connect`, and `nerdgram sync disconnect` do not use `NERDGRAM_TOKEN` either. `sync status --json` includes `docsUrl` and `docsGuide`. `docsUrl` is the route inside the running app, `/docs/docs/github-sync.md`. Open it with Docs. `docsGuide` is the file in a checkout, `docs/github-sync.md`. `sync login` prints the GitHub device URL and the user code, then waits. `sync connect` creates the repository. Omit `--name` to use `nerdgram-diagrams`. The default is private. `--public` makes the repository public. `--confirm-non-empty` is required when that repository already has commits. The error names that flag. `login` and `disconnect` accept only a connection from this machine. Creating the repository also works from the settings page after sign-in.
+The `sync` commands do not use `NERDGRAM_TOKEN` either. [GitHub sync](github-sync.md) has the setup.
+
+| Command | What it does |
+| --- | --- |
+| `sync status` | Shows the account, the repository, what is copied, waiting changes, problems, and conflicts. |
+| `sync login --client-id <id>` | Prints a GitHub link and a code, then waits. Runs only on the NerdGram machine. |
+| `sync connect` | Creates or reuses a repository. `--name` sets it (default `nerdgram-diagrams`), `--public` makes it public, `--diagrams-only` leaves tool documents out, and `--confirm-non-empty` allows one that already has commits. |
+| `sync now` | Sends local changes. |
+| `sync pull` | Brings in changes from GitHub. |
+| `sync resolve [path] --keep local\|remote\|both` | Settles one conflict, or all of them without a path. |
+| `sync documents on\|off` | Includes tool documents, or leaves them out. |
+| `sync disconnect` | Deletes the saved token and the sync settings. Runs only on the NerdGram machine. |
+
+`connect`, `now`, `pull`, `resolve`, and `documents` exit with 1 when there is a problem or an open conflict. `--json` prints the whole status. In it, `docsUrl` is the guide's address inside the running app, and `docsGuide` is its file in a checkout.
 
 Every other command needs the server and a token. `nerdgram token create --name <name> --scope read|read-write` prints the token once. `nerdgram token list` prints the id, the scope, the state (`active` or `revoked`), the token prefix, and the name. `nerdgram token revoke <id>` revokes that token. In Docker, run token commands and `sync login` and `sync disconnect` with `docker exec nerdgram1337` so the connection is loopback inside the container.
 

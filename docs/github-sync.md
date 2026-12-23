@@ -1,115 +1,249 @@
 # GitHub sync
 
-GitHub sync is optional.
+GitHub sync keeps a copy of your library in a GitHub repository you own.
 
 [Back to the documentation index](README.md)
 
-Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
+Sync is off until you connect it. You keep editing the files on this computer. Sync needs no `git` program and no shared folder.
 
-GitHub sync is optional. The folder on this computer stays the copy NerdGram edits. A separate hidden folder, `<data>/.nerdgram-git`, is the git working copy. NerdGram does not turn the data directory into a git repository, and it does not need a git binary. Sync uses `isomorphic-git` inside the server. Turning sync off deletes that hidden folder and the saved authorization. The repository on GitHub stays in your account.
+`<data>` in this page is the data folder: `NERDGRAM_DATA_DIR`, or `diagrams/` inside the project when that is not set.
 
-NerdGram does not ship a client ID or a client secret. You register an OAuth app in your own GitHub account. There is no operating-system keychain in a typical container. The token file mode `0600` is the stored secret.
+## Contents
+
+- [How it works](#how-it-works)
+- [What is copied](#what-is-copied)
+- [Set up](#set-up)
+- [Everyday use](#everyday-use)
+- [Conflicts](#conflicts)
+- [Several computers, or a new one](#several-computers-or-a-new-one)
+- [Sign-in and tokens](#sign-in-and-tokens)
+- [Disconnect](#disconnect)
+- [Troubleshooting](#troubleshooting)
+
+## How it works
+
+| Direction | When it happens |
+| --- | --- |
+| This computer to GitHub | On its own. An edit is sent after 20 seconds without a change. A rename, move, delete, import, or restore is sent after about 1 second. |
+| GitHub to this computer | Only when you select **Pull**. |
+
+- NerdGram **never force-pushes**. When GitHub has changes this computer does not, sending stops until you pull.
+- A file changed by another program is noticed within about a minute.
+- If the network is down, changes wait on this computer and are sent when it returns.
+- Sync starts again by itself after a restart.
+
+The timing can be changed with the `NERDGRAM_SYNC_*` variables in [Configuration](configuration.md#configuration).
 
 ## What is copied
 
-Synced files are the `.mmd` diagrams, the `.csv`, `.json`, `.network.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` data files stored next to a generated diagram, and the folders that contain them. A `.cablemap.json` file is a cable map, not diagram data, so GitHub sync does not upload it. The map stays in the library folder. A `<name>.topology.json` file, once someone has opened a 3-D or 2-D view, is copied with that diagram. The first commit in a new repository also adds a short README, `.gitignore`, and `.gitattributes`. A one-file commit is `Update Network/Core.mmd`.
+| Copied | Files |
+| --- | --- |
+| Diagrams | `.mmd` |
+| Diagram data | `.csv`, `.json`, `.network.json`, `.topology.json`, `.cdp`, `.lldp`, `.route`, `.arpmac` |
+| Tool documents | `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, `.ipplan.json` |
 
-These are not pushed to GitHub:
+These stay on this computer:
 
-- `.meta` (bookmarks, syntax overrides, trash, version history, editor locks, thumbnails, the search index, the update cache, and the GitHub token)
-- any other hidden path, including `<data>/.templates/` (templates you saved with **Create as template**)
-- `templates/` and `reference/`, which are part of the app, not the library
+- `<data>/.meta`: bookmarks, Trash, version history, locks, settings, and the GitHub token
+- `<data>/.templates`: templates you saved
+- Any other hidden file, any other file type, and empty folders
 
-`.meta` and `.templates/` stay in the library, so a shared folder shares them. See [Team use](team-use.md#what-the-team-shares).
+### Tool documents
 
-Empty folders are not stored, because git does not keep empty directories. A folder appears once it contains a diagram.
+Tool documents can hold costs, account numbers, serial numbers, and addresses. You decide whether they are sent.
 
-Edits wait until the workspace has been idle for 20 seconds (`NERDGRAM_SYNC_IDLE_MS`) and then become one commit. Autosave still writes the file about 500 ms after you type. That does not create a commit per keystroke. Renames, moves, deletes, imports, and restores commit after about a second. A change made in another program is picked up by a reconciliation scan about once a minute (`NERDGRAM_SYNC_RECONCILE_MS`), or when you choose **Sync now**.
+- **New connection.** The box to include them is checked. Clear it to send diagrams only.
+- **Connected before this choice existed.** Nothing new is sent. Settings asks first, with **Include them** and **Leave them out**.
+- **Turn them off later.** Copies already on GitHub stay there and are not updated.
 
-If GitHub has commits that this computer does not, NerdGram does not force-push. **Pull** brings those changes into the local folder through the normal save path, including a local revision snapshot. A pull that leaves the files matching that GitHub commit does not add another commit. An open editor is not overwritten. When both copies changed, you choose **Keep local**, **Keep both**, or **Use GitHub copy**. Nothing from that pull is applied until every conflict has an answer. Then the rest of it comes in too. A diagram deleted on GitHub goes to Trash.
+### Other files in the repository
 
-NerdGram changes only the files it syncs. Anything else in the repository, such as a LICENSE or an edited README, is left as it is.
+NerdGram changes only the file types above. A LICENSE, a workflow, or a page you add stays as it is, and is not copied to this computer.
 
-Connected sync resumes when the server starts again. **Last sync** on the settings page uses [Date and time format](features.md#date-and-time-format).
+A new repository starts with a README, `.gitignore`, and `.gitattributes`. They are written once. Edit or delete them as you like.
 
-## Sign in
+## Set up
 
-### Register an OAuth app
+You need a GitHub account and an OAuth app that you create. NerdGram does not ship one.
 
-1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) and choose **New OAuth App**.
-2. **Application name:** `NerdGram1337` (or any name you will recognize).
-3. **Homepage URL:** `http://127.0.0.1:8787`
-4. **Authorization callback URL:** `http://127.0.0.1:8787` (Device flow does not open this URL. GitHub's form still requires one.)
-5. Register the app, then open it and enable **Device flow**.
-6. Uncheck **Expire user access tokens**. GitHub turns this on for a new OAuth app. Leave it unchecked so the sign-in does not expire.
-7. Copy the **Client ID**. You do not need the client secret for Device flow. Do not commit a client secret or put one in the NerdGram image.
+### 1. Create an OAuth app
 
-### Token refresh and expiry
+1. Open [GitHub Developer settings](https://github.com/settings/developers) and select **New OAuth App**.
+2. Enter a name, such as `NerdGram1337`.
+3. Enter `http://127.0.0.1:8787` for both the homepage URL and the callback URL. GitHub requires them, but sign-in does not use them.
+4. Register the app, open it, and turn on **Device Flow**.
+5. Clear **Expire user access tokens**, so you are not asked to sign in again.
+6. Copy the **Client ID**. You do not need a client secret.
 
-If **Expire user access tokens** stays checked, GitHub issues an access token that lasts about 8 hours and a refresh token. NerdGram stores the access token, the refresh token, and both expiry times in `<data>/.meta/github-token` with mode `0600`. They are not written to `github-sync.json`. [GitHub's OAuth app documentation](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#refreshing-an-access-token-with-a-refresh-token) says the refresh grant needs `client_secret` unless the token was created with the device flow.
+### 2. Connect
 
-NerdGram signs in with the device flow, so it refreshes that token without a client secret. It refreshes before the access token expires, and one more time after a GitHub 401. A refresh token that did not come from the device flow is refreshed only when `NERDGRAM_GITHUB_CLIENT_SECRET` is set. Otherwise NerdGram stops and the status says the authorization expired and to connect again. A failed refresh does the same. Unchecking the box avoids that.
+Where you sign in depends on how you open NerdGram.
 
-`POST /api/sync/connect` before any GitHub account is connected answers **401** with code `not_connected`. Nothing was authorized, so the code is not `auth_revoked`. `auth_revoked` is reserved for a token GitHub has rejected. A different repository, or a public one, from a browser that is not on this machine is **403** `local_only`.
+| You open NerdGram | Sign in with |
+| --- | --- |
+| On the computer that runs it, with Node.js | [Settings](#in-settings) |
+| In Docker, or from another computer | [The command line](#on-the-command-line) |
 
-The Device flow requests the `repo` scope. That is the smallest classic OAuth scope that can create a private repository and read and write its contents. It is broader than a single-file permission because GitHub does not offer a contents-only OAuth scope that can also create the repository.
+#### In Settings
 
-If the repository already exists, you can skip Device flow and set `NERDGRAM_GITHUB_TOKEN` to a fine-grained personal access token with **Contents: Read and write** on that one repository. No other repository permission is required. A GitHub App installed on that same repository can use the same limit: **Contents** read and write, and **Metadata** read. Put an installation or user token in `NERDGRAM_GITHUB_TOKEN`. NerdGram's Device flow itself is for an OAuth app, which is the flow above.
+1. Open **Settings**, then **GitHub sync**.
+2. Paste the Client ID and select **Connect to GitHub**.
+3. Open the link shown, and enter the code.
+4. Choose a repository name, whether it is private, and whether to include tool documents.
+5. Select **Create repository and sync**.
 
-### Connect
+#### On the command line
 
-Open **GitHub sync** in the app (the page is `/settings`), or run **GitHub sync status** from the command palette. Paste the client ID and choose **Connect to GitHub**. The page shows a code and a link to [https://github.com/login/device](https://github.com/login/device). Approve the app there. Then create the repository. The default name is `nerdgram-diagrams` and it is private. If that repository already has files, NerdGram asks before it combines the two sides. Files only on GitHub are copied to this computer, and files only on this computer are added to GitHub. When both have a different file with the same name, you choose. Nothing is force-pushed.
-
-You can set the client ID in the environment instead of the form. On macOS or Linux, `NERDGRAM_GITHUB_CLIENT_ID=Iv1.yourClientId` before the command. On a container, pass the same variable and keep the data directory on a volume. The token file is under that directory's `.meta` folder, so it survives a new container. See the [environment table](configuration.md#configuration) for the other shells.
-
-Leave the client ID box empty and choose **Save client ID** to clear a client ID stored on this computer. An empty value is accepted. A value that is not a client ID is still rejected. The status codes for a connect that is not signed in, and for a token GitHub has rejected, are under [Token refresh and expiry](#token-refresh-and-expiry).
-
-In Docker, and from a browser on another machine, Settings does not start the device flow and does not show **Disconnect** or the token form. `GET /api/version` tells the page whether this connection is local. Sign in from the machine that runs NerdGram.
-
-The card lists these steps. Docker prefixes each command with `docker exec nerdgram1337`. On Node.js, run the same commands on the machine that runs NerdGram.
-
-1. Create a GitHub OAuth app at [GitHub Developer settings](https://github.com/settings/developers). Turn on **Device flow**. Uncheck **Expire user access tokens**. Copy the **Client ID**. No client secret is needed.
-2. `nerdgram sync login --client-id <Client ID>`, then enter the printed code at [github.com/login/device](https://github.com/login/device).
-3. `nerdgram sync connect --name <repo>`. The repository is private by default. Add `--public` when it should be public. Add `--confirm-non-empty` only when that repository already has commits. The error names that flag. The settings page uses its own checkbox for that case.
-4. `nerdgram sync status`.
-
-- **Create repository and sync** can create the first private repository, or reconnect the repository already configured, without changing its visibility.
-- A different repository, or a public one, is **403** `local_only`. Use `nerdgram sync connect --name <repo>` on that machine for a different repository, and add `--public` when it should be public.
-- Disconnect deletes the saved token, so use `nerdgram sync disconnect`.
-- The user code is printed in the login terminal, not on the page.
-- `GET /api/sync/status` still works from the browser and does not include the access token or that code.
-- `nerdgram` uses `http://127.0.0.1` and the container `PORT` (the image sets `8787`). `--url` overrides it.
-- In Docker, the container cannot tell your browser from a browser on the LAN. Sign-in and the client ID stay inside the container.
+Run these where NerdGram runs. In Docker, put `docker exec nerdgram1337` first:
 
 ```bash
 docker exec nerdgram1337 nerdgram sync login --client-id Iv1.yourClientId
-docker exec nerdgram1337 nerdgram sync connect --name nerdgram-diagrams
-docker exec nerdgram1337 nerdgram sync status
-docker exec nerdgram1337 nerdgram sync disconnect
 ```
 
-On Node.js the same commands work when you run them on the machine that runs NerdGram. Settings on `http://127.0.0.1:8787` still signs in from the browser.
+```bash
+docker exec nerdgram1337 nerdgram sync connect --name nerdgram-diagrams
+```
 
-## Token storage
+`sync login` prints a code to enter at [github.com/login/device](https://github.com/login/device), then waits. After that you can also use **Create repository and sync** in the browser.
+
+| Option for `sync connect` | What it does |
+| --- | --- |
+| `--name <repo>` | Repository name. The default is `nerdgram-diagrams`. |
+| `--public` | Makes the repository public. The default is private. |
+| `--diagrams-only` | Leaves tool documents out. |
+| `--confirm-non-empty` | Allows a repository that already has files. |
+
+### Use a repository that already has files
+
+NerdGram asks before it uses one. Then it combines the two sides:
+
+- Files only on GitHub are copied to this computer.
+- Files only on this computer are added to GitHub.
+- The same name with different content is a [conflict](#conflicts), and you choose.
+
+The repository must use a branch named `main`.
+
+## Everyday use
+
+| To do this | In Settings | On the command line |
+| --- | --- | --- |
+| See the state | The **GitHub sync** card | `nerdgram sync status` |
+| Send changes now | **Sync now** | `nerdgram sync now` |
+| Bring in changes from GitHub | **Pull** | `nerdgram sync pull` |
+| Settle a conflict | **Keep local**, **Keep both**, or **Use GitHub copy** | `nerdgram sync resolve [path] --keep local\|both\|remote` |
+| Include or leave out tool documents | The check box under **Status** | `nerdgram sync documents on\|off` |
+
+- `sync now`, `sync pull`, `sync resolve`, and `sync documents` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
+- `sync resolve` without a path applies to every open conflict.
+- **Sync now** is also in the command palette.
+
+What a pull does to your files:
+
+- A changed file is replaced, and the previous text of a diagram or tool document is kept in **History**.
+- A diagram or tool document deleted on GitHub goes to **Trash**.
+- A data file has no history or Trash here. Its earlier versions are in the GitHub history.
+- A file that is open in an editor is not replaced. It is listed as a conflict.
+
+## Conflicts
+
+A conflict is a file that needs your choice. **Nothing from that pull is applied until every conflict has an answer.** Then the rest of the pull comes in too.
+
+| Settings says | What happened |
+| --- | --- |
+| Both copies changed | The same file was edited in both places. |
+| This file was deleted on GitHub and changed on this computer | **Keep local** puts it back on GitHub. |
+| This file was deleted on this computer and changed on GitHub | **Use GitHub copy** brings it back here. |
+| This file is open in an editor | Close it to use the GitHub copy. |
+| The GitHub copy is damaged | It is not a file NerdGram can open. **Keep local** repairs it. |
+| GitHub no longer has any of your tool documents | An older release probably removed them. See [Use the same release](#use-the-same-release). |
+
+| Choice | Result |
+| --- | --- |
+| **Keep local** | This computer's copy goes to GitHub. |
+| **Use GitHub copy** | GitHub's copy replaces the local one, or deletes it when GitHub deleted the file. |
+| **Keep both** | The local copy keeps its name. GitHub's copy is saved next to it, such as `Core (from GitHub).mmd`. |
+
+The two previews start just above the first difference. NerdGram compares whole files. It does not merge lines inside a file.
+
+## Several computers, or a new one
+
+Connect each computer to the same repository. This is also how you restore a library: connect a new install and confirm that the repository has files.
+
+- Pull before you start and after others have made changes. Nothing comes in by itself.
+- Sync does not show who has a file open. A shared folder does. See [Team use](team-use.md).
+
+### Use the same release
+
+Run the same NerdGram release on every computer that shares a repository.
+
+A release that does not know tool documents deletes them from GitHub on its next sync. This release then asks before it removes any on your computer. Choose **Keep local**, and upgrade the older install.
+
+## Sign-in and tokens
+
+The sign-in asks for the `repo` scope. It is the smallest OAuth scope that can create a private repository and write to it.
+
+### Use a token instead
+
+To limit access to one repository, create the repository yourself and set `NERDGRAM_GITHUB_TOKEN` to a fine-grained token with **Contents: Read and write** on it. A GitHub App token with the same permission also works. Skip the OAuth app, then connect with the repository's name.
+
+### Token storage
 
 | What | Where |
 | --- | --- |
-| Access token | `<data>/.meta/github-token`, mode `0600`, or `NERDGRAM_GITHUB_TOKEN` if that variable is set. The variable is not copied into the file. An older file is the token on one line. A newer file is JSON in the same path when GitHub also returned a refresh token. |
-| Refresh token and expiry times | The same `github-token` file, mode `0600`. Never `github-sync.json`. |
-| Sync settings (account, repository URL, no token) | `<data>/.meta/github-sync.json`, mode `0600` |
-| Git working copy | `<data>/.nerdgram-git` (hidden; the app cannot open it as a diagram) |
+| Access token and refresh token | `<data>/.meta/github-token`, readable only by the user that runs NerdGram (mode `0600`) |
+| Token from `NERDGRAM_GITHUB_TOKEN` | Memory only. It is never written to disk. |
+| Account and repository name | `<data>/.meta/github-sync.json`. It holds no token. |
+| Working copy for git | `<data>/.nerdgram-git`. It is hidden, and rebuilt when it is missing. |
 
-The token is not returned to the browser, not written into the git remote URL or `.git/config`, not put in a commit, and not written to the log. Git pushes send it as HTTP Basic, username `x-access-token` and password the access token. The REST API sends it as `Authorization: Bearer`. Neither request puts the token in the URL. Update checks do not use this token. GitHub sync and update checks both call GitHub from the NerdGram process. In Docker that process is inside the container. A proxy that re-signs HTTPS is [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
+- The token is never sent to the browser, logged, committed, or put in a URL.
+- There is no system keychain, so protect the data folder with your operating system's permissions.
 
-`NERDGRAM_GITHUB_CLIENT_SECRET` is read from the environment only and is never stored. When it is set, NerdGram uses it to revoke the OAuth grant on disconnect, and sends it with a refresh for a token that did not come from the device flow. Device flow refresh does not need it. Without the secret, disconnect still deletes the local token. Revoke the grant yourself at [GitHub → Settings → Applications](https://github.com/settings/apps/authorizations). Delete the OAuth app from Developer settings when you want the app registration gone too. Disconnect does not delete the repository.
+### Token refresh and expiry
+
+If you left **Expire user access tokens** checked, GitHub ends each token after about 8 hours. NerdGram refreshes a device sign-in on its own, with no client secret.
+
+If a refresh fails, the status says the authorization expired. Sign in again. A refresh token from another kind of sign-in needs `NERDGRAM_GITHUB_CLIENT_SECRET`.
+
+### What another computer can do
+
+A browser on another computer, and any browser when NerdGram runs in Docker, can:
+
+- See the status, sync, pull, and settle conflicts
+- Create the first private repository, or reconnect the one already set
+- Include tool documents, when the repository is private
+
+It cannot sign in, change the Client ID, choose a public or different repository, or disconnect. Those answer **403** with code `local_only`. Use the command line on the NerdGram machine.
 
 ## Disconnect
 
-**Disconnect** asks you to confirm. The dialog states that the GitHub repository stays in your account. NerdGram then stops syncing, deletes `.nerdgram-git`, and deletes the saved token and sync settings. Diagrams in the data directory stay where they are.
+Select **Disconnect** in Settings, or run `nerdgram sync disconnect`.
+
+| Removed from this computer | Kept |
+| --- | --- |
+| The token, the sync settings, and `.nerdgram-git` | Every file in your library, the GitHub repository, and your OAuth app |
+
+To withdraw access on GitHub too, open [Authorized OAuth Apps](https://github.com/settings/applications). NerdGram does this for you when `NERDGRAM_GITHUB_CLIENT_SECRET` is set.
+
+If you connect again, a file you deleted while disconnected comes back from GitHub.
+
+## Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| GitHub has changes that are not on this computer yet | Select **Pull**. |
+| The same file changed on GitHub and on this computer | Settle the [conflicts](#conflicts). |
+| The network is unavailable | Nothing. Changes are sent when the connection returns. Behind a company proxy, see [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). |
+| GitHub authorization expired, or GitHub rejected the saved authorization | Sign in again. |
+| GitHub refused this request | Check that the token still has access to the repository. |
+| GitHub rejected this client ID | Copy the Client ID again, and check that **Device Flow** is on. |
+| That GitHub repository was not found | It was deleted or renamed, or the token cannot see it. Connect again with the right name. |
+| GitHub rate limit reached | Wait. Changes stay on this computer until the limit resets. |
+| GitHub changed a file, but NerdGram cannot read it on this computer | Fix that file's permissions, then pull again. |
+| Sync does nothing on a shared folder | Only one install syncs at a time. See [Team use](team-use.md#github-sync). |
 
 ## See also
 
 - [Configuration](configuration.md)
 - [Team use](team-use.md)
 - [Security model](security.md)
-- [Troubleshooting](troubleshooting.md)
+- [Data and backups](data-and-backups.md)

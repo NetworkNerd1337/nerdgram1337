@@ -139,6 +139,15 @@ function ownChecks(kind: ToolKind, value: unknown): { document: { warningsMuted?
   }
 }
 
+/** False when the text is damaged, or is not the kind of document its file name says. */
+export function isReadableDocument(kind: ToolKind, text: string): boolean {
+  try {
+    return ownChecks(kind, JSON.parse(text)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Check a document's text with no library, as `nerdgram lint` does for a file on disk. Links to other documents are not checked. */
 export function lintDocumentText(kind: ToolKind, text: string): { diagnostics: DocumentDiagnostic[]; muted: boolean } {
   const { label } = TOOL_KIND_INFO[kind];

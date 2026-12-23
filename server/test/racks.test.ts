@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { dataFileExtension } from "../src/dataFiles.js";
 import { listWorkspaceTags } from "../src/tags.js";
-import { isSyncedFile } from "../src/sync/layout.js";
+import { isDataFile, syncFilter } from "../src/sync/layout.js";
 import { importRackTable, rackElevationCsvRows, rackImportSummary, tableCsvRows } from "../src/racks/csv.js";
 import { diffRackElevationText } from "../src/racks/diff.js";
 import { deviceRailLabels, elevationRackCount, elevationRows, rackElevationSvg, rolesInUse } from "../src/racks/elevation.js";
@@ -370,7 +370,9 @@ describe("rack elevation files", () => {
 
   it("is not treated as diagram data", () => {
     expect(dataFileExtension("Lab.racks.json")).toBe("");
-    expect(isSyncedFile("Sites/Lab.racks.json")).toBe(false);
+    expect(isDataFile("Sites/Lab.racks.json")).toBe(false);
+    expect(syncFilter(false)("Sites/Lab.racks.json")).toBe(false);
+    expect(syncFilter(true)("Sites/Lab.racks.json")).toBe(true);
   });
 
   it("creates, lists, reads, and refuses to overwrite by accident", async () => {
