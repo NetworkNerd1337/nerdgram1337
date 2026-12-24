@@ -1,6 +1,6 @@
 {
   "name": "nerdgram1337-server",
-  "version": "3.5.2",
+  "version": "3.5.3",
   "private": true,
   "type": "module",
   "bin": {

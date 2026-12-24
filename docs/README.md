@@ -24,7 +24,7 @@ Guides for installing NerdGram1337, using it, and working on it. These pages shi
 - [Data and backups](data-and-backups.md). Where your library is, and how to keep and restore copies of it.
 - [Upgrading](upgrading.md). Stop the app before you replace it.
 - [Versioning and releases](releases.md). Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. A pull request adds to Unreleased and does not bump the version. Support is in [Supported versions](releases.md#supported-versions).
-- [Roadmap](roadmap.md). 3.5.2 Lodestar is the current release, a maintenance release on the 3.5 line. 3.5.0 moved the diagram engine to Mermaid 13. 3.5.1 is the previous release. Future ideas at the end are not committed.
+- [Roadmap](roadmap.md). 3.5.3 Lodestar is the current release, a maintenance release on the 3.5 line. 3.5.0 moved the diagram engine to Mermaid 13. 3.5.2 is the previous release. Future ideas at the end are not committed.
 - [Troubleshooting](troubleshooting.md). If the API port is taken, the server exits and prints the listen error.
 - [Developing](developing.md). The project folders, the npm scripts, and what CI runs.
 
