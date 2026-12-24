@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.3 "Lodestar" - 2026-12-24
+
 - **Upgrade:** If GitHub sync is on, open Settings after the upgrade and choose whether to back up tool documents. Nothing new is sent until you do. Upgrade every install that shares the repository, because an older release deletes these files from GitHub (#1027).
 - **Added:** [GitHub sync](docs/github-sync.md#tool-documents) copies cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans, with history, Trash, locks, and conflicts like a diagram (#1027).
 - **Added:** `nerdgram sync now`, `sync pull`, `sync resolve`, and `sync documents`, so a Docker or headless install can sync without a browser. `nerdgram sync status` now shows waiting changes, problems, and conflicts (#1028).
