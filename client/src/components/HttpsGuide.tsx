@@ -1,7 +1,8 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { createCommand, DEFAULT_KEY_SIZE, GUIDE_FOLDER, KEY_SIZES, openFolderCommand, parseGuideNames, trustCommands, type GuideCommand, type GuideSystem, type KeySize } from "../lib/httpsGuide";
+import { createCommand, DEFAULT_KEY_SIZE, GUIDE_FOLDER, KEY_SIZES, openFolderCommand, parseGuideNames, trustCommands, type GuideSystem, type KeySize } from "../lib/httpsGuide";
 import { detectPlatform } from "../lib/shortcut";
+import { CommandBlock } from "./CommandBlock";
 import { DialogHeader } from "./DialogHeader";
 import { DocsLink } from "./DocsLink";
 import { useCloseOnEscape } from "./useCloseOnEscape";
@@ -20,30 +21,6 @@ function currentSystem(): GuideSystem {
 function currentName(): string {
   const host = window.location.hostname.replace(/^\[(.*)\]$/, "$1");
   return host === "localhost" || host.startsWith("127.") || host === "::1" ? "" : host;
-}
-
-function Command({ item }: { item: GuideCommand }) {
-  const [state, setState] = useState<"" | "copied" | "failed">("");
-  return (
-    <div className="update-command">
-      <div className="update-command-head">
-        <span>{item.title}</span>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            void navigator.clipboard?.writeText(item.command).then(() => setState("copied"), () => setState("failed"));
-            if (!navigator.clipboard) setState("failed");
-          }}
-        >
-          {state === "copied" ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <pre tabIndex={0} aria-label={`${item.title} command`}><code>{item.command}</code></pre>
-      <span className="sr-only" role="status">{state === "copied" ? "Copied" : ""}</span>
-      {state === "failed" ? <p className="update-error" role="alert">Could not copy. Select the command and copy it yourself.</p> : null}
-    </div>
-  );
 }
 
 function Step({ title, children }: { title: string; children: ReactNode }) {
@@ -180,17 +157,17 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
                       ? "Search for PowerShell in the Start menu. Copy, paste, and press Enter. It asks you to choose a password. An administrator window is not needed."
                       : "Copy, paste, and press Enter. It uses openssl, which most Linux systems already have."}
                 </p>
-                <Command key={`${system}-${bits}-${names.join()}`} item={createCommand(system, names, bits)} />
+                <CommandBlock key={`${system}-${bits}-${names.join()}`} {...createCommand(system, names, bits)} />
               </Step>
               <Step title="Find the files">
                 <p>They are in the <code>{GUIDE_FOLDER}</code> folder in your home folder.</p>
-                <Command key={system} item={openFolderCommand(system)} />
+                <CommandBlock key={system} {...openFolderCommand(system)} />
               </Step>
               <Step title={docker ? "Give the files to the container" : "Upload them in Settings, HTTPS"}>
                 {docker ? (
-                  <p>Mount the folder and set the variables. <DocsLink href="/docs/docs/https.md#docker">HTTPS in Docker</DocsLink></p>
+                  <p>Mount the folder, set the variables, then replace the container. Stop and start is not enough. The HTTPS card has the commands. <DocsLink href="/docs/docs/https.md#docker">HTTPS in Docker</DocsLink></p>
                 ) : (
-                  <p>Under What do you have, pick <strong>{windows ? "One PFX file with both" : "A certificate and a private key"}</strong>.{windows ? " Then type the password you chose." : ""}</p>
+                  <p>Under What do you have, pick <strong>{windows ? "One PFX file with both" : "A certificate and a private key"}</strong>.{windows ? " Then type the password you chose." : ""} HTTPS starts at once, without a restart.</p>
                 )}
                 <div className="https-map">
                   {windows ? (
@@ -211,7 +188,7 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
                   <code>{windows ? "ca.cer" : "ca.crt"}</code> to it, open a {windows ? "PowerShell window" : "terminal"} in that folder, and run this.
                   A device with another system uses the command from its tab.
                 </p>
-                {trustCommands(system).map((item) => <Command key={item.command} item={item} />)}
+                {trustCommands(system).map((item) => <CommandBlock key={item.command} {...item} />)}
                 <p className="https-help">
                   {system === "linux"
                     ? "Chrome and Firefox on Linux keep their own list. Import ca.crt in the browser's settings, under Certificates, Authorities."

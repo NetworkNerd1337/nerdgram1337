@@ -13756,6 +13756,45 @@ button.ipplan-map-cell:focus-visible {
 .https-guide p {
   margin: 0 0 var(--dialog-gap);
 }
+.https-restart {
+  margin: 0 0 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+.https-restart summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 650;
+}
+.https-restart[open] summary {
+  margin-bottom: 0.7rem;
+}
+.https-restart h4 {
+  margin: 0.9rem 0 0.35rem;
+}
+.https-restart .https-details > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
+}
+.https-restart .https-details dt {
+  color: var(--ink);
+  font-weight: 650;
+}
+.https-restart .https-details dd {
+  color: var(--ink-soft);
+}
+.https-restart .sync-steps {
+  margin: 0 0 0.7rem;
+}
+.https-restart .update-command code {
+  overflow-wrap: anywhere;
+}
+.https-restart > p:last-child {
+  margin-bottom: 0;
+}
+.sync-card .https-help,
 .https-generate .https-help,
 .modal .https-help {
   color: var(--ink-soft);

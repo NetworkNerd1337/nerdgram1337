@@ -9,6 +9,7 @@ import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types"
 import { CertificateFile } from "./CertificateFile";
 import { DocsLink } from "./DocsLink";
 import { HttpsGuide } from "./HttpsGuide";
+import { RestartHelp } from "./RestartHelp";
 import { SettingsCard } from "./SettingsCard";
 
 const DOCS = "/docs/docs/https.md";
@@ -53,7 +54,7 @@ function NamesToAllow({ names }: { names: readonly string[] }) {
     <div className="https-note" role="note">
       NerdGram does not answer to {names.join(", ")} yet. To use {names.length === 1 ? "it" : "them"}, add{" "}
       {names.length === 1 ? "it" : "each"} to <code>NERDGRAM_ALLOWED_HOSTS</code> and its <code>https://</code> address to{" "}
-      <code>NERDGRAM_CORS_ORIGINS</code>, then start NerdGram again.
+      <code>NERDGRAM_CORS_ORIGINS</code>, then follow <strong>How to restart NerdGram</strong> in the HTTPS card.
     </div>
   );
 }
@@ -167,6 +168,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
             <NamesToAllow names={checked.needsAllowing} />
             {active ? null : (
               <ul className="https-points">
+                <li>It takes effect at once. NerdGram does not restart.</li>
                 <li>The web UI, the API, and MCP stop accepting <code>http://</code> right away.</li>
                 <li>Save your work in other NerdGram tabs first. They have to be opened again.</li>
                 <li>This page moves to <code>https://</code>. The browser treats that as a new site, so Appearance and other choices it remembers start fresh.</li>
@@ -202,6 +204,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               <div><dt>Lasts</dt><dd>Two years</dd></div>
             </dl>
             <ul className="https-points">
+              <li>It takes effect at once. NerdGram does not restart.</li>
               <li>Every browser {active ? "warns again, because this is a new certificate" : "warns the first time, because no authority signed it"}. Choose the advanced option, then continue.</li>
               <li>Scripts and MCP clients on other machines cannot accept a warning. Give them the certificate file from this card.</li>
               <li>Save your work in other NerdGram tabs first. {active ? "They cannot save until the browser accepts the new certificate." : "They have to be opened again."}</li>
@@ -259,7 +262,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       ) : null}
       {status ? <NamesToAllow names={status.needsAllowing} /> : null}
 
-      {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and start NerdGram again to use a certificate.</p> : null}
+      {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and restart NerdGram to use a certificate.</p> : null}
       {status?.disabled === "development" ? <p>The development server does not use HTTPS.</p> : null}
       {status?.source === "environment" ? <p>The <code>NERDGRAM_TLS_</code> variables name the certificate files. Replace the files in place to renew, and NerdGram uses them within a minute.</p> : null}
       {status && !status.disabled && status.source !== "environment" ? (
@@ -268,12 +271,14 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
             <li>On the host, put the files in a folder that uid 1001 can read, such as <code>/srv/nerdgram-certs</code>.</li>
             <li>Mount it: <code>-v /srv/nerdgram-certs:/certs:ro</code></li>
             <li>Name each file, such as <code>-e NERDGRAM_TLS_CERT=/certs/server.crt</code>, with <code>NERDGRAM_TLS_KEY</code> and <code>NERDGRAM_TLS_CA</code>.</li>
-            <li>Recreate the container. <DocsLink href={`${DOCS}#docker`}>Example for Compose</DocsLink></li>
+            <li>Replace the container, as shown below. <DocsLink href={`${DOCS}#docker`}>Example for Compose</DocsLink></li>
           </ol>
         ) : !status.local ? (
           <p>Certificates can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
         ) : null
       ) : null}
+
+      {status ? <RestartHelp status={status} /> : null}
 
       {showForm ? (
         <>
@@ -345,6 +350,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         </>
       ) : null}
 
+      {canChange && (active || showForm) ? <p className="https-help">Changes here take effect at once. NerdGram does not restart.</p> : null}
       {making ? <div className="status-banner" role="status">Making the certificate. Keep this page open.</div> : null}
       <div className="modal-actions https-actions">
         {status && !status.disabled && (!generated || replacing) ? (

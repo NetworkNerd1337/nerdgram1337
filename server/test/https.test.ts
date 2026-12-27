@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dateProblem, expiresSoon, loadCertificate, namesCover } from "../src/https/certificate.js";
 import { localCertificatePath, localFetch } from "../src/https/localFetch.js";
 import { generateCertificate, readGenerateRequest } from "../src/https/generate.js";
@@ -491,13 +491,17 @@ describe("HTTPS server", () => {
         expect(answer.body, target).toMatchObject({ code: "local_only" });
       }
       const install = process.env.NERDGRAM_INSTALL;
+      vi.stubEnv("NERDGRAM_INSTALL_HINT", "compose");
       process.env.NERDGRAM_INSTALL = "docker";
       try {
+        expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ docker: true, dockerStart: "compose" });
         for (const target of ["/api/https", "/api/https/generate"]) expect((await call("http", port, "POST", target, files())).body).toMatchObject({ code: "https_unavailable" });
       } finally {
         if (install === undefined) delete process.env.NERDGRAM_INSTALL;
         else process.env.NERDGRAM_INSTALL = install;
+        vi.unstubAllEnvs();
       }
+      expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ docker: false, dockerStart: null });
       process.env.NERDGRAM_INSTANCE_FILE = path.join(process.env.NERDGRAM_DATA_DIR!, "own", "instance.json");
       const inside = await call("http", port, "POST", "/api/https", files());
       expect(inside.status).toBe(409);
