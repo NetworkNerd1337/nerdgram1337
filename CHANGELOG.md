@@ -6,7 +6,9 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** Client dependencies: `@codemirror/view` 6.44.4, `@uiw/react-codemirror` 4.25.15, `svg2pdf.js` 2.10.0, `@vitejs/plugin-react` 6.4.0, `oxlint` 1.99.0, `typescript` 7.1.2, and `vite` 8.4.5. `font-family-papandreou` leaves the tree (#1039).
+- **Changed:** Server dependencies: `@modelcontextprotocol/sdk` 1.32.3, `isomorphic-git` 1.45.16, `@redocly/cli` 2.98.0, `openapi-schema-validator` 13.1.1, and `typescript` 7.1.2 (#1038).
+- **Changed:** The release workflow uses `softprops/action-gh-release` 3.1.0 (#1037).
 
 ## 3.5.3 "Lodestar" - 2026-12-24
 
