@@ -13816,6 +13816,21 @@ button.ipplan-map-cell:focus-visible {
   overflow-y: auto;
   margin-bottom: var(--dialog-gap);
 }
+.https-auto-renew {
+  margin: 0.4rem 0 0.9rem;
+}
+.https-auto-renew label.sync-check {
+  align-items: center;
+  margin: 0 0 0.3rem;
+  color: var(--ink);
+}
+.https-auto-renew .sync-check input {
+  margin-top: 0;
+  accent-color: var(--accent);
+}
+.https-auto-renew .https-help {
+  margin: 0;
+}
 .confirm-details p {
   margin: 0;
 }

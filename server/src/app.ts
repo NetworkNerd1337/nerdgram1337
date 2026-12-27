@@ -38,7 +38,7 @@ import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import { requireHttps } from "./https/gate.js";
 import { readGenerateRequest } from "./https/generate.js";
-import { generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate } from "./https/state.js";
+import { generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate, setAutoRenew } from "./https/state.js";
 import { addTrusted, previewTrusted, readTrustedUpload, removeTrusted, trustedStatus } from "./https/trusted.js";
 import { readCertificateUpload } from "./https/upload.js";
 import {
@@ -392,6 +392,21 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       if (!localOnly(req, res) || !jsonObject(req, res)) return;
       await generateAndSave(readGenerateRequest(req.body));
       res.set("Connection", "close");
+      res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.put("/api/https/auto-renew", async (req, res) => {
+    try {
+      if (!localOnly(req, res) || !jsonObject(req, res)) return;
+      const enabled = (req.body as Record<string, unknown>).enabled;
+      if (typeof enabled !== "boolean") {
+        res.status(400).json({ error: "enabled has to be true or false.", code: "invalid" });
+        return;
+      }
+      await setAutoRenew(enabled);
       res.json(httpsAnswer(req));
     } catch (err) {
       sendError(res, err);

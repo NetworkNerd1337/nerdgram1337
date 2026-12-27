@@ -14,14 +14,15 @@ import { createCommand, parseGuideNames, trustCommands } from "../src/lib/httpsG
 import { certificateCovers, switchedAddress } from "../src/lib/httpsSwitch";
 import type { HttpsStatus } from "../src/types";
 
-const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn(), generateCertificate: vi.fn() }));
+const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn(), generateCertificate: vi.fn(), setAutoRenew: vi.fn() }));
 vi.mock("../src/api", () => ({ api: calls }));
 
 const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
   validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
-const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [] };
+const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, autoRenewProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [] };
+const manual = { autoRenew: false, renewsAt: "2027-12-22T12:00:00.000Z" };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
 
 describe("HTTPS in Settings", () => {
@@ -127,7 +128,7 @@ describe("HTTPS in Settings", () => {
   });
 
   it("makes a certificate with no upload, and says that browsers will warn", async () => {
-    calls.generateCertificate.mockResolvedValue({ ...on, generated: { keySize: 8192 } });
+    calls.generateCertificate.mockResolvedValue({ ...on, generated: { keySize: 8192, ...manual } });
     await show({ ...off, suggestedNames: ["10.0.0.5"] });
     await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][2]);
     expect(document.querySelector('input[type="file"]')).toBeNull();
@@ -153,13 +154,13 @@ describe("HTTPS in Settings", () => {
     expect(calls.generateCertificate).not.toHaveBeenCalled();
     await click(button("Turn on HTTPS"));
     await settle();
-    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example", "10.0.0.5"], 8192);
+    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example", "10.0.0.5"], 8192, false);
     expect(goTo.mock.calls[0]![0]).toMatch(/^https:/);
   });
 
   it("renews a generated certificate with the same names and key size", async () => {
     calls.generateCertificate.mockResolvedValue(on);
-    const made = { ...on, generated: { keySize: 3072 }, certificate: { ...certificate, selfSigned: true, names: ["nerdgram.example", "localhost", "127.0.0.1", "::1"] } };
+    const made = { ...on, generated: { keySize: 3072, ...manual }, certificate: { ...certificate, selfSigned: true, names: ["nerdgram.example", "localhost", "127.0.0.1", "::1"] } };
     await show(made);
     expect(document.querySelector('a[href="/api/https/certificate"]')).not.toBeNull();
     await click(button("Replace certificate"));
@@ -170,9 +171,52 @@ describe("HTTPS in Settings", () => {
     expect(document.querySelector(".modal")!.textContent).toContain("warns again");
     await click(button("Renew certificate"));
     await settle();
-    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example"], 3072);
+    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example"], 3072, false);
     // The page loads again, so the browser can ask about the new certificate.
     expect(goTo).toHaveBeenCalledOnce();
+  });
+
+  it("offers automatic renewal only for a certificate that NerdGram made", async () => {
+    const box = () => document.querySelector<HTMLInputElement>(".https-auto-renew input");
+    const state = () => document.querySelector('[data-testid="https-status"]')!.textContent;
+    await show(on);
+    expect(box()).toBeNull();
+    await again();
+    // Not on another computer, where nothing can be changed.
+    await show({ ...on, local: false, generated: { keySize: 4096, ...manual } });
+    expect(box()).toBeNull();
+    await again();
+
+    const ending = { ...on, generated: { keySize: 4096, ...manual }, certificate: { ...certificate, expiresSoon: true, daysLeft: 40 } };
+    await show(ending);
+    expect(box()!.checked).toBe(false);
+    expect(state()).toContain("Expires in 40 days");
+    const renewing = { ...ending, generated: { ...ending.generated, autoRenew: true } };
+    calls.setAutoRenew.mockResolvedValue(renewing);
+    await click(box()!);
+    await settle();
+    expect(calls.setAutoRenew).toHaveBeenCalledWith(true);
+    expect(box()!.checked).toBe(true);
+    expect(state()).toContain("NerdGram renews it on");
+    expect(document.querySelector(".settings-card-badge")).toBeNull();
+    await again();
+
+    await show({ ...renewing, autoRenewProblem: "The disk is full." });
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain("The disk is full. NerdGram tries again every hour");
+    expect(document.querySelector(".settings-card-badge")!.textContent).toBe("Expires soon");
+  });
+
+  it("can turn automatic renewal on while it makes the certificate", async () => {
+    calls.generateCertificate.mockResolvedValue(on);
+    await show(off);
+    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][2]);
+    await click(document.querySelector<HTMLInputElement>(".https-auto-renew input")!);
+    await click(button("Make and turn on"));
+    await settle();
+    expect(document.querySelector(".modal")!.textContent).toContain("Automatic, 10 days before it ends");
+    await click(button("Turn on HTTPS"));
+    await settle();
+    expect(calls.generateCertificate).toHaveBeenCalledWith([], 4096, true);
   });
 
   const again = async () => {

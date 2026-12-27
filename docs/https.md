@@ -98,7 +98,7 @@ Connections use TLS 1.2 or 1.3. The browser and NerdGram agree on the cipher, fr
 
 Save your work in other NerdGram tabs first. They used `http://`, so they have to be opened again. The browser treats the new address as a new site, so what it remembers for NerdGram, such as Appearance, starts fresh. Diagrams are not affected.
 
-The card shows how long the certificate is valid, and warns when 60 days or fewer are left. **Replace certificate** swaps it without a restart. **Turn off HTTPS** deletes NerdGram's copy and goes back to plain HTTP.
+The card shows how long the certificate is valid, and warns when 60 days or fewer are left. A certificate that NerdGram made can [renew automatically](#automatic-renewal) instead. **Replace certificate** swaps it without a restart. **Turn off HTTPS** deletes NerdGram's copy and goes back to plain HTTP.
 
 NerdGram keeps its copy in the `https` folder beside its own settings file, readable only by the account that runs it. It is never in the diagram folder, so Git sync and backups do not carry the key. When this install keeps its settings inside the diagram folder, Settings refuses the upload, and the variables below are the way to do it.
 
@@ -106,12 +106,13 @@ NerdGram keeps its copy in the `https` folder beside its own settings file, read
 
 NerdGram can make a self-signed certificate, with nothing to upload and no commands to run.
 
-![The HTTPS card with Let NerdGram make one selected, a box for names and addresses, and a key size.](images/https-generate.png)
+![The HTTPS card with Let NerdGram make one selected, a box for names and addresses, a key size, and Renew automatically.](images/https-generate.png)
 
 1. On the NerdGram machine, open **Settings**, **HTTPS**, and choose **Nothing. Let NerdGram make one**.
 2. Type the names and addresses people use to open NerdGram. Leave the box empty for this machine only. `localhost`, `127.0.0.1`, and `::1` are always included.
 3. Choose the key size. RSA 4096 is the default. 8192 can take a minute or more to make.
-4. Select **Make and turn on**, read the summary, and confirm. HTTPS starts at once.
+4. To have NerdGram renew it for you, select **Renew automatically**. It is off unless you choose it. See [Automatic renewal](#automatic-renewal).
+5. Select **Make and turn on**, read the summary, and confirm. HTTPS starts at once.
 
 The certificate signs itself, so **every browser shows a warning the first time**. The connection is encrypted. The browser is saying that no authority vouches for the machine. Accept it once in each browser:
 
@@ -336,7 +337,7 @@ Most certificate changes need no restart. The HTTPS card says so under **Do I ne
 
 | What changed | Node | Docker |
 | --- | --- | --- |
-| HTTPS turned on or off in Settings, or a certificate made, renewed, or replaced there | Nothing to do | Not available |
+| HTTPS turned on or off in Settings, or a certificate made, renewed, or replaced there, by hand or automatically | Nothing to do | Not available |
 | Certificate files replaced under the same names | Nothing to do. They are read within a minute | Nothing to do. They are read within a minute |
 | A `NERDGRAM_` variable | Stop and start | Replace the container |
 | Host in Settings | Stop and start | Not available |
@@ -385,7 +386,7 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns off the check that makes
 
 ## Renewal
 
-**One that NerdGram made.** Select **Renew certificate**. NerdGram makes a new one with the same names and key size, for two more years, and uses it without a restart. Every browser warns once more, because the certificate is new. NerdGram therefore does not renew it without asking. To change the names or the key size, select **Replace certificate**.
+**One that NerdGram made.** Select **Renew certificate**. NerdGram makes a new one with the same names and key size, for two more years, and uses it without a restart. Every browser warns once more, because the certificate is new. NerdGram does this by itself only when [Automatic renewal](#automatic-renewal) is on. To change the names or the key size, select **Replace certificate**.
 
 **One that you uploaded.** Select **Replace certificate**, and choose the new files.
 
@@ -393,9 +394,28 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns off the check that makes
 
 An expired certificate keeps serving, and browsers show a warning. NerdGram never goes back to clear text by itself.
 
+### Automatic renewal
+
+**Renew automatically** is a checkbox in **Settings**, **HTTPS**, for a certificate that NerdGram made. It is off by default. Choose it when you make the certificate, or at any time later on the NerdGram machine.
+
+With it on, NerdGram makes the next certificate 10 days before the current one ends. It keeps the names and key size, lasts two more years, and starts working without a restart. The card shows the renewal date. If NerdGram was not running that day, it renews when it starts.
+
+Before you turn it on, know what happens on the day it renews:
+
+- Each browser warns once more, and you accept the new certificate as you did the first time. An open NerdGram tab cannot save until then. If you have unsaved work, leave that tab open, open NerdGram in a new tab, accept the certificate there, and then save.
+- A script, MCP client, or device that trusts the old `nerdgram.crt` stops connecting until it has the new file. Commands on the NerdGram machine keep working.
+
+Where many devices or scripts connect, a certificate from a CA is a better fit. Devices trust the CA, so a new certificate changes nothing for them.
+
+If a renewal fails, the current certificate keeps working, the card and the log say why, and NerdGram tries again every hour. The dashboard warning comes back too.
+
+It is not offered for a certificate that you uploaded, or for files named by variables, which includes Docker. NerdGram did not make those and cannot sign the next one.
+
 ## Expiry warnings
 
 The dashboard shows a warning when the certificate has 60 days or fewer left, and after it has expired. This works for every kind of certificate, in Docker too.
+
+While [Automatic renewal](#automatic-renewal) is on and working, there is nothing to do, so the warning is not shown. It appears if a renewal fails or the certificate has expired.
 
 NerdGram checks when the certificate ends every 12 hours and keeps the answer, so opening or refreshing the dashboard does not check again. It also checks when it starts, and when the certificate changes.
 
@@ -517,7 +537,8 @@ The two cards use these browser routes. They are not part of `/api/v1`, so MCP d
 | `GET /api/https` | Whether HTTPS is on, who the certificate is for, when it ends, and any renewal problem. It never includes the key |
 | `GET /api/https/expiry` | The kept answer of the last expiry check, and when it was made |
 | `GET /api/https/certificate` | The certificate as a file, with its CA when there is one. Never the key |
-| `POST /api/https/generate` | Makes a self-signed certificate and turns HTTPS on. `names` and `keySize` are optional, and a renewal keeps the ones in use |
+| `POST /api/https/generate` | Makes a self-signed certificate and turns HTTPS on. `names`, `keySize`, and `autoRenew` are optional, and a renewal keeps the ones in use |
+| `PUT /api/https/auto-renew` | Turns automatic renewal on or off with `enabled`, for a certificate that NerdGram made |
 | `POST /api/https/check` | Checks files and changes nothing |
 | `POST /api/https` | Checks files, keeps them, and turns HTTPS on |
 | `DELETE /api/https` | Deletes NerdGram's copy and turns HTTPS off |
@@ -526,7 +547,7 @@ The two cards use these browser routes. They are not part of `/api/v1`, so MCP d
 | `POST /api/trusted-servers` | Trusts the certificates in a file |
 | `DELETE /api/trusted-servers/<fingerprint>` | Stops trusting one |
 
-The `POST` and `DELETE` routes work only on the NerdGram machine. Another computer gets **403** with code `local_only`.
+The `POST`, `PUT`, and `DELETE` routes work only on the NerdGram machine. Another computer gets **403** with code `local_only`.
 
 ## When something is wrong
 
@@ -542,7 +563,7 @@ Use that only to find out which CA to ask for. A file taken over the connection 
 
 **NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`. Then start without the variable and add the certificate again.
 
-**The browser warns about the certificate.** For one that NerdGram made, this is expected the first time and after each renewal. See [Let NerdGram make one](#let-nerdgram-make-one). Otherwise the device does not trust the CA, the address is not one of the names in the certificate, or the certificate has expired. See [Trust the CA on each device](#trust-the-ca-on-each-device).
+**The browser warns about the certificate.** For one that NerdGram made, this is expected the first time and after each renewal, including an automatic one. See [Let NerdGram make one](#let-nerdgram-make-one). Otherwise the device does not trust the CA, the address is not one of the names in the certificate, or the certificate has expired. See [Trust the CA on each device](#trust-the-ca-on-each-device).
 
 **The browser says there is no common cipher, or `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`.** The browser cannot use that kind of key. See [Certificates and keys that work](#certificates-and-keys-that-work). To get back in, use a browser that can, or start with `NERDGRAM_HTTPS=off`.
 
