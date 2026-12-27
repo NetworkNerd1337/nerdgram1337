@@ -16,6 +16,7 @@ Encrypt everything NerdGram sends over the network, with a certificate you suppl
 - [Use a DNS name](#use-a-dns-name)
 - [Set it up with files](#set-it-up-with-files)
 - [Docker](#docker)
+- [Restart NerdGram](#restart-nerdgram)
 - [Clients](#clients)
 - [Renewal](#renewal)
 - [Expiry warnings](#expiry-warnings)
@@ -248,7 +249,7 @@ Chrome and Firefox on Linux keep their own list. Import the CA certificate in th
 
 NerdGram answers only to addresses it knows, over HTTP and HTTPS alike. `localhost` and the machine's own addresses are known when Host lets NerdGram use them. A DNS name in the certificate is not known by itself. The HTTPS card lists the ones that are missing.
 
-Add the name to `NERDGRAM_ALLOWED_HOSTS`, and its `https://` address to `NERDGRAM_CORS_ORIGINS`. Then start NerdGram again.
+Add the name to `NERDGRAM_ALLOWED_HOSTS`, and its `https://` address to `NERDGRAM_CORS_ORIGINS`. Then [restart NerdGram](#restart-nerdgram). The HTTPS card has these lines filled in with your names.
 
 ```bash
 NERDGRAM_ALLOWED_HOSTS=nerdgram.example \
@@ -260,7 +261,7 @@ An `http://` origin already listed there for this port counts as its `https://` 
 
 ## Set it up with files
 
-Set these, then start NerdGram again. The files stay where they are. They win over a certificate from Settings.
+Set these, then [restart NerdGram](#restart-nerdgram). The files stay where they are. They win over a certificate from Settings.
 
 | Variable | What it is |
 | --- | --- |
@@ -309,7 +310,46 @@ services:
       NERDGRAM_TLS_CA: /certs/ca.crt
 ```
 
+Then replace the container, for example with `docker compose up -d`. A stop and start is not enough. See [Restart NerdGram](#restart-nerdgram).
+
 The certificate names the address people use for the host, not the container. The health check and `docker exec nerdgram1337 nerdgram` use HTTPS by themselves.
+
+## Restart NerdGram
+
+Most certificate changes need no restart. The HTTPS card says so under **Do I need to restart NerdGram?**, with commands for the way this NerdGram runs. It opens by itself when a restart is needed.
+
+| What changed | Node | Docker |
+| --- | --- | --- |
+| HTTPS turned on or off in Settings, or a certificate made, renewed, or replaced there | Nothing to do | Not available |
+| Certificate files replaced under the same names | Nothing to do. They are read within a minute | Nothing to do. They are read within a minute |
+| A `NERDGRAM_` variable | Stop and start | Replace the container |
+| Host in Settings | Stop and start | Not available |
+| A mounted folder or a port | | Replace the container |
+
+**Node.** Save open work. In the terminal window where NerdGram runs, press Ctrl+C. Set the variable and run `npm start` in the NerdGram folder. If a service starts NerdGram, such as systemd or Windows Task Scheduler, set the variable there and restart the service.
+
+**Docker.** A container keeps the settings it was created with. `docker stop` then `docker start`, `docker restart`, and `docker compose restart` all bring back the same container with the **old** settings. To use a changed one, replace the container.
+
+| Command | Uses changed settings | Keeps the diagrams |
+| --- | --- | --- |
+| `docker stop` then `docker start`, or `docker compose restart` | No | Yes |
+| `docker compose up -d` | Yes | Yes |
+| `docker compose down`, then `docker compose up -d` | Yes | Yes |
+| `docker compose down -v` | | **No. It deletes the volume** |
+
+With Compose, change `compose.yaml` or `.env`, then run this in the same folder. `down` is not needed first.
+
+```bash
+docker compose up -d
+```
+
+With `docker run`, remove the container, then run your full command again with the new `-e` and `-v` parts:
+
+```bash
+docker stop nerdgram1337 && docker rm nerdgram1337
+```
+
+The diagrams stay as long as `/data` is a mounted volume or folder, such as `-v nerdgram-data:/data`. Without one, they are in the container and go with it. [Copy them out](data-and-backups.md) first.
 
 ## Clients
 

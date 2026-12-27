@@ -103,6 +103,7 @@ import * as backups from "./backup/backups.js";
 import { describeDataDir, saveDataDir } from "./dataDir.js";
 import { getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
 import { suggestFolders } from "./folderSuggest.js";
+import { readDockerRunFacts } from "./updates/dockerRun.js";
 import { detectInstallKind } from "./updates/installKind.js";
 import { findValueInLibrary, readFindRequest } from "./valueFindStore.js";
 
@@ -351,6 +352,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       ...status,
       local: isLocalRequest(req),
       docker: detectInstallKind() === "docker",
+      dockerStart: detectInstallKind() === "docker" ? readDockerRunFacts().start : null,
       needsAllowing: status.certificate ? namesToAllow(status.certificate.names) : [],
       // Only a browser on this machine can use them.
       suggestedNames: isLocalRequest(req)

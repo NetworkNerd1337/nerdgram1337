@@ -234,6 +234,8 @@ export type HttpsStatus = {
   docker: boolean;
   /** Certificate names that the Host or origin check still refuses. */
   needsAllowing: string[];
+  /** How the container was started. Null outside a container. */
+  dockerStart: "compose" | "run" | "podman" | "unknown" | null;
   /** Addresses other than this machine's own that NerdGram already answers to. */
   suggestedNames: string[];
 };

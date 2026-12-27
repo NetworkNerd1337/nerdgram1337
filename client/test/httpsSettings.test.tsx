@@ -21,7 +21,7 @@ const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
   validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
-const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, disabled: null, local: true, docker: false, needsAllowing: [], suggestedNames: [] };
+const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [] };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
 
 describe("HTTPS in Settings", () => {
@@ -173,6 +173,39 @@ describe("HTTPS in Settings", () => {
     expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example"], 3072);
     // The page loads again, so the browser can ask about the new certificate.
     expect(goTo).toHaveBeenCalledOnce();
+  });
+
+  const again = async () => {
+    await act(async () => root.unmount());
+    root = createRoot(host);
+  };
+
+  it("opens restart steps only when a restart is needed, with this install's own names", async () => {
+    await show(off);
+    const help = () => document.querySelector<HTMLDetailsElement>(".https-restart")!;
+    expect(help().open).toBe(false);
+    expect(help().textContent).toContain("No restart");
+    await again();
+    await show({ ...on, needsAllowing: ["nerdgram.example", "bad;name"] });
+    expect(help().open).toBe(true);
+    expect(help().textContent).toContain('NERDGRAM_ALLOWED_HOSTS="nerdgram.example"');
+    expect(help().textContent).toContain("npm start");
+    expect(help().textContent).not.toContain("bad;name");
+    expect(help().textContent).not.toContain("docker");
+  });
+
+  it("tells each kind of container how to use new settings", async () => {
+    const commands = () => [...document.querySelectorAll(".https-restart pre")].map((item) => item.textContent);
+    await show({ ...off, docker: true, dockerStart: "compose" });
+    expect(document.querySelector<HTMLDetailsElement>(".https-restart")!.open).toBe(true);
+    expect(document.querySelector(".https-restart")!.textContent).toContain("keeps its old settings");
+    expect(commands()).toEqual(["docker compose up -d", "docker compose restart"]);
+    await again();
+    await show({ ...off, docker: true, dockerStart: "podman" });
+    expect(commands()).toEqual(["podman stop nerdgram1337 && podman rm nerdgram1337", "podman restart nerdgram1337"]);
+    await again();
+    await show({ ...off, docker: true, dockerStart: "unknown" });
+    expect(commands()).toHaveLength(4);
   });
 
   it("offers no upload where it cannot be used", async () => {
