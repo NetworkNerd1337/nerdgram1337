@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RenderFormat } from "./renderDiagram.js";
 import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordDataIssue } from "./dataHealth.js";
+import { localFetch } from "./https/localFetch.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstanceLockFile, type InstanceLockSnapshot } from "./instanceLock.js";
 import { REVISION_RETENTION } from "./storage.js";
@@ -936,7 +937,7 @@ async function callApi(
   if (body !== undefined || method !== "GET") headers["Content-Type"] = "application/json";
   let response: Response;
   try {
-    response = await fetch(`${base}${apiPath}`, {
+    response = await localFetch(`${base}${apiPath}`, {
       method,
       headers,
       body: body === undefined ? (method === "GET" ? undefined : "{}") : JSON.stringify(body),
@@ -2271,7 +2272,7 @@ type RemoteDoctor = {
 async function doctorFromLockPort(port: number | null): Promise<{ body: string; report: RemoteDoctor } | null> {
   if (port == null) return null;
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/doctor`, { signal: AbortSignal.timeout(2000) });
+    const response = await localFetch(`http://127.0.0.1:${port}/api/doctor`, { signal: AbortSignal.timeout(2000) });
     if (!response.ok) return null;
     const body = await response.text();
     const report = JSON.parse(body) as RemoteDoctor;
@@ -2321,7 +2322,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
     const base = typeof remote === "string" && remote ? remote : (io.env.NERDGRAM_URL?.trim() || "http://127.0.0.1:8787");
     let response: Response;
     try {
-      response = await fetch(new URL("/api/doctor", base.endsWith("/") ? base : `${base}/`));
+      response = await localFetch(new URL("/api/doctor", base.endsWith("/") ? base : `${base}/`));
     } catch (err) {
       io.stderr(`${err instanceof Error ? err.message : "The doctor request failed."}\n`);
       return 2;

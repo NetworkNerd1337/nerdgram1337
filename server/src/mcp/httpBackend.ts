@@ -1,3 +1,4 @@
+import { localFetch } from "../https/localFetch.js";
 import { httpFail } from "../storage.js";
 import { trimTrailingSlashes } from "../trim.js";
 import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backend.js";
@@ -30,7 +31,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
     if (body !== undefined || method !== "GET") headers["Content-Type"] = "application/json";
     let response: Response;
     try {
-      response = await fetch(`${base}${apiPath}`, {
+      response = await localFetch(`${base}${apiPath}`, {
         method,
         headers,
         body: body === undefined ? (method === "GET" ? undefined : "{}") : JSON.stringify(body),
@@ -432,7 +433,7 @@ export async function probeTokenScope(base: string, token: string): Promise<"rea
   const root = trimTrailingSlashes(base);
   let response: Response;
   try {
-    response = await fetch(`${root}/api/v1/whoami`, {
+    response = await localFetch(`${root}/api/v1/whoami`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       redirect: "error",
     });

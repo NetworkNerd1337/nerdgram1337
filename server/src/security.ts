@@ -121,13 +121,47 @@ export function requestPeerAddress(req: Request): string | undefined {
   return req.socket?.remoteAddress;
 }
 
+const FORWARDED_HEADERS = [
+  "forwarded",
+  "via",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-forwarded-server",
+  "x-real-ip",
+];
+
+/**
+ * True for a person at the machine that runs NerdGram. A loopback connection
+ * is not enough: a reverse proxy on this machine connects from loopback for
+ * everyone it serves. Forwarding headers, or a Host or Origin that names
+ * another address, mean the request came through one.
+ */
+export function isLocalRequest(req: Request): boolean {
+  if (!isLoopbackPeerAddress(requestPeerAddress(req))) return false;
+  if (FORWARDED_HEADERS.some((name) => req.headers[name] !== undefined)) return false;
+  const host = parseHostHeader(req.headers.host ?? "");
+  if (!host || !isLoopbackBindHost(host.hostname)) return false;
+  const origin = req.headers.origin;
+  if (origin === undefined) return true;
+  try {
+    return isLoopbackBindHost(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function requestScheme(req: Request): "http" | "https" {
+  return req.secure ? "https" : "http";
+}
+
 export function localCredentialMessage(req: Request, kind: "token" | "github"): string {
   const port = req.socket?.localPort;
   const shown = typeof port === "number" && port > 0 ? String(port) : "8787";
   if (kind === "token") {
-    return `Create tokens on the machine that runs NerdGram. On that machine, open http://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
+    return `Create tokens on the machine that runs NerdGram. On that machine, open ${requestScheme(req)}://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
   }
-  return `Sync sign-in is only available on the machine that runs NerdGram. On Node.js, open http://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id> for GitHub, or docker exec -it nerdgram1337 nerdgram sync server <address> for another Git server. A Host header does not make another machine local.`;
+  return `Sync sign-in is only available on the machine that runs NerdGram. On Node.js, open ${requestScheme(req)}://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id> for GitHub, or docker exec -it nerdgram1337 nerdgram sync server <address> for another Git server. A Host header does not make another machine local.`;
 }
 
 /**
@@ -157,7 +191,7 @@ export function remoteSyncConnectError(input: {
 
 export function requireLocalPeer(kind: "token" | "github"): (req: Request, res: Response, next: NextFunction) => void {
   return (req, res, next) => {
-    if (isLoopbackPeerAddress(requestPeerAddress(req))) {
+    if (isLocalRequest(req)) {
       next();
       return;
     }
@@ -231,11 +265,18 @@ export function buildAllowedOrigins(options: {
   extraOrigins?: readonly string[];
   /** Host names that should be allowed as `http://host:port` on the API port. */
   extraHosts?: readonly string[];
+  /**
+   * The server accepts HTTPS only. Its own addresses are then https://, and an
+   * http:// address on its port is not an origin of this server any more.
+   */
+  secure?: boolean;
 }): Set<string> {
   const origins = new Set<string>();
+  const scheme = options.secure ? "https" : "http";
   const add = (host: string, port: number) => {
     if (!Number.isInteger(port) || port < 1 || port > 65535) return;
-    origins.add(`http://${host}:${port}`);
+    // Vite serves the development UI over http. new URL drops a default port the way a browser does.
+    origins.add(new URL(`${port === VITE_DEV_PORT ? "http" : scheme}://${host}:${port}`).origin);
   };
 
   for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
@@ -256,12 +297,15 @@ export function buildAllowedOrigins(options: {
 
   for (const extra of options.extraOrigins ?? []) {
     const normalized = normalizeOrigin(extra);
-    if (normalized) origins.add(normalized);
+    if (!normalized) continue;
+    // NERDGRAM_CORS_ORIGINS written before HTTPS was turned on still names this server.
+    const own = options.secure && normalized.startsWith("http://") && new URL(normalized).port === String(options.port);
+    origins.add(own ? new URL(normalized.replace("http://", "https://")).origin : normalized);
   }
   return origins;
 }
 
-export function formatExposedBindWarning(listenAddresses: readonly string[]): string | null {
+export function formatExposedBindWarning(listenAddresses: readonly string[], secure = false): string | null {
   const exposed = listenAddresses.filter((address) => !isLoopbackListenAddress(address));
   if (exposed.length === 0) return null;
   return [
@@ -274,6 +318,9 @@ export function formatExposedBindWarning(listenAddresses: readonly string[]): st
     "token on /api/v1 does not protect those browser routes.",
     "Limit the port to machines you trust with a firewall rule or a reverse proxy.",
     "Do not forward this port from an ISP router.",
+    ...(secure
+      ? ["HTTPS is on, so traffic is encrypted. HTTPS is not a login."]
+      : ["Traffic is plain HTTP, so tokens and diagrams can be read on the network.", "HTTPS is optional. See docs/https.md."]),
     "Inside Docker, HOST=0.0.0.0 lets the runtime publish the port. Publishing",
     "127.0.0.1:8787:8787 keeps the tool port on the host loopback. Publishing a",
     "LAN address is how other machines on that network reach it. The container",
@@ -290,9 +337,9 @@ function isLoopbackListenAddress(address: string): boolean {
   return isLoopbackBindHost(hostname);
 }
 
-export function formatListenUrl(address: string, port: number): string {
+export function formatListenUrl(address: string, port: number, scheme: "http" | "https" = "http"): string {
   const host = address.includes(":") ? `[${address}]` : address;
-  return `http://${host}:${port}`;
+  return `${scheme}://${host}:${port}`;
 }
 
 function singleHeader(value: string | string[] | undefined): string | undefined {
@@ -344,6 +391,7 @@ export function createHostGuard(options: {
             renderForbiddenHostPage({
               hostHeader: host ?? "",
               port: options.getPort(),
+              scheme: requestScheme(req),
               docker: options.isDocker?.() ?? false,
             }),
           );
@@ -388,6 +436,8 @@ export function createDevCors(options: {
  */
 export function createMutationGuard(options: {
   getPort: () => number;
+  /** True while the server accepts HTTPS only. */
+  isSecure?: () => boolean;
   mode: RuntimeMode;
   extraOrigins: readonly string[];
   extraHosts?: readonly string[];
@@ -406,6 +456,7 @@ export function createMutationGuard(options: {
       port: options.getPort(),
       extraOrigins: options.extraOrigins,
       extraHosts: options.extraHosts,
+      secure: options.isSecure?.(),
     });
 
     const originHeader = req.headers.origin;

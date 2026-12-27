@@ -236,3 +236,46 @@ describe("local credential routes", () => {
     expect(localSwitch.status).toBe(401);
   });
 });
+
+describe("a reverse proxy on the same machine", () => {
+  it("does not make the people behind it local", async () => {
+    const temp = await makeTempDataDir();
+    const app = createApp({
+      mode: "production",
+      port: 8787,
+      bindHosts: ["127.0.0.1"],
+      allowedHosts: ["nerdgram.example"],
+      allowedOrigins: ["https://nerdgram.example"],
+    });
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    const create = async (headers: Record<string, string>) => {
+      const response = await new Promise<number>((resolve, reject) => {
+        const req = http.request(
+          { host: "127.0.0.1", port, path: "/api/tokens", method: "POST", headers: { "Content-Type": "application/json", ...headers } },
+          (res) => {
+            res.resume();
+            res.on("end", () => resolve(res.statusCode ?? 0));
+          },
+        );
+        req.on("error", reject);
+        req.end(JSON.stringify({ name: "proxy", scope: "read" }));
+      });
+      return response;
+    };
+    try {
+      const Host = "127.0.0.1:8787";
+      expect(await create({ Host })).toBe(201);
+      expect(await create({ Host, Origin: "http://127.0.0.1:8787" })).toBe(201);
+      expect(await create({ Host: "nerdgram.example" })).toBe(403);
+      expect(await create({ Host, Origin: "https://nerdgram.example" })).toBe(403);
+      for (const name of ["X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via"]) {
+        expect(await create({ Host, [name]: "10.0.0.9" }), name).toBe(403);
+      }
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await temp.cleanup();
+    }
+  });
+});

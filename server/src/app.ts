@@ -36,14 +36,15 @@ import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } fro
 import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
+import { requireHttps } from "./https/gate.js";
+import { httpsActive, httpsStatus } from "./https/state.js";
 import {
   createDevCors,
   createHostGuard,
   createMutationGuard,
   inferRuntimeMode,
-  isLoopbackPeerAddress,
+  isLocalRequest,
   parseCsv,
-  requestPeerAddress,
   requireLocalPeer,
   resolveBindHosts,
   type RuntimeMode,
@@ -262,10 +263,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       isDocker: () => detectInstallKind() === "docker",
     }),
   );
+  app.use(requireHttps);
   if (mode === "development") {
     app.use(createDevCors({ getPort, extraOrigins, extraHosts: originHosts }));
   }
-  app.use(createMutationGuard({ getPort, mode, extraOrigins, extraHosts: originHosts }));
+  app.use(createMutationGuard({ getPort, isSecure: httpsActive, mode, extraOrigins, extraHosts: originHosts }));
   app.use((req, res, next) => {
     const cableWrite = req.method === "PUT" && req.path === "/api/cablemaps/file";
     // Tool documents can be 8 MB, so their /api/v1 writes get the same room as the cable map editor.
@@ -325,6 +327,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     } catch (err) {
       sendError(res, err);
     }
+  });
+
+  app.get("/api/https", (req, res) => {
+    res.json({ ...httpsStatus(), local: isLocalRequest(req) });
   });
 
   app.get("/api/data-dir", async (_req, res) => {
@@ -429,9 +435,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.post("/api/data/quarantine/restore", async (req, res) => {
     try {
-      const address = req.socket?.remoteAddress ?? "";
-      const loopback = address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
-      if (!loopback) {
+      if (!isLocalRequest(req)) {
         res.status(403).json({ error: "Quarantine restore is only available from this computer.", code: "forbidden" });
         return;
       }
@@ -458,7 +462,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       if (!jsonObject(req, res)) return;
       const { folder, every, keep } = req.body as Record<string, unknown>;
       // A folder is a path on the server, so only a person at the server picks one.
-      if (folder !== undefined && !isLoopbackPeerAddress(requestPeerAddress(req))) {
+      if (folder !== undefined && !isLocalRequest(req)) {
         res.status(403).json({
           error: "The backup folder can only be chosen on the NerdGram machine, in Settings or with nerdgram backup set --folder.",
           code: "local_only",
@@ -475,7 +479,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       if (!jsonObject(req, res)) return;
       // The names of folders on this machine are for a person at this machine.
-      if (!isLoopbackPeerAddress(requestPeerAddress(req))) {
+      if (!isLocalRequest(req)) {
         res.status(403).json({ error: "Folders are listed only on the NerdGram machine.", code: "local_only" });
         return;
       }
@@ -512,7 +516,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/version", (req, res) => {
     res.json({
       ...getVersionInfo(),
-      isLocalPeer: isLoopbackPeerAddress(requestPeerAddress(req)),
+      isLocalPeer: isLocalRequest(req),
     });
   });
 
@@ -2322,7 +2326,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/sync/status", async (req, res) => {
     try {
       const status = await sync.getSyncStatus();
-      if (!isLoopbackPeerAddress(requestPeerAddress(req)) && status.device) {
+      if (!isLocalRequest(req) && status.device) {
         status.device = {
           verificationUri: status.device.verificationUri,
           expiresAt: status.device.expiresAt,
@@ -2410,7 +2414,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           private: typeof req.body?.private === "boolean" ? req.body.private : undefined,
           confirmNonEmpty: req.body?.confirmNonEmpty === true,
           documents: req.body?.documents !== false,
-          local: isLoopbackPeerAddress(requestPeerAddress(req)),
+          local: isLocalRequest(req),
         }),
       );
     } catch (err) {
@@ -2424,7 +2428,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "include must be a boolean", code: "invalid" });
         return;
       }
-      res.json(await sync.setDocuments(req.body.include, isLoopbackPeerAddress(requestPeerAddress(req))));
+      res.json(await sync.setDocuments(req.body.include, isLocalRequest(req)));
     } catch (err) {
       sendError(res, err);
     }

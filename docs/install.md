@@ -222,6 +222,7 @@ Optional variables go on `docker run -e`, or in a `.env` file next to `compose.y
 
 - `NERDGRAM_GITHUB_CLIENT_ID` for Git sync. `NERDGRAM_GITHUB_TOKEN` is optional. The token file is `/data/.meta/github-token` with mode `0600`. The git working copy is `/data/.nerdgram-git`.
 - `NERDGRAM_ALLOWED_HOSTS` and `NERDGRAM_CORS_ORIGINS` for a LAN address or a DNS name. The steps are [Publish on a LAN](#publish-on-a-lan). That is still a single-user tool port, not a shared server. See [Security model](security.md#security-model).
+- `NERDGRAM_TLS_CERT`, `NERDGRAM_TLS_KEY`, and `NERDGRAM_TLS_CA` for HTTPS. The mount and the variables are in [HTTPS](https.md#docker).
 
 **Corporate TLS inspection.** Update checks and Git sync run inside the container. A proxy that re-signs HTTPS, such as Zscaler, uses a corporate root CA the container does not trust. Export that root as a PEM, mount it read-only, and set `NODE_EXTRA_CA_CERTS` to the path inside the container. The `docker run` and Compose steps are [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
 

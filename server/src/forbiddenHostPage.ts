@@ -44,7 +44,7 @@ export type ForbiddenHostCopy = {
   origin: string | null;
 };
 
-export function forbiddenHostCopy(hostHeader: string, fallbackPort: number): ForbiddenHostCopy {
+export function forbiddenHostCopy(hostHeader: string, fallbackPort: number, scheme: "http" | "https" = "http"): ForbiddenHostCopy {
   const display = hostHeader.trim() || "(empty Host header)";
   const parsed = parseHostHeader(hostHeader);
   const parsedPort = parsed?.port != null && /^\d+$/.test(parsed.port) ? Number(parsed.port) : null;
@@ -52,16 +52,16 @@ export function forbiddenHostCopy(hostHeader: string, fallbackPort: number): For
   if (!parsed) return { display, name: null, port, origin: null };
   const name = parsed.hostname;
   const host = name.includes(":") ? `[${name}]` : name;
-  return { display, name, port, origin: `http://${host}:${port}` };
+  return { display, name, port, origin: `${scheme}://${host}:${port}` };
 }
 
 function code(value: string): string {
   return `<code>${escapeHtml(value)}</code>`;
 }
 
-function dockerFix(copy: ForbiddenHostCopy): string {
+function dockerFix(copy: ForbiddenHostCopy, scheme: string): string {
   if (!copy.name || !copy.origin) {
-    return `<p>The container cannot see the host's network addresses. Set <code>NERDGRAM_ALLOWED_HOSTS</code> to the address in the browser, and <code>NERDGRAM_CORS_ORIGINS</code> to <code>http://</code> that address and port, in <code>compose.yaml</code> or <code>.env</code>. Then run <code>docker compose up -d</code>.</p>`;
+    return `<p>The container cannot see the host's network addresses. Set <code>NERDGRAM_ALLOWED_HOSTS</code> to the address in the browser, and <code>NERDGRAM_CORS_ORIGINS</code> to <code>${scheme}://</code> that address and port, in <code>compose.yaml</code> or <code>.env</code>. Then run <code>docker compose up -d</code>.</p>`;
   }
   const lines = [
     `NERDGRAM_ALLOWED_HOSTS: "${copy.name}"`,
@@ -73,14 +73,14 @@ function dockerFix(copy: ForbiddenHostCopy): string {
 <p><code>NERDGRAM_CORS_ORIGINS</code> is required for saves from ${code(copy.origin)}. A name added only in <code>NERDGRAM_ALLOWED_HOSTS</code> is not also an allowed origin, even when the browser origin is that same address.</p>`;
 }
 
-function nodeFix(copy: ForbiddenHostCopy): string {
-  const settings = `http://127.0.0.1:${copy.port}/settings#host`;
+function nodeFix(copy: ForbiddenHostCopy, scheme: string): string {
+  const settings = `${scheme}://127.0.0.1:${copy.port}/settings#host`;
   if (!copy.name || !copy.origin) {
     return `<p>Open NerdGram on this machine at ${code(settings)}, save the address as Host, and restart. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to that name.</p>`;
   }
   const looksLikeIp = copy.name.includes(":") || /^\d{1,3}(\.\d{1,3}){3}$/.test(copy.name);
   if (looksLikeIp) {
-    return `<p>On this machine, open ${code(settings)}, save ${code(copy.name)} as Host, and restart. That also allows ${code(copy.origin)} for saves, so <code>NERDGRAM_CORS_ORIGINS</code> is not required when the browser origin is that address. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to the name and <code>NERDGRAM_CORS_ORIGINS</code> to <code>http://&lt;name&gt;:${copy.port}</code>.</p>`;
+    return `<p>On this machine, open ${code(settings)}, save ${code(copy.name)} as Host, and restart. That also allows ${code(copy.origin)} for saves, so <code>NERDGRAM_CORS_ORIGINS</code> is not required when the browser origin is that address. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to the name and <code>NERDGRAM_CORS_ORIGINS</code> to <code>${scheme}://&lt;name&gt;:${copy.port}</code>.</p>`;
   }
   const lines = [
     `NERDGRAM_ALLOWED_HOSTS=${copy.name}`,
@@ -94,10 +94,12 @@ function nodeFix(copy: ForbiddenHostCopy): string {
 export function renderForbiddenHostPage(input: {
   hostHeader: string;
   port: number;
+  scheme?: "http" | "https";
   docker: boolean;
 }): string {
-  const copy = forbiddenHostCopy(input.hostHeader, input.port);
-  const fix = input.docker ? `<h2>Docker LAN settings</h2>\n${dockerFix(copy)}` : nodeFix(copy);
+  const scheme = input.scheme ?? "http";
+  const copy = forbiddenHostCopy(input.hostHeader, input.port, scheme);
+  const fix = input.docker ? `<h2>Docker LAN settings</h2>\n${dockerFix(copy, scheme)}` : nodeFix(copy, scheme);
   const install = input.docker ? "Docker" : "Node";
   return `<!DOCTYPE html>
 <html lang="en">

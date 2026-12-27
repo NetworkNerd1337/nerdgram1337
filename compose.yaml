@@ -59,6 +59,8 @@ services:
       # login. This does not make a shared server supported.
       #   NERDGRAM_ALLOWED_HOSTS=<lan-ip>
       #   NERDGRAM_CORS_ORIGINS=http://<lan-ip>:8787
+      # Optional HTTPS: mount the certificate files and set NERDGRAM_TLS_CERT,
+      # NERDGRAM_TLS_KEY, and NERDGRAM_TLS_CA. The steps are in docs/https.md.
       NERDGRAM_ALLOWED_HOSTS: ${NERDGRAM_ALLOWED_HOSTS:-}
       NERDGRAM_CORS_ORIGINS: ${NERDGRAM_CORS_ORIGINS:-}
     volumes:

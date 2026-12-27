@@ -509,7 +509,7 @@ Token management and GitHub sign-in accept only a TCP connection from the machin
 
 Creating the repository does not take or return a token, so **Create repository and sync** works in that browser after sign-in. `nerdgram sync connect --name <repo>` is the same call from the terminal. Disconnect deletes the saved token, so that stays on `docker exec nerdgram1337 nerdgram sync disconnect`. The steps are also in [Git sync](github-sync.md).
 
-`/mcp` is plain HTTP, the same as the rest of this tool port. Do not put it on the public internet. A reverse proxy can terminate HTTPS in front of NerdGram and forward to `127.0.0.1:8787`. NerdGram does not serve TLS itself, and it does not trust `X-Forwarded-For` unless trust proxy is turned on. It is not turned on. The Host the proxy sends still has to be allowed.
+`/mcp` uses plain HTTP until you add a certificate, and then HTTPS only, the same as the rest of this tool port. See [HTTPS](https.md). Do not put it on the public internet either way. A reverse proxy can also handle HTTPS in front of NerdGram and forward to `127.0.0.1:8787`. NerdGram does not take a caller's address from `X-Forwarded-For`, but that header does mark the caller as not local. The Host the proxy sends still has to be allowed.
 
 The older SSE transport is not served. A client that only speaks SSE cannot connect.
 

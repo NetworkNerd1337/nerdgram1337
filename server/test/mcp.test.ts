@@ -134,16 +134,21 @@ describe("MCP server", () => {
 
     const read = await issueToken(server, "read");
     const write = await issueToken(server, "read-write");
-    const created = await request(server)
+    // A loopback connection that names the LAN address came through a proxy, so it is not local.
+    const proxied = await request(server)
       .post("/api/tokens")
       .set("Host", "10.1.2.3:8787")
+      .set("Content-Type", "application/json")
+      .send({ name: "revoke-me", scope: "read" });
+    expect(proxied.status).toBe(403);
+    const created = await request(server)
+      .post("/api/tokens")
       .set("Content-Type", "application/json")
       .send({ name: "revoke-me", scope: "read" });
     expect(created.status).toBe(201);
     const revokedToken = created.body.token as string;
     const revoked = await request(server)
       .delete(`/api/tokens/${created.body.tokenMeta.id}`)
-      .set("Host", "10.1.2.3:8787")
       .set("Content-Type", "application/json")
       .send({});
     expect(revoked.status).toBe(200);
