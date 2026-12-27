@@ -89,6 +89,7 @@ The full Docker steps, including when `NERDGRAM_CORS_ORIGINS` is required for th
 - **The browser warns about the certificate.** A certificate that NerdGram made does this once in each browser. See [Let NerdGram make one](https.md#let-nerdgram-make-one). For any other, the device has to trust your CA, and the address has to be one of the names in the certificate. See [Trust the CA on each device](https.md#trust-the-ca-on-each-device).
 - **A script, `curl`, or an MCP client gets 403 with code `https_required`.** A certificate is on, so `http://` is refused. Change the address to `https://`.
 - **A tool says it cannot verify the certificate.** Give it the CA certificate. See [Clients](https.md#clients).
+- **Git sync does not trust the server's certificate.** Add it in Settings, **Trusted servers**, not in the HTTPS card. See [Trust another server](https.md#trust-another-server).
 - **NerdGram does not start.** The message names the certificate file and the reason. `NERDGRAM_HTTPS=off` starts it over plain HTTP so you can fix it.
 
 More cases are in [When something is wrong](https.md#when-something-is-wrong).
@@ -110,6 +111,16 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns certificate verification
 ### Export the corporate root as a PEM
 
 Export the root that signed the proxy, not the certificate that carries GitHub's name. The file is text and starts with `-----BEGIN CERTIFICATE-----`. On Windows, open `certmgr.msc`, go to Trusted Root Certification Authorities, and export that root as Base-64 encoded X.509 (`.CER`). On macOS, export it from Keychain Access as a `.pem`. Several certificates can sit in the same file, one after another.
+
+### Add it to NerdGram
+
+On a Node install, add the file in **Settings**, **Trusted servers**. In Docker, run this on the host. It shows the certificate. Add `--yes` before the `<` to trust it.
+
+```bash
+docker exec -i nerdgram1337 nerdgram trust add - < corp-root.pem
+```
+
+Neither needs a restart, and the list stays when the container is replaced. **Check for updates** should then reach GitHub. More is in [Trust another server](https.md#trust-another-server). The rest of this section does the same with a variable, for an install that a script sets up.
 
 ### Mount the file and point Node at it
 

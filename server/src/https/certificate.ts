@@ -64,7 +64,7 @@ function normalize(bytes: Buffer): Buffer {
 }
 
 /** PEM or DER, one certificate or many, or a PKCS #7 bundle from a certificate authority. */
-function readCertificates(input: Buffer, label: string): X509Certificate[] {
+export function readCertificates(input: Buffer, label: string): X509Certificate[] {
   const bytes = normalize(input);
   const text = bytes.toString("latin1");
   const blocks = text.match(PEM_CERT);
@@ -159,7 +159,7 @@ function signedBy(cert: X509Certificate, issuer: X509Certificate): boolean {
 }
 
 /** checkIssued refuses a certificate whose key usage leaves out signing certificates, which is right for an issuer and usual for one that signs itself. */
-function signsItself(cert: X509Certificate): boolean {
+export function signsItself(cert: X509Certificate): boolean {
   try {
     return cert.subject === cert.issuer && cert.verify(cert.publicKey);
   } catch {
@@ -261,7 +261,7 @@ function cautionFor(leaf: X509Certificate): string | null {
   return notes.length > 0 ? notes.join(" ") : null;
 }
 
-function infoOf(leaf: X509Certificate): CertificateInfo {
+export function infoOf(leaf: X509Certificate): CertificateInfo {
   return {
     subject: commonName(leaf.subject),
     issuer: commonName(leaf.issuer),

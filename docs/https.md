@@ -1,12 +1,13 @@
 # HTTPS
 
-Encrypt everything NerdGram sends over the network, with a certificate you supply.
+Encrypt everything NerdGram sends over the network, and choose which other servers it trusts. Use a certificate you supply, or let NerdGram make one.
 
 [Back to the documentation index](README.md)
 
 ## Contents
 
 - [What it covers](#what-it-covers)
+- [Which certificate goes where](#which-certificate-goes-where)
 - [What you need](#what-you-need)
 - [Certificates and keys that work](#certificates-and-keys-that-work)
 - [Turn it on in Settings](#turn-it-on-in-settings)
@@ -20,6 +21,7 @@ Encrypt everything NerdGram sends over the network, with a certificate you suppl
 - [Clients](#clients)
 - [Renewal](#renewal)
 - [Expiry warnings](#expiry-warnings)
+- [Trust another server](#trust-another-server)
 - [Several installs on one library](#several-installs-on-one-library)
 - [Reverse proxies](#reverse-proxies)
 - [Settings routes](#settings-routes)
@@ -33,7 +35,21 @@ With a certificate, **the whole application uses HTTPS only**: the web UI, `/api
 
 HTTPS is not a login. The browser routes still have no accounts, so anyone who can reach the port can use them. Keep limiting the port, as in [Security model](security.md).
 
-Git sync and update checks are outgoing connections. The other server's certificate protects them, and this setting does not change them.
+Git sync and update checks are outgoing connections. The other server's certificate protects them, and turning HTTPS on or off here does not change them. When NerdGram does not trust that certificate, see [Trust another server](#trust-another-server).
+
+## Which certificate goes where
+
+Settings has two cards for certificates. They work in opposite directions.
+
+| You want to | Where | What to add |
+| --- | --- | --- |
+| Have browsers, scripts, and MCP clients connect to NerdGram over HTTPS | **HTTPS** | NerdGram's own certificate, its private key, and the CA that signed it |
+| Have NerdGram connect to another server that has a private or self-signed certificate | **Trusted servers** | The other server's certificate, or the CA that signed it. Never a private key |
+| Have a browser or another program stop warning about NerdGram | On that device, not in NerdGram | The CA from the first row, or the certificate from **Download the certificate** |
+
+**The CA certificate box in the HTTPS card is only for NerdGram's own certificate.** A CA added there does not make NerdGram trust other servers. When one company CA signed both, add it in both cards.
+
+For the last row, see [Trust the CA on each device](#trust-the-ca-on-each-device) for browsers and [Clients](#clients) for programs. A program that connects to NerdGram, such as a monitoring tool, decides for itself what it trusts.
 
 ## What you need
 
@@ -385,6 +401,96 @@ NerdGram checks when the certificate ends every 12 hours and keeps the answer, s
 
 **×** hides the warning until the next check. If the certificate still has 60 days or fewer, the warning comes back then. It goes away for good when the certificate is renewed or replaced, or when HTTPS is turned off. Each browser hides it for itself.
 
+## Trust another server
+
+NerdGram connects out for [Git sync](github-sync.md), update checks, and a sync of the [syntax reference](features.md#syntax-reference). It checks the certificate of each server. Public certificates, such as GitHub's, work with nothing to set up.
+
+Add a certificate when:
+
+- Your company's Git server has a certificate from the company's own CA.
+- A server on your network has a self-signed certificate.
+- A proxy that inspects TLS signs all HTTPS traffic with its own root. See [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
+
+### Get the right file
+
+| The other server has | Add |
+| --- | --- |
+| A certificate signed by a private CA | The CA's root certificate. A file that also holds intermediates is fine |
+| A self-signed certificate | That certificate |
+
+Ask the person who runs the server for the file and its SHA-256 fingerprint. PEM, DER, and P7B files work, whatever the extension. You never need the server's private key, and nobody should send it to you.
+
+If you give NerdGram a certificate that a CA signed, it says which CA to add instead.
+
+### Add it in Settings
+
+![The Trusted servers card with one certificate authority and one server, each with a Remove button.](images/trusted-servers.png)
+
+1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **Trusted servers**.
+2. Select **Add a certificate**, or drop the file on it. Nothing has changed yet.
+3. Compare the SHA-256 fingerprint with the one you were given. If they differ, cancel.
+4. Select **Trust**. It works at once, without a restart.
+
+To stop trusting a certificate, select **Remove**. That also works at once: NerdGram drops its outgoing connections, and a sync that was running can fail and try again.
+
+An expired certificate stays in the list with an **Expired** badge, and connections that need it fail. Add the new one, then remove the old one.
+
+### Add it in Docker
+
+A browser reaches a container over the network, so the card shows the list and these commands instead of the button. Run them on the Docker host, in the folder that holds the certificate.
+
+See what the file holds. This changes nothing.
+
+```bash
+docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem
+```
+
+If the fingerprint is right, trust it. No restart is needed.
+
+```bash
+docker exec -i nerdgram1337 nerdgram trust add - --yes < certificate.pem
+```
+
+PowerShell has no `<`. There, send a PEM file like this, and add `--yes` in the same way:
+
+```powershell
+Get-Content certificate.pem | docker exec -i nerdgram1337 nerdgram trust add -
+```
+
+List what was added, and remove one by its fingerprint:
+
+```bash
+docker exec nerdgram1337 nerdgram trust list
+```
+
+```bash
+docker exec nerdgram1337 nerdgram trust remove <fingerprint>
+```
+
+On a Node install without a browser, use the same commands without `docker exec`, such as `nerdgram trust add certificate.pem --yes`.
+
+### What trusting it means
+
+- **A CA can vouch for any server.** NerdGram then believes every certificate that CA signs, whatever name is on it. Add only a CA you would trust with your Git token. The certificate of one server is the smaller choice.
+- **The other checks stay on.** The server's name has to be in its certificate, and the certificate has to be current. NerdGram has no setting that turns checking off.
+- **It adds to the public authorities.** It does not replace them.
+- **It is only for what NerdGram connects to.** It changes nothing for browsers, for other programs, or for `nerdgram` on another computer. **Update now** runs `git` and `npm`, which use their own lists.
+
+### Where the list is kept
+
+The list holds public certificates only. On a Node install it is `trusted-servers.json` beside NerdGram's settings file, normally `~/.nerdgram`, and belongs to that install. In Docker it is `/data/.meta/trusted-servers.json`, so a new container keeps it. Containers that share a volume share the list, and each reads it when it starts. Git sync and backups leave it out.
+
+### With a variable instead
+
+`NODE_EXTRA_CA_CERTS` is a variable of Node.js itself. Name a PEM file in it, with one or more certificates, and restart. It works beside the list in Settings, and suits an install that is set up by a script. It also applies to the `npm` that **Update now** runs.
+
+- The file has to be PEM. Node.js ignores a DER file **without a warning**. Convert it with `openssl x509 -inform DER -in server.cer -out server.pem`.
+- Node.js reads it only when it starts.
+
+The Docker steps are in [Corporate TLS inspection](troubleshooting.md#mount-the-file-and-point-node-at-it).
+
+Adding certificates while NerdGram runs needs Node.js 22.19 or 24.5, or later. The published image has it. On an older Node.js, the card says so, and this variable is the way.
+
 ## Several installs on one library
 
 HTTPS belongs to an install, not to the library. In [Mode B](team-use.md#mode-b-several-instances-on-one-library), each computer has its own certificate, or none. One CA can sign them all, so devices trust it once.
@@ -404,7 +510,7 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 ## Settings routes
 
-The card uses these browser routes. They are not part of `/api/v1`, so `nerdgram` and MCP do not have them.
+The two cards use these browser routes. They are not part of `/api/v1`, so MCP does not have them. `nerdgram trust` uses the last four.
 
 | Route | What it does |
 | --- | --- |
@@ -415,10 +521,24 @@ The card uses these browser routes. They are not part of `/api/v1`, so `nerdgram
 | `POST /api/https/check` | Checks files and changes nothing |
 | `POST /api/https` | Checks files, keeps them, and turns HTTPS on |
 | `DELETE /api/https` | Deletes NerdGram's copy and turns HTTPS off |
+| `GET /api/trusted-servers` | The certificates of other servers that were added |
+| `POST /api/trusted-servers/check` | Says what a file holds and changes nothing |
+| `POST /api/trusted-servers` | Trusts the certificates in a file |
+| `DELETE /api/trusted-servers/<fingerprint>` | Stops trusting one |
 
 The `POST` and `DELETE` routes work only on the NerdGram machine. Another computer gets **403** with code `local_only`.
 
 ## When something is wrong
+
+**NerdGram does not trust another server.** Git sync says `NerdGram does not trust the certificate of` the server, or an update check names TLS inspection. Add the certificate in [Trusted servers](#trust-another-server), not in the HTTPS card. To see who signed it, run this and read the `issuer` line:
+
+```bash
+openssl s_client -connect git.example.com:443 -servername git.example.com </dev/null | openssl x509 -noout -subject -issuer -fingerprint -sha256
+```
+
+Use that only to find out which CA to ask for. A file taken over the connection you do not trust yet proves nothing until its fingerprint is confirmed another way.
+
+**It is trusted and still fails.** The name in the address is not in the server's certificate, the certificate has expired, or the server does not send its intermediates. For the last one, add a file that holds the root and the intermediates.
 
 **NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`. Then start without the variable and add the certificate again.
 

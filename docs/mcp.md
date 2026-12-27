@@ -430,7 +430,7 @@ docker exec -i -e NERDGRAM_TOKEN=ng_your_token nerdgram1337 nerdgram mcp
 
 `nerdgram mcp` on the other device is the stdio form of the same call. Set `NERDGRAM_URL=http://<lan-ip>:8787` and `NERDGRAM_TOKEN` there. `--url` and `--token` override those.
 
-With a certificate, use `https://` in both, such as `https://<lan-ip>:8787/mcp`. The certificate has to list that address. When it is signed by your own CA, set `NODE_EXTRA_CA_CERTS` to the CA certificate file on the other device for `nerdgram mcp` and other Node.js clients. See [Clients](https.md#clients).
+With a certificate, use `https://` in both, such as `https://<lan-ip>:8787/mcp`. The certificate has to list that address. When it is signed by your own CA, set `NODE_EXTRA_CA_CERTS` to the CA certificate file on the other device for `nerdgram mcp` and other Node.js clients. When NerdGram made the certificate, use the file from **Download the certificate** in the HTTPS card. See [Clients](https.md#clients).
 
 ### 3. Docker install, MCP client on the LAN
 

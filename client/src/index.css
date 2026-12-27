@@ -13794,6 +13794,31 @@ button.ipplan-map-cell:focus-visible {
 .https-restart > p:last-child {
   margin-bottom: 0;
 }
+/* Trusted servers. */
+.sync-card .trusted-list {
+  margin: 0 0 0.9rem;
+}
+.sync-card .trusted-list .token-row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sync-card .trusted-list .token-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.trusted-list .trusted-fingerprint,
+.confirm-details .trusted-fingerprint {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+.confirm-details {
+  max-height: 45vh;
+  overflow-y: auto;
+  margin-bottom: var(--dialog-gap);
+}
+.confirm-details p {
+  margin: 0;
+}
 .sync-card .https-help,
 .https-generate .https-help,
 .modal .https-help {

@@ -157,7 +157,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams. `/mcp` is streamable HTTP. `nerdgram mcp` is the stdio proxy. Same-machine, Docker, and LAN setups are [Use cases](docs/mcp.md#use-cases).
 - **[Command-line tool](docs/cli.md).** `nerdgram` is the command-line client for NerdGram1337.
 - **[Security model](docs/security.md).** NerdGram1337 is a local, single-user personal tool.
-- **[HTTPS](docs/https.md).** Optional. Encrypt the web UI, the API, and MCP with a certificate you supply, or a self-signed one NerdGram makes.
+- **[HTTPS](docs/https.md).** Optional. Encrypt the web UI, the API, and MCP with a certificate you supply, or a self-signed one NerdGram makes. [Trust other servers](docs/https.md#trust-another-server) with private or self-signed certificates.
 - **[Data and backups](docs/data-and-backups.md).** Where your library is, and how to keep and restore copies of it.
 - **[Upgrading](docs/upgrading.md).** Stop the app before you replace it.
 - **[Versioning and releases](docs/releases.md).** Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. Which release is supported is in [Supported versions](docs/releases.md#supported-versions).

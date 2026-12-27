@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -343,6 +344,10 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               onChoose={(file) => choose("ca", file)}
             />
           </div>
+          <p className="https-help">
+            These files are for NerdGram's own certificate. To trust another server, such as a company Git server, use{" "}
+            <Link to="#trusted-servers">Trusted servers</Link>.
+          </p>
           <label htmlFor={`${ids}-password`}>{kind === "pfx" ? "PFX password" : "Private key password, if it has one"}</label>
           <input id={`${ids}-password`} type="password" autoComplete="off" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
           </>
