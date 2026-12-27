@@ -16,16 +16,18 @@ cd "$ROOT"
 NAME="nerdgram-smoke-$$"
 ROOT_NAME="${NAME}-root"
 BIND_NAME="${NAME}-bind"
+TLS_NAME="${NAME}-tls"
 VOLUME="nerdgram-smoke-$$"
 PORT=8787
 BIND_DIR=""
 ROOT_DIR=""
+TLS_DIR=""
 
 cleanup() {
-  docker rm -f "$NAME" "$ROOT_NAME" "$BIND_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$NAME" "$ROOT_NAME" "$BIND_NAME" "$TLS_NAME" >/dev/null 2>&1 || true
   docker volume rm "$VOLUME" >/dev/null 2>&1 || true
-  if [ -n "$BIND_DIR" ] || [ -n "$ROOT_DIR" ]; then
-    sudo rm -rf "$BIND_DIR" "$ROOT_DIR"
+  if [ -n "$BIND_DIR" ] || [ -n "$ROOT_DIR" ] || [ -n "$TLS_DIR" ]; then
+    sudo rm -rf "$BIND_DIR" "$ROOT_DIR" "$TLS_DIR"
   fi
 }
 trap cleanup EXIT
@@ -328,5 +330,23 @@ http -X PUT "http://127.0.0.1:${PORT}/api/file" \
   -d '{"path":"Bind.mmd","content":"flowchart LR\n  B[bind]\n"}' >/dev/null
 grep -q bind "${BIND_DIR}/Bind.mmd"
 test "$(stat -c %u "${BIND_DIR}/Bind.mmd")" = "1001"
+docker rm -f "$BIND_NAME" >/dev/null
+
+echo "a mounted certificate turns on HTTPS only"
+TLS_DIR="$(mktemp -d)"
+chmod 755 "$TLS_DIR"
+# The name is not 127.0.0.1, so this also checks that local commands do not depend on it.
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=lan.example" -addext "subjectAltName=DNS:lan.example" \
+  -keyout "$TLS_DIR/server.key" -out "$TLS_DIR/server.crt" 2>/dev/null
+sudo chown 1001:1001 "$TLS_DIR/server.key"
+run_app "$TLS_NAME" --tmpfs /data:uid=1001,gid=1001 -v "${TLS_DIR}:/certs:ro" \
+  -e NERDGRAM_TLS_CERT=/certs/server.crt -e NERDGRAM_TLS_KEY=/certs/server.key
+wait_docker_health "$TLS_NAME"
+http --cacert "$TLS_DIR/server.crt" --resolve "lan.example:${PORT}:127.0.0.1" "https://lan.example:${PORT}/api/health" >/dev/null
+test "$(code_of "http://127.0.0.1:${PORT}/api/health")" = "403"
+TLS_TOKEN="$(docker exec "$TLS_NAME" nerdgram token create --name tls --scope read)"
+docker exec -e NERDGRAM_TOKEN="$TLS_TOKEN" "$TLS_NAME" nerdgram list >/dev/null
+TLS_LOG="$(docker logs "$TLS_NAME" 2>&1)"
+grep -q "HTTPS is on for lan.example" <<<"$TLS_LOG"
 
 echo "smoke ok (${IMAGE})"

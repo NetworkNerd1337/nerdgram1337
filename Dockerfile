@@ -171,7 +171,7 @@ STOPSIGNAL SIGTERM
 # Hit loopback so the Host guard sees 127.0.0.1. The server listens on
 # 0.0.0.0 inside the container; the host publish stays on 127.0.0.1.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 \
-  CMD ["node", "-e", "const p=process.env.PORT||'8787'; fetch('http://127.0.0.1:'+p+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  CMD ["node", "server/dist/healthcheck.js"]
 
 ENTRYPOINT ["tini", "--", "node", "server/dist/index.js"]
 

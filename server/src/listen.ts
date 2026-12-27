@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Express } from "express";
+import { closeHttpsOn, serveHttpsOn } from "./https/gate.js";
+import { announceHttps, httpsActive, httpsScheme, httpsStatus, startHttps, stopHttps } from "./https/state.js";
 import { createApp, type CreateAppOptions, type ListenPort } from "./app.js";
 import { bootBackgroundTasks, shutdownBackgroundTasks } from "./boot.js";
 import { startPresence } from "./instancePresence.js";
@@ -44,6 +46,7 @@ export type StartServerOptions = CreateAppOptions & {
 function listenOn(app: Express, port: number, host: string): Promise<Server> {
   return new Promise((resolve, reject) => {
     const server = http.createServer(app);
+    serveHttpsOn(server, app);
     const onError = (err: Error) => {
       server.off("error", onError);
       server.close(() => reject(err));
@@ -68,8 +71,10 @@ export async function closeServers(
             // Drop idle keep-alive sockets so close() can finish. A request
             // that is still writing stays open until it ends.
             server.closeIdleConnections?.();
+            closeHttpsOn(server, true);
           } else if (typeof server.closeAllConnections === "function") {
             server.closeAllConnections();
+            closeHttpsOn(server, false);
           }
           server.close(() => resolve());
         }),
@@ -84,6 +89,7 @@ export async function closeServers(
  */
 export async function gracefulShutdown(servers: readonly Server[]): Promise<void> {
   await closeServers(servers, { drain: true });
+  stopHttps();
   await shutdownBackgroundTasks();
   await closeRenderer();
 }
@@ -91,7 +97,7 @@ export async function gracefulShutdown(servers: readonly Server[]): Promise<void
 function boundUrl(server: Server): string | null {
   const address = server.address();
   if (!address || typeof address === "string") return null;
-  return formatListenUrl(address.address, address.port);
+  return formatListenUrl(address.address, address.port, httpsScheme());
 }
 
 /**
@@ -105,6 +111,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
   const mode = options.mode ?? inferRuntimeMode();
   const portRef: ListenPort = options.portRef ?? { port };
   ensureDataRoot();
+  startHttps({ development: mode === "development" });
   const saved = await readSavedListenHost();
   if (saved.invalid) {
     console.error(
@@ -185,7 +192,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
         const message = err instanceof Error ? err.message : String(err);
         if (host === "::1" && hosts.includes("127.0.0.1") && v4Bound()) {
           console.error(
-            `NerdGram1337 could not listen on ::1 (${message}). The API is still on IPv4 loopback. If http://localhost:${listenPort} does not open, use http://127.0.0.1:${listenPort}.`,
+            `NerdGram1337 could not listen on ::1 (${message}). The API is still on IPv4 loopback. If ${httpsScheme()}://localhost:${listenPort} does not open, use ${httpsScheme()}://127.0.0.1:${listenPort}.`,
           );
           continue;
         }
@@ -201,10 +208,15 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
     throw new Error("NerdGram1337 failed to bind a listen address");
   }
   await rememberInstanceLockPort(listenPort);
+  announceHttps(listenPort);
 
   const urls = servers.map(boundUrl).filter((url): url is string => url != null);
   for (const url of urls) {
     console.log(`NerdGram1337 API listening on ${url}`);
+  }
+  const certificate = httpsStatus().certificate;
+  if (certificate) {
+    console.log(`HTTPS is on for ${certificate.names.join(", ")}, valid until ${certificate.validTo.slice(0, 10)}. Clear text is refused.`);
   }
   if (!options.hosts) {
     console.log(
@@ -223,7 +235,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
   );
   console.log(`Server module dir: ${__dirname}`);
 
-  const warning = formatExposedBindWarning(urls);
+  const warning = formatExposedBindWarning(urls, httpsActive());
   if (warning) console.error(`\n${warning}\n`);
 
   try {

@@ -29,11 +29,11 @@ NerdGram1337 is a local, single-user personal tool.
 
 NerdGram1337 is a local, single-user personal tool. It has no accounts and no login, by design. Diagrams are plain `.mmd` files. An in-app login would not protect anything the operating system does not already protect. Your OS account and the permissions on the data directory are the access control. Automation tokens, described in [Automation API](api.md#automation-api), apply only to `/api/v1`. They do not cover the browser routes.
 
-The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, or disconnect, accept only a TCP connection from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
+The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, or disconnect, accept only a request from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
 
 Creating the repository does not take or return a credential. A browser that is not on this machine can create the first private repository, or reconnect the repository already configured, without changing its visibility. A different name, or `private: false`, is **403** with code `local_only`. `nerdgram sync connect --public` is how a public repository is chosen, from the NerdGram machine.
 
-That check uses the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header does not pass. `GET /api/version` includes `isLocalPeer` for that same socket check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
+That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass. A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies). `GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
 `GET /api/sync/status` stays readable. It does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
 
@@ -50,6 +50,10 @@ With `HOST` unset and no non-default Host setting saved, the API listens on `127
 The log then notes that the bind is not loopback, that `/api` has no authentication, and that anyone who can reach the port can change your diagrams. That note is expected. It is there so you know what you opened.
 
 The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1:8787:8787` to keep the tool port on the host loopback. Publish `<lan-ip>:8787:8787` when another machine should call it. Publishing `8787:8787` opens every host interface. A bearer token on `/api/v1` does not protect `/api`. The Host box is read-only in Docker because the container env already chose the bind.
+
+### HTTPS
+
+Traffic is plain HTTP by default, which stays on this computer with the loopback bind. On a network, add a certificate and NerdGram uses HTTPS only, on the same port. A certificate that cannot be used stops startup instead of falling back to clear text. The private key is never logged or returned. See [HTTPS](https.md).
 
 ### Checks on every request
 
@@ -156,6 +160,7 @@ These are the owner settings. The files in the repo do not turn them on.
 
 ## See also
 
+- [HTTPS](https.md)
 - [Security policy](../SECURITY.md)
 - [Configuration](configuration.md)
 - [Automation API](api.md)

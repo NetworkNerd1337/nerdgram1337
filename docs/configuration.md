@@ -22,6 +22,9 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_DATA_DIR` | `<repo>/diagrams` | Absolute path of the workspace. The image uses `/data`. See [Diagram folder](#diagram-folder). |
 | `NERDGRAM_BACKUP_DIR` | unset | Absolute path of the backup folder. When set, it wins over the folder saved in Settings. See [Scheduled backups](data-and-backups.md#scheduled-backups). |
 | `NERDGRAM_ALLOWED_HOSTS` | empty | Comma-separated extra `Host` names. A star, `0.0.0.0`, and `::` are ignored. See [Bind](#bind). |
+| `NERDGRAM_TLS_CERT`, `NERDGRAM_TLS_KEY`, `NERDGRAM_TLS_CA` | empty | Certificate, key, and CA files. With them, NerdGram uses HTTPS only. See [HTTPS](https.md) |
+| `NERDGRAM_TLS_PFX`, `NERDGRAM_TLS_PASSPHRASE_FILE` | empty | A PFX file instead, and a file that holds its password |
+| `NERDGRAM_HTTPS` | empty | `off` starts over plain HTTP whatever else is set |
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
 | `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
 | `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
