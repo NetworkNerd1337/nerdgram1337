@@ -22,7 +22,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_DATA_DIR` | `<repo>/diagrams` | Absolute path of the workspace. The image uses `/data`. See [Diagram folder](#diagram-folder). |
 | `NERDGRAM_BACKUP_DIR` | unset | Absolute path of the backup folder. When set, it wins over the folder saved in Settings. See [Scheduled backups](data-and-backups.md#scheduled-backups). |
 | `NERDGRAM_ALLOWED_HOSTS` | empty | Comma-separated extra `Host` names. A star, `0.0.0.0`, and `::` are ignored. See [Bind](#bind). |
-| `NERDGRAM_TLS_CERT`, `NERDGRAM_TLS_KEY`, `NERDGRAM_TLS_CA` | empty | Certificate, key, and CA files. With them, NerdGram uses HTTPS only. See [HTTPS](https.md) |
+| `NERDGRAM_TLS_CERT`, `NERDGRAM_TLS_KEY`, `NERDGRAM_TLS_CA` | empty | Certificate, key, and CA files. With them, NerdGram uses HTTPS only. Settings can take a certificate instead. See [HTTPS](https.md) |
 | `NERDGRAM_TLS_PFX`, `NERDGRAM_TLS_PASSPHRASE_FILE` | empty | A PFX file instead, and a file that holds its password |
 | `NERDGRAM_HTTPS` | empty | `off` starts over plain HTTP whatever else is set |
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
@@ -84,6 +84,8 @@ The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the p
 
 ### Instance file
 
+A certificate added in Settings is kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md).
+
 `NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved Host, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 
 Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` instead. Docker also keeps a copy at `<data>/.meta/instance.json` when this install saves its name or Host, so recreating the only container keeps them. A second live install does not rewrite that copy. It does not choose which folder the diagrams are in, and it does not choose the bind address by itself.
@@ -133,7 +135,7 @@ When `NERDGRAM_URL` is unset, `nerdgram` uses `http://127.0.0.1` and `PORT`, or 
 
 ## Settings
 
-The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
+The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the HTTPS certificate, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
 
 ## See also
 

@@ -450,7 +450,7 @@ The shell adds about 260 MB unpacked on amd64, plus the shared libraries the ima
 
 The server binds to `127.0.0.1` and `::1` when `HOST` is unset and the saved Host setting is `127.0.0.1` or missing. To let another machine call this API, set Host to that machine's IP or to `0.0.0.0`, then start NerdGram again. The setting adds that address, or the machine's discovered interface addresses for `0.0.0.0` and `::`, to the allowed `Host` names. You do not set `NERDGRAM_ALLOWED_HOSTS` for those addresses on a Node install. A token does not protect the browser routes under `/api`. Those routes stay open on purpose, for the UI. Anyone who can reach the port can use them.
 
-Traffic is plain HTTP until you add a certificate. Then this API answers over HTTPS only, and a clear-text request is **403** with code `https_required`. See [HTTPS](https.md).
+Traffic is plain HTTP until you add a certificate. Then this API answers over HTTPS only, and a clear-text request is **403** with code `https_required`. Change `http://` to `https://` in the examples on this page, and add `--cacert ca.crt` to `curl` when your own CA signed the certificate. See [Clients](https.md#clients).
 
 Treat the open port as a tool port on a network you trust, and limit it with a firewall rule or a reverse proxy. Do not forward it from an ISP router. In Docker, publish the host port you want and set `NERDGRAM_ALLOWED_HOSTS` to the address callers use. See [Security model](security.md#security-model).
 

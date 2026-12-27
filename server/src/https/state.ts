@@ -1,8 +1,11 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type tls from "node:tls";
 import { instanceFilePath } from "../instanceConfig.js";
+import { getDataRoot } from "../paths.js";
+import { httpFail } from "../storage.js";
+import { detectInstallKind } from "../updates/installKind.js";
 import {
   dateProblem,
   expiresSoon,
@@ -27,13 +30,14 @@ export type HttpsStatus = {
   disabled: "environment" | "development" | null;
 };
 
-type Active = { source: HttpsSource; loaded: LoadedCertificate; digest: string };
+/** `content` is what was read, kept to notice a change. */
+type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string };
 
 const RENEWAL_CHECK_MS = 60_000;
 
 let active: Active | null = null;
 let renewalProblem: string | null = null;
-let failedDigest = "";
+let failedContent = "";
 let disabled: HttpsStatus["disabled"] = null;
 let port = 0;
 let timer: NodeJS.Timeout | null = null;
@@ -54,16 +58,21 @@ export function httpsScheme(): "http" | "https" {
   return active ? "https" : "http";
 }
 
-/** Certificates this install keeps sit beside its instance file, never in the diagram folder. */
-export function savedHttpsFolder(): string {
-  return path.join(path.dirname(instanceFilePath()), "https");
+/**
+ * The certificate from Settings is one file beside this install's instance
+ * file, never in the diagram folder. One file means a crash cannot leave a new
+ * certificate with an old key.
+ */
+export function savedCertificateFile(): string {
+  return path.join(path.dirname(instanceFilePath()), "https", "certificate.json");
 }
 
 function env(name: string): string | null {
   return process.env[name]?.trim() || null;
 }
 
-type Files = { source: HttpsSource; paths: Partial<Record<"certificate" | "key" | "ca" | "pfx" | "passphrase", string>> };
+type FileName = "certificate" | "key" | "ca" | "pfx" | "passphrase";
+type Files = { source: "environment"; paths: Partial<Record<FileName, string>> } | { source: "settings"; saved: string };
 
 /** The files to serve, or null when HTTPS is not set up. The environment wins over Settings. */
 function configuredFiles(): Files | null {
@@ -80,19 +89,8 @@ function configuredFiles(): Files | null {
   if (key || ca || passphrase) {
     throw new Error("HTTPS is only partly set up. Set NERDGRAM_TLS_CERT with NERDGRAM_TLS_KEY, or NERDGRAM_TLS_PFX.");
   }
-  const folder = savedHttpsFolder();
-  const saved = (name: string) => {
-    const file = path.join(folder, name);
-    return fs.existsSync(file) ? file : undefined;
-  };
-  const paths = {
-    certificate: saved("certificate.pem"),
-    key: saved("key.pem"),
-    ca: saved("ca.pem"),
-    pfx: saved("identity.pfx"),
-    passphrase: saved("passphrase"),
-  };
-  return paths.certificate || paths.pfx ? { source: "settings", paths } : null;
+  const saved = savedCertificateFile();
+  return fs.existsSync(saved) ? { source: "settings", saved } : null;
 }
 
 const FILE_LABEL = {
@@ -103,8 +101,27 @@ const FILE_LABEL = {
   passphrase: "password",
 } as const;
 
-function readFiles(files: Files): { material: CertificateMaterial; digest: string } {
-  const hash = createHash("sha256");
+function readSaved(file: string): { material: CertificateMaterial; content: string } {
+  try {
+    const text = fs.readFileSync(file, "utf8");
+    const value = JSON.parse(text) as Record<string, unknown>;
+    const material: CertificateMaterial = {};
+    for (const name of ["certificate", "key", "ca", "pfx"] as const) {
+      const part = value[name];
+      if (typeof part === "string") material[name] = Buffer.from(part, "base64");
+    }
+    if (typeof value.passphrase === "string") material.passphrase = value.passphrase;
+    return { material, content: text };
+  } catch (err) {
+    // A JSON error can quote the text it read, and that text holds the key.
+    const code = (err as NodeJS.ErrnoException).code ?? "damaged";
+    throw new Error(`The certificate saved from Settings could not be read (${code}).`);
+  }
+}
+
+function readFiles(files: Files): { material: CertificateMaterial; content: string } {
+  if (files.source === "settings") return readSaved(files.saved);
+  let content = "";
   const material: CertificateMaterial = {};
   for (const name of Object.keys(FILE_LABEL) as (keyof typeof FILE_LABEL)[]) {
     const file = files.paths[name];
@@ -116,11 +133,11 @@ function readFiles(files: Files): { material: CertificateMaterial; digest: strin
       const code = (err as NodeJS.ErrnoException).code ?? "error";
       throw new Error(`The ${FILE_LABEL[name]} file could not be read (${code}). Check that it exists and that NerdGram may read it.`, { cause: err });
     }
-    hash.update(`${name}:${bytes.length}:`).update(bytes);
+    content += `${name}:${bytes.toString("base64")}\n`;
     if (name === "passphrase") material.passphrase = bytes.toString("utf8").replace(/\r?\n$/, "");
     else material[name] = bytes;
   }
-  return { material, digest: hash.digest("hex") };
+  return { material, content };
 }
 
 /** Local commands and the Docker health check read this file to trust this server. It holds public certificates only. */
@@ -164,8 +181,8 @@ export function startHttps(options: { development: boolean }): void {
   try {
     files = configuredFiles();
     if (!files) return;
-    const { material, digest } = readFiles(files);
-    active = { source: files.source, loaded: loadCertificate(material), digest };
+    const { material, content } = readFiles(files);
+    active = { source: files.source, loaded: loadCertificate(material), content };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(
@@ -193,19 +210,19 @@ export function checkRenewal(): void {
   try {
     const files = configuredFiles();
     if (!files) throw new Error("The certificate files are gone.");
-    const { material, digest } = readFiles(files);
-    if (digest === active.digest) {
+    const { material, content } = readFiles(files);
+    if (content === active.content) {
       renewalProblem = null;
       return;
     }
-    if (digest === failedDigest) return;
-    failedDigest = digest;
+    if (content === failedContent) return;
+    failedContent = content;
     const loaded = loadCertificate(material);
     const problem = dateProblem(loaded.info);
     if (problem) throw new Error(problem);
-    active = { source: files.source, loaded, digest };
+    active = { source: files.source, loaded, content };
     renewalProblem = null;
-    failedDigest = "";
+    failedContent = "";
     console.log(`HTTPS: loaded a renewed certificate for ${loaded.info.subject}, valid until ${loaded.info.validTo.slice(0, 10)}.`);
     publish();
   } catch (err) {
@@ -217,13 +234,106 @@ export function checkRenewal(): void {
   }
 }
 
+function assertSettingsMayChange(): void {
+  if (disabled === "development") throw httpFail(409, "HTTPS is not used by the development server.", "https_unavailable");
+  if (disabled === "environment") throw httpFail(409, "NERDGRAM_HTTPS=off is set. Remove it and start NerdGram again first.", "https_unavailable");
+  if (active?.source === "environment") {
+    throw httpFail(409, "NERDGRAM_TLS_ variables set the certificate. Change it there.", "https_unavailable");
+  }
+  if (detectInstallKind() === "docker") {
+    throw httpFail(409, "In Docker, mount the certificate files and set the NERDGRAM_TLS_ variables.", "https_unavailable");
+  }
+}
+
+/** Links are followed, so a linked settings folder cannot hide that it is in the library. */
+function insideLibrary(folder: string): boolean {
+  const real = (target: string) => {
+    try {
+      return fs.realpathSync(target);
+    } catch {
+      return path.resolve(target);
+    }
+  };
+  const relative = path.relative(real(getDataRoot()), real(folder));
+  return relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative));
+}
+
+function checked(material: CertificateMaterial): LoadedCertificate {
+  const loaded = loadCertificate(material);
+  const problem = dateProblem(loaded.info);
+  if (problem) throw httpFail(400, problem, "certificate");
+  return loaded;
+}
+
+/** What a certificate says, without saving or using it. */
+export function previewCertificate(material: CertificateMaterial): CertificateInfo {
+  assertSettingsMayChange();
+  return checked(material).info;
+}
+
+/** Save the certificate, then refuse clear text from here on. No restart. */
+export async function saveCertificate(material: CertificateMaterial): Promise<void> {
+  assertSettingsMayChange();
+  const loaded = checked(material);
+  const file = savedCertificateFile();
+  const folder = path.dirname(file);
+  if (insideLibrary(path.dirname(folder))) {
+    throw httpFail(
+      409,
+      "This install keeps its own settings inside the diagram folder, so the private key would be shared and backed up with the diagrams. Set the NERDGRAM_TLS_ variables instead.",
+      "https_unavailable",
+    );
+  }
+  const text = `${JSON.stringify({
+    schemaVersion: 1,
+    certificate: material.certificate?.toString("base64"),
+    key: material.key?.toString("base64"),
+    ca: material.ca?.toString("base64"),
+    pfx: material.pfx?.toString("base64"),
+    passphrase: material.passphrase,
+  })}\n`;
+  await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
+  await fs.promises.chmod(folder, 0o700);
+  const temporary = path.join(folder, `.certificate-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
+  try {
+    const handle = await fs.promises.open(temporary, "wx", 0o600);
+    try {
+      await handle.writeFile(text);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.promises.rename(temporary, file);
+  } catch (err) {
+    await fs.promises.rm(temporary, { force: true });
+    throw httpFail(500, `The certificate could not be saved (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
+  }
+  active = { source: "settings", loaded, content: text };
+  renewalProblem = null;
+  failedContent = "";
+  console.log(`HTTPS is on for ${loaded.info.names.join(", ")}, valid until ${loaded.info.validTo.slice(0, 10)}. Clear text is refused.`);
+  publish();
+}
+
+/** Delete the saved certificate and key, and allow plain HTTP again. */
+export async function removeCertificate(): Promise<void> {
+  assertSettingsMayChange();
+  await fs.promises.rm(savedCertificateFile(), { force: true });
+  if (!active) return;
+  active = null;
+  renewalProblem = null;
+  failedContent = "";
+  console.log("HTTPS is off. NerdGram uses plain HTTP again.");
+  publish();
+}
+
 export function stopHttps(): void {
   if (timer) clearInterval(timer);
   timer = null;
   const wasActive = active !== null;
   active = null;
   renewalProblem = null;
-  failedDigest = "";
+  failedContent = "";
   disabled = null;
   if (wasActive) publish();
   port = 0;

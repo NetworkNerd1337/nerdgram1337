@@ -12,6 +12,7 @@ Short answers to the questions that come up first, with a link to the page that 
 - [Does a pasted configuration leave this browser?](#does-a-pasted-configuration-leave-this-browser)
 - [What is a cable map?](#what-is-a-cable-map)
 - [Can I use another port or host?](#can-i-use-another-port-or-host)
+- [Can I use HTTPS?](#can-i-use-https)
 - [Docker or npm, and how do I upgrade?](#docker-or-npm-and-how-do-i-upgrade)
 - [Where are my files stored?](#where-are-my-files-stored)
 - [How do I feed it from other tools?](#how-do-i-feed-it-from-other-tools)
@@ -52,6 +53,10 @@ A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file. 
 
 Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1` and `::1`. The Host check still applies: a request whose Host header is not allowed is **403**. The schema `$id` the server returns uses the host and port of that request. The copy in the repository keeps the default port 8787. See [Configuration](configuration.md) and [Security model](security.md).
 
+## Can I use HTTPS?
+
+Yes. It is optional. Add a certificate, its private key, and the CA certificate in Settings, HTTPS. From then on the web UI, the API, and MCP use HTTPS only. Without one, NerdGram uses plain HTTP. If you have no certificate, the card has a guide that makes one with macOS, Windows, or Linux. See [HTTPS](https.md).
+
 ## Docker or npm, and how do I upgrade?
 
 Docker is the install to use when you want the app. npm installs the `nerdgram` command. Node.js from a clone is a full install and is also how you develop. Use one of them at a time.
@@ -84,7 +89,7 @@ One instance on the LAN, or several instances pointed at the same SMB or NFS lib
 
 ## Can I put NerdGram on my desktop, Dock, or phone?
 
-Yes. **Add shortcut** is in Settings, About, and the command palette. It adds a NerdGram1337 icon that opens the address you are using. The default is `http://localhost:8787`, so create the shortcut again after you change the host or port. NerdGram still has to be running. See [Add a shortcut](features.md#add-a-shortcut).
+Yes. **Add shortcut** is in Settings, About, and the command palette. It adds a NerdGram1337 icon that opens the address you are using. The default is `http://localhost:8787`, so create the shortcut again after you change the host or port, or turn HTTPS on or off. NerdGram still has to be running. See [Add a shortcut](features.md#add-a-shortcut).
 
 ## How do I change how times are shown?
 

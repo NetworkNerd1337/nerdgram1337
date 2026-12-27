@@ -8,11 +8,18 @@ Encrypt everything NerdGram sends over the network, with a certificate you suppl
 
 - [What it covers](#what-it-covers)
 - [What you need](#what-you-need)
+- [Certificates and keys that work](#certificates-and-keys-that-work)
+- [Turn it on in Settings](#turn-it-on-in-settings)
+- [Make a certificate](#make-a-certificate)
+- [Trust the CA on each device](#trust-the-ca-on-each-device)
+- [Use a DNS name](#use-a-dns-name)
 - [Set it up with files](#set-it-up-with-files)
 - [Docker](#docker)
 - [Clients](#clients)
 - [Renewal](#renewal)
+- [Several installs on one library](#several-installs-on-one-library)
 - [Reverse proxies](#reverse-proxies)
+- [Settings routes](#settings-routes)
 - [When something is wrong](#when-something-is-wrong)
 
 ## What it covers
@@ -31,11 +38,202 @@ Git sync and update checks are outgoing connections. The other server's certific
 - Its **private key**.
 - The **CA certificate** that signed it, with any intermediates. NerdGram checks that the CA signed the certificate, and sends the intermediates to browsers.
 
-The certificate can come from a public authority or from your company's own. PEM, CRT, and CER files work, or one PFX file that holds the certificate and its key. RSA 2048 or larger and EC P-256 or larger both work. NerdGram does not make or sign certificates.
+The certificate can come from a public authority or from your company's own. NerdGram does not make or sign certificates. [Make a certificate](#make-a-certificate) says how the operating system can.
+
+There are two ways to give NerdGram the files. Use Settings on a Node install. Use files in Docker, on a server with no browser, or when a tool renews the certificate for you.
+
+## Certificates and keys that work
+
+NerdGram reads what a file holds, not its extension.
+
+| File | Forms |
+| --- | --- |
+| Certificate, CA certificate | PEM or DER (`.pem`, `.crt`, `.cer`, `.der`), and a PKCS #7 bundle (`.p7b`, `.p7c`). A file can hold several certificates |
+| Private key | PEM or DER, as PKCS #8, PKCS #1 (`RSA PRIVATE KEY`), or SEC 1 (`EC PRIVATE KEY`), with or without a password |
+| Certificate and key together | PFX or PKCS #12 (`.pfx`, `.p12`), or one PEM file |
+
+PFX files and keys with older encryption also open, such as the RC2 and 3DES that older Windows and Keychain Access use. NerdGram does that in a short separate process, so the server itself does not turn old encryption on. A few Linux builds of Node.js leave those ciphers out. There the message asks you to export with AES256.
+
+| Key | Works in |
+| --- | --- |
+| RSA 2048, 3072, 4096, up to 8192 | All current browsers and tools |
+| EC P-256, P-384 | All current browsers and tools |
+| RSA over 8192 | Some browsers and tools refuse it |
+| EC P-521, brainpool, Ed25519, Ed448, RSA-PSS | Many tools, but not Chrome or Edge |
+| RSA under 2048, EC P-224, secp256k1, DSA | Not accepted. Browsers cannot connect |
+
+NerdGram says so before you confirm when only some browsers can use the key. Use RSA 4096 or EC P-256 when you have the choice. A certificate signed with SHA-1 or MD5 is not accepted, because browsers refuse it.
+
+Connections use TLS 1.2 or 1.3. The browser and NerdGram agree on the cipher, from the ones Node.js allows. TLS 1.0 and 1.1 are off.
+
+## Turn it on in Settings
+
+![The HTTPS card in Settings, with a box for the identity certificate, the private key, and the CA certificate.](images/https-settings.png)
+
+1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **HTTPS**. Another computer can see the status there, but not change it.
+2. Choose the identity certificate, the private key, and the CA certificate. Or choose **One PFX file with both**, and type its password.
+3. Select **Check and turn on**. NerdGram checks the files, then shows who the certificate is for, which names it covers, and when it ends. Nothing has changed yet.
+4. Confirm. HTTPS starts at once, without a restart, and the page moves to `https://`.
+
+Save your work in other NerdGram tabs first. They used `http://`, so they have to be opened again. The browser treats the new address as a new site, so what it remembers for NerdGram, such as Appearance, starts fresh. Diagrams are not affected.
+
+The card shows how long the certificate is valid. It says so when 30 days or fewer are left. **Replace certificate** swaps it without a restart. **Turn off HTTPS** deletes NerdGram's copy and goes back to plain HTTP.
+
+NerdGram keeps its copy in the `https` folder beside its own settings file, readable only by the account that runs it. It is never in the diagram folder, so Git sync and backups do not carry the key. When this install keeps its settings inside the diagram folder, Settings refuses the upload, and the variables below are the way to do it.
+
+## Make a certificate
+
+If your company issues certificates, ask for a server certificate for this machine, its private key, and the CA certificate. Then go to [Turn it on in Settings](#turn-it-on-in-settings).
+
+Otherwise the operating system can make one. Select **How to get a certificate** in the HTTPS card. The guide puts your own names and the key size in the command, and has a button to copy it.
+
+![The certificate guide, with tabs for macOS, Windows, and Linux, and numbered steps.](images/https-guide.png)
+
+The same commands are below, for a machine that people open as `nerdgram.example` or `192.168.1.10`, with 4096-bit keys. Change those names to yours, and keep `localhost`, `127.0.0.1`, and `::1`. A larger number, such as `rsa:8192`, also works. Making those keys can take a few minutes.
+
+### macOS and Linux
+
+1. Open Terminal on the NerdGram machine. On macOS it is in Applications, Utilities. Both systems use `openssl`. macOS has it already, and so do most Linux systems. If yours does not, run `sudo apt install openssl` on Ubuntu or Debian.
+2. Change the names in the `subjectAltName` line, then run this.
+
+```bash
+(
+set -e
+umask 077
+mkdir -p ~/nerdgram-https
+cd ~/nerdgram-https
+cat > ca.cnf <<'EOF'
+[req]
+prompt = no
+distinguished_name = dn
+x509_extensions = ext
+[dn]
+CN = NerdGram local CA
+[ext]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat > server.cnf <<'EOF'
+[req]
+prompt = no
+distinguished_name = dn
+[dn]
+CN = NerdGram
+[ext]
+basicConstraints = CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+subjectAltName = DNS:nerdgram.example,IP:192.168.1.10,DNS:localhost,IP:127.0.0.1,IP:::1
+EOF
+[ -f ca.crt ] || openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 3650 -config ca.cnf -keyout ca.key -out ca.crt
+openssl req -new -newkey rsa:4096 -nodes -sha256 -config server.cnf -keyout server.key -out server.csr
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -sha256 -days 730 -extfile server.cnf -extensions ext -out server.crt
+echo "Done. The files are in ~/nerdgram-https"
+)
+```
+
+3. The files are in the `nerdgram-https` folder in your home folder. `open ~/nerdgram-https` shows it on macOS, and `xdg-open ~/nerdgram-https` on Linux.
+4. In the HTTPS card, choose **A certificate and a private key**, and add the files.
+
+| File | Where it goes |
+| --- | --- |
+| `server.crt` | Identity certificate |
+| `server.key` | Private key |
+| `ca.crt` | CA certificate, and each device that opens NerdGram |
+| `ca.key` | Nowhere. Keep it private, and use it to renew |
+
+Anyone who has `ca.key` can make certificates your devices trust. The other files in the folder are settings and leftovers of the command.
+
+### Windows
+
+1. On the NerdGram machine, search for PowerShell in the Start menu. An administrator window is not needed.
+2. Change the names in the `2.5.29.17` line, then run this. It asks you to choose a password for the PFX file.
+
+```powershell
+$dir = Join-Path $HOME "nerdgram-https"
+New-Item -ItemType Directory -Force $dir | Out-Null
+$store = "Cert:\CurrentUser\My"
+$ca = Get-ChildItem $store | Where-Object { $_.Subject -eq "CN=NerdGram local CA" -and $_.HasPrivateKey } | Select-Object -First 1
+if (-not $ca) {
+  $ca = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram local CA" -KeyAlgorithm RSA -KeyLength 4096 -HashAlgorithm SHA256 -KeyUsage CertSign,CRLSign -CertStoreLocation $store -NotAfter (Get-Date).AddYears(10) -TextExtension @("2.5.29.19={critical}{text}ca=TRUE")
+}
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram" -Signer $ca -KeyAlgorithm RSA -KeyLength 4096 -HashAlgorithm SHA256 -KeyUsage DigitalSignature,KeyEncipherment -KeyExportPolicy Exportable -CertStoreLocation $store -NotAfter (Get-Date).AddDays(730) -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.1", "2.5.29.17={text}DNS=nerdgram.example&IPAddress=192.168.1.10&DNS=localhost&IPAddress=127.0.0.1&IPAddress=::1")
+$password = Read-Host "Choose a password for server.pfx" -AsSecureString
+Export-Certificate -Cert $ca -FilePath (Join-Path $dir "ca.cer") | Out-Null
+Export-PfxCertificate -Cert $cert -FilePath (Join-Path $dir "server.pfx") -Password $password -ChainOption EndEntityCertOnly | Out-Null
+Write-Host "Done. The files are in $dir"
+```
+
+3. The files are in the `nerdgram-https` folder in your user folder. `explorer "$HOME\nerdgram-https"` shows it.
+4. In the HTTPS card, choose **One PFX file with both**, add the files, and type the password you chose.
+
+| File | Where it goes |
+| --- | --- |
+| `server.pfx` | PFX file |
+| `ca.cer` | CA certificate, and each device that opens NerdGram |
+
+The CA's private key stays in your own Windows certificate store.
+
+### How long it lasts
+
+The certificate lasts two years, and the CA lasts ten. Run the command again to renew. It uses the same CA, so devices keep trusting it. A new key size applies to the new certificate, and the CA keeps the size it was made with.
+
+## Trust the CA on each device
+
+A certificate from a public authority needs no step here. With your own CA, do this on every device that opens NerdGram, the NerdGram machine included. Copy only the CA certificate to the device. Never copy `ca.key`.
+
+Run the command in the folder that holds the file, then restart the browser. A file from Windows is named `ca.cer`, and one from macOS or Linux is `ca.crt`. Use the name you have.
+
+**macOS.** It asks for your password.
+
+```bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.crt
+```
+
+**Windows.** In PowerShell. Windows asks you to confirm.
+
+```powershell
+Import-Certificate -FilePath .\ca.cer -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+**Ubuntu and Debian.** The file has to be PEM and end in `.crt`. Change a `ca.cer` from Windows with `openssl x509 -inform DER -in ca.cer -out ca.crt`.
+
+```bash
+sudo cp ca.crt /usr/local/share/ca-certificates/nerdgram-ca.crt && sudo update-ca-certificates
+```
+
+**Fedora and Red Hat.**
+
+```bash
+sudo cp ca.crt /etc/pki/ca-trust/source/anchors/nerdgram-ca.crt && sudo update-ca-trust
+```
+
+Chrome and Firefox on Linux keep their own list. Import the CA certificate in the browser's settings, under Certificates, Authorities. If Firefox on another system still warns, import it there the same way.
+
+**iPhone and iPad.** Send the file to the device and open it. Install the profile in Settings, then turn it on under General, About, Certificate Trust Settings.
+
+**Android.** In Settings, search for "CA certificate" and install the file. The place differs by maker.
+
+## Use a DNS name
+
+NerdGram answers only to addresses it knows, over HTTP and HTTPS alike. `localhost` and the machine's own addresses are known when Host lets NerdGram use them. A DNS name in the certificate is not known by itself. The HTTPS card lists the ones that are missing.
+
+Add the name to `NERDGRAM_ALLOWED_HOSTS`, and its `https://` address to `NERDGRAM_CORS_ORIGINS`. Then start NerdGram again.
+
+```bash
+NERDGRAM_ALLOWED_HOSTS=nerdgram.example \
+NERDGRAM_CORS_ORIGINS=https://nerdgram.example:8787 \
+npm start
+```
+
+An `http://` origin already listed there for this port counts as its `https://` form while HTTPS is on.
 
 ## Set it up with files
 
-Set these, then start NerdGram again. The files stay where they are.
+Set these, then start NerdGram again. The files stay where they are. They win over a certificate from Settings.
 
 | Variable | What it is |
 | --- | --- |
@@ -53,9 +251,18 @@ NERDGRAM_TLS_CA=/etc/nerdgram/ca.crt \
 npm start
 ```
 
+In PowerShell, set each one first:
+
+```powershell
+$env:NERDGRAM_TLS_PFX = "C:\nerdgram\server.pfx"
+$env:NERDGRAM_TLS_PASSPHRASE_FILE = "C:\nerdgram\password.txt"
+$env:NERDGRAM_TLS_CA = "C:\nerdgram\ca.cer"
+npm start
+```
+
 The log says `HTTPS is on for` and lists the names. Limit the key file to the account that runs NerdGram, for example with `chmod 600`.
 
-A DNS name in the certificate is not automatically a name NerdGram answers to. Add it to `NERDGRAM_ALLOWED_HOSTS`, and add `https://<name>:8787` to `NERDGRAM_CORS_ORIGINS`, the same two settings a DNS name needs over HTTP. An `http://` origin already listed there for this port counts as its `https://` form while HTTPS is on.
+A DNS name also needs the two settings in [Use a DNS name](#use-a-dns-name).
 
 `npm run dev` does not use HTTPS.
 
@@ -83,15 +290,27 @@ The certificate names the address people use for the host, not the container. Th
 
 **On another machine.** Use the `https://` address, such as `NERDGRAM_URL=https://nerdgram.example:8787`. With a private CA, each device has to trust that CA. Node.js tools, including `nerdgram` and many MCP clients, may not read the operating system's list. Set `NODE_EXTRA_CA_CERTS` to the CA certificate file for them.
 
+```bash
+export NODE_EXTRA_CA_CERTS=/path/to/ca.crt
+export NERDGRAM_URL=https://nerdgram.example:8787
+nerdgram list
+```
+
+`curl` takes the CA certificate with `--cacert ca.crt`.
+
 Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns off the check that makes HTTPS safe.
 
 ## Renewal
 
-NerdGram checks the files once a minute. Replace them in place and the new certificate is used without a restart. When the new files cannot be used, for example because the key has not been replaced yet, the earlier certificate keeps serving and the log says why.
+For a certificate from Settings, use **Replace certificate**.
 
-`GET /api/https` reports whether HTTPS is on, who the certificate is for, when it expires, and any renewal problem. It never includes the key.
+For files, NerdGram checks once a minute. Replace them in place and the new certificate is used without a restart. When the new files cannot be used, for example because the key has not been replaced yet, the earlier certificate keeps serving and the log says why.
 
 An expired certificate keeps serving, and browsers show a warning. NerdGram never goes back to clear text by itself.
+
+## Several installs on one library
+
+HTTPS belongs to an install, not to the library. In [Mode B](team-use.md#mode-b-several-instances-on-one-library), each computer has its own certificate, or none. One CA can sign them all, so devices trust it once.
 
 ## Reverse proxies
 
@@ -106,13 +325,28 @@ proxy_set_header Host $host;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 ```
 
+## Settings routes
+
+The card uses these browser routes. They are not part of `/api/v1`, so `nerdgram` and MCP do not have them.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/https` | Whether HTTPS is on, who the certificate is for, when it ends, and any renewal problem. It never includes the key |
+| `POST /api/https/check` | Checks files and changes nothing |
+| `POST /api/https` | Checks files, keeps them, and turns HTTPS on |
+| `DELETE /api/https` | Deletes NerdGram's copy and turns HTTPS off |
+
+All but the first work only on the NerdGram machine. Another computer gets **403** with code `local_only`.
+
 ## When something is wrong
 
-**NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP.
+**NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`. Then start without the variable and add the certificate again.
 
-**The browser warns about the certificate.** The device does not trust the CA, the address is not one of the names in the certificate, or the certificate has expired.
+**The browser warns about the certificate.** The device does not trust the CA, the address is not one of the names in the certificate, or the certificate has expired. See [Trust the CA on each device](#trust-the-ca-on-each-device).
 
-**NerdGram blocked this address.** The name is not in the allowed list. See [Set it up with files](#set-it-up-with-files).
+**The browser says there is no common cipher, or `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`.** The browser cannot use that kind of key. See [Certificates and keys that work](#certificates-and-keys-that-work). To get back in, use a browser that can, or start with `NERDGRAM_HTTPS=off`.
+
+**NerdGram blocked this address.** The name is not in the allowed list. See [Use a DNS name](#use-a-dns-name).
 
 **A script gets `https_required`.** It still uses `http://`. Change the address.
 

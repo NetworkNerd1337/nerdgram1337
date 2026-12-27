@@ -15,6 +15,7 @@ import { DateTimeFormatSettings } from "../components/DateTimeFormatSettings";
 import { StylePresetsSettings } from "../components/StylePresetsSettings";
 import { DiagramFolderSettings } from "../components/DiagramFolderSettings";
 import { HostSettings } from "../components/HostSettings";
+import { HttpsSettings } from "../components/HttpsSettings";
 import { InstanceSettings } from "../components/InstanceSettings";
 import { BookmarkManager } from "../components/BookmarkManager";
 import { LintSettings } from "../components/LintSettings";
@@ -41,6 +42,7 @@ const SETTINGS_LINKS = [
   ["date-time", "Dates", "Date and time"],
   ["style-presets", "Presets", "Style presets"],
   ["host", "Host", "Host"],
+  ["https", "HTTPS", "HTTPS"],
   ["diagram-folder", "Folder", "Diagram folder"],
   ["instance", "Name", "Instance name"],
   ["tokens", "Tokens", "Automation tokens"],
@@ -427,7 +429,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
+        Appearance, date and time format, style presets, the listen host, HTTPS, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
       </p>
       <SettingsAnchorBar />
 
@@ -438,6 +440,7 @@ export function SettingsPage() {
         <DateTimeFormatSettings />
         <StylePresetsSettings />
         <HostSettings />
+        <HttpsSettings />
         <DiagramFolderSettings githubSync={status?.enabled === true} />
         <InstanceSettings />
         <TokenSettings />

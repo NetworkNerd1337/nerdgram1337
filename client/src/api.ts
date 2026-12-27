@@ -32,6 +32,9 @@ import type {
   BackupRestorePreview,
   BackupRestoreResult,
   BackupStatus,
+  CertificateUpload,
+  HttpsCertificate,
+  HttpsStatus,
   SyncStatus,
   TemplateSummary,
   ThumbnailPayload,
@@ -943,6 +946,11 @@ export const api = {
         }),
       },
     ),
+  https: () => request<HttpsStatus>("/api/https"),
+  checkCertificate: (upload: CertificateUpload) =>
+    request<{ certificate: HttpsCertificate; needsAllowing: string[] }>("/api/https/check", { method: "POST", body: JSON.stringify(upload) }),
+  saveCertificate: (upload: CertificateUpload) => request<HttpsStatus>("/api/https", { method: "POST", body: JSON.stringify(upload) }),
+  removeCertificate: () => request<HttpsStatus>("/api/https", { method: "DELETE" }),
   backups: () => request<BackupStatus>("/api/backups"),
   saveBackupSettings: (input: { folder?: string; every?: BackupEvery; keep?: number }) =>
     request<BackupStatus>("/api/backups/settings", { method: "POST", body: JSON.stringify(input) }),
