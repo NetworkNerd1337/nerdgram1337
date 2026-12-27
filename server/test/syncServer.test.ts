@@ -303,7 +303,7 @@ describe("sync with another Git server", () => {
     });
     const answer = await post("/api/sync/server", { url: remote.url, signIn: "gitlab", clientId: APP_ID });
     expect(answer.body.code).toBe("tls");
-    expect(answer.body.error).toContain("NODE_EXTRA_CA_CERTS");
+    expect(answer.body.error).toContain("Settings, Trusted servers");
   });
 
   it("takes a sign-in only from this machine, and leaves a GitHub connection alone", async () => {
