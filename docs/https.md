@@ -8,6 +8,8 @@ Encrypt everything NerdGram sends over the network, with a certificate you suppl
 
 - [What it covers](#what-it-covers)
 - [What you need](#what-you-need)
+- [Turn it on in Settings](#turn-it-on-in-settings)
+- [Make a certificate](#make-a-certificate)
 - [Set it up with files](#set-it-up-with-files)
 - [Docker](#docker)
 - [Clients](#clients)
@@ -31,11 +33,34 @@ Git sync and update checks are outgoing connections. The other server's certific
 - Its **private key**.
 - The **CA certificate** that signed it, with any intermediates. NerdGram checks that the CA signed the certificate, and sends the intermediates to browsers.
 
-The certificate can come from a public authority or from your company's own. PEM, CRT, and CER files work, or one PFX file that holds the certificate and its key. RSA 2048 or larger and EC P-256 or larger both work. NerdGram does not make or sign certificates.
+The certificate can come from a public authority or from your company's own. PEM, CRT, and CER files work, or one PFX file that holds the certificate and its key. RSA 2048 or larger and EC P-256 or larger both work. NerdGram does not make or sign certificates. [Make a certificate](#make-a-certificate) says how the operating system can.
+
+There are two ways to give NerdGram the files. Use Settings on a Node install. Use files in Docker, on a server with no browser, or when a tool renews the certificate for you.
+
+## Turn it on in Settings
+
+1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **HTTPS**. Another computer can see the status there, but not change it.
+2. Choose the identity certificate, the private key, and the CA certificate. Or choose **One PFX file with both**, and type its password.
+3. Select **Check and turn on**. NerdGram checks the files, then shows who the certificate is for, which names it covers, and when it ends. Nothing has changed yet.
+4. Confirm. HTTPS starts at once, without a restart, and the page moves to `https://`.
+
+Save your work in other NerdGram tabs first. They used `http://`, so they have to be opened again. The browser treats the new address as a new site, so what it remembers for NerdGram, such as Appearance, starts fresh. Diagrams are not affected.
+
+The card shows how long the certificate is valid. It says so when 30 days or fewer are left. **Replace certificate** swaps it without a restart. **Turn off HTTPS** deletes NerdGram's copy and goes back to plain HTTP.
+
+NerdGram keeps its copy in the `https` folder beside its own settings file, readable only by the account that runs it. It is never in the diagram folder, so Git sync and backups do not carry the key. When this install keeps its settings inside the diagram folder, Settings refuses the upload, and the variables below are the way to do it.
+
+## Make a certificate
+
+If your company issues certificates, ask for a server certificate for this machine, its private key, and the CA certificate.
+
+Otherwise, select **How to get a certificate** in the HTTPS card. It has a tab each for macOS, Windows, and Linux. Type the names and addresses people use, copy the command, and run it on the NerdGram machine. macOS and Linux use `openssl`. Windows uses PowerShell. The guide then shows where the files are, which file goes in which box, and how each device trusts the CA certificate.
+
+The command makes a small CA of your own and a certificate that lasts two years. Run it again to renew. It reuses the CA, so devices keep trusting it. Keep `ca.key` private: anyone who has it can make certificates your devices trust. On Windows, the CA key stays in your own certificate store.
 
 ## Set it up with files
 
-Set these, then start NerdGram again. The files stay where they are.
+Set these, then start NerdGram again. The files stay where they are. They win over a certificate from Settings.
 
 | Variable | What it is |
 | --- | --- |
@@ -87,7 +112,9 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns off the check that makes
 
 ## Renewal
 
-NerdGram checks the files once a minute. Replace them in place and the new certificate is used without a restart. When the new files cannot be used, for example because the key has not been replaced yet, the earlier certificate keeps serving and the log says why.
+For a certificate from Settings, use **Replace certificate**.
+
+For files, NerdGram checks once a minute. Replace them in place and the new certificate is used without a restart. When the new files cannot be used, for example because the key has not been replaced yet, the earlier certificate keeps serving and the log says why.
 
 `GET /api/https` reports whether HTTPS is on, who the certificate is for, when it expires, and any renewal problem. It never includes the key.
 

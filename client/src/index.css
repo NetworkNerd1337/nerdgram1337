@@ -13584,3 +13584,259 @@ button.ipplan-map-cell:focus-visible {
   outline: 2px solid var(--checks-focus);
   outline-offset: 2px;
 }
+
+/* HTTPS settings: certificate files, what a certificate says, and the setup guide. */
+.sync-status[data-state="warning"] .sync-status-label {
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+.https-details {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.https-details > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.https-details dt {
+  color: var(--ink-soft);
+}
+.https-details dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.https-note {
+  margin: 0 0 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 10px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+.https-note code {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.https-points {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.https-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  border: 0;
+}
+.https-kind legend {
+  margin-bottom: 0.45rem;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 650;
+}
+.sync-card .https-kind label.sync-check {
+  align-items: center;
+  margin: 0;
+  color: var(--ink);
+}
+.https-files {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+.sync-card .https-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px dashed var(--field-line);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.sync-card .https-file.is-chosen {
+  border-style: solid;
+}
+.sync-card .https-file:hover,
+.sync-card .https-file.is-over {
+  border-color: var(--accent);
+}
+.sync-card .https-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sync-card .https-file:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+.https-file > svg,
+.https-map svg,
+.https-flow svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.https-file-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.https-file-text strong {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.https-file-button {
+  flex: none;
+  color: var(--accent);
+  font-weight: 650;
+}
+.sync-card .https-file input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.https-actions {
+  flex-wrap: wrap;
+}
+.https-guide-button {
+  margin-right: auto;
+}
+.modal.https-guide {
+  width: min(720px, calc(100vw - 2rem));
+}
+.https-guide .modal-scroll {
+  padding-bottom: var(--dialog-gap);
+}
+.https-guide p {
+  margin: 0 0 var(--dialog-gap);
+}
+.modal .https-help {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.https-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.https-flow li {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-muted);
+}
+.https-flow span {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.https-steps {
+  display: grid;
+  gap: 1.1rem;
+  margin: 1.1rem 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: https-step;
+}
+.https-steps > li {
+  position: relative;
+  min-width: 0;
+  padding-left: 2.6rem;
+  counter-increment: https-step;
+}
+.https-steps > li::before {
+  content: counter(https-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 650;
+}
+.https-steps h4 {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+.https-steps .update-command pre {
+  max-height: 14rem;
+}
+.https-steps .update-command pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.https-map {
+  display: grid;
+  gap: 0.45rem;
+}
+.https-map-row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 10rem) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.https-map-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.https-map-row.is-kept {
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+.https-map-row.is-kept svg {
+  stroke: var(--ink-soft);
+}
+.https-guide .runbook-view-tabs .btn.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 650;
+}
+.modal.https-guide input {
+  margin-bottom: 0.4rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+.https-guide > .modal-actions {
+  padding-top: var(--dialog-gap);
+  border-top: 1px solid var(--line);
+}

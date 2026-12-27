@@ -210,6 +210,32 @@ export type BackupEntry = {
   manifest: { createdAt: string; version: string; instanceName: string; documents: number; files: number } | null;
 };
 
+export type HttpsCertificate = {
+  subject: string;
+  issuer: string;
+  names: string[];
+  validFrom: string;
+  validTo: string;
+  selfSigned: boolean;
+  fingerprint: string;
+};
+
+export type HttpsStatus = {
+  /** True when the server refuses clear text. */
+  active: boolean;
+  source: "environment" | "settings" | null;
+  certificate: (HttpsCertificate & { expired: boolean; expiresSoon: boolean; daysLeft: number }) | null;
+  renewalProblem: string | null;
+  disabled: "environment" | "development" | null;
+  local: boolean;
+  docker: boolean;
+  /** Certificate names that the Host or origin check still refuses. */
+  needsAllowing: string[];
+};
+
+/** Files as base64. */
+export type CertificateUpload = { certificate?: string; key?: string; ca?: string; pfx?: string; passphrase?: string };
+
 export type BackupStatus = {
   folder: string | null;
   folderSource: "env" | "saved" | null;

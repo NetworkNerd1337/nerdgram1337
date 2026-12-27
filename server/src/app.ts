@@ -37,8 +37,11 @@ import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import { requireHttps } from "./https/gate.js";
-import { httpsActive, httpsStatus } from "./https/state.js";
+import { httpsActive, httpsStatus, previewCertificate, removeCertificate, saveCertificate } from "./https/state.js";
+import { readCertificateUpload } from "./https/upload.js";
 import {
+  buildAllowedHostnames,
+  buildAllowedOrigins,
   createDevCors,
   createHostGuard,
   createMutationGuard,
@@ -329,8 +332,63 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  /** Certificate names that the Host or origin check would refuse. NerdGram never allows a name by itself. */
+  const namesToAllow = (names: readonly string[]): string[] => {
+    const hosts = buildAllowedHostnames(bindHosts, extraHosts);
+    const origins = buildAllowedOrigins({ mode, port: getPort(), extraOrigins, extraHosts: originHosts, secure: true });
+    return names.filter((name) => {
+      if (name.startsWith("*.")) return false;
+      const host = name.includes(":") ? `[${name}]` : name;
+      return !hosts.has(name) || !origins.has(new URL(`https://${host}:${getPort()}`).origin);
+    });
+  };
+  const httpsAnswer = (req: express.Request) => {
+    const status = httpsStatus();
+    return {
+      ...status,
+      local: isLocalRequest(req),
+      docker: detectInstallKind() === "docker",
+      needsAllowing: status.certificate ? namesToAllow(status.certificate.names) : [],
+    };
+  };
+  const localOnly = (req: express.Request, res: express.Response): boolean => {
+    if (isLocalRequest(req)) return true;
+    res.status(403).json({ error: "HTTPS can only be changed on the NerdGram machine.", code: "local_only" });
+    return false;
+  };
+
   app.get("/api/https", (req, res) => {
-    res.json({ ...httpsStatus(), local: isLocalRequest(req) });
+    res.json(httpsAnswer(req));
+  });
+
+  app.post("/api/https/check", (req, res) => {
+    try {
+      if (!localOnly(req, res) || !jsonObject(req, res)) return;
+      const certificate = previewCertificate(readCertificateUpload(req.body));
+      res.json({ certificate, needsAllowing: namesToAllow(certificate.names) });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/https", async (req, res) => {
+    try {
+      if (!localOnly(req, res) || !jsonObject(req, res)) return;
+      await saveCertificate(readCertificateUpload(req.body));
+      res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/https", async (req, res) => {
+    try {
+      if (!localOnly(req, res)) return;
+      await removeCertificate();
+      res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
   });
 
   app.get("/api/data-dir", async (_req, res) => {

@@ -1216,6 +1216,8 @@ Color fields under Theme variables show a row of swatches. Workspace colors come
 
 The jump labels are short: Data, Look, Dates, Presets, Host, Folder, Name, Tokens, Checks, Bookmarks, Shortcut, Updates, Backups, and Sync. Each link's name and tooltip are the full card title. The bar stays on one line and scrolls sideways when it does not fit. Those links stay pinned while you scroll and mark the section in view. Opening a link for a collapsed card expands it, highlights it, and scrolls it into view. A deep link such as `/settings#host` does the same. On a wide window the cards sit in two columns of about the same height, so a tall card does not leave a large empty gap.
 
+**HTTPS** takes a certificate, its private key, and the CA certificate, or a PFX file, and shows when the certificate ends. **How to get a certificate** opens a guide for macOS, Windows, and Linux. See [Turn it on in Settings](https.md#turn-it-on-in-settings).
+
 **Backups** is a full-width card after that block. It sets the folder, the schedule, and how many to keep, lists the backups, and restores one. See [Scheduled backups](data-and-backups.md#scheduled-backups).
 
 **Git sync** is the full-width card at the bottom. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [Git sync](github-sync.md). When sync is on, **Status** has **Sync now**, **Pull**, and the choice to include tool documents. Below about 1100 pixels every card stacks in one column, and Git sync is still last.

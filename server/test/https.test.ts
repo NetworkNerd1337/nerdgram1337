@@ -276,6 +276,109 @@ describe("HTTPS server", () => {
     expect((await send("https", port)).status).toBe(200);
   });
 
+  describe("Settings", () => {
+    const b64 = (name: string) => certs.read(name).toString("base64");
+    const files = (name = "server") => ({ certificate: b64(`${name}.crt`), key: b64(`${name}.key`), ca: b64("ca.crt") });
+    const call = async (scheme: "http" | "https", port: number, method: string, target: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const answer = await send(scheme, port, {
+        method,
+        path: target,
+        headers: { "Content-Type": "application/json", ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: answer.status, body: JSON.parse(answer.body) as Record<string, unknown>, text: answer.body };
+    };
+    const saved = () => path.join(own, "https", "certificate.json");
+
+    it("checks an upload without using it, then turns HTTPS on, renews it, and turns it off with no restart", async () => {
+      const port = await start();
+      const checked = await call("http", port, "POST", "/api/https/check", files());
+      expect(checked.body).toMatchObject({ certificate: { subject: "server" }, needsAllowing: ["nerdgram.example"] });
+      expect(fs.existsSync(saved())).toBe(false);
+      expect((await send("http", port)).status).toBe(200);
+
+      const on = await call("http", port, "POST", "/api/https", files());
+      expect(on.body).toMatchObject({ active: true, source: "settings", local: true });
+      expect((await send("http", port)).status).toBe(403);
+      expect((await send("https", port)).status).toBe(200);
+      if (process.platform !== "win32") {
+        expect(fs.statSync(saved()).mode & 0o777).toBe(0o600);
+        expect(fs.statSync(path.dirname(saved())).mode & 0o777).toBe(0o700);
+      }
+      expect(fs.readdirSync(path.dirname(saved()))).toEqual(["certificate.json"]);
+
+      const pfx = await call("https", port, "POST", "/api/https", { pfx: b64("renewed.pfx"), ca: b64("ca.crt"), passphrase: "lab" });
+      expect(pfx.body).toMatchObject({ certificate: { subject: "renewed" } });
+      checkRenewal();
+      expect(httpsStatus().renewalProblem).toBeNull();
+
+      const off = await call("https", port, "DELETE", "/api/https");
+      expect(off.body).toMatchObject({ active: false, certificate: null });
+      expect(fs.existsSync(saved())).toBe(false);
+      expect((await send("http", port)).status).toBe(200);
+      const said = [...output.logs, ...output.errors, checked.text, on.text, pfx.text].join("\n");
+      expect(said).not.toContain("PRIVATE");
+      expect(said).not.toContain(files().key);
+    });
+
+    it("uses the saved certificate after a restart, and stops when it is damaged", async () => {
+      let port = await start();
+      await call("http", port, "POST", "/api/https", files());
+      await closeServers(servers);
+      port = await start();
+      expect((await send("https", port)).status).toBe(200);
+      await closeServers(servers);
+      fs.writeFileSync(saved(), '{"key":"SECRET');
+      const failure = await start().then(() => "", (err: Error) => err.message);
+      expect(failure).toMatch(/saved from Settings could not be read \(damaged\)/);
+      expect(failure).not.toContain("SECRET");
+    });
+
+    it("changes nothing when the files are wrong", async () => {
+      certs.issue("old", { days: 0 });
+      const port = await start();
+      for (const [body, message] of [
+        [{ ...files(), key: b64("renewed.key") }, /does not belong/],
+        [{ ...files(), ca: b64("other.crt") }, /did not sign/],
+        [files("old"), /expired/],
+        [{}, /Choose the identity certificate/],
+        [{ ...files(), key: "not base64!" }, /did not arrive whole/],
+        [{ ...files(), pfx: b64("server.pfx") }, /not both/],
+        [{ certificate: Buffer.alloc(300_000).toString("base64") }, /too large/],
+      ] as const) {
+        const answer = await call("http", port, "POST", "/api/https", body);
+        expect(answer.status, String(message)).toBe(400);
+        expect(answer.body.error).toMatch(message);
+      }
+      expect(fs.existsSync(saved())).toBe(false);
+      expect((await send("http", port)).status).toBe(200);
+    });
+
+    it("is only for a person on this machine, and not where files decide", async () => {
+      const port = await start();
+      for (const [method, target] of [["POST", "/api/https/check"], ["POST", "/api/https"], ["DELETE", "/api/https"]] as const) {
+        const answer = await call("http", port, method, target, files(), { "X-Forwarded-For": "10.0.0.9" });
+        expect(answer.body, target).toMatchObject({ code: "local_only" });
+      }
+      const install = process.env.NERDGRAM_INSTALL;
+      process.env.NERDGRAM_INSTALL = "docker";
+      try {
+        expect((await call("http", port, "POST", "/api/https", files())).body).toMatchObject({ code: "https_unavailable" });
+      } finally {
+        if (install === undefined) delete process.env.NERDGRAM_INSTALL;
+        else process.env.NERDGRAM_INSTALL = install;
+      }
+      process.env.NERDGRAM_INSTANCE_FILE = path.join(process.env.NERDGRAM_DATA_DIR!, "own", "instance.json");
+      const inside = await call("http", port, "POST", "/api/https", files());
+      expect(inside.status).toBe(409);
+      expect(inside.body.error).toMatch(/inside the diagram folder/);
+      await closeServers(servers);
+      useFiles();
+      const second = await start();
+      expect((await call("https", second, "DELETE", "/api/https")).body.error).toMatch(/NERDGRAM_TLS_/);
+    });
+  });
+
   it("lets local commands reach it, and only it", async () => {
     certs.issue("lan", { names: "DNS:nerdgram.example" });
     useFiles("lan");
