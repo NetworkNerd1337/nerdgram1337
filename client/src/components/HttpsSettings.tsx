@@ -24,10 +24,19 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : "The HTTPS request failed.";
 }
 
+/** Automatic renewal is on and nothing is in its way. */
+function renewsItself(status: HttpsStatus): boolean {
+  return status.generated?.autoRenew === true && !status.autoRenewProblem && !status.renewalProblem && !status.certificate?.expired;
+}
+
 function statusCopy(status: HttpsStatus, when: (iso: string) => string): { state: string; label: string; detail: string } {
   const certificate = status.certificate;
   if (!status.active || !certificate) return { state: "setup", label: "Off", detail: "NerdGram uses plain HTTP." };
   if (certificate.expired) return { state: "attention", label: "Certificate expired", detail: `It ended ${when(certificate.validTo)}. Browsers show a warning until you replace it.` };
+  if (renewsItself(status)) {
+    const renewal = Date.parse(status.generated!.renewsAt) <= Date.now() ? "NerdGram is about to renew it." : `NerdGram renews it on ${when(status.generated!.renewsAt)}.`;
+    return { state: "connected", label: "HTTPS only", detail: `The certificate is valid until ${when(certificate.validTo)}. ${renewal}` };
+  }
   if (certificate.expiresSoon) {
     const days = certificate.daysLeft;
     return { state: "warning", label: days === 0 ? "Expires today" : `Expires in ${days} ${days === 1 ? "day" : "days"}`, detail: `Replace it before ${when(certificate.validTo)}.` };
@@ -46,6 +55,20 @@ function CertificateDetails({ certificate, when }: { certificate: HttpsCertifica
       </dl>
       {certificate.caution ? <div className="https-note" role="note">{certificate.caution}</div> : null}
     </>
+  );
+}
+
+function AutoRenew({ id, checked, disabled, onChange }: { id: string; checked: boolean; disabled: boolean; onChange: (enabled: boolean) => void }) {
+  return (
+    <div className="https-auto-renew">
+      <label className="sync-check">
+        <input type="checkbox" checked={checked} disabled={disabled} aria-describedby={id} onChange={(event) => onChange(event.target.checked)} />
+        <span>Renew automatically</span>
+      </label>
+      <p id={id} className="https-help">
+        NerdGram makes the next certificate 10 days before this one ends, with the same names and key size. Each browser then warns once more, and scripts and devices that trust the old certificate file need the new one.
+      </p>
+    </div>
   );
 }
 
@@ -87,6 +110,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const [making, setMaking] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
   const [chosenSize, setChosenSize] = useState<number | null>(null);
+  const [chosenRenew, setChosenRenew] = useState<boolean | null>(null);
   const [guide, setGuide] = useState(false);
   const guideButton = useRef<HTMLButtonElement>(null);
 
@@ -141,6 +165,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const namesText = typed ?? otherNames(generated && status?.certificate ? status.certificate.names : (status?.suggestedNames ?? []));
   const { names, invalid } = parseGuideNames(namesText);
   const keySize = chosenSize ?? generated?.keySize ?? DEFAULT_KEY_SIZE;
+  const autoRenew = chosenRenew ?? generated?.autoRenew ?? false;
   const ready = kind === "generate" ? invalid.length === 0 : kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
   const copy = status ? statusCopy(status, when) : null;
 
@@ -193,6 +218,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
     run(async () => {
       const wanted = renew && status?.certificate ? status.certificate.names : names;
       const size = renew && generated ? generated.keySize : keySize;
+      const automatic = renew && generated ? generated.autoRenew : autoRenew;
       const confirmed = await confirmChoice({
         title: renew ? "Renew the certificate?" : active ? "Make a new certificate?" : "Make a certificate and turn on HTTPS?",
         confirmLabel: renew ? "Renew certificate" : active ? "Make certificate" : "Turn on HTTPS",
@@ -203,6 +229,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               <div><dt>Works for</dt><dd>{wanted.join(", ")}</dd></div>
               <div><dt>Key</dt><dd>RSA {size} bits</dd></div>
               <div><dt>Lasts</dt><dd>Two years</dd></div>
+              <div><dt>Renewal</dt><dd>{automatic ? "Automatic, 10 days before it ends" : "By hand. The dashboard warns from 60 days before it ends"}</dd></div>
             </dl>
             <ul className="https-points">
               <li>It takes effect at once. NerdGram does not restart.</li>
@@ -216,8 +243,14 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       });
       if (!confirmed) return;
       setMaking(true);
-      await api.generateCertificate(wanted.filter((name) => !LOCAL_NAMES.includes(name)), size);
+      await api.generateCertificate(wanted.filter((name) => !LOCAL_NAMES.includes(name)), size, automatic);
       goTo(switchedAddress(window.location.href, true));
+    });
+
+  const changeAutoRenew = (enabled: boolean) =>
+    run(async () => {
+      setStatus(await api.setAutoRenew(enabled));
+      setNotice(enabled ? "Automatic renewal is on." : "Automatic renewal is off. The dashboard warns from 60 days before the certificate ends.");
     });
 
   const turnOff = () =>
@@ -238,7 +271,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       id="https"
       title="HTTPS"
       summary={active && copy ? copy.label : "Encrypt the web UI, the API, and MCP with your certificate."}
-      badge={status?.certificate?.expired ? "Expired" : status?.certificate?.expiresSoon ? "Expires soon" : null}
+      badge={status?.certificate?.expired ? "Expired" : status?.certificate?.expiresSoon && !renewsItself(status) ? "Expires soon" : null}
     >
       <p>
         HTTPS is optional. Without a certificate, NerdGram uses plain HTTP. With one, everything uses HTTPS only.{" "}
@@ -255,12 +288,16 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       {status?.renewalProblem ? (
         <div className="error-banner" role="alert">The renewed certificate was not used. {status.renewalProblem} The earlier one still works.</div>
       ) : null}
+      {status?.autoRenewProblem ? (
+        <div className="error-banner" role="alert">Automatic renewal did not work. {status.autoRenewProblem} NerdGram tries again every hour. You can also select Renew certificate.</div>
+      ) : null}
       {status?.certificate ? <CertificateDetails certificate={status.certificate} when={when} /> : null}
       {generated ? (
         <p>
           <a href="/api/https/certificate" download="nerdgram.crt">Download the certificate</a> for a device or script that should trust it. It does not hold the key.
         </p>
       ) : null}
+      {generated && canChange && !replacing ? <AutoRenew id={`${ids}-renew-help`} checked={generated.autoRenew} disabled={busy} onChange={(enabled) => void changeAutoRenew(enabled)} /> : null}
       {status ? <NamesToAllow names={status.needsAllowing} /> : null}
 
       {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and restart NerdGram to use a certificate.</p> : null}
@@ -323,6 +360,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
                 {KEY_SIZES.map((size) => <option key={size} value={size}>RSA {size} bits</option>)}
               </select>
               <p id={`${ids}-size-help`} className="https-help">{keySize === 8192 ? "Making a key this large can take a minute or more." : "Larger keys are stronger, and every size here works in current browsers."}</p>
+              <AutoRenew id={`${ids}-make-renew-help`} checked={autoRenew} disabled={busy} onChange={setChosenRenew} />
             </div>
           ) : (
           <>
@@ -372,6 +410,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               disabled={busy}
               onClick={() => {
                 if (generated) setKind("generate");
+                setChosenRenew(null);
                 setReplacing(true);
               }}
             >

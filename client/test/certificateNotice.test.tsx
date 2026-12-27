@@ -13,7 +13,7 @@ import type { HttpsExpiry } from "../src/types";
 const calls = vi.hoisted(() => ({ httpsExpiry: vi.fn() }));
 vi.mock("../src/api", () => ({ api: calls }));
 
-const warning = { fingerprint: "AA", validTo: "2027-03-01T00:00:00.000Z", daysLeft: 45, expired: false, source: "settings" as const };
+const warning = { fingerprint: "AA", validTo: "2027-03-01T00:00:00.000Z", daysLeft: 45, expired: false, source: "settings" as const, autoRenewFailed: false };
 const due = (checkedAt: string, more = {}): HttpsExpiry => ({ checkedAt, local: true, warning: { ...warning, ...more } });
 
 describe("certificate notice", () => {
@@ -71,5 +71,6 @@ describe("certificate notice", () => {
     expect(certificateNoticeText(due("a", { expired: true }))).toContain("has expired");
     expect(certificateNoticeText({ ...due("a"), local: false })).toContain("on the NerdGram machine");
     expect(certificateNoticeText(due("a", { source: "environment" }))).toContain("Replace the certificate files");
+    expect(certificateNoticeText(due("a", { autoRenewFailed: true }))).toContain("Automatic renewal did not work. Settings says why");
   });
 });

@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** **Renew automatically** in **Settings**, **HTTPS**, for a self-signed certificate that NerdGram made. It is off by default. With it on, NerdGram makes the next certificate 10 days before the current one ends, with the same names and key size and no restart, and the 60-day warning is shown only when a renewal fails. Each browser warns once more after a renewal, and a script that trusts the old certificate file needs the new one. See [Automatic renewal](docs/https.md#automatic-renewal). (#1054)
 
 ## 3.5.5 "Lodestar" - 2026-12-27
 

@@ -27,9 +27,11 @@ export type HttpsStatus = {
   source: HttpsSource | null;
   certificate: (CertificateInfo & { expired: boolean; expiresSoon: boolean; daysLeft: number }) | null;
   /** Set when NerdGram made the certificate, so it can make the next one the same way. */
-  generated: { keySize: KeySize } | null;
+  generated: { keySize: KeySize; autoRenew: boolean; /** When automatic renewal is due. */ renewsAt: string } | null;
   /** A renewed file that could not be used. The earlier certificate still serves. */
   renewalProblem: string | null;
+  /** Why the last automatic renewal failed. It is tried again every hour. */
+  autoRenewProblem: string | null;
   /** NERDGRAM_HTTPS=off, or the development server. */
   disabled: "environment" | "development" | null;
 };
@@ -38,19 +40,24 @@ export type HttpsStatus = {
 export type HttpsExpiry = {
   checkedAt: string;
   /** Null when there is nothing to warn about. */
-  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: HttpsSource } | null;
+  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: HttpsSource; /** Automatic renewal is on and did not work. */ autoRenewFailed: boolean } | null;
 };
 
 /** `content` is what was read, kept to notice a change. */
-type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string; keySize: KeySize | null };
+type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string; keySize: KeySize | null; autoRenew: boolean };
 
 const RENEWAL_CHECK_MS = 60_000;
+/** Long enough for a failed renewal to be noticed and fixed before the certificate ends. */
+export const AUTO_RENEW_DAYS = 10;
+export const AUTO_RENEW_RETRY_MS = 60 * 60 * 1000;
 /** The same as the update check. */
 export const EXPIRY_CHECK_MS = 12 * 60 * 60 * 1000;
 
 let active: Active | null = null;
 let renewalProblem: string | null = null;
 let failedContent = "";
+let autoRenewProblem: string | null = null;
+let autoRenewTriedAt: number | null = null;
 let expiry: HttpsExpiry | null = null;
 let generating = false;
 let disabled: HttpsStatus["disabled"] = null;
@@ -116,7 +123,7 @@ const FILE_LABEL = {
   passphrase: "password",
 } as const;
 
-type Read = { material: CertificateMaterial; content: string; keySize: KeySize | null };
+type Read = { material: CertificateMaterial; content: string; keySize: KeySize | null; autoRenew: boolean };
 
 function readSaved(file: string): Read {
   try {
@@ -128,7 +135,8 @@ function readSaved(file: string): Read {
       if (typeof part === "string") material[name] = Buffer.from(part, "base64");
     }
     if (typeof value.passphrase === "string") material.passphrase = value.passphrase;
-    return { material, content: text, keySize: KEY_SIZES.find((size) => size === value.generatedKeySize) ?? null };
+    const keySize = KEY_SIZES.find((size) => size === value.generatedKeySize) ?? null;
+    return { material, content: text, keySize, autoRenew: keySize !== null && value.autoRenew === true };
   } catch (err) {
     // A JSON error can quote the text it read, and that text holds the key.
     const code = (err as NodeJS.ErrnoException).code ?? "damaged";
@@ -154,7 +162,7 @@ function readFiles(files: Files): Read {
     if (name === "passphrase") material.passphrase = bytes.toString("utf8").replace(/\r?\n$/, "");
     else material[name] = bytes;
   }
-  return { material, content, keySize: null };
+  return { material, content, keySize: null, autoRenew: false };
 }
 
 /** Local commands and the Docker health check read this file to trust this server. It holds public certificates only. */
@@ -177,6 +185,8 @@ function writeLocalCertificate(): void {
 
 function publish(): void {
   expiry = null;
+  autoRenewProblem = null;
+  autoRenewTriedAt = null;
   writeLocalCertificate();
   for (const listener of listeners) listener(active?.loaded.options ?? null);
 }
@@ -199,8 +209,8 @@ export function startHttps(options: { development: boolean }): void {
   try {
     files = configuredFiles();
     if (!files) return;
-    const { material, content, keySize } = readFiles(files);
-    active = { source: files.source, loaded: loadCertificate(material), content, keySize };
+    const { material, content, keySize, autoRenew } = readFiles(files);
+    active = { source: files.source, loaded: loadCertificate(material), content, keySize, autoRenew };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(
@@ -217,9 +227,14 @@ export function announceHttps(listenPort: number): void {
   port = listenPort;
   publish();
   if (!timer) {
-    timer = setInterval(checkRenewal, RENEWAL_CHECK_MS);
+    timer = setInterval(() => {
+      checkRenewal();
+      void renewIfDue();
+    }, RENEWAL_CHECK_MS);
     timer.unref();
   }
+  // A machine that was off when the renewal was due does it now.
+  void renewIfDue();
 }
 
 /** Load a renewed certificate. A bad one is reported, and the working one stays. */
@@ -228,7 +243,7 @@ export function checkRenewal(): void {
   try {
     const files = configuredFiles();
     if (!files) throw new Error("The certificate files are gone.");
-    const { material, content, keySize } = readFiles(files);
+    const { material, content, keySize, autoRenew } = readFiles(files);
     if (content === active.content) {
       renewalProblem = null;
       return;
@@ -238,7 +253,7 @@ export function checkRenewal(): void {
     const loaded = loadCertificate(material);
     const problem = dateProblem(loaded.info);
     if (problem) throw new Error(problem);
-    active = { source: files.source, loaded, content, keySize };
+    active = { source: files.source, loaded, content, keySize, autoRenew };
     renewalProblem = null;
     failedContent = "";
     console.log(`HTTPS: loaded a renewed certificate for ${loaded.info.subject}, valid until ${loaded.info.validTo.slice(0, 10)}.`);
@@ -247,9 +262,57 @@ export function checkRenewal(): void {
     const message = err instanceof Error ? err.message : String(err);
     if (message !== renewalProblem) {
       console.error(`HTTPS: the new certificate was not used. ${message} The earlier certificate still serves.`);
+      // Automatic renewal waits until this is fixed, so the dashboard warning has to come back.
+      if (active.autoRenew) expiry = null;
     }
     renewalProblem = message;
   }
+}
+
+function renewsAt(info: CertificateInfo): number {
+  return Date.parse(info.validTo) - AUTO_RENEW_DAYS * 86_400_000;
+}
+
+/**
+ * Make the next certificate when automatic renewal is on and the one in use is
+ * about to end. One that was turned off, replaced, or stopped meanwhile wins.
+ */
+export async function renewIfDue(now = Date.now()): Promise<void> {
+  const current = active;
+  // A saved file that is gone or damaged was changed by a person. Do not write over it.
+  if (!current?.autoRenew || !current.keySize || generating || renewalProblem) return;
+  if (now < renewsAt(current.loaded.info)) return;
+  if (autoRenewTriedAt !== null && now >= autoRenewTriedAt && now - autoRenewTriedAt < AUTO_RENEW_RETRY_MS) return;
+  autoRenewTriedAt = now;
+  try {
+    console.log("HTTPS: the certificate is about to end, so NerdGram is renewing it. Browsers will ask about the new one.");
+    await generateAndSave({}, () => active === current);
+  } catch (err) {
+    if (active !== current) return;
+    const message = err instanceof Error ? err.message : String(err);
+    if (message !== autoRenewProblem) {
+      console.error(`HTTPS: automatic renewal failed. ${message} The earlier certificate still serves. NerdGram tries again every hour.`);
+      expiry = null;
+    }
+    autoRenewProblem = message;
+  }
+}
+
+/** Only for a certificate that NerdGram made. It cannot sign the next one of any other kind. */
+export async function setAutoRenew(enabled: boolean): Promise<void> {
+  assertSettingsMayChange();
+  const current = active;
+  if (!current?.keySize) throw httpFail(409, "Automatic renewal is only for a certificate that NerdGram made.", "https_unavailable");
+  if (generating) throw httpFail(409, "NerdGram is making a certificate. Wait for it to finish.", "busy");
+  if (renewalProblem) throw httpFail(409, `The saved certificate has a problem, so this did not change. ${renewalProblem}`, "https_unavailable");
+  const text = `${JSON.stringify({ ...(JSON.parse(current.content) as object), autoRenew: enabled || undefined })}\n`;
+  await writeSaved(text, () => active === current);
+  active = { ...current, content: text, autoRenew: enabled };
+  autoRenewProblem = null;
+  autoRenewTriedAt = null;
+  // The dashboard warning depends on this.
+  expiry = null;
+  void renewIfDue();
 }
 
 function assertSettingsMayChange(): void {
@@ -302,42 +365,33 @@ function assertFolderIsPrivate(): void {
 /**
  * Make a self-signed certificate and use it. Without names or a key size, the
  * ones from the generated certificate in use are kept, which is how it renews.
+ * Automatic renewal is kept the same way.
  */
-export async function generateAndSave(request: GenerateRequest): Promise<void> {
+export async function generateAndSave(request: GenerateRequest, unchanged: () => boolean = () => true): Promise<void> {
   assertSettingsMayChange();
   assertFolderIsPrivate();
   if (generating) throw httpFail(409, "NerdGram is already making a certificate. Wait for it to finish.", "busy");
   const earlier = active?.keySize ? active : null;
   const names = request.names ?? earlier?.loaded.info.names.filter((name) => !(LOCAL_NAMES as readonly string[]).includes(name)) ?? [];
   const keySize = request.keySize ?? earlier?.keySize ?? DEFAULT_KEY_SIZE;
+  const autoRenew = request.autoRenew ?? earlier?.autoRenew ?? false;
   generating = true;
   try {
-    await saveCertificate(await generateCertificate(names, keySize), keySize);
+    const material = await generateCertificate(names, keySize);
+    await saveCertificate(material, { keySize, autoRenew }, unchanged);
   } finally {
     generating = false;
   }
 }
 
-/** Save the certificate, then refuse clear text from here on. No restart. */
-export async function saveCertificate(material: CertificateMaterial, generatedKeySize: KeySize | null = null): Promise<void> {
-  assertSettingsMayChange();
-  const loaded = checked(material);
-  assertFolderIsPrivate();
+/** Replace the saved file in one step. Nothing is written when `unchanged` says the certificate in use is another one by now. */
+async function writeSaved(text: string, unchanged: () => boolean): Promise<void> {
   const file = savedCertificateFile();
   const folder = path.dirname(file);
-  const text = `${JSON.stringify({
-    schemaVersion: 1,
-    certificate: material.certificate?.toString("base64"),
-    key: material.key?.toString("base64"),
-    ca: material.ca?.toString("base64"),
-    pfx: material.pfx?.toString("base64"),
-    passphrase: material.passphrase,
-    generatedKeySize: generatedKeySize ?? undefined,
-  })}\n`;
-  await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
-  await fs.promises.chmod(folder, 0o700);
   const temporary = path.join(folder, `.certificate-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
   try {
+    await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
+    await fs.promises.chmod(folder, 0o700);
     const handle = await fs.promises.open(temporary, "wx", 0o600);
     try {
       await handle.writeFile(text);
@@ -345,12 +399,36 @@ export async function saveCertificate(material: CertificateMaterial, generatedKe
     } finally {
       await handle.close();
     }
+    if (!unchanged()) throw httpFail(409, "The certificate changed meanwhile. Try again.", "busy");
     await fs.promises.rename(temporary, file);
   } catch (err) {
-    await fs.promises.rm(temporary, { force: true });
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
+    if (err instanceof Error && "status" in err) throw err;
     throw httpFail(500, `The certificate could not be saved (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
   }
-  active = { source: "settings", loaded, content: text, keySize: generatedKeySize };
+}
+
+/** Save the certificate, then refuse clear text from here on. No restart. */
+export async function saveCertificate(
+  material: CertificateMaterial,
+  generated: { keySize: KeySize; autoRenew: boolean } | null = null,
+  unchanged: () => boolean = () => true,
+): Promise<void> {
+  assertSettingsMayChange();
+  const loaded = checked(material);
+  assertFolderIsPrivate();
+  const text = `${JSON.stringify({
+    schemaVersion: 1,
+    certificate: material.certificate?.toString("base64"),
+    key: material.key?.toString("base64"),
+    ca: material.ca?.toString("base64"),
+    pfx: material.pfx?.toString("base64"),
+    passphrase: material.passphrase,
+    generatedKeySize: generated?.keySize,
+    autoRenew: generated?.autoRenew || undefined,
+  })}\n`;
+  await writeSaved(text, unchanged);
+  active = { source: "settings", loaded, content: text, keySize: generated?.keySize ?? null, autoRenew: generated?.autoRenew ?? false };
   renewalProblem = null;
   failedContent = "";
   console.log(`HTTPS is on for ${loaded.info.names.join(", ")}, valid until ${loaded.info.validTo.slice(0, 10)}. Clear text is refused.`);
@@ -395,8 +473,11 @@ export function httpsStatus(now = Date.now()): HttpsStatus {
           daysLeft: daysLeft(info, now),
         }
       : null,
-    generated: active?.keySize ? { keySize: active.keySize } : null,
+    generated: active?.keySize
+      ? { keySize: active.keySize, autoRenew: active.autoRenew, renewsAt: new Date(renewsAt(active.loaded.info)).toISOString() }
+      : null,
     renewalProblem,
+    autoRenewProblem,
     disabled,
   };
 }
@@ -405,12 +486,14 @@ export function httpsStatus(now = Date.now()): HttpsStatus {
 export function httpsExpiry(now = Date.now()): HttpsExpiry {
   const age = expiry ? now - Date.parse(expiry.checkedAt) : Number.POSITIVE_INFINITY;
   if (expiry && age >= 0 && age < EXPIRY_CHECK_MS) return expiry;
-  const { certificate, source } = httpsStatus(now);
+  const { certificate, source, generated } = httpsStatus(now);
+  // Nothing to do by hand while automatic renewal works.
+  const renewsItself = generated?.autoRenew === true && !autoRenewProblem && !renewalProblem;
   expiry = {
     checkedAt: new Date(now).toISOString(),
     warning:
-      certificate && source && (certificate.expired || certificate.expiresSoon)
-        ? { fingerprint: certificate.fingerprint, validTo: certificate.validTo, daysLeft: certificate.daysLeft, expired: certificate.expired, source }
+      certificate && source && (certificate.expired || (certificate.expiresSoon && !renewsItself))
+        ? { fingerprint: certificate.fingerprint, validTo: certificate.validTo, daysLeft: certificate.daysLeft, expired: certificate.expired, source, autoRenewFailed: generated?.autoRenew === true && !renewsItself }
         : null,
   };
   return expiry;

@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { dateProblem, expiresSoon, loadCertificate, namesCover } from "../src/https/certificate.js";
 import { localCertificatePath, localFetch } from "../src/https/localFetch.js";
 import { generateCertificate, readGenerateRequest } from "../src/https/generate.js";
-import { checkRenewal, EXPIRY_CHECK_MS, httpsExpiry, httpsStatus, stopHttps } from "../src/https/state.js";
+import { AUTO_RENEW_RETRY_MS, checkRenewal, EXPIRY_CHECK_MS, httpsExpiry, httpsStatus, removeCertificate, renewIfDue, setAutoRenew, stopHttps } from "../src/https/state.js";
 import { closeServers, startServer } from "../src/listen.js";
 import { buildAllowedOrigins } from "../src/security.js";
 import { makeCertificates, type TestCertificates } from "./certificates.js";
@@ -404,7 +404,7 @@ describe("HTTPS server", () => {
 
       await closeServers(servers);
       port = await start();
-      expect(httpsStatus().generated).toEqual({ keySize: 2048 });
+      expect(httpsStatus().generated).toMatchObject({ keySize: 2048, autoRenew: false });
       const local = (body: unknown) =>
         localFetch(`http://127.0.0.1:${port}/api/https/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       expect((await local({})).status).toBe(200);
@@ -425,6 +425,110 @@ describe("HTTPS server", () => {
       const said = [...output.logs, ...output.errors, made.text].join("\n");
       expect(said).not.toContain("PRIVATE");
     }, 30_000);
+
+    /** One that NerdGram made long enough ago to have `left` days. */
+    const saveAging = async (left: number, autoRenew: boolean) => {
+      const made = await generateCertificate(["nerdgram.example"], 2048, Date.now() - (730 - left) * 86_400_000);
+      const value = { schemaVersion: 1, certificate: made.certificate!.toString("base64"), key: made.key!.toString("base64"), generatedKeySize: 2048, autoRenew };
+      fs.mkdirSync(path.dirname(saved()), { recursive: true });
+      fs.writeFileSync(saved(), JSON.stringify(value));
+    };
+    /** Trusts the self-signed certificate in use, the way local commands do. */
+    const ask = async (port: number, method: string, target: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const answer = await localFetch(`http://127.0.0.1:${port}${target}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
+    };
+    const mark = () => httpsStatus().certificate!.fingerprint;
+
+    it("renews its own certificate from 10 days before the end, only when asked to", async () => {
+      await saveAging(9, false);
+      let port = await start();
+      const old = mark();
+      await renewIfDue();
+      expect(mark()).toBe(old);
+      expect(httpsExpiry().warning).toMatchObject({ autoRenewFailed: false });
+
+      // Turning it on inside the 10 days renews at once.
+      const put = (body: unknown, headers: Record<string, string> = {}) => ask(port, "PUT", "/api/https/auto-renew", body, headers);
+      expect((await put({ enabled: "yes" })).status).toBe(400);
+      expect((await put({ enabled: true }, { "X-Forwarded-For": "10.0.0.9" })).status).toBe(403);
+      expect((await put({ enabled: true })).body).toMatchObject({ generated: { autoRenew: true } });
+      await vi.waitFor(() => expect(mark()).not.toBe(old), 20_000);
+      const next = httpsStatus();
+      expect(next).toMatchObject({ autoRenewProblem: null, generated: { keySize: 2048, autoRenew: true }, certificate: { names: ["nerdgram.example", "localhost", "127.0.0.1", "::1"] } });
+      expect(next.certificate!.daysLeft).toBeGreaterThan(700);
+      expect((await localFetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+
+      // Not before it is due, and still on after a restart and a renewal by hand.
+      const end = Date.parse(next.certificate!.validTo);
+      await renewIfDue(end - 10 * 86_400_000 - 1000);
+      expect(mark()).toBe(next.certificate!.fingerprint);
+      expect(httpsExpiry(end - 11 * 86_400_000).warning).toBeNull();
+      await closeServers(servers);
+      port = await start();
+      expect((await ask(port, "POST", "/api/https/generate", {})).body).toMatchObject({ generated: { autoRenew: true } });
+      expect((await put({ enabled: false })).body).toMatchObject({ generated: { autoRenew: false } });
+      expect(JSON.parse(fs.readFileSync(saved(), "utf8"))).not.toHaveProperty("autoRenew");
+      checkRenewal();
+      expect(httpsStatus().renewalProblem).toBeNull();
+
+      // An uploaded certificate cannot be renewed by NerdGram.
+      expect((await ask(port, "POST", "/api/https", files())).status).toBe(200);
+      expect((await put({ enabled: true })).status).toBe(409);
+    }, 60_000);
+
+    it("renews when it starts after the end, and does not undo a change made meanwhile", async () => {
+      await saveAging(-3, true);
+      await start();
+      const old = mark();
+      await vi.waitFor(() => expect(mark()).not.toBe(old), 20_000);
+      await closeServers(servers);
+
+      await saveAging(40, true);
+      await start();
+      // Turned off while the next one is being made.
+      const renewal = renewIfDue(Date.parse(httpsStatus().generated!.renewsAt));
+      await removeCertificate();
+      await renewal;
+      expect(httpsStatus().active).toBe(false);
+      expect(fs.existsSync(saved())).toBe(false);
+    }, 60_000);
+
+    it("says why an automatic renewal failed, warns again, and tries again after an hour", async () => {
+      await saveAging(40, true);
+      await start();
+      expect(httpsExpiry().warning).toBeNull();
+      const folder = path.dirname(saved());
+      const old = mark();
+      const due = Date.parse(httpsStatus().generated!.renewsAt);
+      fs.renameSync(folder, `${folder}-kept`);
+      fs.writeFileSync(folder, "");
+      await renewIfDue(due);
+      expect(httpsStatus().autoRenewProblem).toMatch(/could not be saved/);
+      expect(httpsStatus().autoRenewProblem).not.toContain(own);
+      expect(httpsExpiry().warning).toMatchObject({ autoRenewFailed: true });
+      expect(mark()).toBe(old);
+      fs.rmSync(folder);
+      fs.renameSync(`${folder}-kept`, folder);
+      await renewIfDue(due + AUTO_RENEW_RETRY_MS - 1);
+      expect(mark()).toBe(old);
+      await renewIfDue(due + AUTO_RENEW_RETRY_MS);
+      expect(mark()).not.toBe(old);
+      expect(httpsStatus().autoRenewProblem).toBeNull();
+      expect(httpsExpiry().warning).toBeNull();
+
+      // A saved file that someone removed is not written again.
+      fs.rmSync(saved());
+      checkRenewal();
+      await renewIfDue(Date.now() + 800 * 86_400_000);
+      await expect(setAutoRenew(false)).rejects.toThrow(/did not change/);
+      expect(fs.existsSync(saved())).toBe(false);
+      expect(httpsExpiry(Date.parse(httpsStatus().certificate!.validTo) - 86_400_000).warning).toMatchObject({ autoRenewFailed: true });
+    }, 60_000);
 
     it("keeps the expiry check for 12 hours, warns from 60 days, and checks again when the certificate changes", async () => {
       const port = await start();

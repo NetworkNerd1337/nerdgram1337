@@ -36,8 +36,11 @@ export function certificateNoticeText(expiry: HttpsExpiry): string | null {
     : warning.daysLeft === 0
       ? "The HTTPS certificate expires today."
       : `The HTTPS certificate expires in ${warning.daysLeft} ${warning.daysLeft === 1 ? "day" : "days"}.`;
-  const next =
-    warning.source === "environment"
+  const next = warning.autoRenewFailed
+    ? expiry.local
+      ? "Automatic renewal did not work. Settings says why."
+      : "Automatic renewal did not work. Settings on the NerdGram machine says why."
+    : warning.source === "environment"
       ? "Replace the certificate files to renew it."
       : expiry.local
         ? "Renew or replace it in Settings."

@@ -227,8 +227,10 @@ export type HttpsStatus = {
   source: "environment" | "settings" | null;
   certificate: (HttpsCertificate & { expired: boolean; expiresSoon: boolean; daysLeft: number }) | null;
   /** Set when NerdGram made the certificate. */
-  generated: { keySize: number } | null;
+  generated: { keySize: number; autoRenew: boolean; /** When automatic renewal is due. */ renewsAt: string } | null;
   renewalProblem: string | null;
+  /** Why the last automatic renewal failed. */
+  autoRenewProblem: string | null;
   disabled: "environment" | "development" | null;
   local: boolean;
   docker: boolean;
@@ -243,7 +245,7 @@ export type HttpsStatus = {
 export type HttpsExpiry = {
   /** When the server last checked. Its answer is kept for 12 hours. */
   checkedAt: string;
-  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: "environment" | "settings" } | null;
+  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: "environment" | "settings"; /** Automatic renewal is on and did not work. */ autoRenewFailed: boolean } | null;
   local: boolean;
 };
 

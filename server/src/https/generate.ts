@@ -18,7 +18,7 @@ const DNS_NAME = /^(?:\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:
 
 const makeKeyPair = promisify(generateKeyPair);
 
-export type GenerateRequest = { names?: string[]; keySize?: KeySize };
+export type GenerateRequest = { names?: string[]; keySize?: KeySize; autoRenew?: boolean };
 
 /** Names go into the certificate, so anything that is not a plain name or address is refused. */
 export function readGenerateRequest(body: Record<string, unknown>): GenerateRequest {
@@ -27,6 +27,10 @@ export function readGenerateRequest(body: Record<string, unknown>): GenerateRequ
     const size = KEY_SIZES.find((item) => item === body.keySize);
     if (!size) throw httpFail(400, `The key size has to be ${KEY_SIZES.join(", ")}.`, "invalid");
     request.keySize = size;
+  }
+  if (body.autoRenew !== undefined) {
+    if (typeof body.autoRenew !== "boolean") throw httpFail(400, "autoRenew has to be true or false.", "invalid");
+    request.autoRenew = body.autoRenew;
   }
   if (body.names !== undefined) {
     if (!Array.isArray(body.names) || body.names.length > MAX_NAMES) {
