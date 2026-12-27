@@ -120,6 +120,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Appearance](docs/features.md#appearance).** Light, Dark, or Match system. The choice stays in this browser. It does not change a diagram's theme.
 - **[Date and time format](docs/features.md#date-and-time-format).** Browser default, 24-hour, 12-hour, or ISO. The choice stays in this browser and uses its time zone. A lock from another instance shows that open time.
 - **[Diagram checks](docs/features.md#diagram-checks).** The code pane checks the diagram while you type. Mute warnings for one diagram from the editor. Errors stay. A link to a subgraph id is not reported as a typo.
+- **[Impact](docs/features.md#impact-view).** Mark a device or power feed out of service and see what goes with it: Loses power, Stays up on the other PDU, or Check when the record can't say. The network side stops at recorded cabling and says so.
+- **[Config check](docs/cli.md).** `nerdgram check-config` compares an actual device config — IOS, NX-OS, EOS, Junos — against the IP/VLAN plan and exits 1 on any difference, so CI can fail on it. Headless `check`, `impact`, and `trace` run the same way.
 - **[Linked diagrams](docs/features.md#linked-diagrams).** A node opens another diagram in this window. The link is a relative `click` path, and **Links** lists both directions.
 - **[Generate from data](docs/generate-from-data.md).** A CSV, JSON, network JSON, CDP, LLDP, Cisco `show ip route`, or ARP and MAC paste can build the diagram. The plan is shown before anything is written.
 - **[Translators](docs/translators.md).** `nerdgram convert` turns a saved export into network JSON. It does not log in or call out.
@@ -132,7 +134,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Suggest groups](docs/features.md#suggest-groups).** On a flowchart, **Suggest groups** previews site, tier, zone, or name groups. Nothing is written until you accept.
 - **[Dashboard refresh](docs/features.md#dashboard-refresh).** Auto-refresh re-reads the diagram list while the dashboard is open. Off is the default. It does not check for a new release.
 - **[Template gallery](docs/features.md#template-gallery).** Templates are grouped by category. **Create as template** saves the open diagram under User created.
-- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
+- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a Git repository you own, on any Git server. It is off until you connect it.
+- **[Backups](docs/data-and-backups.md#scheduled-backups).** Scheduled backups of the library, with a guided restore.
 - **[In-app updates](docs/upgrading.md#in-app-updates).** The running version is the **About** button in the top-right header, next to **Support**, and **About NerdGram1337** in the command palette.
 - **[New release notice](docs/features.md#new-release-notice).** When this install is behind the latest release, the side pane shows **New release available!** and opens About.
 - **[Syntax reference](docs/features.md#syntax-reference).** NerdGram1337 ships a local mirror of the Mermaid diagram syntax docs. **Syntax reference** under Workspace opens it in a new tab.
@@ -150,7 +153,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Translators](docs/translators.md).** A saved export becomes network JSON. The command does not log in.
 - **[Design exports](docs/exports.md).** A diagram and its network JSON can be written as a pyATS testbed, a lab file, or an inventory. Credentials are placeholders.
 - **[Schema compatibility](docs/schema/README.md).** Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
-- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a GitHub repository you own. It is off until you connect it.
+- **[Git sync](docs/github-sync.md).** Keep a copy of the library in a Git repository you own, on any Git server. It is off until you connect it.
 - **[Configuration](docs/configuration.md).** Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
 - **[Team use](docs/team-use.md).** One instance on the LAN, or several instances on one shared library. There are no accounts.
 - **[Automation API](docs/api.md).** `/api/v1` is for scripts, CI, and other tools.
