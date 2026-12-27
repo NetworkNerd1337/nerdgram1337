@@ -81,6 +81,48 @@ describe("certificate checks", () => {
     expect(() => loadCertificate({ pfx: Buffer.from("hello") })).toThrow(/PFX file is not one/);
   });
 
+  it("reads what other tools write: bundles, UTF-16, bare Base64, and older encryption", () => {
+    const expected = loadCertificate(pem("server")).info.fingerprint;
+    const seen = (material: Parameters<typeof loadCertificate>[0]) => loadCertificate(material).info.fingerprint;
+    certs.openssl("crl2pkcs7", "-nocrl", "-certfile", "server.crt", "-certfile", "ca.crt", "-out", "chain.p7b");
+    certs.openssl("crl2pkcs7", "-nocrl", "-certfile", "server.crt", "-certfile", "ca.crt", "-outform", "DER", "-out", "chain-der.p7b");
+    for (const name of ["chain.p7b", "chain-der.p7b"]) {
+      expect(seen({ ...pem("server"), certificate: certs.read(name), ca: certs.read(name) })).toBe(expected);
+    }
+    const text = certs.read("server.crt").toString("utf8");
+    const utf16 = (value: string) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(value, "utf16le")]);
+    expect(seen({ ...pem("server"), certificate: utf16(text), key: utf16(certs.read("server.key").toString("utf8")) })).toBe(expected);
+    expect(seen({ ...pem("server"), certificate: Buffer.from(text.replace(/-----[^-]+-----/g, "")) })).toBe(expected);
+
+    // The oldest forms: Windows and Keychain Access exports with RC2 and 3DES, and a key with DES.
+    const legacy = ["-provider", "legacy", "-provider", "default"];
+    certs.openssl("pkcs12", "-export", "-legacy", "-inkey", "server.key", "-in", "server.crt", "-certfile", "ca.crt", "-passout", "pass:lab", "-out", "old.pfx");
+    certs.openssl("pkcs8", "-topk8", "-v1", "PBE-MD5-DES", ...legacy, "-in", "server.key", "-passout", "pass:lab", "-out", "old.key");
+    expect(seen({ pfx: certs.read("old.pfx"), passphrase: "lab" })).toBe(expected);
+    expect(seen({ ...pem("server"), key: certs.read("old.key"), passphrase: "lab" })).toBe(expected);
+    expect(() => loadCertificate({ pfx: certs.read("old.pfx"), passphrase: "wrong" })).toThrow(/Check its password/);
+    expect(() => loadCertificate({ pfx: certs.read("old.pfx") })).toThrow(/has a password/);
+    expect(() => loadCertificate({ ...pem("server"), certificate: certs.read("old.pfx") })).toThrow(/is a PFX/);
+  });
+
+  it("takes every key a browser can use, says when only some can, and refuses the rest", () => {
+    const issue = (name: string, ...key: string[]) => {
+      certs.openssl("genpkey", ...key, "-out", `${name}.key`);
+      certs.openssl("req", "-new", "-key", `${name}.key`, "-subj", `/CN=${name}`, "-out", `${name}.csr`);
+      certs.openssl("x509", "-req", "-in", `${name}.csr`, "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "20", "-extfile", "server.ext", "-out", `${name}.crt`);
+      return pem(name);
+    };
+    const rsa = (bits: number) => ["-algorithm", "RSA", "-pkeyopt", `rsa_keygen_bits:${bits}`];
+    const ec = (curve: string) => ["-algorithm", "EC", "-pkeyopt", `ec_paramgen_curve:${curve}`];
+    for (const [name, key] of [["rsa3072", rsa(3072)], ["rsa4096", rsa(4096)], ["p384", ec("P-384")]] as const) {
+      expect(loadCertificate(issue(name, ...key)).info).toMatchObject({ subject: name, caution: null });
+    }
+    expect(loadCertificate(issue("p521", ...ec("P-521"))).info.caution).toContain("secp521r1");
+    expect(loadCertificate(issue("ed", "-algorithm", "ED25519")).info.caution).toContain("ED25519");
+    expect(() => loadCertificate(issue("rsa1024", ...rsa(1024)))).toThrow(/1024-bit/);
+    expect(() => loadCertificate(issue("k1", ...ec("secp256k1")))).toThrow(/secp256k1/);
+  }, 30_000);
+
   it("checks dates and names", () => {
     const { info } = loadCertificate(pem("server"));
     expect(dateProblem(info)).toBeNull();

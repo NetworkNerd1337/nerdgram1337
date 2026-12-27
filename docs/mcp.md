@@ -430,6 +430,8 @@ docker exec -i -e NERDGRAM_TOKEN=ng_your_token nerdgram1337 nerdgram mcp
 
 `nerdgram mcp` on the other device is the stdio form of the same call. Set `NERDGRAM_URL=http://<lan-ip>:8787` and `NERDGRAM_TOKEN` there. `--url` and `--token` override those.
 
+With a certificate, use `https://` in both, such as `https://<lan-ip>:8787/mcp`. The certificate has to list that address. When it is signed by your own CA, set `NODE_EXTRA_CA_CERTS` to the CA certificate file on the other device for `nerdgram mcp` and other Node.js clients. See [Clients](https.md#clients).
+
 ### 3. Docker install, MCP client on the LAN
 
 The image already sets `HOST=0.0.0.0`. The published image in [Install](install.md) is `ghcr.io/networknerd1337/nerdgram1337:latest`.
@@ -442,7 +444,7 @@ docker exec nerdgram1337 nerdgram token create --name lan --scope read-write
 
 2. Publish `<lan-ip>:8787:8787`. Do not publish `8787:8787` or `0.0.0.0:8787`.
 3. Set `NERDGRAM_ALLOWED_HOSTS` to that same address. The container does not see the host's interfaces, so a request whose Host is the LAN address is **403** until this is set.
-4. On the other device, set the client URL to `http://<lan-ip>:8787/mcp` and send the Bearer header.
+4. On the other device, set the client URL to `http://<lan-ip>:8787/mcp` and send the Bearer header. With [HTTPS in Docker](https.md#docker), the URL starts with `https://`.
 
 Leave `NERDGRAM_CORS_ORIGINS` unset unless the client sends `Origin`. [When a CORS origin is needed](#7-when-a-cors-origin-is-needed) is that case.
 
@@ -520,6 +522,8 @@ The older SSE transport is not served. A client that only speaks SSE cannot conn
 **401.** The `Authorization: Bearer` value is missing, unknown, or revoked. Create a new token on the NerdGram machine and put that value in the client. A read token that calls a write tool is not a 401. That call is refused because the tool is not in the read list.
 
 **403, code `local_only`.** The request hit a token route, the GitHub client ID, the device flow, or disconnect, from another machine. Create the token, run `nerdgram sync login`, or run `nerdgram sync disconnect` on the NerdGram machine, or with `docker exec`. Creating the repository is not this error. Diagram edits through `/api` are not this error.
+
+**403, code `https_required`.** NerdGram has a certificate, and the client still uses `http://`. Change the URL to `https://`. A client on another machine also has to trust the CA. See [Clients](https.md#clients).
 
 **403, `Forbidden host`.** The Host header is not a loopback name, not a discovered address, and not in `NERDGRAM_ALLOWED_HOSTS`. On Docker, set `NERDGRAM_ALLOWED_HOSTS` to the address in the client's URL. On Node.js, `HOST=0.0.0.0` already allows discovered addresses. A browser page with this error is HTML. `/mcp` stays JSON.
 

@@ -75,6 +75,7 @@ vi.mock("../src/components/DateTimeFormatSettings", () => ({ DateTimeFormatSetti
 vi.mock("../src/components/StylePresetsSettings", () => ({ StylePresetsSettings: () => null }));
 vi.mock("../src/components/DiagramFolderSettings", () => ({ DiagramFolderSettings: () => null }));
 vi.mock("../src/components/HostSettings", () => ({ HostSettings: () => null }));
+vi.mock("../src/components/HttpsSettings", () => ({ HttpsSettings: () => null }));
 vi.mock("../src/components/InstanceSettings", () => ({ InstanceSettings: () => null }));
 vi.mock("../src/components/BookmarkManager", () => ({ BookmarkManager: () => null }));
 vi.mock("../src/components/LintSettings", () => ({ LintSettings: () => null }));
@@ -353,6 +354,7 @@ describe("Docker GitHub sync settings", () => {
       "Dates",
       "Presets",
       "Host",
+      "HTTPS",
       "Folder",
       "Name",
       "Tokens",

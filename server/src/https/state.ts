@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type tls from "node:tls";
@@ -30,13 +30,14 @@ export type HttpsStatus = {
   disabled: "environment" | "development" | null;
 };
 
-type Active = { source: HttpsSource; loaded: LoadedCertificate; digest: string };
+/** `content` is what was read, kept to notice a change. */
+type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string };
 
 const RENEWAL_CHECK_MS = 60_000;
 
 let active: Active | null = null;
 let renewalProblem: string | null = null;
-let failedDigest = "";
+let failedContent = "";
 let disabled: HttpsStatus["disabled"] = null;
 let port = 0;
 let timer: NodeJS.Timeout | null = null;
@@ -100,7 +101,7 @@ const FILE_LABEL = {
   passphrase: "password",
 } as const;
 
-function readSaved(file: string): { material: CertificateMaterial; digest: string } {
+function readSaved(file: string): { material: CertificateMaterial; content: string } {
   try {
     const text = fs.readFileSync(file, "utf8");
     const value = JSON.parse(text) as Record<string, unknown>;
@@ -110,7 +111,7 @@ function readSaved(file: string): { material: CertificateMaterial; digest: strin
       if (typeof part === "string") material[name] = Buffer.from(part, "base64");
     }
     if (typeof value.passphrase === "string") material.passphrase = value.passphrase;
-    return { material, digest: createHash("sha256").update(text).digest("hex") };
+    return { material, content: text };
   } catch (err) {
     // A JSON error can quote the text it read, and that text holds the key.
     const code = (err as NodeJS.ErrnoException).code ?? "damaged";
@@ -118,9 +119,9 @@ function readSaved(file: string): { material: CertificateMaterial; digest: strin
   }
 }
 
-function readFiles(files: Files): { material: CertificateMaterial; digest: string } {
+function readFiles(files: Files): { material: CertificateMaterial; content: string } {
   if (files.source === "settings") return readSaved(files.saved);
-  const hash = createHash("sha256");
+  let content = "";
   const material: CertificateMaterial = {};
   for (const name of Object.keys(FILE_LABEL) as (keyof typeof FILE_LABEL)[]) {
     const file = files.paths[name];
@@ -132,11 +133,11 @@ function readFiles(files: Files): { material: CertificateMaterial; digest: strin
       const code = (err as NodeJS.ErrnoException).code ?? "error";
       throw new Error(`The ${FILE_LABEL[name]} file could not be read (${code}). Check that it exists and that NerdGram may read it.`, { cause: err });
     }
-    hash.update(`${name}:${bytes.length}:`).update(bytes);
+    content += `${name}:${bytes.toString("base64")}\n`;
     if (name === "passphrase") material.passphrase = bytes.toString("utf8").replace(/\r?\n$/, "");
     else material[name] = bytes;
   }
-  return { material, digest: hash.digest("hex") };
+  return { material, content };
 }
 
 /** Local commands and the Docker health check read this file to trust this server. It holds public certificates only. */
@@ -180,8 +181,8 @@ export function startHttps(options: { development: boolean }): void {
   try {
     files = configuredFiles();
     if (!files) return;
-    const { material, digest } = readFiles(files);
-    active = { source: files.source, loaded: loadCertificate(material), digest };
+    const { material, content } = readFiles(files);
+    active = { source: files.source, loaded: loadCertificate(material), content };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(
@@ -209,19 +210,19 @@ export function checkRenewal(): void {
   try {
     const files = configuredFiles();
     if (!files) throw new Error("The certificate files are gone.");
-    const { material, digest } = readFiles(files);
-    if (digest === active.digest) {
+    const { material, content } = readFiles(files);
+    if (content === active.content) {
       renewalProblem = null;
       return;
     }
-    if (digest === failedDigest) return;
-    failedDigest = digest;
+    if (content === failedContent) return;
+    failedContent = content;
     const loaded = loadCertificate(material);
     const problem = dateProblem(loaded.info);
     if (problem) throw new Error(problem);
-    active = { source: files.source, loaded, digest };
+    active = { source: files.source, loaded, content };
     renewalProblem = null;
-    failedDigest = "";
+    failedContent = "";
     console.log(`HTTPS: loaded a renewed certificate for ${loaded.info.subject}, valid until ${loaded.info.validTo.slice(0, 10)}.`);
     publish();
   } catch (err) {
@@ -307,9 +308,9 @@ export async function saveCertificate(material: CertificateMaterial): Promise<vo
     await fs.promises.rm(temporary, { force: true });
     throw httpFail(500, `The certificate could not be saved (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
   }
-  active = { source: "settings", loaded, digest: createHash("sha256").update(text).digest("hex") };
+  active = { source: "settings", loaded, content: text };
   renewalProblem = null;
-  failedDigest = "";
+  failedContent = "";
   console.log(`HTTPS is on for ${loaded.info.names.join(", ")}, valid until ${loaded.info.validTo.slice(0, 10)}. Clear text is refused.`);
   publish();
 }
@@ -321,7 +322,7 @@ export async function removeCertificate(): Promise<void> {
   if (!active) return;
   active = null;
   renewalProblem = null;
-  failedDigest = "";
+  failedContent = "";
   console.log("HTTPS is off. NerdGram uses plain HTTP again.");
   publish();
 }
@@ -332,7 +333,7 @@ export function stopHttps(): void {
   const wasActive = active !== null;
   active = null;
   renewalProblem = null;
-  failedDigest = "";
+  failedContent = "";
   disabled = null;
   if (wasActive) publish();
   port = 0;

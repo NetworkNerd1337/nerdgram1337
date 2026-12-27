@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 /**
  * @vitest-environment happy-dom
  */
@@ -17,7 +19,7 @@ vi.mock("../src/api", () => ({ api: calls }));
 
 const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
-  validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", expired: false, expiresSoon: false, daysLeft: 400,
+  validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
 const off: HttpsStatus = { active: false, source: null, certificate: null, renewalProblem: null, disabled: null, local: true, docker: false, needsAllowing: [] };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
@@ -99,6 +101,18 @@ describe("HTTPS in Settings", () => {
     expect(document.querySelector('[role="alert"]')!.textContent).toBe("Check its password.");
   });
 
+  it("warns about a key that some browsers cannot use before it is turned on", async () => {
+    calls.checkCertificate.mockResolvedValueOnce({ certificate: { ...certificate, caution: "Chrome cannot open it." }, needsAllowing: [] });
+    await show(off);
+    for (const name of ["Identity certificate", "Private key", "CA certificate"]) await choose(name, "a.pem");
+    await click(button("Check and turn on"));
+    await settle();
+    expect(document.querySelector(".modal .https-note")!.textContent).toBe("Chrome cannot open it.");
+    await click(button("Cancel"));
+    await settle();
+    expect(calls.saveCertificate).not.toHaveBeenCalled();
+  });
+
   it("shows expiry, and asks before it turns off", async () => {
     await show({ ...on, certificate: { ...certificate, expiresSoon: true, daysLeft: 12 } });
     expect(document.querySelector('[data-testid="https-status"]')!.textContent).toContain("Expires in 12 days");
@@ -135,6 +149,13 @@ describe("HTTPS in Settings", () => {
     expect(dialog()).toContain("Never upload or share it");
     await click(button("Linux"));
     expect(dialog()).toContain("update-ca-certificates");
+    const size = document.querySelector<HTMLSelectElement>(".https-guide select")!;
+    expect(size.value).toBe("4096");
+    await act(async () => {
+      size.value = "8192";
+      size.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(dialog()).toContain("rsa:8192");
     await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })));
     expect(document.querySelector(".https-guide")).toBeNull();
     expect(document.activeElement).toBe(button("How to get a certificate"));
@@ -142,12 +163,23 @@ describe("HTTPS in Settings", () => {
 });
 
 describe("guide commands", () => {
+  it("prints the same commands in the documentation", () => {
+    const docs = readFileSync(resolve("../docs/https.md"), "utf8");
+    const { names } = parseGuideNames("nerdgram.example, 192.168.1.10");
+    for (const system of ["mac", "windows"] as const) expect(docs).toContain(createCommand(system, names).command);
+    for (const system of ["mac", "windows", "linux"] as const) {
+      for (const item of trustCommands(system)) expect(docs).toContain(item.command);
+    }
+  });
+
   it("puts names in the command, and never anything else a person typed", () => {
     const parsed = parseGuideNames("NerdGram.example, 10.0.0.5 [fe80::1] $(reboot) a;b 300.1.1.1 x'y *.lab.example");
     expect(parsed.names).toEqual(["nerdgram.example", "10.0.0.5", "fe80::1", "a", "b", "*.lab.example", "localhost", "127.0.0.1", "::1"]);
     expect(parsed.invalid).toEqual(["$(reboot)", "300.1.1.1", "x'y"]);
     expect(createCommand("mac", ["a.example", "10.0.0.5", "::1"]).command).toContain("subjectAltName = DNS:a.example,IP:10.0.0.5,IP:::1");
     expect(createCommand("windows", ["a.example", "10.0.0.5"]).command).toContain("{text}DNS=a.example&IPAddress=10.0.0.5");
+    expect(createCommand("mac", ["a"]).command.match(/rsa:4096/g)).toHaveLength(2);
+    expect(createCommand("windows", ["a"], 8192).command.match(/-KeyLength 8192/g)).toHaveLength(2);
     expect(createCommand("linux", ["a"])).toEqual(createCommand("mac", ["a"]));
     for (const system of ["mac", "windows", "linux"] as const) expect(trustCommands(system).map((item) => item.command).join()).not.toContain("ca.key");
   });

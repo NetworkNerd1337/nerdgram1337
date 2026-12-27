@@ -143,6 +143,8 @@ Keep the published port on one address. Anyone who can open that port can use th
 3. Set `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. This is required for saves from that address. It is not optional when the origin equals the published host: a name added only in `NERDGRAM_ALLOWED_HOSTS` passes the Host check and does not become an allowed origin. A Node install that saves that IP as Host, or that binds `0.0.0.0` and discovers the address, does allow `http://<that-ip>:<port>` without this variable. A DNS name still needs both variables on either install.
 4. Run `docker compose up -d`.
 
+With a certificate, people open `https://<lan-ip>:8787` instead. The `http://` origin in step 3 then counts as its `https://` form. See [HTTPS in Docker](https.md#docker).
+
 ```yaml
 ports:
   - "<lan-ip>:8787:8787"

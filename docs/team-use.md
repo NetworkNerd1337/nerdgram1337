@@ -27,6 +27,8 @@ One NerdGram runs on a computer the team can reach. Several browsers connect to 
 
 **Docker.** Publish `<lan-ip>:8787:8787`. Set `NERDGRAM_ALLOWED_HOSTS` to that address, and `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
 
+**HTTPS.** Traffic on the LAN is plain HTTP until you add a certificate. One certificate on that computer covers every browser. Each device has to trust the CA that signed it. See [HTTPS](https.md).
+
 This works only while that computer is on. It is not a copy on each laptop.
 
 A second browser on this process is "another window on this computer". A save still checks the file. A diagram that changed on disk opens the usual conflict.
@@ -67,16 +69,17 @@ Automation API token hashes (`.meta/api-tokens.json`) and the Git sync token (`.
 
 ## What stays on each install
 
-Host, the instance id, the instance name, and the chosen Diagram folder belong to that install.
+Host, the HTTPS certificate, the instance id, the instance name, and the chosen Diagram folder belong to that install.
 
 - On a Node install they are stored in `~/.nerdgram/instance.json`, or in `NERDGRAM_INSTANCE_FILE` when that is set. That file is not in the diagram folder.
 - Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set.
 - A copy at `<data>/.meta/instance.json` lets the only container keep its name, Host, and id across a recreate. A second live container does not rewrite that copy. It takes a new id only while `.meta/instance-lock.json` for that id is still fresh. The image's `HOST=0.0.0.0` still chooses the bind.
+- A certificate added in Settings is in the `https` folder beside that file. Each computer needs [its own](https.md#several-installs-on-one-library).
 - Changing Host on one computer does not change the others. Host and Diagram folder both apply on the next start. Save both, then restart once. The restart note shows only while the saved value differs from the value this process started with.
 
 ## What stays in the browser
 
-These are remembered in this browser, not in the library:
+These are remembered in this browser, not in the library. A browser keeps them for one address, so they start fresh at a new one, including after HTTPS is turned on:
 
 - Appearance: Light, Dark, or Match system
 - Recent, the last diagrams opened here

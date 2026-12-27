@@ -132,7 +132,7 @@ Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, in
 
 ### Files
 
-Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. Editor locks only keep two windows from writing the same diagram.
+Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. A certificate added in Settings is kept outside the data directory, readable only by the account that runs NerdGram, and can only be added, replaced, or removed on the NerdGram machine. Editor locks only keep two windows from writing the same diagram.
 
 ### GitHub and updates
 

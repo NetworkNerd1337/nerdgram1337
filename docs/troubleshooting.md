@@ -14,6 +14,7 @@ If the API port is taken, the server exits and prints the listen error.
 - [Can't read file](#cant-read-file)
 - [A save returns 403 or 415](#a-save-returns-403-or-415)
 - [The browser says NerdGram blocked this address](#the-browser-says-nerdgram-blocked-this-address)
+- [HTTPS does not work](#https-does-not-work)
 - [The container exits immediately, or the volume looks empty](#the-container-exits-immediately-or-the-volume-looks-empty)
 - [localhost opens the dev UI, and 127.0.0.1 does not](#localhost-opens-the-dev-ui-and-127001-does-not)
 - [Corporate TLS inspection](#corporate-tls-inspection)
@@ -82,6 +83,15 @@ A browser page request (`GET` with `Accept: text/html`) whose `Host` is not allo
 ![NerdGram blocked this address, for a Docker install opened at a LAN address](images/forbidden-host.png)
 
 The full Docker steps, including when `NERDGRAM_CORS_ORIGINS` is required for that same address, are [Publish on a LAN](install.md#publish-on-a-lan). On a Node install, save that IP as Host in Settings and restart. A DNS name goes in `NERDGRAM_ALLOWED_HOSTS`, and browser saves from that name also need `NERDGRAM_CORS_ORIGINS`. Opening the port on a network lets anyone who can reach it use the app. There is no login.
+
+## HTTPS does not work
+
+- **The browser warns about the certificate.** The device has to trust your CA, and the address has to be one of the names in the certificate. See [Trust the CA on each device](https.md#trust-the-ca-on-each-device).
+- **A script, `curl`, or an MCP client gets 403 with code `https_required`.** A certificate is on, so `http://` is refused. Change the address to `https://`.
+- **A tool says it cannot verify the certificate.** Give it the CA certificate. See [Clients](https.md#clients).
+- **NerdGram does not start.** The message names the certificate file and the reason. `NERDGRAM_HTTPS=off` starts it over plain HTTP so you can fix it.
+
+More cases are in [When something is wrong](https.md#when-something-is-wrong).
 
 ## The container exits immediately, or the volume looks empty
 

@@ -218,6 +218,7 @@ export type HttpsCertificate = {
   validTo: string;
   selfSigned: boolean;
   fingerprint: string;
+  caution: string | null;
 };
 
 export type HttpsStatus = {

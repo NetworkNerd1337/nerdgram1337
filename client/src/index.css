@@ -13831,10 +13831,18 @@ button.ipplan-map-cell:focus-visible {
   color: var(--ink);
   font-weight: 650;
 }
+.modal.https-guide select,
 .modal.https-guide input {
   margin-bottom: 0.4rem;
   background: var(--bg);
   color: var(--ink);
+}
+.modal.https-guide select {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  font: inherit;
 }
 .https-guide > .modal-actions {
   padding-top: var(--dialog-gap);

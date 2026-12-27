@@ -3,6 +3,11 @@
 export type GuideSystem = "mac" | "windows" | "linux";
 export type GuideCommand = { title: string; command: string };
 
+/** RSA key sizes. 8192 is the most that common browsers and tools accept. */
+export const KEY_SIZES = [2048, 3072, 4096, 8192] as const;
+export type KeySize = (typeof KEY_SIZES)[number];
+export const DEFAULT_KEY_SIZE: KeySize = 4096;
+
 export const GUIDE_FOLDER = "nerdgram-https";
 const LOCAL_NAMES = ["localhost", "127.0.0.1", "::1"];
 const DNS_NAME = /^(?:\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
@@ -41,7 +46,7 @@ export function parseGuideNames(text: string): { names: string[]; invalid: strin
 }
 
 /** The configuration files are written out because the one macOS ships has no section for an authority. */
-function opensslCommand(names: readonly string[]): string {
+function opensslCommand(names: readonly string[], bits: KeySize): string {
   const san = names.map((name) => `${isAddress(name) ? "IP" : "DNS"}:${name}`).join(",");
   return `(
 set -e
@@ -74,32 +79,32 @@ subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid
 subjectAltName = ${san}
 EOF
-[ -f ca.crt ] || openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 -config ca.cnf -keyout ca.key -out ca.crt
-openssl req -new -newkey rsa:2048 -nodes -sha256 -config server.cnf -keyout server.key -out server.csr
+[ -f ca.crt ] || openssl req -x509 -newkey rsa:${bits} -nodes -sha256 -days 3650 -config ca.cnf -keyout ca.key -out ca.crt
+openssl req -new -newkey rsa:${bits} -nodes -sha256 -config server.cnf -keyout server.key -out server.csr
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -sha256 -days 730 -extfile server.cnf -extensions ext -out server.crt
 echo "Done. The files are in ~/${GUIDE_FOLDER}"
 )`;
 }
 
-function powershellCommand(names: readonly string[]): string {
+function powershellCommand(names: readonly string[], bits: KeySize): string {
   const san = names.map((name) => `${isAddress(name) ? "IPAddress" : "DNS"}=${name}`).join("&");
   return `$dir = Join-Path $HOME "${GUIDE_FOLDER}"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $store = "Cert:\\CurrentUser\\My"
 $ca = Get-ChildItem $store | Where-Object { $_.Subject -eq "CN=NerdGram local CA" -and $_.HasPrivateKey } | Select-Object -First 1
 if (-not $ca) {
-  $ca = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram local CA" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyUsage CertSign,CRLSign -CertStoreLocation $store -NotAfter (Get-Date).AddYears(10) -TextExtension @("2.5.29.19={critical}{text}ca=TRUE")
+  $ca = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram local CA" -KeyAlgorithm RSA -KeyLength ${bits} -HashAlgorithm SHA256 -KeyUsage CertSign,CRLSign -CertStoreLocation $store -NotAfter (Get-Date).AddYears(10) -TextExtension @("2.5.29.19={critical}{text}ca=TRUE")
 }
-$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram" -Signer $ca -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyUsage DigitalSignature,KeyEncipherment -KeyExportPolicy Exportable -CertStoreLocation $store -NotAfter (Get-Date).AddDays(730) -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.1", "2.5.29.17={text}${san}")
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=NerdGram" -Signer $ca -KeyAlgorithm RSA -KeyLength ${bits} -HashAlgorithm SHA256 -KeyUsage DigitalSignature,KeyEncipherment -KeyExportPolicy Exportable -CertStoreLocation $store -NotAfter (Get-Date).AddDays(730) -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.1", "2.5.29.17={text}${san}")
 $password = Read-Host "Choose a password for server.pfx" -AsSecureString
 Export-Certificate -Cert $ca -FilePath (Join-Path $dir "ca.cer") | Out-Null
 Export-PfxCertificate -Cert $cert -FilePath (Join-Path $dir "server.pfx") -Password $password -ChainOption EndEntityCertOnly | Out-Null
 Write-Host "Done. The files are in $dir"`;
 }
 
-export function createCommand(system: GuideSystem, names: readonly string[]): GuideCommand {
-  if (system === "windows") return { title: "PowerShell", command: powershellCommand(names) };
-  return { title: "Terminal", command: opensslCommand(names) };
+export function createCommand(system: GuideSystem, names: readonly string[], bits: KeySize = DEFAULT_KEY_SIZE): GuideCommand {
+  if (system === "windows") return { title: "PowerShell", command: powershellCommand(names, bits) };
+  return { title: "Terminal", command: opensslCommand(names, bits) };
 }
 
 export function openFolderCommand(system: GuideSystem): GuideCommand {

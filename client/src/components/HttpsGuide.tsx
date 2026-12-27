@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { createCommand, GUIDE_FOLDER, openFolderCommand, parseGuideNames, trustCommands, type GuideCommand, type GuideSystem } from "../lib/httpsGuide";
+import { createCommand, DEFAULT_KEY_SIZE, GUIDE_FOLDER, KEY_SIZES, openFolderCommand, parseGuideNames, trustCommands, type GuideCommand, type GuideSystem, type KeySize } from "../lib/httpsGuide";
 import { detectPlatform } from "../lib/shortcut";
 import { DialogHeader } from "./DialogHeader";
 import { DocsLink } from "./DocsLink";
@@ -98,6 +98,7 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
   const [system, setSystem] = useState<GuideSystem>(currentSystem);
   const [typed, setTyped] = useState(currentName);
   const { names, invalid } = useMemo(() => parseGuideNames(typed), [typed]);
+  const [bits, setBits] = useState<KeySize>(DEFAULT_KEY_SIZE);
   const windows = system === "windows";
   useCloseOnEscape(onClose);
 
@@ -162,6 +163,13 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
                     ? `Not a name or address, so it is left out: ${invalid.join(", ")}`
                     : "Leave it empty for this machine only. localhost is always included."}
                 </p>
+                <label htmlFor={`${ids}-bits`}>Key size</label>
+                <select id={`${ids}-bits`} value={bits} aria-describedby={`${ids}-bits-help`} onChange={(event) => setBits(KEY_SIZES.find((size) => String(size) === event.target.value) ?? DEFAULT_KEY_SIZE)}>
+                  {KEY_SIZES.map((size) => <option key={size} value={size}>RSA {size} bits</option>)}
+                </select>
+                <p id={`${ids}-bits-help`} className="https-help">
+                  {bits === 8192 ? "Making keys this large can take a few minutes, and each connection starts a little slower." : "Larger keys are stronger, and every size here works in current browsers."}
+                </p>
               </Step>
               <Step title={windows ? "Run this in PowerShell" : "Run this in a terminal"}>
                 <p>
@@ -171,7 +179,7 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
                       ? "Search for PowerShell in the Start menu. Copy, paste, and press Enter. It asks you to choose a password. An administrator window is not needed."
                       : "Copy, paste, and press Enter. It uses openssl, which most Linux systems already have."}
                 </p>
-                <Command key={`${system}-${names.join()}`} item={createCommand(system, names)} />
+                <Command key={`${system}-${bits}-${names.join()}`} item={createCommand(system, names, bits)} />
               </Step>
               <Step title="Find the files">
                 <p>They are in the <code>{GUIDE_FOLDER}</code> folder in your home folder.</p>

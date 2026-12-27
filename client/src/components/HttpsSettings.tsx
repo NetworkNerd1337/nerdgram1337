@@ -11,6 +11,7 @@ import { HttpsGuide } from "./HttpsGuide";
 import { SettingsCard } from "./SettingsCard";
 
 const DOCS = "/docs/docs/https.md";
+const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
 const MAX_FILE_BYTES = 256 * 1024;
 
 type Kind = "files" | "pfx";
@@ -33,12 +34,15 @@ function statusCopy(status: HttpsStatus, when: (iso: string) => string): { state
 
 function CertificateDetails({ certificate, when }: { certificate: HttpsCertificate; when: (iso: string) => string }) {
   return (
-    <dl className="https-details">
-      <div><dt>Issued to</dt><dd>{certificate.subject}</dd></div>
-      <div><dt>Issued by</dt><dd>{certificate.selfSigned ? "Itself (self-signed)" : certificate.issuer}</dd></div>
-      <div><dt>Works for</dt><dd>{certificate.names.join(", ")}</dd></div>
-      <div><dt>Valid until</dt><dd>{when(certificate.validTo)}</dd></div>
-    </dl>
+    <>
+      <dl className="https-details">
+        <div><dt>Issued to</dt><dd>{certificate.subject}</dd></div>
+        <div><dt>Issued by</dt><dd>{certificate.selfSigned ? "Itself (self-signed)" : certificate.issuer}</dd></div>
+        <div><dt>Works for</dt><dd>{certificate.names.join(", ")}</dd></div>
+        <div><dt>Valid until</dt><dd>{when(certificate.validTo)}</dd></div>
+      </dl>
+      {certificate.caution ? <div className="https-note" role="note">{certificate.caution}</div> : null}
+    </>
   );
 }
 
@@ -229,17 +233,17 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
           </fieldset>
           <div className="https-files">
             {kind === "pfx" ? (
-              <CertificateFile label="PFX file" hint="PFX or P12" accept=".pfx,.p12" file={files.pfx ?? null} disabled={busy} onChoose={(file) => choose("pfx", file)} />
+              <CertificateFile label="PFX file" hint="PFX or P12" accept=".pfx,.p12,.pkcs12" file={files.pfx ?? null} disabled={busy} onChoose={(file) => choose("pfx", file)} />
             ) : (
               <>
-                <CertificateFile label="Identity certificate" hint="For this machine. PEM, CRT, or CER" accept=".pem,.crt,.cer,.der" file={files.certificate ?? null} disabled={busy} onChoose={(file) => choose("certificate", file)} />
-                <CertificateFile label="Private key" hint="Belongs to that certificate. PEM or KEY" accept=".pem,.key,.der" file={files.key ?? null} disabled={busy} onChoose={(file) => choose("key", file)} />
+                <CertificateFile label="Identity certificate" hint="For this machine. PEM, CRT, CER, DER, or P7B" accept={CERTIFICATE_FILES} file={files.certificate ?? null} disabled={busy} onChoose={(file) => choose("certificate", file)} />
+                <CertificateFile label="Private key" hint="Belongs to that certificate. PEM, KEY, or DER" accept=".pem,.key,.der,.pk8,.p8,.txt" file={files.key ?? null} disabled={busy} onChoose={(file) => choose("key", file)} />
               </>
             )}
             <CertificateFile
               label="CA certificate"
               hint={kind === "pfx" ? "Signed the certificate. Optional when the PFX holds it" : "Signed the certificate. With intermediates, if any"}
-              accept=".pem,.crt,.cer,.der"
+              accept={CERTIFICATE_FILES}
               file={files.ca ?? null}
               disabled={busy}
               onChoose={(file) => choose("ca", file)}

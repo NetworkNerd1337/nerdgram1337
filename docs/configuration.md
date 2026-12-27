@@ -84,6 +84,8 @@ The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the p
 
 ### Instance file
 
+A certificate added in Settings is kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md).
+
 `NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved Host, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 
 Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` instead. Docker also keeps a copy at `<data>/.meta/instance.json` when this install saves its name or Host, so recreating the only container keeps them. A second live install does not rewrite that copy. It does not choose which folder the diagrams are in, and it does not choose the bind address by itself.
@@ -133,7 +135,7 @@ When `NERDGRAM_URL` is unset, `nerdgram` uses `http://127.0.0.1` and `PORT`, or 
 
 ## Settings
 
-The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
+The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the HTTPS certificate, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
 
 ## See also
 
