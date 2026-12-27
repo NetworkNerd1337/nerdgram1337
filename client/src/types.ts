@@ -226,12 +226,23 @@ export type HttpsStatus = {
   active: boolean;
   source: "environment" | "settings" | null;
   certificate: (HttpsCertificate & { expired: boolean; expiresSoon: boolean; daysLeft: number }) | null;
+  /** Set when NerdGram made the certificate. */
+  generated: { keySize: number } | null;
   renewalProblem: string | null;
   disabled: "environment" | "development" | null;
   local: boolean;
   docker: boolean;
   /** Certificate names that the Host or origin check still refuses. */
   needsAllowing: string[];
+  /** Addresses other than this machine's own that NerdGram already answers to. */
+  suggestedNames: string[];
+};
+
+export type HttpsExpiry = {
+  /** When the server last checked. Its answer is kept for 12 hours. */
+  checkedAt: string;
+  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: "environment" | "settings" } | null;
+  local: boolean;
 };
 
 /** Files as base64. */

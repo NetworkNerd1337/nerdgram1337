@@ -35,6 +35,8 @@ export function serveHttpsOn(server: http.Server, app: Express): void {
     }
     if (state.server) {
       state.server.setSecureContext(options);
+      // A browser that keeps its connection would not notice the new certificate until later.
+      state.server.closeIdleConnections();
       return;
     }
     state.server = https.createServer(options, app);

@@ -34,6 +34,7 @@ import type {
   BackupStatus,
   CertificateUpload,
   HttpsCertificate,
+  HttpsExpiry,
   HttpsStatus,
   SyncStatus,
   TemplateSummary,
@@ -950,6 +951,9 @@ export const api = {
   checkCertificate: (upload: CertificateUpload) =>
     request<{ certificate: HttpsCertificate; needsAllowing: string[] }>("/api/https/check", { method: "POST", body: JSON.stringify(upload) }),
   saveCertificate: (upload: CertificateUpload) => request<HttpsStatus>("/api/https", { method: "POST", body: JSON.stringify(upload) }),
+  generateCertificate: (names: string[], keySize: number) =>
+    request<HttpsStatus>("/api/https/generate", { method: "POST", body: JSON.stringify({ names, keySize }) }),
+  httpsExpiry: () => request<HttpsExpiry>("/api/https/expiry"),
   removeCertificate: () => request<HttpsStatus>("/api/https", { method: "DELETE" }),
   backups: () => request<BackupStatus>("/api/backups"),
   saveBackupSettings: (input: { folder?: string; every?: BackupEvery; keep?: number }) =>

@@ -8,12 +8,14 @@ import { httpFail } from "../storage.js";
 import { detectInstallKind } from "../updates/installKind.js";
 import {
   dateProblem,
+  daysLeft,
   expiresSoon,
   loadCertificate,
   type CertificateInfo,
   type CertificateMaterial,
   type LoadedCertificate,
 } from "./certificate.js";
+import { DEFAULT_KEY_SIZE, generateCertificate, KEY_SIZES, LOCAL_NAMES, type GenerateRequest, type KeySize } from "./generate.js";
 import { localCertificatePath } from "./localFetch.js";
 
 /** `environment` is file paths in NERDGRAM_TLS_* variables. `settings` is files this install keeps. */
@@ -24,20 +26,33 @@ export type HttpsStatus = {
   active: boolean;
   source: HttpsSource | null;
   certificate: (CertificateInfo & { expired: boolean; expiresSoon: boolean; daysLeft: number }) | null;
+  /** Set when NerdGram made the certificate, so it can make the next one the same way. */
+  generated: { keySize: KeySize } | null;
   /** A renewed file that could not be used. The earlier certificate still serves. */
   renewalProblem: string | null;
   /** NERDGRAM_HTTPS=off, or the development server. */
   disabled: "environment" | "development" | null;
 };
 
+/** What the dashboard warns about. The answer is kept, so a page refresh does not check again. */
+export type HttpsExpiry = {
+  checkedAt: string;
+  /** Null when there is nothing to warn about. */
+  warning: { fingerprint: string; validTo: string; daysLeft: number; expired: boolean; source: HttpsSource } | null;
+};
+
 /** `content` is what was read, kept to notice a change. */
-type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string };
+type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string; keySize: KeySize | null };
 
 const RENEWAL_CHECK_MS = 60_000;
+/** The same as the update check. */
+export const EXPIRY_CHECK_MS = 12 * 60 * 60 * 1000;
 
 let active: Active | null = null;
 let renewalProblem: string | null = null;
 let failedContent = "";
+let expiry: HttpsExpiry | null = null;
+let generating = false;
 let disabled: HttpsStatus["disabled"] = null;
 let port = 0;
 let timer: NodeJS.Timeout | null = null;
@@ -101,7 +116,9 @@ const FILE_LABEL = {
   passphrase: "password",
 } as const;
 
-function readSaved(file: string): { material: CertificateMaterial; content: string } {
+type Read = { material: CertificateMaterial; content: string; keySize: KeySize | null };
+
+function readSaved(file: string): Read {
   try {
     const text = fs.readFileSync(file, "utf8");
     const value = JSON.parse(text) as Record<string, unknown>;
@@ -111,7 +128,7 @@ function readSaved(file: string): { material: CertificateMaterial; content: stri
       if (typeof part === "string") material[name] = Buffer.from(part, "base64");
     }
     if (typeof value.passphrase === "string") material.passphrase = value.passphrase;
-    return { material, content: text };
+    return { material, content: text, keySize: KEY_SIZES.find((size) => size === value.generatedKeySize) ?? null };
   } catch (err) {
     // A JSON error can quote the text it read, and that text holds the key.
     const code = (err as NodeJS.ErrnoException).code ?? "damaged";
@@ -119,7 +136,7 @@ function readSaved(file: string): { material: CertificateMaterial; content: stri
   }
 }
 
-function readFiles(files: Files): { material: CertificateMaterial; content: string } {
+function readFiles(files: Files): Read {
   if (files.source === "settings") return readSaved(files.saved);
   let content = "";
   const material: CertificateMaterial = {};
@@ -137,7 +154,7 @@ function readFiles(files: Files): { material: CertificateMaterial; content: stri
     if (name === "passphrase") material.passphrase = bytes.toString("utf8").replace(/\r?\n$/, "");
     else material[name] = bytes;
   }
-  return { material, content };
+  return { material, content, keySize: null };
 }
 
 /** Local commands and the Docker health check read this file to trust this server. It holds public certificates only. */
@@ -159,6 +176,7 @@ function writeLocalCertificate(): void {
 }
 
 function publish(): void {
+  expiry = null;
   writeLocalCertificate();
   for (const listener of listeners) listener(active?.loaded.options ?? null);
 }
@@ -181,8 +199,8 @@ export function startHttps(options: { development: boolean }): void {
   try {
     files = configuredFiles();
     if (!files) return;
-    const { material, content } = readFiles(files);
-    active = { source: files.source, loaded: loadCertificate(material), content };
+    const { material, content, keySize } = readFiles(files);
+    active = { source: files.source, loaded: loadCertificate(material), content, keySize };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(
@@ -210,7 +228,7 @@ export function checkRenewal(): void {
   try {
     const files = configuredFiles();
     if (!files) throw new Error("The certificate files are gone.");
-    const { material, content } = readFiles(files);
+    const { material, content, keySize } = readFiles(files);
     if (content === active.content) {
       renewalProblem = null;
       return;
@@ -220,7 +238,7 @@ export function checkRenewal(): void {
     const loaded = loadCertificate(material);
     const problem = dateProblem(loaded.info);
     if (problem) throw new Error(problem);
-    active = { source: files.source, loaded, content };
+    active = { source: files.source, loaded, content, keySize };
     renewalProblem = null;
     failedContent = "";
     console.log(`HTTPS: loaded a renewed certificate for ${loaded.info.subject}, valid until ${loaded.info.validTo.slice(0, 10)}.`);
@@ -271,19 +289,42 @@ export function previewCertificate(material: CertificateMaterial): CertificateIn
   return checked(material).info;
 }
 
-/** Save the certificate, then refuse clear text from here on. No restart. */
-export async function saveCertificate(material: CertificateMaterial): Promise<void> {
-  assertSettingsMayChange();
-  const loaded = checked(material);
-  const file = savedCertificateFile();
-  const folder = path.dirname(file);
-  if (insideLibrary(path.dirname(folder))) {
+function assertFolderIsPrivate(): void {
+  if (insideLibrary(path.dirname(path.dirname(savedCertificateFile())))) {
     throw httpFail(
       409,
       "This install keeps its own settings inside the diagram folder, so the private key would be shared and backed up with the diagrams. Set the NERDGRAM_TLS_ variables instead.",
       "https_unavailable",
     );
   }
+}
+
+/**
+ * Make a self-signed certificate and use it. Without names or a key size, the
+ * ones from the generated certificate in use are kept, which is how it renews.
+ */
+export async function generateAndSave(request: GenerateRequest): Promise<void> {
+  assertSettingsMayChange();
+  assertFolderIsPrivate();
+  if (generating) throw httpFail(409, "NerdGram is already making a certificate. Wait for it to finish.", "busy");
+  const earlier = active?.keySize ? active : null;
+  const names = request.names ?? earlier?.loaded.info.names.filter((name) => !(LOCAL_NAMES as readonly string[]).includes(name)) ?? [];
+  const keySize = request.keySize ?? earlier?.keySize ?? DEFAULT_KEY_SIZE;
+  generating = true;
+  try {
+    await saveCertificate(await generateCertificate(names, keySize), keySize);
+  } finally {
+    generating = false;
+  }
+}
+
+/** Save the certificate, then refuse clear text from here on. No restart. */
+export async function saveCertificate(material: CertificateMaterial, generatedKeySize: KeySize | null = null): Promise<void> {
+  assertSettingsMayChange();
+  const loaded = checked(material);
+  assertFolderIsPrivate();
+  const file = savedCertificateFile();
+  const folder = path.dirname(file);
   const text = `${JSON.stringify({
     schemaVersion: 1,
     certificate: material.certificate?.toString("base64"),
@@ -291,6 +332,7 @@ export async function saveCertificate(material: CertificateMaterial): Promise<vo
     ca: material.ca?.toString("base64"),
     pfx: material.pfx?.toString("base64"),
     passphrase: material.passphrase,
+    generatedKeySize: generatedKeySize ?? undefined,
   })}\n`;
   await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
   await fs.promises.chmod(folder, 0o700);
@@ -308,7 +350,7 @@ export async function saveCertificate(material: CertificateMaterial): Promise<vo
     await fs.promises.rm(temporary, { force: true });
     throw httpFail(500, `The certificate could not be saved (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
   }
-  active = { source: "settings", loaded, content: text };
+  active = { source: "settings", loaded, content: text, keySize: generatedKeySize };
   renewalProblem = null;
   failedContent = "";
   console.log(`HTTPS is on for ${loaded.info.names.join(", ")}, valid until ${loaded.info.validTo.slice(0, 10)}. Clear text is refused.`);
@@ -336,6 +378,7 @@ export function stopHttps(): void {
   failedContent = "";
   disabled = null;
   if (wasActive) publish();
+  expiry = null;
   port = 0;
 }
 
@@ -349,10 +392,31 @@ export function httpsStatus(now = Date.now()): HttpsStatus {
           ...info,
           expired: Date.parse(info.validTo) < now,
           expiresSoon: expiresSoon(info, now),
-          daysLeft: Math.max(0, Math.floor((Date.parse(info.validTo) - now) / 86_400_000)),
+          daysLeft: daysLeft(info, now),
         }
       : null,
+    generated: active?.keySize ? { keySize: active.keySize } : null,
     renewalProblem,
     disabled,
   };
+}
+
+/** Checked at most every 12 hours, and again as soon as the certificate changes. */
+export function httpsExpiry(now = Date.now()): HttpsExpiry {
+  const age = expiry ? now - Date.parse(expiry.checkedAt) : Number.POSITIVE_INFINITY;
+  if (expiry && age >= 0 && age < EXPIRY_CHECK_MS) return expiry;
+  const { certificate, source } = httpsStatus(now);
+  expiry = {
+    checkedAt: new Date(now).toISOString(),
+    warning:
+      certificate && source && (certificate.expired || certificate.expiresSoon)
+        ? { fingerprint: certificate.fingerprint, validTo: certificate.validTo, daysLeft: certificate.daysLeft, expired: certificate.expired, source }
+        : null,
+  };
+  return expiry;
+}
+
+/** The certificate that browsers are shown, with its CA when there is one. Never the key. */
+export function publicCertificate(): string | null {
+  return active?.loaded.publicChain ?? null;
 }
