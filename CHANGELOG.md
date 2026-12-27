@@ -6,6 +6,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.5 "Lodestar" - 2026-12-27
+
+- **Upgrade:** Create API tokens, sign in to Git sync, and choose a backup folder at `localhost` or `127.0.0.1` on the NerdGram machine. Behind a reverse proxy on that machine, have it send `X-Forwarded-For`. See [Upgrading to 3.5.5](docs/upgrading.md#upgrading-to-355-lodestar) (#1041).
 - **Added:** Optional HTTPS for the whole application. Supply a certificate, its key, and the CA certificate as files, or one PFX, and the web UI, `/api/v1`, and `/mcp` use HTTPS only on the same port. With no certificate, nothing changes. A renewed file is used without a restart. See [HTTPS](docs/https.md) (#1042).
 - **Added:** **Settings**, **HTTPS** takes your certificate, private key, and CA certificate, or a PFX file. It checks them, shows who they are for and when they end, and turns HTTPS on without a restart. A guide with macOS, Windows, and Linux tabs shows how to make a certificate on the machine, where each file goes, and how devices trust it. RSA keys up to 8192 bits, EC keys, PEM, DER, PKCS #7, and PFX files with older encryption all work, and NerdGram says when some browsers cannot use a key. See [Turn it on in Settings](docs/https.md#turn-it-on-in-settings) (#1043).
 - **Added:** NerdGram can make its own self-signed certificate. In **Settings**, **HTTPS**, choose **Let NerdGram make one**, with an RSA key from 2048 to 8192 bits. **Renew certificate** makes the next one with the same names, without a restart. Each browser asks you to accept it. See [Let NerdGram make one](docs/https.md#let-nerdgram-make-one) (#1046).
