@@ -121,6 +121,7 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
           <p>
             Does your company issue certificates? Ask for a server certificate for this machine, its private key, and the
             CA certificate, and skip to step 4. Otherwise make your own here. Nothing has to be installed on macOS or Windows.
+            {docker ? "" : " To skip all of this and accept a browser warning instead, close this and choose Let NerdGram make one."}
           </p>
           <Overview windows={windows} />
           <div className="runbook-view-tabs" role="tablist" aria-label="Operating system of the NerdGram machine">

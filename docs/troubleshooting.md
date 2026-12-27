@@ -86,7 +86,7 @@ The full Docker steps, including when `NERDGRAM_CORS_ORIGINS` is required for th
 
 ## HTTPS does not work
 
-- **The browser warns about the certificate.** The device has to trust your CA, and the address has to be one of the names in the certificate. See [Trust the CA on each device](https.md#trust-the-ca-on-each-device).
+- **The browser warns about the certificate.** A certificate that NerdGram made does this once in each browser. See [Let NerdGram make one](https.md#let-nerdgram-make-one). For any other, the device has to trust your CA, and the address has to be one of the names in the certificate. See [Trust the CA on each device](https.md#trust-the-ca-on-each-device).
 - **A script, `curl`, or an MCP client gets 403 with code `https_required`.** A certificate is on, so `http://` is refused. Change the address to `https://`.
 - **A tool says it cannot verify the certificate.** Give it the CA certificate. See [Clients](https.md#clients).
 - **NerdGram does not start.** The message names the certificate file and the reason. `NERDGRAM_HTTPS=off` starts it over plain HTTP so you can fix it.

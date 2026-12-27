@@ -1,4 +1,4 @@
-/** Commands that make a certificate with what the operating system already has. NerdGram never makes one itself. */
+/** Commands that make a certificate with what the operating system already has. This one has a CA that devices can trust. The one NerdGram makes signs itself. */
 
 export type GuideSystem = "mac" | "windows" | "linux";
 export type GuideCommand = { title: string; command: string };
@@ -9,7 +9,7 @@ export type KeySize = (typeof KEY_SIZES)[number];
 export const DEFAULT_KEY_SIZE: KeySize = 4096;
 
 export const GUIDE_FOLDER = "nerdgram-https";
-const LOCAL_NAMES = ["localhost", "127.0.0.1", "::1"];
+export const LOCAL_NAMES: readonly string[] = ["localhost", "127.0.0.1", "::1"];
 const DNS_NAME = /^(?:\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
 

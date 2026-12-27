@@ -27,7 +27,7 @@ One NerdGram runs on a computer the team can reach. Several browsers connect to 
 
 **Docker.** Publish `<lan-ip>:8787:8787`. Set `NERDGRAM_ALLOWED_HOSTS` to that address, and `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
 
-**HTTPS.** Traffic on the LAN is plain HTTP until you add a certificate. One certificate on that computer covers every browser. Each device has to trust the CA that signed it. See [HTTPS](https.md).
+**HTTPS.** Traffic on the LAN is plain HTTP until you add a certificate. One certificate on that computer covers every browser. Each device has to trust the CA that signed it, or accept the browser's warning for one that NerdGram made. See [HTTPS](https.md).
 
 This works only while that computer is on. It is not a copy on each laptop.
 

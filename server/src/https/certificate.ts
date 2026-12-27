@@ -41,7 +41,7 @@ const SERVER_AUTH = "1.3.6.1.5.5.7.3.1";
 const PEM_CERT = /-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----[\s\S]+?-----END (?:X509 |TRUSTED )?CERTIFICATE-----/g;
 const PEM_BUNDLE = /-----BEGIN (?:PKCS7|CMS)-----([\s\S]+?)-----END (?:PKCS7|CMS)-----/;
 const PEM_KEY = /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|-----BEGIN ENCRYPTED PRIVATE KEY-----/;
-export const EXPIRY_WARNING_DAYS = 30;
+export const EXPIRY_WARNING_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 function bad(message: string): Error {
@@ -158,6 +158,15 @@ function signedBy(cert: X509Certificate, issuer: X509Certificate): boolean {
   }
 }
 
+/** checkIssued refuses a certificate whose key usage leaves out signing certificates, which is right for an issuer and usual for one that signs itself. */
+function signsItself(cert: X509Certificate): boolean {
+  try {
+    return cert.subject === cert.issuer && cert.verify(cert.publicKey);
+  } catch {
+    return false;
+  }
+}
+
 function sameCertificate(a: X509Certificate, b: X509Certificate): boolean {
   return a.fingerprint256 === b.fingerprint256;
 }
@@ -167,7 +176,7 @@ function chainFrom(leaf: X509Certificate, pool: readonly X509Certificate[]): X50
   const chain = [leaf];
   for (;;) {
     const last = chain[chain.length - 1]!;
-    if (signedBy(last, last)) return chain;
+    if (signsItself(last)) return chain;
     const next = pool.find((item) => signedBy(last, item) && !chain.some((seen) => sameCertificate(seen, item)));
     if (!next) return chain;
     chain.push(next);
@@ -233,7 +242,7 @@ function assertConnectable(leaf: X509Certificate): void {
   if ((type === "rsa" || type === "rsa-pss") && bits < MIN_RSA_BITS) {
     throw bad(`The certificate has a ${bits}-bit RSA key, which browsers refuse. Use 2048 bits or more.`);
   }
-  if (!signedBy(leaf, leaf) && BROKEN_SIGNATURES.has(signatureAlgorithm(leaf.raw))) {
+  if (!signsItself(leaf) && BROKEN_SIGNATURES.has(signatureAlgorithm(leaf.raw))) {
     throw bad("The certificate is signed with SHA-1 or MD5, which browsers refuse. Make one that is signed with SHA-256.");
   }
 }
@@ -259,7 +268,7 @@ function infoOf(leaf: X509Certificate): CertificateInfo {
     names: certificateNames(leaf),
     validFrom: new Date(leaf.validFrom).toISOString(),
     validTo: new Date(leaf.validTo).toISOString(),
-    selfSigned: signedBy(leaf, leaf),
+    selfSigned: signsItself(leaf),
     fingerprint: leaf.fingerprint256,
     caution: cautionFor(leaf),
   };
@@ -268,7 +277,7 @@ function infoOf(leaf: X509Certificate): CertificateInfo {
 /** Problems that make a certificate useless to a browser, whatever its dates are. */
 function assertUsable(leaf: X509Certificate, pool: readonly X509Certificate[], ca: readonly X509Certificate[]): void {
   assertConnectable(leaf);
-  const selfSigned = signedBy(leaf, leaf);
+  const selfSigned = signsItself(leaf);
   if (leaf.ca && !selfSigned) {
     throw bad("The identity certificate is a CA certificate. Use the certificate that was made for this machine there, and the CA certificate in the CA field.");
   }
@@ -298,9 +307,13 @@ export function dateProblem(info: CertificateInfo, now = Date.now()): string | n
   return null;
 }
 
+/** Whole days, so what decides a warning is the number that people see. */
+export function daysLeft(info: CertificateInfo, now = Date.now()): number {
+  return Math.max(0, Math.floor((Date.parse(info.validTo) - now) / DAY_MS));
+}
+
 export function expiresSoon(info: CertificateInfo, now = Date.now()): boolean {
-  const left = Date.parse(info.validTo) - now;
-  return left > 0 && left <= EXPIRY_WARNING_DAYS * DAY_MS;
+  return Date.parse(info.validTo) > now && daysLeft(info, now) <= EXPIRY_WARNING_DAYS;
 }
 
 function checkContext(options: tls.SecureContextOptions): void {
@@ -354,7 +367,7 @@ export function loadCertificate(material: CertificateMaterial): LoadedCertificat
   assertUsable(leaf, pool, ca);
   const chain = chainFrom(leaf, pool);
   // Clients already hold the root, so only the leaf and intermediates are sent.
-  const sent = chain.filter((item, index) => index === 0 || !signedBy(item, item));
+  const sent = chain.filter((item, index) => index === 0 || !signsItself(item));
   const options: tls.SecureContextOptions = {
     cert: sent.map((item) => item.toString()).join(""),
     key: key.export({ type: "pkcs8", format: "pem" }) as string,

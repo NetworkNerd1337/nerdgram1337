@@ -14,14 +14,14 @@ import { createCommand, parseGuideNames, trustCommands } from "../src/lib/httpsG
 import { certificateCovers, switchedAddress } from "../src/lib/httpsSwitch";
 import type { HttpsStatus } from "../src/types";
 
-const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn() }));
+const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn(), generateCertificate: vi.fn() }));
 vi.mock("../src/api", () => ({ api: calls }));
 
 const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
   validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
-const off: HttpsStatus = { active: false, source: null, certificate: null, renewalProblem: null, disabled: null, local: true, docker: false, needsAllowing: [] };
+const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, disabled: null, local: true, docker: false, needsAllowing: [], suggestedNames: [] };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
 
 describe("HTTPS in Settings", () => {
@@ -124,6 +124,55 @@ describe("HTTPS in Settings", () => {
     await settle();
     expect(calls.removeCertificate).toHaveBeenCalledOnce();
     expect(goTo.mock.calls[0]![0]).toMatch(/^http:\/\//);
+  });
+
+  it("makes a certificate with no upload, and says that browsers will warn", async () => {
+    calls.generateCertificate.mockResolvedValue({ ...on, generated: { keySize: 8192 } });
+    await show({ ...off, suggestedNames: ["10.0.0.5"] });
+    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][2]);
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    const names = document.querySelector<HTMLInputElement>(".https-generate input")!;
+    expect(names.value).toBe("10.0.0.5");
+    const type = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(names, value);
+        names.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await type("bad!");
+    expect(button("Make and turn on")!.disabled).toBe(true);
+    await type("Nerdgram.example, 10.0.0.5");
+    const size = document.querySelector<HTMLSelectElement>(".https-generate select")!;
+    expect(size.value).toBe("4096");
+    await act(async () => {
+      size.value = "8192";
+      size.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("Make and turn on"));
+    await settle();
+    expect(document.querySelector(".modal")!.textContent).toContain("warns the first time");
+    expect(calls.generateCertificate).not.toHaveBeenCalled();
+    await click(button("Turn on HTTPS"));
+    await settle();
+    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example", "10.0.0.5"], 8192);
+    expect(goTo.mock.calls[0]![0]).toMatch(/^https:/);
+  });
+
+  it("renews a generated certificate with the same names and key size", async () => {
+    calls.generateCertificate.mockResolvedValue(on);
+    const made = { ...on, generated: { keySize: 3072 }, certificate: { ...certificate, selfSigned: true, names: ["nerdgram.example", "localhost", "127.0.0.1", "::1"] } };
+    await show(made);
+    expect(document.querySelector('a[href="/api/https/certificate"]')).not.toBeNull();
+    await click(button("Replace certificate"));
+    expect(document.querySelector<HTMLInputElement>(".https-generate input")!.value).toBe("nerdgram.example");
+    await click(button("Cancel"));
+    await click(button("Renew certificate"));
+    await settle();
+    expect(document.querySelector(".modal")!.textContent).toContain("warns again");
+    await click(button("Renew certificate"));
+    await settle();
+    expect(calls.generateCertificate).toHaveBeenCalledWith(["nerdgram.example"], 3072);
+    // The page loads again, so the browser can ask about the new certificate.
+    expect(goTo).toHaveBeenCalledOnce();
   });
 
   it("offers no upload where it cannot be used", async () => {

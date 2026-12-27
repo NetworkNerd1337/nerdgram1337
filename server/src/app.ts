@@ -37,7 +37,8 @@ import * as linkedIdUsage from "./linkedIdUsageStore.js";
 import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import { requireHttps } from "./https/gate.js";
-import { httpsActive, httpsStatus, previewCertificate, removeCertificate, saveCertificate } from "./https/state.js";
+import { readGenerateRequest } from "./https/generate.js";
+import { generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate } from "./https/state.js";
 import { readCertificateUpload } from "./https/upload.js";
 import {
   buildAllowedHostnames,
@@ -51,6 +52,7 @@ import {
   requireLocalPeer,
   resolveBindHosts,
   type RuntimeMode,
+  isLoopbackBindHost,
 } from "./security.js";
 import { readListPage } from "./pageQuery.js";
 import * as search from "./search.js";
@@ -95,6 +97,7 @@ import {
   parseListenHostInput,
   readSavedListenHost,
   writeSavedListenHost,
+  isWildcardBind,
 } from "./listenHost.js";
 import * as backups from "./backup/backups.js";
 import { describeDataDir, saveDataDir } from "./dataDir.js";
@@ -349,6 +352,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       local: isLocalRequest(req),
       docker: detectInstallKind() === "docker",
       needsAllowing: status.certificate ? namesToAllow(status.certificate.names) : [],
+      // Only a browser on this machine can use them.
+      suggestedNames: isLocalRequest(req)
+        ? [...buildAllowedHostnames(bindHosts, extraHosts)].filter((name) => !isLoopbackBindHost(name) && !isWildcardBind(name))
+        : [],
     };
   };
   const localOnly = (req: express.Request, res: express.Response): boolean => {
@@ -359,6 +366,33 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.get("/api/https", (req, res) => {
     res.json(httpsAnswer(req));
+  });
+
+  /** The saved result of the last check. Reading it does not start one, unless it is 12 hours old. */
+  app.get("/api/https/expiry", (req, res) => {
+    res.json({ ...httpsExpiry(), local: isLocalRequest(req) });
+  });
+
+  /** What every browser is already shown, as a file, for a device that should trust it. */
+  app.get("/api/https/certificate", (_req, res) => {
+    const certificate = publicCertificate();
+    if (!certificate) {
+      res.status(404).json({ error: "HTTPS is off, so there is no certificate.", code: "not_found" });
+      return;
+    }
+    res.setHeader("Content-Disposition", 'attachment; filename="nerdgram.crt"');
+    res.type("application/x-x509-ca-cert").send(certificate);
+  });
+
+  app.post("/api/https/generate", async (req, res) => {
+    try {
+      if (!localOnly(req, res) || !jsonObject(req, res)) return;
+      await generateAndSave(readGenerateRequest(req.body));
+      res.set("Connection", "close");
+      res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
   });
 
   app.post("/api/https/check", (req, res) => {
@@ -375,6 +409,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     try {
       if (!localOnly(req, res) || !jsonObject(req, res)) return;
       await saveCertificate(readCertificateUpload(req.body));
+      res.set("Connection", "close");
       res.json(httpsAnswer(req));
     } catch (err) {
       sendError(res, err);

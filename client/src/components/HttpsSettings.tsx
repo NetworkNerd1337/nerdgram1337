@@ -3,6 +3,7 @@ import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
 import { formatDateTime } from "../lib/formatTime";
+import { DEFAULT_KEY_SIZE, KEY_SIZES, LOCAL_NAMES, parseGuideNames } from "../lib/httpsGuide";
 import { certificateCovers, fileToBase64, switchedAddress } from "../lib/httpsSwitch";
 import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types";
 import { CertificateFile } from "./CertificateFile";
@@ -14,7 +15,7 @@ const DOCS = "/docs/docs/https.md";
 const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
 const MAX_FILE_BYTES = 256 * 1024;
 
-type Kind = "files" | "pfx";
+type Kind = "files" | "pfx" | "generate";
 type Field = "certificate" | "key" | "ca" | "pfx";
 
 function messageOf(err: unknown): string {
@@ -57,7 +58,19 @@ function NamesToAllow({ names }: { names: readonly string[] }) {
   );
 }
 
-export function HttpsSettings({ goTo = (href: string) => window.location.assign(href) }: { goTo?: (href: string) => void }) {
+/** The same page has to load again after a renewal, because the browser has not accepted the new certificate yet. */
+function openAddress(href: string): void {
+  const samePage = href.split("#")[0] === window.location.href.split("#")[0];
+  window.location.assign(href);
+  if (samePage) window.location.reload();
+}
+
+/** `localhost` and the loopback addresses are always in the certificate, so the box does not list them. */
+function otherNames(names: readonly string[]): string {
+  return names.filter((name) => !LOCAL_NAMES.includes(name)).join(", ");
+}
+
+export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) => void }) {
   const ids = useId();
   const format = useDateTimeFormat();
   const when = useCallback((iso: string) => formatDateTime(iso, { format }), [format]);
@@ -69,6 +82,9 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState(false);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [chosenSize, setChosenSize] = useState<number | null>(null);
   const [guide, setGuide] = useState(false);
   const guideButton = useRef<HTMLButtonElement>(null);
 
@@ -97,6 +113,7 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
       setError(messageOf(err));
     } finally {
       setBusy(false);
+      setMaking(false);
     }
   };
 
@@ -118,7 +135,11 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
   const active = status?.active === true;
   const canChange = status !== null && status.local && !status.docker && !status.disabled && status.source !== "environment";
   const showForm = canChange && (!active || replacing);
-  const ready = kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
+  const generated = active ? status.generated : null;
+  const namesText = typed ?? otherNames(generated && status?.certificate ? status.certificate.names : (status?.suggestedNames ?? []));
+  const { names, invalid } = parseGuideNames(namesText);
+  const keySize = chosenSize ?? generated?.keySize ?? DEFAULT_KEY_SIZE;
+  const ready = kind === "generate" ? invalid.length === 0 : kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
   const copy = status ? statusCopy(status, when) : null;
 
   const turnOn = () =>
@@ -160,8 +181,39 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
       setPassword("");
       setReplacing(false);
       setStatus(next);
-      if (active) setNotice("NerdGram is using the new certificate.");
+      if (active && !next.certificate?.selfSigned) setNotice("NerdGram is using the new certificate.");
       else goTo(switchedAddress(window.location.href, true));
+    });
+
+  /** With `renew`, the same names and key size as the certificate in use. */
+  const generate = (renew: boolean) =>
+    run(async () => {
+      const wanted = renew && status?.certificate ? status.certificate.names : names;
+      const size = renew && generated ? generated.keySize : keySize;
+      const confirmed = await confirmChoice({
+        title: renew ? "Renew the certificate?" : active ? "Make a new certificate?" : "Make a certificate and turn on HTTPS?",
+        confirmLabel: renew ? "Renew certificate" : active ? "Make certificate" : "Turn on HTTPS",
+        message: (
+          <>
+            <dl className="https-details">
+              <div><dt>Issued by</dt><dd>Itself (self-signed)</dd></div>
+              <div><dt>Works for</dt><dd>{wanted.join(", ")}</dd></div>
+              <div><dt>Key</dt><dd>RSA {size} bits</dd></div>
+              <div><dt>Lasts</dt><dd>Two years</dd></div>
+            </dl>
+            <ul className="https-points">
+              <li>Every browser {active ? "warns again, because this is a new certificate" : "warns the first time, because no authority signed it"}. Choose the advanced option, then continue.</li>
+              <li>Scripts and MCP clients on other machines cannot accept a warning. Give them the certificate file from this card.</li>
+              <li>Save your work in other NerdGram tabs first. {active ? "They cannot save until the browser accepts the new certificate." : "They have to be opened again."}</li>
+              {active ? null : <li>The web UI, the API, and MCP stop accepting <code>http://</code> right away.</li>}
+            </ul>
+          </>
+        ),
+      });
+      if (!confirmed) return;
+      setMaking(true);
+      await api.generateCertificate(wanted.filter((name) => !LOCAL_NAMES.includes(name)), size);
+      goTo(switchedAddress(window.location.href, true));
     });
 
   const turnOff = () =>
@@ -200,6 +252,11 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
         <div className="error-banner" role="alert">The renewed certificate was not used. {status.renewalProblem} The earlier one still works.</div>
       ) : null}
       {status?.certificate ? <CertificateDetails certificate={status.certificate} when={when} /> : null}
+      {generated ? (
+        <p>
+          <a href="/api/https/certificate" download="nerdgram.crt">Download the certificate</a> for a device or script that should trust it. It does not hold the key.
+        </p>
+      ) : null}
       {status ? <NamesToAllow names={status.needsAllowing} /> : null}
 
       {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and start NerdGram again to use a certificate.</p> : null}
@@ -230,7 +287,39 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
               <input type="radio" name={`${ids}-kind`} checked={kind === "pfx"} disabled={busy} onChange={() => setKind("pfx")} />
               <span>One PFX file with both</span>
             </label>
+            <label className="sync-check">
+              <input type="radio" name={`${ids}-kind`} checked={kind === "generate"} disabled={busy} onChange={() => setKind("generate")} />
+              <span>Nothing. Let NerdGram make one</span>
+            </label>
           </fieldset>
+          {kind === "generate" ? (
+            <div className="https-generate">
+              <p>NerdGram makes a self-signed certificate, with nothing to upload. Each browser warns the first time, and you accept it.</p>
+              <label htmlFor={`${ids}-names`}>Names and addresses people use to open NerdGram, separated by commas</label>
+              <input
+                id={`${ids}-names`}
+                type="text"
+                value={namesText}
+                placeholder="nerdgram.example, 192.168.1.10"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={busy}
+                aria-invalid={invalid.length > 0}
+                aria-describedby={`${ids}-names-help`}
+                onChange={(event) => setTyped(event.target.value)}
+              />
+              <p id={`${ids}-names-help`} className={invalid.length > 0 ? "update-error" : "https-help"} role={invalid.length > 0 ? "alert" : undefined}>
+                {invalid.length > 0 ? `Not a name or address: ${invalid.join(", ")}` : "Leave it empty for this machine only. localhost is always included."}
+              </p>
+              <label htmlFor={`${ids}-size`}>Key size</label>
+              <select id={`${ids}-size`} value={keySize} disabled={busy} aria-describedby={`${ids}-size-help`} onChange={(event) => setChosenSize(Number(event.target.value))}>
+                {KEY_SIZES.map((size) => <option key={size} value={size}>RSA {size} bits</option>)}
+              </select>
+              <p id={`${ids}-size-help`} className="https-help">{keySize === 8192 ? "Making a key this large can take a minute or more." : "Larger keys are stronger, and every size here works in current browsers."}</p>
+            </div>
+          ) : (
+          <>
           <div className="https-files">
             {kind === "pfx" ? (
               <CertificateFile label="PFX file" hint="PFX or P12" accept=".pfx,.p12,.pkcs12" file={files.pfx ?? null} disabled={busy} onChoose={(file) => choose("pfx", file)} />
@@ -251,11 +340,14 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
           </div>
           <label htmlFor={`${ids}-password`}>{kind === "pfx" ? "PFX password" : "Private key password, if it has one"}</label>
           <input id={`${ids}-password`} type="password" autoComplete="off" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
+          </>
+          )}
         </>
       ) : null}
 
+      {making ? <div className="status-banner" role="status">Making the certificate. Keep this page open.</div> : null}
       <div className="modal-actions https-actions">
-        {status && !status.disabled ? (
+        {status && !status.disabled && (!generated || replacing) ? (
           <button ref={guideButton} type="button" className="btn btn-ghost https-guide-button" onClick={() => setGuide(true)}>
             How to get a certificate
           </button>
@@ -263,14 +355,25 @@ export function HttpsSettings({ goTo = (href: string) => window.location.assign(
         {canChange && active && !replacing ? (
           <>
             <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void turnOff()}>Turn off HTTPS</button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setReplacing(true)}>Replace certificate</button>
+            <button
+              type="button"
+              className={generated ? "btn btn-ghost" : "btn btn-primary"}
+              disabled={busy}
+              onClick={() => {
+                if (generated) setKind("generate");
+                setReplacing(true);
+              }}
+            >
+              Replace certificate
+            </button>
+            {generated ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void generate(true)}>Renew certificate</button> : null}
           </>
         ) : null}
         {showForm ? (
           <>
             {active ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(false)}>Cancel</button> : null}
-            <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void turnOn()}>
-              {active ? "Check and use" : "Check and turn on"}
+            <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void (kind === "generate" ? generate(false) : turnOn())}>
+              {kind === "generate" ? (active ? "Make certificate" : "Make and turn on") : active ? "Check and use" : "Check and turn on"}
             </button>
           </>
         ) : null}

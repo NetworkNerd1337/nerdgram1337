@@ -55,7 +55,7 @@ Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1`
 
 ## Can I use HTTPS?
 
-Yes. It is optional. Add a certificate, its private key, and the CA certificate in Settings, HTTPS. From then on the web UI, the API, and MCP use HTTPS only. Without one, NerdGram uses plain HTTP. If you have no certificate, the card has a guide that makes one with macOS, Windows, or Linux. See [HTTPS](https.md).
+Yes. It is optional. Add a certificate, its private key, and the CA certificate in Settings, HTTPS. From then on the web UI, the API, and MCP use HTTPS only. Without one, NerdGram uses plain HTTP. If you have no certificate, NerdGram can make a self-signed one, and each browser asks you to accept it. A guide also shows how to make one that devices trust, with macOS, Windows, or Linux. See [HTTPS](https.md).
 
 ## Docker or npm, and how do I upgrade?
 

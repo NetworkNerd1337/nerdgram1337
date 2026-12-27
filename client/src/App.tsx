@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CommandPaletteRoot } from "./components/CommandPalette";
+import { CertificateNotice } from "./components/CertificateNotice";
 import { DataHealthNotice } from "./components/DataHealthNotice";
 import { LibraryActionsHost } from "./components/LibraryActionsHost";
 import { ShortcutHost } from "./components/ShortcutHost";
@@ -44,6 +45,7 @@ export default function App() {
         <WorkspaceReplaceHost />
         <UpdateHost>
         <DataHealthNotice />
+        <CertificateNotice />
         <ShortcutHost />
         <LibraryActionsHost>
         <Routes>

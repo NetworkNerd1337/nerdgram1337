@@ -610,6 +610,29 @@ a.docs-link .docs-link-icon {
   color: var(--ink);
 }
 
+.data-health-banner.certificate-notice {
+  border-color: var(--banner-warn-line);
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+
+.certificate-notice {
+  flex-wrap: wrap;
+}
+
+.certificate-notice p {
+  flex: 1 1 15rem;
+}
+
+.certificate-notice .data-health-banner-actions {
+  margin-left: auto;
+}
+
+.certificate-notice .btn-ghost {
+  color: inherit;
+  white-space: nowrap;
+}
+
 .data-health-banner p {
   margin: 0;
 }
@@ -13733,6 +13756,7 @@ button.ipplan-map-cell:focus-visible {
 .https-guide p {
   margin: 0 0 var(--dialog-gap);
 }
+.https-generate .https-help,
 .modal .https-help {
   color: var(--ink-soft);
   font-size: 0.9rem;
@@ -13831,12 +13855,14 @@ button.ipplan-map-cell:focus-visible {
   color: var(--ink);
   font-weight: 650;
 }
+.https-generate select,
 .modal.https-guide select,
 .modal.https-guide input {
   margin-bottom: 0.4rem;
   background: var(--bg);
   color: var(--ink);
 }
+.https-generate select,
 .modal.https-guide select {
   display: block;
   padding: 0.5rem 0.75rem;

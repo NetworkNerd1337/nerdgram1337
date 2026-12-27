@@ -8,7 +8,8 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { dateProblem, expiresSoon, loadCertificate, namesCover } from "../src/https/certificate.js";
 import { localCertificatePath, localFetch } from "../src/https/localFetch.js";
-import { checkRenewal, httpsStatus, stopHttps } from "../src/https/state.js";
+import { generateCertificate, readGenerateRequest } from "../src/https/generate.js";
+import { checkRenewal, EXPIRY_CHECK_MS, httpsExpiry, httpsStatus, stopHttps } from "../src/https/state.js";
 import { closeServers, startServer } from "../src/listen.js";
 import { buildAllowedOrigins } from "../src/security.js";
 import { makeCertificates, type TestCertificates } from "./certificates.js";
@@ -122,6 +123,28 @@ describe("certificate checks", () => {
     expect(() => loadCertificate(issue("rsa1024", ...rsa(1024)))).toThrow(/1024-bit/);
     expect(() => loadCertificate(issue("k1", ...ec("secp256k1")))).toThrow(/secp256k1/);
   }, 30_000);
+
+  it("makes a self-signed certificate that OpenSSL accepts, for each key size", async () => {
+    for (const size of [2048, 3072, 4096] as const) {
+      const made = await generateCertificate(["nerdgram.example", "*.lab.example", "10.0.0.5", "fd00::1:2", "::ffff:10.1.2.3"], size);
+      const { info } = loadCertificate(made);
+      expect(info).toMatchObject({ subject: "NerdGram", selfSigned: true, caution: null });
+      expect(info.names).toEqual(["nerdgram.example", "*.lab.example", "10.0.0.5", "fd00::1:2", "::ffff:a01:203", "localhost", "127.0.0.1", "::1"]);
+      expect(Math.round((Date.parse(info.validTo) - Date.now()) / 86_400_000)).toBe(730);
+      fs.writeFileSync(certs.file("made.crt"), made.certificate!);
+      expect(made.certificate!.toString()).not.toContain("PRIVATE");
+      certs.openssl("verify", "-x509_strict", "-purpose", "sslserver", "-verify_hostname", "nerdgram.example", "-CAfile", "made.crt", "made.crt");
+      certs.openssl("verify", "-verify_ip", "fd00::1:2", "-CAfile", "made.crt", "made.crt");
+    }
+  }, 60_000);
+
+  it("refuses names and key sizes it cannot use", () => {
+    expect(readGenerateRequest({ names: [" Nerdgram.Example ", "10.0.0.5"], keySize: 8192 })).toEqual({ names: ["nerdgram.example", "10.0.0.5"], keySize: 8192 });
+    expect(readGenerateRequest({})).toEqual({});
+    for (const body of [{ keySize: 1024 }, { keySize: "4096" }, { names: "a" }, { names: ["300.1.1.1"] }, { names: ["a b"] }, { names: [""] }, { names: [5] }, { names: ["fe80::1%eth0"] }, { names: Array(51).fill("a") }]) {
+      expect(() => readGenerateRequest(body), JSON.stringify(body)).toThrow();
+    }
+  });
 
   it("checks dates and names", () => {
     const { info } = loadCertificate(pem("server"));
@@ -363,6 +386,71 @@ describe("HTTPS server", () => {
       expect(said).not.toContain(files().key);
     });
 
+    it("makes its own certificate, and renews it the same way after a restart", async () => {
+      let port = await start();
+      expect((await send("http", port, { path: "/api/https/certificate" })).status).toBe(404);
+      const made = await call("http", port, "POST", "/api/https/generate", { names: ["nerdgram.example"], keySize: 2048 });
+      expect(made.body).toMatchObject({ active: true, source: "settings", generated: { keySize: 2048 }, certificate: { selfSigned: true }, needsAllowing: ["nerdgram.example"] });
+      const first = httpsStatus().certificate!;
+      const trusted = async () => {
+        const file = await localFetch(`http://127.0.0.1:${port}/api/https/certificate`);
+        expect(file.headers.get("content-disposition")).toContain("nerdgram.crt");
+        return Buffer.from(await file.text());
+      };
+      const downloaded = await trusted();
+      expect(downloaded.toString()).not.toContain("PRIVATE");
+      expect((await send("https", port, { ca: downloaded })).status).toBe(200);
+      expect((await send("http", port)).status).toBe(403);
+
+      await closeServers(servers);
+      port = await start();
+      expect(httpsStatus().generated).toEqual({ keySize: 2048 });
+      const local = (body: unknown) =>
+        localFetch(`http://127.0.0.1:${port}/api/https/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      expect((await local({})).status).toBe(200);
+      const second = httpsStatus();
+      expect(second.certificate!.fingerprint).not.toBe(first.fingerprint);
+      expect(second).toMatchObject({ generated: { keySize: 2048 }, certificate: { names: first.names } });
+      expect((await send("https", port, { ca: await trusted() })).status).toBe(200);
+
+      // A renewal that cannot be saved leaves the working certificate alone.
+      expect((await local({ names: ["bad name"] })).status).toBe(400);
+      const folder = path.dirname(saved());
+      fs.renameSync(folder, `${folder}-kept`);
+      fs.writeFileSync(folder, "");
+      expect((await local({})).status).toBeGreaterThanOrEqual(400);
+      expect(httpsStatus().certificate!.fingerprint).toBe(second.certificate!.fingerprint);
+      expect((await localFetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+
+      const said = [...output.logs, ...output.errors, made.text].join("\n");
+      expect(said).not.toContain("PRIVATE");
+    }, 30_000);
+
+    it("keeps the expiry check for 12 hours, warns from 60 days, and checks again when the certificate changes", async () => {
+      const port = await start();
+      const ask = async (scheme: "http" | "https") => (await call(scheme, port, "GET", "/api/https/expiry")).body;
+      expect(await ask("http")).toMatchObject({ warning: null, local: true });
+      certs.issue("later", { days: 90 });
+      await call("http", port, "POST", "/api/https", files("later"));
+      const end = Date.parse(httpsStatus().certificate!.validTo);
+      const day = 86_400_000;
+      expect(httpsExpiry(end - 61 * day).warning).toBeNull();
+      // Inside the 12 hours the first answer is kept, even past the edge.
+      expect(httpsExpiry(end - 61 * day + EXPIRY_CHECK_MS - 1).warning).toBeNull();
+      const due = httpsExpiry(end - 60 * day);
+      expect(due.warning).toMatchObject({ daysLeft: 60, expired: false, source: "settings" });
+      expect(httpsExpiry(end - 60 * day + 1000).checkedAt).toBe(due.checkedAt);
+      expect(httpsExpiry(end - 60 * day + EXPIRY_CHECK_MS).checkedAt).not.toBe(due.checkedAt);
+      expect(httpsExpiry(end + day).warning).toMatchObject({ daysLeft: 0, expired: true });
+
+      await call("https", port, "POST", "/api/https", files("server"));
+      expect(await ask("https")).toMatchObject({ warning: { daysLeft: 19, source: "settings" } });
+      await call("https", port, "POST", "/api/https", files("later"));
+      expect(await ask("https")).toMatchObject({ warning: null });
+      const text = JSON.stringify(await call("https", port, "GET", "/api/https/expiry", undefined, { "X-Forwarded-For": "10.0.0.9" }));
+      expect(text).toContain('\\"local\\":false');
+    });
+
     it("uses the saved certificate after a restart, and stops when it is damaged", async () => {
       let port = await start();
       await call("http", port, "POST", "/api/https", files());
@@ -398,14 +486,14 @@ describe("HTTPS server", () => {
 
     it("is only for a person on this machine, and not where files decide", async () => {
       const port = await start();
-      for (const [method, target] of [["POST", "/api/https/check"], ["POST", "/api/https"], ["DELETE", "/api/https"]] as const) {
+      for (const [method, target] of [["POST", "/api/https/check"], ["POST", "/api/https"], ["POST", "/api/https/generate"], ["DELETE", "/api/https"]] as const) {
         const answer = await call("http", port, method, target, files(), { "X-Forwarded-For": "10.0.0.9" });
         expect(answer.body, target).toMatchObject({ code: "local_only" });
       }
       const install = process.env.NERDGRAM_INSTALL;
       process.env.NERDGRAM_INSTALL = "docker";
       try {
-        expect((await call("http", port, "POST", "/api/https", files())).body).toMatchObject({ code: "https_unavailable" });
+        for (const target of ["/api/https", "/api/https/generate"]) expect((await call("http", port, "POST", target, files())).body).toMatchObject({ code: "https_unavailable" });
       } finally {
         if (install === undefined) delete process.env.NERDGRAM_INSTALL;
         else process.env.NERDGRAM_INSTALL = install;
@@ -414,6 +502,7 @@ describe("HTTPS server", () => {
       const inside = await call("http", port, "POST", "/api/https", files());
       expect(inside.status).toBe(409);
       expect(inside.body.error).toMatch(/inside the diagram folder/);
+      expect((await call("http", port, "POST", "/api/https/generate", {})).status).toBe(409);
       await closeServers(servers);
       useFiles();
       const second = await start();
