@@ -195,7 +195,7 @@ For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on sta
 ### Server requirements
 
 - **Protected branches.** The account must be allowed to push to the branch. If it is not, use `--branch` or the **Branch** field to choose another one.
-- **Private certificates.** If your company signs its own certificates, set `NODE_EXTRA_CA_CERTS` to its certificate file and restart. The steps are in [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection).
+- **Private certificates.** If your company signs its own certificates, or the server has a self-signed one, add the certificate in Settings, **Trusted servers**. In Docker, use `nerdgram trust add`. No restart is needed. See [Trust another server](https.md#trust-another-server).
 - **Unencrypted addresses.** NerdGram asks before it uses `http://`, because the token and your documents can be read on the network.
 - **Public repositories.** NerdGram tells you when the server shows the repository without a sign-in.
 

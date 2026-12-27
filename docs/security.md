@@ -55,6 +55,8 @@ The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1
 
 Traffic is plain HTTP by default, which stays on this computer with the loopback bind. On a network, add a certificate and NerdGram uses HTTPS only, on the same port. A certificate that cannot be used stops startup instead of falling back to clear text. The private key is never logged or returned. See [HTTPS](https.md).
 
+NerdGram checks the certificate of every server it connects to, and has no setting that turns that off. [Trusted servers](https.md#trust-another-server) adds to the public authorities. Only the NerdGram machine can change the list. A CA in it can vouch for any server, so NerdGram shows the fingerprint and says so before it is added. In Docker the list is in the data folder, so anyone who can write to that folder can change it.
+
 ### Checks on every request
 
 The `Host` header has to be a name the server allows, including the API port (`192.168.1.10:8787` and `192.168.1.10` are the same name plus the port check). Loopback names are always allowed: `localhost`, `127.0.0.1`, and `::1`. A specific saved IP or `HOST` value is allowed as well.

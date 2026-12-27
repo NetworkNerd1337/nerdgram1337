@@ -472,7 +472,7 @@ export function classifyNetworkError(err: unknown): Error {
   if (isCertificateError(err)) {
     return httpFail(
       502,
-      `NerdGram does not trust the certificate of ${place()}. If a private authority signed it, set NODE_EXTRA_CA_CERTS to that authority's certificate file and restart NerdGram.`,
+      `NerdGram does not trust the certificate of ${place()}. If you know this server, add its certificate, or the one of the authority that signed it, in Settings, Trusted servers. Then try again.`,
       "tls",
     );
   }

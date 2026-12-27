@@ -25,6 +25,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_TLS_CERT`, `NERDGRAM_TLS_KEY`, `NERDGRAM_TLS_CA` | empty | Certificate, key, and CA files. With them, NerdGram uses HTTPS only. Settings can take a certificate instead. See [HTTPS](https.md) |
 | `NERDGRAM_TLS_PFX`, `NERDGRAM_TLS_PASSPHRASE_FILE` | empty | A PFX file instead, and a file that holds its password |
 | `NERDGRAM_HTTPS` | empty | `off` starts over plain HTTP whatever else is set |
+| `NODE_EXTRA_CA_CERTS` | unset | A Node.js variable. A PEM file of extra certificates to trust when NerdGram connects out. Settings, **Trusted servers** does the same without a restart. See [Trust another server](https.md#trust-another-server) |
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
 | `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
 | `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
@@ -84,7 +85,7 @@ The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the p
 
 ### Instance file
 
-A certificate added in Settings is kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md).
+A certificate added in Settings is kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md). The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are in `trusted-servers.json` beside it, or in the data folder in Docker.
 
 `NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved Host, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 
@@ -135,7 +136,7 @@ When `NERDGRAM_URL` is unset, `nerdgram` uses `http://127.0.0.1` and `PORT`, or 
 
 ## Settings
 
-The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the HTTPS certificate, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
+The Settings page is `/settings`. It is where this install keeps appearance, date and time format, the diagram folder, Host, the HTTPS certificate, trusted servers, the instance name, style presets, bookmarks, automation tokens, diagram checks, and Git sync. How each of those works is in [Features](features.md). The variables in the table above are for the process, not that page.
 
 ## See also
 

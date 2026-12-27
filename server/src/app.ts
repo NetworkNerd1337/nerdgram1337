@@ -39,6 +39,7 @@ import * as circuitInventories from "./circuits/store.js";
 import { requireHttps } from "./https/gate.js";
 import { readGenerateRequest } from "./https/generate.js";
 import { generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate } from "./https/state.js";
+import { addTrusted, previewTrusted, readTrustedUpload, removeTrusted, trustedStatus } from "./https/trusted.js";
 import { readCertificateUpload } from "./https/upload.js";
 import {
   buildAllowedHostnames,
@@ -423,6 +424,49 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       if (!localOnly(req, res)) return;
       await removeCertificate();
       res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  const trustedAnswer = (req: express.Request) => ({ ...trustedStatus(), local: isLocalRequest(req), docker: detectInstallKind() === "docker" });
+  const localTrust = (req: express.Request, res: express.Response): boolean => {
+    if (isLocalRequest(req)) return true;
+    res.status(403).json({
+      error: "Trusted servers can only be changed on the NerdGram machine. In Docker, run docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem to see the certificate, then add --yes to trust it.",
+      code: "local_only",
+    });
+    return false;
+  };
+
+  app.get("/api/trusted-servers", (req, res) => {
+    res.json(trustedAnswer(req));
+  });
+
+  app.post("/api/trusted-servers/check", (req, res) => {
+    try {
+      if (!localTrust(req, res) || !jsonObject(req, res)) return;
+      res.json({ certificates: previewTrusted(readTrustedUpload(req.body)) });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/trusted-servers", async (req, res) => {
+    try {
+      if (!localTrust(req, res) || !jsonObject(req, res)) return;
+      const added = await addTrusted(readTrustedUpload(req.body));
+      res.json({ ...trustedAnswer(req), added });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/trusted-servers/:id", async (req, res) => {
+    try {
+      if (!localTrust(req, res)) return;
+      const removed = await removeTrusted(req.params.id);
+      res.json({ ...trustedAnswer(req), removed });
     } catch (err) {
       sendError(res, err);
     }

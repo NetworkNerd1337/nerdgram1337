@@ -15,6 +15,7 @@ import {
   type BackupSettings,
 } from "../instanceConfig.js";
 import { listEditing } from "../locks.js";
+import { TRUSTED_FILE_NAME } from "../https/trusted.js";
 import { META_DIR_NAME, ensureDataRoot, resolveSafePath } from "../paths.js";
 import { atomicWriteText, httpFail, pathExists, resolveAvailablePath } from "../storage.js";
 import { MIRROR_DIR_NAME } from "../sync/constants.js";
@@ -58,6 +59,7 @@ const NAME = /^nerdgram-backup-([0-9a-f]{8})-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2}
 const LEFT_OUT = new Set([
   "github-token",
   "github-sync.json",
+  TRUSTED_FILE_NAME,
   "github-conflicts.json",
   "git-token",
   "git-sync.json",

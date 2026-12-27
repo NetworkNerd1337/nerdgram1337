@@ -27,6 +27,7 @@ import { ShortcutSettings } from "../components/ShortcutHost";
 import { SettingsCard, SettingsCardsProvider } from "../components/SettingsCard";
 import { useSettingsCards } from "../lib/settingsCardModel";
 import { BackupSettings } from "../components/BackupSettings";
+import { TrustedServersSettings } from "../components/TrustedServersSettings";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -43,6 +44,7 @@ const SETTINGS_LINKS = [
   ["style-presets", "Presets", "Style presets"],
   ["host", "Host", "Host"],
   ["https", "HTTPS", "HTTPS"],
+  ["trusted-servers", "Trusted", "Trusted servers"],
   ["diagram-folder", "Folder", "Diagram folder"],
   ["instance", "Name", "Instance name"],
   ["tokens", "Tokens", "Automation tokens"],
@@ -429,7 +431,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, HTTPS, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
+        Appearance, date and time format, style presets, the listen host, HTTPS, trusted servers, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
       </p>
       <SettingsAnchorBar />
 
@@ -441,6 +443,7 @@ export function SettingsPage() {
         <StylePresetsSettings />
         <HostSettings />
         <HttpsSettings />
+        <TrustedServersSettings />
         <DiagramFolderSettings githubSync={status?.enabled === true} />
         <InstanceSettings />
         <TokenSettings />

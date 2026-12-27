@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 export type ConfirmOptions = {
   title: string;
   message: ReactNode;
+  /** Lists and tables, which cannot go inside the message paragraph. They scroll when they are long. */
+  details?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Destructive actions use the danger button. Reload stays a normal confirm. */
@@ -23,6 +25,7 @@ const FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), selec
 export function ConfirmDialog({
   title,
   message,
+  details,
   confirmLabel = "OK",
   cancelLabel = "Cancel",
   danger = false,
@@ -99,6 +102,7 @@ export function ConfirmDialog({
       >
         <h3 id={titleId}>{title}</h3>
         <p>{message}</p>
+        {details ? <div className="confirm-details" tabIndex={0}>{details}</div> : null}
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" data-confirm-cancel="" onClick={() => cancelRef.current()}>
             {cancelLabel}

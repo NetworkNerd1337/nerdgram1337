@@ -75,6 +75,7 @@ Host, the HTTPS certificate, the instance id, the instance name, and the chosen 
 - Docker, and a home directory on `/tmp`, use `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set.
 - A copy at `<data>/.meta/instance.json` lets the only container keep its name, Host, and id across a recreate. A second live container does not rewrite that copy. It takes a new id only while `.meta/instance-lock.json` for that id is still fresh. The image's `HOST=0.0.0.0` still chooses the bind.
 - A certificate added in Settings is in the `https` folder beside that file. Each computer needs [its own](https.md#several-installs-on-one-library).
+- The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are beside that file too, so add them on each computer. Containers that share a volume share that list.
 - Changing Host on one computer does not change the others. Host and Diagram folder both apply on the next start. Save both, then restart once. The restart note shows only while the saved value differs from the value this process started with.
 
 ## What stays in the browser

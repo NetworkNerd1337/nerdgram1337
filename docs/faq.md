@@ -13,6 +13,7 @@ Short answers to the questions that come up first, with a link to the page that 
 - [What is a cable map?](#what-is-a-cable-map)
 - [Can I use another port or host?](#can-i-use-another-port-or-host)
 - [Can I use HTTPS?](#can-i-use-https)
+- [How does NerdGram trust another server?](#how-does-nerdgram-trust-another-server)
 - [Docker or npm, and how do I upgrade?](#docker-or-npm-and-how-do-i-upgrade)
 - [Where are my files stored?](#where-are-my-files-stored)
 - [How do I feed it from other tools?](#how-do-i-feed-it-from-other-tools)
@@ -56,6 +57,10 @@ Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1`
 ## Can I use HTTPS?
 
 Yes. It is optional. Add a certificate, its private key, and the CA certificate in Settings, HTTPS. From then on the web UI, the API, and MCP use HTTPS only. Without one, NerdGram uses plain HTTP. If you have no certificate, NerdGram can make a self-signed one, and each browser asks you to accept it. A guide also shows how to make one that devices trust, with macOS, Windows, or Linux. See [HTTPS](https.md).
+
+## How does NerdGram trust another server?
+
+Add its certificate, or the CA that signed it, in Settings, **Trusted servers**. This is for a server NerdGram connects to, such as a company Git server with a private or self-signed certificate. It works at once. The CA certificate box in the HTTPS card is only for NerdGram's own certificate. See [Trust another server](https.md#trust-another-server).
 
 ## Docker or npm, and how do I upgrade?
 

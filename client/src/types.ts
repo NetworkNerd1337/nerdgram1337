@@ -247,6 +247,27 @@ export type HttpsExpiry = {
   local: boolean;
 };
 
+/** A certificate of another server, or of the authority that signed it. */
+export type TrustedCertificate = {
+  id: string;
+  subject: string;
+  issuer: string;
+  fingerprint: string;
+  validTo: string;
+  expired: boolean;
+  /** It can vouch for any server, not only one. */
+  authority: boolean;
+};
+
+export type TrustedStatus = {
+  supported: boolean;
+  certificates: TrustedCertificate[];
+  problem: string | null;
+  restartNeeded: boolean;
+  local: boolean;
+  docker: boolean;
+};
+
 /** Files as base64. */
 export type CertificateUpload = { certificate?: string; key?: string; ca?: string; pfx?: string; passphrase?: string };
 

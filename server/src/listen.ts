@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { closeHttpsOn, serveHttpsOn } from "./https/gate.js";
 import { announceHttps, httpsActive, httpsScheme, httpsStatus, startHttps, stopHttps } from "./https/state.js";
+import { loadTrusted, unloadTrusted } from "./https/trusted.js";
 import { createApp, type CreateAppOptions, type ListenPort } from "./app.js";
 import { bootBackgroundTasks, shutdownBackgroundTasks } from "./boot.js";
 import { startPresence } from "./instancePresence.js";
@@ -91,6 +92,7 @@ export async function gracefulShutdown(servers: readonly Server[]): Promise<void
   await closeServers(servers, { drain: true });
   stopHttps();
   await shutdownBackgroundTasks();
+  unloadTrusted();
   await closeRenderer();
 }
 
@@ -112,6 +114,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
   const portRef: ListenPort = options.portRef ?? { port };
   ensureDataRoot();
   startHttps({ development: mode === "development" });
+  loadTrusted();
   const saved = await readSavedListenHost();
   if (saved.invalid) {
     console.error(

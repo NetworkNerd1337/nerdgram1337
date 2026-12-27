@@ -36,6 +36,8 @@ import type {
   HttpsCertificate,
   HttpsExpiry,
   HttpsStatus,
+  TrustedCertificate,
+  TrustedStatus,
   SyncStatus,
   TemplateSummary,
   ThumbnailPayload,
@@ -948,6 +950,12 @@ export const api = {
       },
     ),
   https: () => request<HttpsStatus>("/api/https"),
+  trustedServers: () => request<TrustedStatus>("/api/trusted-servers"),
+  checkTrustedServer: (certificate: string) =>
+    request<{ certificates: TrustedCertificate[] }>("/api/trusted-servers/check", { method: "POST", body: JSON.stringify({ certificate }) }),
+  addTrustedServer: (certificate: string) =>
+    request<TrustedStatus & { added: TrustedCertificate[] }>("/api/trusted-servers", { method: "POST", body: JSON.stringify({ certificate }) }),
+  removeTrustedServer: (id: string) => request<TrustedStatus>(`/api/trusted-servers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   checkCertificate: (upload: CertificateUpload) =>
     request<{ certificate: HttpsCertificate; needsAllowing: string[] }>("/api/https/check", { method: "POST", body: JSON.stringify(upload) }),
   saveCertificate: (upload: CertificateUpload) => request<HttpsStatus>("/api/https", { method: "POST", body: JSON.stringify(upload) }),

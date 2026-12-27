@@ -114,6 +114,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   token: ["name", "scope"],
   sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
+  trust: ["yes"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
 };
@@ -150,6 +151,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   token: 2,
   sync: 2,
   backup: 2,
+  trust: 2,
   doctor: 0,
   mcp: 0,
 };
@@ -196,6 +198,9 @@ Usage
   nerdgram backup set [--folder <path>] [--every daily|weekly|off] [--keep n]
   nerdgram backup restore <name|latest> [--in-place [--yes]]
   nerdgram sync disconnect
+  nerdgram trust list
+  nerdgram trust add <file|-> [--yes]
+  nerdgram trust remove <fingerprint>
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
   nerdgram generate --path Diagram.mmd --data neighbors.lldp --format lldp --local-device edge-sw
@@ -328,6 +333,11 @@ documents turns cable maps, circuit inventories, change runbooks, rack
 elevations, and IP and VLAN plans on or off. login, server, and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
+trust keeps the certificates of other servers that NerdGram connects to, such as
+a company Git server. add shows what the file holds and changes nothing until
+--yes. A dash reads the file from stdin. It is not the certificate of NerdGram
+itself. add and remove accept only a connection from this machine. In Docker,
+run them with docker exec.
 NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
 or 8787 when PORT is unset. --url overrides that.
 replace prints a preview. --yes applies it and saves each diagram, so the
@@ -728,6 +738,53 @@ async function backupCommand(parsed: Parsed, io: Io): Promise<number> {
     return 0;
   }
   throw new CliError("Usage: nerdgram backup status|now|set|restore. Run nerdgram help for the options.");
+}
+
+type TrustedItem = { subject: string; issuer: string; fingerprint: string; validTo: string; expired: boolean; authority: boolean };
+
+function trustedText(item: TrustedItem): string {
+  return [
+    item.subject,
+    `  Issued by:   ${item.issuer}`,
+    `  Trusts:      ${item.authority ? "every server this authority signed" : "only the server that uses this certificate"}`,
+    `  ${item.expired ? "Expired:    " : "Valid until:"} ${item.validTo.slice(0, 10)}`,
+    `  SHA-256:     ${item.fingerprint}`,
+  ].join("\n");
+}
+
+async function trustCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [sub, target] = parsed.positionals;
+  const { base } = configOf(parsed.flags, io.env);
+  const json = isJson(parsed.flags);
+  if (sub === "list") {
+    const body = (await callApi(base, "", "GET", "/api/trusted-servers")).json as { certificates: TrustedItem[]; problem: string | null };
+    const list = body.certificates.length > 0 ? body.certificates.map(trustedText).join("\n\n") : "No certificates were added. NerdGram trusts the public authorities that come with Node.js.";
+    writeOut(io, json, body as Record<string, unknown>, `${body.problem ? `${body.problem}\n\n` : ""}${list}\n`);
+    return body.problem ? 1 : 0;
+  }
+  if (sub === "add") {
+    if (!target) throw new CliError("Usage: nerdgram trust add <file|-> [--yes]");
+    const file = target === "-" ? (io.stdin === undefined ? await readStdinBytes() : Buffer.from(io.stdin)) : await fs.readFile(target).catch((err: NodeJS.ErrnoException) => {
+      throw new CliError(`Could not read ${target} (${err.code ?? "error"}).`);
+    });
+    const payload = { certificate: file.toString("base64") };
+    if (parsed.flags.get("yes") !== true) {
+      const found = (await callApi(base, "", "POST", "/api/trusted-servers/check", payload)).json as { certificates: TrustedItem[] };
+      writeOut(io, json, found, `${found.certificates.map(trustedText).join("\n\n")}\n\nNothing was changed. Compare the fingerprint with the one from the server's owner, then run it again with --yes.\n`);
+      return 0;
+    }
+    const result = (await callApi(base, "", "POST", "/api/trusted-servers", payload)).json as { added: TrustedItem[] };
+    writeOut(io, json, result, `Trusted now, with no restart:\n${result.added.map(trustedText).join("\n\n")}\n`);
+    return 0;
+  }
+  if (sub === "remove") {
+    const id = (target ?? "").replaceAll(":", "");
+    if (!/^[0-9a-f]{64}$/i.test(id)) throw new CliError("Usage: nerdgram trust remove <fingerprint>. nerdgram trust list shows the SHA-256 fingerprints.");
+    const result = (await callApi(base, "", "DELETE", `/api/trusted-servers/${id}`)).json as { removed: TrustedItem; restartNeeded: boolean };
+    writeOut(io, json, result, `Removed ${result.removed.subject}.${result.restartNeeded ? " Restart NerdGram to finish." : ""}\n`);
+    return 0;
+  }
+  throw new CliError("Usage: nerdgram trust list|add|remove. Run nerdgram help for the options.");
 }
 
 async function templateCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2182,12 +2239,16 @@ async function refreshCommand(parsed: Parsed, io: Io): Promise<void> {
   writeOut(io, isJson(parsed.flags), body, `Refreshed ${body.path}`);
 }
 
-async function readStdin(): Promise<string> {
+async function readStdinBytes(): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) {
     chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+async function readStdin(): Promise<string> {
+  return (await readStdinBytes()).toString("utf8");
 }
 
 async function convertCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2562,6 +2623,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return await syncCommand(parsed, streams);
       case "backup":
         return await backupCommand(parsed, streams);
+      case "trust":
+        return await trustCommand(parsed, streams);
       case "doctor":
         return await doctorCommand(streams, parsed.flags);
       case "mcp":
