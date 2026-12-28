@@ -139,12 +139,13 @@ Git and ZIP examples in this section still write the tag as `vX.Y.Z`. Those Git 
 ```bash
 git fetch origin tag vX.Y.Z
 git checkout vX.Y.Z
-npm run install:all
+npm ci --prefix server
+npm ci --prefix client
 npm run build
 npm start
 ```
 
-**Update now** on that detached checkout checks out the newer stable tag, still detached, and only when the new tag is a fast-forward from the commit you have. It does not create a branch and it does not merge into `main`. Leave **Update now** alone when you want to remain on the tag you checked out. To move on purpose, fetch and `git checkout` the other tag, then `npm run install:all` again. To go back to development, `git checkout main`.
+**Update now** on that detached checkout checks out the newer stable tag, still detached, and only when the new tag is a fast-forward from the commit you have. It does not create a branch and it does not merge into `main`. Leave **Update now** alone when you want to remain on the tag you checked out. To move on purpose, fetch and `git checkout` the other tag, then install and build again. To go back to development, `git checkout main`.
 
 **Update now** does not run on any other branch. The message tells you to check out `main`. It also does not run when the tree is dirty, when `origin` is not this repository, or when the release is not a fast-forward. The recovery if `npm ci` dies in the middle is in [In-app updates](upgrading.md#in-app-updates).
 
@@ -152,7 +153,7 @@ npm start
 
 `https://github.com/NetworkNerd1337/NerdGram1337/archive/refs/tags/vX.Y.Z.zip`
 
-There is no **Update now**. Extract it, run `npm run install:all`, and keep your `diagrams/` folder or the same `NERDGRAM_DATA_DIR`, as in [Update a ZIP copy](upgrading.md#update-a-zip-copy). An archive of `main` is not a release.
+There is no **Update now**. Extract it, run `npm ci --prefix server`, `npm ci --prefix client`, and `npm run build`, and keep your `diagrams/` folder or the same `NERDGRAM_DATA_DIR`, as in [Update a ZIP copy](upgrading.md#update-a-zip-copy). An archive of `main` is not a release.
 
 ## What the update check offers
 

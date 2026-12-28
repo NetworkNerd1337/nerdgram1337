@@ -289,24 +289,33 @@ From the project root, with the app stopped (`npm stop`, or Ctrl+C in its window
 git pull
 ```
 
-2. Install again. The pull can change lockfiles.
+2. Install and build again. The pull can change the code and the lockfiles.
 
 ```bash
-npm run install:all
+npm ci --prefix server
+npm ci --prefix client
+npm run build
 ```
 
-3. Start the same way you were running it: `npm run dev`, or `npm run build` and then `npm start`.
+3. Start it with `npm start`. For development, run `npm ci` and then `npm run dev` instead.
 
 A clean git clone whose `origin` is this repository can do the same fetch, fast-forward, `npm ci`, and build from **Update now** in About. You still restart afterwards. See [In-app updates](#in-app-updates). `npm ci` replaces `node_modules` under the running process. If the process dies in the middle, the error names the previous commit and the recovery is `git reset --keep <previous>` from the project root, then the three `npm ci` commands and `npm run build` again. Diagrams are untouched.
 
 ## Update a ZIP copy
 
-There is no **Update now** for a ZIP. About shows the hand steps.
+There is no **Update now** for a ZIP. When a newer release is out, select **upgrade available** beside the version in About to see these steps.
 
 1. Download a fresh ZIP from [main.zip](https://github.com/NetworkNerd1337/NerdGram1337/archive/refs/heads/main.zip) or from the release page, and extract it to a new folder. GitHub names a `main` archive `NerdGram1337-main`.
-2. `cd` into that folder and run `npm run install:all`. The ZIP does not include `node_modules`.
-3. If your diagrams are still in the old project's `diagrams/` folder, copy that folder into the new project, including the hidden `.meta` directory. If you set `NERDGRAM_DATA_DIR`, point the new copy at the same path and leave the files where they are.
-4. Start with `npm run dev`, or `npm run build` and `npm start`.
+2. `cd` into that folder, then install and build. The ZIP does not include `node_modules`.
+
+```bash
+npm ci --prefix server
+npm ci --prefix client
+npm run build
+```
+
+3. Stop the old NerdGram: run `npm stop` in the old folder, or press Ctrl+C in its window. If your diagrams are still in the old project's `diagrams/` folder, copy that folder into the new project, including the hidden `.meta` directory. If you set `NERDGRAM_DATA_DIR`, point the new copy at the same path and leave the files where they are.
+4. In the new folder, run `npm start`.
 
 
 ## In-app updates
