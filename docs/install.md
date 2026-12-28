@@ -6,7 +6,7 @@ Run NerdGram with Docker, or with Node.js on the machine.
 
 ## Quick start
 
-Run NerdGram with Docker, or with Node.js on the machine. Docker is the install to use when you want the app. Node.js is how you develop it, and it is also a full install when you do not want Docker. Use one of them at a time. Development and production both want port **8787**.
+Run NerdGram with Docker, or with Node.js on the machine. Docker needs no build and updates with one pull. Node.js is a full install too, and it is how you develop NerdGram. Use one of them at a time. Both want port **8787**.
 
 The app is for you, on your personal machine. It is a single-user tool, not a client/server product. The API is a tool port: a conduit other programs can call on demand, not an always-on multi-user server. The [security model](security.md#security-model) is why every Docker command below publishes `127.0.0.1:8787:8787`, and why a Node install leaves `HOST` unset unless you want that tool port on the local network.
 
@@ -286,7 +286,45 @@ That runs `npm install && npm install --prefix client && npm install --prefix se
 
 npm 11 can warn that an install script is not covered by `allowScripts`. Puppeteer, installed under `server/` and by `npm install -g nerdgram1337`, uses its postinstall script to download Chrome. The warning means npm has not yet classified that script. Chrome still downloads, and offline PNG render still works, including when `PUPPETEER_CACHE_DIR` was empty before the install. The same note is in [the command-line tool](cli.md#install). If a later export or render says Chrome is missing, run `npx puppeteer browsers install` from `server/`. To let that script run on the next install, from `server/` run `npm install-scripts approve puppeteer` and then `npm install`.
 
-**5. Run in development.**
+**5. Build, and start.** The build makes the static files. `npm start` then serves the UI and the API from one process.
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+`npm run build` runs the client build (`tsc -b && vite build`, output `client/dist/`) and then the server build (`tsc`, output `server/dist/`). It does not start the server. `npm start` runs `node dist/index.js` in `server/`. It does not set `NODE_ENV`. When `client/dist` exists, Express serves those files and sends other non-API routes to `client/dist/index.html`.
+
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787) or [http://localhost:8787](http://localhost:8787). NerdGram runs in that window. Leave it open, because closing it stops NerdGram. A successful start prints the address, the data folder, and the version. After you change or update the code, run `npm run build`, then `npm restart`.
+
+`npm start` before a successful build fails because `server/dist/index.js` does not exist yet:
+
+```text
+Error: Cannot find module '.../server/dist/index.js'
+```
+
+Run `npm run build` from the project root, then `npm start` again.
+
+**6. Stop and restart.** Press **Ctrl+C** in the window NerdGram runs in. Or use these from any other terminal, in the project root:
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Starts NerdGram in this window |
+| `npm stop` | Stops the NerdGram that was started from this folder. Open saves and Git sync finish first, and the command returns when NerdGram has ended |
+| `npm restart` | Stops it if it runs, then starts it in this window |
+
+You do not need `install:all` or `npm run build` again unless the code changed.
+
+- `npm stop` stops only a NerdGram that you started from this folder. It leaves other installs alone, including one on the same shared diagram folder. Run it as the same user. If you set `NERDGRAM_INSTANCE_FILE`, set it for `npm stop` too.
+- If you run two from one folder on different ports, name one: `PORT=8790 npm stop`. In PowerShell, `$env:PORT = "8790"` first.
+- `npm restart` uses the variables of the terminal you run it in. If you started NerdGram with `PORT` or a `NERDGRAM_` variable, set it there too.
+- It does not stop a container or `npm run dev`, and says how to stop those. When a service such as systemd starts NerdGram, stop and restart the service instead.
+- A NerdGram older than this command cannot be reached by it. Stop that one with Ctrl+C once.
+
+**7. Run in development.** Only when you want to change NerdGram's code. Changes show as you save them. Stop `npm start` first, because both want port 8787.
 
 ```bash
 npm run dev
@@ -321,7 +359,7 @@ Leave the terminal open. A successful start looks like this (the Vite version, t
 
 The health check returns JSON with `"ok": true`, `dataDir`, `version`, `commit`, and `installKind`.
 
-**6. Stop, and start again later.** Press **Ctrl+C** in that terminal. Both processes exit, with lines like:
+To stop development, press **Ctrl+C** in that terminal. Both processes exit, with lines like:
 
 ```text
 [client] npm run dev --prefix client exited with code SIGINT
@@ -329,25 +367,6 @@ The health check returns JSON with `"ok": true`, `dataDir`, `version`, `commit`,
 ```
 
 Closing the terminal stops the app too. To start again, `cd` to the same root and run `npm run dev`. You do not need `install:all` again unless the code or `node_modules` changed.
-
-**7. Run in production.** This builds static files and serves the UI and the API from one process. Stop the dev server first. Both modes want port 8787.
-
-```bash
-npm run build
-npm start
-```
-
-`npm run build` runs the client build (`tsc -b && vite build`, output `client/dist/`) and then the server build (`tsc`, output `server/dist/`). It does not start the server. `npm start` runs `node dist/index.js` in `server/`. It does not set `NODE_ENV`. When `client/dist` exists, Express serves those files and sends other non-API routes to `client/dist/index.html`.
-
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787) or [http://localhost:8787](http://localhost:8787). There is no Vite server, so port 5173 will not respond. The log matches the dev server lines above, and `Server module dir` ends in `server/dist`. `npm start` does not watch files. After you change code, press Ctrl+C, run `npm run build`, then `npm start`.
-
-`npm start` before a successful build fails because `server/dist/index.js` does not exist yet:
-
-```text
-Error: Cannot find module '.../server/dist/index.js'
-```
-
-Run `npm run build` from the project root, then `npm start` again.
 
 **Unsupported.** A diagram folder in iCloud Drive, Dropbox, OneDrive, Google Drive, or any other cloud-synced or on-demand folder is not supported. Cloud-only placeholder files cannot be downloaded through a Docker bind mount, so reads fail. SMB and NFS shares are supported. Use a local folder or an SMB (Samba or Windows file share) or NFS share. The reason is in [Why cloud-synced folders are unsupported](troubleshooting.md#why-cloud-synced-folders-are-unsupported).
 

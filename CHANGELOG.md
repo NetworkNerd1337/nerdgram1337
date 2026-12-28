@@ -6,6 +6,8 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+- **Added:** `npm stop` stops a NerdGram that runs with Node.js, from any terminal in its folder. Open saves and Git sync finish first. `npm restart` stops it and starts it again. Neither one touches another install, a container, or `npm run dev`. See [Node.js](docs/install.md#nodejs). (#1056)
+- **Docs:** The Node.js steps in the README and the install guide now lead with install, build, start, stop, and restart. `npm run dev` is a separate step for changing the code. (#1056)
 - **Added:** **Renew automatically** in **Settings**, **HTTPS**, for a self-signed certificate that NerdGram made. It is off by default. With it on, NerdGram makes the next certificate 10 days before the current one ends, with the same names and key size and no restart, and the 60-day warning is shown only when a renewal fails. Each browser warns once more after a renewal, and a script that trusts the old certificate file needs the new one. See [Automatic renewal](docs/https.md#automatic-renewal). (#1054)
 
 ## 3.5.5 "Lodestar" - 2026-12-27

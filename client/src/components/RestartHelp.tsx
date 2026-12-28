@@ -12,9 +12,9 @@ function NodeSteps({ status, port }: { status: HttpsStatus; port: string }) {
   return (
     <>
       <ol className="sync-steps">
-        <li>Save open work. In the terminal window where NerdGram runs, press <kbd className="kbd">Ctrl+C</kbd>. That stops it.</li>
+        <li>Save open work. In the terminal window where NerdGram runs, press <kbd className="kbd">Ctrl+C</kbd>. Or run <code>npm stop</code> in the NerdGram folder, from any terminal.</li>
         {names.length > 0 ? <li>Other computers need <strong>Host</strong> set in Settings too. Save it first, so one restart covers both.</li> : null}
-        <li>In the same window, in the NerdGram folder, start it again{names.length > 0 ? " with the new settings" : ""}.</li>
+        <li>In the NerdGram folder, start it again{names.length > 0 ? " with the new settings" : ""}.</li>
       </ol>
       {shells.map((shell) => {
         const item = nodeStart(shell, names, port, status.disabled === "environment");
@@ -22,7 +22,7 @@ function NodeSteps({ status, port }: { status: HttpsStatus; port: string }) {
       })}
       <p className="https-help">
         {names.length > 0 ? "If you already set either one, keep its values and add these after a comma. " : ""}
-        A variable set this way lasts for that start or that window. If a service starts NerdGram, such as systemd or Windows Task Scheduler, set the variable
+        With nothing to change, <code>npm restart</code> does both steps. A variable set this way lasts for that start or that window. If a service starts NerdGram, such as systemd or Windows Task Scheduler, set the variable
         there and restart the service.
       </p>
     </>

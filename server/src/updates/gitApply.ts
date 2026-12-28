@@ -186,7 +186,7 @@ export async function applyGitUpdate(options: {
   const instructions =
     mode === "development"
       ? "Stop this process with Ctrl+C, then from the project root run npm run dev. Reload this page after it is listening."
-      : "Stop this process with Ctrl+C, then from the project root run npm start. Reload this page after it is listening.";
+      : "From the project root run npm restart. Or stop this process with Ctrl+C, then run npm start. Reload this page after it is listening.";
   progress("done", "Update finished. Restart NerdGram, then reload this page.");
   return {
     ok: true,

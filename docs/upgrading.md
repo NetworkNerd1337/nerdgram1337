@@ -270,7 +270,7 @@ Keep the volume mounted on `/data`.
 
 ## Update a git clone
 
-From the project root, with the app stopped (Ctrl+C):
+From the project root, with the app stopped (`npm stop`, or Ctrl+C in its window):
 
 1. Pull tracked files. Diagrams you created under `diagrams/` stay put, because git ignores those extra files and ignores `diagrams/.meta/`. The sample diagrams are tracked. If you edited one of them, including `diagrams/WAN.mmd` or `diagrams/Sites/Atlanta.mmd`, git may stop and ask you to handle those local edits before the pull can finish.
 
@@ -324,7 +324,7 @@ git reset --keep <previous>
 
 Then run `npm ci`, `npm ci --prefix client`, `npm ci --prefix server`, and `npm run build` again. Your diagrams are untouched.
 
-After a successful update, stop the process and start it again (`npm run dev`, or `npm start` for a production build), then reload the page.
+After a successful update, run `npm restart` in the project folder, then reload the page. For `npm run dev`, press Ctrl+C and run it again. When you update from 3.5.5 or earlier, stop that older NerdGram with Ctrl+C first. It does not know `npm stop`.
 
 **Docker.** The app does not update itself inside the container. **Show upgrade steps** copies the pull, stop, remove, and run commands. See [Upgrading](#upgrading). **Check again** after you recreate the container says whether the running version matches that release.
 
