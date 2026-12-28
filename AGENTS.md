@@ -43,7 +43,7 @@ Cable maps is the pattern for how a new tool looks and how it fits the app. Copy
 ## Repo map
 
 ```
-package.json            root scripts: dev, build, start, lint, test, version:check, version:sync
+package.json            root scripts: dev, build, start, stop, lint, test, version:check, version:sync
 CHANGELOG.md            release notes. Pending work goes under ## Unreleased
 Dockerfile              multi-stage image, pinned node:24 bookworm-slim, user nerdgram (uid 1001)
 compose.yaml            published image at :latest. Do not pin this line

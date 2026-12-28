@@ -40,6 +40,8 @@ Bug reports and feature requests use the forms in `.github/ISSUE_TEMPLATE/`. Bla
 | `npm run dev` | API on 127.0.0.1:8787 and Vite on localhost:5173. |
 | `npm run build` | Client `dist/` and server `dist/`. |
 | `npm start` | Production server. |
+| `npm stop` | Stop the production server that was started from this folder. `server/src/stopChannel.ts` opens a socket file, or a named pipe on Windows, beside the instance file. No port and no API route. |
+| `npm restart` | `npm stop`, then `npm start`. npm does this itself. |
 | `npm test` | Server Vitest, then client Vitest. |
 | `npm run lint` | Oxlint in `client/`. |
 | `npm run version:check` | Versions, the `nerdgram1337` package name, Dockerfile, and compose.build.yaml. `compose.yaml` must use `:latest`. Doc image tags are not checked. |

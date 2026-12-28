@@ -343,7 +343,7 @@ Most certificate changes need no restart. The HTTPS card says so under **Do I ne
 | Host in Settings | Stop and start | Not available |
 | A mounted folder or a port | | Replace the container |
 
-**Node.** Save open work. In the terminal window where NerdGram runs, press Ctrl+C. Set the variable and run `npm start` in the NerdGram folder. If a service starts NerdGram, such as systemd or Windows Task Scheduler, set the variable there and restart the service.
+**Node.** Save open work. In the terminal window where NerdGram runs, press Ctrl+C. Or run `npm stop` in the NerdGram folder, from any terminal. Set the variable and run `npm start` in the NerdGram folder. With nothing to set, `npm restart` does both. See [Stop and restart](install.md#nodejs). If a service starts NerdGram, such as systemd or Windows Task Scheduler, set the variable there and restart the service.
 
 **Docker.** A container keeps the settings it was created with. `docker stop` then `docker start`, `docker restart`, and `docker compose restart` all bring back the same container with the **old** settings. To use a changed one, replace the container.
 

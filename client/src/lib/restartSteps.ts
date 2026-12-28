@@ -13,7 +13,7 @@ function nameSettings(names: readonly string[], port: string): [string, string][
   ];
 }
 
-/** Run in the NerdGram folder, after Ctrl+C. */
+/** Run in the NerdGram folder, after it has stopped. */
 export function nodeStart(shell: NodeShell, names: readonly string[], port: string, httpsOff = false): RestartCommand {
   const settings = nameSettings(names, port);
   if (shell === "powershell") {

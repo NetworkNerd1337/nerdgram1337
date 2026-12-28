@@ -34,7 +34,7 @@ Questions and ideas go to [Discussions](https://github.com/NetworkNerd1337/NerdG
 
 ## Quick start
 
-Run NerdGram with Docker, or with Node.js on the machine. Docker is the install to use when you want the app. Node.js is how you develop it, and it is also a full install when you do not want Docker. Use one of them at a time. Development and production both want port **8787**.
+Run NerdGram with Docker, or with Node.js on the machine. Docker needs no build and updates with one pull. Node.js is a full install too, and it is how you develop NerdGram. Use one of them at a time. Both want port **8787**.
 
 The full install is in [Install](docs/install.md).
 
@@ -84,17 +84,35 @@ git clone https://github.com/NetworkNerd1337/NerdGram1337.git
 cd NerdGram1337
 ```
 
+Install the dependencies and build. Do this once, and again after you update the code.
+
 ```bash
 npm run install:all
 ```
 
 ```bash
-npm run dev
+npm run build
 ```
 
-Use [http://localhost:5173](http://localhost:5173).
+Start NerdGram, and open [http://localhost:8787](http://localhost:8787):
 
-The full Node.js steps are in [Install](docs/install.md#nodejs).
+```bash
+npm start
+```
+
+It runs in that window until you stop it. Stop it with Ctrl+C, or from any other terminal in the same folder:
+
+```bash
+npm stop
+```
+
+Stop it and start it again:
+
+```bash
+npm restart
+```
+
+To change NerdGram's code, use `npm run dev` instead. The full steps are in [Install](docs/install.md#nodejs).
 
 ## Features
 

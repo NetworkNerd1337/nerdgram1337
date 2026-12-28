@@ -31,7 +31,7 @@ If the API port is taken, the server exits and prints:
 Error: listen EADDRINUSE: address already in use 127.0.0.1:8787
 ```
 
-A previous `npm run dev` or `npm start` is usually still running in another terminal. Switch to that terminal and press Ctrl+C, then start the app again. Do not run `npm run dev` and `npm start` at the same time. They both listen on 127.0.0.1 port 8787. A container published on that same host port collides with them too.
+A previous `npm run dev` or `npm start` is usually still running in another terminal. For `npm start`, run `npm stop` in the project folder. For `npm run dev`, switch to that terminal and press Ctrl+C. Then start the app again. Do not run `npm run dev` and `npm start` at the same time. They both listen on 127.0.0.1 port 8787. A container published on that same host port collides with them too.
 
 If Vite's port is taken, it does not exit. It prints:
 
