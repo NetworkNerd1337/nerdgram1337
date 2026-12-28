@@ -277,12 +277,13 @@ The root scripts call `client/package.json` and `server/package.json` with `--pr
 **4. Install dependencies.**
 
 ```bash
-npm run install:all
+npm ci --prefix server
+npm ci --prefix client
 ```
 
-That runs `npm install && npm install --prefix client && npm install --prefix server`. Root installs `concurrently` into `node_modules/`. Client installs React, Vite, and mermaid.js into `client/node_modules/`. Server installs Express and the server toolchain into `server/node_modules/`. The three `node_modules` folders together are roughly 900 MB, and on a typical connection the command takes a couple of minutes. The server install also downloads Puppeteer's chrome-headless-shell (about 260 MB) into Puppeteer's cache at `~/.cache/puppeteer`, or into `PUPPETEER_CACHE_DIR` when that is set.
+`npm ci` installs exactly the versions in the lockfiles and does not change them. Client installs React, Vite, and mermaid.js into `client/node_modules/`. Server installs Express and the server toolchain into `server/node_modules/`. The two `node_modules` folders together are roughly 900 MB, and on a typical connection the commands take a couple of minutes. The server install also downloads Puppeteer's chrome-headless-shell (about 260 MB) into Puppeteer's cache at `~/.cache/puppeteer`, or into `PUPPETEER_CACHE_DIR` when that is set.
 
-`npm install -g nerdgram1337` downloads that same shell, because the CLI package depends on puppeteer. You will see three install reports, each with a line like `added N packages`. Depending on the npm version and config, an audit summary may follow that line, or it may not appear at all. If the server summary lists high-severity findings, including ones that come from puppeteer, that is expected and the install still succeeded. The command does not start the app. Run it again after you update the code, delete a `node_modules` folder, or see a missing-package error. A finished install leaves `git status` clean.
+`npm install -g nerdgram1337` downloads that same shell, because the CLI package depends on puppeteer. You will see two install reports, each with a line like `added N packages`. Depending on the npm version and config, an audit summary may follow that line, or it may not appear at all. If the server summary lists high-severity findings, including ones that come from puppeteer, that is expected and the install still succeeded. These commands do not start the app. Run them again after you update the code, delete a `node_modules` folder, or see a missing-package error. A finished install leaves `git status` clean.
 
 npm 11 can warn that an install script is not covered by `allowScripts`. Puppeteer, installed under `server/` and by `npm install -g nerdgram1337`, uses its postinstall script to download Chrome. The warning means npm has not yet classified that script. Chrome still downloads, and offline PNG render still works, including when `PUPPETEER_CACHE_DIR` was empty before the install. The same note is in [the command-line tool](cli.md#install). If a later export or render says Chrome is missing, run `npx puppeteer browsers install` from `server/`. To let that script run on the next install, from `server/` run `npm install-scripts approve puppeteer` and then `npm install`.
 
@@ -298,7 +299,7 @@ npm start
 
 `npm run build` runs the client build (`tsc -b && vite build`, output `client/dist/`) and then the server build (`tsc`, output `server/dist/`). It does not start the server. `npm start` runs `node dist/index.js` in `server/`. It does not set `NODE_ENV`. When `client/dist` exists, Express serves those files and sends other non-API routes to `client/dist/index.html`.
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787) or [http://localhost:8787](http://localhost:8787). NerdGram runs in that window. Leave it open, because closing it stops NerdGram. A successful start prints the address, the data folder, and the version. After you change or update the code, run `npm run build`, then `npm restart`.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787) or [http://localhost:8787](http://localhost:8787). NerdGram runs in that window. Leave it open, because closing it stops NerdGram. A successful start prints the address, the data folder, and the version. After you update the code, run step 4 and `npm run build` again, then `npm restart`.
 
 `npm start` before a successful build fails because `server/dist/index.js` does not exist yet:
 
@@ -316,7 +317,7 @@ Run `npm run build` from the project root, then `npm start` again.
 | `npm stop` | Stops the NerdGram that was started from this folder. Open saves and Git sync finish first, and the command returns when NerdGram has ended |
 | `npm restart` | Stops it if it runs, then starts it in this window |
 
-You do not need `install:all` or `npm run build` again unless the code changed.
+You do not need to install or build again unless the code changed.
 
 - `npm stop` stops only a NerdGram that you started from this folder. It leaves other installs alone, including one on the same shared diagram folder. Run it as the same user. If you set `NERDGRAM_INSTANCE_FILE`, set it for `npm stop` too.
 - If you run two from one folder on different ports, name one: `PORT=8790 npm stop`. In PowerShell, `$env:PORT = "8790"` first.
@@ -324,7 +325,11 @@ You do not need `install:all` or `npm run build` again unless the code changed.
 - It does not stop a container or `npm run dev`, and says how to stop those. When a service such as systemd starts NerdGram, stop and restart the service instead.
 - A NerdGram older than this command cannot be reached by it. Stop that one with Ctrl+C once.
 
-**7. Run in development.** Only when you want to change NerdGram's code. Changes show as you save them. Stop `npm start` first, because both want port 8787.
+**7. Run in development.** Only when you want to change NerdGram's code. Changes show as you save them. Stop `npm start` first, because both want port 8787. This step also needs the packages in the project root. `npm ci` installs them. Run it once.
+
+```bash
+npm ci
+```
 
 ```bash
 npm run dev
@@ -366,7 +371,7 @@ To stop development, press **Ctrl+C** in that terminal. Both processes exit, wit
 [server] npm run dev --prefix server exited with code SIGINT
 ```
 
-Closing the terminal stops the app too. To start again, `cd` to the same root and run `npm run dev`. You do not need `install:all` again unless the code or `node_modules` changed.
+Closing the terminal stops the app too. To start again, `cd` to the same root and run `npm run dev`. You do not need to install again unless the code or `node_modules` changed.
 
 **Unsupported.** A diagram folder in iCloud Drive, Dropbox, OneDrive, Google Drive, or any other cloud-synced or on-demand folder is not supported. Cloud-only placeholder files cannot be downloaded through a Docker bind mount, so reads fail. SMB and NFS shares are supported. Use a local folder or an SMB (Samba or Windows file share) or NFS share. The reason is in [Why cloud-synced folders are unsupported](troubleshooting.md#why-cloud-synced-folders-are-unsupported).
 
