@@ -23,6 +23,7 @@ import { DockerUpgradeSteps } from "./DockerUpgradeSteps";
 import { UpgradeBlockers } from "./DataFolderExtras";
 import type { DataDoctorReport } from "../types";
 import { ReleaseMarkdown } from "./ReleaseMarkdown";
+import { CommandBlock } from "./CommandBlock";
 import { DocsLink } from "./DocsLink";
 import { ExternalLink, SupportLink } from "./SupportLink";
 import { updateToastVisible } from "../lib/releaseNotice";
@@ -846,11 +847,22 @@ function ManualCopy({ status }: { status: UpdateStatus }) {
         {status.installKind} install.
       </p>
       {status.installKind === "zip" ? (
-        <p>
-          Download the new ZIP from the release page, extract it, and run <code>npm run install:all</code> from that
-          folder. Copy your <code>diagrams</code> folder into it, or keep <code>NERDGRAM_DATA_DIR</code> pointed at
-          the same path.
-        </p>
+        <ol className="sync-steps">
+          <li>Download the new ZIP from the release page and extract it.</li>
+          <li>
+            In the new folder, install and build.
+            <CommandBlock title="Install and build" command={"npm ci --prefix server\nnpm ci --prefix client\nnpm run build"} />
+          </li>
+          <li>Stop this NerdGram.</li>
+          <li>
+            Copy your <code>diagrams</code> folder into the new folder, or keep <code>NERDGRAM_DATA_DIR</code> pointed at
+            the same path.
+          </li>
+          <li>
+            In the new folder, start it.
+            <CommandBlock title="Start" command="npm start" />
+          </li>
+        </ol>
       ) : (
         <p>
           NerdGram could not tell how this copy was installed, so it will not change files. Download the release or

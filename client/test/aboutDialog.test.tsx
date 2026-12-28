@@ -347,6 +347,62 @@ describe("About dialog", () => {
     expect(dialog?.textContent).not.toContain("Version information is not available yet.");
   });
 
+  it("gives a ZIP copy every step from install to start", async () => {
+    const zip: UpdateStatus = {
+      ...status(),
+      installKind: "zip",
+      docker: null,
+      phase: "available",
+      updateAvailable: true,
+      matchesLatest: false,
+      latest: {
+        tag: "v1.4.9",
+        version: "1.4.9",
+        codename: "Atlas",
+        name: "v1.4.9 Atlas",
+        body: "",
+        htmlUrl: "https://github.com/NetworkNerd1337/NerdGram1337/releases/tag/v1.4.9",
+        publishedAt: null,
+        prerelease: false,
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify(zip), { status: 200, headers: { "Content-Type": "application/json" } }),
+      ),
+    );
+    await act(async () => {
+      root?.render(
+        createElement(MemoryRouter, null, createElement(UpdateHost, null, createElement("main", null, "workspace"))),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("nerdgram:about"));
+    });
+    const upgrade = document.querySelector<HTMLButtonElement>("button.about-version-status.is-upgrade");
+    expect(upgrade?.textContent).toBe("upgrade available");
+    await act(async () => {
+      upgrade?.click();
+    });
+    const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).find((el) =>
+      el.textContent?.includes("Update by hand"),
+    );
+    expect(dialog).toBeTruthy();
+    const steps = Array.from(dialog?.querySelectorAll("ol.sync-steps > li") ?? []).map((step) => step.textContent);
+    expect(steps).toHaveLength(5);
+    expect(steps[0]).toBe("Download the new ZIP from the release page and extract it.");
+    expect(steps[2]).toBe("Stop this NerdGram.");
+    expect(steps[3]).toBe(
+      "Copy your diagrams folder into the new folder, or keep NERDGRAM_DATA_DIR pointed at the same path.",
+    );
+    const commands = Array.from(dialog?.querySelectorAll(".update-command pre") ?? []).map((pre) => pre.textContent);
+    expect(commands).toEqual(["npm ci --prefix server\nnpm ci --prefix client\nnpm run build", "npm start"]);
+  });
+
   it("styles the update button and checkbox row so they do not inherit a full-width block input", () => {
     const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
     expect(css).toMatch(/\.btn-secondary\s*\{[^}]*background:\s*var\(--bg\)/);
