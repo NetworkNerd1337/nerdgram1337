@@ -79,40 +79,39 @@ The full command list is in [the command-line tool](docs/cli.md).
 
 ### Node.js
 
+A full install without Docker, on Linux, macOS or Windows. It needs Node.js 22 or later and npm 10 or later.
+
+**1. Get the code and build.** After you update the code, run the last three lines again.
+
 ```bash
 git clone https://github.com/NetworkNerd1337/NerdGram1337.git
 cd NerdGram1337
-```
-
-Install the dependencies and build. Do this once, and again after you update the code.
-
-```bash
-npm run install:all
-```
-
-```bash
+npm ci --prefix server
+npm ci --prefix client
 npm run build
 ```
 
-Start NerdGram, and open [http://localhost:8787](http://localhost:8787):
+**2. Start it.**
 
 ```bash
 npm start
 ```
 
-It runs in that window until you stop it. Stop it with Ctrl+C, or from any other terminal in the same folder:
+**3. Open [http://127.0.0.1:8787](http://127.0.0.1:8787).** NerdGram runs in the foreground, so leave that terminal open. To stop or restart it, use a second terminal in the same folder.
+
+Stop it:
 
 ```bash
 npm stop
 ```
 
-Stop it and start it again:
+Restart it:
 
 ```bash
 npm restart
 ```
 
-To change NerdGram's code, use `npm run dev` instead. The full steps are in [Install](docs/install.md#nodejs).
+Updating, custom settings, and working on the code with `npm run dev` are in [Install](docs/install.md#nodejs).
 
 ## Features
 
