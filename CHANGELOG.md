@@ -12,6 +12,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** A browser on another machine cannot move Git sync to a repository of the same name under another owner, or start it with an existing public repository. (#1064)
 - **Docs:** [Team use](docs/team-use.md) recommends Git sync first, then a shared folder, then one instance on the LAN, and says why NerdGram has no accounts. (#1065)
 - **Changed:** The **Support** button is gone from the page header, and the Ko-fi panel is gone from **About NerdGram1337**. The README badge and donation section, and the **Sponsor** button on GitHub, are removed too. The **About** icon is now the same neutral color as the **Docs** icon. (#1067)
+- **Changed:** NerdGram1337 is licensed under the [MIT + No Capture License (MITNC-1.1)](LICENSE), a source-available license. It replaces MIT in the README, **About NerdGram1337**, the npm package, and the Docker image labels. Releases through 3.5.7 were published under MIT. (#1069)
 
 ## 3.5.7 "Lodestar" - 2026-12-29
 

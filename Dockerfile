@@ -157,7 +157,7 @@ ENV NODE_ENV=production \
 
 LABEL org.opencontainers.image.title="NerdGram1337" \
       org.opencontainers.image.description="Local-first Mermaid diagramming app" \
-      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.licenses="LicenseRef-MITNC-1.1" \
       org.opencontainers.image.url="https://github.com/NetworkNerd1337/NerdGram1337" \
       org.opencontainers.image.source="https://github.com/NetworkNerd1337/NerdGram1337" \
       org.opencontainers.image.version="${NERDGRAM_VERSION}" \

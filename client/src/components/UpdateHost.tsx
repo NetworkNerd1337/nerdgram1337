@@ -779,7 +779,7 @@ export function AboutSummary({
           <ExternalLink href={DOCS_URL}>Documentation</ExternalLink>
         </p>
         <p>
-          <ExternalLink href={LICENSE_URL}>MIT License</ExternalLink>
+          <ExternalLink href={LICENSE_URL}>MIT + No Capture License (MITNC-1.1)</ExternalLink>
           {" · © 2026 "}
           {AUTHOR_NAME}
           {" · "}

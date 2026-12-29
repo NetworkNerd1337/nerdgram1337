@@ -3,7 +3,7 @@
   "version": "3.5.7",
   "description": "Command-line client for a local NerdGram1337 server",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Ryan Thomas Huff",
   "bin": {
     "nerdgram": "./bin/nerdgram.js"
