@@ -429,7 +429,7 @@ export function bundledDocsShipError(repoRoot) {
     problems.push("scripts/build-cli-package.mjs must not stage bundled-docs.");
   }
   const ignorePath = join(repoRoot, ".dockerignore");
-  for (const name of ["docs/images/diagram-checks.png", "docs/images/social-preview.png"]) {
+  for (const name of ["docs/images/social-preview.png"]) {
     const linked = markdownMentions(repoRoot, name.split("/").pop() ?? name);
     if (linked) {
       problems.push(`${name} is linked from ${linked}, so the image must keep it.`);

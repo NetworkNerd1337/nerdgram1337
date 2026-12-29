@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { AboutButton } from "../src/components/SupportLink";
+import { AboutButton } from "../src/components/AboutLinks";
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { formatVersionLabel } from "../src/lib/versionLabel";
 import type { UpdateStatus } from "../src/types";

@@ -90,7 +90,6 @@ describe("About dialog", () => {
     });
 
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.body.textContent).not.toContain("ko-fi.com");
 
     await act(async () => {
       window.dispatchEvent(new Event("nerdgram:about"));
@@ -101,15 +100,12 @@ describe("About dialog", () => {
     expect(dialog?.textContent).toContain("Atlas");
     expect(dialog?.textContent).toContain("Docker");
     expect(dialog?.textContent).toContain("abc1234def5678901234567890abcdef12345678");
-    const kofi = dialog?.querySelector('a[href="https://ko-fi.com/networknerd1337"]');
-    expect(kofi?.getAttribute("target")).toBe("_blank");
-    expect(kofi?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(dialog?.innerHTML).not.toMatch(/ko-?fi|donat/i);
 
     await act(async () => {
       dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.body.textContent).not.toContain("ko-fi.com");
 
     await act(async () => {
       window.dispatchEvent(new Event("nerdgram:about"));

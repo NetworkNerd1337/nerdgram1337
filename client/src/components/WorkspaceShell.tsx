@@ -5,7 +5,7 @@ import { EditorDivider } from "./EditorDivider";
 import type { DocsPage } from "../lib/docsLinks";
 import { CommandsButton } from "./CommandPalette";
 import { DocsButton } from "./DocsButton";
-import { AboutButton, SupportLink } from "./SupportLink";
+import { AboutButton } from "./AboutLinks";
 
 type SidebarWidth = ReturnType<typeof useSidebarWidth>;
 
@@ -187,7 +187,6 @@ export function WorkspaceShell({
         </button>
         <AboutButton />
         <DocsButton page={docs} />
-        <SupportLink />
         <CommandsButton />
       </div>
     </div>

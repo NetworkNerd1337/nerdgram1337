@@ -364,10 +364,7 @@ describe("topology layout", () => {
     const names = [...toolbar.querySelectorAll(".header-actions button, .header-actions a")].map((item) =>
       (item.getAttribute("aria-label") || item.textContent || "").trim(),
     );
-    expect(names[0]).toBe("Docs");
-    expect(names[1]).toContain("Support");
-    expect(names.at(-2)?.startsWith("Commands")).toBe(true);
-    expect(names.at(-1)).toBe("Back to diagram");
+    expect(names).toEqual(["Docs", expect.stringMatching(/^Commands/), "Back to diagram"]);
     expect(toolbar.querySelector(".topology-toggles")?.textContent).toContain("3-D view");
     expect(toolbar.querySelector(".topology-toggles button")?.textContent).toBe("3-D view");
   });

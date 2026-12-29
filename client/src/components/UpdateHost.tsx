@@ -10,7 +10,7 @@ import {
   ISSUES_URL,
   LICENSE_URL,
   REPO_URL,
-} from "../lib/support";
+} from "../lib/aboutLinks";
 import { DialogHeader } from "./DialogHeader";
 import { requestUpdateReload } from "../lib/updateReload";
 import { bundledEngineEntries, CAPOBIANCO_LINKEDIN, MIND_NMAP_URL, type EngineEntry } from "../lib/engineVersions";
@@ -25,7 +25,7 @@ import type { DataDoctorReport } from "../types";
 import { ReleaseMarkdown } from "./ReleaseMarkdown";
 import { CommandBlock } from "./CommandBlock";
 import { DocsLink } from "./DocsLink";
-import { ExternalLink, SupportLink } from "./SupportLink";
+import { ExternalLink } from "./AboutLinks";
 import { updateToastVisible } from "../lib/releaseNotice";
 import { installStatusLine, versionStatusWord } from "../lib/updateStatusText";
 import { UpdateContext, useUpdate, type CheckFeedback, type UpdatePanel } from "./updateContext";
@@ -785,13 +785,6 @@ export function AboutSummary({
           {" · "}
           <ExternalLink href={AUTHOR_SITE_URL}>ryanthomashuff.com</ExternalLink>
         </p>
-      </div>
-      <div className="about-support">
-        <p>
-          NerdGram1337 is free and open source, built by one developer. If it's useful to you, you can support
-          continued development.
-        </p>
-        <SupportLink label="Support on Ko-fi" keepLabel />
       </div>
       {status.installKind === "docker" ? (
         <>
