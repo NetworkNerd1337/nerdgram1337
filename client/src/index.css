@@ -5309,7 +5309,6 @@ button.status-pill {
 
   .main .page-header-actions .about-link,
   .main .page-header-actions .docs-header-link,
-  .main .page-header-actions .support-link,
   .main .page-header-actions .commands-button {
     display: none;
   }
@@ -5386,8 +5385,7 @@ button.status-pill {
   }
 
   .about-link .about-link-label,
-  .docs-header-link .docs-header-label,
-  .support-link:not(.support-link-text) .support-link-label {
+  .docs-header-link .docs-header-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -5400,8 +5398,7 @@ button.status-pill {
   }
 
   .about-link,
-  .docs-header-link,
-  .support-link:not(.support-link-text) {
+  .docs-header-link {
     padding: 0.4rem;
   }
 
@@ -7466,8 +7463,7 @@ button.status-pill {
 }
 
 .about-link,
-.docs-header-link,
-.support-link {
+.docs-header-link {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -7502,30 +7498,10 @@ button.status-pill {
 
 .about-link svg,
 .docs-header-link svg {
-  color: var(--ink-soft);
-}
-
-.support-link {
-  border-color: color-mix(in srgb, #ff5e5b 42%, var(--line));
-  background: color-mix(in srgb, #ff5e5b 9%, var(--bg-elevated));
-}
-
-.support-link:hover {
-  background: color-mix(in srgb, #ff5e5b 16%, var(--bg-elevated));
-}
-
-.support-link:focus-visible {
-  outline: 2px solid #ff5e5b;
-  outline-offset: 2px;
-}
-
-.about-link svg,
-.docs-header-link svg,
-.support-link svg {
   width: 16px;
   height: 16px;
   flex: none;
-  color: #ff5e5b;
+  color: var(--ink-soft);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -7533,23 +7509,8 @@ button.status-pill {
   stroke-linejoin: round;
 }
 
-.docs-header-link svg {
-  color: var(--ink-soft);
-}
-
-.editor-top .support-link {
-  color: var(--ink);
-  border-color: color-mix(in srgb, #ff5e5b 55%, var(--line));
-  background: color-mix(in srgb, #ff5e5b 18%, var(--bg-elevated));
-}
-
-.editor-top .support-link:hover {
-  background: color-mix(in srgb, #ff5e5b 28%, var(--bg-elevated));
-}
-
 body[data-presenting="true"] .about-link,
-body[data-presenting="true"] .docs-header-link,
-body[data-presenting="true"] .support-link {
+body[data-presenting="true"] .docs-header-link {
   display: none;
 }
 
@@ -7731,18 +7692,6 @@ body[data-presenting="true"] .support-link {
 
 .shortcut-status:not(:empty) {
   margin-bottom: var(--dialog-gap);
-}
-
-.about-support {
-  margin: 0.2rem 0 1rem;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid color-mix(in srgb, #ff5e5b 35%, var(--line));
-  border-radius: 14px;
-  background: color-mix(in srgb, #ff5e5b 8%, var(--bg-elevated));
-}
-
-.about-support p {
-  margin: 0 0 0.7rem;
 }
 
 .update-modal:focus {

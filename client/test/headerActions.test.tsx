@@ -133,7 +133,7 @@ describe("header actions", () => {
     });
   }
 
-  it("renders About, Support, and Commands, then Back to dashboard, then children", async () => {
+  it("renders About, Docs, and Commands, then Back to dashboard, then children", async () => {
     await render(
       <HeaderActions docs="health">
         <button type="button">Rule settings</button>
@@ -142,7 +142,6 @@ describe("header actions", () => {
     expect(names(document.querySelector(".header-actions"))).toEqual([
       "About NerdGram1337",
       "Docs",
-      "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
       "Rule settings",
     ]);
@@ -155,20 +154,18 @@ describe("header actions", () => {
     const row = names(document.querySelector(".header-actions"));
     expect(row[0]).toBe("About NerdGram1337");
     expect(row[1]).toBe("Docs");
-    expect(row[2]).toBe("Support NerdGram1337 on Ko-fi");
-    expect(row[3]).toMatch(/^Commands/);
-    expect(row[4]).toBe("Back to dashboard");
-    expect(row[5]).toBe("Sync Syntax Reference");
+    expect(row[2]).toMatch(/^Commands/);
+    expect(row[3]).toBe("Back to dashboard");
+    expect(row[4]).toBe("Sync Syntax Reference");
   });
 
   it("keeps each page on the standard order", async () => {
     await render(<SettingsPage />);
     const settings = document.querySelector(".reference-top-actions");
     const settingsNames = names(settings);
-    expect(settingsNames.slice(0, 5)).toEqual([
+    expect(settingsNames.slice(0, 4)).toEqual([
       "About NerdGram1337",
       "Docs",
-      "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
       "Back to dashboard",
     ]);
@@ -184,10 +181,9 @@ describe("header actions", () => {
 
     await render(<HealthPage />);
     const health = names(document.querySelector(".health-head .header-actions"));
-    expect(health.slice(0, 4)).toEqual([
+    expect(health.slice(0, 3)).toEqual([
       "About NerdGram1337",
       "Docs",
-      "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
     ]);
     expect(health.at(-1)).toBe("Back to dashboard");
@@ -200,7 +196,6 @@ describe("header actions", () => {
     expect(gallery).toEqual([
       "About NerdGram1337",
       "Docs",
-      "Support NerdGram1337 on Ko-fi",
       expect.stringMatching(/^Commands/),
       "Back to dashboard",
     ]);

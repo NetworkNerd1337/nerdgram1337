@@ -313,7 +313,7 @@ The editor header is the folder path: **Local files**, then each folder, then th
 - The logo leaves the editor for the folder that contains the diagram. A diagram at the root returns to the dashboard root. If that folder is gone, the link opens the nearest folder that is still there. Editing a template returns to the template gallery.
 - The browser tab is the diagram name, for example **Campus · NerdGram1337**. Renaming the file updates it. Other pages name themselves the same way: **Dashboard · NerdGram1337**, **Diagram health · NerdGram1337**, **Settings · NerdGram1337**, and the page you are on. The browser Back button is unchanged.
 
-The buttons on the right of that header are **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, **More**, and **Export**.
+The buttons on the right of that header are **About**, **Docs**, **Commands**, **Back to dashboard**, **More**, and **Export**.
 
 | Control | What it does |
 | --- | --- |
@@ -1138,9 +1138,9 @@ On the dashboard the create row is **New diagram**, **New folder**, **Templates*
 
 The Paste Mermaid page heading is **What do you want to diagram?**, with a short description under it and the same spacing as **From data**. There is no mode pill.
 
-The top-right of that page is **About**, **Docs**, **Support**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**.
+The top-right of that page is **About**, **Docs**, and **Commands** on one row. Commands is not in the sidebar. Full pages that leave the dashboard (Settings, Template gallery, From data, Paste Mermaid, and the editor) end that row with **Back to dashboard**.
 
-The Syntax Reference Library opens in its own tab and has no back button. Diagram health shows **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, and **Rule settings**. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
+The Syntax Reference Library opens in its own tab and has no back button. Diagram health shows **About**, **Docs**, **Commands**, **Back to dashboard**, and **Rule settings**. On a narrow window, Diagram health does not repeat those buttons in the bar above the sidebar.
 
 If update status cannot be loaded, About still shows Version, Code name, and Engine, and a line that starts with Update status unavailable and gives the reason. **About** lists Version, with **latest** or **upgrade available** when a check confirms it, Code name when this release has one, Engine, Install, and Commit when the build has one. Under those rows, a sentence explains any state the badge does not cover: the newer release's name when an upgrade is available, a skipped release, an install newer than the latest release, a check that failed or could not reach GitHub, checks turned off, no check yet, or no stable release yet. When the badge reads **latest**, there is no sentence, because it would only repeat the version and code name. The update checkboxes in About do not repeat the version line that **Settings** shows above them.
 
@@ -1278,7 +1278,7 @@ History, Compare, trash, Diagram health's last checked line, Git sync's last syn
 
 **Diagram health** (`/health`) is the library-wide check. It covers every document type: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. Its link is under **Tools** in the sidebar, after Config explorer.
 
-The page header is **About**, **Docs**, **Support**, **Commands**, **Back to dashboard**, and **Rule settings**. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
+The page header is **About**, **Docs**, **Commands**, **Back to dashboard**, and **Rule settings**. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
 
 Opening the dashboard does not run the library-wide check. The page runs it when you open it, and **Check again** runs it again. Before the first check the page says **Not checked yet**. When nothing is wrong it says **Everything looks good**.
 
@@ -2495,7 +2495,7 @@ A node that is already in a subgraph stays there. That includes a subgraph you w
 
 ### Opening the gallery
 
-**New diagram** on the dashboard, **Browse templates** on the Paste Mermaid page, **Template gallery** in the sidebar, and the command palette all open the gallery at `/templates`. The gallery header is **About**, **Docs**, **Support**, **Commands**, and **Back to dashboard**. It does not include **Paste Mermaid**. The command palette still lists **Paste Mermaid**. The palette lists **Open template gallery** and **New from template:** plus each template name. Those commands do not add a shortcut.
+**New diagram** on the dashboard, **Browse templates** on the Paste Mermaid page, **Template gallery** in the sidebar, and the command palette all open the gallery at `/templates`. The gallery header is **About**, **Docs**, **Commands**, and **Back to dashboard**. It does not include **Paste Mermaid**. The command palette still lists **Paste Mermaid**. The palette lists **Open template gallery** and **New from template:** plus each template name. Those commands do not add a shortcut.
 
 ### Categories
 

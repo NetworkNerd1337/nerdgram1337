@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
@@ -8,9 +8,7 @@ import { AboutSummary, UpdateSettingsFields } from "../src/components/UpdateHost
 import { UpdateContext, type UpdateContextValue } from "../src/components/updateContext";
 import { installStatusLine, versionStatusWord } from "../src/lib/updateStatusText";
 import { releaseNoticeVersion } from "../src/lib/releaseNotice";
-import { SupportLink } from "../src/components/SupportLink";
 import { mermaidEngineLabel, mermaidEngineReleaseUrl } from "../src/lib/mermaidVersion";
-import { KOFI_URL } from "../src/lib/support";
 import type { UpdateStatus } from "../src/types";
 
 const clientSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
@@ -76,31 +74,9 @@ function renderAbout(
   );
 }
 
-describe("Support button", () => {
-  it("opens Ko-fi in a new tab with an accessible name", () => {
-    const html = renderToStaticMarkup(createElement(SupportLink));
-    const link = anchors(html)[0];
-    expect(link?.href).toBe(KOFI_URL);
-    expect(link?.target).toBe("_blank");
-    expect(link?.rel).toBe("noopener noreferrer");
-    expect(html).toContain('aria-label="Support NerdGram1337 on Ko-fi"');
-    expect(html).toContain('title="Support NerdGram1337 on Ko-fi"');
-    expect(visibleText(html)).toContain("Support");
-    expect(html).toContain('aria-hidden="true"');
-  });
-
-  it("keeps a longer label in the About dialog", () => {
-    const html = renderToStaticMarkup(
-      createElement(SupportLink, { label: "Support on Ko-fi", keepLabel: true }),
-    );
-    expect(html).toContain("support-link-text");
-    expect(visibleText(html)).toContain("Support on Ko-fi");
-    expect(anchors(html)[0]?.href).toBe(KOFI_URL);
-  });
-
+describe("Header About button", () => {
   it("is in the dashboard, paste, and editor headers, and hidden while presenting", () => {
     expect(source("components/HeaderActions.tsx")).toContain("<AboutButton />");
-    expect(source("components/HeaderActions.tsx")).toContain("<SupportLink />");
     expect(source("pages/DashboardPage.tsx")).toContain("<HeaderActions");
     expect(source("pages/EditorPage.tsx")).toContain("<HeaderActions");
     expect(source("components/Sidebar.tsx")).not.toContain("sidebar-about");
@@ -111,15 +87,14 @@ describe("Support button", () => {
     expect(source("pages/SettingsPage.tsx")).toContain("<HeaderActions");
     expect(source("pages/TemplatesPage.tsx")).toContain("<HeaderActions");
     expect(source("pages/ReferencePage.tsx")).toContain("<HeaderActions");
-    expect(source("pages/PresentPage.tsx")).not.toContain("SupportLink");
-    expect(source("pages/TemplatePresentPage.tsx")).not.toContain("SupportLink");
-    expect(source("components/PresentationView.tsx")).not.toContain("SupportLink");
+    expect(source("pages/PresentPage.tsx")).not.toContain("AboutButton");
+    expect(source("pages/TemplatePresentPage.tsx")).not.toContain("AboutButton");
+    expect(source("components/PresentationView.tsx")).not.toContain("AboutButton");
 
     const css = readFileSync(path.join(clientSrc, "index.css"), "utf8");
-    expect(css).toContain('body[data-presenting="true"] .support-link');
+    expect(css).toContain('body[data-presenting="true"] .about-link');
     expect(source("components/WorkspaceShell.tsx")).toContain('className="narrow-app-bar"');
     expect(source("components/WorkspaceShell.tsx")).toContain("<AboutButton />");
-    expect(source("components/WorkspaceShell.tsx")).toContain("<SupportLink />");
     const narrow = css.slice(css.indexOf("@media (max-width: 960px)"), css.indexOf(".modal.wide"));
     expect(narrow).toContain(".narrow-app-bar");
     expect(narrow).toContain("display: flex");
@@ -127,12 +102,18 @@ describe("Support button", () => {
     expect(narrow).toContain("position: sticky");
     expect(narrow).toContain(".main .page-header-actions .about-link");
     expect(css).toContain(".about-link .about-link-label");
-    expect(css).toContain(".support-link:not(.support-link-text) .support-link-label");
+  });
+
+  it("has no donation button, link, or style anywhere in the client", () => {
+    const files = readdirSync(clientSrc, { recursive: true, encoding: "utf8" }).filter((file) => /\.(tsx?|css)$/.test(file));
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.filter((file) => /ko-?fi\b|donat(e|ion)|support-link|about-support/i.test(source(file)));
+    expect(found).toEqual([]);
   });
 });
 
 describe("About dialog content", () => {
-  it("shows the version, code name, install, commit, author, help, license, and Ko-fi", () => {
+  it("shows the version, code name, install, commit, author, help, and license", () => {
     const html = renderAbout();
     const text = visibleText(html);
     expect(text).toContain("NerdGram1337");
@@ -162,10 +143,7 @@ describe("About dialog content", () => {
     expect(text).toContain("Documentation");
     expect(text).toContain("MIT License");
     expect(text).toContain("© 2026 Ryan Thomas Huff");
-    expect(text).toContain(
-      "NerdGram1337 is free and open source, built by one developer. If it's useful to you, you can support continued development.",
-    );
-    expect(text).toContain("Support on Ko-fi");
+    expect(html).not.toMatch(/ko-?fi|support continued development/i);
 
     const links = anchors(html);
     const hrefs = links.map((link) => link.href);
@@ -175,7 +153,6 @@ describe("About dialog content", () => {
     expect(hrefs).toContain("https://github.com/NetworkNerd1337/NerdGram1337/issues");
     expect(hrefs).toContain("https://github.com/NetworkNerd1337/NerdGram1337#readme");
     expect(hrefs).toContain("https://github.com/NetworkNerd1337/NerdGram1337/blob/main/LICENSE");
-    expect(hrefs).toContain(KOFI_URL);
     const engineUrl = mermaidEngineReleaseUrl();
     expect(engineUrl).toMatch(/^https:\/\/github\.com\/mermaid-js\/mermaid\/releases\/tag\/mermaid%40\d+\.\d+\.\d+/);
     expect(hrefs).toContain(engineUrl);

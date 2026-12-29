@@ -11,6 +11,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** Git sync commits name the person whose NerdGram sent them. On GitHub that is the signed-in account and its no-reply address, also on a connection made before this release. Earlier commits are not changed. See [Who commits name](docs/github-sync.md#who-commits-name). (#1063)
 - **Fixed:** A browser on another machine cannot move Git sync to a repository of the same name under another owner, or start it with an existing public repository. (#1064)
 - **Docs:** [Team use](docs/team-use.md) recommends Git sync first, then a shared folder, then one instance on the LAN, and says why NerdGram has no accounts. (#1065)
+- **Changed:** The **Support** button is gone from the page header, and the Ko-fi panel is gone from **About NerdGram1337**. The README badge and donation section, and the **Sponsor** button on GitHub, are removed too. The **About** icon is now the same neutral color as the **Docs** icon. (#1067)
 
 ## 3.5.7 "Lodestar" - 2026-12-29
 

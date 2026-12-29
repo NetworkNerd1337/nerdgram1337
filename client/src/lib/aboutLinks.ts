@@ -1,10 +1,4 @@
-/**
- * Ko-fi and About links. Nothing here opens on its own. A control has to be
- * activated, and presentation mode does not show the header button.
- */
-export const KOFI_URL = "https://ko-fi.com/networknerd1337";
-export const SUPPORT_ACCESSIBLE_NAME = "Support NerdGram1337 on Ko-fi";
-
+/** Author, repository, and license links in the About dialog. */
 export const AUTHOR_NAME = "Ryan Thomas Huff";
 export const AUTHOR_HANDLE = "NetworkNerd1337";
 export const AUTHOR_SITE_URL = "https://ryanthomashuff.com";

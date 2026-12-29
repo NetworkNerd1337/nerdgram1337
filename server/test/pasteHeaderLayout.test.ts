@@ -26,10 +26,6 @@ const header = `
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
         <span class="about-link-label">About</span>
       </button>
-      <a class="support-link" href="https://ko-fi.com/networknerd1337" data-action="support">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path></svg>
-        <span class="support-link-label">Support</span>
-      </a>
       <button type="button" class="btn btn-ghost commands-button" data-action="commands">
         Commands
         <span class="kbd">Ctrl+K</span>
@@ -91,7 +87,7 @@ describe("paste header at phone width", () => {
           const layout = await measure(page);
           const where = `${theme} ${step} ${width}`;
           expect(layout.docScroll, where).toBeLessThanOrEqual(layout.client + 1);
-          expect(layout.actions, where).toHaveLength(4);
+          expect(layout.actions, where).toHaveLength(3);
           for (const action of layout.actions) {
             expect(action.left, where).toBeGreaterThanOrEqual(-1);
             expect(action.right, where).toBeLessThanOrEqual(width + 1);
@@ -120,7 +116,7 @@ describe("paste header at phone width", () => {
       await page.setViewport({ width, height: 900, deviceScaleFactor: 1 });
       const layout = await measure(page);
       expect(layout.docScroll, String(width)).toBeLessThanOrEqual(layout.client + 1);
-      expect(layout.actions, String(width)).toHaveLength(4);
+      expect(layout.actions, String(width)).toHaveLength(3);
       for (const action of layout.actions) {
         expect(action.right, String(width)).toBeLessThanOrEqual(width + 1);
         expect(action.hit, String(width)).toBe(true);
