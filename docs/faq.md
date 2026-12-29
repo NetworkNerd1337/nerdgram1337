@@ -90,7 +90,7 @@ It is off until you connect it. It sends your diagrams, and your tool documents 
 
 ## Can a team share it?
 
-One instance on the LAN, or several instances pointed at the same SMB or NFS library. There are no accounts. See [Team use](team-use.md).
+Yes. The recommended way is [Git sync](github-sync.md#share-a-repository-with-a-team): everyone runs NerdGram on their own computer and connects to one repository. A shared SMB or NFS folder, or one instance on a trusted LAN, also works. There are no accounts in NerdGram. See [Team use](team-use.md).
 
 ## Can I put NerdGram on my desktop, Dock, or phone?
 

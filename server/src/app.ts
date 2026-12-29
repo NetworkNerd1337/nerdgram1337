@@ -2516,7 +2516,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.post("/api/sync/server", requireLocalPeer("github"), async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      for (const key of ["url", "branch", "username", "token", "clientId"]) {
+      for (const key of ["url", "branch", "username", "token", "clientId", "commitName", "commitEmail"]) {
         if (body[key] != null && typeof body[key] !== "string") {
           res.status(400).json({ error: `${key} must be a string`, code: "invalid" });
           return;
@@ -2536,9 +2536,24 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           username: text("username"),
           token: text("token"),
           clientId: text("clientId"),
+          commitName: text("commitName"),
+          commitEmail: text("commitEmail"),
           allowHttp: body.allowHttp === true,
         }),
       );
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/sync/author", requireLocalPeer("github"), async (req, res) => {
+    try {
+      const { name, email } = (req.body ?? {}) as { name?: unknown; email?: unknown };
+      if ((name !== undefined && typeof name !== "string") || (email !== undefined && typeof email !== "string")) {
+        res.status(400).json({ error: "name and email must be strings", code: "invalid" });
+        return;
+      }
+      res.json(await sync.setCommitAuthor({ name, email }));
     } catch (err) {
       sendError(res, err);
     }

@@ -55,6 +55,7 @@ vi.mock("../src/api", () => ({
     version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local })),
     syncStatus: vi.fn(async () => sync.status),
     connectGithub: vi.fn(),
+    setCommitAuthor: vi.fn(),
     setSyncDocuments: vi.fn(),
     resolveGithub: vi.fn(),
     tree: vi.fn(async () => ({ tree: [] })),
@@ -183,6 +184,54 @@ describe("Docker GitHub sync settings", () => {
     expect(document.querySelector(".status-banner")?.textContent).toContain("Choose which copy to keep");
   });
 
+  it("uses a repository that belongs to a team, and says who commits will name", async () => {
+    const { api } = await import("../src/api");
+    const connect = vi.mocked(api.connectGithub);
+    connect.mockReset().mockResolvedValue({ ...signedIn(), enabled: true });
+    sync.local = true;
+    sync.status = { ...signedIn(), commitAuthor: { name: "octocat", email: "7+octocat@users.noreply.github.com" } };
+    await render(<SettingsPage />);
+    expect(document.body.textContent).toContain("Commits will carry octocat <7+octocat@users.noreply.github.com>.");
+    const name = document.querySelector("#github-repo-name") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "acme/network");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(buttons()).not.toContain("Create repository and sync");
+    await press("Use repository and sync");
+    expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ name: "acme/network", private: true }));
+  });
+
+  it("shows the full repository name and the commit identity, and changes it for another server", async () => {
+    const { api } = await import("../src/api");
+    sync.local = true;
+    sync.status = { ...connected(), commitAuthor: { name: "octocat", email: "7+octocat@users.noreply.github.com" } };
+    await render(<SettingsPage />);
+    const grid = () => document.querySelector(".sync-grid")?.textContent ?? "";
+    expect(grid()).toContain("octocat/nerdgram-diagrams");
+    expect(grid()).toContain("octocat <7+octocat@users.noreply.github.com>");
+    expect(document.querySelector("[data-testid='commit-author-form']")).toBeNull();
+    act(() => root?.unmount());
+
+    const save = vi.mocked(api.setCommitAuthor).mockResolvedValue(connected());
+    sync.status = {
+      ...connected(),
+      provider: "git",
+      place: "git.example.com",
+      server: { url: "https://git.example.com/a.git", branch: "main", signIn: "token", username: null, commitName: "Casey", commitEmail: null },
+      commitAuthor: { name: "Casey", email: "nerdgram@localhost" },
+    };
+    await render(<SettingsPage />);
+    const inputs = [...document.querySelectorAll<HTMLInputElement>("[data-testid='commit-author-form'] input")];
+    expect(inputs.map((item) => item.value)).toEqual(["Casey", ""]);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(inputs[1], "casey@example.com");
+      inputs[1].dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Save commit name");
+    expect(save).toHaveBeenCalledWith({ name: "Casey", email: "casey@example.com" });
+  });
+
   const connected = (): SyncStatus => ({
     ...signedIn(),
     enabled: true,
@@ -285,13 +334,13 @@ describe("Docker GitHub sync settings", () => {
     expect(note).not.toContain("docker exec");
     expect(buttons()).not.toContain("Connect to GitHub");
     expect(buttons()).not.toContain("Disconnect");
-    expect(buttons()).toContain("Create repository and sync");
+    expect(buttons()).toContain("Use repository and sync");
     const priv = document.querySelector("section.sync-card input[type='checkbox']") as HTMLInputElement | null;
     expect(priv?.checked).toBe(true);
     expect(priv?.disabled).toBe(true);
     const name = document.querySelector("#github-repo-name") as HTMLInputElement | null;
     expect(name?.disabled).toBe(true);
-    expect(name?.value).toBe("kept");
+    expect(name?.value).toBe("octocat/kept");
   });
 
   it("shows Not set up once and keeps the local sign-in form on this machine", async () => {

@@ -12,6 +12,7 @@ import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../pa
 import { dropThumbnail } from "../thumbnails.js";
 import { atomicWriteText, hashContent, httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
 import { isLoopbackBindHost, remoteSyncConnectError } from "../security.js";
+import { assertCommitEmail, assertCommitName, commitAuthor, type CommitAuthor } from "./author.js";
 import type { SyncConfig } from "./configStore.js";
 import { clientIdOf, emptyConfig, loadConfig, saveConfig, serverHost, type ServerSignIn } from "./configStore.js";
 import {
@@ -105,8 +106,10 @@ export type SyncStatus = {
   /** What to call the other side: "GitHub", or the server's host. */
   place: string;
   /** The connection to another Git server, or null for GitHub. */
-  server: { url: string; branch: string; signIn: ServerSignIn; username: string | null } | null;
+  server: { url: string; branch: string; signIn: ServerSignIn; username: string | null; commitName: string | null; commitEmail: string | null } | null;
   login: string | null;
+  /** The name and email the next commit carries. Null until someone signs in. */
+  commitAuthor: CommitAuthor | null;
   clientId: string | null;
   clientIdSource: "env" | "config" | null;
   tokenSource: TokenSource | null;
@@ -156,6 +159,7 @@ type Failure = { code: string; message: string; status: number; docsUrl?: string
 
 const CLIENT_ID_RE = /^[A-Za-z0-9._-]{8,100}$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
+const OWNER_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const DEVICE_HELP =
   "Create an OAuth app in your own GitHub account, enable Device flow, and paste that app's client ID. NerdGram does not ship a client ID or client secret. The Git sync page has the steps.";
 
@@ -191,6 +195,8 @@ type DeviceSession = {
 let device: DeviceSession | null = null;
 let devicePoll: { resolve: () => void; timer: NodeJS.Timeout } | null = null;
 let memoryError: Failure | null = null;
+/** The token whose account was already looked up, so a refusal is not repeated on every sync. */
+let accountCheckedFor: string | null = null;
 
 function waitForDevicePoll(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -239,6 +245,7 @@ export async function resetSyncForTests(): Promise<void> {
   summaries = [];
   structuralPending = false;
   memoryError = null;
+  accountCheckedFor = null;
   active = 0;
   maxActive = 0;
   suppress = 0;
@@ -380,6 +387,9 @@ export type ServerInput = {
   username?: string;
   token?: string;
   clientId?: string;
+  /** The name and email for commits. Empty uses the default. */
+  commitName?: string;
+  commitEmail?: string;
   /** The person accepted that the token travels unencrypted. */
   allowHttp?: boolean;
 };
@@ -399,6 +409,8 @@ export async function connectServer(input: ServerInput): Promise<SyncStatus> {
     config.signIn = input.signIn;
     config.username = assertUsername(input.username ?? "");
     config.login = config.username;
+    config.commitName = assertCommitName(input.commitName ?? "");
+    config.commitEmail = assertCommitEmail(input.commitEmail ?? "");
     nameRepo(config);
     holdPlace(serverHost(config.remoteUrl));
     try {
@@ -431,6 +443,20 @@ export async function connectServer(input: ServerInput): Promise<SyncStatus> {
     } finally {
       if (!device?.server) holdPlace(null);
     }
+    return publicStatus();
+  });
+}
+
+/** Change the name and email for commits on another Git server. A part left out stays as it is, and an empty one is cleared. */
+export async function setCommitAuthor(input: { name?: string; email?: string }): Promise<SyncStatus> {
+  return exclusive(async () => {
+    const config = await loadConfig();
+    if (config.provider !== "git") {
+      throw httpFail(409, "On GitHub, commits carry the signed-in account. A name and email are only for another Git server.", "invalid");
+    }
+    if (input.name !== undefined) config.commitName = assertCommitName(input.name);
+    if (input.email !== undefined) config.commitEmail = assertCommitEmail(input.email);
+    await saveConfig(config);
     return publicStatus();
   });
 }
@@ -556,40 +582,53 @@ async function connectRepoBody(input: {
 }): Promise<SyncStatus> {
   const config = await loadConfig();
   if (config.provider === "git") return connectServerRepo(config, input);
-  const name = assertRepoName(input.name?.trim() || DEFAULT_REPO_NAME);
-  const blocked = remoteSyncConnectError({
-    local: input.local !== false,
-    configuredRepo: config.repo,
-    requestedName: name,
-    requestedPrivate: input.private,
-  });
-  if (blocked) throw httpFail(403, blocked, "local_only");
+  const { owner, name } = parseRepoName(input.name?.trim() || DEFAULT_REPO_NAME);
+  const refuseOther = (login: string | null) => {
+    const blocked = remoteSyncConnectError({
+      local: input.local !== false,
+      configuredOwner: config.owner,
+      configuredRepo: config.repo,
+      requestedOwner: owner ?? login,
+      requestedName: name,
+      requestedPrivate: input.private,
+    });
+    if (blocked) throw httpFail(403, blocked, "local_only");
+  };
+  refuseOther(config.login ?? config.owner);
   const isPrivate = input.private !== false;
   config.documents = input.documents !== false;
   const synced = filterOf(config);
     const auth = await requireToken();
     const user = await getAuthenticatedUser(auth.token);
+    // The token can belong to another account than the one saved here.
+    refuseOther(user.login);
     config.login = user.login;
+    config.accountId = user.id;
+    accountCheckedFor = auth.token;
     let repo: GithubRepo;
     let created = false;
-    try {
-      repo = await createUserRepo(auth.token, name, isPrivate);
-      created = true;
-    } catch (err) {
-      const failure = asFailure(err);
-      if (failure.code !== "name_taken") throw err;
-      const existing = await getRepo(auth.token, user.login, name);
-      if (!existing) throw err;
-      const empty = await repoIsEmpty(auth.token, user.login, name);
-      if (!empty && input.confirmNonEmpty !== true) {
+    if (owner) {
+      const existing = await getRepo(auth.token, owner, name);
+      if (!existing) {
         throw httpFail(
-          409,
-          `The repository ${user.login}/${name} already has commits. NerdGram will not use it unless you confirm. In Settings, check the box. From the terminal, pass --confirm-non-empty. Confirming combines the two: files only on GitHub are copied to this computer, and files only on this computer are added to GitHub. When both have a different file with the same name, you choose. Nothing is force-pushed.`,
-          "repo_not_empty",
-          { htmlUrl: existing.htmlUrl, repo: `${user.login}/${name}` },
+          404,
+          `${owner}/${name} does not exist on GitHub, or ${user.login} cannot see it. Nothing was created. Check the name, and that this account has access. An organization may have to approve your OAuth app first.`,
+          "repo_missing",
         );
       }
+      await assertUsableRepo(auth.token, existing, user.login, config, input, true);
       repo = existing;
+    } else {
+      try {
+        repo = await createUserRepo(auth.token, name, isPrivate);
+        created = true;
+      } catch (err) {
+        if (asFailure(err).code !== "name_taken") throw err;
+        const existing = await getRepo(auth.token, user.login, name);
+        if (!existing) throw err;
+        await assertUsableRepo(auth.token, existing, user.login, config, input, false);
+        repo = existing;
+      }
     }
     const mirror = mirrorPath();
     const combine = !created && !(await repoIsEmpty(auth.token, repo.owner, repo.name));
@@ -599,7 +638,7 @@ async function connectRepoBody(input: {
       // can delete the other's files.
       await initMirror(mirror, repo.cloneUrl);
       await copyDataToMirror(ensureDataRoot(), mirror, synced);
-      await commitMirror(mirror, "Initial import of the NerdGram library", synced);
+      await commitMirror(mirror, "Initial import of the NerdGram library", synced, commitAuthor(config));
       if (repo.cloneUrl.startsWith("http://") || repo.cloneUrl.startsWith("https://")) {
         const seen = await getRepo(auth.token, repo.owner, repo.name);
         if (!seen) throw httpFail(404, "That GitHub repository was not found.", "repo_missing");
@@ -650,6 +689,48 @@ async function connectRepoBody(input: {
     return publicStatus();
 }
 
+/** Refuse a repository that exists but cannot or should not be used, before anything is copied. */
+async function assertUsableRepo(
+  token: string,
+  repo: GithubRepo,
+  login: string,
+  config: SyncConfig,
+  input: { private?: boolean; confirmNonEmpty?: boolean; local?: boolean },
+  named: boolean,
+): Promise<void> {
+  const full = `${repo.owner}/${repo.name}`;
+  if (repo.archived) {
+    throw httpFail(403, `${full} is archived on GitHub, so nothing can be sent to it. Unarchive it, or choose another repository.`, "push_rejected");
+  }
+  if (!repo.canPush) {
+    throw httpFail(403, `${login} can read ${full} but cannot push to it. Ask its owner for write access. Nothing was copied.`, "push_rejected");
+  }
+  const configured = config.repo !== null && `${config.owner}/${config.repo}`.toLowerCase() === full.toLowerCase();
+  if (!repo.private && !configured) {
+    if (input.local === false) {
+      throw httpFail(
+        403,
+        `${full} is public. A browser on another machine can only use a private repository. Open Settings on the NerdGram machine, or run nerdgram sync connect there.`,
+        "local_only",
+      );
+    }
+    if (named && input.private !== false) {
+      throw httpFail(
+        409,
+        `${full} is public, so anyone can read what NerdGram sends to it. To use it anyway, clear Private repository in Settings, or pass --public from the terminal.`,
+        "repo_public",
+      );
+    }
+  }
+  if (input.confirmNonEmpty === true || (await repoIsEmpty(token, repo.owner, repo.name))) return;
+  throw httpFail(
+    409,
+    `The repository ${full} already has commits. NerdGram will not use it unless you confirm. In Settings, check the box. From the terminal, pass --confirm-non-empty. Confirming combines the two: files only on GitHub are copied to this computer, and files only on this computer are added to GitHub. When both have a different file with the same name, you choose. Nothing is force-pushed.`,
+    "repo_not_empty",
+    { htmlUrl: repo.htmlUrl, repo: full },
+  );
+}
+
 /** Start copying to the repository `connectServer` signed in to. */
 async function connectServerRepo(
   config: SyncConfig,
@@ -681,7 +762,7 @@ async function connectServerRepo(
   try {
     await initMirror(mirror, config.remoteUrl, config.branch);
     await copyDataToMirror(ensureDataRoot(), mirror, synced);
-    await commitMirror(mirror, "Initial import of the NerdGram library", synced);
+    await commitMirror(mirror, "Initial import of the NerdGram library", synced, commitAuthor(config));
     if (combine) await fetchRemote(mirror);
     else await pushBranch(mirror);
   } catch (err) {
@@ -785,7 +866,7 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
   revokeUrl: string;
 }> {
   if (confirm !== true) {
-    const kept = (await loadConfig()).provider === "git" ? `The repository on ${place()} is not deleted.` : "The GitHub repository stays in your account.";
+    const kept = (await loadConfig()).provider === "git" ? `The repository on ${place()} is not deleted.` : "The GitHub repository is not deleted.";
     throw httpFail(
       400,
       `Disconnecting removes the local mirror and the saved authorization on this computer. ${kept} Confirm to continue.`,
@@ -886,6 +967,29 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
   });
 }
 
+/**
+ * Ask GitHub which account signs the commits, when a connection from an older
+ * release has no account number or the token comes from the environment and can
+ * have changed. A failure is left for the sync itself to report.
+ */
+async function learnAccount(config: SyncConfig): Promise<void> {
+  if (config.provider !== "github") return;
+  const auth = await readToken();
+  if (!auth.token || auth.token === accountCheckedFor) return;
+  if (config.accountId != null && auth.source !== "env") return;
+  try {
+    const user = await getAuthenticatedUser(auth.token);
+    accountCheckedFor = auth.token;
+    if (user.login === config.login && user.id === config.accountId) return;
+    config.login = user.login;
+    config.accountId = user.id;
+    await saveConfig(config);
+  } catch (err) {
+    const { code } = asFailure(err);
+    if (code !== "offline" && code !== "rate_limit") accountCheckedFor = auth.token;
+  }
+}
+
 async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   if (timer) {
     clearTimeout(timer);
@@ -895,7 +999,8 @@ async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   await rebuildMissingMirror(mirror, config);
   const synced = filterOf(config);
   const changed = await copyDataToMirror(ensureDataRoot(), mirror, synced);
-  await commitMirror(mirror, commitMessage(changed), synced);
+  await learnAccount(config);
+  await commitMirror(mirror, commitMessage(changed), synced, commitAuthor(config));
   if (!push) return;
   try {
     await probeIfHttp(config);
@@ -982,6 +1087,7 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
     memoryError = await behindFailure();
     return;
   }
+  await learnAccount(config);
   await captureDiagramSightings();
   await withoutSyncNotes(async () => {
     await withoutSightingNotes(async () => {
@@ -999,7 +1105,7 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
       await copyDataToMirror(ensureDataRoot(), mirror, synced);
       await keepOtherFiles(mirror, remoteCommit, synced);
       const parents = localCommit ? [localCommit, remoteCommit] : [remoteCommit];
-      await commitMirror(mirror, `Merge ${place()} changes`, synced, parents);
+      await commitMirror(mirror, `Merge ${place()} changes`, synced, commitAuthor(config), parents);
     }
   });
   await clearConflicts();
@@ -1254,9 +1360,10 @@ async function publicStatus(): Promise<SyncStatus> {
     place: place(),
     server:
       config.provider === "git" && config.remoteUrl
-        ? { url: config.remoteUrl, branch: config.branch, signIn: config.signIn ?? "token", username: config.username }
+        ? { url: config.remoteUrl, branch: config.branch, signIn: config.signIn ?? "token", username: config.username, commitName: config.commitName, commitEmail: config.commitEmail }
         : null,
     login: config.login,
+    commitAuthor: auth.source ? commitAuthor(config) : null,
     clientId: client.id,
     clientIdSource: client.source,
     tokenSource: auth.source,
@@ -1350,6 +1457,17 @@ function assertClientId(value: string): string {
     throw httpFail(400, `That client ID is not valid. ${DEVICE_HELP} ${SYNC_DOCS_TEXT}`, "invalid_client");
   }
   return id;
+}
+
+/** `repo` is one in the signed-in account. `owner/repo` names a repository that already exists. */
+function parseRepoName(value: string): { owner: string | null; name: string } {
+  const slash = value.indexOf("/");
+  if (slash < 0) return { owner: null, name: assertRepoName(value) };
+  const owner = value.slice(0, slash);
+  if (!OWNER_RE.test(owner)) {
+    throw httpFail(400, "Enter a repository name, or owner/repo for one that belongs to an organization or a teammate.", "invalid");
+  }
+  return { owner, name: assertRepoName(value.slice(slash + 1)) };
 }
 
 function assertRepoName(value: string): string {
@@ -1645,6 +1763,7 @@ async function pollDevice(generation: number): Promise<void> {
         const user = await getAuthenticatedUser(result.token);
         const config = await loadConfig();
         config.login = user.login;
+        config.accountId = user.id;
         await saveConfig(config);
         if (device?.generation === generation) device = null;
         return;

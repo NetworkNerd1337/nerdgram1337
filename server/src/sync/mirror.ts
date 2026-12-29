@@ -14,12 +14,12 @@ import {
   ensureAccessToken,
   refreshAfterUnauthorized,
 } from "./github.js";
+import type { CommitAuthor } from "./author.js";
 import { loadConfig, type ServerSignIn } from "./configStore.js";
 import { listUserFilesDetailed, type SyncFilter } from "./layout.js";
 import { rememberSecret, scrubError } from "./redact.js";
 
 const nodeFs = fs;
-const PERSON = { name: "NerdGram1337", email: "nerdgram@localhost" };
 
 const gitHttp = {
   async request(request: GitHttpRequest) {
@@ -300,6 +300,7 @@ export async function commitMirror(
   dir: string,
   message: string,
   synced: SyncFilter,
+  person: CommitAuthor,
   parents?: string[],
 ): Promise<string | null> {
   // Other files in the repository are not in the working folder. They stay as the index has them.
@@ -323,8 +324,8 @@ export async function commitMirror(
         fs: nodeFs,
         dir,
         message: text,
-        author: PERSON,
-        committer: PERSON,
+        author: person,
+        committer: person,
         parent: parents,
         disallowEmpty: parentOids.length === 1,
       });
@@ -338,8 +339,8 @@ export async function commitMirror(
     fs: nodeFs,
     dir,
     message: text,
-    author: PERSON,
-    committer: PERSON,
+    author: person,
+    committer: person,
     parent: parents,
     noUpdateBranch: true,
   });

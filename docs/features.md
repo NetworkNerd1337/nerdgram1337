@@ -1222,7 +1222,7 @@ The jump labels are short: Data, Look, Dates, Presets, Host, HTTPS, Trusted, Fol
 
 **Backups** is a full-width card after that block. It sets the folder, the schedule, and how many to keep, lists the backups, and restores one. See [Scheduled backups](data-and-backups.md#scheduled-backups).
 
-**Git sync** is the full-width card at the bottom. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [Git sync](github-sync.md). When sync is on, **Status** has **Sync now**, **Pull**, and the choice to include tool documents. Below about 1100 pixels every card stacks in one column, and Git sync is still last.
+**Git sync** is the full-width card at the bottom. When the browser is not on the NerdGram machine, including Docker, that card lists the OAuth app steps and the `nerdgram sync` commands for this install. **Not set up** is shown once, in the card header. **Setup guide** opens [Git sync](github-sync.md). When sync is on, **Status** has the full repository name, the name and email that commits carry, **Sync now**, **Pull**, and the choice to include tool documents. Below about 1100 pixels every card stacks in one column, and Git sync is still last.
 
 ![Settings cards in two columns, with Git sync full width at the bottom.](images/settings.png)
 

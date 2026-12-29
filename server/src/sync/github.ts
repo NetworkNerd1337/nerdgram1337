@@ -45,6 +45,9 @@ export type GithubRepo = {
   htmlUrl: string;
   cloneUrl: string;
   defaultBranch: string | null;
+  /** False when GitHub says this account can only read it. */
+  canPush: boolean;
+  archived: boolean;
 };
 
 export type DeviceCode = {
@@ -230,7 +233,7 @@ export async function refreshAccessToken(input: {
   throw httpFail(401, authExpiredMessage(), "auth_expired");
 }
 
-export async function getAuthenticatedUser(token: string): Promise<{ login: string }> {
+export async function getAuthenticatedUser(token: string): Promise<{ login: string; id: number | null }> {
   const response = await githubFetch(`${githubApi()}/user`, {
     headers: authHeaders(await liveToken(token)),
   });
@@ -238,7 +241,7 @@ export async function getAuthenticatedUser(token: string): Promise<{ login: stri
   if (!response.ok) throw classifyResponse(response.status, body, response.headers);
   const login = stringField(body, "login");
   if (!login) throw httpFail(502, "GitHub did not return an account login.", "github");
-  return { login };
+  return { login, id: numberField(body, "id") };
 }
 
 export async function createUserRepo(
@@ -349,6 +352,8 @@ function repoFrom(body: Record<string, unknown>): GithubRepo {
     htmlUrl: htmlUrl || `https://github.com/${owner}/${name}`,
     cloneUrl,
     defaultBranch: stringField(body, "default_branch"),
+    canPush: (body.permissions as { push?: unknown } | null | undefined)?.push !== false,
+    archived: body.archived === true,
   };
 }
 

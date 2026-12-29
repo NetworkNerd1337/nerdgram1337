@@ -1,41 +1,58 @@
 # Team use
 
-NerdGram has no accounts, no roles, and no login. A team uses one of two setups.
+Each person runs NerdGram on their own computer. A team shares a library through a Git repository, a shared folder, or one instance on the LAN.
 
 [Back to the documentation index](README.md)
 
 ## Contents
 
-- [Mode A: one instance on the LAN](#mode-a-one-instance-on-the-lan)
+- [Why there are no accounts](#why-there-are-no-accounts)
+- [Choose a setup](#choose-a-setup)
+- [Recommended: Git sync](#recommended-git-sync)
 - [Mode B: several instances on one library](#mode-b-several-instances-on-one-library)
+- [Mode A: one instance on the LAN](#mode-a-one-instance-on-the-lan)
 - [What the team shares](#what-the-team-shares)
 - [What stays on each install](#what-stays-on-each-install)
 - [What stays in the browser](#what-stays-in-the-browser)
 - [Locks](#locks)
 - [The share](#the-share)
-- [Git sync](#git-sync)
 
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
-Anyone who can open a published port can use the page. The browser routes have no login.
+## Why there are no accounts
 
-## Mode A: one instance on the LAN
+NerdGram is a local app. It listens on `127.0.0.1`, and the library is plain files on your computer, so your operating system account and the folder's permissions protect them. A login in the app would add nothing: anyone who can open the files can go around it.
 
-One NerdGram runs on a computer the team can reach. Several browsers connect to that one process. They share its library, because there is only one copy.
+Opening the port to a network is a choice. NerdGram is then the only thing in front of the files, and anyone who can reach the port can use the page. If you do not trust everyone on that network, put a reverse proxy that asks for a sign-in in front of it. See [Reverse proxies](https.md#reverse-proxies).
 
-**Node.** In Settings, set Host to that machine's address, or to `0.0.0.0` or `::`. Restart NerdGram. The saved Host applies on the next start. [Configuration](configuration.md) lists the bind and the Host allow-list.
+## Choose a setup
 
-**Docker.** Publish `<lan-ip>:8787:8787`. Set `NERDGRAM_ALLOWED_HOSTS` to that address, and `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
+| Setup | Use it when | Who controls access |
+| --- | --- | --- |
+| [Git sync](#recommended-git-sync), recommended | The team can use a Git server, in the cloud or in your company | The Git server: accounts, permissions, and history |
+| [A shared folder](#mode-b-several-instances-on-one-library) (Mode B) | You cannot use a Git server, or you need to see who has a file open | The SMB or NFS share |
+| [One instance on the LAN](#mode-a-one-instance-on-the-lan) (Mode A) | The network is trusted | Nobody. Anyone who can reach the port can change the library. |
 
-**HTTPS.** Traffic on the LAN is plain HTTP until you add a certificate. One certificate on that computer covers every browser. Each device has to trust the CA that signed it, or accept the browser's warning for one that NerdGram made. See [HTTPS](https.md).
+## Recommended: Git sync
 
-This works only while that computer is on. It is not a copy on each laptop.
+Everyone runs NerdGram on their own computer, bound to localhost, and connects it to one repository. Each install keeps its own copy of the library and works without a connection.
 
-A second browser on this process is "another window on this computer". A save still checks the file. A diagram that changed on disk opens the usual conflict.
+- **Shared:** diagrams, their data files, and tool documents when each install includes them.
+- **Not shared:** Trash, bookmarks, presets, NerdGram's own version history, and user templates.
+
+What Git sync does not do:
+
+- **Receiving is manual.** Sending is automatic, but each person selects **Pull** to get the others' changes.
+- **There are no locks.** Nothing shows that a teammate has the same file open.
+- **It does not merge lines.** When two people change the same file, the second one keeps one whole copy, or both as two files.
+
+Every install must run the same release. See [Use the same release](github-sync.md#use-the-same-release).
+
+The steps are in [Share a repository with a team](github-sync.md#share-a-repository-with-a-team).
 
 ## Mode B: several instances on one library
 
-Each person runs NerdGram. Point every install at the same folder on an SMB or NFS share.
+This is the shared folder setup. Each person runs NerdGram. Point every install at the same folder on an SMB or NFS share.
 
 **Every install must run the same release.** That applies to Docker, `npm`, git clone, and ZIP installs alike. Different releases on one folder are not supported. They are expected only for the few minutes of an upgrade, and [Upgrade a shared data folder](upgrading.md#upgrade-a-shared-data-folder) keeps that short. 3.5.0 and later warn when an install on the folder runs another release, and name that install.
 
@@ -48,6 +65,22 @@ Each person runs NerdGram. Point every install at the same folder on an SMB or N
 A second install on this folder is expected. The data-folder note says another NerdGram is using the folder. That is not a warning.
 
 Two processes that share one instance id are a warning. That is the same install started twice. A lock that cannot be read is a warning too.
+
+## Mode A: one instance on the LAN
+
+Use this on a trusted network only. Anyone who can reach the port can change the library, and there is no login.
+
+One NerdGram runs on a computer the team can reach. Several browsers connect to that one process. They share its library, because there is only one copy.
+
+**Node.** In Settings, set Host to that machine's address, or to `0.0.0.0` or `::`. Restart NerdGram. The saved Host applies on the next start. [Configuration](configuration.md) lists the bind and the Host allow-list.
+
+**Docker.** Publish `<lan-ip>:8787:8787`. Set `NERDGRAM_ALLOWED_HOSTS` to that address, and `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. The steps are [Publish on a LAN](install.md#publish-on-a-lan).
+
+**HTTPS.** Traffic on the LAN is plain HTTP until you add a certificate. One certificate on that computer covers every browser. Each device has to trust the CA that signed it, or accept the browser's warning for one that NerdGram made. See [HTTPS](https.md).
+
+This works only while that computer is on. It is not a copy on each laptop.
+
+A second browser on this process is "another window on this computer". A save still checks the file. A diagram that changed on disk opens the usual conflict.
 
 ## What the team shares
 
@@ -102,26 +135,12 @@ These are remembered in this browser, not in the library. A browser keeps them f
 
 Use SMB or NFS. The folder has to show new and removed files promptly. A stale cache can hide a lock that was just written, or keep showing a lock that was released.
 
-- Do not use iCloud Drive, OneDrive, Dropbox, Google Drive, or another folder that copies files after the fact. A lock can arrive late, and two computers can each write a conflict copy. Those services are not supported. To share through the cloud, use [Git sync](#git-sync).
+- Do not use iCloud Drive, OneDrive, Dropbox, Google Drive, or another folder that copies files after the fact. A lock can arrive late, and two computers can each write a conflict copy. Those services are not supported. To share through the cloud, use [Git sync](#recommended-git-sync).
 - Do not use exFAT or FAT. Use ext4, NTFS, or APFS behind SMB or NFS.
 - On Samba, set `fruit:metadata = stream` and `vfs objects = fruit streams_xattr` so macOS metadata stays in xattrs.
 - `._*` files (AppleDouble) and `.smbdelete*` files are left by the operating system. Delete them only when every NerdGram is stopped. They are not diagrams, and NerdGram does not read them.
 
 **Can't read file** on a card means NerdGram could not read that diagram. It is not a Mermaid error, and it is not a lock. On a share, check that the share is connected, then choose **Retry**. [Troubleshooting](troubleshooting.md#cant-read-file) has the rest.
-
-## Git sync
-
-Git sync is optional. Use it when the cloud is allowed and you do not want one shared folder.
-
-Each install keeps its own copy of one repository.
-
-- **Shared:** diagrams, their data files, and tool documents when each install includes them.
-- **Not shared:** Trash, bookmarks, presets, history, and user templates. No lock shows who has a file open.
-- **Sending** is automatic. **Receiving** is not: each person selects **Pull**.
-- When two people change the same file, the second one chooses which copy to keep.
-- Every install must run the same release. See [Use the same release](github-sync.md#use-the-same-release).
-
-[Git sync](github-sync.md) has the setup.
 
 ## See also
 

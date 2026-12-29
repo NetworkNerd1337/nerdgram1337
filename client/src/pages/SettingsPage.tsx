@@ -20,7 +20,7 @@ import { InstanceSettings } from "../components/InstanceSettings";
 import { BookmarkManager } from "../components/BookmarkManager";
 import { LintSettings } from "../components/LintSettings";
 import { TokenSettings } from "../components/TokenSettings";
-import { GitServerForm } from "../components/GitServerForm";
+import { CommitAuthorForm, GitServerForm } from "../components/GitServerForm";
 import { UpdateSettingsFields } from "../components/UpdateHost";
 import { DocsLink } from "../components/DocsLink";
 import { ShortcutSettings } from "../components/ShortcutHost";
@@ -193,6 +193,7 @@ function ServerStart({
 function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: string; other: boolean }) {
   const login = syncCli(docker, "sync login --client-id <Client ID>");
   const connect = syncCli(docker, "sync connect --name <repo>");
+  const connectShared = syncCli(docker, "sync connect --name <owner>/<repo>");
   const status = syncCli(docker, "sync status");
   const disconnect = syncCli(docker, "sync disconnect");
   const connectPublic = syncCli(docker, "sync connect --name <repo> --public");
@@ -233,6 +234,7 @@ function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: strin
         <li>
           <code>{connect}</code>. The repository is private by default. Add <code>--public</code> to make
           it public. Add <code>--confirm-non-empty</code> only when that repository already has commits.
+          For a repository of an organization or a teammate, use <code>{connectShared}</code>.
         </li>
         <li>
           <code>{status}</code>
@@ -265,6 +267,10 @@ function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: strin
       </p>
     </div>
   );
+}
+
+function authorText(author: { name: string; email: string }): string {
+  return `${author.name} <${author.email}>`;
 }
 
 function formatWhen(iso: string | null): string {
@@ -365,6 +371,8 @@ export function SettingsPage() {
   /** Not connected yet, so either kind of server can still be chosen here. */
   const choosing = status !== null && localPeer === true && !status.enabled && !onServer && !status.device;
 
+  // A name with an owner is a repository that exists already. It is never created.
+  const usesExisting = repoName.includes("/") || (localPeer === false && Boolean(status?.repo?.name));
   const startSync = async (input: Parameters<typeof api.connectGithub>[0]) => {
     const next = await api.connectGithub(input);
     const there = next.place ?? place;
@@ -606,21 +614,27 @@ export function SettingsPage() {
 
         {status?.tokenSource && !status.enabled && !onServer && !(choosing && where === "git") ? (
           <section className="sync-card">
-            <h2>Create the repository</h2>
+            <h2>Choose the repository</h2>
             <p>
               {status.login ? `Signed in as ${status.login}. ` : ""}
               {status.tokenSource === "env"
                 ? "The access token comes from NERDGRAM_GITHUB_TOKEN and is not written to disk."
                 : "The access token is stored in the library and is not shown here."}
+              {status.commitAuthor ? ` Commits will carry ${authorText(status.commitAuthor)}.` : ""}
             </p>
             <label htmlFor="github-repo-name">Repository name</label>
             <input
               id="github-repo-name"
-              value={localPeer === false && status.repo?.name ? status.repo.name : repoName}
+              value={localPeer === false && status.repo?.name ? syncRepoName(status.repo) : repoName}
+              aria-describedby="github-repo-help"
               onChange={(event) => setRepoName(event.target.value)}
               spellCheck={false}
               disabled={localPeer === false && Boolean(status.repo?.name)}
             />
+            <p id="github-repo-help">
+              A name alone is a repository in your account, created if it is new. To share one with a team, enter{" "}
+              <code>owner/repo</code>. It has to exist, and you need write access.
+            </p>
             <label className="sync-check">
               <input
                 type="checkbox"
@@ -669,7 +683,7 @@ export function SettingsPage() {
                     await startSync({
                       name:
                         localPeer === false && status.repo?.name
-                          ? status.repo.name
+                          ? syncRepoName(status.repo)
                           : repoName.trim() || "nerdgram-diagrams",
                       private: localPeer === false ? true : isPrivate,
                       confirmNonEmpty,
@@ -678,7 +692,7 @@ export function SettingsPage() {
                   })
                 }
               >
-                Create repository and sync
+                {usesExisting ? "Use repository and sync" : "Create repository and sync"}
               </button>
             </div>
           </section>
@@ -718,7 +732,7 @@ export function SettingsPage() {
                 <dt>Repository</dt>
                 <dd>
                   {status.repo ? (
-                    <a href={status.repo.htmlUrl}>{status.repo.htmlUrl}</a>
+                    <a href={status.repo.htmlUrl}>{onServer ? status.repo.htmlUrl : syncRepoName(status.repo)}</a>
                   ) : (
                     "Not set"
                   )}
@@ -728,6 +742,12 @@ export function SettingsPage() {
                 <div>
                   <dt>Branch</dt>
                   <dd>{status.server.branch}</dd>
+                </div>
+              ) : null}
+              {status.commitAuthor ? (
+                <div>
+                  <dt>Commits as</dt>
+                  <dd>{authorText(status.commitAuthor)}</dd>
                 </div>
               ) : null}
               <div>
@@ -750,6 +770,18 @@ export function SettingsPage() {
                 />
                 {SYNC_DOCUMENTS_LABEL}
               </label>
+            ) : null}
+            {status.server && localPeer === true ? (
+              <CommitAuthorForm
+                server={status.server}
+                busy={busy}
+                onSave={(input) =>
+                  void run(async () => {
+                    await api.setCommitAuthor(input);
+                    setNotice("Saved. New commits carry this name and email. Earlier ones are not changed.");
+                  })
+                }
+              />
             ) : null}
             {status.behind > 0 || status.error?.code === "not_fast_forward" ? (
               <p>
@@ -879,14 +911,14 @@ export function SettingsPage() {
                   ? ` Revoke the app any time at ${result.revokeUrl}.`
                   : "";
               setNotice(
-                `Disconnected. The local mirror and saved authorization on this computer were removed. ${onServer ? `The repository on ${place} was not changed.` : "The GitHub repository stays in your account."} Your files stay in the local folder.${revoke}`,
+                `Disconnected. The local mirror and saved authorization on this computer were removed. ${onServer ? `The repository on ${place} was not changed.` : "The GitHub repository is not deleted."} Your files stay in the local folder.${revoke}`,
               );
             });
           }}
         >
           <p>
             NerdGram will delete the local mirror and the saved authorization on this computer.
-            {onServer ? `The repository on ${place} is not deleted.` : "The GitHub repository stays in your account."} Your
+            {onServer ? `The repository on ${place} is not deleted.` : "The GitHub repository is not deleted."} Your
             files in the local folder stay put.
             {onServer
               ? " To withdraw access, revoke the token or the application on the server."

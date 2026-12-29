@@ -112,7 +112,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   replace: ["undo", "folder", "regex", "whole-word", "match-case", "front-matter", "no-recursive", "dry-run", "yes"],
   template: ["name", "replace"],
   token: ["name", "scope"],
-  sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http"],
+  sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http", "commit-name", "commit-email"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
   trust: ["yes"],
   doctor: ["repair", "restore", "url"],
@@ -186,9 +186,10 @@ Usage
   nerdgram token revoke <id>
   nerdgram sync status
   nerdgram sync login [--client-id <id>]
-  nerdgram sync server <address> [--username <name>] [--branch <name>] [--allow-http]
+  nerdgram sync server <address> [--username <name>] [--branch <name>] [--allow-http] [--commit-name <name>] [--commit-email <email>]
   nerdgram sync server <address> --sign-in gitlab|github-enterprise --client-id <id> [--branch <name>]
-  nerdgram sync connect [--name <repo>] [--public] [--diagrams-only] [--confirm-non-empty]
+  nerdgram sync author [--commit-name <name>] [--commit-email <email>]
+  nerdgram sync connect [--name <repo>|<owner>/<repo>] [--public] [--diagrams-only] [--confirm-non-empty]
   nerdgram sync now
   nerdgram sync pull
   nerdgram sync resolve [path] --keep local|remote|both
@@ -322,15 +323,17 @@ container. A browser on another machine cannot create a token.
 sync commands do not use NERDGRAM_TOKEN. sync login prints the GitHub device URL and the user code,
 then waits. sync connect creates the repository. Omit --name to use
 nerdgram-diagrams. The default repository is private. --public makes it
-public. --confirm-non-empty is required when that repository
+public. --name owner/repo uses a repository that exists, such as one of an
+organization or a teammate, and never creates one. --confirm-non-empty is required when that repository
 already has commits. sync server uses a repository that exists on any other
 Git server. It asks for the access token, or reads it from stdin, and never
 takes it as an argument. --sign-in uses the company sign-in of GitLab or
-GitHub Enterprise Server instead. Run sync connect after it. sync now sends local changes, and sync pull brings in
+GitHub Enterprise Server instead. Run sync connect after it. sync author sets the name
+and email that commits carry there. On GitHub they carry the signed-in account. sync now sends local changes, and sync pull brings in
 changes from the server. When the same file changed in both places, sync resolve
 picks a copy for one path, or for every conflict when no path is given. sync
 documents turns cable maps, circuit inventories, change runbooks, rack
-elevations, and IP and VLAN plans on or off. login, server, and disconnect accept only a connection from this
+elevations, and IP and VLAN plans on or off. login, server, author, and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
 trust keeps the certificates of other servers that NerdGram connects to, such as
@@ -429,6 +432,7 @@ type SyncStatusBody = {
   server?: { branch?: string } | null;
   enabled?: boolean;
   login?: string | null;
+  commitAuthor?: { name?: string; email?: string } | null;
   repo?: { htmlUrl?: string; private?: boolean } | null;
   documents?: boolean | null;
   documentsLeftOut?: number;
@@ -465,6 +469,7 @@ function syncStatusText(body: SyncStatusBody): string {
     body.login ? `Signed in as ${body.login}.` : body.provider === "git" && body.tokenSource ? "Signed in." : "Not signed in.",
     body.repo?.htmlUrl ? `Repository: ${body.repo.htmlUrl} (${body.repo.private === false ? "public" : "private"})` : "",
     body.server?.branch ? `Branch: ${body.server.branch}` : "",
+    body.commitAuthor ? `Commits as: ${body.commitAuthor.name} <${body.commitAuthor.email}>` : "",
     body.enabled ? `Copies: ${body.documents ? "diagrams and tool documents" : "diagrams only"}` : "",
     body.documentsLeftOut ? `${body.documentsLeftOut} tool documents are not copied. Run nerdgram sync documents on to include them.` : "",
     body.enabled ? `Last sync: ${body.lastSyncAt ?? "not yet"}` : "",
@@ -526,6 +531,8 @@ async function syncServerCommand(parsed: Parsed, io: Io, base: string): Promise<
     const value = flagString(parsed.flags, key)?.trim();
     if (value) payload[key] = value;
   }
+  payload.commitName = flagString(parsed.flags, "commit-name");
+  payload.commitEmail = flagString(parsed.flags, "commit-email");
   if (signIn === "token") {
     const token = (io.stdin ?? (process.stdin.isTTY ? await askHidden("Access token: ") : await readStdin())).trim();
     // With no token here, the server uses NERDGRAM_GIT_TOKEN when it has one.
@@ -619,6 +626,15 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     return waitForDevice(base, io, started.json as SyncStatusBody);
   }
   if (sub === "server") return syncServerCommand(parsed, io, base);
+  if (sub === "author") {
+    const name = flagString(parsed.flags, "commit-name");
+    const email = flagString(parsed.flags, "commit-email");
+    if (name === undefined && email === undefined) {
+      throw new CliError("Usage: nerdgram sync author [--commit-name <name>] [--commit-email <email>]");
+    }
+    const result = await callApi(base, "", "POST", "/api/sync/author", { name, email });
+    return finishSync(io, parsed, result.json as SyncStatusBody);
+  }
   if (sub === "connect") {
     const name = flagString(parsed.flags, "name")?.trim();
     const payload: { name?: string; private?: boolean; confirmNonEmpty?: boolean; documents?: boolean } = {};
@@ -632,11 +648,11 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
   if (sub === "disconnect") {
     const before = (await callApi(base, "", "GET", "/api/sync/status")).json as SyncStatusBody;
     await callApi(base, "", "POST", "/api/sync/disable", { confirm: true });
-    const kept = before.provider === "git" ? `The repository on ${before.place} was not changed.` : "The GitHub repository stays in your account.";
+    const kept = before.provider === "git" ? `The repository on ${before.place} was not changed.` : "The GitHub repository is not deleted.";
     writeOut(io, isJson(parsed.flags), { disconnected: true }, `Disconnected. ${kept}\n`);
     return 0;
   }
-  throw new CliError("Usage: nerdgram sync status|login|server|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
+  throw new CliError("Usage: nerdgram sync status|login|server|author|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
 }
 
 type BackupStatusBody = {

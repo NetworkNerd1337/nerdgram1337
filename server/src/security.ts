@@ -173,7 +173,10 @@ export function localCredentialMessage(req: Request, kind: "token" | "github"): 
  */
 export function remoteSyncConnectError(input: {
   local: boolean;
+  configuredOwner: string | null | undefined;
   configuredRepo: string | null | undefined;
+  /** The owner the request reaches: the one it names, or else the signed-in account. */
+  requestedOwner: string | null | undefined;
   requestedName: string;
   requestedPrivate: boolean | undefined;
 }): string | null {
@@ -181,9 +184,12 @@ export function remoteSyncConnectError(input: {
   if (input.requestedPrivate === false) {
     return "A browser on another machine can only use a private repository. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect --public, to choose a public repository.";
   }
-  const current = input.configuredRepo?.trim() ?? "";
-  if (!current) return null;
-  if (input.requestedName.trim().toLowerCase() !== current.toLowerCase()) {
+  const repo = input.configuredRepo?.trim() ?? "";
+  if (!repo) return null;
+  const owner = input.configuredOwner?.trim() ?? "";
+  const current = owner ? `${owner}/${repo}` : repo;
+  const requested = owner ? `${input.requestedOwner?.trim() ?? ""}/${input.requestedName.trim()}` : input.requestedName.trim();
+  if (requested.toLowerCase() !== current.toLowerCase()) {
     return `A browser on another machine can only reconnect ${current}. Open Settings on the NerdGram machine, or run docker exec nerdgram1337 nerdgram sync connect --name <repo>, to use a different repository.`;
   }
   return null;

@@ -285,6 +285,8 @@ export type GitServerInput = {
   username?: string;
   token?: string;
   clientId?: string;
+  commitName?: string;
+  commitEmail?: string;
   allowHttp?: boolean;
 };
 
@@ -987,6 +989,11 @@ export const api = {
     }),
   connectGitServer: (input: GitServerInput) =>
     request<SyncStatus>("/api/sync/server", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  setCommitAuthor: (input: { name: string; email: string }) =>
+    request<SyncStatus>("/api/sync/author", {
       method: "POST",
       body: JSON.stringify(input),
     }),
