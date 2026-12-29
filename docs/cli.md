@@ -212,17 +212,18 @@ The `sync` commands do not use `NERDGRAM_TOKEN` either. [Git sync](github-sync.m
 | --- | --- |
 | `sync status` | Shows the account, the repository, what is copied, waiting changes, problems, and conflicts. |
 | `sync login --client-id <id>` | Prints a GitHub link and a code, then waits. Runs only on the NerdGram machine. |
-| `sync server <address>` | Signs in to [another Git server](github-sync.md#another-git-server). It asks for the access token, or reads it from stdin. `--username` and `--branch` are optional. `--sign-in gitlab\|github-enterprise --client-id <id>` uses company sign-in. `--allow-http` accepts an unencrypted address. Runs only on the NerdGram machine. |
-| `sync connect` | Creates or reuses a repository. `--name` sets it (default `nerdgram-diagrams`), `--public` makes it public, `--diagrams-only` leaves tool documents out, and `--confirm-non-empty` allows one that already has commits. After `sync server`, it starts syncing with that repository, and `--name` and `--public` do nothing. |
+| `sync server <address>` | Signs in to [another Git server](github-sync.md#another-git-server). It asks for the access token, or reads it from stdin. `--username`, `--branch`, `--commit-name`, and `--commit-email` are optional. `--sign-in gitlab\|github-enterprise --client-id <id>` uses company sign-in. `--allow-http` accepts an unencrypted address. Runs only on the NerdGram machine. |
+| `sync author` | Sets who commits name on another Git server, with `--commit-name` and `--commit-email`. An empty value goes back to the default. On GitHub they name the signed-in account. Runs only on the NerdGram machine. |
+| `sync connect` | Creates or reuses a repository. `--name` sets it (default `nerdgram-diagrams`). `--name <owner>/<repo>` uses one that exists, such as an organization's, and never creates it. `--public` makes it public, `--diagrams-only` leaves tool documents out, and `--confirm-non-empty` allows one that already has commits. After `sync server`, it starts syncing with that repository, and `--name` and `--public` do nothing. |
 | `sync now` | Sends local changes. |
 | `sync pull` | Brings in changes from the server. |
 | `sync resolve [path] --keep local\|remote\|both` | Settles one conflict, or all of them without a path. |
 | `sync documents on\|off` | Includes tool documents, or leaves them out. |
 | `sync disconnect` | Deletes the saved token and the sync settings. Runs only on the NerdGram machine. |
 
-`connect`, `now`, `pull`, `resolve`, and `documents` exit with 1 when there is a problem or an open conflict. `--json` prints the whole status. In it, `docsUrl` is the guide's address inside the running app, and `docsGuide` is its file in a checkout.
+`author`, `connect`, `now`, `pull`, `resolve`, and `documents` exit with 1 when there is a problem or an open conflict. `--json` prints the whole status. In it, `docsUrl` is the guide's address inside the running app, and `docsGuide` is its file in a checkout.
 
-Every other command needs the server and a token. `nerdgram token create --name <name> --scope read|read-write` prints the token once. `nerdgram token list` prints the id, the scope, the state (`active` or `revoked`), the token prefix, and the name. `nerdgram token revoke <id>` revokes that token. In Docker, run token commands and `sync login` and `sync disconnect` with `docker exec nerdgram1337` so the connection is loopback inside the container.
+Every other command needs the server and a token. `nerdgram token create --name <name> --scope read|read-write` prints the token once. `nerdgram token list` prints the id, the scope, the state (`active` or `revoked`), the token prefix, and the name. `nerdgram token revoke <id>` revokes that token. In Docker, run token commands and `sync login`, `sync author`, and `sync disconnect` with `docker exec nerdgram1337` so the connection is loopback inside the container.
 
 ### Convert an export
 

@@ -315,8 +315,12 @@ export type SyncStatus = {
     branch: string;
     signIn: "token" | "gitlab" | "github-enterprise";
     username: string | null;
+    commitName?: string | null;
+    commitEmail?: string | null;
   } | null;
   login: string | null;
+  /** The name and email the next commit carries. */
+  commitAuthor?: { name: string; email: string } | null;
   clientId: string | null;
   clientIdSource: "env" | "config" | null;
   tokenSource: "env" | "file" | null;

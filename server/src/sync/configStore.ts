@@ -16,6 +16,11 @@ export type SyncConfig = {
   enabled: boolean;
   clientId: string | null;
   login: string | null;
+  /** The GitHub account number, for its no-reply address. Null until GitHub has said. */
+  accountId: number | null;
+  /** The name and email for commits on another Git server. Null uses the default. */
+  commitName: string | null;
+  commitEmail: string | null;
   owner: string | null;
   repo: string | null;
   private: boolean;
@@ -39,6 +44,9 @@ export function emptyConfig(provider: SyncProvider = "github"): SyncConfig {
     enabled: false,
     clientId: null,
     login: null,
+    accountId: null,
+    commitName: null,
+    commitEmail: null,
     owner: null,
     repo: null,
     private: true,
@@ -68,10 +76,13 @@ export async function loadConfig(): Promise<SyncConfig> {
       if (provider === "git") {
         config.signIn = parsed.signIn === "gitlab" || parsed.signIn === "github-enterprise" ? parsed.signIn : "token";
         config.username = typeof parsed.username === "string" && parsed.username ? parsed.username : null;
+        config.commitName = typeof parsed.commitName === "string" && parsed.commitName ? parsed.commitName : null;
+        config.commitEmail = typeof parsed.commitEmail === "string" && parsed.commitEmail ? parsed.commitEmail : null;
       }
       config.enabled = parsed.enabled === true;
       config.clientId = typeof parsed.clientId === "string" ? parsed.clientId : null;
       config.login = typeof parsed.login === "string" ? parsed.login : null;
+      config.accountId = Number.isSafeInteger(parsed.accountId) ? (parsed.accountId as number) : null;
       config.owner = typeof parsed.owner === "string" ? parsed.owner : null;
       config.repo = typeof parsed.repo === "string" ? parsed.repo : null;
       config.private = parsed.private !== false;

@@ -1,6 +1,6 @@
 # Git sync
 
-Git sync keeps a copy of your library in a repository you own, on GitHub or on [another Git server](#another-git-server) such as GitLab or Gitea.
+Git sync keeps a copy of your library in a repository you own or share, on GitHub or on [another Git server](#another-git-server) such as GitLab or Gitea.
 
 [Back to the documentation index](README.md)
 
@@ -18,6 +18,8 @@ Sync copies documents. For a full copy with history, Trash, bookmarks, and prese
 - [Another Git server](#another-git-server)
 - [Everyday use](#everyday-use)
 - [Conflicts](#conflicts)
+- [Share a repository with a team](#share-a-repository-with-a-team)
+- [Who commits name](#who-commits-name)
 - [Several computers, or a new one](#several-computers-or-a-new-one)
 - [Sign-in and tokens](#sign-in-and-tokens)
 - [Disconnect](#disconnect)
@@ -96,8 +98,8 @@ Where you sign in depends on how you open NerdGram.
 1. Open **Settings**, then **Git sync**. Leave **GitHub** selected.
 2. Paste the Client ID and select **Connect to GitHub**.
 3. Open the link shown, and enter the code.
-4. Choose a repository name, whether it is private, and whether to include tool documents.
-5. Select **Create repository and sync**.
+4. Choose a repository name, whether it is private, and whether to include tool documents. To use a repository of an organization or a teammate, enter `owner/repo`. See [Share a repository with a team](#share-a-repository-with-a-team).
+5. Select **Create repository and sync**, or **Use repository and sync** for `owner/repo`.
 
 #### On the command line
 
@@ -115,8 +117,9 @@ docker exec nerdgram1337 nerdgram sync connect --name nerdgram-diagrams
 
 | Option for `sync connect` | What it does |
 | --- | --- |
-| `--name <repo>` | Repository name. The default is `nerdgram-diagrams`. |
-| `--public` | Makes the repository public. The default is private. |
+| `--name <repo>` | A repository in your account, created if it is new. The default is `nerdgram-diagrams`. |
+| `--name <owner>/<repo>` | A repository that exists, such as one of an organization. It is never created. |
+| `--public` | Makes a new repository public, or accepts an `owner/repo` that is public. The default is private. |
 | `--diagrams-only` | Leaves tool documents out. |
 | `--confirm-non-empty` | Allows a repository that already has files. |
 
@@ -169,7 +172,7 @@ Company sign-in uses the server's own host name. If the server is installed unde
 In Settings, on the computer that runs NerdGram:
 
 1. Open **Settings**, then **Git sync**, and select **Another Git server**.
-2. Enter the repository address and your sign-in. Leave **Branch** empty to use the default branch.
+2. Enter the repository address and your sign-in. Leave **Branch** empty to use the default branch. A commit name and email are optional.
 3. Select **Sign in**. For company sign-in, open the link shown and enter the code.
 4. Check the address and branch, choose whether to include tool documents, and select **Start syncing**.
 
@@ -186,6 +189,7 @@ docker exec nerdgram1337 nerdgram sync connect
 | Option for `sync server` | What it does |
 | --- | --- |
 | `--username <name>` | User name to send with the token. |
+| `--commit-name <name>`, `--commit-email <email>` | Who commits name. See [Who commits name](#who-commits-name). |
 | `--branch <name>` | Branch to use. The default is the repository's default branch. A branch that does not exist is created. |
 | `--sign-in gitlab` or `--sign-in github-enterprise` | Company sign-in. Add `--client-id <id>`. |
 | `--allow-http` | Accepts an address that starts with `http://`. |
@@ -250,6 +254,53 @@ A conflict is a file that needs your choice. **Nothing from that pull is applied
 
 The two previews start just above the first difference. NerdGram compares whole files. It does not merge lines inside a file.
 
+## Share a repository with a team
+
+On GitHub:
+
+1. One person creates a private repository, in their account or in an organization. Leave it empty, or use one with a `main` branch.
+2. That person gives everyone else **write** access to it.
+3. Each person [signs in](#set-up) with their own GitHub account. They can all use one OAuth app's Client ID.
+4. Each person connects with the full name, `owner/repo`, in Settings or from the command line:
+
+```bash
+nerdgram sync connect --name acme/network-diagrams
+```
+
+The first person to connect sends their library. Everyone after that is asked to confirm, because the repository then has files, and the two sides are [combined](#use-a-repository-that-already-has-files).
+
+- **Settings shows the full name**, so two people can check that they share one repository. A name without an owner is always a repository in your own account.
+- **A name that does not exist** gives an error and creates nothing. So does an account that can only read the repository.
+- **A public repository** is refused until you clear **Private repository**, or pass `--public`.
+- **An organization may have to approve the OAuth app** before its members can use it. Until then GitHub hides or refuses its repositories. An owner approves it in the organization's settings, under **Third-party access**.
+- **`main` is always used.** If the organization requires pull requests on `main`, NerdGram cannot push to it.
+
+On another Git server, give each person access to the project there. Each one [signs in](#another-git-server) with the same address.
+
+Then each person works as usual, and selects **Pull** to get the others' changes. What sync does and does not do for a team is in [Team use](team-use.md#recommended-git-sync).
+
+## Who commits name
+
+Each commit names a person, so `git log` and `git blame` show whose NerdGram sent it. Settings shows the name and email under **Commits as**, and `nerdgram sync status` prints them.
+
+| Server | Name and email |
+| --- | --- |
+| GitHub | The signed-in account and its no-reply address, such as `101+casey@users.noreply.github.com`. GitHub links the commit to the account. Your private address is not used. |
+| Another Git server | What you enter. With nothing entered, `NerdGram1337 <nerdgram@localhost>`. |
+
+For another Git server, enter them when you sign in, or change them later in Settings on the NerdGram machine, or with:
+
+```bash
+nerdgram sync author --commit-name "Casey Lee" --commit-email casey@example.com
+```
+
+An empty value goes back to the default.
+
+- **Anyone who can read the repository can see the name and email**, and they stay in its history.
+- Commits already in the repository are not changed.
+- A connection from an older release starts to use the account on its next sync. If GitHub cannot be reached then, a commit has the account name with `nerdgram@localhost`.
+- A commit name is a label, not proof. Anyone who can push can set it to anything.
+
 ## Several computers, or a new one
 
 Connect each computer to the same repository. This is also how you restore a library: connect a new install and confirm that the repository has files.
@@ -296,10 +347,10 @@ If a refresh fails, the status says the authorization expired. Sign in again. A 
 A browser on another computer, and any browser when NerdGram runs in Docker, can:
 
 - See the status, sync, pull, and settle conflicts
-- Create the first private repository, or reconnect the one already set
+- Create or choose the first private repository, or reconnect the one already set, with the same owner and name
 - Include tool documents, when the repository is private
 
-It cannot sign in, change the Client ID, choose a public or different repository, or disconnect. Those answer **403** with code `local_only`. Use the command line on the NerdGram machine.
+It cannot sign in, change the Client ID or the commit name, choose a public or different repository, or disconnect. Those answer **403** with code `local_only`. Use the command line on the NerdGram machine.
 
 ## Disconnect
 
@@ -326,13 +377,15 @@ If you connect again, a file you deleted while disconnected comes back from GitH
 | GitHub refused this request | Check that the token still has access to the repository. |
 | GitHub rejected this client ID | Copy the Client ID again, and check that **Device Flow** is on. |
 | That GitHub repository was not found | It was deleted or renamed, or the token cannot see it. Connect again with the right name. |
+| `owner/repo` does not exist on GitHub, or your account cannot see it | Check the name and your access. An organization may have to [approve the OAuth app](#share-a-repository-with-a-team). |
+| Your account can read the repository but cannot push to it | Ask its owner for write access. |
 | The server did not accept that user name and access token | Check both. Try your user name if you left it empty. |
 | NerdGram does not trust the certificate | See [Server requirements](#server-requirements). |
 | The server did not answer as a Git repository | Copy the HTTPS clone address from the repository page. |
 | The server refused the push | The branch is protected. See [Server requirements](#server-requirements). |
 | GitHub rate limit reached | Wait. Changes stay on this computer until the limit resets. |
 | GitHub changed a file, but NerdGram cannot read it on this computer | Fix that file's permissions, then pull again. |
-| Sync does nothing on a shared folder | Only one install syncs at a time. See [Team use](team-use.md#git-sync). |
+| Sync does nothing on a shared folder | Only one install syncs at a time. See [Locks](team-use.md#locks). |
 
 ## See also
 

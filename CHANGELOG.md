@@ -6,7 +6,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** Git sync on GitHub can use a repository that belongs to an organization or a teammate. Enter `owner/repo` in Settings, or run `nerdgram sync connect --name owner/repo`. It is never created, and an account that cannot push is told so before anything is copied. Settings shows the full name. See [Share a repository with a team](docs/github-sync.md#share-a-repository-with-a-team). (#1064)
+- **Added:** For another Git server, an optional commit name and email, in Settings, with `nerdgram sync server`, or with `nerdgram sync author`. (#1063)
+- **Fixed:** Git sync commits name the person whose NerdGram sent them. On GitHub that is the signed-in account and its no-reply address, also on a connection made before this release. Earlier commits are not changed. See [Who commits name](docs/github-sync.md#who-commits-name). (#1063)
+- **Fixed:** A browser on another machine cannot move Git sync to a repository of the same name under another owner, or start it with an existing public repository. (#1064)
+- **Docs:** [Team use](docs/team-use.md) recommends Git sync first, then a shared folder, then one instance on the LAN, and says why NerdGram has no accounts. (#1065)
 
 ## 3.5.7 "Lodestar" - 2026-12-29
 

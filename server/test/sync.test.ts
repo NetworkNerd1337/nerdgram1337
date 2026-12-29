@@ -13,6 +13,7 @@ import { discardSearchCache } from "../src/search.js";
 import { emptyConfig, saveConfig } from "../src/sync/configStore.js";
 import { resetSyncForTests, setGithubFetch, setSyncTestHook, syncConcurrency } from "../src/sync/engine.js";
 import { assertCleanRemoteUrl, classifyNetworkError } from "../src/sync/github.js";
+import { DEFAULT_AUTHOR } from "../src/sync/author.js";
 import { commitMirror, gitBasicAuthorization, headOid } from "../src/sync/mirror.js";
 import { readToken, writeToken } from "../src/sync/secrets.js";
 import { captureConsole, makeTempDataDir } from "./helpers.js";
@@ -170,7 +171,7 @@ describe("GitHub sync", () => {
 
     const denied = await request(app).post("/api/sync/disable").set(json).send({ confirm: false });
     expect(denied.status).toBe(400);
-    expect(denied.body.error).toMatch(/stays in your account/i);
+    expect(denied.body.error).toMatch(/repository is not deleted/i);
 
     const disabled = await request(app).post("/api/sync/disable").set(json).send({ confirm: true });
     expect(disabled.status).toBe(200);
@@ -562,16 +563,16 @@ describe("GitHub sync", () => {
       const file = path.join(repo, "Notes.mmd");
       const original = "flowchart LR\n  A-->B\n";
       await fs.writeFile(file, original);
-      const first = await commitMirror(repo, "Initial");
+      const first = await commitMirror(repo, "Initial", () => true, DEFAULT_AUTHOR);
       expect(first).toBeTruthy();
       await fs.writeFile(file, "flowchart LR\n  A-->Changed\n");
       await git.add({ fs: nodeFs, dir: repo, filepath: "Notes.mmd" });
       await fs.writeFile(file, original);
-      const second = await commitMirror(repo, "Update Notes.mmd");
+      const second = await commitMirror(repo, "Update Notes.mmd", () => true, DEFAULT_AUTHOR);
       expect(second).toBeNull();
       expect(await headOid(repo)).toBe(first);
       await fs.writeFile(file, "flowchart LR\n  A-->LocalAfter\n");
-      const third = await commitMirror(repo, "Update Notes.mmd");
+      const third = await commitMirror(repo, "Update Notes.mmd", () => true, DEFAULT_AUTHOR);
       expect(third).toBeTruthy();
       expect(third).not.toBe(first);
       const created = await git.readCommit({ fs: nodeFs, dir: repo, oid: third || "" });

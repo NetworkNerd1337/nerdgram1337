@@ -27,6 +27,8 @@ export function GitServerForm({
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [clientId, setClientId] = useState("");
+  const [commitName, setCommitName] = useState("");
+  const [commitEmail, setCommitEmail] = useState("");
   const byToken = signIn === "token";
 
   const send = async (allowHttp: boolean): Promise<SyncStatus | null> => {
@@ -37,6 +39,8 @@ export function GitServerForm({
     } else {
       input.clientId = clientId.trim();
     }
+    if (commitName.trim()) input.commitName = commitName.trim();
+    if (commitEmail.trim()) input.commitEmail = commitEmail.trim();
     try {
       return await api.connectGitServer(input);
     } catch (err) {
@@ -144,6 +148,7 @@ export function GitServerForm({
           <p>You approve the sign-in in your browser, with your company account. No client secret is needed.</p>
         </>
       )}
+      <CommitAuthorFields name={commitName} setName={setCommitName} email={commitEmail} setEmail={setCommitEmail} />
       <div className="modal-actions">
         <button
           type="submit"
@@ -151,6 +156,80 @@ export function GitServerForm({
           disabled={busy || !url.trim() || (!byToken && clientId.trim().length < 8)}
         >
           Sign in
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CommitAuthorFields({
+  name,
+  setName,
+  email,
+  setEmail,
+}: {
+  name: string;
+  setName: (next: string) => void;
+  email: string;
+  setEmail: (next: string) => void;
+}) {
+  const ids = useId();
+  return (
+    <>
+      <div className="sync-server-fields">
+        <div>
+          <label htmlFor={`${ids}-name`}>Commit name (optional)</label>
+          <input
+            id={`${ids}-name`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="NerdGram1337"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${ids}-email`}>Commit email (optional)</label>
+          <input
+            id={`${ids}-email`}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="nerdgram@localhost"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+      </div>
+      <p>Commits carry this name and email, so your team can see who made a change. Anyone who can read the repository can see them.</p>
+    </>
+  );
+}
+
+/** Change the commit name and email of a connection that is already on. */
+export function CommitAuthorForm({
+  server,
+  busy,
+  onSave,
+}: {
+  server: NonNullable<SyncStatus["server"]>;
+  busy: boolean;
+  onSave: (input: { name: string; email: string }) => void;
+}) {
+  const [name, setName] = useState(server.commitName ?? "");
+  const [email, setEmail] = useState(server.commitEmail ?? "");
+  const same = name.trim() === (server.commitName ?? "") && email.trim() === (server.commitEmail ?? "");
+  return (
+    <form
+      data-testid="commit-author-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ name: name.trim(), email: email.trim() });
+      }}
+    >
+      <CommitAuthorFields name={name} setName={setName} email={email} setEmail={setEmail} />
+      <div className="modal-actions">
+        <button type="submit" className="btn btn-ghost" disabled={busy || same}>
+          Save commit name
         </button>
       </div>
     </form>

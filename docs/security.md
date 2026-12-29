@@ -29,9 +29,9 @@ NerdGram1337 is a local, single-user personal tool.
 
 NerdGram1337 is a local, single-user personal tool. It has no accounts and no login, by design. Diagrams are plain `.mmd` files. An in-app login would not protect anything the operating system does not already protect. Your OS account and the permissions on the data directory are the access control. Automation tokens, described in [Automation API](api.md#automation-api), apply only to `/api/v1`. They do not cover the browser routes.
 
-The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, or disconnect, accept only a request from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
+The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, set the commit name, or disconnect, accept only a request from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
 
-Creating the repository does not take or return a credential. A browser that is not on this machine can create the first private repository, or reconnect the repository already configured, without changing its visibility. A different name, or `private: false`, is **403** with code `local_only`. `nerdgram sync connect --public` is how a public repository is chosen, from the NerdGram machine.
+Creating the repository does not take or return a credential. A browser that is not on this machine can create or choose the first private repository, or reconnect the repository already configured, without changing its visibility. A different owner or name, or `private: false`, is **403** with code `local_only`. `nerdgram sync connect --public` is how a public repository is chosen, from the NerdGram machine.
 
 That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass. A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies). `GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
@@ -39,7 +39,7 @@ That check starts with the socket address, so a different case or a trailing sla
 
 In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
 
-Two ways to share the library are in [Team use](team-use.md).
+The ways to share the library, with Git sync first, are in [Team use](team-use.md).
 
 NerdGram was built for one person on one machine. It was not designed as a client/server application, and it does not grow an account system when the port is reachable. The API is a tool port: other programs on a network you trust can ask for a diagram on demand. It is not an always-on service for many users. *DO NOT* forward port 8787 or 5173 from an ISP router. Know what a published port opens before you publish it.
 

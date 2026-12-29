@@ -172,7 +172,7 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - **[Schema compatibility](docs/schema/README.md).** Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
 - **[Git sync](docs/github-sync.md).** Keep a copy of the library in a Git repository you own, on any Git server. It is off until you connect it.
 - **[Configuration](docs/configuration.md).** Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
-- **[Team use](docs/team-use.md).** One instance on the LAN, or several instances on one shared library. There are no accounts.
+- **[Team use](docs/team-use.md).** Git sync to one repository (recommended), several instances on one shared folder, or one instance on a trusted LAN. There are no accounts.
 - **[Automation API](docs/api.md).** `/api/v1` is for scripts, CI, and other tools.
 - **[MCP server](docs/mcp.md).** An MCP client can list, read, lint, render, and update diagrams. `/mcp` is streamable HTTP. `nerdgram mcp` is the stdio proxy. Same-machine, Docker, and LAN setups are [Use cases](docs/mcp.md#use-cases).
 - **[Command-line tool](docs/cli.md).** `nerdgram` is the command-line client for NerdGram1337.

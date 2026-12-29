@@ -14,7 +14,7 @@ Guides for installing NerdGram1337, using it, and working on it. These pages shi
 - [Schema compatibility](schema/README.md). Network JSON stays on schemaVersion 1 when a change only adds optional fields, and moves to 2 when a field's meaning changes.
 - [Git sync](github-sync.md). Keep a copy of the library in a repository you own, on GitHub or another Git server. It is off until you connect it.
 - [Configuration](configuration.md). Set a variable in the same terminal before `npm run dev` or `npm start`, so the process inherits it.
-- [Team use](team-use.md). One instance on the LAN, or several instances on one shared library. There are no accounts.
+- [Team use](team-use.md). Git sync to one repository (recommended), several instances on one shared folder, or one instance on a trusted LAN. There are no accounts.
 - [Automation API](api.md). `/api/v1` is for scripts, CI, and other tools.
 - [MCP server](mcp.md). `/mcp` and `nerdgram mcp` let an MCP client use those tools on this machine, or from another machine on the LAN with the same Host rules as `/api/v1`. The setups are [Use cases](mcp.md#use-cases).
 - [Command-line tool](cli.md). `nerdgram` is the command-line client for NerdGram1337.

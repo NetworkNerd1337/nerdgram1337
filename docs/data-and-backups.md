@@ -146,7 +146,7 @@ In Docker, the named volume `nerdgram-data` mounted at `/data` is the whole libr
 
 An older volume may still contain `.meta/listen-host.json`. That file is not the Host setting. The Host setting lives in the instance file. In Docker that file is `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set, and it stays off the volume.
 
-Copy the whole volume, including those hidden directories. One volume is one workspace. Use that volume, a local folder, or an SMB or NFS share. Do not share a cloud-synced folder across machines. [Install](install.md#docker) has the note. [Team use](team-use.md) is the two ways a team shares the library.
+Copy the whole volume, including those hidden directories. One volume is one workspace. Use that volume, a local folder, or an SMB or NFS share. Do not share a cloud-synced folder across machines. [Install](install.md#docker) has the note. [Team use](team-use.md) has the ways a team shares the library.
 
 Startup checks the folder and records problems in `GET /api/doctor`. A bad settings or history file is copied to `.meta/quarantine` and replaced with a fresh copy. Diagrams are not part of that copy.
 
