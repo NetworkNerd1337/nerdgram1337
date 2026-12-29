@@ -95,6 +95,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 | 2.7.15 | 2026-12-11 | 2027-01-10 | |
 | 2.7.14 | 2026-12-11 | 2027-01-10 | |
 | 2.7.13 | 2026-12-11 | 2027-01-10 | |
+| 2.7.12 | 2026-12-10 | 2027-01-09 | |
 | 2.7.11 | 2026-12-10 | 2027-01-09 | |
 | 2.7.10 | 2026-12-09 | 2027-01-08 | |
 | 2.7.9 | 2026-12-08 | 2027-01-07 | |
@@ -167,7 +168,7 @@ Those notes are on `main` as soon as the pull request merges. Anyone who runs Ne
 
 The version bump, the code name, the git tag, the npm publish, and the GHCR image happen only at a milestone release. That path is [Cutting a release](#cutting-a-release). The repository variable `NPM_PUBLISH_ENABLED` gates the npm job. It is set to `true`. Unset it to skip npm. The tag still creates the GitHub Release and the GHCR image.
 
-When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. 2.1.25, 2.1.26, 2.1.27, 2.1.28, 2.5.0, 2.5.1, 2.5.5, 2.5.6, 2.5.7, 2.6.0, 2.6.1, 2.6.2, 2.6.3, 2.6.4, 2.6.5, 2.6.6, 2.6.7, 2.6.8, 2.6.9, 2.7.0, 2.7.1, 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.11, 2.7.12, 2.7.13, 2.7.14, 2.7.15, 2.7.16, 2.7.17, 2.7.18, 2.7.19, 3.0.0, 3.0.1, 3.0.2, 3.0.3, 3.0.4, 3.0.5, 3.2.5, 3.2.10, 3.5.0, 3.5.1, 3.5.2, 3.5.3, 3.5.4, and 3.5.5 publish to npm. 3.1.0, 3.1.5, and 3.2.0 were not published on their own. 3.5.5 is the previous release.
+When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. 2.1.25, 2.1.26, 2.1.27, 2.1.28, 2.5.0, 2.5.1, 2.5.5, 2.5.6, 2.5.7, 2.6.0, 2.6.1, 2.6.2, 2.6.3, 2.6.4, 2.6.5, 2.6.6, 2.6.7, 2.6.8, 2.6.9, 2.7.0, 2.7.1, 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, 2.7.12, 2.7.13, 2.7.14, 2.7.15, 2.7.16, 2.7.17, 2.7.18, 2.7.19, 3.0.0, 3.0.1, 3.0.2, 3.0.3, 3.0.4, 3.0.5, 3.2.5, 3.2.10, 3.5.0, 3.5.1, 3.5.2, 3.5.3, 3.5.4, and 3.5.5 publish to npm. 3.1.0, 3.1.5, and 3.2.0 were not published on their own. 3.5.5 is the previous release.
 
 Install or upgrade to the latest release. Git tags stay, so a checkout of an old tag still works.
 
