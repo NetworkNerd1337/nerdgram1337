@@ -62,4 +62,4 @@ The full command list is in the [command-line tool](https://github.com/NetworkNe
 
 ## License
 
-MIT © Ryan Thomas Huff
+MIT + No Capture License (MITNC-1.1) © Ryan Thomas Huff. The full text is in the `LICENSE` file of this package.

@@ -2,7 +2,7 @@
 
 # NerdGram1337
 
-NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https://mermaid.js.org/). It is [MIT](LICENSE) licensed, © Ryan Thomas Huff.
+NerdGram1337 is a local, code-first app for network diagrams in [Mermaid](https://mermaid.js.org/). It is source-available under the [MIT + No Capture License (MITNC-1.1)](LICENSE), © Ryan Thomas Huff.
 
 You edit a diagram, preview it live, and keep it as a real `.mmd` file on disk. Generate a diagram from CSV, JSON, network JSON, CDP and LLDP, a routing table, or ARP and MAC tables you already have, and keep hand edits outside the generated block. Exports use the diagram theme and background. Export **SVG**, **PNG**, **JPG**, or **PDF**. JPG and PDF are exports from the browser. The API and the CLI render SVG or PNG. Optional Git sync can copy those diagrams to a private repository you own.
 
@@ -179,4 +179,4 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 
 ## License
 
-MIT © Ryan Thomas Huff
+[MIT + No Capture License (MITNC-1.1)](LICENSE) © Ryan Thomas Huff. This is a source-available license, not an OSI open source license.
