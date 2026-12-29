@@ -37,6 +37,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 | 2.7.14 | 2026-12-11 | 2027-01-10 | Chronometer. |
 | 2.7.13 | 2026-12-11 | 2027-01-10 | Chronometer. |
 | 2.7.12 | 2026-12-10 | 2027-01-09 | Chronometer. |
+| 2.7.11 | 2026-12-10 | 2027-01-09 | Chronometer. |
 | 2.7.10 | 2026-12-09 | 2027-01-08 | Chronometer. |
 | 2.7.9 | 2026-12-08 | 2027-01-07 | Chronometer. |
 | 2.7.8 | 2026-12-07 | 2027-01-06 | Chronometer. |

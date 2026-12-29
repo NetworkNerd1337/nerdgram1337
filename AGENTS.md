@@ -16,7 +16,7 @@ Plans are in [docs/roadmap.md](docs/roadmap.md). Release history, code names, an
 
 ## What NerdGram is
 
-NerdGram1337 edits Mermaid diagrams (`.mmd`), cable maps (`.cablemap.json`), a Config explorer for pasted Cisco, Arista EOS, and Junos text, and an opt-in CDP or LLDP topology view. A running server also exposes a CLI (`nerdgram`), an automation API (`/api/v1`), and MCP (`/mcp` and `nerdgram mcp`). Docker publishes `ghcr.io/networknerd1337/nerdgram1337`.
+NerdGram1337 edits Mermaid diagrams (`.mmd`), cable maps (`.cablemap.json`), circuit inventories, change runbooks, rack elevations, IP and VLAN plans, a Config explorer for pasted Cisco, Arista EOS, and Junos text, and an opt-in CDP or LLDP topology view. A running server also exposes a CLI (`nerdgram`), an automation API (`/api/v1`), and MCP (`/mcp` and `nerdgram mcp`). Docker publishes `ghcr.io/networknerd1337/nerdgram1337`.
 
 Every change MUST keep these:
 
@@ -34,10 +34,10 @@ Folders, scripts, CI, and the approved stack are in [docs/developing.md](docs/de
 
 Cable maps is the pattern for how a new tool looks and how it fits the app. Copy that integration where it makes sense. Do not copy the cable data model.
 
-- Each new tool gets its own data model, fitted to its job. 3.1.0 Latitude, 3.1.5 Longitude, and 3.2.0 Equator are examples. They are plans, not work to start unless the task says so.
+- Each new tool gets its own data model, fitted to its job. Circuit inventories (3.1.0 Latitude), change runbooks (3.1.5 Longitude), and rack elevations (3.2.0 Equator) are examples. All three shipped in 3.2.5. An idea in the roadmap is a plan, not work to start unless the task says so.
 - Its documents live in the existing library folders, next to diagrams and cable maps. There is no separate store and no login.
 - Reuse the same dashboard items, drag and drop, folders, rename, move, delete, search, and export.
-- 3.2.5 Sextant fiber strands and splices extend cable map documents. They add no new document type.
+- Fiber strands and splices (3.2.5 Sextant, released) extend cable map documents. They add no new document type.
 - Do not invent a side path or a new visual language as the tool gets deeper. Match the existing screens.
 
 ## Repo map
@@ -50,6 +50,10 @@ compose.yaml            published image at :latest. Do not pin this line
 compose.build.yaml      local build, image nerdgram1337:local
 client/src/pages/       routes, including EditorPage, DashboardPage, ConfigExplorerPage
 client/src/cable/       cable map editor, present, grid, and from-data UI
+client/src/circuits/    circuit inventory editor
+client/src/runbooks/    change runbook editor
+client/src/racks/       rack elevation editor
+client/src/ipplans/     IP and VLAN plan editor
 client/src/lib/         cablePaths, cableLibrary, cableCommands, cableGallery, configTree
 client/src/topology/    CDP and LLDP topology view
 client/src/components/  shared React UI
@@ -59,6 +63,11 @@ server/src/app.ts       browser /api routes, Host and origin checks
 server/src/v1.ts        /api/v1 handlers
 server/src/openapi.ts   V1_ROUTES, the source of truth for /api/v1
 server/src/cableMap/    cable map model, store, diff, templates, CSV
+server/src/circuits/    circuit inventory model, store, diff, templates, CSV
+server/src/runbooks/    change runbook model, store, diff, templates, CSV
+server/src/racks/       rack elevation model, store, diff, templates, CSV
+server/src/ipplans/     IP and VLAN plan model, store, diff, templates, CSV
+server/src/toolKinds.ts tool document kinds and their file extensions
 server/src/cli.ts       nerdgram command source
 server/src/mcp/         MCP tools
 server/src/paths.ts     resolveSafePath. Every user path goes through here
@@ -161,7 +170,7 @@ These stay in force, including when the maintainer asked for one of the actions 
 
 ### User data and security
 
-- MUST NOT modify, move, or delete users' `.mmd` files, `.cablemap.json` files, or companion data files in a real data folder. Companions sit beside a generated diagram and use `.network.json`, `.csv`, `.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` (`DATA_FILE_EXTENSIONS` in `server/src/dataFiles.ts`). A `.cablemap.json` file is its own document, not one of those companions. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
+- MUST NOT modify, move, or delete users' `.mmd` files, tool documents (`.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, and `.ipplan.json`), or companion data files in a real data folder. Companions sit beside a generated diagram and use `.network.json`, `.csv`, `.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` (`DATA_FILE_EXTENSIONS` in `server/src/dataFiles.ts`). A tool document is its own document, not one of those companions. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
 - MUST NOT edit `diagrams/` or `templates/` unless the task asks.
 - Every path from a request goes through `resolveSafePath` in `server/src/paths.ts`.
 - MUST NOT weaken the loopback bind, the Host allow-list, or the origin checks. Vite stays on `localhost`.
@@ -282,14 +291,20 @@ These files are too big to load whole. Bytes and lines are from `wc` on current 
 
 | Bytes | Lines | File |
 | --- | --- | --- |
-| 173800 | 9424 | `client/src/index.css` |
-| 158310 | 1375 | `docs/features.md` |
-| 154348 | 1176 | `CHANGELOG.md` |
-| 108523 | 2894 | `client/src/pages/DashboardPage.tsx` |
-| 82726 | 1914 | `server/src/cli.ts` |
-| 80190 | 2145 | `client/src/pages/EditorPage.tsx` |
-| 78162 | 2294 | `server/src/diagramLint.ts` |
-| 52225 | 1333 | `client/src/cable/CableEditor.tsx` |
-| 49948 | 1266 | `client/src/lib/configTree.ts` |
+| 321822 | 2662 | `docs/features.md` |
+| 270008 | 13955 | `client/src/index.css` |
+| 233198 | 1426 | `CHANGELOG.md` |
+| 149032 | 3773 | `client/src/pages/DashboardPage.tsx` |
+| 122301 | 2681 | `server/src/cli.ts` |
+| 106427 | 2655 | `client/src/pages/EditorPage.tsx` |
+| 89112 | 2744 | `server/src/app.ts` |
+| 85088 | 2465 | `server/src/diagramLint.ts` |
+| 78927 | 2151 | `server/src/diagramData.ts` |
+| 74818 | 461 | `docs/api.md` |
+| 71036 | 1381 | `server/src/mcp/server.ts` |
+| 65932 | 1392 | `server/src/openapi.ts` |
+| 65668 | 1648 | `client/src/cable/CableEditor.tsx` |
+| 64279 | 1642 | `client/src/ipplans/IpPlanEditor.tsx` |
+| 47493 | 1220 | `client/src/lib/configTree.ts` |
 
 For `CHANGELOG.md`, read only the top of the file, through `## Unreleased`. Do not read or hand-edit a `package-lock.json`.

@@ -221,7 +221,7 @@ These are possibilities after the milestones above, or beside them if a later pl
 
 ### Failure what-if simulator
 
-A person could mark devices or links as failed and see the likely impact, with layer 2 and layer 3 awareness (#447). It might cover spanning tree and first-hop redundancy such as VRRP, and potentially OSPF and BGP. The tiers and the scope would be set by a research spike. It is unscheduled. Inputs stay bring-your-own-output: no discovery, no polling, no SSH, and no stored credentials.
+A person could mark devices or links as failed and see the likely impact, with layer 2 and layer 3 awareness. It might cover spanning tree and first-hop redundancy such as VRRP, and potentially OSPF and BGP. The tiers and the scope would be set by a research spike. It is unscheduled. Inputs stay bring-your-own-output: no discovery, no polling, no SSH, and no stored credentials.
 
 ### Network snapshot diff for change windows
 
@@ -250,5 +250,5 @@ A separate phone or tablet app reads a GitHub repository of Mermaid diagrams and
 ### Considered and left out
 
 - Cloud storage connectors are not added.
-- Failure simulation is an unscheduled idea (#447). Live traffic generation, packet-level emulation, and convergence timing stay out.
+- Failure simulation is an unscheduled idea. Live traffic generation, packet-level emulation, and convergence timing stay out.
 - A general-purpose policy or query language is not added. Design rules, if they are built, stay a small closed set.
