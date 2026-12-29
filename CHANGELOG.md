@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.7 "Lodestar" - 2026-12-29
+
 - **Fixed:** About, on a ZIP copy, lists every update step, with commands to copy: install and build, stop the old NerdGram, keep the diagrams, and start.
 - **Docs:** The Node.js steps in the README and the install, upgrade, and release guides match the website: `npm ci --prefix server`, `npm ci --prefix client`, `npm run build`, and `npm start`. `npm run install:all` still works.
 
