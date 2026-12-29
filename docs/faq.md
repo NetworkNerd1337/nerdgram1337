@@ -86,7 +86,7 @@ No. Generated lines sit between `%% nerdgram:generated` and `%% nerdgram:generat
 
 ## How does Git sync work?
 
-It is off until you connect it. It sends your diagrams, and your tool documents if you include them, to a repository you own, on GitHub or [another Git server](github-sync.md#another-git-server). Changes made there come in when you select **Pull**. Tokens, Trash, and history are never sent. See [Git sync](github-sync.md).
+It is off until you connect it. It sends your diagrams, and your tool documents if you include them, to a repository you own, on GitHub or [another Git server](github-sync.md#another-git-server). Changes made there come in when you select **Pull**, or on their own with [automatic pull](github-sync.md#automatic-pull). Tokens, Trash, and history are never sent. See [Git sync](github-sync.md).
 
 ## Can a team share it?
 

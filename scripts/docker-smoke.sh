@@ -211,6 +211,15 @@ test "$(code_of -X PUT "http://127.0.0.1:${PORT}/api/file" \
   -H "Content-Type: text/plain" \
   -d nope)" = "415"
 
+echo "Git sync state and automatic pull answer a browser outside the container"
+http "http://127.0.0.1:${PORT}/api/sync/summary" -H "Host: 127.0.0.1:${PORT}" | grep -q '"autoPull":false'
+# 409 is "Sync is not on". A 403 would mean the switch only works inside the container.
+test "$(code_of -X POST "http://127.0.0.1:${PORT}/api/sync/auto-pull" \
+  -H "Host: 127.0.0.1:${PORT}" \
+  -H "Origin: http://127.0.0.1:${PORT}" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled":true}')" = "409"
+
 docker exec "$NAME" node --input-type=module -e 'import { writeToken } from "./server/dist/sync/secrets.js"; await writeToken("smoke-token-not-a-real-github-token");'
 test "$(docker exec "$NAME" stat -c %a /data/.meta/github-token)" = "600"
 docker exec "$NAME" mkdir -p /data/.nerdgram-git

@@ -8,6 +8,7 @@ import { BookmarksDialog } from "./BookmarksDialog";
 import { FolderTree } from "./FolderTree";
 import { NavIcon, type NavIconName } from "./NavIcon";
 import { RecentDialog } from "./RecentDialog";
+import { SyncPanel } from "./SyncPanel";
 import { readFlag, writeFlag, type BookmarkState } from "../lib/bookmarks";
 import type { RecentEntry } from "../lib/recent";
 import { useTrashCount } from "../hooks/useTrashCount";
@@ -349,6 +350,7 @@ export function Sidebar({
         ipPlanCounts={ipPlanCounts}
         bookmarked={bookmarked}
       />
+      <SyncPanel />
 
       <nav className="sidebar-foot" aria-label="Reference, settings, and trash">
         <Link className={`nav-link${referenceActive ? " active" : ""}`} to="/reference" target="_blank" rel="noopener" title="Syntax reference">

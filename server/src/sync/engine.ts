@@ -118,7 +118,13 @@ export type SyncStatus = {
   documents: boolean | null;
   /** Tool documents in the library that are not being synced. */
   documentsLeftOut: number;
+  /** Whether changes from the server come in on their own. */
+  autoPull: boolean;
+  /** Open files an automatic pull is waiting for. They have no edits here, so they are not conflicts. */
+  waiting: string[];
   lastSyncAt: string | null;
+  /** When a pull last changed files here. */
+  lastPullAt: string | null;
   pending: boolean;
   ahead: number;
   behind: number;
@@ -135,6 +141,20 @@ export type SyncStatus = {
   /** Repo path for the guide. docsUrl is the route inside the app. */
   docsGuide: string;
   mirror: string;
+};
+
+/** What the sidebar and the dashboard show. It reads no library files, so a page can ask often. */
+export type SyncSummary = {
+  enabled: boolean;
+  place: string;
+  autoPull: boolean;
+  syncing: boolean;
+  behind: number;
+  conflicts: number;
+  waiting: string[];
+  error: { code: string; message: string } | null;
+  lastSyncAt: string | null;
+  lastPullAt: string | null;
 };
 
 type StoredConflict = {
@@ -195,6 +215,8 @@ type DeviceSession = {
 let device: DeviceSession | null = null;
 let devicePoll: { resolve: () => void; timer: NodeJS.Timeout } | null = null;
 let memoryError: Failure | null = null;
+/** Open files the last automatic pull waited for. */
+let waitingFor: string[] = [];
 /** The token whose account was already looked up, so a refusal is not repeated on every sync. */
 let accountCheckedFor: string | null = null;
 
@@ -245,6 +267,7 @@ export async function resetSyncForTests(): Promise<void> {
   summaries = [];
   structuralPending = false;
   memoryError = null;
+  waitingFor = [];
   accountCheckedFor = null;
   active = 0;
   maxActive = 0;
@@ -315,6 +338,23 @@ export async function withoutSyncNotes<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function getSyncStatus(): Promise<SyncStatus> {
   return publicStatus();
+}
+
+export async function getSyncSummary(): Promise<SyncSummary> {
+  const config = await loadConfig();
+  const error = config.enabled ? await currentError() : null;
+  return {
+    enabled: config.enabled,
+    place: place(),
+    autoPull: config.autoPull,
+    syncing: active > 0,
+    behind: config.behind,
+    conflicts: config.enabled ? ((await loadConflicts())?.conflicts.length ?? 0) : 0,
+    waiting: waitingFor,
+    error: error ? { code: error.code, message: error.message } : null,
+    lastSyncAt: config.lastSyncAt,
+    lastPullAt: config.lastPullAt,
+  };
 }
 
 export async function saveClientId(clientId: string): Promise<SyncStatus> {
@@ -817,7 +857,7 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       if (choice.choice !== "local" && choice.choice !== "remote" && choice.choice !== "both") {
         throw httpFail(400, "Choose local, remote, or both.", "invalid");
       }
-      if (choice.choice === "remote" && (conflict.locked || (await isLocked(conflict.path)))) {
+      if (choice.choice === "remote" && (await isLocked(conflict.path))) {
         throw httpFail(
           423,
           `This file is open in an editor. Close it before replacing it with the ${place()} copy.`,
@@ -915,6 +955,27 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
 }
 
 /**
+ * Turn automatic pull on or off. It has no timer of its own: every sync looks
+ * for changes on the server, and this decides whether they are brought in.
+ */
+export async function setAutoPull(on: boolean): Promise<SyncStatus> {
+  return exclusive(async () => {
+    const config = await loadConfig();
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
+    if (config.autoPull === on) return publicStatus();
+    config.autoPull = on;
+    await saveConfig(config);
+    if (on) {
+      await pushLocal(config, true);
+      return publicStatus();
+    }
+    waitingFor = [];
+    if (config.behind > 0 && !memoryError) memoryError = await behindFailure();
+    return publicStatus();
+  });
+}
+
+/**
  * Turn tool documents on or off. Turning them off leaves the copies already on
  * GitHub as they are. Turning them on compares them with GitHub first, so an
  * older local copy never replaces a newer one there.
@@ -949,6 +1010,9 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
     await pushLocal(config, false);
     await pullLocked(config);
     if (memoryError) throw httpFail(409, `Finish the current sync first. ${memoryError.message}`, memoryError.code);
+    if (waitingFor.length > 0) {
+      throw httpFail(409, `Finish the current sync first. ${waitingFor[0]} is open in an editor, and ${place()} has a newer version. Close it, then try again.`, "locked");
+    }
     const next = await loadConfig();
     next.documents = true;
     await saveConfig(next);
@@ -1018,11 +1082,17 @@ async function pushLocal(config: SyncConfig, push: boolean): Promise<void> {
   config.ahead = compared.ahead;
   config.behind = compared.behind;
   await saveConfig(config);
-  if (compared.behind > 0) {
+  if (compared.remote && compared.behind > 0) {
+    if (config.autoPull) {
+      await mergeFetched(config, compared.remote);
+      return;
+    }
     memoryError = await behindFailure();
     logSyncFailure(memoryError);
     return;
   }
+  // Nothing is left to bring in, so an earlier wait or conflict is over.
+  if (config.autoPull) await clearConflicts();
   await pushIfForward(config);
 }
 
@@ -1045,15 +1115,34 @@ async function pullLocked(config: SyncConfig): Promise<void> {
     memoryError = null;
     return;
   }
+  await mergeFetched(config, compared.remote);
+}
+
+/** Merge a commit that was just fetched, with the choices already made for it. */
+async function mergeFetched(config: SyncConfig, remoteCommit: string): Promise<void> {
+  await mergeRemote(config, remoteCommit, new Set(await choicesStillValid(config, remoteCommit)));
+}
+
+/** A choice holds until the server changes that file again. A newer commit to another file does not undo it. */
+async function choicesStillValid(config: SyncConfig, remoteCommit: string): Promise<string[]> {
   const earlier = await loadConflicts();
-  const resolved = earlier?.remoteOid === compared.remote ? (earlier.resolved ?? []) : [];
-  await mergeRemote(config, compared.remote, new Set(resolved));
+  const resolved = earlier?.resolved ?? [];
+  if (!earlier || resolved.length === 0 || earlier.remoteOid === remoteCommit) return resolved;
+  try {
+    const synced = filterOf(config);
+    const before = await readUserFilesAt(mirrorPath(), earlier.remoteOid, synced);
+    const now = await readUserFilesAt(mirrorPath(), remoteCommit, synced);
+    return resolved.filter((filePath) => before.get(filePath) === now.get(filePath));
+  } catch {
+    return [];
+  }
 }
 
 /**
  * Bring one GitHub commit into the workspace, then push the result. Nothing is
  * written while a conflict is open. `resolved` names files the person has
- * already chosen, which keep the content they have now.
+ * already chosen, which keep the content they have now. An automatic pull also
+ * waits, without a conflict, for a changed file that is only open in an editor.
  */
 async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: ReadonlySet<string>): Promise<void> {
   const mirror = mirrorPath();
@@ -1076,7 +1165,8 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
     return;
   }
   const skip = new Set([...listed.unreadable.map((item) => item.path), ...resolved]);
-  const plan = await planMerge(baseFiles, listed.files, remoteFiles, skip);
+  const plan = await planMerge(baseFiles, listed.files, remoteFiles, skip, config.autoPull);
+  waitingFor = [];
   if (plan.conflicts.length > 0) {
     await saveConflicts({
       remoteOid: remoteCommit,
@@ -1085,6 +1175,12 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
       resolved: [...resolved],
     });
     memoryError = await behindFailure();
+    return;
+  }
+  if (plan.waiting.length > 0) {
+    await saveConflicts({ remoteOid: remoteCommit, localOid: localCommit, conflicts: [], resolved: [...resolved] });
+    waitingFor = plan.waiting;
+    memoryError = null;
     return;
   }
   await learnAccount(config);
@@ -1110,7 +1206,9 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
   });
   await clearConflicts();
   memoryError = null;
-  await pushIfForward(await loadConfig());
+  const merged = await loadConfig();
+  if (plan.actions.some((action) => action.type !== "invalidate")) merged.lastPullAt = new Date().toISOString();
+  await pushIfForward(merged);
   await discardCleanNotes();
 }
 
@@ -1158,6 +1256,12 @@ async function pushIfForward(config: SyncConfig): Promise<void> {
   config.ahead = compared.ahead;
   config.behind = compared.behind;
   if (compared.behind > 0) {
+    if (config.autoPull) {
+      // Someone else sent a change just now. The next sync brings it in.
+      memoryError = null;
+      await saveConfig(config);
+      return;
+    }
     memoryError = await behindFailure();
     await saveConfig(config);
     logSyncFailure(memoryError);
@@ -1191,19 +1295,21 @@ async function pushIfForward(config: SyncConfig): Promise<void> {
 }
 
 type MergeAction =
-  | { type: "write"; path: string; content: string }
-  | { type: "delete"; path: string }
+  | { type: "write"; path: string; content: string; local: string | null }
+  | { type: "delete"; path: string; local: string | null }
   | { type: "invalidate"; path: string };
 
 async function planMerge(
   base: Map<string, string>,
   local: Map<string, string>,
   remote: Map<string, string>,
-  hold: ReadonlySet<string> = new Set(),
-): Promise<{ actions: MergeAction[]; conflicts: StoredConflict[] }> {
+  hold: ReadonlySet<string>,
+  waitForOpen: boolean,
+): Promise<{ actions: MergeAction[]; conflicts: StoredConflict[]; waiting: string[] }> {
   const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
   const actions: MergeAction[] = [];
   const conflicts: StoredConflict[] = [];
+  const waiting: string[] = [];
   const documentsGone = hasToolDocument(base) && !hasToolDocument(remote);
   for (const filePath of [...paths].sort()) {
     if (hold.has(filePath)) continue;
@@ -1219,7 +1325,8 @@ async function planMerge(
     if (remoteContent === baseContent) continue;
     if (localContent === baseContent) {
       if (await isLocked(filePath)) {
-        conflicts.push({ path: filePath, reason: "locked", locked: true, localContent, remoteContent });
+        if (waitForOpen) waiting.push(filePath);
+        else conflicts.push({ path: filePath, reason: "locked", locked: true, localContent, remoteContent });
         continue;
       }
       const kind = toolDocumentKind(filePath);
@@ -1231,8 +1338,8 @@ async function planMerge(
         conflicts.push({ path: filePath, reason: "damaged", locked: false, localContent, remoteContent });
         continue;
       }
-      if (remoteContent === null) actions.push({ type: "delete", path: filePath });
-      else actions.push({ type: "write", path: filePath, content: remoteContent });
+      if (remoteContent === null) actions.push({ type: "delete", path: filePath, local: localContent });
+      else actions.push({ type: "write", path: filePath, content: remoteContent, local: localContent });
       continue;
     }
     const locked = localContent !== null && (await isLocked(filePath));
@@ -1245,7 +1352,7 @@ async function planMerge(
       remoteContent,
     });
   }
-  return { actions, conflicts };
+  return { actions, conflicts, waiting };
 }
 
 function hasToolDocument(files: Map<string, string>): boolean {
@@ -1253,9 +1360,20 @@ function hasToolDocument(files: Map<string, string>): boolean {
   return false;
 }
 
+/** Stop when a file was saved after the plan was made, so a pull never replaces text it has not compared. */
+async function assertUnchanged(relativePath: string, planned: string | null): Promise<void> {
+  const current = await fsp.readFile(resolveSafePath(relativePath), "utf8").catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (current === planned) return;
+  throw httpFail(409, `${relativePath} changed on this computer during the pull, so the pull stopped. Your change is kept. Pull again.`, "changed_during_pull");
+}
+
 async function applyPlan(actions: MergeAction[]): Promise<void> {
   await withoutSyncNotes(async () => {
     for (const action of actions) {
+      if (action.type !== "invalidate") await assertUnchanged(action.path, action.local);
       if (action.type === "delete") {
         await deleteWorkspaceFile(action.path);
         continue;
@@ -1328,6 +1446,17 @@ function commitMessage(changed: string[]): string {
   return "Update library";
 }
 
+/** The sign-in problem, the last sync problem, or a reason the saved token cannot be used. */
+async function currentError(): Promise<SyncStatus["error"]> {
+  if (device?.phase === "error" && device.error) {
+    const { code, message } = device.error;
+    return { code, message, docsUrl: code === "invalid_client" || code === "device_flow_disabled" ? SYNC_DOCS_URL : undefined };
+  }
+  if (memoryError) return { code: memoryError.code, message: memoryError.message, docsUrl: memoryError.docsUrl };
+  const blocked = await authorizationBlock();
+  return blocked ? { code: blocked.code, message: blocked.message, docsUrl: SYNC_DOCS_URL } : null;
+}
+
 async function publicStatus(): Promise<SyncStatus> {
   const config = await loadConfig();
   const client = clientIdOf(config);
@@ -1342,18 +1471,7 @@ async function publicStatus(): Promise<SyncStatus> {
           expiresAt: new Date(device.expiresAt).toISOString(),
         }
       : null;
-  const blocked = memoryError || (device?.phase === "error" && device.error) ? null : await authorizationBlock();
-  const error = device?.phase === "error" && device.error
-    ? {
-        code: device.error.code,
-        message: device.error.message,
-        docsUrl: device.error.code === "invalid_client" || device.error.code === "device_flow_disabled" ? SYNC_DOCS_URL : undefined,
-      }
-    : memoryError
-      ? { code: memoryError.code, message: memoryError.message, docsUrl: memoryError.docsUrl }
-      : blocked
-        ? { code: blocked.code, message: blocked.message, docsUrl: SYNC_DOCS_URL }
-        : null;
+  const error = await currentError();
   return {
     enabled: config.enabled,
     provider: config.provider,
@@ -1378,17 +1496,20 @@ async function publicStatus(): Promise<SyncStatus> {
         : null,
     documents: config.documents,
     documentsLeftOut: config.enabled && config.documents !== true ? await countToolDocuments(ensureDataRoot()) : 0,
+    autoPull: config.autoPull,
+    waiting: waitingFor,
     lastSyncAt: config.lastSyncAt,
+    lastPullAt: config.lastPullAt,
     pending,
     ahead: config.ahead,
     behind: config.behind,
     idleMs: idleMs(),
     syncing: active > 0,
     error,
-    conflicts: (conflicts?.conflicts ?? []).map((conflict) => {
+    conflicts: await Promise.all((conflicts?.conflicts ?? []).map(async (conflict) => {
       const [localPreview, remotePreview] = previewPair(conflict.path, conflict.localContent, conflict.remoteContent);
-      return { path: conflict.path, reason: conflict.reason, locked: conflict.locked, localPreview, remotePreview };
-    }),
+      return { path: conflict.path, reason: conflict.reason, locked: conflict.locked && (await isLocked(conflict.path)), localPreview, remotePreview };
+    })),
     device: deviceView,
     docsUrl: SYNC_DOCS_URL,
     docsGuide: SYNC_DOCS_GUIDE,
@@ -1620,6 +1741,7 @@ async function saveConflicts(file: ConflictFile): Promise<void> {
 }
 
 async function clearConflicts(): Promise<void> {
+  waitingFor = [];
   await removePrivateFile(conflictsPath());
 }
 
@@ -1643,6 +1765,8 @@ export async function startSyncLoopsIfEnabled(): Promise<void> {
     const config = await loadConfig();
     if (!config.enabled) return;
     ensureLoops();
+    // Start from the latest version instead of waiting for the first check.
+    if (config.autoPull) schedule(STRUCTURAL_IDLE_MS);
   } catch {
     console.error("Git sync: background loops did not start");
   }

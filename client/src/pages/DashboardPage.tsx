@@ -52,6 +52,8 @@ import { readFlag, writeFlag } from "../lib/bookmarks";
 import { useDiagramLintSummary } from "../hooks/useDiagramLintSummary";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { useSyncSummary } from "../hooks/useSyncSummary";
+import { SyncConflictAlert } from "../components/SyncConflictAlert";
 import { useDashboardAutoRefresh } from "../hooks/useDashboardAutoRefresh";
 import { useLibraryItemActions } from "../hooks/useLibraryItemActions";
 import { useUndoToasts } from "../hooks/useUndoToasts";
@@ -1517,6 +1519,28 @@ export function DashboardPage() {
     blocked: refreshBlocked,
     refresh: quietRefresh,
   });
+
+  // A pull changed files. Read the list again once nobody is in the middle of something.
+  const lastPullAt = useSyncSummary()?.lastPullAt;
+  const shownPull = useRef(lastPullAt);
+  useEffect(() => {
+    if (lastPullAt === undefined || shownPull.current === lastPullAt) return;
+    if (shownPull.current === undefined) {
+      shownPull.current = lastPullAt;
+      return;
+    }
+    const show = () => {
+      if (Object.values(refreshBlocked()).some(Boolean)) return false;
+      shownPull.current = lastPullAt;
+      void Promise.all([quietRefresh(), loadTrash()]).catch(() => undefined);
+      return true;
+    };
+    if (show()) return;
+    const timer = window.setInterval(() => {
+      if (show()) window.clearInterval(timer);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [lastPullAt, quietRefresh, refreshBlocked]);
   const workspaceError = error && error !== hiddenWorkspaceError ? error : null;
   const topNotice = actionError
     ? { text: actionError, tone: graceful ? ("warning" as const) : ("error" as const) }
@@ -1595,6 +1619,7 @@ export function DashboardPage() {
         </header>
 
         <div aria-live="polite">
+          <SyncConflictAlert />
           {topNotice ? (
             <DashboardBanner
               tone={topNotice.tone}

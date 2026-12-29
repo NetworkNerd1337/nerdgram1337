@@ -58,6 +58,7 @@ vi.mock("../src/api", () => ({
     setCommitAuthor: vi.fn(),
     setSyncDocuments: vi.fn(),
     resolveGithub: vi.fn(),
+    setAutoPull: vi.fn(),
     tree: vi.fn(async () => ({ tree: [] })),
     bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
     tokens: vi.fn(async () => ({ tokens: [] })),
@@ -164,6 +165,24 @@ describe("Docker GitHub sync settings", () => {
       link.getAttribute("href")?.includes("github.com/settings/developers"),
     );
     expect(oauth?.className).toContain("docs-link");
+  });
+
+  it("turns automatic pull on from a browser outside the container, and says when conflicts are settled", async () => {
+    const { api } = await import("../src/api");
+    const conflict = { path: "A.mmd", reason: "both_changed" as const, locked: false, localPreview: "a", remotePreview: "b" };
+    sync.status = { ...signedIn(), enabled: true, place: "GitHub", autoPull: false };
+    vi.mocked(api.setAutoPull).mockImplementation(async (on) => (sync.status = { ...sync.status, autoPull: on, conflicts: [conflict] }));
+    vi.mocked(api.resolveGithub).mockImplementation(async () => (sync.status = { ...sync.status, conflicts: [] }));
+    await render(<SettingsPage />);
+    const toggle = () => document.querySelector("[data-testid='sync-auto-pull']") as HTMLInputElement;
+    expect(toggle().checked).toBe(false);
+    await act(async () => toggle().click());
+    expect(api.setAutoPull).toHaveBeenCalledWith(true);
+    expect(toggle().checked).toBe(true);
+    expect(document.querySelector("#sync-conflicts")?.textContent).toContain("Automatic pull is paused");
+    await act(async () => [...document.querySelectorAll("button")].find((item) => item.textContent === "Keep local")!.click());
+    expect(document.querySelector("#sync-conflicts")).toBeNull();
+    expect(document.querySelector(".status-banner")?.textContent).toContain("Automatic pull is running again");
   });
 
   it("asks before it combines a repository that has files", async () => {

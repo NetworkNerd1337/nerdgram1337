@@ -31,6 +31,8 @@ import { TrustedServersSettings } from "../components/TrustedServersSettings";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
+import { publishSyncStatus, SYNC_CONFLICTS_ID, syncWaitingText } from "../lib/syncSummary";
+import { ToggleSwitch } from "../components/ToggleSwitch";
 import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText, syncRepoName } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
@@ -342,7 +344,19 @@ export function SettingsPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (status) publishSyncStatus(status);
+  }, [status]);
+
   const hash = location.hash;
+  const hasConflicts = (status?.conflicts.length ?? 0) > 0;
+  // The conflicts are listed after the first status arrives, so the browser cannot scroll to them itself.
+  useEffect(() => {
+    if (hash !== `#${SYNC_CONFLICTS_ID}` || !hasConflicts) return;
+    const section = document.getElementById(SYNC_CONFLICTS_ID);
+    section?.scrollIntoView?.({ block: "start" });
+    section?.focus({ preventScroll: true });
+  }, [hash, hasConflicts, location.key]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -422,6 +436,28 @@ export function SettingsPage() {
     });
   };
 
+  const chooseAutoPull = (on: boolean) =>
+    run(async () => {
+      const next = await api.setAutoPull(on);
+      setNotice(
+        !on
+          ? `Automatic pull is off. Select Pull to bring in changes from ${place}.`
+          : next.conflicts.length > 0
+            ? "Automatic pull is on, and paused until you choose which copies to keep."
+            : next.error
+              ? `Automatic pull is on. ${next.error.message}`
+              : "Automatic pull is on.",
+      );
+    });
+
+  const resolve = (path: string, choice: "local" | "both" | "remote") =>
+    run(async () => {
+      const next = await api.resolveGithub([{ path, choice }]);
+      if (next && next.conflicts.length === 0 && !next.error) {
+        setNotice(next.autoPull ? "Every conflict is settled. Automatic pull is running again." : "Every conflict is settled. Git sync is running again.");
+      }
+    });
+
   const sidebar = useSidebarWidth();
   const docs = status?.docsUrl || status?.error?.docsUrl || DOCS;
   const idleSeconds = Math.round((status?.idleMs ?? 20_000) / 1000);
@@ -474,7 +510,16 @@ export function SettingsPage() {
           </p>
           <ul className="sync-steps">
             <li>Edits are sent after {idleSeconds} seconds without a change. A rename, move, or delete is sent right away.</li>
-            <li>Changes made on {status?.enabled ? place : "the server"} come in only when you select <strong>Pull</strong>.</li>
+            <li>
+              Changes made on {status?.enabled ? place : "the server"} come in{" "}
+              {status?.enabled && status.autoPull ? (
+                "about once a minute."
+              ) : (
+                <>
+                  when you select <strong>Pull</strong>, or on their own with <strong>Pull automatically</strong>.
+                </>
+              )}
+            </li>
             <li>Bookmarks, Trash, history, and the sign-in token are never uploaded.</li>
           </ul>
           {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} other={onServer} /> : null}
@@ -771,6 +816,21 @@ export function SettingsPage() {
                 {SYNC_DOCUMENTS_LABEL}
               </label>
             ) : null}
+            <div className="sync-auto-pull">
+              <ToggleSwitch
+                checked={status.autoPull === true}
+                disabled={busy}
+                testId="sync-auto-pull"
+                describedBy="sync-auto-pull-help"
+                onChange={(next) => void chooseAutoPull(next)}
+              >
+                Pull automatically
+              </ToggleSwitch>
+              <p id="sync-auto-pull-help">
+                Brings in changes from {place} about once a minute. It pauses while a conflict is open, and
+                waits while a changed file is open in an editor.
+              </p>
+            </div>
             {status.server && localPeer === true ? (
               <CommitAuthorForm
                 server={status.server}
@@ -783,7 +843,8 @@ export function SettingsPage() {
                 }
               />
             ) : null}
-            {status.behind > 0 || status.error?.code === "not_fast_forward" ? (
+            {status.waiting?.length ? <p data-testid="sync-waiting">{syncWaitingText(status.waiting, place)}</p> : null}
+            {!status.autoPull && (status.behind > 0 || status.error?.code === "not_fast_forward") ? (
               <p>
                 {place} has changes that are not on this computer yet. Select <strong>Pull</strong> to
                 bring them in. NerdGram never force-pushes.
@@ -798,7 +859,7 @@ export function SettingsPage() {
                   void run(async () => {
                     const next = await api.syncNow();
                     if (next.error) setError(next.error.message);
-                    else setNotice("Sync finished.");
+                    else setNotice(next.waiting?.length ? syncWaitingText(next.waiting, place) : "Sync finished.");
                   })
                 }
               >
@@ -816,7 +877,9 @@ export function SettingsPage() {
                         ? `Changes on ${place} overlap local edits. Choose which copy to keep.`
                         : next.error
                           ? next.error.message
-                          : `This computer and ${place} match.`,
+                          : next.waiting?.length
+                            ? syncWaitingText(next.waiting, place)
+                            : `This computer and ${place} match.`,
                     );
                   })
                 }
@@ -833,9 +896,9 @@ export function SettingsPage() {
         ) : null}
 
         {status && status.conflicts.length > 0 ? (
-          <section className="sync-card">
-            <h2>Conflicts</h2>
-            <p>Nothing is overwritten until you choose. An open editor is left as it is.</p>
+          <section className="sync-card" id={SYNC_CONFLICTS_ID} tabIndex={-1} aria-labelledby="sync-conflicts-heading">
+            <h2 id="sync-conflicts-heading">Conflicts</h2>
+            <p>{status.autoPull ? "Automatic pull is paused, and starts again after the last choice. " : ""}Nothing is overwritten until you choose. An open editor is left as it is.</p>
             {status.conflicts.map((conflict) => (
               <article key={conflict.path} className="sync-conflict">
                 <h3>{conflict.path}</h3>
@@ -858,9 +921,7 @@ export function SettingsPage() {
                     className="btn btn-ghost"
                     disabled={busy}
                     onClick={() =>
-                      void run(async () => {
-                        await api.resolveGithub([{ path: conflict.path, choice: "local" }]);
-                      })
+                      void resolve(conflict.path, "local")
                     }
                   >
                     Keep local
@@ -870,9 +931,7 @@ export function SettingsPage() {
                     className="btn btn-ghost"
                     disabled={busy || conflict.remotePreview == null || conflict.reason === "damaged"}
                     onClick={() =>
-                      void run(async () => {
-                        await api.resolveGithub([{ path: conflict.path, choice: "both" }]);
-                      })
+                      void resolve(conflict.path, "both")
                     }
                   >
                     Keep both
@@ -882,9 +941,7 @@ export function SettingsPage() {
                     className="btn btn-primary"
                     disabled={busy || conflict.locked}
                     onClick={() =>
-                      void run(async () => {
-                        await api.resolveGithub([{ path: conflict.path, choice: "remote" }]);
-                      })
+                      void resolve(conflict.path, "remote")
                     }
                   >
                     Use {onServer ? "server" : "GitHub"} copy

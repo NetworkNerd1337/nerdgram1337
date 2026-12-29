@@ -304,6 +304,20 @@ export type BackupRestoreResult = {
   safetyBackup: string | null;
 };
 
+/** The small answer the sidebar and the dashboard ask for. */
+export type SyncSummary = {
+  enabled: boolean;
+  place: string;
+  autoPull: boolean;
+  syncing: boolean;
+  behind: number;
+  conflicts: number;
+  waiting: string[];
+  error: { code: string; message: string } | null;
+  lastSyncAt: string | null;
+  lastPullAt: string | null;
+};
+
 export type SyncStatus = {
   enabled: boolean;
   /** `git` is any server other than github.com. */
@@ -329,6 +343,12 @@ export type SyncStatus = {
   documents: boolean | null;
   /** Tool documents in the library that are not being synced. */
   documentsLeftOut: number;
+  /** Whether changes from the server come in on their own. */
+  autoPull?: boolean;
+  /** Open files an automatic pull is waiting for. */
+  waiting?: string[];
+  /** When a pull last changed files here. */
+  lastPullAt?: string | null;
   lastSyncAt: string | null;
   pending: boolean;
   ahead: number;

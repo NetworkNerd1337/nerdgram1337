@@ -194,6 +194,7 @@ Usage
   nerdgram sync pull
   nerdgram sync resolve [path] --keep local|remote|both
   nerdgram sync documents on|off
+  nerdgram sync auto-pull on|off
   nerdgram backup status
   nerdgram backup now
   nerdgram backup set [--folder <path>] [--every daily|weekly|off] [--keep n]
@@ -333,7 +334,8 @@ and email that commits carry there. On GitHub they carry the signed-in account. 
 changes from the server. When the same file changed in both places, sync resolve
 picks a copy for one path, or for every conflict when no path is given. sync
 documents turns cable maps, circuit inventories, change runbooks, rack
-elevations, and IP and VLAN plans on or off. login, server, author, and disconnect accept only a connection from this
+elevations, and IP and VLAN plans on or off. sync auto-pull brings in changes
+from the server about once a minute, and pauses while a conflict is open. login, server, author, and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
 trust keeps the certificates of other servers that NerdGram connects to, such as
@@ -440,6 +442,8 @@ type SyncStatusBody = {
   pending?: boolean;
   error?: { code?: string; message?: string } | null;
   conflicts?: { path: string; reason: string }[];
+  autoPull?: boolean;
+  waiting?: string[];
   device?: { userCode?: string; verificationUri?: string } | null;
 };
 
@@ -472,6 +476,8 @@ function syncStatusText(body: SyncStatusBody): string {
     body.commitAuthor ? `Commits as: ${body.commitAuthor.name} <${body.commitAuthor.email}>` : "",
     body.enabled ? `Copies: ${body.documents ? "diagrams and tool documents" : "diagrams only"}` : "",
     body.documentsLeftOut ? `${body.documentsLeftOut} tool documents are not copied. Run nerdgram sync documents on to include them.` : "",
+    body.enabled ? `Automatic pull: ${!body.autoPull ? "off" : conflicts.length > 0 ? "on, paused until the conflicts are settled" : "on"}` : "",
+    body.waiting?.length ? `Waiting for these files to be closed: ${body.waiting.join(", ")}` : "",
     body.enabled ? `Last sync: ${body.lastSyncAt ?? "not yet"}` : "",
     body.enabled && body.pending ? "Local changes are waiting to be sent." : "",
     body.error?.message ? `Problem: ${body.error.message}` : "",
@@ -619,6 +625,12 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     const result = await callApi(base, "", "POST", "/api/sync/documents", { include: value === "on" });
     return finishSync(io, parsed, result.json as SyncStatusBody);
   }
+  if (sub === "auto-pull") {
+    const value = parsed.positionals[1];
+    if (value !== "on" && value !== "off") throw new CliError("Usage: nerdgram sync auto-pull on|off");
+    const result = await callApi(base, "", "POST", "/api/sync/auto-pull", { enabled: value === "on" });
+    return finishSync(io, parsed, result.json as SyncStatusBody);
+  }
   if (sub === "login") {
     const clientId = flagString(parsed.flags, "client-id")?.trim();
     if (clientId) await callApi(base, "", "POST", "/api/sync/client-id", { clientId });
@@ -652,7 +664,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     writeOut(io, isJson(parsed.flags), { disconnected: true }, `Disconnected. ${kept}\n`);
     return 0;
   }
-  throw new CliError("Usage: nerdgram sync status|login|server|author|connect|now|pull|resolve|documents|disconnect. Run nerdgram help for the options.");
+  throw new CliError("Usage: nerdgram sync status|login|server|author|connect|now|pull|resolve|documents|auto-pull|disconnect. Run nerdgram help for the options.");
 }
 
 type BackupStatusBody = {
