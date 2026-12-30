@@ -1,0 +1,19 @@
+{
+  "name": "nerdgram1337-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser acceptance tests: each row of docs/acceptance.md as a Playwright test.",
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:quick": "playwright test --grep @quick",
+    "typecheck": "../server/node_modules/.bin/tsc -p tsconfig.json",
+    "lint": "../client/node_modules/.bin/oxlint --deny-warnings tests playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

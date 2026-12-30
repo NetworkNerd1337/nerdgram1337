@@ -72,13 +72,14 @@ server/src/cli.ts       nerdgram command source
 server/src/mcp/         MCP tools
 server/src/paths.ts     resolveSafePath. Every user path goes through here
 server/test/            server Vitest
+e2e/tests/              browser tests, one for each row of docs/acceptance.md. app.ts starts a NerdGram for each test
 cli/                    published package nerdgram1337. bin/nerdgram.js. engines: Node >=22, npm >=10
 docs/                   guides that ship in git and in the image. docs/README.md is the index
 templates/              bundled .mmd starters. Cable starters are server/src/cableMap/templates.ts
 diagrams/               sample diagrams. Treat them as user data
 scripts/                version check, supply chain, changelog notes, smoke scripts
 .github/pull_request_template.md
-.github/workflows/      ci.yml on pull requests and pushes to main. release.yml and docker-publish.yml on tags only
+.github/workflows/      ci.yml on pull requests and pushes to main. browser-tests.yml is called by ci.yml. release.yml and docker-publish.yml on tags only
 ```
 
 ## How the pieces connect
@@ -111,6 +112,8 @@ If a lockfile changes and you did not mean to change it, restore it with `git ch
 | `npm run lint` | oxlint in `client/`. Exit 0 with the existing warnings is a pass |
 | `npm run build` | client `dist/`, then server `dist/` |
 | `npm test` | server Vitest, then client Vitest. About 3 minutes. Use a 10 minute timeout |
+| `npm test --prefix e2e` | browser tests, about 2 minutes. Needs `npm ci --prefix e2e`, Chromium, and a fresh `npm run build` |
+| `node scripts/check-acceptance.mjs` | every row of `docs/acceptance.md` has a browser test |
 | `npm run version:check` | versions, CLI package, Dockerfile, compose files, Markdown links |
 | `node scripts/check-supply-chain.mjs` | Action SHA pins, no install hooks, allowed dependencies |
 
@@ -123,16 +126,17 @@ npm test --prefix client -- test/fileName.test.ts
 
 Server and client tests set `fileParallelism: false` because they share a data dir. Do not turn that off. Some server tests chmod files and fail when run as root. `npm run dev` uses port 8787. If that port is taken, do not stop the other process.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Each of Node 22 and Node 24 runs version check, supply-chain check, install, lint, build, test, and a CLI pack smoke. A `verify` job requires both. A Docker job builds and smokes the image and does not push. `release.yml` and `docker-publish.yml` run only when a tag is pushed. Edit those two only when the maintainer asks for that change in the current task.
+CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Each of Node 22 and Node 24 runs version check, supply-chain check, install, lint, build, test, and a CLI pack smoke. Pull requests also run the browser tests that `scripts/browser-scope.mjs` chooses from the changed files: none, quick, or full. A `verify` job requires all of these. A Docker job builds and smokes the image and does not push. `release.yml` and `docker-publish.yml` run only when a tag is pushed. Edit those two only when the maintainer asks for that change in the current task.
 
 A task is done only when you have run the commands yourself:
 
 1. The `npm ci` lines above succeed, and `git status --porcelain` shows only files you meant to change.
 2. `npm run lint`, `npm run build`, `npm test`, and `npm run version:check` exit 0. Give `npm test` 10 minutes. A much longer run is a hang: fix it, do not skip the suite.
 3. `node scripts/check-supply-chain.mjs` exits 0.
-4. New behavior has a test. User-visible behavior is documented in the matching `docs/` page.
-5. `CHANGELOG.md` has a bullet under `## Unreleased` when the change is user-visible. If that section is only `_No unreleased items._`, replace that line. An agent-only file does not need a bullet unless a check fails without one.
-6. No version changed in any `package.json`, `Dockerfile`, `compose.build.yaml`, or changelog heading, unless this task is a release the maintainer asked for.
+4. `node scripts/check-acceptance.mjs` exits 0. A change to a page, or to a route a page calls, also passes `npm test --prefix e2e`.
+5. New behavior has a test. A new feature a person uses in the browser also has a row in `docs/acceptance.md` and its browser test. User-visible behavior is documented in the matching `docs/` page.
+6. `CHANGELOG.md` has a bullet under `## Unreleased` when the change is user-visible. If that section is only `_No unreleased items._`, replace that line. An agent-only file does not need a bullet unless a check fails without one.
+7. No version changed in any `package.json`, `Dockerfile`, `compose.build.yaml`, or changelog heading, unless this task is a release the maintainer asked for.
 
 If you could not run a command, say so. Do not claim it passed.
 
@@ -155,6 +159,12 @@ These stay in force, including when the maintainer asked for one of the actions 
 
 - MUST NOT post test logs as GitHub comments. Report them in your reply.
 - MUST NOT print, log, or commit a token or a secret value. Set a secret from a source the value never leaves, such as a secure prompt or an existing environment variable, not from text in the chat or a file in the repository.
+
+### Browser tests
+
+- MUST NOT skip, loosen, or delete a browser test, or add retries, to get green. Fix the app, or the row when the row is wrong.
+- A browser test uses its own data folder from `e2e/tests/app.ts` and made-up data. It MUST NOT need another test to run first, or the internet.
+- `scripts/browser-scope.mjs` decides which set runs. A new folder it does not know runs the full set. Add risky files there. MUST NOT move a file out of the risky list to make CI faster.
 
 ### Dependencies
 

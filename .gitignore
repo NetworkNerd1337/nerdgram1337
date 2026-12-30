@@ -24,3 +24,5 @@ diagrams/**/*
 !diagrams/Sites/Atlanta.mmd
 reference.staging/
 reference.bak/
+e2e/test-results/
+e2e/playwright-report/

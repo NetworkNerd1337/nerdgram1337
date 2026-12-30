@@ -1,0 +1,73 @@
+name: Browser tests
+
+# Chromium against a real NerdGram, one test for each row of docs/acceptance.md.
+# ci.yml calls this with the set that scripts/browser-scope.mjs chose. Adding the
+# label "full browser tests" to a pull request also starts the full set at once,
+# without running the rest of CI again.
+on:
+  workflow_call:
+    inputs:
+      set:
+        description: quick or full
+        required: true
+        type: string
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    name: chromium (${{ inputs.set || 'full' }})
+    if: inputs.set != '' || github.event.label.name == 'full browser tests'
+    runs-on: ubuntu-latest
+    # About three times a normal full run, so a hang fails soon.
+    timeout-minutes: 15
+    env:
+      # The tests use Playwright's Chromium. The server package's own browser is not needed.
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --prefix client
+          npm ci --prefix server
+          npm ci --prefix e2e
+
+      - name: Check installed dependency licenses
+        run: node scripts/check-supply-chain.mjs
+
+      - name: Typecheck and lint the tests
+        run: |
+          npm run typecheck --prefix e2e
+          npm run lint --prefix e2e
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run the browser tests
+        env:
+          TEST_SET: ${{ inputs.set || 'full' }}
+        run: |
+          case "$TEST_SET" in
+            quick) npm run test:quick --prefix e2e ;;
+            full) npm test --prefix e2e ;;
+            *) echo "Unknown set: $TEST_SET"; exit 1 ;;
+          esac

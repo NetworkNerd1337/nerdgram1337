@@ -12,6 +12,7 @@ export const WORKSPACE_PACKAGES = [
   "client/package.json",
   "server/package.json",
   "cli/package.json",
+  "e2e/package.json",
 ];
 
 const DOCS_LINK = "docs/developing.md#technology-stack";
@@ -144,6 +145,8 @@ export function installedLicenseProblems(repoRoot, manifests, allowedLicenses) {
   const allowed = new Set(allowedLicenses);
   const problems = [];
   for (const manifest of manifests) {
+    // The browser tests are installed on their own, in the browser acceptance job. It runs this check too.
+    if (manifest.file === "e2e/package.json" && !existsSync(join(repoRoot, "e2e", "node_modules"))) continue;
     for (const field of ["dependencies", "devDependencies"]) {
       for (const name of manifest[field] ?? []) {
         const license = readInstalledLicense(repoRoot, manifest.file, name);

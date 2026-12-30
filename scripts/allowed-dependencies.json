@@ -105,6 +105,11 @@
         "yaml",
         "zod"
       ]
+    },
+    "e2e/package.json": {
+      "devDependencies": [
+        "@playwright/test"
+      ]
     }
   }
 }

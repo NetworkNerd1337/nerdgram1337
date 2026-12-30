@@ -1,0 +1,99 @@
+import { drawing, expect, test } from "./app.js";
+
+/** Every page of the app, and a heading or name it must show. */
+const PAGES: [string, string | RegExp][] = [
+  ["/", "Dashboard"],
+  ["/new", "What do you want to diagram?"],
+  ["/generate", "Generate a diagram from data"],
+  ["/templates", "Template gallery"],
+  ["/settings", "Settings"],
+  ["/impact", "Impact view"],
+  ["/health", "Diagram health"],
+  ["/editing", "Who's editing"],
+  ["/reference", "Syntax Reference Library"],
+  ["/docs/docs/README.md", "Docs"],
+  ["/tools/cables", "Cable map"],
+  ["/tools/circuits", "Circuit inventory"],
+  ["/tools/runbooks", "Change runbook"],
+  ["/tools/racks", "Rack elevation"],
+  ["/tools/ipplans", "IP and VLAN plan"],
+  ["/tools/config", "Config explorer"],
+];
+
+test("P1 every page opens without an error", { tag: "@quick" }, async ({ page }) => {
+  for (const [path, title] of PAGES) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: title }).first(), path).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+});
+
+test("P2 every page fits a phone without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [path, title] of PAGES) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: title }).first(), path).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} is wider than the screen`).toBeLessThanOrEqual(390);
+  }
+});
+
+test("P3 the sidebar opens each tool", async ({ page }) => {
+  await page.goto("/");
+  const tools = page.getByRole("region", { name: "Tools" });
+  for (const name of ["Cable map", "Circuit inventory", "Change runbook", "Rack elevation", "IP and VLAN plan", "Config explorer", "Impact view", "Diagram health", "Who's editing"]) {
+    await tools.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(new RegExp(`^${name}`));
+  }
+});
+
+test("P4 a dark appearance applies at once and is kept after a reload", async ({ page }) => {
+  await page.goto("/settings");
+  const textColor = () => page.evaluate(() => getComputedStyle(document.querySelector(".sidebar")!).color);
+  await page.getByRole("radio", { name: /^Light\./ }).check();
+  const light = await textColor();
+  await page.getByRole("radio", { name: /^Dark\./ }).check();
+  await expect.poll(textColor).not.toBe(light);
+  const dark = await textColor();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /^Dark\./ })).toBeChecked();
+  expect(await textColor()).toBe(dark);
+});
+
+test("P5 the Commands window finds a diagram and opens it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Open Start", exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const commands = page.getByRole("dialog", { name: "Commands" });
+  await commands.getByRole("combobox", { name: "Search commands" }).fill("Start");
+  await commands.getByRole("option", { name: /Open.*Start/ }).first().click();
+  await expect(page).toHaveURL(/\/edit\/Start\.mmd$/);
+  await expect(drawing(page)).toBeVisible();
+});
+
+test("P6 the Docs button on every page opens a guide that exists", async ({ page, context }) => {
+  for (const [path, title] of PAGES) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: title }).first(), path).toBeVisible();
+    const href = await page.getByRole("link", { name: "Docs", exact: true }).getAttribute("href");
+    const guide = await context.newPage();
+    await guide.goto(href!);
+    await expect(guide.getByRole("main").getByRole("heading").first(), `the guide of ${path}`).toBeVisible();
+    const anchor = new URL(guide.url()).hash.slice(1);
+    if (anchor) await expect(guide.locator(`[id="${anchor}"]`), `the section of ${path}`).toBeVisible();
+    await guide.close();
+  }
+});
+
+test("P7 the syntax reference shows a topic with no internet connection", async ({ page }) => {
+  await page.goto("/reference");
+  await page.getByRole("button", { name: "Sequence Diagram" }).click();
+  await expect(page.getByRole("article")).toContainText("sequenceDiagram");
+});
+
+test("P8 Expand all opens every settings card", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Expand all" }).click();
+  await expect(page.getByRole("main").locator("h2 button[aria-expanded=false]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create token" })).toBeVisible();
+});
