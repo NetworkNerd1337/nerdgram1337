@@ -54,21 +54,25 @@ async function writeSource(source: FindSource, expectedHash: string): Promise<vo
   }
 }
 
-/** Write one changed document over the text it was read from, and note the outcome in `result`. */
-export async function writeChanged(next: FindSource, readHash: string, result: LibraryWriteResult): Promise<void> {
-  if (await isPathLocked(next.path, false)) {
-    result.skippedLocked.push(next.path);
-    return;
-  }
+export type WriteOutcome = { status: "updated" | "locked" | "changed" } | { status: "invalid"; message: string };
+
+/** Write one document over the text it was read from. A document that cannot be written says why; anything else is thrown. */
+export async function tryWrite(next: FindSource, readHash: string): Promise<WriteOutcome> {
+  if (await isPathLocked(next.path, false)) return { status: "locked" };
   try {
     await writeSource(next, readHash);
-    result.updated.push(next.path);
+    return { status: "updated" };
   } catch (err) {
     const { code, status } = err as { code?: string; status?: number };
-    if (code === "conflict" || code === "missing" || code === "locked" || code === "exists" || code === "not_found") {
-      result.skippedChanged.push(next.path);
-    } else if (status === 400 || status === 413) {
-      result.skippedInvalid.push(next.path);
-    } else throw err;
+    if (code === "conflict" || code === "missing" || code === "locked" || code === "exists" || code === "not_found") return { status: "changed" };
+    if (status === 400 || status === 413) return { status: "invalid", message: err instanceof Error ? err.message : "" };
+    throw err;
   }
+}
+
+/** Write one changed document, and note the outcome in `result`. */
+export async function writeChanged(next: FindSource, readHash: string, result: LibraryWriteResult): Promise<void> {
+  const { status } = await tryWrite(next, readHash);
+  const list = { updated: result.updated, locked: result.skippedLocked, changed: result.skippedChanged, invalid: result.skippedInvalid }[status];
+  list.push(next.path);
 }

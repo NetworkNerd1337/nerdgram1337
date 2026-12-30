@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
@@ -48,6 +48,8 @@ import { SiteDocumentPicker } from "./SiteDocumentPicker";
 import { SiteExportDialog, type SiteExportChoice } from "./SiteExportDialog";
 import { buildSiteExport } from "./siteExport";
 import { serverSiteFiles } from "./siteFiles";
+import { dismissedLinks, dismissLinks, linkKey, unlinkedCount } from "./linkNotice";
+import { SiteLinksDialog } from "./SiteLinksDialog";
 import { SitePageView } from "./SitePageView";
 import { SitePresent } from "./SitePresent";
 import { SiteRowsDialog } from "./SiteRowsDialog";
@@ -62,7 +64,8 @@ type OpenDialog =
   | { kind: "add" }
   | { kind: "replace"; link: SiteLink }
   | { kind: "rows"; link: SiteLink; rows: boolean }
-  | { kind: "export"; document: SiteDocument };
+  | { kind: "export"; document: SiteDocument }
+  | { kind: "links" };
 
 function documentIsUnsaved(current: SiteDocument | null, saved: string): boolean {
   return current != null && saved !== "" && JSON.stringify(current) !== saved;
@@ -644,6 +647,12 @@ export function SiteEditor({
     clearOpenAt();
   }, [clearOpenAt, doc, openAt]);
 
+  const [dismissed, setDismissed] = useState<{ path: string; links: ReadonlySet<string> } | null>(null);
+  const hidden = useMemo(() => (dismissed?.path === path ? dismissed.links : dismissedLinks(path)), [dismissed, path]);
+  const inPackage = (link: string) => doc?.links.some((item) => item.path === link) ?? false;
+  const unlinked = readOnly ? [] : (page.overview?.unlinked ?? []).filter((link) => inPackage(link.from) && inPackage(link.to));
+  const linkNotice = unlinked.some((link) => !hidden.has(linkKey(link)));
+
   /** Read the newest copy of the package, so two edits in one step both stay. */
   const edit = (next: SetStateAction<SiteDocument>) => {
     if (readOnly) return;
@@ -825,6 +834,11 @@ export function SiteEditor({
               Add documents
             </button>
             <span className="cable-hint">{doc.links.length === 1 ? "1 document" : `${doc.links.length} documents`}</span>
+            {unlinked.length > 0 && !linkNotice ? (
+              <button type="button" className="btn" onClick={() => setDialog({ kind: "links" })}>
+                Review links
+              </button>
+            ) : null}
             <button type="button" className="btn" aria-keyshortcuts="F5" aria-label="Present" onClick={() => setPresenting(true)}>
               Present
             </button>
@@ -841,6 +855,21 @@ export function SiteEditor({
                 {page.error}
               </div>
             ) : null}
+            {linkNotice ? (
+              <div className="site-hint site-links-notice" role="status">
+                <span>
+                  {unlinkedCount(unlinked)} documents here are not linked, so they do not check each other.
+                </span>
+                <span className="site-links-notice-actions">
+                  <button type="button" className="btn" onClick={() => setDialog({ kind: "links" })}>
+                    Review links
+                  </button>
+                  <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setDismissed({ path, links: dismissLinks(path, unlinked) })}>
+                    ×
+                  </button>
+                </span>
+              </div>
+            ) : null}
             <SitePageView
               doc={doc}
               overview={page.overview}
@@ -854,6 +883,19 @@ export function SiteEditor({
               }}
             />
           </div>
+        ) : null}
+        {doc && dialog?.kind === "links" ? (
+          <SiteLinksDialog
+            doc={doc}
+            unlinked={unlinked}
+            onLinked={() => {
+              // The ones left unchecked were a choice, so the notice does not ask about them again.
+              setDismissed({ path, links: dismissLinks(path, unlinked) });
+              void page.reload();
+              onSaved();
+            }}
+            onClose={() => setDialog(null)}
+          />
         ) : null}
         {doc && dialog?.kind === "add" ? (
           <SiteDocumentPicker

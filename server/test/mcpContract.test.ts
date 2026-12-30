@@ -47,6 +47,7 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_document_templates: ["kind"],
   nerdgram_rack_elevation: ["path", "face", "row", "rack", "background"],
   nerdgram_site: ["path"],
+  nerdgram_site_link: ["path", "links", "suggested"],
   nerdgram_site_export: ["path", "format", "originals", "includeData"],
   nerdgram_cable_trace: ["path", "cable", "strand"],
   nerdgram_ipplan_usage: ["path"],

@@ -633,6 +633,8 @@ describe("MCP server", () => {
       await call("nerdgram_document_create", { path: "Sites/Campus.site.json", document: { ...emptySite("Campus"), links: [{ path: "Sites/Tagged.mmd" }] } });
       const site = JSON.parse(textOf(await call("nerdgram_site", { path: "Sites/Campus.site.json" }))) as { items: { path: string; status: string }[] };
       expect(site.items).toEqual([expect.objectContaining({ path: "Sites/Tagged.mmd", status: "ok" })]);
+      const linked = JSON.parse(textOf(await call("nerdgram_site_link", { path: "Sites/Campus.site.json", suggested: true }))) as { linked: unknown[] };
+      expect(linked.linked).toEqual([]);
       const archive = JSON.parse(textOf(await call("nerdgram_site_export", { path: "Sites/Campus.site.json", format: "tar.gz" }))) as { path: string; bytes: number };
       expect((await fs.stat(archive.path)).size).toBe(archive.bytes);
       await fs.rm(archive.path);

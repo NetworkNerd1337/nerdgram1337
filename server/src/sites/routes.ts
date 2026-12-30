@@ -2,6 +2,7 @@
 import type { Express, Response } from "express";
 import { sendError } from "../httpError.js";
 import { httpFail } from "../storage.js";
+import { linkPackageDocuments } from "./crossLinksStore.js";
 import { addToSite, sitesLinking } from "./links.js";
 import { siteLinkPath } from "./model.js";
 import { listCompanions, previewSiteOverview, readCompanion, readOriginal, type SiteOriginal } from "./overview.js";
@@ -65,6 +66,15 @@ export function registerSiteRoutes(app: Express): void {
   app.post("/api/sites/overview", async (req, res) => {
     try {
       res.json(await previewSiteOverview(req.body?.path, req.body?.document));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  /** Link documents of the package in the editor to each other. Only the pairs in `links` are changed. */
+  app.post("/api/sites/link", async (req, res) => {
+    try {
+      res.json(await linkPackageDocuments(req.body?.document, req.body?.links));
     } catch (err) {
       sendError(res, err);
     }

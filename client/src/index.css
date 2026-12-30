@@ -14318,6 +14318,35 @@ button.ipplan-map-cell:focus-visible {
   background: var(--accent-soft);
   color: var(--ink);
 }
+.site-links-notice > span:first-child {
+  flex: 1 1 16rem;
+}
+.site-links-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.site-links-list a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.site-links-reason {
+  margin-top: 0.35rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--banner-warn-line);
+  color: var(--ink);
+  font-size: 0.88rem;
+}
+.site-links-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.site-links-none {
+  margin: 0;
+}
 .runbook-group > .site-hint {
   margin: 0.5rem 0 0.25rem;
 }

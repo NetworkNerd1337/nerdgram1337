@@ -32,7 +32,7 @@ describe("site package export", () => {
   beforeEach(async () => {
     ({ dir, cleanup } = await makeTempDataDir());
     const app = createApp();
-    token = (await request(app).post("/api/tokens").set(json).send({ name: "t", scope: "read" })).body.token;
+    token = (await request(app).post("/api/tokens").set(json).send({ name: "t", scope: "read-write" })).body.token;
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -231,6 +231,20 @@ describe("site package export", () => {
     expect(shown.code).toBe(0);
     expect(shown.out()).toContain("Documents (2)");
     expect(shown.out()).toContain("not in the library");
+
+    await write("Hall.racks.json", { kind: "nerdgram.racks", version: 1, name: "Hall" });
+    await write("Plan.ipplan.json", { kind: "nerdgram.ipplan", version: 1, name: "Plan" });
+    await write("Pair.site.json", site("Pair", ["Plan.ipplan.json", "Hall.racks.json"]));
+    const missing = await run("site", "link", "Pair.site.json");
+    expect(missing.out()).toContain("Plan.ipplan.json to Hall.racks.json");
+    expect(missing.out()).toContain("Nothing to compare yet");
+    expect((await run("site", "link", "Pair.site.json", "Plan.ipplan.json")).code).toBe(2);
+    const linked = await run("site", "link", "Pair.site.json", "Plan.ipplan.json", "Hall.racks.json");
+    expect(linked.code, linked.out()).toBe(0);
+    expect(linked.out()).toContain("Linked Plan.ipplan.json to Hall.racks.json");
+    expect((await run("site", "link", "Pair.site.json", "--suggested")).out()).toContain("Nothing to link.");
+    expect((await run("site", "link", "Pair.site.json")).out()).toContain("is linked.");
+
     const target = path.join(dir, "..", `${path.basename(dir)}-out`);
     try {
       const zip = await run("site", "export", "Lab.site.json", "-o", path.join(target, "lab.zip"), "--no-originals");

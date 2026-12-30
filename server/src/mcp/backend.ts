@@ -89,6 +89,7 @@ export type McpBackend = {
   documentTemplates(kind: ToolKind): Promise<unknown>;
   /** The site page of a site package. */
   site(path: string): Promise<unknown>;
+  siteLink(input: { path: string; links?: unknown; suggested?: boolean }): Promise<unknown>;
   siteExport(input: SiteExportArgs): Promise<{ format: ArchiveFormat; bytes: Buffer; problems: number }>;
   rackElevation(input: RackElevationArgs): Promise<string>;
   cableTrace(input: { path: string; cable: string; strand?: number }): Promise<unknown>;

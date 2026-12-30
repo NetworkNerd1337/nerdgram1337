@@ -623,9 +623,30 @@ const TOOLS: ToolDef[] = [
     title: "Read a site page",
     annotations: readHints,
     description:
-      "The site page of a site package: its documents with counts, circuits, subnets, VLANs, and upcoming changes, read from the linked documents now. A document linked with only this site's rows gives only those rows. suggestions lists library documents that relate to it, with reasons. Nothing is added. To add one, put the package back with the path in links.",
+      "The site page of a site package: its documents with counts, circuits, subnets, VLANs, and upcoming changes, read from the linked documents now. A document linked with only this site's rows gives only those rows. suggestions lists library documents that relate to it, with reasons. unlinked lists documents in the package that could check each other and are not linked, for nerdgram_site_link. Nothing is added or linked. To add one, put the package back with the path in links.",
     inputSchema: { path: sitePath },
     run: (backend, args) => toolCall(() => backend.site(String(args.path))),
+  },
+  {
+    name: "nerdgram_site_link",
+    scope: "write",
+    title: "Link a site package's documents to each other",
+    annotations: writeHints,
+    description:
+      "Link documents of a site package, so that they check each other: an IP plan or cable map to a rack elevation, or a diagram to a plan, cable map, circuit inventory, or rack elevation. Take the pairs from unlinked in nerdgram_site. Each link is saved in the from document, and the package is not changed. suggested true makes every link whose suggested is true instead. The result is {linked, skipped, problems}: skipped gives a reason for each, and problems counts what the checks find now.",
+    inputSchema: {
+      path: sitePath,
+      links: z.array(z.object({ from: z.string(), to: z.string() })).optional().describe("Pairs to link."),
+      suggested: z.boolean().optional().describe("Make every suggested link. Leave links out."),
+    },
+    run: (backend, args) =>
+      toolCall(() =>
+        backend.siteLink({
+          path: String(args.path),
+          ...(args.links != null ? { links: args.links } : {}),
+          ...(args.suggested === true ? { suggested: true } : {}),
+        }),
+      ),
   },
   {
     name: "nerdgram_site_export",

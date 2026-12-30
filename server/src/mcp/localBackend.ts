@@ -27,6 +27,7 @@ import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ippl
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "../cableMap/neighborCheckStore.js";
+import { linkSiteDocuments } from "../sites/crossLinksStore.js";
 import { exportSiteArchive } from "../sites/exportArchive.js";
 import { readSiteOverview } from "../sites/overview.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
@@ -308,6 +309,9 @@ export function createLocalBackend(options: {
     },
     site(filePath) {
       return readSiteOverview(filePath);
+    },
+    siteLink(input) {
+      return linkSiteDocuments(input);
     },
     async siteExport(input) {
       takeRender();

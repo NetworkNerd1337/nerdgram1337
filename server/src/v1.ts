@@ -29,6 +29,7 @@ import { readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
+import { linkSiteDocuments } from "./sites/crossLinksStore.js";
 import { archiveContentType, exportSiteArchive } from "./sites/exportArchive.js";
 import { readSiteOverview } from "./sites/overview.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
@@ -689,6 +690,10 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   });
   handlers.getSiteOverview = asyncHandler(async (req, res) => {
     res.json(await readSiteOverview(req.query.path));
+  });
+  handlers.linkSiteDocuments = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    res.json(await linkSiteDocuments(req.body));
   });
   handlers.exportSite = asyncHandler(async (req, res) => {
     if (!renderAllowed(req, res, limiter)) return;

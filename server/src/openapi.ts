@@ -171,7 +171,15 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     path: "/sites/overview",
     scope: "read",
     operationId: "getSiteOverview",
-    summary: "The site page of a site package: its documents, circuits, subnets, VLANs, upcoming changes, and suggested documents.",
+    summary: "The site page of a site package: its documents, circuits, subnets, VLANs, upcoming changes, suggested documents, and missing links.",
+    tag: "Site packages",
+  },
+  {
+    method: "post",
+    path: "/sites/link",
+    scope: "write",
+    operationId: "linkSiteDocuments",
+    summary: "Link documents of a site package to each other, so that they check each other.",
     tag: "Site packages",
   },
   {
@@ -993,6 +1001,16 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         },
       }, ["path", "changes"]);
     }
+    case "linkSiteDocuments":
+      return jsonBody("Send links or suggested. A locked document, one that changed while the call ran, and one that cannot be saved are skipped and listed with the reason. The site package itself is not changed.", {
+        path: { type: "string", description: "Site package path ending in .site.json." },
+        links: {
+          type: "array",
+          description: "Pairs from unlinked in the site overview. Each link is saved in the from document. At most 500.",
+          items: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } }, required: ["from", "to"] },
+        },
+        suggested: { type: "boolean", description: "Make every missing link whose suggested is true." },
+      }, ["path"]);
     case "renameRackDevices":
       return jsonBody("Rename devices in the rack elevation, then in each document that uses them. A locked document, or one that changed while the call ran, is skipped and listed. When the rack elevation cannot be saved, nothing is changed.", {
         path: { type: "string", description: "Rack elevation path ending in .racks.json." },
