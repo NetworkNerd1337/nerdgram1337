@@ -1,6 +1,7 @@
 /**
  * Impact view: what the library records as depending on a device, a cable, a
- * fiber cable, a circuit, or a PDU.
+ * fiber cable, a circuit, or a PDU, or on several of them. Several are worked
+ * out as one outage: a server loses power when both of its PDUs are chosen.
  *
  * A PDU takes down the devices with no other recorded feed, and the report
  * follows those devices as it follows a chosen one.
@@ -35,6 +36,8 @@ export const MAX_IMPACT_ROWS = 500;
 export const MAX_IMPACT_SUBJECTS = 40;
 /** Most places listed for one device or document. */
 const MAX_PLACES = 20;
+/** Most things one report starts from. */
+export const MAX_IMPACT_ITEMS = 20;
 
 /** A row or line in a library document. */
 export type ImpactPlace = { kind: FindKind; path: string; target?: FindTarget };
@@ -95,7 +98,8 @@ export type ImpactPower = {
   name: string;
   rack: string;
   status: string;
-  supplies: { psu: number; outlet: string }[];
+  /** `pdu` is given when more than one PDU was chosen. */
+  supplies: { psu: number; outlet: string; pdu?: string }[];
   /** The PDUs that still feed it. */
   keeps: string[];
   /** `down` loses every recorded feed, `stays` keeps another PDU, `check` cannot be told from the record. */
@@ -116,7 +120,12 @@ export type ImpactDocument = {
 };
 
 export type ImpactReport = {
+  /** The first thing chosen. */
   subject: ImpactSubject;
+  /** Everything chosen, in order. */
+  subjects: ImpactSubject[];
+  /** Sites and racks of the chosen things and what they affect, where recorded. */
+  locations: string[];
   /** For a PDU, the devices it feeds. Empty for any other subject. */
   power: ImpactPower[];
   devices: ImpactDevice[];
@@ -428,33 +437,45 @@ function linksTo(source: Extract<FindSource, { kind: "diagram" }>, field: "cable
   return links.length === 0 || links.some((link) => paths.has(key(normalizeRackPath(link))));
 }
 
-/** The devices a PDU feeds, with notes on what the record cannot say. */
-function powerRows(source: RackSource, pdu: RackPdu, notes: string[]): ImpactPower[] {
+/** The devices the chosen PDUs of one rack elevation feed, with notes on what the record cannot say. */
+function powerRows(source: RackSource, pdus: readonly RackPdu[], several: boolean, notes: string[], later: string[]): ImpactPower[] {
   const doc = source.document;
-  const rows = powerLoss(doc, pdu).map((row): ImpactPower => ({
+  const rows = powerLoss(doc, pdus).map((row): ImpactPower => ({
     name: row.device.name.trim() || "Unnamed device",
     rack: row.device.rack.trim(),
     status: row.device.status.trim(),
-    supplies: row.supplies,
+    supplies: row.supplies.map((item) => ({ psu: item.psu, outlet: item.outlet, ...(several ? { pdu: item.pdu } : {}) })),
     keeps: row.keeps,
     outcome: row.outcome,
     why: row.why,
     place: { kind: "racks", path: source.path, target: { view: "devices", row: row.device.id, field: "name" } },
   }));
-  if (rows.length === 0) notes.push(`No power supply in ${source.name.trim() || source.path} names ${pdu.name.trim()}.`);
-  const unsure = rows.filter((row) => row.outcome === "check").length;
-  if (unsure > 0) notes.push(`${count(unsure, "device", "devices")} may lose power. The tables below follow only devices that lose every recorded feed.`);
-  for (const item of overloadedWithout(doc, pdu)) {
-    notes.push(`${item.name} would carry ${item.watts} W without ${pdu.name.trim()}, over 80% of its rating (${item.usable} W).`);
+  for (const pdu of pdus) {
+    if (powerLoss(doc, [pdu]).length === 0) notes.push(`No power supply in ${source.name.trim() || source.path} names ${pdu.name.trim()}.`);
   }
-  if (doc.pdus.some((item) => item.id !== pdu.id && key(item.name) === key(pdu.name) && key(item.rack) === key(pdu.rack))) {
-    notes.push(`Another PDU in the same rack is named ${pdu.name.trim()}. Power supplies on either one are listed.`);
+  const inRack = new Map<string, RackPdu[]>();
+  for (const pdu of pdus) push(inRack, key(pdu.rack), pdu);
+  for (const lost of inRack.values()) {
+    for (const item of overloadedWithout(doc, lost[0]!.rack, lost)) {
+      later.push(`${item.name} would carry ${item.watts} W without ${lost.map((pdu) => pdu.name.trim()).join(" and ")}, over 80% of its rating (${item.usable} W).`);
+    }
+  }
+  for (const pdu of pdus) {
+    if (doc.pdus.some((item) => !pdus.includes(item) && key(item.name) === key(pdu.name) && key(item.rack) === key(pdu.rack))) {
+      later.push(`Another PDU in the same rack is named ${pdu.name.trim()}. Power supplies on either one are listed.`);
+    }
   }
   return rows;
 }
 
-/** What depends on the subject. `sources` holds every library document. */
-export function impactOf(subject: ImpactSubject, sources: readonly FindSource[]): ImpactReport {
+const POWER_ORDER: Record<PowerOutcome, number> = { down: 0, check: 1, stays: 2 };
+
+/** What depends on the chosen things, all out of service together. `sources` holds every library document. */
+export function impactOf(chosen: ImpactSubject | readonly ImpactSubject[], sources: readonly FindSource[]): ImpactReport {
+  const subjects = "kind" in chosen ? [chosen] : [...chosen];
+  const subject = subjects[0]!;
+  const several = subjects.length > 1;
+  const wanted = (kind: ImpactKind, path: string, id: string) => subjects.some((item) => item.kind === kind && item.path === path && item.id === id);
   const maps = sources.filter((item): item is MapSource => item.kind === "cablemap");
   const inventories = sources.filter((item): item is CircuitSource => item.kind === "circuits");
   const racks = sources.filter((item): item is RackSource => item.kind === "racks");
@@ -462,26 +483,31 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
   const cabling = new Cabling(maps, devices);
   const notes: string[] = [];
 
-  // The devices that are out of service: the chosen one, or those a PDU takes down.
+  // The devices that are out of service: the chosen ones, and those the PDUs take down.
   const selves: KnownDevice[] = [];
   const power: ImpactPower[] = [];
-  let pduName = "";
-  if (subject.kind === "device") {
-    const source = racks.find((item) => item.path === subject.path);
-    const device = source?.document.devices.find((item) => item.id === subject.id);
-    if (source && device) selves.push({ source, device });
+  const targetNames = new Set(subjects.filter((item) => item.kind === "fiber" || item.kind === "pdu").map((item) => key(item.name)));
+  for (const source of racks) {
+    for (const device of source.document.devices) if (wanted("device", source.path, device.id)) selves.push({ source, device });
   }
-  if (subject.kind === "pdu") {
-    const source = racks.find((item) => item.path === subject.path);
-    const pdu = source?.document.pdus.find((item) => item.id === subject.id);
-    if (source && pdu) {
-      pduName = key(pdu.name);
-      power.push(...powerRows(source, pdu, notes));
-      // Light passes a patch panel with no power, so its cabling stays up.
-      const down = new Set(power.filter((row) => row.outcome === "down").map((row) => row.place.target?.row));
-      for (const device of source.document.devices) if (device.name.trim() && down.has(device.id) && key(device.role) !== "patch panel") selves.push({ source, device });
+  const chosenDevices = new Set(selves.map(knownId));
+  const later: string[] = [];
+  const pduCount = subjects.filter((item) => item.kind === "pdu").length;
+  for (const source of racks) {
+    const pdus = source.document.pdus.filter((item) => wanted("pdu", source.path, item.id));
+    if (pdus.length === 0) continue;
+    const rows = powerRows(source, pdus, pduCount > 1, notes, later);
+    power.push(...rows);
+    // Light passes a patch panel with no power, so its cabling stays up.
+    const down = new Set(rows.filter((row) => row.outcome === "down").map((row) => row.place.target?.row));
+    for (const device of source.document.devices) {
+      if (device.name.trim() && down.has(device.id) && key(device.role) !== "patch panel" && !chosenDevices.has(knownId({ source, device }))) selves.push({ source, device });
     }
   }
+  power.sort((a, b) => POWER_ORDER[a.outcome] - POWER_ORDER[b.outcome]);
+  const unsure = power.filter((row) => row.outcome === "check").length;
+  if (unsure > 0) notes.push(`${count(unsure, "device", "devices")} may lose power. The tables below follow only devices that lose every recorded feed.`);
+  notes.push(...later);
   for (const { device } of selves) {
     const others = racks.flatMap((item) => item.document.devices).filter((item) => key(item.name) === key(device.name)).length - 1;
     if (others > 0) {
@@ -497,27 +523,40 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
   const startRuns: string[] = [];
   const startStrands: string[] = [];
   const directTrunks = new Set<string>();
-  const wantedCircuit = subject.kind === "circuit" ? circuitKey(subject.name) : "";
-  if (subject.kind === "cable") startRuns.push(`${subject.path}\n${subject.id}`);
+  const wantedCircuits = new Set(subjects.filter((item) => item.kind === "circuit").map((item) => circuitKey(item.name)));
+  for (const item of subjects) if (item.kind === "cable") startRuns.push(`${item.path}\n${item.id}`);
   for (const id of selfIds) for (const item of cabling.onNode.get(id) ?? []) startRuns.push(item.id);
   for (const map of maps) {
     const doc = map.document;
     for (const trunk of doc.trunks) {
-      const chosen = subject.kind === "fiber" && map.path === subject.path && trunk.id === subject.id;
-      if (chosen || (selfIds.size > 0 && trunkNodes(map, trunk, devices).some((node) => selfIds.has(node.id)))) {
+      if (wanted("fiber", map.path, trunk.id) || (selfIds.size > 0 && trunkNodes(map, trunk, devices).some((node) => selfIds.has(node.id)))) {
         directTrunks.add(`${map.path}\n${trunk.id}`);
         startStrands.push(...cabling.usedStrands(map, trunk));
         // A run can name its fiber cable and no strand.
         for (const run of doc.runs) if (run.trunkId === trunk.id && key(run.status) !== "abandoned") startRuns.push(`${map.path}\n${run.id}`);
       }
     }
-    if (!wantedCircuit) continue;
+    if (wantedCircuits.size === 0) continue;
     for (const run of doc.runs) {
-      if (circuitKey(run.circuit ?? "") === wantedCircuit && key(run.status) !== "abandoned") startRuns.push(`${map.path}\n${run.id}`);
+      if (wantedCircuits.has(circuitKey(run.circuit ?? "")) && key(run.status) !== "abandoned") startRuns.push(`${map.path}\n${run.id}`);
     }
-    for (const strand of doc.strands ?? []) if (circuitKey(strand.circuit) === wantedCircuit) startStrands.push(strandId(map.path, strand.trunkId, strand.strand));
+    for (const strand of doc.strands ?? []) if (wantedCircuits.has(circuitKey(strand.circuit))) startStrands.push(strandId(map.path, strand.trunkId, strand.strand));
   }
   const path = cabling.follow(startRuns, startStrands);
+  /** Nothing in a cable map is recorded on this chosen device or circuit. */
+  const untouched = (item: ImpactSubject) => {
+    if (item.kind === "device") {
+      const id = `rack\n${item.path}\n${item.id}`;
+      return !cabling.onNode.has(id) && !maps.some((map) => map.document.trunks.some((trunk) => trunkNodes(map, trunk, devices).some((node) => node.id === id)));
+    }
+    if (item.kind !== "circuit") return false;
+    const id = circuitKey(item.name);
+    return !maps.some(
+      (map) =>
+        map.document.runs.some((run) => circuitKey(run.circuit ?? "") === id && key(run.status) !== "abandoned") ||
+        (map.document.strands ?? []).some((strand) => circuitKey(strand.circuit) === id),
+    );
+  };
   const runs = [...cabling.runs.values()].filter((item) => path.runs.has(item.id));
   const direct = new Set([...startRuns, ...startStrands]);
 
@@ -598,6 +637,15 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
       if (record.trunkId === row.trunk.id && row.strands.includes(record.strand)) carry(record.circuit, `strand ${record.strand} of ${row.trunk.label.trim() || row.trunk.id}`, place);
     }
   }
+  // Where the work and its effects are. A rack is named with its site, since two sites can share a rack name.
+  const locations = new Map<string, string>();
+  const locate = (site: string, rack: string) => {
+    const text = [site.trim(), rack.trim() && `Rack ${rack.trim()}`].filter(Boolean).join(" · ");
+    if (text && !locations.has(key(text))) locations.set(key(text), text);
+  };
+  const siteOf = (path: string) => racks.find((item) => item.path === path)?.document.fields.site ?? "";
+  for (const item of subjects) if (item.kind === "pdu") locate(siteOf(item.path), racks.find((rack) => rack.path === item.path)?.document.pdus.find((pdu) => pdu.id === item.id)?.rack ?? "");
+  for (const { source, device } of selves) locate(siteOf(source.path), device.rack);
   const circuits: ImpactCircuit[] = [];
   const listed = new Set<string>();
   const affectedIds = new Set<string>();
@@ -625,8 +673,10 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
       const id = circuitKey(circuit.circuitId);
       if (id) listed.add(id);
       const place: ImpactPlace = { kind: "circuits", path: source.path, target: { row: circuit.id, field: "circuitId" } };
-      if (wantedCircuit && id === wantedCircuit) {
-        if (source.path !== subject.path || circuit.id !== subject.id) continue;
+      if (id && wantedCircuits.has(id)) {
+        if (!wanted("circuit", source.path, circuit.id)) continue;
+        locate(circuit.aSite, "");
+        locate(circuit.zSite, "");
         circuitPaths.add(key(source.path));
         loseEnds(source, circuit, place);
         continue;
@@ -643,6 +693,8 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
       if (id) affectedIds.add(id);
       circuitPaths.add(key(source.path));
       loseEnds(source, circuit, place);
+      locate(circuit.aSite, "");
+      locate(circuit.zSite, "");
       circuits.push({
         id: circuit.circuitId.trim() || circuit.id,
         carrier: circuit.carrier.trim(),
@@ -657,18 +709,17 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
     }
   }
   for (const [id, on] of carried) {
-    if (listed.has(id) || id === wantedCircuit) continue;
+    if (listed.has(id) || wantedCircuits.has(id)) continue;
     affectedIds.add(id);
     circuits.push({ id: on.id, carrier: "", status: "", a: "", z: "", why: `Carried on ${on.where}${on.more > 0 ? ` and ${on.more} more` : ""}`, listed: false, document: "", place: on.place });
   }
-  if (wantedCircuit) affectedIds.add(wantedCircuit);
+  for (const id of wantedCircuits) affectedIds.add(id);
 
   // Addresses, and the documents that name the subject, a circuit, or a cable on the path.
   const addresses: ImpactAddress[] = [];
   const documents: ImpactDocument[] = [];
   const cableIds = new Set(runs.map((item) => key(item.run.label)).filter(Boolean));
   const mapPaths = new Set(runs.map((item) => key(item.map.path)));
-  const targetName = subject.kind === "fiber" ? key(subject.name) : pduName;
   for (const source of sources) {
     if (source.kind === "ipplan" && selves.length > 0) {
       for (const host of source.document.hosts ?? []) {
@@ -703,22 +754,25 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
         const target = step.target.trim();
         const id = key(target);
         if (!id) continue;
-        if (!matchesSelf(source, target) && !cableIds.has(id) && !affectedIds.has(id) && id !== targetName) continue;
+        if (!matchesSelf(source, target) && !cableIds.has(id) && !affectedIds.has(id) && !targetNames.has(id)) continue;
         uses.push({ where: stepLabel(step, numbers), names: target, target: { view: "steps", row: step.id, field: "target" } });
       }
     }
     if (uses.length > 0) documents.push({ kind: source.kind, path: source.path, name: source.name.trim() || source.path, uses: uses.slice(0, MAX_PLACES), count: uses.length });
   }
 
-  if (subject.kind === "pdu") {
-    if (selves.length > 0 && cablingRows.length === 0) notes.push("No cable map records cabling on the devices that lose power.");
-  } else if (cablingRows.length === 0) {
-    notes.push(subject.kind === "circuit" ? `No cable run or fiber strand carries ${subject.name}, so only its recorded ends are listed.` : `No cable map records cabling on ${subject.name}.`);
+  if (pduCount > 0 && selves.length > 0 && cablingRows.length === 0) notes.push("No cable map records cabling on the devices that lose power.");
+  for (const item of subjects) {
+    if (item.kind === "pdu" || (cablingRows.length > 0 && !(several && untouched(item)))) continue;
+    notes.push(item.kind === "circuit" ? `No cable run or fiber strand carries ${item.name}, so only its recorded ends are listed.` : `No cable map records cabling on ${item.name}.`);
   }
+  for (const row of lost.values()) locate(row.place ? siteOf(row.place.path) : "", row.rack);
   const deviceRows = [...lost.values()].sort((a, b) => a.keeps - b.keeps || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const cut = <T>(rows: T[]) => rows.slice(0, MAX_IMPACT_ROWS);
   return {
     subject,
+    subjects,
+    locations: [...locations.values()].slice(0, MAX_IMPACT_ROWS),
     power: cut(power),
     devices: cut(deviceRows),
     circuits: cut(circuits),
@@ -726,6 +780,6 @@ export function impactOf(subject: ImpactSubject, sources: readonly FindSource[])
     addresses: cut(addresses),
     documents: cut(documents),
     totals: { power: power.length, powerDown: power.filter((row) => row.outcome === "down").length, devices: deviceRows.length, circuits: circuits.length, cabling: cablingRows.length, addresses: addresses.length, documents: documents.length },
-    notes,
+    notes: [...new Set(notes)],
   };
 }

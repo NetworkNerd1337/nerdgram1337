@@ -1,13 +1,19 @@
 import type { ImpactKind, ImpactPlace } from "../../../server/src/impact.ts";
 import { libraryEditHref } from "./circuitPaths";
 import { editorHref } from "./diagramSearch";
+import { impactQuery, type ImpactItem } from "./impactItems";
 import { targetSearch } from "./valueFindMatches";
 
 export const IMPACT_HREF = "/impact";
 
 /** The Impact view for one row of a document. */
 export function impactHref(kind: ImpactKind, path: string, id: string): string {
-  return `${IMPACT_HREF}?${new URLSearchParams({ kind, path, id }).toString()}`;
+  return impactItemsHref([{ kind, path, id }]);
+}
+
+/** The Impact view for several things out of service together. */
+export function impactItemsHref(items: readonly ImpactItem[]): string {
+  return items.length > 0 ? `${IMPACT_HREF}?${impactQuery(items)}` : IMPACT_HREF;
 }
 
 /** The link that opens a document on a row or line. */

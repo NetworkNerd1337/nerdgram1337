@@ -1835,7 +1835,7 @@ The Template gallery has a **Change runbooks** section after **Circuit inventori
 
 ## Impact view
 
-**Impact view**, under **Tools** in the sidebar and in the command palette, lists what the library records as depending on one thing, before you change it. Search for a device, a PDU, a cable, a fiber cable, or a circuit, and choose a match. Or open it on a row: choose a cell or select one row, then **Impact**, in a cable map's **Schedule**, a circuit inventory, or a rack elevation's **Devices** or **Power** tab. The **Fiber strands** tab has **Impact** for the chosen fiber cable. Open edits are saved first.
+**Impact view**, under **Tools** in the sidebar and in the command palette, lists what the library records as depending on one thing, or on [several at once](#several-things-at-once), before you change it. Search for a device, a PDU, a cable, a fiber cable, or a circuit, and choose a match. Or open it on a row: choose a cell or select one row, then **Impact**, in a cable map's **Schedule**, a circuit inventory, or a rack elevation's **Devices** or **Power** tab. The **Fiber strands** tab has **Impact** for the chosen fiber cable. Open edits are saved first.
 
 The page reads the saved library and changes nothing. It answers "if this is out of service, what goes with it?" in up to six tables, each with links that open the row:
 
@@ -1868,7 +1868,35 @@ A note names any PDU in the rack that would carry more than 80% of its rating on
 
 It starts at the PDU. A UPS, a breaker, or a source panel cannot be chosen, and two PDUs with the same **Source panel** are not treated as one. Check those by hand.
 
-The same report is `GET /api/v1/impact` and the `nerdgram_impact` MCP tool.
+### Several things at once
+
+A change often takes out more than one thing. Choose the first, then **Add another**, and choose a match for each of the rest, up to 20. Each is shown as a chip with a **×** that removes it. **Stop adding** or Escape goes back to a search that starts a new report. The page address holds the whole selection, so Back, a reload, and a copied link keep it.
+
+The items are worked out as one outage, not as separate reports put together:
+
+- A server with a power supply on each of two PDUs **Stays up** when you choose either one, and **Loses power** when you choose both. The **Loses** column names the PDU of each power supply.
+- **Other cables** counts what a device keeps after all of the chosen items are out.
+- A chosen device or circuit is not listed among the things it affects.
+
+### Create a runbook from Impact view
+
+**Create runbook** starts a [change runbook](#change-runbooks) from the report on screen. It asks for a file name and a folder, as a new runbook does. Nothing is written before **Create**, and **Cancel** goes back to the same selection.
+
+| Field | Filled with |
+| --- | --- |
+| Short description | `Change to core-sw-01`, or the first item and how many more |
+| Configuration items | The chosen items, then the devices that lose power or a connection |
+| Affected services | The circuits, with the carrier |
+| Locations | The sites and racks involved, where the library records them |
+| Risk and impact analysis | When the report was taken, what is out of service, the totals, the notes, and each list. Devices marked **Check** or **Stays up** are listed as not counted |
+| Pre-check and Validation steps | One of each for every affected device and circuit, and for a chosen device or circuit |
+
+- Implementation and rollback steps, the schedule, the people, and **Risk** and **Impact** stay blank, because they need a person's judgment. The runbook's warnings point out what is missing.
+- With more than 20 devices there is one step for each rack, naming its devices. With more than 20 circuits there is one for each carrier. A draft has at most 100 steps.
+- A list that is too long for the runbook ends with how many it left out.
+- The draft is a snapshot. It does not change when the library does.
+
+The same report is `GET /api/v1/impact`, `nerdgram impact`, and the `nerdgram_impact` MCP tool. The draft is `POST /api/v1/impact/runbook`, `nerdgram impact` with `--runbook`, and `nerdgram_impact_runbook`.
 
 ## Rack elevations
 

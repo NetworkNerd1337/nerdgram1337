@@ -93,7 +93,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   search: ["limit", "cursor", "all"],
   find: ["kinds"],
   check: [],
-  impact: [],
+  impact: ["runbook"],
   trace: ["strand"],
   "next-free": ["vrf", "count"],
   "check-config": ["format"],
@@ -131,7 +131,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   search: 32,
   find: 32,
   check: 1,
-  impact: 32,
+  impact: 160,
   trace: 32,
   "next-free": 3,
   "check-config": 2,
@@ -171,7 +171,7 @@ Usage
   nerdgram search <query> [--limit n] [--cursor token] [--all]
   nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan,site]
   nerdgram check <document>
-  nerdgram impact device|pdu|cable|fiber|circuit <document> <name>
+  nerdgram impact device|pdu|cable|fiber|circuit <document> <name> [+ <kind> <document> <name>] [--runbook <path>]
   nerdgram trace <cable map> <cable> [--strand n]
   nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
   nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]
@@ -236,7 +236,9 @@ find looks for one value in every document: an address, a prefix, a VLAN
 matches the subnets that hold it. A prefix matches what sits inside it.
 check prints the warnings the editor shows for a cable map, circuit
 inventory, change runbook, rack elevation, IP and VLAN plan, or site package. impact lists
-what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
+what depends on a device, PDU, cable, fiber cable, or circuit. A + on its own
+adds another item, and all of them are worked out as one outage. --runbook writes
+a change runbook draft from the result to a new path. trace follows
 a cable or a port through the patch panels. With --strand, it follows that
 strand of a fiber cable through its splices. next-free lists the lowest free
 prefixes in a block, and does not write the plan. check-config compares a
@@ -1484,8 +1486,8 @@ function joined(...parts: (string | false | undefined)[]): string {
 }
 
 function impactLines(report: ImpactReport): string[] {
-  const { subject, totals } = report;
-  const lines = [joined(subject.name, subject.detail, subject.path)];
+  const { subjects, totals } = report;
+  const lines = subjects.map((subject) => joined(subject.name, subject.detail, subject.path));
   const section = (title: string, total: number, rows: string[]) => {
     if (total === 0) return;
     lines.push("", `${title} (${total})`, ...rows.map((row) => `  ${row}`));
@@ -1520,17 +1522,34 @@ function impactLines(report: ImpactReport): string[] {
     report.addresses.map((item) => joined(item.address, item.device, item.interface, item.hostname, item.document)),
   );
   section("Documents", totals.documents, report.documents.map((item) => joined(item.path, `${item.count} ${item.count === 1 ? "use" : "uses"}`)));
-  if (lines.length === 1) lines.push("Nothing recorded depends on it.");
+  if (lines.length === subjects.length) lines.push(`Nothing recorded depends on ${subjects.length === 1 ? "it" : "them"}.`);
   if (report.notes.length > 0) lines.push("", ...report.notes.map((note) => `Note: ${note}`));
   return lines;
 }
 
 async function impactCommand(parsed: Parsed, io: Io): Promise<void> {
-  const [kind, itemPath, ...rest] = parsed.positionals;
-  const id = rest.join(" ").trim();
-  if (!kind || !itemPath || !id) throw usageError("impact needs a kind, a document path, and a name.");
+  // A plus sign on its own starts another item.
+  const items: { kind: string; path: string; id: string }[] = [];
+  let words: string[] = [];
+  for (const word of [...parsed.positionals, "+"]) {
+    if (word !== "+") {
+      words.push(word);
+      continue;
+    }
+    const [kind, itemPath, ...rest] = words;
+    const id = rest.join(" ").trim();
+    if (!kind || !itemPath || !id) throw usageError("impact needs a kind, a document path, and a name for each item.");
+    items.push({ kind, path: itemPath, id });
+    words = [];
+  }
   const { base, token } = configOf(parsed.flags, io.env);
-  const params = new URLSearchParams({ kind, path: itemPath, id });
+  const runbook = parsed.flags.get("runbook");
+  if (typeof runbook === "string") {
+    const body = (await callApi(base, requireToken(token), "POST", "/api/v1/impact/runbook", { path: runbook, items })).json as { path: string; steps: number };
+    writeOut(io, isJson(parsed.flags), body, `Created ${body.path} with ${body.steps} ${body.steps === 1 ? "step" : "steps"}.`);
+    return;
+  }
+  const params = new URLSearchParams(items.flatMap((item) => [["kind", item.kind], ["path", item.path], ["id", item.id]]));
   const result = await callApi(base, requireToken(token), "GET", `/api/v1/impact?${params.toString()}`);
   const body = result.json as ImpactReport;
   writeOut(io, isJson(parsed.flags), body, impactLines(body).join("\n"));

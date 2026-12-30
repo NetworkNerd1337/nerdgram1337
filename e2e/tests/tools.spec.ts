@@ -305,3 +305,43 @@ test("T11 a change is run step by step, with its times, and a failed step offers
   await page.goto("/docs/docs/features.md#run-a-change");
   await expect(page.getByRole("heading", { name: "Run a change" })).toBeInViewport();
 });
+
+test("T12 Impact view takes several things as one outage and drafts a change runbook", async ({ page, app }) => {
+  const device = (id: string, name: string, psu1Pdu: string, psu2Pdu: string) => ({ id, rack: "R1", name, role: "Server", psu1Pdu, psu2Pdu });
+  await app.api("PUT", "/api/racks/file", {
+    path: "Hall.racks.json",
+    document: {
+      kind: "nerdgram.racks", version: 1, name: "Hall", fields: { site: "Lab" }, racks: [{ id: "r1", name: "R1" }],
+      devices: [device("d1", "lab-dual", "PDU-A", "PDU-B")],
+      pdus: [{ id: "p1", rack: "R1", name: "PDU-A" }, { id: "p2", rack: "R1", name: "PDU-B" }],
+    },
+  });
+  const main = page.getByRole("main");
+  await page.goto("/impact");
+  await page.getByRole("searchbox").fill("PDU-A");
+  await main.getByRole("link", { name: /PDU-A/ }).click();
+  await expect(main).toContainText("Stays up");
+  await main.getByRole("button", { name: "Add another" }).click();
+  await page.getByRole("searchbox", { name: /^Add a device/ }).fill("PDU-B");
+  await main.getByRole("link", { name: /PDU-B/ }).click();
+  await expect(main.getByRole("heading", { name: "2 items, as one outage" })).toBeVisible();
+  await expect(main).toContainText("Loses power");
+  // Back, forward, and a reload keep the selection. Cancel comes back to it.
+  await page.goBack();
+  await expect(main).toContainText("Stays up");
+  await page.goForward();
+  await page.reload();
+  await expect(main.getByRole("button", { name: "Remove PDU PDU-B" })).toBeVisible();
+  await main.getByRole("button", { name: "Create runbook" }).click();
+  await dialog(page, "New change runbook").getByRole("button", { name: "Cancel" }).click();
+  await expect(main.getByRole("button", { name: "Remove PDU PDU-B" })).toBeVisible();
+  await expect(app.read("Change to PDU-A and 1 more.runbook.json")).rejects.toThrow();
+  await main.getByRole("button", { name: "Create runbook" }).click();
+  await expect(page.getByText("It starts from Impact view for PDU-A and 1 more, with 2 steps.")).toBeVisible();
+  await dialog(page, "New change runbook").getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/tools\/runbooks\/edit/);
+  const saved = JSON.parse(await app.read("Change to PDU-A and 1 more.runbook.json")) as { fields: Record<string, string>; steps: { target: string; phase: string }[] };
+  expect(saved.fields).toMatchObject({ configurationItems: "PDU-A, PDU-B, lab-dual", locations: "Lab · Rack R1", implementationPlan: "", plannedStart: "" });
+  expect(saved.fields.riskAnalysis).toContain("Lose power:\n- lab-dual, rack R1");
+  expect(saved.steps.map((step) => [step.phase, step.target])).toEqual([["Pre-check", "lab-dual"], ["Validation", "lab-dual"]]);
+});

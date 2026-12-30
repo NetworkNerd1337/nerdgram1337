@@ -5,8 +5,9 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mc
 import { ErrorCode, ListResourcesRequestSchema, McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { CONFIG_FORMATS } from "../configText.js";
+import { IMPACT_KINDS, MAX_IMPACT_ITEMS } from "../impact.js";
 import type { TokenScope } from "../tokens.js";
-import type { GenerateArgs, McpBackend, RefreshArgs } from "./backend.js";
+import type { GenerateArgs, ImpactItem, McpBackend, RefreshArgs } from "./backend.js";
 import { toolCall, toolFailure, writeResultFile } from "./result.js";
 import { REVISION_RETENTION } from "../storage.js";
 import { CABLE_IMPORT_FORMATS, TOOL_KINDS, type ToolKind } from "../toolKinds.js";
@@ -56,6 +57,13 @@ const tablePath = z
 const documentPath = z
   .string()
   .describe("Workspace path ending in .cablemap.json, .circuits.json, .runbook.json, .racks.json, .ipplan.json, or .site.json.");
+
+/** One thing that is out of service, for the impact tools. */
+const impactItem = {
+  kind: z.enum(IMPACT_KINDS).describe("fiber is a fiber cable with strands. cable is a schedule row."),
+  path: z.string().describe("The document that holds it: .racks.json for a device or PDU, .cablemap.json for a cable or fiber, .circuits.json for a circuit."),
+  id: z.string().describe("Its name, such as a device or PDU name, Cable ID, fiber cable label, or circuit ID, or its row id."),
+};
 
 const sitePath = z.string().describe("Site package path ending in .site.json.");
 
@@ -985,13 +993,28 @@ const TOOLS: ToolDef[] = [
     title: "What depends on a device, PDU, cable, or circuit",
     annotations: readHints,
     description:
-      "What the library records as affected when a rack device, PDU, cable, fiber cable, or circuit is taken out of service. For a PDU, power lists each device it feeds with an outcome: down (loses every recorded feed), stays (another PDU feeds it), or check (the record cannot say, see why), and the rest follows the devices that go down. Cabling is followed through patch panels, fiber strands, and splices to the next device. devices lists each device that loses a connection, with keeps counting its other recorded cables. circuits, cabling, addresses, and documents (diagrams and open change runbooks) list the rest, at most 500 rows each, with full counts in totals. It covers recorded cabling and PDU connections only: it does not know routing, spanning tree, or failover, so treat it as a list to check and not as proof of an outage. Use it before planning a change.",
+      "What the library records as affected when a rack device, PDU, cable, fiber cable, or circuit is taken out of service. For a PDU, power lists each device it feeds with an outcome: down (loses every recorded feed), stays (another PDU feeds it), or check (the record cannot say, see why), and the rest follows the devices that go down. Cabling is followed through patch panels, fiber strands, and splices to the next device. devices lists each device that loses a connection, with keeps counting its other recorded cables. circuits, cabling, addresses, and documents (diagrams and open change runbooks) list the rest, at most 500 rows each, with full counts in totals. It covers recorded cabling and PDU connections only: it does not know routing, spanning tree, or failover, so treat it as a list to check and not as proof of an outage. Use it before planning a change. For work that takes out several things together, name the rest in also: a server with a power supply on each of two PDUs goes down only when both are given.",
     inputSchema: {
-      kind: z.enum(["device", "cable", "fiber", "circuit", "pdu"]).describe("fiber is a fiber cable with strands. cable is a schedule row."),
-      path: z.string().describe("The document that holds it: .racks.json for a device or PDU, .cablemap.json for a cable or fiber, .circuits.json for a circuit."),
-      id: z.string().describe("Its name, such as a device or PDU name, Cable ID, fiber cable label, or circuit ID, or its row id."),
+      kind: impactItem.kind,
+      path: impactItem.path,
+      id: impactItem.id,
+      also: z.array(z.object(impactItem)).max(MAX_IMPACT_ITEMS - 1).optional().describe("Other items out of service at the same time."),
     },
-    run: (backend, args) => toolCall(() => backend.impact({ kind: String(args.kind), path: String(args.path), id: String(args.id) })),
+    run: (backend, args) =>
+      toolCall(() => backend.impact([{ kind: String(args.kind), path: String(args.path), id: String(args.id) }, ...((args.also as ImpactItem[] | undefined) ?? [])])),
+  },
+  {
+    name: "nerdgram_impact_runbook",
+    scope: "write",
+    title: "Draft a change runbook from what is affected",
+    annotations: writeHints,
+    description:
+      "Create a change runbook for work that takes these items out of service, from the same report as nerdgram_impact. It fills the short description, configuration items, affected services, locations, and risk and impact analysis, and adds a pre-check and a validation step for each affected device and circuit, or for each rack or carrier above 20. Implementation and rollback steps, the schedule, owners, and the risk and impact levels stay blank for a person. It fails when the path is taken. The result is {path, hash, steps, totals, notes}.",
+    inputSchema: {
+      path: z.string().describe("New change runbook path, ending in .runbook.json."),
+      items: z.array(z.object(impactItem)).min(1).max(MAX_IMPACT_ITEMS).describe("Everything out of service together."),
+    },
+    run: (backend, args) => toolCall(() => backend.impactRunbook({ path: String(args.path), items: args.items as ImpactItem[] })),
   },
   {
     name: "nerdgram_port_usage",

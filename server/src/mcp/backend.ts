@@ -52,6 +52,9 @@ export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; pn
  * The operations behind the MCP tools. The HTTP server calls the same
  * services as `/api/v1`. The stdio proxy calls `/api/v1` and nothing else.
  */
+/** One thing that is out of service: a kind, the document that holds it, and its name or row id. */
+export type ImpactItem = { kind: string; path: string; id: string };
+
 export type McpBackend = {
   list(path: string, page?: { limit?: number; cursor?: string }): Promise<unknown>;
   search(input: { q: string; names?: boolean; contents?: boolean; regex?: boolean; limit?: number; cursor?: string }): Promise<unknown>;
@@ -106,7 +109,8 @@ export type McpBackend = {
   /** A rack elevation's devices with the documents that use each. */
   deviceUsage(input: { path: string; device?: string }): Promise<unknown>;
   /** What depends on a device, cable, fiber cable, or circuit. */
-  impact(input: { kind: string; path: string; id: string }): Promise<unknown>;
+  impact(items: ImpactItem[]): Promise<unknown>;
+  impactRunbook(input: { path: string; items: ImpactItem[] }): Promise<unknown>;
   portUsage(input: { path: string; device?: string }): Promise<unknown>;
   deviceRename(input: { path: string; changes: unknown }): Promise<unknown>;
   /** Every node and link of a diagram with its tags, and the documents it links. */

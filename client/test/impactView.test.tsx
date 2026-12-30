@@ -9,13 +9,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImpactReportView } from "../src/components/ImpactReportView";
 import { CableGrid } from "../src/cable/CableGrid";
 import { RackTableGrid } from "../src/racks/RackTableGrid";
-import { impactHref } from "../src/lib/impactLinks";
+import { impactItems, isImpactItem } from "../src/lib/impactItems";
+import { impactHref, impactItemsHref } from "../src/lib/impactLinks";
 import type { ImpactReport } from "../../server/src/impact.ts";
 import { emptyCableMap, normalizeDocument } from "../../server/src/cableMap/model.ts";
 import { templateBranchRack } from "../../server/src/racks/templates.ts";
 
 const REPORT: ImpactReport = {
   subject: { kind: "cable", path: "Campus.cablemap.json", document: "Campus", id: "r1", name: "C-1", detail: "" },
+  subjects: [{ kind: "cable", path: "Campus.cablemap.json", document: "Campus", id: "r1", name: "C-1", detail: "" }],
+  locations: ["Rack R1"],
   power: [],
   devices: [
     {
@@ -74,6 +77,7 @@ describe("impact view", () => {
         report={{
           ...REPORT,
           subject: { ...REPORT.subject, kind: "pdu", name: "PDU-A" },
+          subjects: [{ ...REPORT.subject, kind: "pdu", name: "PDU-A" }],
           power: [
             { name: "sw1", rack: "R1", status: "Active", supplies: [{ psu: 1, outlet: "4" }], keeps: [], outcome: "down", why: "", place: place("d1") },
             { name: "sw2", rack: "R1", status: "", supplies: [{ psu: 1, outlet: "" }], keeps: [], outcome: "check", why: "2 power supplies, but only 1 names a PDU", place: place("d2") },
@@ -98,6 +102,31 @@ describe("impact view", () => {
     const url = new URL(impactHref("circuit", "Sites/WAN & core.circuits.json", "c 1"), "http://localhost");
     expect(url.pathname).toBe("/impact");
     expect(Object.fromEntries(url.searchParams)).toEqual({ kind: "circuit", path: "Sites/WAN & core.circuits.json", id: "c 1" });
+  });
+
+  it("keeps several things in the address, and drops one with a missing part", () => {
+    const items = [{ kind: "pdu", path: "Site A/Hall.racks.json", id: "p1" }, { kind: "cable", path: "C&D.cablemap.json", id: "r+2" }];
+    expect(impactItems(new URL(impactItemsHref(items), "http://x").searchParams)).toEqual(items);
+    expect(impactItems(new URLSearchParams("kind=pdu&path=Hall.racks.json"))).toEqual([]);
+    expect(impactItemsHref([])).toBe("/impact");
+    const subject = { kind: "pdu" as const, path: "Site A/Hall.racks.json", id: "p1", name: "PDU-A" };
+    expect([items[0]!, { ...items[0]!, id: "pdu-a" }, { ...items[0]!, id: "p2" }].map((item) => isImpactItem(item, subject))).toEqual([true, true, false]);
+  });
+
+  it("names the PDU of each power supply when several are chosen", () => {
+    const pdu = (name: string) => ({ ...REPORT.subject, kind: "pdu" as const, name });
+    const host = render(
+      <ImpactReportView
+        report={{
+          ...REPORT,
+          subject: pdu("PDU-A"),
+          subjects: [pdu("PDU-A"), pdu("PDU-B")],
+          power: [{ name: "sw1", rack: "R1", status: "", supplies: [{ psu: 1, outlet: "4", pdu: "PDU-A" }, { psu: 2, outlet: "", pdu: "PDU-B" }], keeps: [], outcome: "down", why: "", place: { kind: "racks", path: "Hall.racks.json" } }],
+          totals: { ...REPORT.totals, power: 1, powerDown: 1 },
+        }}
+      />,
+    );
+    expect(host.querySelector("table")!.textContent).toContain("PSU 1 on PDU-A, outlet 4; PSU 2 on PDU-B");
   });
 
   it("opens from the focused row, and only with a file to read", () => {

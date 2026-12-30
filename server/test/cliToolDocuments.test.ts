@@ -104,6 +104,21 @@ describe("tool documents from the CLI", () => {
     expect((await run("impact", "cable", "Lab.cablemap.json")).code).toBe(2);
   });
 
+  it("impact takes several items as one outage, and writes a change runbook draft", async () => {
+    await save("Lab.cablemap.json", map(["CKT-404", "", ""]));
+    const both = ["impact", "cable", "Lab.cablemap.json", "C-1", "+", "cable", "Lab.cablemap.json", "run-1"];
+    const found = await run(...both, "--json");
+    expect(JSON.parse(found.stdout)).toMatchObject({ subjects: [{ id: "run-0" }, { id: "run-1" }] });
+    expect((await run(...both, "+")).code).toBe(2);
+    const draft = [...both, "--runbook", "Changes/Swap.runbook.json"];
+    expect(await run(...draft)).toMatchObject({ code: 1, stdout: "" });
+    const writer = await request(server).post("/api/tokens").set(json).send({ name: "writer", scope: "read-write" });
+    flags = [...flags.slice(0, 3), writer.body.token];
+    const made = await run(...draft);
+    expect(made).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Created Changes\/Swap\.runbook\.json with \d+ steps\.\n$/) });
+    expect(await run(...draft)).toMatchObject({ code: 1, stderr: expect.stringContaining("already exists") });
+  });
+
   it("trace prints each hop, and exits 1 when no cable matches", async () => {
     await save("Lab.cablemap.json", map([""]));
     const found = await run("trace", "Lab.cablemap.json", "C-1");

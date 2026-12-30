@@ -75,6 +75,8 @@ nerdgram find "VLAN 30" --kinds ipplan,diagram
 nerdgram find CKT-1001 --json
 nerdgram check Sites/Campus.cablemap.json
 nerdgram impact device Sites/Hall.racks.json core-sw1
+nerdgram impact pdu Sites/Hall.racks.json PDU-A + pdu Sites/Hall.racks.json PDU-B
+nerdgram impact device Sites/Hall.racks.json core-sw1 --runbook "Changes/Replace core-sw1.runbook.json"
 nerdgram trace Sites/Campus.cablemap.json B1-07
 nerdgram trace Sites/Campus.cablemap.json Backbone-A --strand 7
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
@@ -183,7 +185,7 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram lint` also takes one of those documents, and `nerdgram lint` with no path checks them all with the diagrams. It treats their findings the way it treats a diagram's: a file that is not valid is an error and exits 1, and a warning exits 1 only with `--strict`. Use `check` to fail on any warning in one document. A document file on disk is checked by itself, with no server and without the checks against other documents.
 
-`nerdgram impact device|pdu|cable|fiber|circuit <document> <name>` lists what depends on one item, the same as the [Impact view](features.md#impact-view). `<document>` is the rack elevation, cable map, or circuit inventory that holds it, and `<name>` is its name or row id. A name that two rows share is refused, and the message asks for the row id. It covers recorded cabling only, not routing or failover.
+`nerdgram impact device|pdu|cable|fiber|circuit <document> <name>` lists what depends on one item, the same as the [Impact view](features.md#impact-view). `<document>` is the rack elevation, cable map, or circuit inventory that holds it, and `<name>` is its name or row id. A name that two rows share is refused, and the message asks for the row id. A `+` on its own adds another item, up to 20, and all of them are worked out as one outage. `--runbook <path>` creates a [change runbook draft](features.md#create-a-runbook-from-impact-view) from the result instead of printing it. It needs a read-write token and a path that is not taken. The report covers recorded cabling only, not routing or failover.
 
 `nerdgram trace <cable map> <cable> [--strand n]` prints each hop of a cable through the patch panels. `<cable>` is a cable ID, a row id, or the text of an end. It exits 1 when no cable matches. With `--strand n`, `<cable>` is a fiber cable's name or row id, and it follows that strand through every splice, with the splice count and the total loss.
 
@@ -377,6 +379,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/racks/elevation` |
 | none | `GET /api/v1/racks/ports` |
 | `nerdgram impact` | `GET /api/v1/impact` |
+| `nerdgram impact --runbook` | `POST /api/v1/impact/runbook` |
 | none | `GET /api/v1/racks/usage` |
 | none | `POST /api/v1/racks/rename-devices` |
 | none | `GET /api/v1/ipplans` |
