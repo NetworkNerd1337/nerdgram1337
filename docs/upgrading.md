@@ -7,6 +7,7 @@ Stop the app before you replace it.
 ## Contents
 
 - [Site packages and older releases](#site-packages-and-older-releases)
+- [Actual times in runbooks and older releases](#actual-times-in-runbooks-and-older-releases)
 - [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar)
 - [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar)
 - [Upgrading to 3.5.6 Lodestar](#upgrading-to-356-lodestar)
@@ -46,6 +47,14 @@ Stop the app before you replace it. Diagrams stay where they are when you keep t
 - **Shared data folder.** They do not list the file. Renaming a linked document there does not update the package, so its link shows as missing.
 
 Nothing is migrated, and other files are not affected.
+
+## Actual times in runbooks and older releases
+
+Change runbooks can [record a run](features.md#run-a-change) after 3.5.8: an actual start and end, and a start and finish for each step. Releases through 3.5.8 do not know these fields. When one of them saves a runbook, the actual times are removed from it. The step statuses, results, outcome, and close notes stay.
+
+Before anyone runs a change, upgrade every NerdGram that shares the data folder or the Git sync repository. If an older one has already saved the runbook, restore the version before that from **History**.
+
+Nothing is migrated. A runbook from an older release opens as it was, with the two new step columns hidden.
 
 ## Upgrading to 3.5.8 Lodestar
 

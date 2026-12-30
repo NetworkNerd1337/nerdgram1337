@@ -131,7 +131,8 @@ describe("change runbook model", () => {
     });
     expect(cleaned).not.toBeNull();
     expect(cleaned!.name).toBe("Change runbook");
-    expect(cleaned!.hiddenColumns).toEqual(["notes"]);
+    // Its file says nothing about a run, so those two columns start hidden.
+    expect(cleaned!.hiddenColumns).toEqual(["notes", "started", "finished"]);
     expect(cleaned!.fields.changeNumber).toBe("42");
     expect("unknown" in cleaned!.fields).toBe(false);
     expect(cleaned!.steps.map((step) => step.id)).toEqual(["a", "a-2"]);

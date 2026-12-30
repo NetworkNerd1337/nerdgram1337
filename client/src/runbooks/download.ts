@@ -1,9 +1,9 @@
 import { toCsv } from "../../../server/src/cableMap/csv.ts";
 import { runbookCsvRows } from "../../../server/src/runbooks/csv.ts";
+import { exportStepColumns } from "../../../server/src/runbooks/exportColumns.ts";
 import { runbookMarkdown } from "../../../server/src/runbooks/markdown.ts";
 import {
   DEFAULT_RUNBOOK_NAME,
-  STEP_COLUMNS,
   filledRecordGroups,
   stepLabel,
   stepNumbers,
@@ -37,12 +37,11 @@ export function runbookTitle(doc: RunbookDocument): string {
  * such as "Rollback 2", so every page of a wide PDF says which step a row is.
  */
 export function runbookPdfRows(doc: RunbookDocument): string[][] {
-  const hidden = new Set(doc.hiddenColumns);
-  const columns = STEP_COLUMNS.filter((column) => column.id !== "phase" && !hidden.has(column.id));
+  const columns = exportStepColumns(doc, { phase: false });
   const numbers = stepNumbers(doc.steps);
   return [
     ["Step", ...columns.map((column) => column.label)],
-    ...doc.steps.map((step) => [stepLabel(step, numbers), ...columns.map((column) => step[column.id])]),
+    ...doc.steps.map((step) => [stepLabel(step, numbers), ...columns.map((column) => column.value(step))]),
   ];
 }
 

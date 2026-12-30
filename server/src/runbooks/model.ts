@@ -55,6 +55,8 @@ export const STEP_FIELDS = [
   "duration",
   "plannedTime",
   "status",
+  "started",
+  "finished",
   "actualResult",
   "notes",
 ] as const;
@@ -73,12 +75,14 @@ export const STEP_COLUMNS: { id: StepField; label: string }[] = [
   { id: "duration", label: "Duration (min)" },
   { id: "plannedTime", label: "Planned time" },
   { id: "status", label: "Status" },
+  { id: "started", label: "Started" },
+  { id: "finished", label: "Finished" },
   { id: "actualResult", label: "Actual result" },
   { id: "notes", label: "Notes" },
 ];
 
 /** Columns a new runbook starts with hidden. Columns can show them again. */
-export const DEFAULT_HIDDEN_COLUMNS: StepField[] = ["plannedTime", "actualResult"];
+export const DEFAULT_HIDDEN_COLUMNS: StepField[] = ["plannedTime", "started", "finished", "actualResult"];
 
 /** Every change record field, in form order. Each one is plain text. */
 export const RECORD_FIELDS = [
@@ -100,6 +104,8 @@ export const RECORD_FIELDS = [
   "cabDate",
   "plannedStart",
   "plannedEnd",
+  "actualStart",
+  "actualEnd",
   "maintenanceWindow",
   "timeZone",
   "affectedServices",
@@ -179,6 +185,8 @@ export const RECORD_GROUPS: RecordGroup[] = [
       { id: "cabDate", label: "CAB date", date: "date", placeholder: "YYYY-MM-DD" },
       { id: "plannedStart", label: "Planned start", date: "datetime", placeholder: "YYYY-MM-DD HH:MM" },
       { id: "plannedEnd", label: "Planned end", date: "datetime", placeholder: "YYYY-MM-DD HH:MM" },
+      { id: "actualStart", label: "Actual start", date: "datetime", placeholder: "YYYY-MM-DD HH:MM" },
+      { id: "actualEnd", label: "Actual end", date: "datetime", placeholder: "YYYY-MM-DD HH:MM" },
       { id: "maintenanceWindow", label: "Maintenance window" },
       { id: "timeZone", label: "Time zone", placeholder: "UTC" },
     ],
@@ -351,6 +359,10 @@ export function normalizeRunbook(value: unknown): RunbookDocument | null {
   const hidden = Array.isArray(record.hiddenColumns)
     ? [...new Set(record.hiddenColumns.filter((item): item is string => typeof item === "string" && known.has(item)))]
     : [...DEFAULT_HIDDEN_COLUMNS];
+  // A file from before a change could be run says nothing about these two columns. They start hidden.
+  if (!("actualStart" in fieldsIn)) {
+    for (const id of ["started", "finished"] as const) if (!hidden.includes(id) && steps.every((step) => !step[id])) hidden.push(id);
+  }
   const tags = readTags(record.tags);
   return {
     kind: RUNBOOK_KIND,

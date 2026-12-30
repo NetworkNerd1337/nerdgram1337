@@ -91,6 +91,8 @@ export type SiteChange = {
   plannedEnd: string;
   /** The planned window is over and no outcome is recorded. */
   past: boolean;
+  /** The change has started and has not finished. */
+  running: boolean;
   linked: boolean;
   /** Linked documents its steps target, by name, with the steps. */
   targets: { path: string; name: string; steps: string[] }[];
@@ -251,6 +253,7 @@ export function siteChanges(entries: readonly LoadedLink[], runbooks: readonly L
     const targets = targetsIn(document, links);
     if (!linked && !targets.some((use) => !links.get(use.path.toLowerCase())?.rows)) continue;
     const { fields } = document;
+    const running = fields.actualStart.trim() !== "" && fields.actualEnd.trim() === "";
     const end = isoMinutes(fields.plannedEnd) ?? isoMinutes(fields.plannedStart);
     out.push({
       path,
@@ -259,7 +262,8 @@ export function siteChanges(entries: readonly LoadedLink[], runbooks: readonly L
       state: fields.state.trim(),
       plannedStart: fields.plannedStart.trim(),
       plannedEnd: fields.plannedEnd.trim(),
-      past: end !== null && end < current,
+      past: !running && end !== null && end < current,
+      running,
       linked,
       targets: targets.map((use) => ({ path: use.path, name: names.get(use.path) ?? linkName(use.path), steps: use.steps })),
     });

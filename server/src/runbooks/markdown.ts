@@ -1,13 +1,13 @@
+import { exportStepColumns } from "./exportColumns.js";
 import { formatMinutes, runbookSummary } from "./grid.js";
 import {
   PHASE_CHOICES,
   RECORD_GROUPS,
-  STEP_COLUMNS,
   stepNumbers,
   type RunbookDocument,
   type RunbookStep,
-  type StepField,
 } from "./model.js";
+import { changeMinutes } from "./run.js";
 
 /** A table cell: pipes escaped, line breaks as <br>, so a multi-line command stays in its cell. */
 function cell(value: string): string {
@@ -36,12 +36,6 @@ export function phaseOrder(steps: readonly RunbookStep[]): string[] {
   const knownLower = new Set(known.map((phase) => phase.toLowerCase()));
   const rest = seen.filter((item) => !knownLower.has(item.toLowerCase()));
   return [...known.map((phase) => seen.find((item) => item.toLowerCase() === phase.toLowerCase())!), ...rest];
-}
-
-/** Step columns the document prints: the visible ones, without Phase, which is the section heading. */
-function printedColumns(doc: RunbookDocument): { id: StepField; label: string }[] {
-  const hidden = new Set(doc.hiddenColumns);
-  return STEP_COLUMNS.filter((column) => column.id !== "phase" && !hidden.has(column.id));
 }
 
 /**
@@ -80,16 +74,17 @@ export function runbookMarkdown(doc: RunbookDocument): string {
     const parts = [`${summary.steps} ${summary.steps === 1 ? "step" : "steps"}`];
     if (summary.minutes !== null) parts.push(`about ${formatMinutes(summary.minutes)} before rollback`);
     if (summary.rollbackSteps > 0) parts.push(`${summary.rollbackSteps} rollback ${summary.rollbackSteps === 1 ? "step" : "steps"}`);
-    lines.push(`${parts.join(", ")}.`, "");
+    const took = changeMinutes(doc);
+    lines.push(`${parts.join(", ")}.${took === null ? "" : ` The change took ${formatMinutes(took)}.`}`, "");
     const numbers = stepNumbers(doc.steps);
-    const columns = printedColumns(doc);
+    const columns = exportStepColumns(doc, { phase: false });
     for (const phase of phaseOrder(doc.steps)) {
       const steps = doc.steps.filter((step) => (step.phase.trim() || "No phase").toLowerCase() === phase.toLowerCase());
       lines.push(`### ${phase}`, "");
       lines.push(`| # | ${columns.map((column) => column.label).join(" | ")} |`);
       lines.push(`| --- | ${columns.map(() => "---").join(" | ")} |`);
       for (const step of steps) {
-        lines.push(`| ${numbers.get(step.id) ?? ""} | ${columns.map((column) => cell(step[column.id])).join(" | ")} |`);
+        lines.push(`| ${numbers.get(step.id) ?? ""} | ${columns.map((column) => cell(column.value(step))).join(" | ")} |`);
       }
       lines.push("");
     }

@@ -429,7 +429,9 @@ export function SitePageView({
                     <th scope="row">
                       {open(change.path, change.name)} {change.changeNumber ? <span className="cable-path">{change.changeNumber}</span> : null}
                     </th>
-                    <td>{change.state}</td>
+                    <td>
+                      {change.state} {change.running ? <span className="site-tag">In progress</span> : null}
+                    </td>
                     <td>{change.plannedStart || "Not set"}</td>
                     <td>
                       {change.plannedEnd} {change.past ? <span className="site-tag is-warning">Window passed</span> : null}

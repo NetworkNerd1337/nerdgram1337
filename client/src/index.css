@@ -11848,6 +11848,197 @@ path.is-inspected {
 .runbook-record.is-presenting .runbook-group-title {
   padding: 0.25rem 0;
 }
+/* The Run tab: the change's times, the list of steps, and the open step. */
+.runbook-run {
+  display: grid;
+  gap: var(--dialog-gap);
+  max-width: 80rem;
+}
+.runbook-run > .runbook-group,
+.runbook-run-body > .runbook-group {
+  padding: 0.9rem 1rem;
+}
+.runbook-run h3 {
+  margin: 0;
+}
+.runbook-run .cable-hint {
+  margin: 0;
+}
+.runbook-run-head,
+.runbook-run-step,
+.runbook-run-list {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.runbook-run-facts {
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  margin: 0;
+}
+.runbook-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.runbook-run-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.runbook-run-body {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--dialog-gap);
+}
+.runbook-run-list {
+  max-height: 75vh;
+  overflow-y: auto;
+}
+.runbook-run-part {
+  display: grid;
+  gap: 0.5rem;
+}
+.runbook-run-part + .runbook-run-part {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.runbook-run-part ol {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.runbook-run-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.runbook-run-item:hover {
+  background: var(--bg-muted);
+}
+.runbook-run-item[aria-current="step"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.runbook-run-item-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.runbook-run-item-label {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+.runbook-run-item[aria-current="step"] .runbook-run-item-label {
+  color: var(--ink);
+}
+.runbook-run-status {
+  flex: none;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.runbook-run-status[data-tone="done"] {
+  border-color: var(--banner-ok-line);
+  background: var(--banner-ok-bg);
+  color: var(--banner-ok-ink);
+}
+.runbook-run-status[data-tone="failed"] {
+  border-color: var(--banner-error-line);
+  background: var(--banner-error-bg);
+  color: var(--danger);
+}
+.runbook-run-status[data-tone="running"] {
+  border-color: var(--accent);
+}
+.runbook-run-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+.runbook-run-open {
+  margin-left: 0.4rem;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.runbook-finish-dialog .runbook-field {
+  margin-top: var(--dialog-gap);
+}
+.runbook-finish-dialog .runbook-field:last-of-type {
+  margin-bottom: var(--dialog-gap);
+}
+.runbook-finish-dialog .runbook-field select {
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.45rem 0.5rem;
+}
+.runbook-run-task {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.runbook-run-step .runbook-group-fields {
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--line);
+}
+.runbook-run-failed {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 8px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+.runbook-run-failed p {
+  margin: 0;
+}
+.runbook-run-trigger {
+  display: grid;
+  gap: 0.2rem;
+  white-space: pre-wrap;
+}
+.runbook-run-trigger > span {
+  font-size: 0.82rem;
+}
+@media (max-width: 760px) {
+  .runbook-run-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The open step comes first. The list is below it, at its full height. */
+  .runbook-run-step {
+    order: -1;
+  }
+  .runbook-run-list {
+    max-height: none;
+  }
+}
 .cable-warnings,
 .cable-note {
   margin-top: 0.75rem;

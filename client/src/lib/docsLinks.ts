@@ -18,6 +18,7 @@ export const PAGE_DOCS = {
   cables: "docs/features.md#cable-maps",
   circuits: "docs/features.md#circuit-inventories",
   runbooks: "docs/features.md#change-runbooks",
+  runbookRun: "docs/features.md#run-a-change",
   racks: "docs/features.md#rack-elevations",
   sites: "docs/features.md#site-packages",
   ipplans: "docs/features.md#ip-and-vlan-plans",

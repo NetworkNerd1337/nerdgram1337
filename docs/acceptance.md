@@ -132,6 +132,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T8 | An exported site package opens without NerdGram, and holds only the site's rows. | |
 | T9 | A changed circuit ID or VLAN reaches the cable maps and racks that use it. | |
 | T10 | A site package links its own documents, and their checks then run. | |
+| T11 | A change is run step by step, with its times, and a failed step offers rollback. | |
 
 ## Pages and settings
 

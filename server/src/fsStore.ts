@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isCableMapPath } from "./cableMap/model.js";
 import { isCircuitInventoryPath } from "./circuits/model.js";
-import { isRunbookPath } from "./runbooks/model.js";
+import { isRunbookPath, normalizeRunbook } from "./runbooks/model.js";
+import { clearRunRecord, hasRunRecord } from "./runbooks/run.js";
 import { isRacksPath } from "./racks/model.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import { isSitePath } from "./sites/model.js";
@@ -829,6 +830,16 @@ async function duplicateDestination(fromRel: string, isDirectory: boolean, reque
   return destRel;
 }
 
+/** A runbook without what a run recorded, or null when there is nothing to leave out and the bytes can be copied. */
+function runbookToPlanAgain(content: string): string | null {
+  try {
+    const document = normalizeRunbook(JSON.parse(content));
+    return document && hasRunRecord(document) ? `${JSON.stringify(clearRunRecord(document))}\n` : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function duplicateItem(
   relativePath: string,
   options: DuplicateOptions = {},
@@ -889,7 +900,9 @@ export async function duplicateItem(
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
   if (ownDocument) {
-    await fs.copyFile(abs, destAbs);
+    const planned = isRunbookPath(fromRel) ? runbookToPlanAgain(await fs.readFile(abs, "utf8")) : null;
+    if (planned === null) await fs.copyFile(abs, destAbs);
+    else await atomicWriteText(destAbs, planned);
     const copied = toRelativePath(destAbs);
     noteSync({ kind: "structural", summary: `Duplicate ${fromRel} to ${copied}` });
     return { path: copied, type: "file", dataFiles: [] };

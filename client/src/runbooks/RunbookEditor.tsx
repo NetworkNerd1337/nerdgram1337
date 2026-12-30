@@ -36,11 +36,13 @@ import {
   normalizeRunbook,
   type RunbookDocument,
 } from "../../../server/src/runbooks/model.ts";
+import { clearRunRecord, hasRunRecord } from "../../../server/src/runbooks/run.ts";
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useStepTargets } from "../hooks/useStepTargets";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
 import { withLinkUpdate } from "../lib/linkPrompts";
+import { confirmChoice } from "../lib/confirmChoice";
 import { registerCommands } from "../lib/commands";
 import { displayName, parentPath } from "../lib/paths";
 import { startPresentation } from "../lib/presentationFullscreen";
@@ -49,6 +51,7 @@ import { saveStatusLabel } from "../lib/saveStatus";
 import { downloadRunbookShareDocument } from "./shareRunbooks";
 import { RunbookStepSummary, StepGrid } from "./StepGrid";
 import { RunbookRecord } from "./RunbookRecord";
+import { RunbookRun } from "./RunbookRun";
 import { RunbookPresent } from "./RunbookPresent";
 import {
   downloadRunbookCsv,
@@ -61,12 +64,17 @@ import {
 import { PrintSheet } from "../components/PrintSheet";
 import { useOpenAt } from "../lib/openAt";
 
-type RunbookView = "record" | "steps";
+type RunbookView = "record" | "steps" | "run";
 
 const RUNBOOK_VIEWS: { id: RunbookView; label: string }[] = [
   { id: "record", label: "Change record" },
   { id: "steps", label: "Steps" },
+  { id: "run", label: "Run" },
 ];
+
+function viewFromParam(value: string | null | undefined): RunbookView {
+  return RUNBOOK_VIEWS.find((item) => item.id === value)?.id ?? "record";
+}
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 
@@ -121,8 +129,8 @@ export function RunbookEditor({
   const [presenting, setPresenting] = useState(() => searchParams.get("present") === "1");
   const [printing, setPrinting] = useState(false);
   const endPrint = useCallback(() => setPrinting(false), []);
-  const [view, setView] = useState<RunbookView>(() => (searchParams.get("view") === "steps" ? "steps" : "record"));
-  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => setView(place.view === "steps" ? "steps" : "record"));
+  const [view, setView] = useState<RunbookView>(() => viewFromParam(searchParams.get("view")));
+  const { openAt, linkKey, clearOpenAt } = useOpenAt((place) => setView(viewFromParam(place.view)));
   const onViewKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const index = RUNBOOK_VIEWS.findIndex((item) => item.id === view);
     let next = index;
@@ -136,6 +144,7 @@ export function RunbookEditor({
     setView(target.id);
     document.getElementById(`runbook-tab-${target.id}`)?.focus();
   };
+  const viewNamed = useRef(searchParams.get("view") !== null);
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [renamingFile, setRenamingFile] = useState(false);
@@ -292,6 +301,9 @@ export function RunbookEditor({
           setSaveState("idle");
           setError("");
           setReadError("");
+          // A change that is under way opens where it was left, unless a link names a tab.
+          if (!viewNamed.current && loaded.document.fields.actualStart.trim() && !loaded.document.fields.actualEnd.trim()) setView("run");
+          viewNamed.current = true;
           const store = localStorage;
           writeRecent(store, touchRecent(readRecent(store), loaded.path));
         },
@@ -579,6 +591,25 @@ export function RunbookEditor({
     return () => window.clearTimeout(timer);
   }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
 
+  /** A press on the Run tab is saved at once, not after the pause that typing waits for. */
+  const saveNow = (next: RunbookDocument) => {
+    if (readOnly) return;
+    docRef.current = next;
+    setDoc(next);
+    void flushAutosave();
+  };
+
+  const clearRun = async () => {
+    if (!doc || readOnly) return;
+    const ok = await confirmChoice({
+      title: "Clear run record?",
+      message: "This clears the actual times, step statuses and results, the outcome, and the close notes, so the runbook is ready to plan again. The plan and the notes on each step stay. Version history keeps the runbook as it is now.",
+      confirmLabel: "Clear run record",
+      danger: true,
+    });
+    if (ok && docRef.current) saveNow(clearRunRecord(docRef.current));
+  };
+
   const confirmTakeover = async () => {
     if (!path) return;
     setTakeoverOpen(false);
@@ -784,6 +815,7 @@ export function RunbookEditor({
         onRename: startRename,
         onBookmark: toggleBookmark,
         onExport: (id) => chooseExport(id),
+        onRun: () => setView("run"),
         onAddRow: () => {
           if (!doc || readOnly) return;
           setDoc(addStep(doc));
@@ -822,10 +854,11 @@ export function RunbookEditor({
             ) : null}
           </div>
           <div className="editor-top-actions">
-            <HeaderActions className="header-actions" docs="runbooks" backHref={RUNBOOKS_HOME} backLabel="Back to change runbook" />
+            <HeaderActions className="header-actions" docs={view === "run" ? "runbookRun" : "runbooks"} backHref={RUNBOOKS_HOME} backLabel="Back to change runbook" />
             <EditorMoreMenu
               items={[
                 { id: "template", label: "Create as template", disabled: !doc, onSelect: openCreateTemplate },
+                { id: "clear-run", label: "Clear run record", disabled: !doc || readOnly || !hasRunRecord(doc), onSelect: () => void clearRun() },
                 { id: "history", label: "History", disabled: !doc, onSelect: openHistory },
                 { id: "bookmark", label: bookmarkOn ? "Remove bookmark" : "Bookmark", disabled: !doc, onSelect: toggleBookmark },
               ]}
@@ -903,7 +936,7 @@ export function RunbookEditor({
             onConfirm={() => void saveAsTemplate(false)}
           >
             <p className="dialog-note">
-              This saves a copy of the change runbook as it is now. The original file is not changed.
+              This saves a copy of the change runbook as it is now, without actual times, step results, the outcome, or close notes. The original file is not changed.
               The category is User created.
             </p>
             {templateError ? <div className="error-banner">{templateError}</div> : null}
@@ -979,6 +1012,8 @@ export function RunbookEditor({
                 onOpened={clearOpenAt}
                 onChange={readOnly ? () => undefined : setDoc}
               />
+            ) : view === "run" ? (
+              <RunbookRun doc={doc} readOnly={readOnly} targets={stepTargets} onChange={readOnly ? () => undefined : setDoc} onPress={saveNow} />
             ) : (
               <StepGrid
                 key={linkKey}

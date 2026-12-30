@@ -1,4 +1,5 @@
 import { parseTableReport, restoreFormula } from "../cableMap/csv.js";
+import { ACTUAL_MINUTES_LABEL, exportStepColumns } from "./exportColumns.js";
 import {
   MAX_STEPS,
   RECORD_FIELD_SPECS,
@@ -22,8 +23,9 @@ export const CSV_STEPS_TITLE = "Steps";
 /** Header row, then one row per step, every column in grid order, with the step number first. */
 export function stepCsvRows(doc: RunbookDocument): string[][] {
   const numbers = stepNumbers(doc.steps);
-  const header = ["Step", ...STEP_COLUMNS.map((column) => column.label)];
-  const body = doc.steps.map((step) => [String(numbers.get(step.id) ?? ""), ...STEP_COLUMNS.map((column) => step[column.id])]);
+  const columns = exportStepColumns(doc, { phase: true, all: true });
+  const header = ["Step", ...columns.map((column) => column.label)];
+  const body = doc.steps.map((step) => [String(numbers.get(step.id) ?? ""), ...columns.map((column) => column.value(step))]);
   return [header, ...body];
 }
 
@@ -43,12 +45,11 @@ export function runbookCsvRows(doc: RunbookDocument): string[][] {
 
 /** Only the columns the grid shows, for print and PDF. */
 export function visibleStepRows(doc: RunbookDocument): string[][] {
-  const hidden = new Set(doc.hiddenColumns);
-  const columns = STEP_COLUMNS.filter((column) => !hidden.has(column.id));
+  const columns = exportStepColumns(doc, { phase: true });
   const numbers = stepNumbers(doc.steps);
   return [
     ["Step", ...columns.map((column) => column.label)],
-    ...doc.steps.map((step) => [String(numbers.get(step.id) ?? ""), ...columns.map((column) => step[column.id])]),
+    ...doc.steps.map((step) => [String(numbers.get(step.id) ?? ""), ...columns.map((column) => column.value(step))]),
   ];
 }
 
@@ -90,6 +91,11 @@ const ALIASES: Record<string, StepField> = {
   estimate: "duration",
   time: "plannedTime",
   start: "plannedTime",
+  actualstart: "started",
+  startedat: "started",
+  actualend: "finished",
+  finishedat: "finished",
+  completed: "finished",
   starttime: "plannedTime",
   state: "status",
   result: "actualResult",
@@ -164,10 +170,11 @@ export function importStepTable(text: string, name: string): StepImport {
   }
   const header = rows[0] ?? [];
   const fields: (StepField | null)[] = header.map((cell) => BY_HEADER.get(headerKey(cell)) ?? null);
-  const numberColumn = (cell: string) => ["step", "stepnumber", "stepno", "number", "no", "seq", "sequence", "order"].includes(headerKey(cell));
+  // The step number and the actual minutes are worked out again, so they are expected and not listed.
+  const workedOut = (cell: string) => ["step", headerKey(ACTUAL_MINUTES_LABEL), "stepnumber", "stepno", "number", "no", "seq", "sequence", "order"].includes(headerKey(cell));
   const ignored = [
     ...recordIgnored,
-    ...header.filter((cell, index) => cell.trim() && fields[index] === null && !numberColumn(cell)).map((cell) => cell.trim()),
+    ...header.filter((cell, index) => cell.trim() && fields[index] === null && !workedOut(cell)).map((cell) => cell.trim()),
   ];
   const used = new Set<StepField>();
   const columnFields = fields.map((field) => {
