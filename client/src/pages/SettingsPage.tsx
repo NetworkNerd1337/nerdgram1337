@@ -32,6 +32,7 @@ import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
 import { publishSyncStatus, SYNC_CONFLICTS_ID, SYNC_FINISH_ID, syncWaitingText } from "../lib/syncSummary";
+import { SyncShareCallout } from "../components/SyncShareGuide";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText, syncRepoName } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
@@ -680,6 +681,7 @@ export function SettingsPage() {
                 : "The access token is stored in the library and is not shown here."}
               {status.commitAuthor ? ` Commits will carry ${authorText(status.commitAuthor)}.` : ""}
             </p>
+            {localPeer === false && status.repo?.name ? null : <SyncShareCallout />}
             <label htmlFor="github-repo-name">Repository name</label>
             <input
               id="github-repo-name"
@@ -690,8 +692,15 @@ export function SettingsPage() {
               disabled={localPeer === false && Boolean(status.repo?.name)}
             />
             <p id="github-repo-help">
-              A name alone is a repository in your account, created if it is new. To share one with a team, enter{" "}
-              <code>owner/repo</code>. It has to exist, and you need write access.
+              {usesExisting ? (
+                "A repository that already exists. NerdGram does not create it, and your GitHub account needs write access."
+              ) : (
+                <>
+                  A repository in your own account
+                  {status.login ? <>: <code>{`${status.login}/${repoName.trim() || "nerdgram-diagrams"}`}</code></> : null}. NerdGram
+                  creates it if it is new.
+                </>
+              )}
             </p>
             <label className="sync-check">
               <input
@@ -822,6 +831,7 @@ export function SettingsPage() {
                 <dd>{status.pending ? "Yes" : "No"}</dd>
               </div>
             </dl>
+            {status.repo && !onServer ? <SyncShareCallout repo={status.repo} /> : null}
             {status.documents !== null ? (
               <label className="sync-check">
                 <input

@@ -108,7 +108,7 @@ Where you sign in depends on how you open NerdGram.
 1. Open **Settings**, then **Git sync**. Leave **GitHub** selected.
 2. Paste the Client ID and select **Connect to GitHub**.
 3. Open the link shown, and enter the code.
-4. Choose a repository name, whether it is private, and whether to include tool documents. To use a repository of an organization or a teammate, enter `owner/repo`. See [Share a repository with a team](#share-a-repository-with-a-team).
+4. Choose a repository name, whether it is private, and whether to include tool documents. To use a repository of an organization or a teammate, enter `owner/repo`, after its owner has given your GitHub account access. **How to share** on that card shows the steps. See [Share a repository with a team](#share-a-repository-with-a-team).
 5. Select **Create repository and sync**, or **Use repository and sync** for `owner/repo`.
 
 Nothing is copied until step 5. If you leave Settings after the sign-in, the sidebar shows **Setup is not finished**, with a link back to the card. To undo the sign-in instead, select **Disconnect** on that card.
@@ -337,9 +337,12 @@ The two previews start just above the first difference. NerdGram compares whole 
 On GitHub:
 
 1. One person creates a private repository, in their account or in an organization. Leave it empty, or use one with a `main` branch.
-2. That person gives everyone else **write** access to it.
-3. Each person [signs in](#set-up) with their own GitHub account. They can all use one OAuth app's Client ID.
-4. Each person connects with the full name, `owner/repo`, in Settings or from the command line:
+2. That person gives everyone else access to it. Until then, a private repository is hidden from them.
+   - In a personal account: the repository's **Settings**, **Collaborators**, **Add people**.
+   - In an organization: give each person or team the **Write** role.
+3. Each person accepts the invitation, signed in to GitHub with the account that was invited. GitHub sends the link by email.
+4. Each person [signs in](#set-up) to NerdGram with that same account. They can all use one OAuth app's Client ID.
+5. Each person connects with the full name, `owner/repo`, in Settings or from the command line:
 
 ```bash
 nerdgram sync connect --name acme/network-diagrams
@@ -347,6 +350,8 @@ nerdgram sync connect --name acme/network-diagrams
 
 The first person to connect sends their library. Everyone after that is asked to confirm, because the repository then has files, and the two sides are [combined](#use-a-repository-that-already-has-files).
 
+- **How to share** opens these steps in Settings. It is on the card where you choose the repository, and under **Status** once you are connected.
+- **Connected to the wrong repository?** Select **Disconnect**, then connect again with the full name. Your files stay on this computer, and the other repository is not deleted.
 - **Settings shows the full name**, so two people can check that they share one repository. A name without an owner is always a repository in your own account.
 - **A name that does not exist** gives an error and creates nothing. So does an account that can only read the repository.
 - **A public repository** is refused until you clear **Private repository**, or pass `--public`.

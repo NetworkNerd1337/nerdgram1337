@@ -14599,3 +14599,129 @@ button.ipplan-map-cell:focus-visible {
 .modal.site-dialog .site-export-problems p {
   color: inherit;
 }
+
+/* Sharing a Git sync repository: the callout in Settings and its guide. */
+.sync-share {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1.1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.sync-share > svg,
+.sync-share-map svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sync-card .sync-share p {
+  margin: 0.25rem 0 0;
+  color: var(--ink);
+}
+.sync-share > .btn {
+  border-color: var(--field-line);
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+.sync-share-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+}
+.sync-share-map > div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0.9rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sync-share-map > .is-shared {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.sync-share-map code,
+.sync-share-name code {
+  font-family: var(--font-mono);
+}
+.sync-share-map code {
+  font-size: 0.82rem;
+}
+.sync-share-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.45rem;
+}
+.https-steps .sync-share-step-head h4 {
+  margin: 0;
+}
+.sync-share-who {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.sync-share-who[data-who="Teammate"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.https-guide .sync-share-name {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.sync-share-name span:first-child {
+  color: var(--accent);
+  font-weight: 650;
+}
+.https-guide .sync-share-warning {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 10px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+
+@media (max-width: 640px) {
+  .sync-share {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sync-share > .btn {
+    grid-column: 1 / -1;
+  }
+  .sync-share-map {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .sync-share-map > div {
+    width: 100%;
+  }
+  .sync-share-arrow {
+    transform: rotate(90deg);
+  }
+}

@@ -279,6 +279,41 @@ describe("Docker GitHub sync settings", () => {
     expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ name: "acme/network", private: true }));
   });
 
+  it("explains how to share a repository, before and after it is connected", async () => {
+    sync.local = true;
+    sync.status = signedIn();
+    await render(<SettingsPage />);
+    const help = () => document.querySelector("#github-repo-help")!.textContent;
+    const dialog = () => document.querySelector("[role='dialog']");
+    expect(help()).toContain("your own account: octocat/nerdgram-diagrams");
+    const name = document.querySelector("#github-repo-name") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "acme/network");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(help()).toContain("already exists");
+    expect(help()).not.toContain("own account");
+    await press("How to share");
+    expect(dialog()?.textContent).toContain("Accept the invitation");
+    expect(dialog()?.textContent).toContain("owner/repository");
+    expect(dialog()?.querySelector("a[href^='https://github.com']")).toBeNull();
+    await press("Done");
+    expect(dialog()).toBeNull();
+    act(() => root?.unmount());
+
+    sync.status = connected();
+    await render(<SettingsPage />);
+    await press("How to share");
+    expect(dialog()?.querySelector(".sync-share-name")?.textContent).toBe("octocat/nerdgram-diagrams");
+    expect(dialog()?.querySelector("a[href='https://github.com/octocat/nerdgram-diagrams/settings/access']")).toBeTruthy();
+    act(() => root?.unmount());
+
+    // Another Git server has its own way to give access.
+    sync.status = { ...connected(), provider: "git", place: "git.example.com" };
+    await render(<SettingsPage />);
+    expect(buttons()).not.toContain("How to share");
+  });
+
   it("shows the full repository name and the commit identity, and changes it for another server", async () => {
     const { api } = await import("../src/api");
     sync.local = true;
