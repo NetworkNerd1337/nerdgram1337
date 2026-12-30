@@ -6,7 +6,7 @@ import { withoutSightingNotes } from "../diagramSightings.js";
 import { assertDataWritable } from "../dataHealth.js";
 import { isReadableDocument } from "../documentDiagnostics.js";
 import { snapshotPrevious } from "../history.js";
-import { captureDiagramSightings, deleteItem, readFile, writeFile } from "../fsStore.js";
+import { captureDiagramSightings, deleteItem, readFile, respellItem, writeFile } from "../fsStore.js";
 import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
@@ -50,6 +50,7 @@ import {
   type SignInApp,
 } from "./github.js";
 import { openElsewhere, openFilesChanged, resetOpenNotesForTests, startOpenNotes, stopOpenNotes, withdrawOpenNote, type OpenElsewhere } from "./openNotes.js";
+import { findNameClash, folderNameKey, respell, respellKeys, type Respelling } from "./names.js";
 import { holdPlace, place } from "./place.js";
 import { clearRememberedSecrets, redactText } from "./redact.js";
 import {
@@ -172,6 +173,8 @@ type StoredConflict = {
   locked: boolean;
   localContent: string | null;
   remoteContent: string | null;
+  /** The name an editor here knows the file by, when the server spells it with other capitals. */
+  localPath?: string;
 };
 
 type ConflictFile = {
@@ -744,8 +747,9 @@ async function connectRepoBody(input: {
     await saveConfig(config);
     await clearConflicts();
     memoryError = null;
-    if (combine) await pullLocked(config);
+    // First, so a pull that stops on an error is tried again.
     ensureLoops();
+    if (combine) await pullLocked(config);
     return publicStatus();
 }
 
@@ -836,8 +840,8 @@ async function connectServerRepo(
   await saveConfig(config);
   await clearConflicts();
   memoryError = null;
-  if (combine) await pullLocked(config);
   ensureLoops();
+  if (combine) await pullLocked(config);
   return publicStatus();
 }
 
@@ -877,7 +881,7 @@ export async function resolveConflicts(choices: { path: string; choice: SyncChoi
       if (choice.choice !== "local" && choice.choice !== "remote" && choice.choice !== "both") {
         throw httpFail(400, "Choose local, remote, or both.", "invalid");
       }
-      if (choice.choice === "remote" && (await isLocked(conflict.path))) {
+      if (choice.choice === "remote" && (await isLocked(conflict.localPath ?? conflict.path))) {
         throw httpFail(
           423,
           `This file is open in an editor. Close it before replacing it with the ${place()} copy.`,
@@ -1159,7 +1163,8 @@ async function pullLocked(config: SyncConfig): Promise<void> {
   await saveConfig(config);
   if (!compared.remote || compared.behind === 0) {
     await clearConflicts();
-    memoryError = null;
+    // Nothing to bring in. Send what is waiting, so a push that failed before is tried again and not reported as done.
+    await pushIfForward(config);
     return;
   }
   await mergeFetched(config, compared.remote);
@@ -1196,10 +1201,29 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
   const synced = filterOf(config);
   const localCommit = await headOid(mirror);
   const base = localCommit ? await mergeBase(mirror, localCommit, remoteCommit) : null;
-  const baseFiles = base ? await readUserFilesAt(mirror, base, synced) : new Map<string, string>();
+  const agreedFiles = base ? await readUserFilesAt(mirror, base, synced) : new Map<string, string>();
   const remoteFiles = await readUserFilesAt(mirror, remoteCommit, synced);
   const listed = await listUserFilesDetailed(ensureDataRoot(), synced);
-  const unreadable = listed.unreadable.find((item) => remoteFiles.get(item.path) !== baseFiles.get(item.path));
+  const nameKey = await folderNameKey();
+  const clash = nameKey ? findNameClash(remoteFiles.keys(), nameKey) : null;
+  if (clash) {
+    memoryError = asFailure(
+      httpFail(
+        409,
+        `${place()} has both ${clash[0]} and ${clash[1]}. This computer treats them as one file, so nothing was changed. Rename one of them on ${place()} or on another computer, then pull again.`,
+        "name_clash",
+      ),
+    );
+    logSyncFailure(memoryError);
+    return;
+  }
+  const spelling: Respelling = nameKey
+    ? respell([...listed.files.keys(), ...listed.unreadable.map((item) => item.path)], agreedFiles.keys(), remoteFiles.keys(), nameKey)
+    : { files: new Map(), steps: [] };
+  const nameOf = (filePath: string) => spelling.files.get(filePath) ?? filePath;
+  const baseFiles = respellKeys(agreedFiles, spelling.files);
+  const localFiles = respellKeys(listed.files, spelling.files);
+  const unreadable = listed.unreadable.find((item) => remoteFiles.get(nameOf(item.path)) !== baseFiles.get(nameOf(item.path)));
   if (unreadable) {
     memoryError = asFailure(
       httpFail(
@@ -1211,8 +1235,9 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
     logSyncFailure(memoryError);
     return;
   }
-  const skip = new Set([...listed.unreadable.map((item) => item.path), ...resolved]);
-  const plan = await planMerge(baseFiles, listed.files, remoteFiles, skip, config.autoPull);
+  const skip = new Set([...listed.unreadable.map((item) => nameOf(item.path)), ...resolved]);
+  const oldNames = new Map([...spelling.files].map(([from, to]) => [to, from]));
+  const plan = await planMerge(baseFiles, localFiles, remoteFiles, skip, config.autoPull, oldNames);
   waitingFor = [];
   if (plan.conflicts.length > 0) {
     await saveConflicts({
@@ -1233,6 +1258,7 @@ async function mergeRemote(config: SyncConfig, remoteCommit: string, resolved: R
   await learnAccount(config);
   await captureDiagramSightings();
   await withoutSyncNotes(async () => {
+    for (const step of spelling.steps) await respellItem(step.from, step.to);
     await withoutSightingNotes(async () => {
       await applyPlan(plan.actions);
     });
@@ -1352,6 +1378,8 @@ async function planMerge(
   remote: Map<string, string>,
   hold: ReadonlySet<string>,
   waitForOpen: boolean,
+  /** Files about to take the server's spelling, with the name they have now. */
+  oldNames: ReadonlyMap<string, string>,
 ): Promise<{ actions: MergeAction[]; conflicts: StoredConflict[]; waiting: string[] }> {
   const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
   const actions: MergeAction[] = [];
@@ -1359,10 +1387,17 @@ async function planMerge(
   const waiting: string[] = [];
   const documentsGone = hasToolDocument(base) && !hasToolDocument(remote);
   for (const filePath of [...paths].sort()) {
-    if (hold.has(filePath)) continue;
     const baseContent = base.get(filePath) ?? null;
     const localContent = local.get(filePath) ?? null;
     const remoteContent = remote.get(filePath) ?? null;
+    const localPath = oldNames.get(filePath);
+    const nameOnly = hold.has(filePath) || localContent === remoteContent || remoteContent === baseContent;
+    if (localPath !== undefined && nameOnly && (await isLocked(localPath))) {
+      // Only the name changes, and an open editor would lose the file. There is nothing to choose.
+      waiting.push(localPath);
+      continue;
+    }
+    if (hold.has(filePath)) continue;
     if (localContent === remoteContent) {
       if (remoteContent !== baseContent && localContent !== null) {
         actions.push({ type: "invalidate", path: filePath });
@@ -1371,9 +1406,9 @@ async function planMerge(
     }
     if (remoteContent === baseContent) continue;
     if (localContent === baseContent) {
-      if (await isLocked(filePath)) {
-        if (waitForOpen) waiting.push(filePath);
-        else conflicts.push({ path: filePath, reason: "locked", locked: true, localContent, remoteContent });
+      if (await isLocked(localPath ?? filePath)) {
+        if (waitForOpen) waiting.push(localPath ?? filePath);
+        else conflicts.push({ path: filePath, reason: "locked", locked: true, localContent, remoteContent, localPath });
         continue;
       }
       const kind = toolDocumentKind(filePath);
@@ -1389,7 +1424,7 @@ async function planMerge(
       else actions.push({ type: "write", path: filePath, content: remoteContent, local: localContent });
       continue;
     }
-    const locked = localContent !== null && (await isLocked(filePath));
+    const locked = localContent !== null && (await isLocked(localPath ?? filePath));
     const reason = remoteContent === null ? "remote_deleted" : localContent === null ? "local_deleted" : "both_changed";
     conflicts.push({
       path: filePath,
@@ -1397,6 +1432,7 @@ async function planMerge(
       locked,
       localContent,
       remoteContent,
+      localPath,
     });
   }
   return { actions, conflicts, waiting };
@@ -1558,7 +1594,7 @@ async function publicStatus(): Promise<SyncStatus> {
     error,
     conflicts: await Promise.all((conflicts?.conflicts ?? []).map(async (conflict) => {
       const [localPreview, remotePreview] = previewPair(conflict.path, conflict.localContent, conflict.remoteContent);
-      return { path: conflict.path, reason: conflict.reason, locked: conflict.locked && (await isLocked(conflict.path)), localPreview, remotePreview };
+      return { path: conflict.path, reason: conflict.reason, locked: conflict.locked && (await isLocked(conflict.localPath ?? conflict.path)), localPreview, remotePreview };
     })),
     device: deviceView,
     docsUrl: SYNC_DOCS_URL,
@@ -1572,7 +1608,7 @@ async function hasPending(config: SyncConfig): Promise<boolean> {
   if (!config.enabled) return false;
   try {
     const head = await headOid(mirrorPath());
-    if (head && config.lastPushedOid && head !== config.lastPushedOid) return true;
+    if (head && head !== config.lastPushedOid) return true;
     return await copyWouldChange(filterOf(config));
   } catch {
     return false;
