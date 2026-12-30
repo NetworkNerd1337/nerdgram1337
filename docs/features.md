@@ -1611,7 +1611,7 @@ A script or an agent can run the same check with `nerdgram check-neighbors` in t
 
 **Where used**, after the view tabs, opens a panel above the current view. It lists the diagrams that link this map, each Cable ID with the diagrams whose nodes or links carry it in a `cable:` tag, and each diagram's tagged elements. A fiber trunk's label counts as a Cable ID. A diagram that links the map but tags none of its IDs is listed under **Linked, no tagged elements**. A diagram links a map with **Add from cable map**, described in [Link a diagram to a cable map](#link-a-diagram-to-a-cable-map). The panel reloads when the map opens, after each save, and with **Refresh**. It changes nothing. **Change runbooks**, at the end, lists the change runbooks with a step whose **Target or CI** names this map, with each step as the steps table numbers it, such as **Rollback 2**, and its task, and **Open in runbook**. See [Steps](#steps).
 
-Changing a Cable ID or a trunk label that a diagram uses opens a dialog that lists those diagrams. A typed ID waits in its cell until you leave the cell. **Update diagrams** saves the map, then rewrites the matching `cable:` tags in each one. The old ID matches with case ignored. A diagram that someone is editing, or that changed since it was read, is skipped and named in the message that follows. **Change only this document** leaves the diagrams as they are, and the linked-data checks then report the old tag as not in a linked map. **Cancel** keeps the old ID. A blank ID, a change of case alone, and a deleted row do not ask: a deleted row is not a rename, and the [linked-data checks](#linked-data-checks) report its tags.
+Changing a Cable ID or a trunk label that a diagram uses opens a dialog that lists those diagrams, with a checkbox each. A typed ID waits in its cell until you leave the cell. **Update documents** saves the map, then rewrites the matching `cable:` tags in each checked diagram. The old ID matches with case ignored. A diagram that someone is editing, or that changed since it was read, is skipped and named in the message that follows. **Change only this cable map** leaves the diagrams as they are, and the linked-data checks then report the old tag as not in a linked map. **Cancel** keeps the old ID. A blank ID, a change of case alone, and a deleted row do not ask: a deleted row is not a rename, and the [linked-data checks](#linked-data-checks) report its tags.
 
 Renaming or moving a map rewrites `nerdgram.cableMaps` in each diagram that links it, after the same confirmation as a renamed link target.
 
@@ -1695,7 +1695,17 @@ Saving works the same way as a cable map: a new inventory is written to disk rig
 
 IDs match with case ignored. **Open in cable map** opens a run on the **Schedule** tab, filtered to its Cable ID, and a strand on the **Fiber strands** tab with its fiber cable chosen. A cable map that cannot be read is skipped. When nothing carries one of its circuits, the section says how to set one. A circuit ID change does not rewrite run or strand circuits.
 
-Changing a circuit ID that a diagram uses opens the same dialog as a cable map: **Update diagrams** saves the inventory, then rewrites the matching `circuit:` tags, skipping and naming a diagram that someone is editing or that changed since it was read. **Change only this document** leaves the diagrams as they are. A blank ID, a change of case alone, and a deleted row do not ask.
+### Change a circuit ID everywhere
+
+Changing a circuit ID that another document uses opens the same dialog as a cable map. It lists each diagram that tags the circuit, and each cable map with a cable run or a fiber strand whose **Circuit** is the old ID, with how many:
+
+- **Update documents** saves the inventory, then changes each checked document: the `circuit:` tags in a diagram, and the **Circuit** of the runs and strands in a cable map. If the inventory does not save, nothing else is changed.
+- **Change only this circuit inventory** leaves the other documents as they are. A cable map then warns that the old ID is not in any circuit inventory.
+- **Cancel** puts the old ID back.
+
+A cable map starts unchecked, and the dialog says why, when another circuit inventory lists the old ID too, or this one lists it in more than one row. A cable map does not say which inventory it means.
+
+A document that someone is editing, or that changed since it was read, is skipped and named. Each document that changes keeps a revision in **History**. A blank ID, a change of case alone, and a deleted row do not ask. An ID changed right after the inventory opens can wait a moment, while NerdGram reads which documents use it. **Change without checking** goes on without the answer. A cable map, a rack elevation, and an IP and VLAN plan do the same.
 
 Renaming or moving an inventory rewrites `nerdgram.circuitInventories` in each diagram that links it, after the same confirmation as a renamed link target.
 
@@ -2143,9 +2153,21 @@ The same text is `GET /api/v1/ipplans/config` in the [automation API](api.md) an
 
 ### Where is this used?
 
-**Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, and each diagram's tagged elements. A diagram links a plan with **Add from IP plan**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**. **Change runbooks**, at the end, lists the change runbooks with a step whose **Target or CI** names this plan, with each step as the steps table numbers it, such as **Rollback 2**, and its task, and **Open in runbook**. See [Steps](#steps).
+**Where used** lists the diagrams that link this plan, each VLAN and subnet with the diagrams whose nodes or links carry it, each diagram's tagged elements, and the ports in linked rack elevations that use each VLAN. A diagram links a plan with **Add from IP plan**, described in [Link a diagram to an IP plan](#link-a-diagram-to-an-ip-plan). The tab reloads when the plan opens, after each save, and with **Refresh**. **Change runbooks**, at the end, lists the change runbooks with a step whose **Target or CI** names this plan, with each step as the steps table numbers it, such as **Rollback 2**, and its task, and **Open in runbook**. See [Steps](#steps).
 
-Changing a VLAN ID or a prefix that a diagram uses opens a dialog that lists those diagrams. **Update diagrams** saves the plan, then rewrites the matching `vlan:` and `subnet:` tags in each one. A diagram that someone is editing, or that changed since it was read, is skipped and named. **Change plan only** leaves the diagrams as they are, and the diagram's layer picker then lists the old value as not in a linked plan.
+### Change a VLAN ID or a prefix everywhere
+
+Changing a VLAN ID or a prefix that another document uses opens a dialog that lists those documents, with a checkbox each: the diagrams that tag it and, for a VLAN ID, the rack elevations this plan links that have it on a port.
+
+- **Update documents** saves the plan, then changes each checked document: the `vlan:` and `subnet:` tags in a diagram, and the **VLAN** and **Tagged VLANs** of the ports in a rack elevation. If the plan does not save, nothing else is changed.
+- **Change only this plan** leaves the other documents as they are. A diagram's layer picker then lists the old value as not in a linked plan, and the rack elevation warns that its ports use a VLAN the plan does not have.
+- **Cancel** puts the old value back.
+
+A range in **Tagged VLANs** is split only where it has to be. Changing 25 to 125 in `20-30` gives `20-24,26-30,125`. `all` and `none` stay as they are.
+
+A rack elevation starts unchecked, and the dialog says why, when another plan links it too, or this plan lists the VLAN in more than one row, such as in two VRFs. A rack elevation that this plan does not link is not listed, because the same number can mean another VLAN there. A changed prefix does not change ports, and a circuit's VLAN is never changed: it is often the carrier's number.
+
+A document that someone is editing, or that changed since it was read, is skipped and named. Each document that changes keeps a revision in **History**.
 
 Renaming or moving a plan rewrites `nerdgram.ipPlans` in each diagram that links it, after the same confirmation as a renamed link target.
 

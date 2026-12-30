@@ -1,58 +1,92 @@
-import type { LinkedIdKind } from "../../../server/src/linkedIdUsage.ts";
-import { LINKED_ID_WORDS, type UsedIdChange } from "../lib/linkedIdChanges";
+import { useState } from "react";
+import type { UsedChange, UsedDocument } from "../lib/linkedIdChanges";
+import { KIND_LABELS } from "../lib/valueFindMatches";
 import { Modal } from "./Modal";
 
-function diagrams(count: number): string {
-  return count === 1 ? "1 diagram" : `${count} diagrams`;
+function documents(count: number): string {
+  return count === 1 ? "1 document" : `${count} documents`;
 }
 
+/** What the update rewrites in each kind of document the dialog lists. */
+const REWRITES: Record<UsedDocument["kind"], string> = {
+  diagram: "tags in diagrams",
+  cablemap: "the Circuit of cable runs and fiber strands",
+  racks: "the VLAN and tagged VLANs of ports",
+};
+
 /**
- * Asks what to do when an edit changes a Cable ID or circuit ID that diagrams
- * use. The same choices as the IP plan: update the diagrams, or change only
- * this document.
+ * Asks what to do when an edit changes an ID that other documents use: a
+ * Cable ID, a circuit ID, a VLAN ID, or a prefix. Each document has a
+ * checkbox, as when a rack device is renamed. One that could mean another
+ * document's ID starts unchecked and says why.
  */
 export function LinkedIdRetagDialog({
-  kind,
+  document,
   changes,
   onUpdate,
   onDocumentOnly,
   onCancel,
 }: {
-  kind: LinkedIdKind;
-  changes: readonly UsedIdChange[];
-  onUpdate: () => void;
+  /** The document being edited, such as `cable map`. */
+  document: string;
+  changes: readonly UsedChange<unknown>[];
+  /** One set of paths for each change. */
+  onUpdate: (picked: Set<string>[]) => void;
   onDocumentOnly: () => void;
   onCancel: () => void;
 }) {
-  const words = LINKED_ID_WORDS[kind];
+  const [picked, setPicked] = useState(() =>
+    changes.map((change) => new Set(change.documents.filter((doc) => !doc.why).map((doc) => doc.path))),
+  );
+  const chosen = new Set(picked.flatMap((paths) => [...paths])).size;
   const first = changes[0];
+  const kinds = new Set(changes.flatMap((change) => change.documents.map((doc) => doc.kind)));
+  const rewrites = (["diagram", "cablemap", "racks"] as const).filter((kind) => kinds.has(kind)).map((kind) => REWRITES[kind]);
+  const toggle = (index: number, path: string, on: boolean) =>
+    setPicked((current) =>
+      current.map((paths, at) => {
+        if (at !== index) return paths;
+        const next = new Set(paths);
+        if (on) next.add(path);
+        else next.delete(path);
+        return next;
+      }),
+    );
+
   return (
     <Modal
-      title={changes.length === 1 && first ? `${first.retag.from} is used in ${diagrams(first.paths.length)}` : `These ${words.ids} are used in diagrams`}
-      confirmLabel="Update diagrams"
-      secondaryAction={{ label: "Change only this document", onClick: onDocumentOnly }}
-      className="ipplan-used-dialog"
+      title={changes.length === 1 && first ? `${first.from} is used in ${documents(first.documents.length)}` : "These values are used in other documents"}
+      confirmLabel={chosen > 0 ? `Update ${documents(chosen)}` : "Update documents"}
+      confirmDisabled={chosen === 0}
+      secondaryAction={{ label: `Change only this ${document}`, onClick: onDocumentOnly }}
+      className="ipplan-used-dialog device-rename-dialog"
       onClose={onCancel}
-      onConfirm={onUpdate}
+      onConfirm={() => onUpdate(picked)}
     >
       <p className="dialog-note">
-        Update diagrams saves the {words.document}, then changes the <code>{words.tag}</code> tags in these diagrams. A diagram someone is
-        editing, or one that changed since it was read, is skipped and named. Change only this document leaves the diagrams as they are.
+        This saves the {document}, then changes {rewrites.join(" and ")} in each checked document. A document someone is editing, or one
+        that changed since it was read, is skipped and named.
       </p>
-      {changes.map((change) => (
-        <div key={change.retag.from} className="ipplan-used-change">
+      {changes.map((change, index) => (
+        <section key={`${change.from}:${index}`} className="ipplan-used-change" aria-label={`${change.from} to ${change.to}`}>
           <p className="ipplan-used-title">
-            <span className="ipplan-mono">{change.retag.from}</span> to <span className="ipplan-mono">{change.retag.to}</span>, used in{" "}
-            {diagrams(change.paths.length)}
+            <span className="ipplan-mono">{change.from}</span> to <span className="ipplan-mono">{change.to}</span>
           </p>
-          <ul className="ipplan-overlap-list">
-            {change.paths.map((item) => (
-              <li key={item} className="cable-path">
-                {item}
+          <ul className="device-rename-list">
+            {change.documents.map((doc) => (
+              <li key={doc.path}>
+                <label className="device-rename-option">
+                  <input type="checkbox" checked={picked[index]?.has(doc.path) ?? false} onChange={(event) => toggle(index, doc.path, event.target.checked)} />
+                  <span className="device-rename-text">
+                    <span className="device-rename-name">{doc.name.trim() || doc.path}</span>
+                    <span className="device-rename-detail">{[KIND_LABELS[doc.kind], doc.detail, doc.why].filter(Boolean).join(" · ")}</span>
+                    <span className="cable-path">{doc.path}</span>
+                  </span>
+                </label>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       ))}
     </Modal>
   );

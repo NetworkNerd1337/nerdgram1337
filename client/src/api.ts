@@ -14,7 +14,7 @@ import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts
 import type { SiteDocument, SiteSummary, SiteUse } from "../../server/src/sites/model.ts";
 import type { SiteOverview } from "../../server/src/sites/page.ts";
 import type { DeviceRename, DeviceRenameResult, DeviceUsage } from "../../server/src/deviceUsage.ts";
-import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
+import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage, RetagResult } from "../../server/src/linkedIdUsage.ts";
 import type { BookmarkState } from "./lib/bookmarks";
 import { trackLockRequest } from "./lib/lockRequests";
 import type { LinkRepairPlan } from "../../server/src/diagramLinks.ts";
@@ -1422,9 +1422,9 @@ export const api = {
     }),
   /** Diagrams that link the plan, and the elements that carry its VLANs and subnets. */
   ipPlanUsage: (path: string) => request<IpPlanUsage>(`/api/ipplans/usage?path=${encodeURIComponent(path)}`),
-  /** Rewrite VLAN and subnet tags in the diagrams that link the plan. */
+  /** Rewrite changed VLAN IDs and prefixes in the documents each change names. */
   retagIpPlan: (path: string, changes: IpPlanRetag[]) =>
-    request<{ updated: string[]; skippedLocked: string[]; skippedChanged: string[] }>("/api/ipplans/retag", {
+    request<RetagResult>("/api/ipplans/retag", {
       method: "POST",
       body: JSON.stringify({ path, changes }),
     }),
@@ -1474,9 +1474,9 @@ export const api = {
   /** Rename devices in the documents that use them. */
   renameRackDevices: (path: string, changes: DeviceRename[]) =>
     request<DeviceRenameResult>("/api/racks/rename-devices", { method: "POST", body: JSON.stringify({ path, changes }) }),
-  /** Rewrite cable or circuit tags in the diagrams that link the document. */
+  /** Rewrite changed Cable IDs or circuit IDs in the documents each change names. */
   retagLinkedIds: (kind: LinkedIdKind, path: string, changes: LinkedIdRetag[]) =>
-    request<{ updated: string[]; skippedLocked: string[]; skippedChanged: string[] }>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/retag`, {
+    request<RetagResult>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/retag`, {
       method: "POST",
       body: JSON.stringify({ path, changes }),
     }),

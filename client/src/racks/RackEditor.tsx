@@ -56,8 +56,9 @@ import { RackTableGrid } from "./RackTableGrid";
 import { RackSite } from "./RackSite";
 import { RackPresent } from "./RackPresent";
 import { DeviceRenameDialog } from "./DeviceRenameDialog";
-import { deviceNamesKey, devicePortsKey, renameRequest, renameSummary, usedDeviceRenames, type UsedDeviceRename } from "./deviceRenames";
+import { deviceNamesKey, devicePortsKey, renamedDevice, renameRequest, renameSummary, usedDeviceRenames, type UsedDeviceRename } from "./deviceRenames";
 import { useDocumentUsage } from "../hooks/useDocumentUsage";
+import { useHeldEdit } from "../hooks/useHeldEdit";
 import { RackCableWhereUsed } from "./RackCableWhereUsed";
 import { useRackPlans } from "../hooks/useRackPlans";
 import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "../../../server/src/ipplans/rackAddresses.ts";
@@ -272,6 +273,11 @@ export function RackEditor({
   const retryRef = useRef(0);
   const pendingCell = useRef<PendingCell | null>(null);
   const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
+  const applyEditRef = useRef<(proposed: RackElevationDocument) => void>(() => undefined);
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(deviceUse.settled, () => {
+    pendingCell.current = null;
+    setPendingEdit(null);
+  });
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const flushTail = useRef(Promise.resolve());
   /** Device names and racks as last saved here, so only a change to them reads the uses again. */
@@ -352,6 +358,11 @@ export function RackEditor({
     (proposed: RackElevationDocument) => {
       const before = docRef.current;
       if (!before || readOnlyRef.current) return;
+      const changed = renamedDevice(before, proposed);
+      if (mustWait(changed !== "")) {
+        hold(changed, () => applyEditRef.current(proposed));
+        return;
+      }
       const renames = usedDeviceRenames(before, proposed, usesRef.current);
       if (renames.length > 0) {
         setRenamePrompt({ next: proposed, renames });
@@ -360,8 +371,11 @@ export function RackEditor({
       docRef.current = proposed;
       setDoc(proposed);
     },
-    [usesRef],
+    [hold, mustWait, usesRef],
   );
+  useEffect(() => {
+    applyEditRef.current = applyEdit;
+  }, [applyEdit]);
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -595,7 +609,7 @@ export function RackEditor({
       if (current && pending) {
         const candidate = updateRow(current, pending.table, pending.rowId, pending.column, pending.value);
         // A typed name of a device that other documents use waits in its cell. The question opens when the cell is left.
-        if (usedDeviceRenames(current, candidate, usesRef.current).length === 0) {
+        if (!mustWait(renamedDevice(current, candidate) !== "") && usedDeviceRenames(current, candidate, usesRef.current).length === 0) {
           current = candidate;
           pendingCell.current = null;
           setPendingEdit(null);
@@ -670,7 +684,7 @@ export function RackEditor({
         }
       }
     }
-  }, [onSaved, refreshPorts, refreshUses, usesRef]);
+  }, [mustWait, onSaved, refreshPorts, refreshUses, usesRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -698,7 +712,7 @@ export function RackEditor({
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+  }, [busy, conflict, deviceUse.settled, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
 
   const closeRenamePrompt = () => {
     setRenamePrompt(null);
@@ -1221,6 +1235,7 @@ export function RackEditor({
             onClose={() => setAddPortsTo(null)}
           />
         ) : null}
+        {heldDialog}
         {renamePrompt ? (
           <DeviceRenameDialog
             renames={renamePrompt.renames}

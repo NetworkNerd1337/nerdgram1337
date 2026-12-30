@@ -130,6 +130,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T6 | Impact view shows what depends on a rack device. | |
 | T7 | A site package is built from the library, and shows a linked document's latest version. | |
 | T8 | An exported site package opens without NerdGram, and holds only the site's rows. | |
+| T9 | A changed circuit ID or VLAN reaches the cable maps and racks that use it. | |
 
 ## Pages and settings
 

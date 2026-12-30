@@ -42,8 +42,9 @@ import { Modal } from "../components/Modal";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { CableNeighborCheck } from "./CableNeighborCheck";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
+import { useHeldEdit } from "../hooks/useHeldEdit";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
-import { cableIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
+import { cableIdRows, changedId, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
 import { cableEditorCommands, type CableViewId } from "../lib/cableCommands";
@@ -277,6 +278,11 @@ export function CableEditor({
   const linkedUse = useLinkedIdUsage("cable", templateId ? "" : path);
   const refreshUsage = linkedUse.refresh;
   const usageRef = linkedUse.usageRef;
+  const applyEditRef = useRef<(proposed: CableMapDocument) => void>(() => undefined);
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(linkedUse.settled, () => {
+    pendingCell.current = null;
+    setPendingEdit(null);
+  });
   const [usageOpen, setUsageOpen] = useState(false);
   const [neighborsOpen, setNeighborsOpen] = useState(false);
   const [usedPrompt, setUsedPrompt] = useState<{ next: CableMapDocument; changes: UsedIdChange[] } | null>(null);
@@ -364,6 +370,11 @@ export function CableEditor({
     (proposed: CableMapDocument) => {
       const before = docRef.current;
       if (!before || readOnlyRef.current) return;
+      const changed = changedId(cableIdRows(before), cableIdRows(proposed));
+      if (mustWait(changed !== "")) {
+        hold(changed, () => applyEditRef.current(proposed));
+        return;
+      }
       const changes = usedIdChanges(cableIdRows(before), cableIdRows(proposed), usageRef.current);
       if (changes.length > 0) {
         setUsedPrompt({ next: proposed, changes });
@@ -372,8 +383,11 @@ export function CableEditor({
       docRef.current = proposed;
       setDoc(proposed);
     },
-    [usageRef],
+    [hold, mustWait, usageRef],
   );
+  useEffect(() => {
+    applyEditRef.current = applyEdit;
+  }, [applyEdit]);
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -605,7 +619,7 @@ export function CableEditor({
     if (current && pending) {
       const candidate = updateRun(current, pending.runId, pending.column, pending.value);
       // A typed Cable ID that diagrams use waits in its cell; the question opens when the cell is left.
-      if (usedIdChanges(cableIdRows(current), cableIdRows(candidate), usageRef.current).length === 0) {
+      if (!mustWait(changedId(cableIdRows(current), cableIdRows(candidate)) !== "") && usedIdChanges(cableIdRows(current), cableIdRows(candidate), usageRef.current).length === 0) {
         current = candidate;
         pendingCell.current = null;
         setPendingEdit(null);
@@ -674,7 +688,7 @@ export function CableEditor({
       savingRef.current = false;
     }
     }
-  }, [onSaved, refreshUsage, usageRef]);
+  }, [mustWait, onSaved, refreshUsage, usageRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -702,7 +716,7 @@ export function CableEditor({
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+  }, [busy, conflict, dirty, flushAutosave, hash, linkedUse.settled, lockHeld, nameClash, path, readOnly]);
 
   const openExportDialog = () => {
     if (!doc) return;
@@ -835,8 +849,8 @@ export function CableEditor({
     setPendingEdit(null);
   };
 
-  /** Save the map with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
-  const updateDiagrams = async () => {
+  /** Save the map with the new IDs, then rewrite the old ones in the checked documents. */
+  const updateDocuments = async (picked: Set<string>[]) => {
     if (!usedPrompt) return;
     const { next, changes } = usedPrompt;
     setUsedPrompt(null);
@@ -848,16 +862,16 @@ export function CableEditor({
     if (!target) return;
     await flushRef.current();
     if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
-      setError("The cable map was not saved, so the diagrams were not changed. Save the map, then change the Cable ID again.");
+      setError("The cable map was not saved, so no other document was changed. Save the map, then change the Cable ID again.");
       return;
     }
     try {
-      const result = await api.retagLinkedIds("cable", target, changes.map((change) => change.retag));
+      const result = await api.retagLinkedIds("cable", target, pickedRetags(changes, picked));
       setRetagNotice(retagSummary(result));
       refreshUsage(target);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+      setError(err instanceof Error ? err.message : "Could not update the other documents.");
     }
   };
 
@@ -1387,11 +1401,12 @@ export function CableEditor({
       {doc && printing && fiberKind(view) ? (
         <PrintSheet title={visibleStem} sections={fiberPrintSections(doc, fiberKind(view)!)} onDone={endPrint} />
       ) : null}
+      {heldDialog}
       {usedPrompt ? (
         <LinkedIdRetagDialog
-          kind="cable"
+          document="cable map"
           changes={usedPrompt.changes}
-          onUpdate={() => void updateDiagrams()}
+          onUpdate={(picked) => void updateDocuments(picked)}
           onDocumentOnly={changeDocumentOnly}
           onCancel={cancelUsed}
         />

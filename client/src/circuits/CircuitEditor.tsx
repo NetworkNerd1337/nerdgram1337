@@ -11,8 +11,9 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Modal } from "../components/Modal";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
+import { useHeldEdit } from "../hooks/useHeldEdit";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
-import { circuitIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
+import { circuitIdRows, changedId, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
@@ -193,6 +194,11 @@ export function CircuitEditor({
   const linkedUse = useLinkedIdUsage("circuit", path);
   const refreshUsage = linkedUse.refresh;
   const usageRef = linkedUse.usageRef;
+  const applyEditRef = useRef<(proposed: CircuitInventoryDocument) => void>(() => undefined);
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(linkedUse.settled, () => {
+    pendingCell.current = null;
+    setPendingEdit(null);
+  });
   const [usageOpen, setUsageOpen] = useState(false);
   const [usedPrompt, setUsedPrompt] = useState<{ next: CircuitInventoryDocument; changes: UsedIdChange[] } | null>(null);
   const [retagNotice, setRetagNotice] = useState("");
@@ -266,11 +272,16 @@ export function CircuitEditor({
     setPendingEdit(kept);
   }, []);
 
-  /** Grid edits come through here. A circuit ID that diagrams use asks whether to update those diagrams first. */
+  /** Grid edits come through here. A circuit ID that other documents use asks whether to update them first. */
   const applyEdit = useCallback(
     (proposed: CircuitInventoryDocument) => {
       const before = docRef.current;
       if (!before || readOnlyRef.current) return;
+      const changed = changedId(circuitIdRows(before), circuitIdRows(proposed));
+      if (mustWait(changed !== "")) {
+        hold(changed, () => applyEditRef.current(proposed));
+        return;
+      }
       const changes = usedIdChanges(circuitIdRows(before), circuitIdRows(proposed), usageRef.current);
       if (changes.length > 0) {
         setUsedPrompt({ next: proposed, changes });
@@ -279,8 +290,11 @@ export function CircuitEditor({
       docRef.current = proposed;
       setDoc(proposed);
     },
-    [usageRef],
+    [hold, mustWait, usageRef],
   );
+  useEffect(() => {
+    applyEditRef.current = applyEdit;
+  }, [applyEdit]);
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -513,7 +527,7 @@ export function CircuitEditor({
       if (current && pending) {
         const candidate = updateCircuit(current, pending.circuitId, pending.column, pending.value);
         // A typed circuit ID that diagrams use waits in its cell; the question opens when the cell is left.
-        if (usedIdChanges(circuitIdRows(current), circuitIdRows(candidate), usageRef.current).length === 0) {
+        if (!mustWait(changedId(circuitIdRows(current), circuitIdRows(candidate)) !== "") && usedIdChanges(circuitIdRows(current), circuitIdRows(candidate), usageRef.current).length === 0) {
           current = candidate;
           pendingCell.current = null;
           setPendingEdit(null);
@@ -579,7 +593,7 @@ export function CircuitEditor({
         }
       }
     }
-  }, [onSaved, refreshUsage, usageRef]);
+  }, [mustWait, onSaved, refreshUsage, usageRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -607,7 +621,7 @@ export function CircuitEditor({
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+  }, [busy, conflict, dirty, flushAutosave, hash, linkedUse.settled, lockHeld, nameClash, path, readOnly]);
 
   const changeDocumentOnly = () => {
     if (!usedPrompt) return;
@@ -624,8 +638,8 @@ export function CircuitEditor({
     setPendingEdit(null);
   };
 
-  /** Save the inventory with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
-  const updateDiagrams = async () => {
+  /** Save the inventory with the new IDs, then rewrite the old ones in the checked documents. */
+  const updateDocuments = async (picked: Set<string>[]) => {
     if (!usedPrompt) return;
     const { next, changes } = usedPrompt;
     setUsedPrompt(null);
@@ -637,16 +651,16 @@ export function CircuitEditor({
     if (!target) return;
     await flushRef.current();
     if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
-      setError("The circuit inventory was not saved, so the diagrams were not changed. Save the inventory, then change the circuit ID again.");
+      setError("The circuit inventory was not saved, so no other document was changed. Save the inventory, then change the circuit ID again.");
       return;
     }
     try {
-      const result = await api.retagLinkedIds("circuit", target, changes.map((change) => change.retag));
+      const result = await api.retagLinkedIds("circuit", target, pickedRetags(changes, picked));
       setRetagNotice(retagSummary(result));
       refreshUsage(target);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+      setError(err instanceof Error ? err.message : "Could not update the other documents.");
     }
   };
 
@@ -1083,11 +1097,12 @@ export function CircuitEditor({
             onDone={endPrint}
           />
         ) : null}
+        {heldDialog}
         {usedPrompt ? (
           <LinkedIdRetagDialog
-            kind="circuit"
+            document="circuit inventory"
             changes={usedPrompt.changes}
-            onUpdate={() => void updateDiagrams()}
+            onUpdate={(picked) => void updateDocuments(picked)}
             onDocumentOnly={changeDocumentOnly}
             onCancel={cancelUsed}
           />

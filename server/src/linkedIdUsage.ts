@@ -6,6 +6,7 @@
  * `cable:<Cable ID>` and `circuit:<Circuit ID>` layer tags. These functions
  * read and rewrite that text. They touch no disk.
  */
+import type { IdDocumentUse } from "./idDocuments.js";
 import type { RunbookTargetUse } from "./runbooks/targets.js";
 import { cableIndex } from "./cableMap/diagramLabels.js";
 import type { CableMapDocument } from "./cableMap/model.js";
@@ -46,12 +47,21 @@ export type LinkedIdUsage = {
   strands?: StrandCircuitUse[];
   /** For a circuit inventory: the cable runs in the library's cable maps that carry one of its circuit IDs, directly or through a strand. */
   runs?: RunCircuitUse[];
+  /** For a circuit inventory: the cable maps a changed circuit ID can be carried into, one entry for each ID. */
+  documents?: IdDocumentUse[];
   /** Change runbooks with a step that targets this document. */
   runbooks?: RunbookTargetUse[];
 };
 
-/** One ID a document changed. Tags match `from` with case ignored. */
-export type LinkedIdRetag = { from: string; to: string };
+/**
+ * One ID a document changed. Tags match `from` with case ignored. `paths`
+ * limits the change to those documents, and is the only way to reach a cable
+ * map. Without it, the change covers every linked diagram and nothing else.
+ */
+export type LinkedIdRetag = { from: string; to: string; paths?: string[] };
+
+/** What a retag wrote, and what it skipped. `skippedInvalid` is a document that has a problem to fix first. */
+export type RetagResult = { updated: string[]; skippedLocked: string[]; skippedChanged: string[]; skippedInvalid?: string[] };
 
 const LINK_KEY: Record<LinkedIdKind, LinkedDocumentKey> = { cable: "cableMaps", circuit: "circuitInventories" };
 

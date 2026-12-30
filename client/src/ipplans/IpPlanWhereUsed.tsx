@@ -2,6 +2,7 @@ import { RunbookTargetUses } from "../components/RunbookTargetUses";
 import { SiteUses } from "../components/SiteUses";
 import { Link } from "react-router-dom";
 import type { IpPlanUsage } from "../../../server/src/ipplans/links.ts";
+import { racksEditHref } from "../lib/rackPaths";
 import { editorHref } from "../lib/topologyReturn";
 
 function plural(count: number, one: string, many: string): string {
@@ -38,6 +39,7 @@ export function IpPlanWhereUsed({
   const vlanEntries = usage ? Object.entries(usage.vlans).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
   const subnetEntries = usage ? Object.entries(usage.subnets).sort((a, b) => a[0].localeCompare(b[0])) : [];
   const untagged = usage ? usage.diagrams.filter((item) => item.elements.length === 0) : [];
+  const ports = [...(usage?.documents ?? [])].sort((a, b) => Number(a.id) - Number(b.id));
   const tagged = usage ? usage.diagrams.filter((item) => item.elements.length > 0) : [];
 
   return (
@@ -165,6 +167,24 @@ export function IpPlanWhereUsed({
             </section>
           ) : null}
         </>
+      ) : null}
+      {ports.length > 0 ? (
+        <section className="runbook-group" aria-label="VLANs on rack ports">
+          <h3 className="runbook-group-title">VLANs on rack ports</h3>
+          <ul className="ipplan-use-list">
+            {ports.map((use) => (
+              <li key={`${use.path}:${use.id}`}>
+                <span className="ipplan-mono">VLAN {use.id}</span>
+                <span className="ipplan-use-count">{plural(use.ports ?? 0, "port", "ports")}</span>
+                <span className="ipplan-use-links">
+                  <Link to={racksEditHref(use.path)} title={use.path}>
+                    {use.name}
+                  </Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {usage ? <RunbookTargetUses runbooks={usage.runbooks} /> : null}
       {usage && path ? <SiteUses path={path} usage={usage} /> : null}
