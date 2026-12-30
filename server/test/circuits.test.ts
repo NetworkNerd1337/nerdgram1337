@@ -460,6 +460,7 @@ describe("circuit inventory files", () => {
       runbooks: 0,
       rackElevations: 0,
       ipPlans: 0,
+      sites: 0,
     });
   });
 });

@@ -22,7 +22,9 @@ import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { siteCountsByFolder } from "../lib/siteLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
+import { NO_SITES } from "../lib/sitePaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { findingsFromDocuments, findingsFromLint, groupDiagramChecks, mutedWarningNote, type DiagramCheckFinding } from "../lib/diagramChecks";
 import { formatProblem } from "../lib/problemText";
@@ -60,17 +62,19 @@ export function HealthPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, sites: loadedSites, bookmarks, saveBookmarks, loading } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
   const circuitInventories = loadedInventories ?? NO_CIRCUIT_INVENTORIES;
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
+  const sites = loadedSites ?? NO_SITES;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
+  const siteCounts = useMemo(() => siteCountsByFolder(sites), [sites]);
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(browserStore()));
   const [findings, setFindings] = useState<DiagramCheckFinding[] | null>(null);
   const [unreadable, setUnreadable] = useState<UnreadableDiagram[]>([]);
@@ -155,8 +159,9 @@ export function HealthPage() {
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
     for (const plan of ipPlans) paths.add(plan.path);
+    for (const site of sites) paths.add(site.path);
     return paths;
-  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, sites, rackElevations, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -257,7 +262,9 @@ export function HealthPage() {
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlans={ipPlans}
+          sites={sites}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
           healthActive
           search=""
           onSearch={() => navigate("/")}

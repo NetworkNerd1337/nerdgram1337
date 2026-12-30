@@ -23,7 +23,9 @@ import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { siteCountsByFolder } from "../lib/siteLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
+import { NO_SITES } from "../lib/sitePaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { offlineConfigHtml } from "../lib/configMapTheme";
@@ -57,7 +59,7 @@ export function ConfigExplorerPage() {
   usePageTitle(pageTitle("Config explorer"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, sites: loadedSites, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
@@ -65,10 +67,12 @@ export function ConfigExplorerPage() {
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
+  const sites = loadedSites ?? NO_SITES;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
+  const siteCounts = useMemo(() => siteCountsByFolder(sites), [sites]);
   const { resolved } = useAppearance();
   const [recent, setRecent] = useState<RecentEntry[]>(() => readRecent(localStorage));
   const [paste, setPaste] = useState("");
@@ -121,8 +125,9 @@ export function ConfigExplorerPage() {
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
     for (const plan of ipPlans) paths.add(plan.path);
+    for (const site of sites) paths.add(site.path);
     return paths;
-  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, sites, rackElevations, runbooks, tree]);
 
   useEffect(() => {
     if (loading) return;
@@ -266,7 +271,9 @@ export function ConfigExplorerPage() {
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlans={ipPlans}
+          sites={sites}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
           search=""
           onSearch={() => navigate("/")}
           onSelectFolder={(path) => navigate(path ? `/?folder=${encodeURIComponent(path)}` : "/")}

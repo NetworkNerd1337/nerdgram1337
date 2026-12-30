@@ -14,7 +14,7 @@ type HistoryDialogProps = {
   lockToken: string | null;
   canRestore: boolean;
   /** Cable and circuit history use their own wording. Diagram history is the default. */
-  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan";
+  subject?: "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan" | "site package";
   onClose: () => void;
   onRestored: (file: FileWriteResult & { content: string }) => void;
   /** Compare offers Escalate to change runbook when this is set. Change runbook history never does. */
@@ -229,7 +229,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
         <p>
           Each save keeps the previous contents. The last {retention ?? 100} unnamed revisions are kept.
           Named baselines are kept as well, up to {baselineCap ?? 100} per {subject}, and are not dropped by that
-          limit. Restoring saves the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : subject === "IP and VLAN plan" ? "plan" : "text"} as a revision first.
+          limit. Restoring saves the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : subject === "IP and VLAN plan" ? "plan" : subject === "site package" ? "package" : "text"} as a revision first.
         </p>
         {error && <div className="error-banner">{error}</div>}
         {compare ? (
@@ -241,7 +241,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             subject={subject}
             onClose={() => setCompare(null)}
             onDismiss={onClose}
-            onEscalate={subject === "change runbook" ? undefined : onEscalate}
+            onEscalate={subject === "change runbook" || subject === "site package" ? undefined : onEscalate}
           />
         ) : (
           <>
@@ -309,7 +309,7 @@ export function HistoryDialog({ path, lockToken, canRestore, subject = "diagram"
             )}
             {revisions.length === 0 ? (
               <div className="empty-state dialog-empty-state">
-                No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : subject === "IP and VLAN plan" ? "plan" : "diagram"}.
+                No earlier versions yet. Save baseline keeps the current {subject === "cable map" ? "map" : subject === "circuit inventory" ? "inventory" : subject === "change runbook" ? "runbook" : subject === "rack elevation" ? "elevation" : subject === "IP and VLAN plan" ? "plan" : subject === "site package" ? "package" : "diagram"}.
               </div>
             ) : (
               <ul ref={pager.attachScroll} className={pager.pageSize === 5 ? "history-list" : "history-list is-scrollable"}>

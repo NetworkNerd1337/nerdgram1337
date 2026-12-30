@@ -8,13 +8,16 @@ import { CABLE_TEMPLATES } from "../src/cableMap/templates.js";
 import { CIRCUIT_TEMPLATES } from "../src/circuits/templates.js";
 import { RUNBOOK_TEMPLATES } from "../src/runbooks/templates.js";
 import { RACKS_TEMPLATES } from "../src/racks/templates.js";
+import { emptySite } from "../src/sites/model.js";
 import { IPPLAN_TEMPLATES, ipPlanTemplateById } from "../src/ipplans/templates.js";
 import { TOOL_KINDS, toolKindExtension, type ToolKind } from "../src/toolKinds.js";
 import { makeTempDataDir } from "./helpers.js";
 
 const HOST = "127.0.0.1:8787";
 
-const FIRST_TEMPLATE: Record<ToolKind, string> = {
+/** Site packages have no templates and no CSV import. */
+type TemplateKind = Exclude<ToolKind, "sites">;
+const FIRST_TEMPLATE: Record<TemplateKind, string> = {
   cablemaps: CABLE_TEMPLATES[0]!.id,
   circuits: CIRCUIT_TEMPLATES[0]!.id,
   runbooks: RUNBOOK_TEMPLATES[0]!.id,
@@ -67,16 +70,23 @@ describe("tool documents in /api/v1", () => {
     const filePath = `Lab/North${toolKindExtension(kind)}`;
 
     const templates = await api.get(`/api/v1/${kind}/templates`);
-    expect(templates.status).toBe(200);
-    expect(templates.body.templates.length).toBeGreaterThan(0);
-    expect(templates.body.templates[0]).toMatchObject({ id: FIRST_TEMPLATE[kind], source: "builtin" });
+    if (kind === "sites") {
+      expect(templates.status).toBe(404);
+      expect((await api.post("/api/v1/sites", { path: filePath, template: "any" })).status).toBe(404);
+      expect((await api.post("/api/v1/sites/import", { path: filePath, text: "Path\nA.mmd\n" })).status).toBe(404);
+    } else {
+      expect(templates.status).toBe(200);
+      expect(templates.body.templates.length).toBeGreaterThan(0);
+      expect(templates.body.templates[0]).toMatchObject({ id: FIRST_TEMPLATE[kind], source: "builtin" });
+    }
 
-    const created = await api.post(`/api/v1/${kind}`, { path: filePath, template: FIRST_TEMPLATE[kind] });
+    const content = kind === "sites" ? { document: { ...emptySite("North"), links: [{ path: "Lab/WAN.mmd" }] } } : { template: FIRST_TEMPLATE[kind] };
+    const created = await api.post(`/api/v1/${kind}`, { path: filePath, ...content });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body).toMatchObject({ kind, path: filePath });
     expect(typeof created.body.hash).toBe("string");
 
-    const again = await api.post(`/api/v1/${kind}`, { path: filePath, template: FIRST_TEMPLATE[kind] });
+    const again = await api.post(`/api/v1/${kind}`, { path: filePath, ...content });
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("exists");
 

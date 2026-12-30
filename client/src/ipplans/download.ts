@@ -10,6 +10,7 @@ import {
   type IpPlanTable,
 } from "../../../server/src/ipplans/model.ts";
 import { downloadText, paintRowsPdf, type PdfRecordSection } from "../cable/download";
+import type { jsPDF as JsPdf } from "jspdf";
 import type { PrintSheetSection } from "../components/PrintSheet";
 import { planUsageMaps, usageMapSvg, usagePurposes } from "../../../server/src/ipplans/usageMap.ts";
 
@@ -62,6 +63,10 @@ function exportTables(doc: IpPlanDocument): IpPlanTable[] {
 
 /** The PDF: the plan record, the Subnets, VLANs, and Hosts tables, then the allowed overlaps. */
 export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): Promise<void> {
+  (await ipPlanPdf(doc)).save(ipPlanExportName(stem, "pdf"));
+}
+
+export async function ipPlanPdf(doc: IpPlanDocument): Promise<JsPdf> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
   const title = ipPlanTitle(doc);
@@ -79,7 +84,7 @@ export async function downloadIpPlanPdf(doc: IpPlanDocument, stem = doc.name): P
   if (approvals.length > 0) {
     paintRowsPdf(pdf, approvals, { title, emptyText: "", tableHeading: "Allowed overlaps", continued: true });
   }
-  pdf.save(ipPlanExportName(stem, "pdf"));
+  return pdf;
 }
 
 /**

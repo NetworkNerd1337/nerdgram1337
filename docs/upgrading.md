@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Site packages and older releases](#site-packages-and-older-releases)
 - [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar)
 - [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar)
 - [Upgrading to 3.5.6 Lodestar](#upgrading-to-356-lodestar)
@@ -36,6 +37,15 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Site packages and older releases
+
+[Site packages](features.md#site-packages) come after 3.5.8. Before anyone makes one, upgrade every NerdGram that shares the data folder or the Git sync repository. Releases through 3.5.8 do not know `.site.json` files:
+
+- **Git sync.** They treat the file as diagram data. They send it even when tool documents are off, a pull replaces it with no History, and a pull that deletes it does not use Trash.
+- **Shared data folder.** They do not list the file. Renaming a linked document there does not update the package, so its link shows as missing.
+
+Nothing is migrated, and other files are not affected.
 
 ## Upgrading to 3.5.8 Lodestar
 

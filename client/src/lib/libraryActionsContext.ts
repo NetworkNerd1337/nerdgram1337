@@ -12,6 +12,8 @@ export type LibraryActions = {
   move: (path: string, isFolder: boolean) => void;
   duplicate: (path: string) => void;
   trash: (path: string) => void;
+  /** Choose a site package that links these documents. */
+  addToSite: (paths: readonly string[]) => void;
   offerUndo: (message: string, steps: readonly UndoStep[]) => void;
 };
 

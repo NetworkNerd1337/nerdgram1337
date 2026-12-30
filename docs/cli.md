@@ -79,6 +79,8 @@ nerdgram trace Sites/Campus.cablemap.json B1-07
 nerdgram trace Sites/Campus.cablemap.json Backbone-A --strand 7
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
 nerdgram check-config Sites/Campus.ipplan.json core-sw1.cfg
+nerdgram site show Sites/Campus.site.json
+nerdgram site export Sites/Campus.site.json -o Campus.zip
 nerdgram check-neighbors Sites/Campus.cablemap.json core-sw1-cdp.txt
 nerdgram get Welcome.mmd -o Welcome.mmd
 nerdgram get Campus.mmd --bake-labels -o Campus-labels.mmd
@@ -173,9 +175,9 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram tags <path> [--all]` prints the documents a diagram links and each tagged node and link with its tags. `--all` also prints the elements with no tags. A link is `from>to#n`, where `n` counts the links between that pair from 0. Quote a link ref in the shell, because `>` redirects. `nerdgram tags add <path> <ref> <tag>...` and `nerdgram tags remove <path> <ref> <tag>...` edit the tag lines as the editor's inspector chips do. `nerdgram tags inspect <path> <ref>` prints what the inspector shows for that element: its tags, and each VLAN, subnet, VRF, cable, circuit, or rack device with the lines from the linked document that defines it. `nerdgram tags link <path> <document>` links an IP and VLAN plan, cable map, circuit inventory, or rack elevation and turns layers on. `nerdgram tags unlink <path> <document>` unlinks it, and the tags stay. Listing and inspect need a read token. The other four need a read-write token, and they are refused while the diagram is open in an editor. The routes are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
-`nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]` lists every document that holds one value, with each match on its own line: where it is, the field, and the value. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. `--kinds` limits the document kinds. `--json` prints the `GET /api/v1/find` body.
+`nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan,site]` lists every document that holds one value, with each match on its own line: where it is, the field, and the value. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. `--kinds` limits the document kinds. `--json` prints the `GET /api/v1/find` body.
 
-`nerdgram check <document>` prints the warnings the editor shows for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The file extension picks the kind. It exits 1 when there is a warning, so a CI job can fail on it, and 0 when there is none. When the document has its warnings muted, the list is empty and `--json` has `muted: true`. A diagram uses `nerdgram lint`.
+`nerdgram check <document>` prints the warnings the editor shows for a cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package. The file extension picks the kind. It exits 1 when there is a warning, so a CI job can fail on it, and 0 when there is none. When the document has its warnings muted, the list is empty and `--json` has `muted: true`. A diagram uses `nerdgram lint`.
 
 `nerdgram lint` also takes one of those documents, and `nerdgram lint` with no path checks them all with the diagrams. It treats their findings the way it treats a diagram's: a file that is not valid is an error and exits 1, and a warning exits 1 only with `--strict`. Use `check` to fail on any warning in one document. A document file on disk is checked by itself, with no server and without the checks against other documents.
 
@@ -189,7 +191,11 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram check-neighbors <cable map> [output file] [--local-device name]` compares CDP or LLDP neighbor detail with a cable map, the same as [Check a cable map against CDP or LLDP output](features.md#check-a-cable-map-against-cdp-or-lldp-output). Without a file, or with `-`, it reads standard input. `--local-device` names the device when the output has no prompt. It exits 1 when there is a difference. A recorded cable that is only not seen prints as `not seen:` and does not change the exit status, because its port may be down. The text goes to your NerdGram server, which does not save or log it. The limit is 5 MB.
 
-These six need a running server and a read token. `--json` prints the API body.
+`nerdgram site show <site package>` prints the [site page](features.md#site-page): the linked documents, circuits, subnets, VLANs, upcoming changes, and suggested documents.
+
+`nerdgram site export <site package> -o <file>` writes the [archive](features.md#export-a-site-package) that **Export** makes in the app, as `.zip`, `.tar.gz`, or `.tgz` by the file name. `--no-originals` leaves out the NerdGram files, and `--with-data` adds the data files of generated diagrams. It exits 1 when a document has no copy or was left out, so a script notices. The archive is still written, and its `manifest.json` names each one.
+
+These eight need a running server and a read token. `--json` prints the API body.
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
@@ -384,6 +390,15 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram check-config` | `POST /api/v1/ipplans/check-config` |
 | `nerdgram check-neighbors` | `POST /api/v1/cablemaps/check-neighbors` |
 | none | `POST /api/v1/ipplans/retag` |
+| none | `GET /api/v1/sites` |
+| none | `GET /api/v1/sites/content` |
+| none | `POST /api/v1/sites` |
+| none | `PUT /api/v1/sites` |
+| none | `DELETE /api/v1/sites` |
+| `nerdgram check` | `GET /api/v1/sites/check` |
+| none | `GET /api/v1/sites/csv` |
+| `nerdgram site show` | `GET /api/v1/sites/overview` |
+| `nerdgram site export` | `GET /api/v1/sites/export` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |
 | `nerdgram backup` | `GET /api/backups` and `POST /api/backups/...`. Changing the folder is limited to loopback. |
@@ -393,7 +408,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram doctor` | none |
 <!-- /cli-route-map -->
 
-`nerdgram put` sends `force: true`, so it is the overwrite route, not `POST /api/v1/diagrams`. That POST creates a file and fails when the path exists. There is no `nerdgram` command for it, for folders, for linting unsaved source, for `GET /api/v1/render`, for generate preview, for listing history, or for renaming or deleting a baseline. Those are in the endpoint table in [Automation API](api.md). Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have no `nerdgram` command yet. Script them with the routes in [Tool documents](api.md#tool-documents), or use the MCP tools in [MCP server](mcp.md#tool-documents).
+`nerdgram put` sends `force: true`, so it is the overwrite route, not `POST /api/v1/diagrams`. That POST creates a file and fails when the path exists. There is no `nerdgram` command for it, for folders, for linting unsaved source, for `GET /api/v1/render`, for generate preview, for listing history, or for renaming or deleting a baseline. Those are in the endpoint table in [Automation API](api.md). Cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages have no `nerdgram` command to create or edit them. Script them with the routes in [Tool documents](api.md#tool-documents), or use the MCP tools in [MCP server](mcp.md#tool-documents).
 
 ## MCP
 

@@ -10,8 +10,10 @@ import { moveToast, newestTrashId, renameToast, trashToast, type UndoStep } from
 import { dataMoveSentence, deleteDataPrompt, duplicateDataPrompt, duplicateStatus } from "../lib/dataFiles";
 import { libraryFileKind } from "../lib/libraryFile";
 import { explainOrganizeError, moveBlockReason } from "../lib/organize";
+import { brokenLinksText, skippedLinksSentence, updateLinksText } from "../lib/linkPrompts";
 import { basename, displayName, joinPath, parentPath } from "../lib/paths";
 import { noteRecentMove } from "../lib/recent";
+import { AddToSiteDialog, addedToSiteMessage } from "../sites/AddToSiteDialog";
 import type { TrashItem, TreeNode } from "../types";
 
 type LinkPrompt = { title: string; intro: string; files: string[]; confirmLabel: string; run: () => Promise<void> };
@@ -53,9 +55,8 @@ function organizeDetail(result: {
 }): string {
   const parts: string[] = [];
   if (result.updated?.length) parts.push(`Updated links in ${result.updated.join(", ")}.`);
-  if (result.skippedLocked?.length) {
-    parts.push(`Left links unchanged in ${result.skippedLocked.join(", ")} because that diagram is open in an editor.`);
-  }
+  const skipped = skippedLinksSentence(result.skippedLocked);
+  if (skipped) parts.push(skipped);
   const data = dataMoveSentence(result.dataFiles ?? []);
   if (data) parts.push(data);
   return parts.join(" ");
@@ -75,6 +76,7 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
   const [linkBusy, setLinkBusy] = useState(false);
   const [dataPrompt, setDataPrompt] = useState<DataPrompt | null>(null);
   const [dataBusy, setDataBusy] = useState(false);
+  const [siteDocuments, setSiteDocuments] = useState<readonly string[] | null>(null);
 
   const rename = (path: string, isFolder: boolean) => {
     setRenameValue(displayName(path));
@@ -111,8 +113,7 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
       } catch (err) {
         if (!(err instanceof ApiError && err.code === "links")) throw err;
         setLinkPrompt({
-          title: "Update diagram links?",
-          intro: "These diagrams in this library have click links that point here. Renaming updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
+          ...updateLinksText(err.files ?? [], "Renaming"),
           files: err.files ?? [],
           confirmLabel: "Rename and update links",
           run: () => applyRename(from, to, isFolder, true),
@@ -164,8 +165,7 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
     } catch (err) {
       if (err instanceof ApiError && err.code === "linked") {
         setLinkPrompt({
-          title: "Other diagrams link here",
-          intro: "Moving this to the trash leaves a broken link in these diagrams. The editor will warn about each one.",
+          ...brokenLinksText(err.files ?? []),
           files: err.files ?? [],
           confirmLabel: "Move to trash anyway",
           run: () => finishTrash(path, true),
@@ -203,8 +203,7 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
       onStatus(null);
       if (err instanceof ApiError && err.code === "links") {
         setLinkPrompt({
-          title: "Update diagram links?",
-          intro: "These diagrams in this library have click links that point here. Moving updates those links. A diagram that is open in an editor is left unchanged and named afterward.",
+          ...updateLinksText(err.files ?? [], "Moving"),
           files: err.files ?? [],
           confirmLabel: "Move and update links",
           run: async () => {
@@ -263,7 +262,7 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
       .finally(() => setDataBusy(false));
   };
 
-  const open = renameTarget !== null || moveTarget !== null || linkPrompt !== null || dataPrompt !== null;
+  const open = renameTarget !== null || moveTarget !== null || linkPrompt !== null || dataPrompt !== null || siteDocuments !== null;
   // Drawn on the body, so a dialog opened from Recent or Bookmarks sits over that dialog.
   const dialogs: ReactNode = open
     ? createPortal(
@@ -300,6 +299,18 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
               initialFolder={options.moveFolder ?? parentPath(moveTarget.path)}
               onClose={() => setMoveTarget(null)}
               onMoved={(from, to, detail) => void afterMove(from, to, moveTarget.isFolder, detail)}
+            />
+          ) : null}
+          {siteDocuments ? (
+            <AddToSiteDialog
+              documents={siteDocuments}
+              onClose={() => setSiteDocuments(null)}
+              onAdded={(result) => {
+                setSiteDocuments(null);
+                const text = addedToSiteMessage(result);
+                onStatus(text, text);
+                void refresh();
+              }}
             />
           ) : null}
           {dataPrompt ? (
@@ -351,6 +362,8 @@ export function useLibraryItemActions(options: LibraryItemActionOptions) {
     duplicate: (path: string) => duplicate(path),
     trash,
     share,
+    /** Choose a site package for these documents. */
+    addToSite: (paths: readonly string[]) => setSiteDocuments(paths),
     dialogs,
     open,
     renaming: renameTarget !== null,

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RenderFormat } from "./renderDiagram.js";
+import type { SiteOverview } from "./sites/page.js";
 import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordDataIssue } from "./dataHealth.js";
 import { localFetch } from "./https/localFetch.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
@@ -76,6 +77,7 @@ const BOOL_FLAGS = new Set([
   "public",
   "all",
   "in-place",
+  "no-originals",
 ]);
 
 /** Flags every command accepts. `-q` is stored as `quiet` and `-v` as `version`. */
@@ -115,6 +117,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http", "commit-name", "commit-email"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
   trust: ["yes"],
+  site: ["output", "no-originals", "with-data"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
 };
@@ -152,6 +155,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   sync: 2,
   backup: 2,
   trust: 2,
+  site: 2,
   doctor: 0,
   mcp: 0,
 };
@@ -163,7 +167,7 @@ Usage
   nerdgram cluster <file> [--accept id,id|all -o out.mmd]
   nerdgram list [folder] [--limit n] [--cursor token]
   nerdgram search <query> [--limit n] [--cursor token] [--all]
-  nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan]
+  nerdgram find <value> [--kinds diagram,cablemap,circuits,runbook,racks,ipplan,site]
   nerdgram check <document>
   nerdgram impact device|pdu|cable|fiber|circuit <document> <name>
   nerdgram trace <cable map> <cable> [--strand n]
@@ -174,6 +178,8 @@ Usage
   nerdgram put <path> <file>
   nerdgram export <target> <diagram|network.json> [-o file]
   nerdgram export <folder> -o dir/
+  nerdgram site show <site package>
+  nerdgram site export <site package> -o out.zip|out.tar.gz [--no-originals] [--with-data]
   nerdgram lint [path|file] [--strict]
   nerdgram rename <from> <to>
   nerdgram move <from> [folder]
@@ -226,7 +232,7 @@ find looks for one value in every document: an address, a prefix, a VLAN
 (vlan 30), a circuit ID, a serial number, or a device name. An address
 matches the subnets that hold it. A prefix matches what sits inside it.
 check prints the warnings the editor shows for a cable map, circuit
-inventory, change runbook, rack elevation, or IP and VLAN plan. impact lists
+inventory, change runbook, rack elevation, IP and VLAN plan, or site package. impact lists
 what depends on a device, PDU, cable, fiber cable, or circuit. trace follows
 a cable or a port through the patch panels. With --strand, it follows that
 strand of a fiber cable through its splices. next-free lists the lowest free
@@ -234,6 +240,11 @@ prefixes in a block, and does not write the plan. check-config compares a
 device configuration, from a file or stdin, with an IP and VLAN plan.
 check-neighbors compares CDP or LLDP detail with a cable map. The server does
 not save or log either one, and nothing connects to a device.
+site show lists what a site package holds: its documents, circuits, subnets,
+and upcoming changes. site export writes one archive with a copy of every
+document that opens without NerdGram, such as PDF, PNG, and CSV. The file name
+sets the format. The NerdGram files go beside the copies unless --no-originals
+is set. --with-data adds the data files of generated diagrams.
 A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
@@ -248,6 +259,8 @@ Exit status
      check is 1 when the document has a warning. trace is 1 when no cable matches.
      check-config is 1 when the configuration differs from the plan.
      check-neighbors is 1 when the output differs from the cable map.
+     site export is 1 when a document has no copy or was left out. The archive
+     is still written, and its manifest.json names each one.
   2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
@@ -335,7 +348,7 @@ and email that commits carry there. On GitHub they carry the signed-in account. 
 changes from the server. When the same file changed in both places, sync resolve
 picks a copy for one path, or for every conflict when no path is given. sync
 documents turns cable maps, circuit inventories, change runbooks, rack
-elevations, and IP and VLAN plans on or off. sync auto-pull brings in changes
+elevations, IP and VLAN plans, and site packages on or off. sync auto-pull brings in changes
 from the server about once a minute, and pauses while a conflict is open. sync
 open-warnings warns when a teammate has a file open, and shows them yours. It
 needs auto-pull. login, server, author, and disconnect accept only a connection from this
@@ -1036,7 +1049,7 @@ async function callApi(
   method: string,
   apiPath: string,
   body?: unknown,
-): Promise<{ status: number; json: unknown; bytes: Buffer; contentType: string; view: string | null }> {
+): Promise<{ status: number; json: unknown; bytes: Buffer; contentType: string; view: string | null; problems: number }> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined || method !== "GET") headers["Content-Type"] = "application/json";
@@ -1075,7 +1088,7 @@ async function callApi(
   } catch {
     view = null;
   }
-  return { status: response.status, json, bytes, contentType, view };
+  return { status: response.status, json, bytes, contentType, view, problems: Number(response.headers.get("x-nerdgram-problems")) || 0 };
 }
 
 function formatOf(output: string): RenderFormat | "html" {
@@ -1093,6 +1106,57 @@ async function pathExists(file: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function siteCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [sub, itemPath] = parsed.positionals;
+  if ((sub !== "show" && sub !== "export") || !itemPath) throw usageError("Usage: nerdgram site show <site package> | nerdgram site export <site package> -o out.zip");
+  if (toolKindOfPath(itemPath) !== "sites") throw usageError("site needs a site package, a path that ends in .site.json.");
+  const { base, token } = configOf(parsed.flags, io.env);
+  if (sub === "show") {
+    const result = await callApi(base, requireToken(token), "GET", `/api/v1/sites/overview?path=${encodeURIComponent(itemPath)}`);
+    const body = result.json as SiteOverview & { name: string };
+    writeOut(io, isJson(parsed.flags), body, siteLines(body).join("\n"));
+    return 0;
+  }
+  const output = flagString(parsed.flags, "output");
+  if (!output) throw usageError("site export needs -o out.zip or -o out.tar.gz.");
+  const lower = output.toLowerCase();
+  const format = lower.endsWith(".zip") ? "zip" : lower.endsWith(".tar.gz") || lower.endsWith(".tgz") ? "tar.gz" : null;
+  if (!format) throw usageError("The output file must end in .zip, .tar.gz, or .tgz.");
+  const params = new URLSearchParams({
+    path: itemPath,
+    format,
+    originals: parsed.flags.get("no-originals") === true ? "0" : "1",
+    data: parsed.flags.get("with-data") === true ? "1" : "0",
+  });
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/sites/export?${params.toString()}`);
+  await fs.mkdir(path.dirname(path.resolve(output)), { recursive: true });
+  await fs.writeFile(output, result.bytes);
+  const lines = [`Wrote ${output}`];
+  if (result.problems > 0) lines.push(`${result.problems} ${result.problems === 1 ? "document has" : "documents have"} no copy or could not be read. manifest.json in the archive says why.`);
+  writeOut(io, isJson(parsed.flags), { path: itemPath, output, format, bytes: result.bytes.length, problems: result.problems }, lines.join("\n"), result.problems === 0);
+  return result.problems > 0 ? 1 : 0;
+}
+
+function siteLines(body: SiteOverview & { name: string }): string[] {
+  const lines = [joined(body.name, body.path)];
+  const section = (title: string, total: number, rows: string[]) => {
+    if (total === 0) return;
+    lines.push("", `${title} (${total})`, ...rows.map((row) => `  ${row}`));
+    if (total > rows.length) lines.push(`  … ${total - rows.length} more`);
+  };
+  section(
+    "Documents",
+    body.items.length,
+    body.items.map((item) => joined(item.path, item.rows && `${item.rows.chosen} of ${item.rows.total} ${item.rows.noun}`, item.status !== "ok" && (item.message || item.status))),
+  );
+  section("Circuits", body.circuits.total, body.circuits.rows.map((row) => joined(row.circuitId, row.carrier, row.bandwidth, row.status)));
+  section("Subnets", body.subnets.total, body.subnets.rows.map((row) => joined(row.prefix, row.name, row.location)));
+  section("VLANs", body.vlans.total, body.vlans.rows.map((row) => joined(row.vlanId, row.name)));
+  section("Upcoming changes", body.changes.length, body.changes.map((row) => joined(row.changeNumber, row.name, row.state, row.plannedStart, !row.linked && "not in the site package")));
+  section("Suggested documents", body.suggestions.length, body.suggestions.map((item) => joined(item.path, item.reasons.join(", "))));
+  return lines;
 }
 
 async function renderCommand(parsed: Parsed, io: Io): Promise<void> {
@@ -2623,6 +2687,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
       case "export":
         await exportCommand(parsed, streams);
         return 0;
+      case "site":
+        return await siteCommand(parsed, streams);
       case "lint":
         return await lintCommand(parsed, streams);
       case "repair-links":

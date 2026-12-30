@@ -29,6 +29,8 @@ import { readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
+import { archiveContentType, exportSiteArchive } from "./sites/exportArchive.js";
+import { readSiteOverview } from "./sites/overview.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "./ipplans/planTools.js";
 import {
   GRAPH_SCHEMA_FILE,
@@ -685,6 +687,24 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
     const body = (req.body ?? {}) as Record<string, unknown>;
     res.json(await unlinkDiagramDocument(req.query.path ?? body.path, req.query.document ?? body.document, body.expectedHash));
   });
+  handlers.getSiteOverview = asyncHandler(async (req, res) => {
+    res.json(await readSiteOverview(req.query.path));
+  });
+  handlers.exportSite = asyncHandler(async (req, res) => {
+    if (!renderAllowed(req, res, limiter)) return;
+    const gone = new AbortController();
+    res.on("close", () => gone.abort());
+    const archive = await exportSiteArchive(
+      { path: req.query.path, format: req.query.format, originals: req.query.originals, data: req.query.data },
+      gone.signal,
+    );
+    res.setHeader("Content-Type", archiveContentType(archive.format));
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(archive.fileName)}`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-NerdGram-Problems", String(archive.problems.length));
+    res.send(archive.bytes);
+  });
   handlers.getIpPlanUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "ipplans");
     res.json(await readIpPlanUsage(target.path));
@@ -844,20 +864,24 @@ function toolHandler(kind: ToolKind, action: ToolAction): RequestHandler {
   }
 }
 
+/** Take one render from the token's allowance. False once a 429 is sent. */
+function renderAllowed(req: Request, res: Response, limiter: ReturnType<typeof createRateLimiter>): boolean {
+  const token = (req as AuthedRequest).apiToken;
+  if (!token) throw httpFail(401, "Unauthorized", "unauthorized");
+  const decision = limiter.take(token.id);
+  if (decision.ok) return true;
+  res.setHeader("Retry-After", String(decision.retryAfterSec));
+  res.status(429).json({ error: "Too many render requests.", code: "rate_limited" });
+  return false;
+}
+
 async function sendRender(
   req: Request,
   res: Response,
   limiter: ReturnType<typeof createRateLimiter>,
   input: { path?: string; source?: string; format: RenderFormat; background?: string; lens?: string; view?: string },
 ): Promise<void> {
-  const token = (req as AuthedRequest).apiToken;
-  if (!token) throw httpFail(401, "Unauthorized", "unauthorized");
-  const decision = limiter.take(token.id);
-  if (!decision.ok) {
-    res.setHeader("Retry-After", String(decision.retryAfterSec));
-    res.status(429).json({ error: "Too many render requests.", code: "rate_limited" });
-    return;
-  }
+  if (!renderAllowed(req, res, limiter)) return;
   const raw = input.source ?? (await store.readFile(input.path || "")).content;
   const { rendered, plan } = await renderWithLabels(raw, input);
   if (plan) res.setHeader("X-NerdGram-View", encodeURIComponent(plan.name));

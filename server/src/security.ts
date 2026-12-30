@@ -3,7 +3,7 @@ import { renderForbiddenHostPage, wantsForbiddenHostPage } from "./forbiddenHost
 import net from "node:net";
 import cors from "cors";
 
-const V1_TOOL_DELETE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans)$/;
+const V1_TOOL_DELETE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans|sites)$/;
 
 export type RuntimeMode = "development" | "production";
 

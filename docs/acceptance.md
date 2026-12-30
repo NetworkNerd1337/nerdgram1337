@@ -128,6 +128,8 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T4 | A subnet typed into an IP plan is saved, and an overlap is asked about first. | |
 | T5 | A change runbook keeps its record and its steps. | |
 | T6 | Impact view shows what depends on a rack device. | |
+| T7 | A site package is built from the library, and shows a linked document's latest version. | |
+| T8 | An exported site package opens without NerdGram, and holds only the site's rows. | |
 
 ## Pages and settings
 

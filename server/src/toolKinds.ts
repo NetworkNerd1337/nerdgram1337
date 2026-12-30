@@ -2,7 +2,7 @@
  * The library's tool document kinds by file extension. No store code is imported here, so the CLI bundle,
  * the MCP proxy, and the OpenAPI builder can use it without loading the editors' stores.
  */
-export const TOOL_KINDS = ["cablemaps", "circuits", "runbooks", "racks", "ipplans"] as const;
+export const TOOL_KINDS = ["cablemaps", "circuits", "runbooks", "racks", "ipplans", "sites"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
 
 export const TOOL_KIND_INFO: Readonly<Record<ToolKind, { ext: string; label: string; title: string }>> = {
@@ -11,6 +11,7 @@ export const TOOL_KIND_INFO: Readonly<Record<ToolKind, { ext: string; label: str
   runbooks: { ext: ".runbook.json", label: "change runbook", title: "Change runbooks" },
   racks: { ext: ".racks.json", label: "rack elevation", title: "Rack elevations" },
   ipplans: { ext: ".ipplan.json", label: "IP and VLAN plan", title: "IP and VLAN plans" },
+  sites: { ext: ".site.json", label: "site package", title: "Site packages" },
 };
 
 export function isToolKind(value: unknown): value is ToolKind {

@@ -36,6 +36,7 @@ type FolderTreeProps = {
   runbookCounts?: ReadonlyMap<string, number>;
   rackCounts?: ReadonlyMap<string, number>;
   ipPlanCounts?: ReadonlyMap<string, number>;
+  siteCounts?: ReadonlyMap<string, number>;
   /** Paths of bookmarked files, so a menu says Bookmark or Remove bookmark. */
   bookmarked?: ReadonlySet<string>;
 };
@@ -62,6 +63,7 @@ export function FolderTree({
   runbookCounts,
   rackCounts,
   ipPlanCounts,
+  siteCounts,
   bookmarked,
 }: FolderTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
@@ -170,6 +172,7 @@ export function FolderTree({
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
           bookmarked={bookmarked}
         />
       </div>
@@ -247,6 +250,7 @@ function FolderLevel({
   runbookCounts,
   rackCounts,
   ipPlanCounts,
+  siteCounts,
   bookmarked,
 }: {
   nodes: TreeNode[];
@@ -264,6 +268,7 @@ function FolderLevel({
   runbookCounts?: ReadonlyMap<string, number>;
   rackCounts?: ReadonlyMap<string, number>;
   ipPlanCounts?: ReadonlyMap<string, number>;
+  siteCounts?: ReadonlyMap<string, number>;
   bookmarked?: ReadonlySet<string>;
 }) {
   const library = useLibraryActions();
@@ -280,7 +285,8 @@ function FolderLevel({
         const runbooks = runbookCounts?.get(folder.path) ?? 0;
         const racks = rackCounts?.get(folder.path) ?? 0;
         const plans = ipPlanCounts?.get(folder.path) ?? 0;
-        const counted = cables > 0 || circuits > 0 || runbooks > 0 || racks > 0 || plans > 0;
+        const sites = siteCounts?.get(folder.path) ?? 0;
+        const counted = cables > 0 || circuits > 0 || runbooks > 0 || racks > 0 || plans > 0 || sites > 0;
         const expanded = expandable && !collapsed.has(folder.path);
         const active = currentPath === folder.path;
         const highlighted = dropHighlight?.path === folder.path;
@@ -354,6 +360,7 @@ function FolderLevel({
                 runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
                 bookmarked={bookmarked}
               />
             ) : null}

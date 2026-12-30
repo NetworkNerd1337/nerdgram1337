@@ -9,7 +9,7 @@ import type { TrashItem, TreeNode } from "../types";
 import { ListPager, useListPager } from "./ListPager";
 
 type TrashSort = "newest" | "oldest" | "name" | "type";
-type TrashTypeFilter = "all" | "diagram" | "cable" | "circuits" | "runbook" | "racks" | "ipplan" | "folder";
+type TrashTypeFilter = "all" | "diagram" | "cable" | "circuits" | "runbook" | "racks" | "ipplan" | "site" | "folder";
 
 function typeLabel(item: TrashItem): string {
   if (item.type === "folder") return "Folder";
@@ -18,6 +18,7 @@ function typeLabel(item: TrashItem): string {
   if (item.kind === "runbook") return "Change runbook";
   if (item.kind === "racks") return "Rack elevation";
   if (item.kind === "ipplan") return "IP and VLAN plan";
+  if (item.kind === "site") return "Site package";
   return "Diagram";
 }
 
@@ -28,6 +29,7 @@ function typeKey(item: TrashItem): TrashTypeFilter {
   if (item.kind === "runbook") return "runbook";
   if (item.kind === "racks") return "racks";
   if (item.kind === "ipplan") return "ipplan";
+  if (item.kind === "site") return "site";
   return "diagram";
 }
 
@@ -186,6 +188,7 @@ export function TrashList({
               ["runbook", "Change runbooks"],
               ["racks", "Rack elevations"],
               ["ipplan", "IP and VLAN plans"],
+              ["site", "Site packages"],
               ["folder", "Folders"],
             ] as const
           ).map(([value, label]) => (

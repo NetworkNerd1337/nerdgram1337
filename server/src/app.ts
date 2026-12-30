@@ -30,6 +30,9 @@ import * as racksUserTemplates from "./racks/userTemplates.js";
 import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
+import { isSitePath } from "./sites/model.js";
+import { registerSiteRoutes } from "./sites/routes.js";
+import { restoreSiteRevision } from "./sites/store.js";
 import { readImpact, searchImpactSubjects } from "./impactStore.js";
 import { readCircuitEnds } from "./circuits/endsStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
@@ -212,7 +215,7 @@ function walkDiagramFiles(nodes: DiagramFile[]): DiagramFile[] {
 /** The text checks take a 5 MB file, which is longer once it is JSON. */
 const TEXT_CHECK = /^\/api\/(?:v1\/)?(?:cablemaps\/check-neighbors|ipplans\/check-config)$/;
 
-const V1_TOOL_WRITE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans)(\/import)?$/;
+const V1_TOOL_WRITE = /^\/api\/v1\/(cablemaps|circuits|runbooks|racks|ipplans|sites)(\/import)?$/;
 
 const DEFAULT_PAGE_RATE: RateLimit = { limit: 600, windowMs: 60_000 };
 
@@ -1978,6 +1981,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  registerSiteRoutes(app);
+
   for (const [segment, kind, label] of [
     ["cablemaps", "cable", "Cable ID"],
     ["circuits", "circuit", "circuit ID"],
@@ -2119,7 +2124,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const token = typeof req.body?.lockToken === "string" ? req.body.lockToken : null;
-      const result = isIpPlanPath(filePath)
+      const result = isSitePath(filePath)
+        ? await restoreSiteRevision(filePath, id, token)
+        : isIpPlanPath(filePath)
         ? await ipPlans.restoreIpPlanRevision(filePath, id, token)
         : isRacksPath(filePath)
         ? await rackElevations.restoreRackElevationRevision(filePath, id, token)
@@ -2156,11 +2163,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       !lower.endsWith(".circuits.json") &&
       !lower.endsWith(".runbook.json") &&
       !lower.endsWith(".racks.json") &&
-      !lower.endsWith(".ipplan.json")
+      !lower.endsWith(".ipplan.json") &&
+      !lower.endsWith(".site.json")
     ) {
       throw Object.assign(
         new Error(
-          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, .runbook.json change runbooks, .racks.json rack elevations, and .ipplan.json IP and VLAN plans can be locked",
+          "Only .mmd diagrams, .cablemap.json cable maps, .circuits.json circuit inventories, .runbook.json change runbooks, .racks.json rack elevations, .ipplan.json IP and VLAN plans, and .site.json site packages can be locked",
         ),
         {
           status: 400,

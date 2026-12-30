@@ -8,6 +8,7 @@ import { listCircuitInventories, readCircuitInventory } from "./circuits/store.j
 import { parseDiagram } from "./frontMatter.js";
 import { readDiagramSourcesWithHash } from "./fsStore.js";
 import { listIpPlans, readIpPlan } from "./ipplans/store.js";
+import { listSites, readSite } from "./sites/store.js";
 import { listRackElevations, readRackElevation } from "./racks/store.js";
 import { warnUnreadable, type UnreadableDiagram } from "./readError.js";
 import { listRunbooks, readRunbook } from "./runbooks/store.js";
@@ -31,7 +32,7 @@ export function readFindRequest(query: Record<string, unknown>): { query: FindQu
   const parsed = parseFindQuery(raw);
   if (!parsed) throw httpFail(400, "q needs at least two characters.", "invalid");
   const kinds = parseFindKinds(query.kinds);
-  if (!kinds) throw httpFail(400, "kinds must list diagram, cablemap, circuits, runbook, racks, or ipplan.", "invalid");
+  if (!kinds) throw httpFail(400, "kinds must list diagram, cablemap, circuits, runbook, racks, ipplan, or site.", "invalid");
   return { query: parsed, kinds };
 }
 
@@ -90,6 +91,10 @@ export async function readLibrarySources(kinds: readonly FindKind[]): Promise<Lo
   if (wanted.has("ipplan")) {
     const plans = await readEach((await listIpPlans()).map((item) => item.path), readIpPlan);
     for (const item of plans) sources.push({ kind: "ipplan", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
+  }
+  if (wanted.has("site")) {
+    const sites = await readEach((await listSites()).map((item) => item.path), readSite);
+    for (const item of sites) sources.push({ kind: "site", path: item.path, name: item.document.name, document: item.document, hash: item.hash });
   }
   return sources;
 }

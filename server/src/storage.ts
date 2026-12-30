@@ -256,6 +256,8 @@ export function insertSuffix(relativePath: string, suffix: string): string {
     ? `${base.slice(0, -".racks.json".length)}${suffix}.racks.json`
     : lower.endsWith(".ipplan.json")
     ? `${base.slice(0, -".ipplan.json".length)}${suffix}.ipplan.json`
+    : lower.endsWith(".site.json")
+    ? `${base.slice(0, -".site.json".length)}${suffix}.site.json`
     : lower.endsWith(".mmd")
     ? `${base.slice(0, -".mmd".length)}${suffix}.mmd`
     : dataExt

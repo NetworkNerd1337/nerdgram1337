@@ -19,7 +19,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { DashboardAutoRefresh } from "../components/DashboardAutoRefresh";
 import { DashboardBanner } from "../components/DashboardBanner";
 import { noticeAfterTick } from "../lib/dashboardBanner";
-import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_IPPLANS_OPEN_KEY, DASHBOARD_IPPLANS_PAGE_KEY, DASHBOARD_SEARCH_IPPLANS_PAGE_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
+import { DASHBOARD_CABLES_OPEN_KEY, DASHBOARD_CABLES_PAGE_KEY, DASHBOARD_CIRCUITS_OPEN_KEY, DASHBOARD_CIRCUITS_PAGE_KEY, DASHBOARD_SEARCH_CIRCUITS_PAGE_KEY, DASHBOARD_RUNBOOKS_OPEN_KEY, DASHBOARD_RUNBOOKS_PAGE_KEY, DASHBOARD_SEARCH_RUNBOOKS_PAGE_KEY, DASHBOARD_RACKS_OPEN_KEY, DASHBOARD_RACKS_PAGE_KEY, DASHBOARD_SEARCH_RACKS_PAGE_KEY, DASHBOARD_IPPLANS_OPEN_KEY, DASHBOARD_IPPLANS_PAGE_KEY, DASHBOARD_SEARCH_IPPLANS_PAGE_KEY, DASHBOARD_SITES_OPEN_KEY, DASHBOARD_SITES_PAGE_KEY, DASHBOARD_SEARCH_SITES_PAGE_KEY, DASHBOARD_DIAGRAMS_OPEN_KEY, DASHBOARD_DIAGRAMS_PAGE_KEY, DASHBOARD_FOLDERS_OPEN_KEY, DASHBOARD_FOLDERS_PAGE_KEY, DASHBOARD_SEARCH_CABLES_PAGE_KEY, DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY, DashboardSection, browserStorage, readDashboardPageSize, readDashboardView, writeDashboardPageSize, writeDashboardView, type DashboardView } from "../components/DashboardSection";
 import { useListPager, type PageSize } from "../components/ListPager";
 import { PagerBar } from "../components/SectionPager";
 import { ImportButton } from "../components/ImportButton";
@@ -60,11 +60,11 @@ import { useUndoToasts } from "../hooks/useUndoToasts";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { LibraryActionsContext, useLibraryActions, type LibraryActions } from "../lib/libraryActionsContext";
 import { libraryContextMenu, type LibraryMenuItem } from "../lib/libraryMenu";
-import { fileMenuItems, folderMenuItems } from "../lib/libraryMenuItems";
+import { addToSiteAction, fileMenuItems, folderMenuItems } from "../lib/libraryMenuItems";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { NO_CABLE_MAPS, cableMapEditHref, cableMapPresentHref } from "../lib/cablePaths";
 import { CABLE_TEMPLATES_HREF, cableCountsByFolder, cableMapsInFolder, cableMapsMatching, cableMatchReason, isCableMapFile, sortCableMaps } from "../lib/cableLibrary";
-import type { CableMapIndex, CircuitInventoryIndex, IpPlanIndex, RacksIndex, RunbookIndex } from "../hooks/useWorkspace";
+import type { CableMapIndex, CircuitInventoryIndex, IpPlanIndex, RacksIndex, RunbookIndex, SiteIndex } from "../hooks/useWorkspace";
 import { NO_RUNBOOKS, RUNBOOKS_HOME, runbookEditHref, runbookPresentHref } from "../lib/runbookPaths";
 import {
   isRunbookFile,
@@ -84,6 +84,7 @@ import {
   sortRackElevations,
 } from "../lib/rackLibrary";
 import { IPPLAN_HOME, NO_IPPLANS, ipPlanEditHref, ipPlanPresentHref } from "../lib/ipPlanPaths";
+import { isSitePath, SITES_HOME, NO_SITES, siteEditHref, sitePresentHref } from "../lib/sitePaths";
 import {
   ipPlanCountsByFolder,
   ipPlanMatchReason,
@@ -92,6 +93,14 @@ import {
   isIpPlanFile,
   sortIpPlans,
 } from "../lib/ipPlanLibrary";
+import {
+  siteCountsByFolder,
+  siteMatchReason,
+  sitesInFolder,
+  sitesMatching,
+  isSiteFile,
+  sortSites,
+} from "../lib/siteLibrary";
 import { NO_CIRCUIT_INVENTORIES, CIRCUITS_HOME, circuitInventoryEditHref, circuitInventoryPresentHref } from "../lib/circuitPaths";
 import {
   circuitCountsByFolder,
@@ -140,6 +149,7 @@ import {
   joinPath,
   presentHref,
 } from "../lib/paths";
+import { askAboutLinks, brokenLinksText } from "../lib/linkPrompts";
 import { pageTitle } from "../lib/pageTitle";
 import {
   DASHBOARD_FIND_KINDS,
@@ -216,12 +226,13 @@ export function DashboardPage() {
   const presentFile = (path: string) => {
     startPresentation(() => navigate(presentHref(path)));
   };
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, sites: loadedSites, favorites, bookmarks, saveBookmarks, revision, loading, error, refresh, refreshQuiet, toggleFavorite } = useWorkspace();
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const circuitInventories = (loadedInventories ?? NO_CIRCUIT_INVENTORIES) as CircuitInventoryIndex[];
   const runbooks = (loadedRunbooks ?? NO_RUNBOOKS) as RunbookIndex[];
   const rackElevations = (loadedRacks ?? NO_RACKS) as RacksIndex[];
   const ipPlans = (loadedIpPlans ?? NO_IPPLANS) as IpPlanIndex[];
+  const sites = (loadedSites ?? NO_SITES) as SiteIndex[];
   const sidebar = useSidebarWidth();
   const [search, setSearch] = useState("");
   const [namesOnly, setNamesOnly] = useState(false);
@@ -267,6 +278,13 @@ export function DashboardPage() {
     setIpPlansOpen(next);
     writeFlag(browserStorage(), DASHBOARD_IPPLANS_OPEN_KEY, next);
   };
+  const [sitesOpen, setSitesOpen] = useState(() =>
+    readFlag(browserStorage(), DASHBOARD_SITES_OPEN_KEY, true)
+  );
+  const onSitesToggle = (next: boolean) => {
+    setSitesOpen(next);
+    writeFlag(browserStorage(), DASHBOARD_SITES_OPEN_KEY, next);
+  };
   const onRunbooksToggle = (next: boolean) => {
     setRunbooksOpen(next);
     writeFlag(browserStorage(), DASHBOARD_RUNBOOKS_OPEN_KEY, next);
@@ -295,6 +313,7 @@ export function DashboardPage() {
     setRunbooksOpen(open);
     setRacksOpen(open);
     setIpPlansOpen(open);
+    setSitesOpen(open);
     const storage = browserStorage();
     writeFlag(storage, DASHBOARD_FOLDERS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_DIAGRAMS_OPEN_KEY, open);
@@ -303,6 +322,7 @@ export function DashboardPage() {
     writeFlag(storage, DASHBOARD_RUNBOOKS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_RACKS_OPEN_KEY, open);
     writeFlag(storage, DASHBOARD_IPPLANS_OPEN_KEY, open);
+    writeFlag(storage, DASHBOARD_SITES_OPEN_KEY, open);
   };
   const [view, setView] = useState<DashboardView>(() => readDashboardView(browserStorage()));
   const chooseView = (next: DashboardView) => {
@@ -498,8 +518,9 @@ export function DashboardPage() {
         ...runbooksInFolder(runbooks, folder).map((runbook) => ({ tags: runbook.tags ?? [] })),
         ...racksInFolder(rackElevations, folder).map((elevation) => ({ tags: elevation.tags ?? [] })),
         ...ipPlansInFolder(ipPlans, folder).map((plan) => ({ tags: plan.tags ?? [] })),
+        ...sitesInFolder(sites, folder).map((site) => ({ tags: site.tags ?? [] })),
       ]),
-    [cableMaps, circuitInventories, files, folder, ipPlans, metaByPath, rackElevations, runbooks],
+    [cableMaps, circuitInventories, files, folder, ipPlans, metaByPath, rackElevations, runbooks, sites],
   );
   const folderTagKey = folderTags.map((item) => item.tag).join("\0");
   useEffect(() => {
@@ -548,6 +569,7 @@ export function DashboardPage() {
   const runbookValues = valueIndex.get("runbook");
   const rackValues = valueIndex.get("racks");
   const ipPlanValues = valueIndex.get("ipplan");
+  const siteValues = valueIndex.get("site");
   const cableQueryHits = query
     ? sortCableMaps(withValueHits(cableMapsMatching(cableMaps, query, namesOnly), cableMaps, cableValues).filter(cableAllowsTag))
     : [];
@@ -570,7 +592,10 @@ export function DashboardPage() {
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const ipPlanQueryHits = query ? sortIpPlans(withValueHits(ipPlansMatching(ipPlans, query, namesOnly), ipPlans, ipPlanValues).filter(cableAllowsTag)) : [];
   const ipPlanFolderHits = query ? [] : sortIpPlans(ipPlansInFolder(ipPlans, folder).filter(cableAllowsTag));
+  const siteQueryHits = query ? sortSites(withValueHits(sitesMatching(sites, query, namesOnly), sites, siteValues).filter(cableAllowsTag)) : [];
+  const siteFolderHits = query ? [] : sortSites(sitesInFolder(sites, folder).filter(cableAllowsTag));
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
+  const siteCounts = useMemo(() => siteCountsByFolder(sites), [sites]);
   const folderSelectItems: SelectableItem[] = query ? [] : folders.map((item) => ({ path: item.path, kind: "folder" }));
   const diagramSelectItems: SelectableItem[] = (query ? (searchFiltered ?? freshSearch?.hits ?? []) : shownFiles).map((item) => ({
     path: item.path,
@@ -596,13 +621,17 @@ export function DashboardPage() {
     path: plan.path,
     kind: "ipplans" as const,
   }));
+  const siteSelectItems: SelectableItem[] = (query ? siteQueryHits : siteFolderHits).map((site) => ({
+    path: site.path,
+    kind: "sites" as const,
+  }));
   const visibleSelection = useMemo(() => {
     const paths = new Set<string>();
-    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems, ...runbookSelectItems, ...rackSelectItems, ...ipPlanSelectItems]) {
+    for (const item of [...folderSelectItems, ...diagramSelectItems, ...cableSelectItems, ...circuitSelectItems, ...runbookSelectItems, ...rackSelectItems, ...ipPlanSelectItems, ...siteSelectItems]) {
       paths.add(item.path);
     }
     return paths;
-  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems, runbookSelectItems, rackSelectItems, ipPlanSelectItems]);
+  }, [folderSelectItems, diagramSelectItems, cableSelectItems, circuitSelectItems, runbookSelectItems, rackSelectItems, ipPlanSelectItems, siteSelectItems]);
   useEffect(() => {
     setSelected((current) => {
       const next = keepVisible(current, visibleSelection);
@@ -645,6 +674,8 @@ export function DashboardPage() {
     selectAnchor.current = { section, path: item.path };
     if (gesture.metaKey || gesture.ctrlKey) setSelectMode(true);
   };
+  /** The selected documents a site package can link. Folders and packages are left out. */
+  const siteSelection = selected.flatMap((item) => (item.kind === "folder" || item.kind === "sites" ? [] : [item.path]));
   /** Right-click on one of several selected items acts on all of them, with what the selection bar offers. */
   const bulkMenu = (path: string) =>
     selected.length > 1 && selectedPaths.has(path)
@@ -653,6 +684,7 @@ export function DashboardPage() {
           items: [
             { label: "Move to folder", onSelect: () => setBulkMoveOpen(true) },
             { label: "Tag", onSelect: () => setBulkTagOpen(true) },
+            ...(siteSelection.length > 0 ? [{ label: "Add to site package", onSelect: () => itemActions.addToSite(siteSelection) }] : []),
             { label: "Move to trash", onSelect: () => void runBulkTrash(), danger: true, separated: true },
             { label: "Clear selection", onSelect: clearSelection, separated: true },
           ],
@@ -694,6 +726,10 @@ export function DashboardPage() {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_IPPLANS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_IPPLANS_PAGE_KEY),
   });
+  const sitePager = useListPager(siteFolderHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SITES_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SITES_PAGE_KEY),
+  });
   const searchPagerSource: readonly (DiagramSearchHit | number)[] = searchFiltered ?? searchPlaceholders;
   const searchDiagramPager = useListPager(searchPagerSource, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_DIAGRAMS_PAGE_KEY),
@@ -718,6 +754,10 @@ export function DashboardPage() {
   const searchIpPlanPager = useListPager(ipPlanQueryHits, {
     initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_IPPLANS_PAGE_KEY),
     onPageSize: rememberPageSize(DASHBOARD_SEARCH_IPPLANS_PAGE_KEY),
+  });
+  const searchSitePager = useListPager(siteQueryHits, {
+    initialPageSize: readDashboardPageSize(browserStorage(), DASHBOARD_SEARCH_SITES_PAGE_KEY),
+    onPageSize: rememberPageSize(DASHBOARD_SEARCH_SITES_PAGE_KEY),
   });
   const visibleSearch: DiagramSearchHit[] = freshSearch?.gathered
     ? searchDiagramPager.items.filter((item): item is DiagramSearchHit => typeof item !== "number")
@@ -750,7 +790,8 @@ export function DashboardPage() {
     runbookPager.resetPage();
     rackPager.resetPage();
     ipPlanPager.resetPage();
-  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage, runbookPager.resetPage, rackPager.resetPage, ipPlanPager.resetPage]);
+    sitePager.resetPage();
+  }, [browseKey, folderPager.resetPage, filePager.resetPage, cablePager.resetPage, circuitPager.resetPage, runbookPager.resetPage, rackPager.resetPage, ipPlanPager.resetPage, sitePager.resetPage]);
   useEffect(() => {
     searchDiagramPager.resetPage();
     searchCablePager.resetPage();
@@ -758,7 +799,8 @@ export function DashboardPage() {
     searchRunbookPager.resetPage();
     searchRackPager.resetPage();
     searchIpPlanPager.resetPage();
-  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage, searchRunbookPager.resetPage, searchRackPager.resetPage, searchIpPlanPager.resetPage]);
+    searchSitePager.resetPage();
+  }, [searchKey, searchDiagramPager.resetPage, searchCablePager.resetPage, searchCircuitPager.resetPage, searchRunbookPager.resetPage, searchRackPager.resetPage, searchIpPlanPager.resetPage, searchSitePager.resetPage]);
 
   const searchPageSize = searchDiagramPager.pageSize;
   const searchServerPage = gatherSearch || searchPageSize === "all" ? 0 : searchDiagramPager.safePage;
@@ -904,6 +946,7 @@ export function DashboardPage() {
     move: itemActions.move,
     duplicate: (path) => void itemActions.duplicate(path),
     trash: (path) => void itemActions.trash(path),
+    addToSite: itemActions.addToSite,
     offerUndo,
   };
 
@@ -1117,6 +1160,16 @@ export function DashboardPage() {
         const written = await api.writeIpPlan(item.path, document, { expectedHash: file.hash });
         return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
       }
+      if (item.kind === "sites") {
+        const file = await api.readSite(item.path);
+        const previous = file.document.tags ?? [];
+        const next = mode === "add" ? (previous.some(same) ? previous : [...previous, tag]) : previous.filter((value) => !same(value));
+        const document = { ...file.document };
+        if (next.length === 0) delete document.tags;
+        else document.tags = next;
+        const written = await api.writeSite(item.path, document, { expectedHash: file.hash });
+        return { ok: true, previousTags: previous, nextTags: next, hash: written.hash };
+      }
       if (item.kind === "racks") {
         const file = await api.readRackElevation(item.path);
         const previous = file.document.tags ?? [];
@@ -1180,6 +1233,11 @@ export function DashboardPage() {
           return { ok: true, from: item.path };
         }
         if (err instanceof ApiError && err.code === "linked") {
+          // A package in the same selection goes to the trash too, so only the others are asked about.
+          const sites = (err.files ?? []).filter((file) => isSitePath(file) && !selected.some((entry) => entry.path === file));
+          if (sites.length > 0 && !(await askAboutLinks(brokenLinksText(sites), sites, "Move to trash anyway"))) {
+            return { ok: false, reason: "Kept, because a site package uses it." };
+          }
           await api.delete(item.path, true);
           return { ok: true, from: item.path };
         }
@@ -1287,7 +1345,9 @@ export function DashboardPage() {
                     ? "racks"
                     : isIpPlanFile(entry.path)
                       ? "ipplans"
-                      : "diagram",
+                      : isSiteFile(entry.path)
+                        ? "sites"
+                        : "diagram",
       }));
       void runBulkMove(toFolder, moving);
       return;
@@ -1451,8 +1511,9 @@ export function DashboardPage() {
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
     for (const plan of ipPlans) paths.add(plan.path);
+    for (const site of sites) paths.add(site.path);
     return paths;
-  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, sites, rackElevations, runbooks, tree]);
   useEffect(() => {
     if (loading) return;
     const pruned = pruneRecent(readRecent(browserStore()), knownPaths);
@@ -1577,6 +1638,7 @@ export function DashboardPage() {
         runbooks={runbooks}
         rackElevations={rackElevations}
         ipPlans={ipPlans}
+        sites={sites}
         attentionCount={problemCount}
         currentFolder={showTrash ? "__other__" : folder}
         search={search}
@@ -1609,6 +1671,7 @@ export function DashboardPage() {
         runbookCounts={runbookCounts}
         rackCounts={rackCounts}
         ipPlanCounts={ipPlanCounts}
+        siteCounts={siteCounts}
       />
       }
     >
@@ -1792,12 +1855,12 @@ export function DashboardPage() {
           <>
             <div className="section-title">
               {freshSearch
-                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length === 1 ? "" : "es"}`
+                ? `${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length + siteQueryHits.length} match${diagramMatchCount + cableQueryHits.length + circuitQueryHits.length + runbookQueryHits.length + rackQueryHits.length + ipPlanQueryHits.length + siteQueryHits.length === 1 ? "" : "es"}`
                 : "Searching…"}
             </div>
             {searchError ? <div className="error-banner">{searchError}</div> : null}
             {searching && !freshSearch ? <p>Searching…</p> : null}
-            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 && runbookQueryHits.length === 0 && rackQueryHits.length === 0 && ipPlanQueryHits.length === 0 ? (
+            {freshSearch && diagramMatchCount === 0 && cableQueryHits.length === 0 && circuitQueryHits.length === 0 && runbookQueryHits.length === 0 && rackQueryHits.length === 0 && ipPlanQueryHits.length === 0 && siteQueryHits.length === 0 ? (
               <div className="empty-state">Nothing matches that search.</div>
             ) : null}
             {diagramMatchCount > 0 ? (
@@ -2125,6 +2188,55 @@ export function DashboardPage() {
                 />
               </DashboardSection>
             ) : null}
+            {siteQueryHits.length > 0 ? (
+              <DashboardSection
+                id="dashboard-sites-search"
+                title="Site packages"
+                count={siteQueryHits.length}
+                storageKey={DASHBOARD_SITES_OPEN_KEY}
+                scrollRef={searchSitePager.attachScroll}
+              >
+                {showSelect ? (
+                  <SelectAllButton
+                    count={siteQueryHits.length}
+                    checked={sectionAllSelected(selected, siteSelectItems)}
+                    onClick={() =>
+                      setSelected((current) => selectAll(current, siteSelectItems, !sectionAllSelected(current, siteSelectItems)))
+                    }
+                  />
+                ) : null}
+                <SiteCards
+                  sites={searchSitePager.items}
+                  query={query}
+                  namesOnly={namesOnly}
+                  valueMatches={siteValues}
+                  view={view}
+                  favorited={(item) => favorites.includes(item)}
+                  dragPath={dragPath}
+                  onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                  onDragEnd={endDrag}
+                  onDragOver={rejectFileDrop}
+                  onDrop={dropOnFile}
+                  onFavorite={(item) => void toggleFavorite(item)}
+                  onPresent={(item) => startPresentation(() => navigate(sitePresentHref(item)))}
+                  onRename={(item) => itemActions.rename(item, false)}
+                  onMove={(item) => itemActions.move(item, false)}
+                  onDuplicate={(item) => void itemActions.duplicate(item)}
+                  onDelete={(item) => void itemActions.trash(item)}
+                  onShare={(item) => itemActions.share(item)}
+                  onTag={toggleTag}
+                  selectFor={(item, name) =>
+                    selectProps("search-sites", siteSelectItems, { path: item, kind: "sites" }, `Select site package ${name}`)
+                  }
+                />
+                <PagerBar
+                  pager={searchSitePager}
+                  count={siteQueryHits.length}
+                  selectLabel="Search site packages per page"
+                  navLabel="Search site package pages"
+                />
+              </DashboardSection>
+            ) : null}
           </>
         ) : (
           <>
@@ -2132,7 +2244,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0 && siteFolderHits.length === 0}
               onClick={() => foldAll(true)}
             >
               Expand all
@@ -2140,7 +2252,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="tree-fold-button"
-              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0}
+              disabled={folders.length === 0 && shownFiles.length === 0 && cableFolderHits.length === 0 && circuitFolderHits.length === 0 && runbookFolderHits.length === 0 && rackFolderHits.length === 0 && ipPlanFolderHits.length === 0 && siteFolderHits.length === 0}
               onClick={() => foldAll(false)}
             >
               Collapse all
@@ -2188,6 +2300,7 @@ export function DashboardPage() {
                         runbooks={runbookCounts.get(item.path) ?? 0}
                         rackElevations={rackCounts.get(item.path) ?? 0}
                         ipPlans={ipPlanCounts.get(item.path) ?? 0}
+                        sites={siteCounts.get(item.path) ?? 0}
                         {...selectProps("folders", folderSelectItems, { path: item.path, kind: "folder" }, `Select folder ${item.name}`)}
                       />
                     );
@@ -2528,6 +2641,55 @@ export function DashboardPage() {
               ipPlansOpen,
               onIpPlansToggle
             )}
+            {browseSection(
+              {
+                id: "dashboard-sites",
+                title: "Site packages",
+                count: siteFolderHits.length,
+                storageKey: DASHBOARD_SITES_OPEN_KEY,
+                scrollRef: sitePager.attachScroll,
+              },
+              <>
+              {showSelect ? (
+                <SelectAllButton
+                  count={siteFolderHits.length}
+                  checked={sectionAllSelected(selected, siteSelectItems)}
+                  onClick={() =>
+                    setSelected((current) => selectAll(current, siteSelectItems, !sectionAllSelected(current, siteSelectItems)))
+                  }
+                />
+              ) : null}
+              <SiteCards
+                sites={sitePager.items}
+                view={view}
+                favorited={(item) => favorites.includes(item)}
+                dragPath={dragPath}
+                onDragStart={(event, item) => startDrag(event, { path: item, type: "file" })}
+                onDragEnd={endDrag}
+                onDragOver={rejectFileDrop}
+                onDrop={dropOnFile}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPresent={(item) => startPresentation(() => navigate(sitePresentHref(item)))}
+                onRename={(item) => itemActions.rename(item, false)}
+                onMove={(item) => itemActions.move(item, false)}
+                onDuplicate={(item) => void itemActions.duplicate(item)}
+                onDelete={(item) => void itemActions.trash(item)}
+                onShare={(item) => itemActions.share(item)}
+                onTag={toggleTag}
+                selectFor={(item, name) =>
+                  selectProps("sites", siteSelectItems, { path: item, kind: "sites" }, `Select site package ${name}`)
+                }
+              />
+              <PagerBar
+                pager={sitePager}
+                count={siteFolderHits.length}
+                selectLabel="Site packages per page"
+                navLabel="Site package pages"
+              />
+              </>,
+              sitesOpen,
+              onSitesToggle
+            )}
           </>
         )}
         {!showTrash ? (
@@ -2535,6 +2697,7 @@ export function DashboardPage() {
             selected={selected}
             onMove={() => setBulkMoveOpen(true)}
             onTag={() => setBulkTagOpen(true)}
+            onAddToSite={siteSelection.length > 0 ? () => itemActions.addToSite(siteSelection) : undefined}
             onTrash={() => void runBulkTrash()}
             onClear={clearSelection}
           />
@@ -2567,6 +2730,8 @@ export function DashboardPage() {
                       ? rackElevations.find((elevation) => elevation.path === item.path)?.tags ?? []
                     : item.kind === "ipplans"
                       ? ipPlans.find((plan) => plan.path === item.path)?.tags ?? []
+                    : item.kind === "sites"
+                      ? sites.find((site) => site.path === item.path)?.tags ?? []
                     : metaByPath.get(item.path)?.tags ?? [];
               return [tags];
             }),
@@ -2801,6 +2966,7 @@ export function DiagramCard({
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
+  const library = useLibraryActions();
   const libraryHealth = useContext(LibraryHealthContext);
   const problems = ownProblems ?? libraryHealth?.get(path);
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
@@ -2808,7 +2974,7 @@ export function DiagramCard({
   const menuTitle = bulkMenu?.title ?? label.name;
   const menuItems = () =>
     bulkMenu?.items ??
-    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onRename, onMove, onDuplicate, onDelete });
+    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onAddToSite: addToSiteAction(library, path), onRename, onMove, onDuplicate, onDelete });
   const [thumbStatus, setThumbStatus] = useState<ThumbnailStatus | null>(null);
   const onThumbStatus = useCallback((status: ThumbnailStatus) => {
     setThumbStatus((current) => (current === status ? current : status));
@@ -2951,6 +3117,7 @@ export function ListRow({
   onToggleSelect?: () => void;
   onModifySelect?: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
 }) {
+  const library = useLibraryActions();
   const libraryHealth = useContext(LibraryHealthContext);
   const problems = ownProblems ?? libraryHealth?.get(path);
   const label = diagramCardLabel(path, meta?.title ?? match?.title);
@@ -2958,7 +3125,7 @@ export function ListRow({
   const menuTitle = bulkMenu?.title ?? label.name;
   const menuItems = () =>
     bulkMenu?.items ??
-    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onRename, onMove, onDuplicate, onDelete });
+    fileMenuItems({ href, onOpen: () => navigate(href), favorited, onPresent, onFavorite, onShare, onAddToSite: addToSiteAction(library, path), onRename, onMove, onDuplicate, onDelete });
   const health = diagramSurfaceHealth({
     errors: problems?.errors,
     warnings: problems?.warnings,
@@ -3064,6 +3231,7 @@ function FolderCard({
   runbooks = 0,
   rackElevations = 0,
   ipPlans = 0,
+  sites = 0,
   selected = false,
   showSelect = false,
   selectLabel,
@@ -3088,6 +3256,7 @@ function FolderCard({
   runbooks?: number;
   rackElevations?: number;
   ipPlans?: number;
+  sites?: number;
   selected?: boolean;
   showSelect?: boolean;
   selectLabel?: string;
@@ -3156,7 +3325,7 @@ function FolderCard({
           <span className="folder-glyph" aria-hidden="true" />
           <span className="folder-card-name">{node.name}</span>
         </h3>
-        <p>{folderCountLabel(node, cableMaps, circuitInventories, runbooks, rackElevations, ipPlans)}</p>
+        <p>{folderCountLabel(node, cableMaps, circuitInventories, runbooks, rackElevations, ipPlans, sites)}</p>
       </button>
       <div className="card-body">
         <ItemActions
@@ -3792,6 +3961,131 @@ export function IpPlanCards({
       <ListRow key={plan.path} {...shared} />
     ) : (
       <DiagramCard key={plan.path} {...shared} previewSvg={plan.preview || IPPLAN_PREVIEW} />
+    );
+  });
+  return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;
+}
+
+const SITE_PREVIEW =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">site package</text></svg>`;
+
+export function SiteCards({
+  sites,
+  view,
+  favorited,
+  dragPath,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
+  onFavorite,
+  onPresent,
+  onRename,
+  onMove,
+  onDuplicate,
+  onDelete,
+  onShare,
+  onTag,
+  selectFor,
+  query = "",
+  namesOnly = false,
+  valueMatches,
+}: {
+  sites: SiteIndex[];
+  view: "grid" | "list";
+  query?: string;
+  namesOnly?: boolean;
+  /** Value matches from the library search, by path. */
+  valueMatches?: ReadonlyMap<string, FindDocument>;
+  favorited: (path: string) => boolean;
+  dragPath: string | null;
+  onDragStart: (event: DragEvent<HTMLElement>, path: string) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragPayload) => void;
+  onDrop: (event: DragPayload) => void;
+  onFavorite: (path: string) => void;
+  onPresent: (path: string) => void;
+  onRename: (path: string) => void;
+  onMove: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDelete: (path: string) => void;
+  onShare?: (path: string) => void;
+  onTag: (tag: string) => void;
+  selectFor?: (path: string, name: string) => {
+    selected: boolean;
+    showSelect: boolean;
+    selectLabel: string;
+    bulkMenu?: BulkMenu;
+    onToggleSelect: () => void;
+    onModifySelect: (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => void;
+  };
+}) {
+  if (sites.length === 0) {
+    return (
+      <div className="empty-state">
+        No site packages here yet. <Link to={`${SITES_HOME}/new`}>Start a site package</Link>
+      </div>
+    );
+  }
+  const cards = sites.map((site) => {
+    const shared = {
+      path: site.path,
+      href: siteEditHref(site.path) + cardValueSearch(siteMatchReason(site, query, namesOnly), valueMatches?.get(site.path), query),
+      meta: {
+        path: site.path,
+        // File name only, as on cable map cards.
+        title: null,
+        description: "",
+        notes: "",
+        tags: site.tags ?? [],
+        theme: null,
+        look: null,
+        layout: null,
+        malformed: false,
+        error: null,
+        errorLine: null,
+        cacheKey: `${site.path}:${site.mtimeMs}`,
+      },
+      onTag,
+      mtimeMs: site.mtimeMs,
+      favorited: favorited(site.path),
+      dragging: dragPath === site.path,
+      onDragStart: (event: DragEvent<HTMLElement>) => onDragStart(event, site.path),
+      onDragEnd,
+      onDragOver,
+      onDrop,
+      onFavorite: () => onFavorite(site.path),
+      onPresent: () => onPresent(site.path),
+      onRename: () => onRename(site.path),
+      onMove: () => onMove(site.path),
+      onDuplicate: () => onDuplicate(site.path),
+      onDelete: () => onDelete(site.path),
+      onShare: onShare ? () => onShare(site.path) : undefined,
+      ...(selectFor ? selectFor(site.path, site.name) : {}),
+      match: query.trim()
+        ? (() => {
+            const reason = pickMatchReason(siteMatchReason(site, query, namesOnly), valueMatchReason(valueMatches?.get(site.path), query));
+            if (!reason) return undefined;
+            return {
+              path: site.path,
+              name: site.name,
+              title: null,
+              rank: 0,
+              field: reason.field,
+              element: null,
+              label: reason.label,
+              line: null,
+              snippet: reason.snippet,
+              matchStart: reason.matchStart,
+              matchLength: reason.matchLength,
+            };
+          })()
+        : undefined,
+    };
+    return view === "list" ? (
+      <ListRow key={site.path} {...shared} />
+    ) : (
+      <DiagramCard key={site.path} {...shared} previewSvg={site.preview || SITE_PREVIEW} />
     );
   });
   return view === "list" ? <div className="list-view">{cards}</div> : <div className="card-grid">{cards}</div>;

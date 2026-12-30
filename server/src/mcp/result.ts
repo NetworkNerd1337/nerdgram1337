@@ -8,13 +8,13 @@ import { httpError } from "../httpError.js";
 import { getDataRoot } from "../paths.js";
 
 /**
- * PNG bytes are a render artifact in the temp directory. Diagram writes stay
+ * A picture or an archive is an artifact in the temp directory. Diagram writes stay
  * on the store functions, which keep revisions, locks, and link repair.
  */
-export async function writeRenderPng(bytes: Buffer): Promise<{ filePath: string; uri: string }> {
+export async function writeResultFile(bytes: Buffer, extension: "png" | "zip" | "tar.gz"): Promise<{ filePath: string; uri: string }> {
   const dir = path.join(os.tmpdir(), "nerdgram-mcp");
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-  const filePath = path.join(dir, `${randomUUID()}.png`);
+  const filePath = path.join(dir, `${randomUUID()}.${extension}`);
   await fs.writeFile(filePath, bytes, { mode: 0o600 });
   return { filePath, uri: pathToFileURL(filePath).href };
 }

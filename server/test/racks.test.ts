@@ -507,6 +507,7 @@ describe("rack elevation files", () => {
       runbooks: 0,
       rackElevations: 1,
       ipPlans: 0,
+      sites: 0,
     });
   });
 

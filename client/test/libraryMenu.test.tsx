@@ -66,6 +66,7 @@ vi.mock("../src/api", async () => {
       listRunbooks: async () => ({ runbooks: [] }),
       listRackElevations: async () => ({ elevations: [] }),
       listIpPlans: async () => ({ plans: [] }),
+      listSites: async () => ({ sites: [] }),
     },
   };
 });
@@ -81,7 +82,7 @@ const library: TreeNode[] = [
   file("Edge.mmd"),
 ];
 
-const FILE_ACTIONS = ["Open", "Open in new tab", "Present", "Bookmark", "Share", "Rename", "Move to folder", "Duplicate", "Delete"];
+const FILE_ACTIONS = ["Open", "Open in new tab", "Present", "Bookmark", "Share", "Add to site package", "Rename", "Move to folder", "Duplicate", "Delete"];
 const BOOKMARKED = FILE_ACTIONS.map((label) => (label === "Bookmark" ? "Remove bookmark" : label));
 const FOLDER_ACTIONS = ["Open", "Open in new tab", "New diagram here", "Rename", "Move to folder", "Duplicate", "Delete"];
 
@@ -241,7 +242,7 @@ describe("file and folder menu", () => {
     act(() => void card("Lab")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })));
     rightClick(card("Core.mmd"));
     expect(document.querySelector(".library-menu-title")?.textContent).toBe("2 selected");
-    expect(menuLabels()).toEqual(["Move to folder", "Tag", "Move to trash", "Clear selection"]);
+    expect(menuLabels()).toEqual(["Move to folder", "Tag", "Add to site package", "Move to trash", "Clear selection"]);
     rightClick(card("Edge.mmd"));
     expect(document.querySelectorAll(".library-menu")).toHaveLength(1);
     expect(menuLabels()).toEqual(FILE_ACTIONS);

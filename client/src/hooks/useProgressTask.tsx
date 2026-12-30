@@ -8,8 +8,8 @@ const SHOW_AFTER_MS = 400;
 
 export type Progress = {
   signal: AbortSignal;
-  /** Name a step that cannot be measured, such as a request. */
-  step: (label: string) => void;
+  /** Name a step. `share` is how much of the whole task is done, when that is known. */
+  step: (label: string, share?: number) => void;
   /** Do work that can be measured, in parts, with a percentage. */
   work: <T>(label: string, work: Work<T>) => Promise<T>;
   /** Show the result. The dialog stays up until the page has drawn it. */
@@ -72,7 +72,7 @@ export function useProgressTask(): RunProgress {
     try {
       const value = await task({
         signal: abort.signal,
-        step: (label) => update(label, null),
+        step: (label, share) => update(label, share ?? null),
         work: (label, work) => {
           update(label, 0);
           return workInSlices(work, { signal: abort.signal, onProgress: (share) => update(label, share) });

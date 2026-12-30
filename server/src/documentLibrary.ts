@@ -22,6 +22,8 @@ import { portUsage, type PortUsage } from "./racks/portLinks.js";
 import { readRackElevation } from "./racks/store.js";
 import type { RunbookDocument } from "./runbooks/model.js";
 import { readRunbook } from "./runbooks/store.js";
+import type { SiteDocument } from "./sites/model.js";
+import { readSite } from "./sites/store.js";
 import { circuitDirectory, type CircuitHome } from "./strandCircuits.js";
 import { TOOL_KINDS, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 import type { FindSource } from "./valueFind.js";
@@ -32,6 +34,7 @@ export type ToolDocuments = {
   runbooks: RunbookDocument;
   racks: RackElevationDocument;
   ipplans: IpPlanDocument;
+  sites: SiteDocument;
 };
 
 /** One document file. `stamp` changes when the file does. */
@@ -43,6 +46,7 @@ const READERS: { [K in ToolKind]: (filePath: string) => Promise<{ path: string; 
   runbooks: readRunbook,
   racks: readRackElevation,
   ipplans: readIpPlan,
+  sites: readSite,
 };
 
 /** Every tool document file in the library, sorted by path. Nothing is opened: this reads folders and file times. */
@@ -165,6 +169,8 @@ export const CHECKED_AGAINST: Readonly<Record<ToolKind, readonly ToolKind[]>> = 
   runbooks: [],
   racks: ["ipplans", "cablemaps", "circuits"],
   ipplans: ["racks"],
+  // A package also links diagrams, which are not listed here, so the library-wide pass checks every package each time.
+  sites: [],
 };
 
 /** One text per kind that changes when any document of that kind does. */

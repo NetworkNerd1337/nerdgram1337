@@ -7,6 +7,7 @@ const KINDS: [string, LockDocumentKind][] = [
   [".runbook.json", "change runbook"],
   [".racks.json", "rack elevation"],
   [".ipplan.json", "IP and VLAN plan"],
+  [".site.json", "site package"],
 ];
 
 function kindOf(path: string): LockDocumentKind {

@@ -1,4 +1,5 @@
 import { RunbookTargetUses } from "../components/RunbookTargetUses";
+import { SiteUses } from "../components/SiteUses";
 import { Link } from "react-router-dom";
 import type { IpPlanUsage } from "../../../server/src/ipplans/links.ts";
 import { editorHref } from "../lib/topologyReturn";
@@ -25,11 +26,14 @@ export function IpPlanWhereUsed({
   loading = false,
   error = "",
   onRefresh,
+  path,
 }: {
   usage: IpPlanUsage | null;
   loading?: boolean;
   error?: string;
   onRefresh: () => void;
+  /** The plan's library path. Blank when it has no file yet. */
+  path: string;
 }) {
   const vlanEntries = usage ? Object.entries(usage.vlans).sort((a, b) => Number(a[0]) - Number(b[0])) : [];
   const subnetEntries = usage ? Object.entries(usage.subnets).sort((a, b) => a[0].localeCompare(b[0])) : [];
@@ -163,6 +167,7 @@ export function IpPlanWhereUsed({
         </>
       ) : null}
       {usage ? <RunbookTargetUses runbooks={usage.runbooks} /> : null}
+      {usage && path ? <SiteUses path={path} usage={usage} /> : null}
     </div>
   );
 }

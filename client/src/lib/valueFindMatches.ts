@@ -113,6 +113,7 @@ export const KIND_LABELS: Record<FindKind, string> = {
   runbook: "Change runbook",
   racks: "Rack elevation",
   ipplan: "IP and VLAN plan",
+  site: "Site package",
 };
 
 const KIND_OF_TOOL: Record<ToolKind, FindKind> = {
@@ -121,6 +122,7 @@ const KIND_OF_TOOL: Record<ToolKind, FindKind> = {
   runbooks: "runbook",
   racks: "racks",
   ipplans: "ipplan",
+  sites: "site",
 };
 
 /** The document kind a library path names. Anything that is not a tool document is a diagram. */

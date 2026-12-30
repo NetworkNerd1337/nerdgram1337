@@ -20,7 +20,9 @@ import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { siteCountsByFolder } from "../lib/siteLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
+import { NO_SITES } from "../lib/sitePaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { IMPACT_KIND_LABELS, impactHref } from "../lib/impactLinks";
 import { pageTitle } from "../lib/pageTitle";
@@ -42,7 +44,7 @@ export function ImpactPage() {
   usePageTitle(pageTitle("Impact view"));
   const navigate = useNavigate();
   const sidebar = useSidebarWidth();
-  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
+  const { tree, cableMaps: loadedMaps, circuitInventories: loadedInventories, runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, sites: loadedSites, bookmarks, saveBookmarks, loading, revision } = useWorkspace();
   const { attentionCount } = useDiagramLintSummary(revision);
   const cableMaps = loadedMaps ?? NO_CABLE_MAPS;
   const cableCounts = useMemo(() => cableCountsByFolder(cableMaps), [cableMaps]);
@@ -50,10 +52,12 @@ export function ImpactPage() {
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
+  const sites = loadedSites ?? NO_SITES;
   const circuitCounts = useMemo(() => circuitCountsByFolder(circuitInventories), [circuitInventories]);
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
+  const siteCounts = useMemo(() => siteCountsByFolder(sites), [sites]);
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
   const [params] = useSearchParams();
@@ -95,8 +99,9 @@ export function ImpactPage() {
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
     for (const plan of ipPlans) paths.add(plan.path);
+    for (const site of sites) paths.add(site.path);
     return pruneRecent(stored, paths);
-  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks, loading, recentCleared, recentRevision, tree]);
+  }, [cableMaps, circuitInventories, ipPlans, sites, rackElevations, runbooks, loading, recentCleared, recentRevision, tree]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -176,7 +181,9 @@ export function ImpactPage() {
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlans={ipPlans}
+          sites={sites}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
         />
       }
       width={sidebar}

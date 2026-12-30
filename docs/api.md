@@ -13,6 +13,7 @@
 - [Status codes](#status-codes)
 - [Endpoints](#endpoints)
 - [Tool documents](#tool-documents)
+- [Site packages](#site-packages)
 - [Diagram tags and linked documents](#diagram-tags-and-linked-documents)
 - [Generate and refresh](#generate-and-refresh)
 - [One call builds the whole diagram](#one-call-builds-the-whole-diagram)
@@ -99,7 +100,7 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | GET | `/api/v1/diagrams` | `read` | Lists folders and diagrams in one folder. Each diagram has `layers`: true when that flowchart has layered views turned on, and false otherwise. Omit `limit` and `cursor` for the full list. | query `path` (empty is the root), optional `limit`, `cursor` |
 | GET | `/api/v1/search` | `read` | Searches diagram names and text. Omit `limit` and `cursor` for the capped list of at most 40 hits. Pass `limit` to page every match. `total` is then the full match count, and `nextCursor` is null on the last page. | query `q` (required), `names`, `contents`, `regex` (`0` or `1`), optional `limit`, `cursor` |
 | GET | `/api/v1/impact` | `read` | Lists what depends on one rack device, PDU, cable, fiber cable, or circuit. `subject` is what was found. For a PDU, `power` lists the devices it feeds, each with an `outcome` of `down`, `stays`, or `check`, and the rest follows the devices that are `down`. `devices` are the devices that lose a connection, with `lost` and `keeps` (their other recorded cables). `circuits`, `cabling`, `addresses`, and `documents` list the rest, each with a `place` or `uses` and a `target` as in `/api/v1/find`. At most 500 rows each, with full counts in `totals`, and limits on the answer in `notes`. It covers recorded cabling only, not routing or failover. **404** when nothing has that name. **400** `ambiguous` when more than one does. See [Impact view](features.md#impact-view). | query `kind` (`device`, `cable`, `fiber`, `circuit`, or `pdu`), `path` (the document that holds it), and `id` (its name or row id), all required |
-| GET | `/api/v1/find` | `read` | Lists every document that holds one value: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. Each document lists at most 20 `matches` with `where`, `field`, `value`, `relation`, and an optional `target`, plus a `more` count. `target` is `line` in a diagram, `cable`, `fiberCable`, or `splicePoint` in a cable map, and `view`, `row`, and `field` ids in the other documents. At most 200 documents, with `truncated`. | query `q` (required, 2 to 200 characters), optional `kinds` (comma list of `diagram`, `cablemap`, `circuits`, `runbook`, `racks`, `ipplan`) |
+| GET | `/api/v1/find` | `read` | Lists every document that holds one value: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages. An address matches the subnets that hold it. A prefix matches the subnets and hosts inside it. `VLAN 30`, `vlan:30`, and a bare `30` match VLAN fields. Other text matches with case ignored. Each document lists at most 20 `matches` with `where`, `field`, `value`, `relation`, and an optional `target`, plus a `more` count. `target` is `line` in a diagram, `cable`, `fiberCable`, or `splicePoint` in a cable map, and `view`, `row`, and `field` ids in the other documents. At most 200 documents, with `truncated`. | query `q` (required, 2 to 200 characters), optional `kinds` (comma list of `diagram`, `cablemap`, `circuits`, `runbook`, `racks`, `ipplan`) |
 | GET | `/api/v1/diagrams/content` | `read` | Reads one diagram's source and metadata. `labels=bake` returns the source with its labels written in and the label settings removed, and adds `"labels": "baked"`. The file is not changed. | query `path` (required), `labels` (`bake`) |
 | POST | `/api/v1/diagrams` | `read-write` | Creates a diagram. **409** when the path already exists. **400** when the text is empty or has no Mermaid diagram type. **201** on success. | body `path`, `content` |
 | PUT | `/api/v1/diagrams` | `read-write` | Creates or overwrites a diagram. `expectedHash` and `expectedMtimeMs` return **409** when the file changed. `force` overwrites. **400** when the text is empty or has no Mermaid diagram type. | body `path`, `content`, `force`, `expectedHash`, `expectedMtimeMs` |
@@ -197,6 +198,15 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | GET | `/api/v1/ipplans/config` | `read` | [Config snippets](features.md#config-snippets): VLAN, gateway interface, and DHCP relay config for Cisco IOS or IOS XE, Arista EOS, or Junos. Returns `vendor`, `text`, and `notes` about skipped rows. No secret is written, and unknown values are `CHANGE_ME`. **400** for an unknown vendor or section. Does not write the plan. | query `path`, `vendor` (`ios`, `eos`, or `junos`), optional `vrf` (present keeps one VRF, blank keeps the global table), `includeDeprecated` (`true`), `sections` (comma-separated `vlans`, `interfaces`, `dhcp`) |
 | POST | `/api/v1/ipplans/check-config` | `read` | [Check against an IP plan](features.md#check-against-an-ip-plan) for configuration text. Returns the `format` used, how many `addresses` and `vlans` it read, `findings` (each with `kind`, `line`, `message`, `table`, and `rowId`), and a `summary`. The text is not saved or logged, and an error does not repeat it. **400** `unsupported` when the format is not recognized. **413** over 5 MB. Does not write the plan. | JSON `path`, `config`, optional `format` (`ios`, `nxos`, `eos`, `junos`, or `junos-set`) |
 | POST | `/api/v1/ipplans/retag` | `read-write` | Rewrites VLAN and subnet tags in every diagram that links the plan, after a VLAN ID or prefix changed. A locked diagram, or one that changed during the call, is skipped and listed. Each saved diagram keeps a revision. | body `path`, `changes` (`kind` `vlan` or `subnet`, `from`, `to`) |
+| GET | `/api/v1/sites` | `read` | Lists every site package with `kind`, `path`, `name`, counts, and search fields, without the preview picture. `q` keeps documents whose fields contain that text. `folder` keeps that folder and its subfolders. Omit `limit` and `cursor` for the full list. | query `q`, `folder`, optional `limit`, `cursor` |
+| GET | `/api/v1/sites/content` | `read` | Reads one site package: `kind`, `path`, `hash`, and the normalized `document`. **400** when the path does not end in `.site.json`. | query `path` (required) |
+| POST | `/api/v1/sites` | `read-write` | Creates a site package from `document`. Without one, the package is empty and named after the file unless `name` is set. **409** `exists` when the path is taken. **201** on success. | body `path`, `document`, `name` |
+| PUT | `/api/v1/sites` | `read-write` | Creates or replaces a site package. Replacing needs `expectedHash` from the content route, or `force`. A stale hash is **409** `conflict`. An existing file with neither is **409** `exists`. The previous file is kept as a revision. | body `path`, `document`, `expectedHash`, `force` |
+| DELETE | `/api/v1/sites` | `read-write` | Moves a site package to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
+| GET | `/api/v1/sites/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
+| GET | `/api/v1/sites/csv` | `read` | Returns the editor's CSV export as `text/csv`. It lists the linked documents by type, name, path, and what is included. | query `path` (required) |
+| GET | `/api/v1/sites/overview` | `read` | The [site page](features.md#site-page), read from the saved documents now: `items` (each linked document with `status`, `detail`, and `rows` when it is included in part), `circuits`, `subnets`, and `vlans` (each with up to 500 `rows` and a `total`), `changes`, and `suggestions` with `reasons`. A document included in part gives only its rows of the site. | query `path` (required) |
+| GET | `/api/v1/sites/export` | `read` | The [exported archive](features.md#export-a-site-package), as `application/zip` or `application/gzip`. The header `X-NerdGram-Problems` is how many documents have no copy or were left out, and `manifest.json` in the archive names them. Exports run one at a time, and closing the connection cancels yours. **503** `renderer` when the server's browser or built client is not there. The library is not changed. | query `path` (required), `format` (`zip`, the default, or `tar.gz`), `originals` (`1`, the default, or `0`), `data` (`0`, the default, or `1` for the data files of generated diagrams) |
 <!-- /v1-route-table -->
 
 `nerdgram` calls these routes as listed in [docs/cli.md](cli.md#command-to-route-map). Routes with no command are API-only: create (as opposed to overwrite), folders, lint of unsaved source, GET render, generate preview, history list, baseline rename or delete, the translator list, convert, and every [tool document](#tool-documents) route. `nerdgram convert` does the same mapping on this computer and does not call the API.
@@ -297,7 +307,9 @@ Cable maps (`.cablemap.json`), circuit inventories (`.circuits.json`), change ru
 | `POST /api/v1/{kind}/import` | Creates from CSV or tab-separated text |
 | `GET /api/v1/{kind}/templates` | Built-in and saved templates |
 
-Fifteen routes belong to one tool: `GET /api/v1/cablemaps/trace`, `GET /api/v1/cablemaps/usage`, `POST /api/v1/cablemaps/check-neighbors`, `POST /api/v1/cablemaps/retag`, `GET /api/v1/circuits/usage`, `POST /api/v1/circuits/retag`, `GET /api/v1/racks/elevation`, `GET /api/v1/racks/ports`, `GET /api/v1/racks/usage`, `POST /api/v1/racks/rename-devices`, `GET /api/v1/ipplans/usage`, `GET /api/v1/ipplans/next-free`, `GET /api/v1/ipplans/config`, `POST /api/v1/ipplans/check-config`, and `POST /api/v1/ipplans/retag`.
+Site packages (`.site.json`) have the first seven of these routes, with `sites` as the `{kind}`. They have no import and no templates. See [Site packages](#site-packages).
+
+Fifteen routes belong to one of the five tools: `GET /api/v1/cablemaps/trace`, `GET /api/v1/cablemaps/usage`, `POST /api/v1/cablemaps/check-neighbors`, `POST /api/v1/cablemaps/retag`, `GET /api/v1/circuits/usage`, `POST /api/v1/circuits/retag`, `GET /api/v1/racks/elevation`, `GET /api/v1/racks/ports`, `GET /api/v1/racks/usage`, `POST /api/v1/racks/rename-devices`, `GET /api/v1/ipplans/usage`, `GET /api/v1/ipplans/next-free`, `GET /api/v1/ipplans/config`, `POST /api/v1/ipplans/check-config`, and `POST /api/v1/ipplans/retag`.
 
 These routes use the same stores as the editors. A save keeps the previous file as a revision, respects an edit lock (**423**), and is refused over 8 MB (**413**). The JSON body limit on these writes is 9 MB, the same as the cable map editor. A document is normalized on save: unknown fields are dropped and missing fields get their defaults. An IP and VLAN plan with a subnet overlap that has no approval is **400** `overlap`, and the body lists `overlaps`. A plan document also carries `hosts`, the [host rows](features.md#hosts), and `rackElevations`, the linked `.racks.json` paths. A plan with neither is written without those keys, as older versions wrote it. A cable map document carries `rackElevations` too when it links rack elevations, and `GET /api/v1/cablemaps/check` adds the rack and RU warnings from them. Saving identical bytes is a no-op, even with a stale `expectedHash`.
 
@@ -345,6 +357,44 @@ jq -Rs '{path: "WAN/Carriers.circuits.json", text: .}' carriers.csv |
 Cable map import reads a cable schedule (`format` `csv`, the default) or a NetBox cable export (`format` `netbox`). IP and VLAN plan import refuses overlapping subnets unless `overlapNote` is set. That note approves each overlap in the imported table, the way the editor's approval does. `GET /api/v1/ipplans/usage` before a VLAN or prefix change shows which diagrams tag it. `POST /api/v1/ipplans/retag` then rewrites those tags, with `changes` such as `[{"kind":"vlan","from":10,"to":110}]`. `GET /api/v1/cablemaps/usage` and `GET /api/v1/circuits/usage` do the same for Cable IDs and circuit IDs, and `POST /api/v1/cablemaps/retag` and `POST /api/v1/circuits/retag` take `changes` such as `[{"from":"B1-01","to":"B2-01"}]`. `GET /api/v1/racks/usage` lists where each rack device is used, and `POST /api/v1/racks/rename-devices` renames it there and in the rack elevation, with `changes` such as `[{"from":"core-sw1","to":"core-sw9","rack":"A1"}]`. Without `paths`, a change covers the rack elevation and every document the usage route marks `suggested`. With `paths`, it covers only those, so include the rack elevation's own path to rename the device row too. The usage routes change nothing. A deleted row is not a rename: the [linked-data checks](features.md#linked-data-checks) report its tags.
 
 The MCP tools for these documents are in [MCP server](mcp.md#tool-documents).
+
+## Site packages
+
+A [site package](features.md#site-packages) is a `.site.json` document of links. Its `document` holds `name`, `fields` (`siteName`, `siteCode`, `address`, `contact`, `contactDetails`, and `notes`), and `links`. Each link has a library `path`, and `rows` when only one site's rows of a circuit inventory or IP and VLAN plan are included:
+
+```json
+{
+  "kind": "nerdgram.site",
+  "version": 1,
+  "name": "Dallas DC",
+  "fields": { "siteName": "Dallas DC", "siteCode": "DAL1" },
+  "links": [
+    { "path": "Dallas/Core network.mmd" },
+    { "path": "Carriers.circuits.json", "rows": { "match": ["Dallas DC"], "add": [], "omit": [], "vlans": [] } }
+  ]
+}
+```
+
+- `match` holds site names. `add` and `omit` hold rows chosen by hand, each `{"id": "...", "label": "..."}`, where the label is the circuit ID or prefix the row had. `vlans` does the same for VLANs of a plan.
+- A link that is not a library path to a diagram or one of the five tool documents is dropped on save. That covers an absolute path, `..`, and a hidden folder such as `.meta`.
+- A `rows` that cannot be read counts as no rows, never as the whole document.
+- To add a document, read the package, add a link, and send it back with `PUT` and the hash you read.
+- `POST /api/v1/diagrams/rename` and the other library routes take a package path, and update the packages that link a renamed document after the same `409` `links` answer and `updateLinks`.
+
+Create that package, then export it:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"path":"Dallas/Dallas DC.site.json","document":{"kind":"nerdgram.site","version":1,"name":"Dallas DC","links":[{"path":"Dallas/Core network.mmd"}]}}' \
+  http://127.0.0.1:8787/api/v1/sites
+```
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" -o "Dallas DC.zip" \
+  "http://127.0.0.1:8787/api/v1/sites/export?path=Dallas/Dallas%20DC.site.json"
+```
+
+The export has the same files as **Export** in the app, because the server runs the same code in the browser it uses for PNG renders. Export routes answer to a `read` token, and an archive can hold costs, account numbers, serial numbers, and addresses.
 
 ## Diagram tags and linked documents
 

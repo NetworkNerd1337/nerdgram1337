@@ -16,7 +16,7 @@ Plans are in [docs/roadmap.md](docs/roadmap.md). Release history, code names, an
 
 ## What NerdGram is
 
-NerdGram1337 edits Mermaid diagrams (`.mmd`), cable maps (`.cablemap.json`), circuit inventories, change runbooks, rack elevations, IP and VLAN plans, a Config explorer for pasted Cisco, Arista EOS, and Junos text, and an opt-in CDP or LLDP topology view. A running server also exposes a CLI (`nerdgram`), an automation API (`/api/v1`), and MCP (`/mcp` and `nerdgram mcp`). Docker publishes `ghcr.io/networknerd1337/nerdgram1337`.
+NerdGram1337 edits Mermaid diagrams (`.mmd`), cable maps (`.cablemap.json`), circuit inventories, change runbooks, rack elevations, IP and VLAN plans, site packages, a Config explorer for pasted Cisco, Arista EOS, and Junos text, and an opt-in CDP or LLDP topology view. A running server also exposes a CLI (`nerdgram`), an automation API (`/api/v1`), and MCP (`/mcp` and `nerdgram mcp`). Docker publishes `ghcr.io/networknerd1337/nerdgram1337`.
 
 Every change MUST keep these:
 
@@ -54,6 +54,7 @@ client/src/circuits/    circuit inventory editor
 client/src/runbooks/    change runbook editor
 client/src/racks/       rack elevation editor
 client/src/ipplans/     IP and VLAN plan editor
+client/src/sites/       site package editor, site page, and the archive export
 client/src/lib/         cablePaths, cableLibrary, cableCommands, cableGallery, configTree
 client/src/topology/    CDP and LLDP topology view
 client/src/components/  shared React UI
@@ -67,6 +68,7 @@ server/src/circuits/    circuit inventory model, store, diff, templates, CSV
 server/src/runbooks/    change runbook model, store, diff, templates, CSV
 server/src/racks/       rack elevation model, store, diff, templates, CSV
 server/src/ipplans/     IP and VLAN plan model, store, diff, templates, CSV
+server/src/sites/       site package model, store, links, rows, overview, archive
 server/src/toolKinds.ts tool document kinds and their file extensions
 server/src/cli.ts       nerdgram command source
 server/src/mcp/         MCP tools
@@ -180,7 +182,7 @@ These stay in force, including when the maintainer asked for one of the actions 
 
 ### User data and security
 
-- MUST NOT modify, move, or delete users' `.mmd` files, tool documents (`.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, and `.ipplan.json`), or companion data files in a real data folder. Companions sit beside a generated diagram and use `.network.json`, `.csv`, `.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` (`DATA_FILE_EXTENSIONS` in `server/src/dataFiles.ts`). A tool document is its own document, not one of those companions. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
+- MUST NOT modify, move, or delete users' `.mmd` files, tool documents (`.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, `.ipplan.json`, and `.site.json`), or companion data files in a real data folder. Companions sit beside a generated diagram and use `.network.json`, `.csv`, `.json`, `.cdp`, `.lldp`, `.route`, and `.arpmac` (`DATA_FILE_EXTENSIONS` in `server/src/dataFiles.ts`). A tool document is its own document, not one of those companions. Tests use a temp dir from `makeTempDataDir()` in `server/test/helpers.ts`.
 - MUST NOT edit `diagrams/` or `templates/` unless the task asks.
 - Every path from a request goes through `resolveSafePath` in `server/src/paths.ts`.
 - MUST NOT weaken the loopback bind, the Host allow-list, or the origin checks. Vite stays on `localhost`.

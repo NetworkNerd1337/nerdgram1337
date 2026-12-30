@@ -39,7 +39,11 @@ const TOOL_ROUTE_KINDS: readonly ToolRouteKind[] = [
   { kind: "runbooks", tag: "Change runbooks", one: "change runbook", op: "Runbook", ops: "Runbooks" },
   { kind: "racks", tag: "Rack elevations", one: "rack elevation", op: "RackElevation", ops: "RackElevations" },
   { kind: "ipplans", tag: "IP and VLAN plans", one: "IP and VLAN plan", op: "IpPlan", ops: "IpPlans" },
+  { kind: "sites", tag: "Site packages", one: "site package", op: "Site", ops: "Sites" },
 ];
+
+/** A site package is links to other documents, so there is no table to import and no template to start from. */
+const NO_IMPORT_OR_TEMPLATES: ReadonlySet<ToolKind> = new Set(["sites"]);
 
 export type ToolAction = "list" | "get" | "create" | "update" | "delete" | "check" | "csv" | "import" | "templates";
 
@@ -53,8 +57,12 @@ export const TOOL_OPERATIONS: Readonly<Record<string, { kind: ToolKind; action: 
     [`delete${item.op}`, { kind: item.kind, action: "delete" }],
     [`check${item.op}`, { kind: item.kind, action: "check" }],
     [`export${item.op}Csv`, { kind: item.kind, action: "csv" }],
-    [`import${item.op}`, { kind: item.kind, action: "import" }],
-    [`list${item.op}Templates`, { kind: item.kind, action: "templates" }],
+    ...(NO_IMPORT_OR_TEMPLATES.has(item.kind)
+      ? []
+      : ([
+          [`import${item.op}`, { kind: item.kind, action: "import" }],
+          [`list${item.op}Templates`, { kind: item.kind, action: "templates" }],
+        ] as const)),
   ]),
 );
 
@@ -62,10 +70,11 @@ function toolRoutes(item: ToolRouteKind): V1Route[] {
   const base = `/${item.kind}`;
   const { tag, one } = item;
   const aOne = `${/^[aeiouAEIOU]|^IP\b/.test(one) ? "an" : "a"} ${one}`;
-  return [
+  const fromTemplate = !NO_IMPORT_OR_TEMPLATES.has(item.kind);
+  const routes: V1Route[] = [
     { method: "get", path: base, scope: "read", operationId: `list${item.ops}`, summary: `List every ${one} with its counts and search fields. q filters, folder keeps one folder and its subfolders.`, tag },
     { method: "get", path: `${base}/content`, scope: "read", operationId: `get${item.op}`, summary: `Read one ${one}: path, hash, and the normalized document.`, tag },
-    { method: "post", path: base, scope: "write", operationId: `create${item.op}`, summary: `Create ${aOne} from a document or a template id. Fails if the path already exists.`, tag },
+    { method: "post", path: base, scope: "write", operationId: `create${item.op}`, summary: `Create ${aOne} from a document${fromTemplate ? " or a template id" : ""}. Fails if the path already exists.`, tag },
     { method: "put", path: base, scope: "write", operationId: `update${item.op}`, summary: `Create or replace ${aOne}. Replacing needs expectedHash or force.`, tag },
     { method: "delete", path: base, scope: "write", operationId: `delete${item.op}`, summary: `Move ${aOne} to the trash.`, tag },
     { method: "get", path: `${base}/check`, scope: "read", operationId: `check${item.op}`, summary: `The warnings the ${one} editor shows.`, tag },
@@ -73,6 +82,7 @@ function toolRoutes(item: ToolRouteKind): V1Route[] {
     { method: "post", path: `${base}/import`, scope: "write", operationId: `import${item.op}`, summary: `Create ${aOne} from CSV or tab-separated text with the editor's importer.`, tag },
     { method: "get", path: `${base}/templates`, scope: "read", operationId: `list${item.op}Templates`, summary: `Built-in and saved ${one} templates. Pass an id as template to create.`, tag },
   ];
+  return fromTemplate ? routes : routes.filter((route) => route.operationId in TOOL_OPERATIONS);
 }
 
 const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
@@ -155,6 +165,22 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     operationId: "retagIpPlanDiagrams",
     summary: "Rewrite VLAN and subnet tags in the diagrams that link a plan, after a VLAN ID or prefix changed.",
     tag: "IP and VLAN plans",
+  },
+  {
+    method: "get",
+    path: "/sites/overview",
+    scope: "read",
+    operationId: "getSiteOverview",
+    summary: "The site page of a site package: its documents, circuits, subnets, VLANs, upcoming changes, and suggested documents.",
+    tag: "Site packages",
+  },
+  {
+    method: "get",
+    path: "/sites/export",
+    scope: "read",
+    operationId: "exportSite",
+    summary: "Export a site package as a .zip or .tar.gz with copies that open without NerdGram.",
+    tag: "Site packages",
   },
   {
     method: "get",
@@ -1009,6 +1035,13 @@ function toolOperationBody(operationId: string): Record<string, unknown> | undef
   const overlap = tool.kind === "ipplans" ? " An unapproved subnet overlap is 400 with code overlap and the overlapping prefixes." : "";
   switch (tool.action) {
     case "create":
+      if (NO_IMPORT_OR_TEMPLATES.has(tool.kind)) {
+        return jsonBody("The file is not overwritten. Without document the new file is empty.", {
+          path: pathField,
+          document: TOOL_DOCUMENT_FIELD,
+          name: { type: "string", description: "Document name. Defaults to the file name without its extension." },
+        }, ["path"]);
+      }
       return jsonBody(`Send document, or template with a template id. The file is not overwritten.${overlap}`, {
         path: pathField,
         document: TOOL_DOCUMENT_FIELD,
@@ -1126,7 +1159,7 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
           in: "query",
           required: false,
           schema: { type: "string" },
-          description: "Comma list of diagram, cablemap, circuits, runbook, racks, and ipplan. Omit for every kind.",
+          description: "Comma list of diagram, cablemap, circuits, runbook, racks, ipplan, and site. Omit for every kind.",
         },
       ];
     case "renderSavedDiagram":
@@ -1208,6 +1241,15 @@ function operationParameters(operationId: string): Record<string, unknown>[] {
       ];
     case "getIpPlanUsage":
       return [{ ...pathQuery, required: true, description: "IP and VLAN plan path ending in .ipplan.json." }];
+    case "getSiteOverview":
+      return [{ ...pathQuery, required: true, description: "Site package path ending in .site.json." }];
+    case "exportSite":
+      return [
+        { ...pathQuery, required: true, description: "Site package path ending in .site.json." },
+        { name: "format", in: "query", required: false, schema: { type: "string", enum: ["zip", "tar.gz"] }, description: "Defaults to zip." },
+        { name: "originals", in: "query", required: false, schema: { type: "string", enum: ["1", "0"] }, description: "Include the NerdGram files beside the copies. Defaults to 1." },
+        { name: "data", in: "query", required: false, schema: { type: "string", enum: ["1", "0"] }, description: "Include the data files of generated diagrams. They can hold rows about other sites. Defaults to 0." },
+      ];
     case "getCableMapUsage":
       return [{ ...pathQuery, required: true, description: "Cable map path ending in .cablemap.json." }];
     case "getCircuitInventoryUsage":
@@ -1250,6 +1292,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         ? { description: "CSV text, the same file the editor exports.", content: { "text/csv": { schema: { type: "string" } } } }
         : route.operationId === "getRackElevationSvg"
         ? { description: "SVG text.", content: { "image/svg+xml": { schema: { type: "string" } } } }
+        : route.operationId === "exportSite"
+        ? {
+            description: "The archive. X-NerdGram-Problems is how many documents have no copy or were left out. manifest.json in the archive names them.",
+            content: {
+              "application/zip": { schema: { type: "string", format: "binary" } },
+              "application/gzip": { schema: { type: "string", format: "binary" } },
+            },
+          }
         : route.operationId.startsWith("render")
         ? {
             description: "SVG or PNG bytes.",

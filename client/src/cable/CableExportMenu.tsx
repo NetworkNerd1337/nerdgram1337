@@ -12,6 +12,7 @@ export type CableExportId =
   | "print"
   | "labels"
   | "markdown"
+  | "archive"
   | "html";
 
 const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?: boolean; optIn?: boolean }[] = [
@@ -27,6 +28,8 @@ const ITEMS: { id: CableExportId; label: string; picture?: boolean; pictureOnly?
   { id: "labels", label: "Labels" },
   // Only a menu that lists it shows it. The change runbook editor does.
   { id: "markdown", label: "Markdown (MOP)", optIn: true },
+  // Site packages list it.
+  { id: "archive", label: ".zip or .tar.gz", optIn: true },
   { id: "html", label: "Share (HTML)" },
 ];
 

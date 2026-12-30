@@ -49,7 +49,7 @@ The timing can be changed with the `NERDGRAM_SYNC_*` variables in [Configuration
 | --- | --- |
 | Diagrams | `.mmd` |
 | Diagram data | `.csv`, `.json`, `.network.json`, `.topology.json`, `.cdp`, `.lldp`, `.route`, `.arpmac` |
-| Tool documents | `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, `.ipplan.json` |
+| Tool documents | `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, `.ipplan.json`, `.site.json` |
 
 These stay on this computer:
 
@@ -64,6 +64,14 @@ Tool documents can hold costs, account numbers, serial numbers, and addresses. Y
 - **New connection.** The box to include them is checked. Clear it to send diagrams only.
 - **Connected before this choice existed.** Nothing new is sent. Settings asks first, with **Include them** and **Leave them out**.
 - **Turn them off later.** Copies already on GitHub stay there and are not updated.
+
+[Site packages](features.md#site-packages) are tool documents too. A package holds library paths, which are the same on every computer, so its links work after a pull.
+
+- Renaming a linked document sends the document and the updated package together.
+- A pull that removes a linked document leaves the package in place, with that link shown as missing. A pull that removes a package moves it to Trash here and leaves the documents it links.
+- An exported archive is a download. Git sync does not send it.
+
+Releases through 3.5.8 treat a `.site.json` file as diagram data. They send it even when tool documents are off, and a pull replaces it with no History. Upgrade every computer on the repository before you make a site package. See [Site packages and older releases](upgrading.md#site-packages-and-older-releases).
 
 ### Other files in the repository
 

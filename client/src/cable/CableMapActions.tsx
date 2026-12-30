@@ -21,6 +21,7 @@ import { classifyDrag, writeDragItem, type DragItem, type DragPayload } from "..
 import { collectPaths, dropMoveState } from "../lib/organize";
 import { useLibraryActions } from "../lib/libraryActionsContext";
 import { displayName, parentPath, joinPath } from "../lib/paths";
+import { trashWithLinks, withLinkUpdate } from "../lib/linkPrompts";
 import { noteRecentMove } from "../lib/recent";
 import { startPresentation } from "../lib/presentationFullscreen";
 import type { TreeNode } from "../types";
@@ -136,8 +137,9 @@ export function useCableMapActions(
               return;
             }
             const to = joinPath(parentPath(from), nextName);
-            void api.rename(from, to).then(
+            void withLinkUpdate("Renaming", (updateLinks) => (updateLinks ? api.rename(from, to, true) : api.rename(from, to))).then(
               (result) => {
+                if (!result) return;
                 setRenamePath(null);
                 clearActionError();
                 noteRecentMove(from, result.path, false);
@@ -189,8 +191,9 @@ export function useCableMapActions(
           onConfirm={() => {
             const path = deletePath;
             setDeletePath(null);
-            void api.delete(path, true).then(
-              async () => {
+            void trashWithLinks((confirmLinks) => api.delete(path, confirmLinks)).then(
+              async (moved) => {
+                if (!moved) return;
                 const listed = await api.trash();
                 const id = newestTrashId(listed.items, path);
                 if (id) {
@@ -266,8 +269,10 @@ export function useCableMapActions(
       showErrorRef.current(decision.reason);
       return;
     }
-    void api.move(item.path, path).then(
-      (moved) => finishMoveRef.current(item.path, moved.path),
+    void withLinkUpdate("Moving", (updateLinks) => (updateLinks ? api.move(item.path, path, true) : api.move(item.path, path))).then(
+      (moved) => {
+        if (moved) finishMoveRef.current(item.path, moved.path);
+      },
       (err: unknown) =>
         showErrorRef.current(err instanceof ApiError ? err.message : `Could not move that ${cardKind.noun}.`),
     );

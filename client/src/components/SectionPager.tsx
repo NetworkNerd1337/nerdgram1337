@@ -17,6 +17,7 @@ export const CIRCUIT_START_PAGE_KEY = "nerdgram.circuitStart.pageSize";
 export const RUNBOOK_START_PAGE_KEY = "nerdgram.runbookStart.pageSize";
 export const RACK_START_PAGE_KEY = "nerdgram.rackStart.pageSize";
 export const IPPLAN_START_PAGE_KEY = "nerdgram.ipPlanStart.pageSize";
+export const SITE_START_PAGE_KEY = "nerdgram.siteStart.pageSize";
 export const CABLE_ROWS_PAGE_KEY = "nerdgram.cableGrid.pageSize";
 export const CIRCUIT_ROWS_PAGE_KEY = "nerdgram.circuitGrid.pageSize";
 export const RUNBOOK_ROWS_PAGE_KEY = "nerdgram.runbookGrid.pageSize";

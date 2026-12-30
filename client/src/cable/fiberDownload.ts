@@ -8,6 +8,7 @@ import {
   type FiberSvgOptions,
 } from "../../../server/src/cableMap/fiber.ts";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import type { jsPDF as JsPdf } from "jspdf";
 import type { PrintSheetSection } from "../components/PrintSheet";
 import {
   cableExportName,
@@ -97,13 +98,21 @@ const REPORT: Record<FiberKind, { heading: string; empty: string; pictureEmpty: 
 
 /** The PDF: a page per fiber cable or splice point, then the report table. */
 export async function downloadFiberPdf(doc: CableMapDocument, kind: FiberKind, stem = doc.name): Promise<void> {
-  const [{ jsPDF }, { svg2pdf }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
+  const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
+  await paintFiberPdf(pdf, doc, kind);
+  pdf.save(fiberExportName(stem, kind, "pdf"));
+}
+
+/** Paint the pictures and the report into an open landscape letter PDF. With `continued`, start on a new page. */
+export async function paintFiberPdf(pdf: JsPdf, doc: CableMapDocument, kind: FiberKind, continued = false): Promise<void> {
+  const { svg2pdf } = await import("svg2pdf.js");
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 28;
   const title = doc.name.trim() || "Cable map";
   const pages = fiberPages(doc, kind);
+  if (continued) pdf.addPage();
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-10000px;top:0;width:0;height:0;overflow:hidden;";
   document.body.appendChild(host);
@@ -135,7 +144,6 @@ export async function downloadFiberPdf(doc: CableMapDocument, kind: FiberKind, s
     continued: true,
     repeatColumn: kind === "strands" ? 1 : 0,
   });
-  pdf.save(fiberExportName(stem, kind, "pdf"));
 }
 
 /** What Print sends on a fiber tab: the same pictures as the PDF, then the report. */

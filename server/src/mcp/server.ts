@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import { CONFIG_FORMATS } from "../configText.js";
 import type { TokenScope } from "../tokens.js";
 import type { GenerateArgs, McpBackend, RefreshArgs } from "./backend.js";
-import { toolCall, toolFailure, writeRenderPng } from "./result.js";
+import { toolCall, toolFailure, writeResultFile } from "./result.js";
 import { REVISION_RETENTION } from "../storage.js";
 import { CABLE_IMPORT_FORMATS, TOOL_KINDS, type ToolKind } from "../toolKinds.js";
 
@@ -37,18 +37,27 @@ const PATH_RULES =
   "path is a workspace path such as Sites/Campus.mmd. It stays inside the data directory. A hidden path, .meta, a null byte, or a path that escapes the data directory is rejected. A diagram file ends in .mmd.";
 
 const DOCUMENT_RULES =
-  "Tool documents sit in the same library folders as diagrams. The extension sets the kind: .cablemap.json is a cable map, .circuits.json a circuit inventory, .runbook.json a change runbook, .racks.json a rack elevation, and .ipplan.json an IP and VLAN plan. The nerdgram_document tools take the kind from the path. nerdgram_rename, nerdgram_move, nerdgram_duplicate, nerdgram_trash, nerdgram_history, nerdgram_diff, and nerdgram_baseline also work on these files.";
+  "Tool documents sit in the same library folders as diagrams. The extension sets the kind: .cablemap.json is a cable map, .circuits.json a circuit inventory, .runbook.json a change runbook, .racks.json a rack elevation, .ipplan.json an IP and VLAN plan, and .site.json a site package, which links other documents. The nerdgram_document tools take the kind from the path. nerdgram_rename, nerdgram_move, nerdgram_duplicate, nerdgram_trash, nerdgram_history, nerdgram_diff, and nerdgram_baseline also work on these files.";
 
 const DOCUMENT_SAVE_RULES =
   "document is the JSON the editor saves. Read one with nerdgram_document_get to see the shape. Unknown fields are dropped and missing fields get defaults. Saves respect editor locks, keep the previous file as a revision, and are refused over 8 MB. An IP and VLAN plan with a subnet overlap that has no approval is refused with code overlap.";
 
 const kindSchema = z
   .enum(TOOL_KINDS)
-  .describe("cablemaps, circuits, runbooks, racks, or ipplans.");
+  .describe("cablemaps, circuits, runbooks, racks, ipplans, or sites.");
+
+/** The kinds that import a table and have templates. A site package has neither. */
+const TABLE_KINDS = TOOL_KINDS.filter((kind) => kind !== "sites");
+
+const tablePath = z
+  .string()
+  .describe("Workspace path ending in .cablemap.json, .circuits.json, .runbook.json, .racks.json, or .ipplan.json.");
 
 const documentPath = z
   .string()
-  .describe("Workspace path ending in .cablemap.json, .circuits.json, .runbook.json, .racks.json, or .ipplan.json.");
+  .describe("Workspace path ending in .cablemap.json, .circuits.json, .runbook.json, .racks.json, .ipplan.json, or .site.json.");
+
+const sitePath = z.string().describe("Site package path ending in .site.json.");
 
 const MERMAID_RULES =
   "content is Mermaid source. A flowchart is the usual diagram. YAML front matter, when present, sits between --- lines at the top. nerdgram_lint reports an error when no diagram type is detected, and a warning when the file is empty. nerdgram_create and nerdgram_put refuse both. A flowchart that does not parse can still be saved, and lint reports that parse error.";
@@ -182,11 +191,11 @@ const TOOLS: ToolDef[] = [
     title: "Find a value across the library",
     annotations: readHints,
     description:
-      "Every diagram, cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan that holds a value, with the fields that match. An address such as 10.20.30.5 matches the same address and a subnet that holds it. A prefix such as 10.20.30.0/24 matches itself, the subnets and addresses inside it, and the subnets that hold it. VLAN 30, vlan:30, and 30 match VLAN 30 in a VLAN field and vlan:30 or VLAN 30 in text. Other text, such as a circuit ID, serial number, or device name, matches with case ignored. as says how q was read. Each document lists at most 20 matches, with more counting the rest, and at most 200 documents are listed. It reads every file and changes nothing.",
+      "Every diagram, cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, and site package that holds a value, with the fields that match. An address such as 10.20.30.5 matches the same address and a subnet that holds it. A prefix such as 10.20.30.0/24 matches itself, the subnets and addresses inside it, and the subnets that hold it. VLAN 30, vlan:30, and 30 match VLAN 30 in a VLAN field and vlan:30 or VLAN 30 in text. Other text, such as a circuit ID, serial number, or device name, matches with case ignored. as says how q was read. Each document lists at most 20 matches, with more counting the rest, and at most 200 documents are listed. It reads every file and changes nothing.",
     inputSchema: {
       q: z.string().describe("The value to find."),
       kinds: z
-        .array(z.enum(["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan"]))
+        .array(z.enum(["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan", "site"]))
         .optional()
         .describe("Only these document kinds. Omit for every kind."),
     },
@@ -293,7 +302,7 @@ const TOOLS: ToolDef[] = [
           const structured = { format: "svg", svg: rendered.svg };
           return { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured };
         }
-        const file = await writeRenderPng(rendered.png);
+        const file = await writeResultFile(rendered.png, "png");
         const structured = { format: "png", path: file.filePath, uri: file.uri };
         return {
           structuredContent: structured,
@@ -575,7 +584,7 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "Read a tool document",
     annotations: readHints,
-    description: `Read one cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. The result has kind, path, hash, and the document. Pass hash as expectedHash to nerdgram_document_put. ${DOCUMENT_RULES}`,
+    description: `Read one cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package. The result has kind, path, hash, and the document. Pass hash as expectedHash to nerdgram_document_put. ${DOCUMENT_RULES}`,
     inputSchema: { path: documentPath },
     run: (backend, args) => toolCall(() => backend.documentGet(String(args.path))),
   },
@@ -594,7 +603,7 @@ const TOOLS: ToolDef[] = [
     scope: "read",
     title: "Export a tool document as CSV",
     annotations: readHints,
-    description: "The same CSV the editor's CSV export writes, as {path, csv}. nerdgram_document_import reads this format back.",
+    description: "The same CSV the editor's CSV export writes, as {path, csv}. nerdgram_document_import reads this format back, except for a site package, whose CSV only lists its documents.",
     inputSchema: { path: documentPath },
     run: (backend, args) => toolCall(() => backend.documentCsv(String(args.path))),
   },
@@ -604,9 +613,54 @@ const TOOLS: ToolDef[] = [
     title: "List tool templates",
     annotations: readHints,
     description:
-      "Built-in templates and templates saved with Create as template, for one kind. Each has id, title, description, tags, summary, and source (builtin or saved). Pass an id as template to nerdgram_document_create.",
-    inputSchema: { kind: kindSchema },
+      "Built-in templates and templates saved with Create as template, for one kind. Site packages have none. Each has id, title, description, tags, summary, and source (builtin or saved). Pass an id as template to nerdgram_document_create.",
+    inputSchema: { kind: z.enum(TABLE_KINDS).describe("cablemaps, circuits, runbooks, racks, or ipplans.") },
     run: (backend, args) => toolCall(() => backend.documentTemplates(args.kind as ToolKind)),
+  },
+  {
+    name: "nerdgram_site",
+    scope: "read",
+    title: "Read a site page",
+    annotations: readHints,
+    description:
+      "The site page of a site package: its documents with counts, circuits, subnets, VLANs, and upcoming changes, read from the linked documents now. A document linked with only this site's rows gives only those rows. suggestions lists library documents that relate to it, with reasons. Nothing is added. To add one, put the package back with the path in links.",
+    inputSchema: { path: sitePath },
+    run: (backend, args) => toolCall(() => backend.site(String(args.path))),
+  },
+  {
+    name: "nerdgram_site_export",
+    scope: "read",
+    title: "Export a site package",
+    annotations: readHints,
+    description:
+      "Write a site package as one archive, with a copy of every document that opens without NerdGram: PDF, PNG, and HTML for diagrams, and PDF, CSV, or PNG for the rest. The archive is a file in the temp directory of the computer that runs this MCP server. The result is {format, path, uri, bytes, problems}. problems counts documents that have no copy or were left out, and manifest.json in the archive names them. The library is not changed. The archive can hold costs, account numbers, serial numbers, and addresses.",
+    inputSchema: {
+      path: sitePath,
+      format: z.enum(["zip", "tar.gz"]).optional().describe("Defaults to zip."),
+      originals: z.boolean().optional().describe("Include the NerdGram files beside the copies. Defaults to true."),
+      includeData: z.boolean().optional().describe("Include the data files of generated diagrams. They can hold rows about other sites. Defaults to false."),
+    },
+    run: async (backend, args) => {
+      try {
+        const archive = await backend.siteExport({
+          path: String(args.path),
+          format: args.format === "tar.gz" ? "tar.gz" : "zip",
+          originals: args.originals !== false,
+          data: args.includeData === true,
+        });
+        const file = await writeResultFile(archive.bytes, archive.format);
+        const structured = { format: archive.format, path: file.filePath, uri: file.uri, bytes: archive.bytes.length, problems: archive.problems };
+        return {
+          structuredContent: structured,
+          content: [
+            { type: "text", text: JSON.stringify(structured) },
+            { type: "resource_link", uri: file.uri, name: `site-package.${archive.format}`, mimeType: archive.format === "zip" ? "application/zip" : "application/gzip" },
+          ],
+        };
+      } catch (err) {
+        return toolFailure(err);
+      }
+    },
   },
   {
     name: "nerdgram_rack_elevation",
@@ -759,7 +813,7 @@ const TOOLS: ToolDef[] = [
     scope: "write",
     title: "Create a tool document",
     annotations: writeHints,
-    description: `Create a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan. Send document, or template with an id from nerdgram_document_templates. A template copy is named after the file unless name is set. Fails when the path already exists. ${DOCUMENT_SAVE_RULES}`,
+    description: `Create a cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package. Send document, or template with an id from nerdgram_document_templates. A site package has no templates. Its links list the library paths it holds. A template copy is named after the file unless name is set. Fails when the path already exists. ${DOCUMENT_SAVE_RULES}`,
     inputSchema: {
       path: documentPath,
       document: z.record(z.string(), z.unknown()).optional().describe("The document JSON."),
@@ -803,7 +857,7 @@ const TOOLS: ToolDef[] = [
     annotations: writeHints,
     description: `Create a tool document from CSV or tab-separated text with a header row, using the editor's importer. text is the table itself, not a file path. The result lists header cells that matched no column under ignored. Fails when the path exists unless force is true. format is for cable maps: csv (a cable schedule, the default) or netbox. overlapNote is for IP and VLAN plans: it approves every overlap in the imported subnets with that note. ${DOCUMENT_SAVE_RULES}`,
     inputSchema: {
-      path: documentPath,
+      path: tablePath,
       text: z.string().describe("The CSV or tab-separated table."),
       name: z.string().optional().describe("Document name. Defaults to the file name without its extension."),
       format: z.enum(CABLE_IMPORT_FORMATS).optional().describe("Cable maps only."),

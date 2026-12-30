@@ -1,13 +1,14 @@
 /**
  * Diagram health for the tool documents: cable maps, circuit inventories,
- * change runbooks, rack elevations, and IP and VLAN plans. The checks are the
- * ones each editor shows. This file adds the library-wide pass, its cache, and
- * the place in the document each warning is about.
+ * change runbooks, rack elevations, IP and VLAN plans, and site packages. The
+ * checks are the ones each editor shows. This file adds the library-wide pass,
+ * its cache, and the place in the document each warning is about.
  *
  * A pass reads folders and file times first. A document is read and checked
  * again only when it changed, or when a document of a kind it is checked
  * against did, in NerdGram or outside it.
  */
+import fs from "node:fs/promises";
 import { todayDay } from "./circuits/grid.js";
 import {
   documentDiagnostics,
@@ -18,6 +19,8 @@ import {
   type DocumentHealthSummary,
   type RawWarning,
 } from "./documentDiagnostics.js";
+import { resolveSafePath } from "./paths.js";
+import { readSite } from "./sites/store.js";
 import { CHECKED_AGAINST, documentLibrary, kindStamps, listDocumentFiles, type DocumentFile, type DocumentLibrary } from "./documentLibrary.js";
 import { documentWarningsMuted, type MutableWarnings } from "./documentMute.js";
 import { errnoFrom, reportUnreadable } from "./readError.js";
@@ -61,18 +64,36 @@ export function clearDocumentHealthCache(): void {
   last = null;
 }
 
+/** The state of every file a site package links, diagrams included. A package that cannot be read has its own error. */
+async function siteLinkStamps(sitePath: string): Promise<string> {
+  try {
+    const { document } = await readSite(sitePath);
+    const stamps = await Promise.all(
+      document.links.map((link) =>
+        fs.stat(resolveSafePath(link.path)).then(
+          (stat) => `${stat.mtimeMs}:${stat.size}`,
+          () => "missing",
+        ),
+      ),
+    );
+    return stamps.join(",");
+  } catch {
+    return "error";
+  }
+}
+
 async function execute(): Promise<DocumentHealthPass> {
   const files = await listDocumentFiles();
   const stamps = kindStamps(files);
-  const keyOf = (file: DocumentFile) =>
+  const keyOf = async (file: DocumentFile) =>
     // Contract dates move with the day.
-    [file.stamp, file.kind === "circuits" ? todayDay() : "", ...CHECKED_AGAINST[file.kind].map((kind) => stamps[kind])].join("\n");
+    [file.stamp, file.kind === "circuits" ? todayDay() : file.kind === "sites" ? await siteLinkStamps(file.path) : "", ...CHECKED_AGAINST[file.kind].map((kind) => stamps[kind])].join("\n");
   const library = documentLibrary(files);
   const pass: DocumentHealthPass = { checked: files.length, relinted: 0, items: [], unreadable: [], muted: [] };
   const seen = new Set<string>();
   for (const file of files) {
     seen.add(file.path);
-    const key = keyOf(file);
+    const key = await keyOf(file);
     let row = rows.get(file.path);
     if (!row || row.key !== key || file.stamp === "error") {
       rows.delete(file.path);

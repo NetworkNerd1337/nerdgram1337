@@ -202,6 +202,7 @@ This repository is a copy of a NerdGram1337 library.
 | \`.runbook.json\` | Change runbook |
 | \`.racks.json\` | Rack elevation |
 | \`.ipplan.json\` | IP and VLAN plan |
+| \`.site.json\` | Site package |
 
 An edit made here reaches NerdGram when someone selects **Pull** in Settings. NerdGram never force-pushes, and it leaves other files in this repository alone. You can change this README.
 

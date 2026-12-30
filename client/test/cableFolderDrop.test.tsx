@@ -30,6 +30,7 @@ vi.mock("../src/api", async () => {
       listRunbooks: async () => ({ runbooks: [] }),
       listRackElevations: async () => ({ elevations: [] }),
       listIpPlans: async () => ({ plans: [] }),
+      listSites: async () => ({ sites: [] }),
       diagramLintSummary,
       move,
       delete: remove,
@@ -142,7 +143,7 @@ describe("cable map drop onto a folder", () => {
     );
     act(() => confirm?.click());
     await flush();
-    expect(remove).toHaveBeenCalledWith("gamma.cablemap.json", true);
+    expect(remove).toHaveBeenCalledWith("gamma.cablemap.json", false);
     expect(move).not.toHaveBeenCalled();
     expect(document.querySelector(".error-banner")).toBeNull();
   });

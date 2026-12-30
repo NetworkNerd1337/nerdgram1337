@@ -118,6 +118,7 @@ async function svgToCanvas(
 
 /** Margin around the diagram in PDF points (1pt ≈ 1 CSS px at 72dpi). */
 const PDF_MARGIN_PT = 24;
+const PDF_MAX_DRAWING_PT = 14_400 - PDF_MARGIN_PT * 2;
 
 async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
   const { width, height } = measureSvg(svg);
@@ -132,8 +133,10 @@ async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
   document.body.appendChild(host);
 
   try {
-    const pageWidth = width + PDF_MARGIN_PT * 2;
-    const pageHeight = height + PDF_MARGIN_PT * 2;
+    // A PDF page is at most 14400 points. A larger diagram is scaled to fit, and stays sharp when zoomed.
+    const scale = Math.min(1, PDF_MAX_DRAWING_PT / Math.max(width, height));
+    const pageWidth = width * scale + PDF_MARGIN_PT * 2;
+    const pageHeight = height * scale + PDF_MARGIN_PT * 2;
     const orientation = pageWidth >= pageHeight ? "landscape" : "portrait";
     const [{ jsPDF }, { svg2pdf }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
     const pdf = new jsPDF({
@@ -146,8 +149,8 @@ async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
     await svg2pdf(clone, pdf, {
       x: PDF_MARGIN_PT,
       y: PDF_MARGIN_PT,
-      width,
-      height,
+      width: width * scale,
+      height: height * scale,
     });
 
     return pdf.output("blob");
@@ -157,8 +160,9 @@ async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
 }
 
 async function canvasToPdfBlob(canvas: HTMLCanvasElement, scale: number): Promise<Blob> {
-  const width = Math.max(1, canvas.width / scale);
-  const height = Math.max(1, canvas.height / scale);
+  const fit = Math.min(1, (PDF_MAX_DRAWING_PT * scale) / Math.max(canvas.width, canvas.height));
+  const width = Math.max(1, (canvas.width / scale) * fit);
+  const height = Math.max(1, (canvas.height / scale) * fit);
   const pageWidth = width + PDF_MARGIN_PT * 2;
   const pageHeight = height + PDF_MARGIN_PT * 2;
   const { jsPDF } = await import("jspdf");
@@ -324,4 +328,57 @@ export async function exportDiagram(
   if (options.isCancelled?.()) return { note: null };
   triggerDownload(blob, `${safe}.${format === "jpg" ? "jpg" : "png"}`);
   return { note: drawn.note };
+}
+
+function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Export failed"))), "image/png");
+  });
+}
+
+/** True when the text has a character the PDF's Latin font cannot draw. */
+export function needsUnicodeFont(text: string): boolean {
+  return [...text].some((char) => (char.codePointAt(0) ?? 0) > 255);
+}
+
+/**
+ * The PDF, PNG, and HTML that Export would save for a diagram, as files in
+ * memory. It draws the diagram once and needs no preview on the page. It
+ * throws when Mermaid cannot draw the diagram.
+ */
+export async function diagramCopies(
+  source: string,
+  options: { title: string; description?: string; theme?: string | null; themeVariables?: Record<string, unknown> | null },
+): Promise<{ pdf: Blob; png: Blob; html: string }> {
+  const text = await renderForExport(source, FALLBACK_THEME);
+  const svg = elementFromSvg(text);
+  if (!svg) throw new Error("Could not draw that diagram.");
+  const theme = options.theme ?? mermaidFallbackTheme(FALLBACK_THEME);
+  const fill = exportBackgroundColor({
+    transparent: false,
+    fromSvg: backgroundFromSvg(text),
+    fromTheme: themeBackground(theme, options.themeVariables),
+  });
+  const painted = paintBackground(svg, fill);
+  const drawn = await svgToCanvas(painted, fill);
+  const png = await canvasBlob(drawn.canvas);
+  let pdf: Blob | null = null;
+  // The PDF font has Latin characters only, so other text is kept as a picture.
+  if (!svgHasForeignObject(text) && !needsUnicodeFont(svg.textContent ?? "")) {
+    try {
+      pdf = await svgToPdfBlob(painted);
+    } catch {
+      // The vector PDF could not be built. The canvas below holds the same picture.
+    }
+  }
+  pdf ??= await canvasToPdfBlob(drawn.canvas, drawn.scale);
+  const background = sharePageBackground(theme, options.themeVariables);
+  const html = buildShareHtml({
+    title: options.title,
+    description: options.description,
+    svg: text,
+    background,
+    foreground: shareForeground(background),
+  });
+  return { pdf, png, html };
 }

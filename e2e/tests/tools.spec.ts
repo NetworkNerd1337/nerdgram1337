@@ -1,5 +1,10 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { dialog, expect, newDocument, saved, test } from "./app.js";
+import { dialog, expect, itemAction, newDocument, saved, test, type App } from "./app.js";
 
 /** Type into a table cell and leave it, as someone filling in the row does. */
 async function cell(page: Page, column: string, value: string): Promise<void> {
@@ -81,4 +86,85 @@ test("T6 Impact view shows what depends on a rack device", async ({ page, app })
   await page.getByRole("searchbox").fill("lab-sw-1");
   await page.getByRole("main").getByRole("button", { name: /lab-sw-1/ }).or(page.getByRole("main").getByRole("link", { name: /lab-sw-1/ })).first().click();
   await expect(page.getByRole("main")).toContainText("Lab racks");
+});
+
+/** Two sites in one circuit inventory, as a company that keeps one list has it. */
+async function sharedCircuits(app: App): Promise<void> {
+  const circuit = (id: string, circuitId: string, aSite: string) => ({ id, circuitId, carrier: "Example Telecom", aSite });
+  const document = { kind: "nerdgram.circuits", version: 1, name: "Carriers", circuits: [circuit("c1", "CKT-A1", "Lab A"), circuit("c2", "CKT-B1", "Lab B")] };
+  await app.api("PUT", "/api/circuits/file", { path: "Shared/Carriers.circuits.json", document });
+}
+
+test("T7 a site package is built from the library, and shows a linked document's latest version", async ({ page, app }) => {
+  await sharedCircuits(app);
+  await newDocument(page, "sites", "Lab A");
+  await page.getByLabel("Site name").fill("Lab A");
+  await page.getByRole("button", { name: "Add documents" }).first().click();
+  const picker = dialog(page, "Add documents");
+  await picker.getByRole("checkbox", { name: /^Start/ }).check();
+  await picker.getByRole("checkbox", { name: /^Carriers/ }).check();
+  await picker.getByRole("button", { name: "Add 2 documents" }).click();
+  await expect(page.getByRole("link", { name: "CKT-B1" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Only this site's rows" }).click();
+  const rows = dialog(page, "Include from Carriers");
+  await expect(rows.getByRole("status")).toContainText("1 of 2 circuits");
+  await rows.getByRole("button", { name: "Save choice" }).click();
+  await expect(page.getByRole("link", { name: "CKT-A1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "CKT-B1" })).toHaveCount(0);
+  await saved(page, app, "Lab A.site.json", "Start.mmd", "Shared/Carriers.circuits.json", '"match":["Lab A"]');
+
+  // The inventory changes in its own editor. The site page has it after Back.
+  await page.getByRole("link", { name: "CKT-A1" }).click();
+  await page.getByLabel(/^Bandwidth for /).first().fill("10 Gbps");
+  await page.getByLabel(/^Bandwidth for /).first().press("Tab");
+  await saved(page, app, "Shared/Carriers.circuits.json", "10 Gbps");
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Circuits", exact: true })).toContainText("10 Gbps");
+  expect(await app.read("Lab A.site.json")).not.toContain("10 Gbps");
+
+  // From a document's own menu, into a package that has it already.
+  await page.goto("/");
+  await itemAction(page, "Start", "Add to site package");
+  const add = dialog(page, "Add to site package");
+  await add.getByRole("radio", { name: /^Lab A/ }).check();
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Start is already in Lab A.")).toBeVisible();
+});
+
+test("T8 an exported site package opens without NerdGram, and holds only the site's rows", async ({ page, app }) => {
+  await sharedCircuits(app);
+  const rows = { match: ["Lab A"], add: [], omit: [], vlans: [] };
+  const document = { kind: "nerdgram.site", version: 1, name: "Lab A", links: [{ path: "Start.mmd" }, { path: "Shared/Carriers.circuits.json", rows }, { path: "Gone.mmd" }] };
+  await app.api("PUT", "/api/sites/file", { path: "Lab A.site.json", document });
+  await page.goto("/tools/sites/edit/Lab%20A.site.json");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^\.zip or \.tar\.gz/ }).click();
+  const box = dialog(page, "Export site package");
+  await expect(box.getByRole("alert")).toContainText("Gone: This document is not in the library.");
+  await expect(box.getByRole("row", { name: /Carriers/ })).toContainText("1 of 2 circuits");
+  await box.getByRole("radio", { name: ".tar.gz" }).check();
+  const started = page.waitForEvent("download");
+  await box.getByRole("button", { name: "Export anyway" }).click();
+  const file = await started;
+  expect(file.suggestedFilename()).toBe("Lab A.tar.gz");
+
+  const folder = await mkdtemp(path.join(os.tmpdir(), "nerdgram-e2e-site-"));
+  try {
+    execFileSync("tar", ["-xzf", await file.path(), "-C", folder]);
+    const root = path.join(folder, "Lab A");
+    expect(await readFile(path.join(root, "documents/Start.mmd"), "utf8")).toBe(await app.read("Start.mmd"));
+    expect((await readFile(path.join(root, "documents/Start.pdf"))).subarray(0, 5).toString()).toBe("%PDF-");
+    const circuits = await readFile(path.join(root, "documents/Shared/Carriers.circuits.json"), "utf8");
+    expect(circuits).toContain("CKT-A1");
+    expect(circuits).not.toContain("Lab B");
+    await page.goto(pathToFileURL(path.join(root, "index.html")).href);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Lab A");
+    await expect(page.locator("body")).toContainText("CKT-A1");
+    await expect(page.locator("body")).not.toContainText("CKT-B1");
+    await page.locator('a[href="documents/Start.html"]').click();
+    await expect(page.locator("svg").filter({ hasText: "Core switch" })).toBeVisible();
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });

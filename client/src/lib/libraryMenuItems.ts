@@ -1,4 +1,5 @@
 import type { LibraryActions } from "./libraryActionsContext";
+import { siteLinkPath } from "../../../server/src/sites/model.ts";
 import type { LibraryMenuItem } from "./libraryMenu";
 import { libraryEditHref } from "./circuitPaths";
 
@@ -17,6 +18,11 @@ function changeItems(actions: CommonActions): LibraryMenuItem[] {
   ];
 }
 
+/** Add to site package for a document. A package cannot hold another package. */
+export function addToSiteAction(actions: LibraryActions | null, path: string): (() => void) | undefined {
+  return actions && siteLinkPath(path) ? () => actions.addToSite([path]) : undefined;
+}
+
 /** One order for every file menu. An action the caller leaves out is not listed. */
 export function fileMenuItems(
   actions: CommonActions & {
@@ -26,6 +32,7 @@ export function fileMenuItems(
     onPresent?: () => void;
     onFavorite?: () => void;
     onShare?: () => void;
+    onAddToSite?: () => void;
   },
 ): LibraryMenuItem[] {
   return [
@@ -36,6 +43,7 @@ export function fileMenuItems(
       ? [{ label: actions.favorited ? "Remove bookmark" : "Bookmark", onSelect: actions.onFavorite, separated: !actions.onPresent }]
       : []),
     ...(actions.onShare ? [{ label: "Share", onSelect: actions.onShare }] : []),
+    ...(actions.onAddToSite ? [{ label: "Add to site package", onSelect: actions.onAddToSite }] : []),
     ...changeItems(actions),
   ];
 }
@@ -63,6 +71,7 @@ export function listedFileItems(actions: LibraryActions, path: string, favorited
     onPresent: () => actions.present(path),
     onFavorite: () => actions.toggleBookmark(path),
     onShare: () => actions.share(path),
+    onAddToSite: addToSiteAction(actions, path),
     onRename: () => actions.rename(path, false),
     onMove: () => actions.move(path, false),
     onDuplicate: () => actions.duplicate(path),
