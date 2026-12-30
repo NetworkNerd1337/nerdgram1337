@@ -116,6 +116,8 @@ export function RackTableGrid({
   portDevice = "",
   onPortDevice,
   onAddPorts,
+  onFindPort,
+  onFindSpace,
 }: {
   doc: RackElevationDocument;
   table: RackTable;
@@ -140,6 +142,9 @@ export function RackTableGrid({
   onPortDevice?: (deviceId: string) => void;
   /** Open Add ports for a device. Blank lets the dialog choose. */
   onAddPorts?: (deviceId: string) => void;
+  /** Open Find a free port, on the device that is showing. */
+  onFindPort?: (deviceId: string) => void;
+  onFindSpace?: () => void;
 }) {
   const spec = RACK_TABLE_SPECS[table];
   const listId = useId();
@@ -286,6 +291,16 @@ export function RackTableGrid({
           >
             Add {table === "ports" ? "one port" : spec.noun}
           </button>
+          {table === "ports" && onFindPort ? (
+            <button type="button" className="btn" onClick={() => onFindPort(device?.id ?? "")}>
+              Find a free port
+            </button>
+          ) : null}
+          {table === "devices" && onFindSpace ? (
+            <button type="button" className="btn" onClick={onFindSpace}>
+              Find rack space
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn"

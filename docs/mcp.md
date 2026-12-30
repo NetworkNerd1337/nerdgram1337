@@ -189,6 +189,8 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 | `nerdgram_impact` | read | `readOnlyHint` |
 | `nerdgram_impact_runbook` | read-write | |
 | `nerdgram_port_usage` | read | `readOnlyHint` |
+| `nerdgram_free_ports` | read | `readOnlyHint` |
+| `nerdgram_rack_space` | read | `readOnlyHint` |
 | `nerdgram_ipplan_usage` | read | `readOnlyHint` |
 | `nerdgram_ipplan_next_free` | read | `readOnlyHint` |
 | `nerdgram_ipplan_config` | read | `readOnlyHint` |
@@ -261,6 +263,8 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 | `nerdgram_impact` | **`kind`** (`device`, `cable`, `fiber`, `circuit`, or `pdu`), **`path`**, **`id`** (name or row id), `also` (up to 19 more `{kind, path, id}` out of service at the same time) | What depends on it: `power` (for a PDU), `devices`, `circuits`, `cabling`, `addresses`, `documents`, `totals`, and `notes`. The same body as `GET /api/v1/impact` |
 | `nerdgram_impact_runbook` | **`path`** (new `.runbook.json`), **`items`** (1 to 20 of `{kind, path, id}`) | Creates a change runbook draft from the same report. `{path, hash, steps, totals, notes}`. Fails when the path is taken |
 | `nerdgram_port_usage` | `path`, optional `device` | `ports`: each device port with its `rack`, `device`, `name`, and the cable runs and circuits on it in `links`, plus `warnings` |
+| `nerdgram_free_ports` | `path`, optional `device`, `rack`, `type`, `speed`, `poe` | `ports` nothing recorded uses, `total`, `checks` (marked Free but in use), and the counts left out in `inUse`, `leftOut`, and `unchecked`, with `notes` |
+| `nerdgram_rack_space` | `path`, `height`, optional `face`, `fullDepth`, `power`, `weight`, `supplies`, `row`, `rack` | `gaps` that hold the device, each with its rack, units, `position`, and what is left of power, feeds, weight, and outlets. `left` is null when the limit is not recorded |
 | `nerdgram_site` | `path` | The [site page](features.md#site-page) of a site package: `items`, `circuits`, `subnets`, `vlans`, `changes`, `suggestions` with `reasons`, and `unlinked`, the [missing links](features.md#link-the-documents-to-each-other) between its documents. A document included in part gives only its rows of the site |
 | `nerdgram_site_export` | `path`, optional `format` (`zip` or `tar.gz`), `originals`, `includeData` | `{format, path, uri, bytes, problems}`. The [archive](features.md#export-a-site-package) is a file in the temp directory of the computer that runs the MCP server. `problems` counts documents that have no copy or were left out |
 | `nerdgram_ipplan_usage` | `path` | Linked `diagrams`, `vlans` and `subnets` with the diagrams that tag each one, and `runbooks`: the change runbooks with a step that targets the plan |
@@ -469,7 +473,7 @@ The browser on this computer can edit diagrams. It still cannot create the token
 
 `tools/list` returns only the tools that token can call. A read token that calls a write tool is refused. The tool is not in that token's list.
 
-Read tools: `nerdgram_list`, `nerdgram_find_value`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_cablemap_check_neighbors`, `nerdgram_circuit_usage`, `nerdgram_device_usage`, `nerdgram_impact`, `nerdgram_port_usage`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_ipplan_check_config`, `nerdgram_tags`, `nerdgram_inspect`, `nerdgram_site`, `nerdgram_site_export`.
+Read tools: `nerdgram_list`, `nerdgram_find_value`, `nerdgram_search`, `nerdgram_get`, `nerdgram_export`, `nerdgram_lint`, `nerdgram_render`, `nerdgram_history`, `nerdgram_diff`, `nerdgram_replace_preview`, `nerdgram_documents`, `nerdgram_document_get`, `nerdgram_document_check`, `nerdgram_document_csv`, `nerdgram_document_templates`, `nerdgram_rack_elevation`, `nerdgram_cable_trace`, `nerdgram_cablemap_usage`, `nerdgram_cablemap_check_neighbors`, `nerdgram_circuit_usage`, `nerdgram_device_usage`, `nerdgram_impact`, `nerdgram_port_usage`, `nerdgram_free_ports`, `nerdgram_rack_space`, `nerdgram_ipplan_usage`, `nerdgram_ipplan_next_free`, `nerdgram_ipplan_config`, `nerdgram_ipplan_check_config`, `nerdgram_tags`, `nerdgram_inspect`, `nerdgram_site`, `nerdgram_site_export`.
 
 Read-write tools, in addition to those: `nerdgram_create`, `nerdgram_put`, `nerdgram_mkdir`, `nerdgram_rename`, `nerdgram_move`, `nerdgram_duplicate`, `nerdgram_trash`, `nerdgram_generate`, `nerdgram_upsert`, `nerdgram_refresh`, `nerdgram_replace_apply`, `nerdgram_baseline`, `nerdgram_document_create`, `nerdgram_document_put`, `nerdgram_document_import`, `nerdgram_ipplan_retag`, `nerdgram_cablemap_retag`, `nerdgram_circuit_retag`, `nerdgram_device_rename`, `nerdgram_tags_update`, `nerdgram_link_document`, `nerdgram_unlink_document`, `nerdgram_site_link`, `nerdgram_impact_runbook`. `nerdgram_replace_preview` is read, matching `POST /api/v1/replace/preview`.
 

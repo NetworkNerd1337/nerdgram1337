@@ -19,6 +19,8 @@ export type PortLink = {
   /** The other end, such as `PP-01 3`. Blank when the row does not say. */
   far: string;
   target?: FindTarget;
+  /** An abandoned run or a disconnected circuit. It does not use the port. */
+  retired?: true;
 };
 
 export type PortUse = { portId: string; rack: string; device: string; name: string; links: PortLink[] };
@@ -50,6 +52,7 @@ function linkOf(source: FindSource, ref: DevicePortRef): PortLink {
     where: ref.where,
     far: ref.far,
     ...(ref.target ? { target: ref.target } : {}),
+    ...(ref.retired ? { retired: true as const } : {}),
   };
 }
 
@@ -70,7 +73,7 @@ function overfull(cables: readonly OnPort[], panel: boolean): boolean {
 /**
  * Every recorded port with the cable runs and circuits on it. Warnings cover
  * only devices with ports recorded: a run or circuit on a port the device does
- * not list, and more than one cable on one port. An abandoned run or a
+ * not list, more than one cable on one port, and a port marked Free that is in use. An abandoned run or a
  * disconnected circuit is listed and never warned about. `only` keeps one
  * device name.
  */
@@ -95,6 +98,8 @@ export function portUsage(path: string, doc: RackElevationDocument, sources: Ite
   if (ports.length === 0) return { path, ports, warnings: [] };
 
   const warnings: PortLinkWarning[] = [];
+  const markedFree = new Set(doc.ports.filter((port) => port.status.trim().toLowerCase() === "free").map((port) => port.id));
+  const inUse = new Map<PortUse, PortLink>();
   const cables = new Map<PortUse, Map<string, OnPort>>();
   for (const source of sources) {
     if (source.kind !== "cablemap" && source.kind !== "circuits") continue;
@@ -114,7 +119,9 @@ export function portUsage(path: string, doc: RackElevationDocument, sources: Ite
         unknown.set(id, found);
         continue;
       }
-      if (!use.links.some((item) => item.path === link.path && item.where === link.where && item.far === link.far)) use.links.push(link);
+      if (!use.links.some((item) => item.path === link.path && item.where === link.where && item.far === link.far && item.retired === link.retired)) use.links.push(link);
+      const unsure = source.kind === "circuits" && nameIsShared(doc, device.name, device.rack);
+      if (!ref.retired && !unsure && !inUse.has(use)) inUse.set(use, link);
       if (source.kind !== "cablemap" || ref.retired) continue;
       const on = cables.get(use) ?? new Map<string, OnPort>();
       // Strands of one fiber cable are one cable, and so is one Cable ID drawn in two maps.
@@ -132,6 +139,9 @@ export function portUsage(path: string, doc: RackElevationDocument, sources: Ite
         link,
       });
     }
+  }
+  for (const [use, link] of inUse) {
+    if (markedFree.has(use.portId)) warnings.push({ rack: use.rack, device: use.device, message: `${use.device} ${use.name} is marked Free, but ${link.where} in ${link.name} is on it.`, link });
   }
   for (const use of ports) {
     const on = [...(cables.get(use)?.values() ?? [])];

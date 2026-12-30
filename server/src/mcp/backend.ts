@@ -55,6 +55,18 @@ export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; pn
 /** One thing that is out of service: a kind, the document that holds it, and its name or row id. */
 export type ImpactItem = { kind: string; path: string; id: string };
 
+export type RackSpaceArgs = {
+  path: string;
+  height: number;
+  face?: string;
+  fullDepth?: boolean;
+  power?: number;
+  weight?: number;
+  supplies?: number;
+  row?: string;
+  rack?: string;
+};
+
 export type McpBackend = {
   list(path: string, page?: { limit?: number; cursor?: string }): Promise<unknown>;
   search(input: { q: string; names?: boolean; contents?: boolean; regex?: boolean; limit?: number; cursor?: string }): Promise<unknown>;
@@ -112,6 +124,10 @@ export type McpBackend = {
   impact(items: ImpactItem[]): Promise<unknown>;
   impactRunbook(input: { path: string; items: ImpactItem[] }): Promise<unknown>;
   portUsage(input: { path: string; device?: string }): Promise<unknown>;
+  /** Ports of a rack elevation that nothing uses. */
+  freePorts(input: { path: string; device?: string; rack?: string; type?: string; speed?: string; poe?: string }): Promise<unknown>;
+  /** Gaps of a rack elevation that hold a device. */
+  rackSpace(input: RackSpaceArgs): Promise<unknown>;
   deviceRename(input: { path: string; changes: unknown }): Promise<unknown>;
   /** Every node and link of a diagram with its tags, and the documents it links. */
   diagramTags(path: string): Promise<unknown>;

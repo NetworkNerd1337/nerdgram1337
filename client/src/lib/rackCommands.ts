@@ -28,6 +28,8 @@ export type RacksCommandHandlers = {
   onAddRack: () => void;
   onAddDevice: () => void;
   onAddPorts: () => void;
+  onFindPort: () => void;
+  onFindSpace: () => void;
 };
 
 function racks(ctx: CommandContext): boolean {
@@ -110,6 +112,24 @@ export function racksEditorCommands(handlers: RacksCommandHandlers): PaletteComm
       order: 240.7,
       when: (ctx) => racks(ctx) && !ctx.readOnly,
       run: () => handlers.onAddPorts(),
+    },
+    {
+      id: "racks.findPort",
+      title: "Find a free port",
+      section: "Editor",
+      keywords: ["next free port", "available", "unused", "interface", "switch", "reserve"],
+      order: 240.8,
+      when: racks,
+      run: () => handlers.onFindPort(),
+    },
+    {
+      id: "racks.findSpace",
+      title: "Find rack space",
+      section: "Editor",
+      keywords: ["free units", "available", "gap", "rack unit", "device", "place"],
+      order: 240.9,
+      when: racks,
+      run: () => handlers.onFindSpace(),
     },
     {
       id: "racks.createTemplate",

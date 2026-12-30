@@ -5,6 +5,13 @@ import type { GenerateArgs, McpBackend, RefreshArgs, RenderArgs } from "./backen
 import { TOOL_KIND_INFO, toolExtensionsText, toolKindOfPath, type ToolKind } from "../toolKinds.js";
 
 /** The /api/v1 segment for a tool document path. A path with no tool extension is refused before any call. */
+/** Query text for the arguments that were given. */
+function givenParams(input: Record<string, unknown>): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(input)) if (value !== undefined && value !== "") query.set(name, String(value));
+  return query;
+}
+
 function toolSegment(filePath: string, wanted?: ToolKind): ToolKind {
   const kind = toolKindOfPath(filePath);
   if (!kind) throw httpFail(400, `path must end in ${toolExtensionsText()}. Use the diagram tools for .mmd files.`, "invalid");
@@ -392,6 +399,16 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
     async impactRunbook(input) {
       toolSegment(input.path, "runbooks");
       const result = await call("POST", "/api/v1/impact/runbook", input);
+      return result.json;
+    },
+    async freePorts(input) {
+      toolSegment(input.path, "racks");
+      const result = await call("GET", `/api/v1/racks/free-ports?${givenParams(input).toString()}`);
+      return result.json;
+    },
+    async rackSpace(input) {
+      toolSegment(input.path, "racks");
+      const result = await call("GET", `/api/v1/racks/space?${givenParams(input).toString()}`);
       return result.json;
     },
     async portUsage(input) {

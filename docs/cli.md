@@ -80,6 +80,8 @@ nerdgram impact device Sites/Hall.racks.json core-sw1 --runbook "Changes/Replace
 nerdgram trace Sites/Campus.cablemap.json B1-07
 nerdgram trace Sites/Campus.cablemap.json Backbone-A --strand 7
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
+nerdgram free-ports Sites/Hall.racks.json --device core-sw-01 --speed 10G
+nerdgram rack-space Sites/Hall.racks.json 2 --full-depth --power 350 --supplies 2
 nerdgram check-config Sites/Campus.ipplan.json core-sw1.cfg
 nerdgram site show Sites/Campus.site.json
 nerdgram site link Sites/Campus.site.json
@@ -190,6 +192,10 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 `nerdgram trace <cable map> <cable> [--strand n]` prints each hop of a cable through the patch panels. `<cable>` is a cable ID, a row id, or the text of an end. It exits 1 when no cable matches. With `--strand n`, `<cable>` is a fiber cable's name or row id, and it follows that strand through every splice, with the splice count and the total loss.
 
 `nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]` lists the lowest free prefixes of that length in a block. Without `--vrf` it looks in the global table. `--count` is from 1 to 64. It does not write the plan. When no space is free it says so and exits 0.
+
+`nerdgram free-ports <rack elevation> [--device name] [--rack name] [--type type] [--speed speed] [--poe level]` lists the device ports with nothing recorded on them, the same as [Find a free port](features.md#find-a-free-port). A line that starts with `check:` is a port marked Free that a cable or circuit is on. The last lines say how many ports were left out, and why. It does not reserve a port, and exits 0 when none is free.
+
+`nerdgram rack-space <rack elevation> <height> [--face front|rear] [--full-depth] [--power watts] [--weight n] [--supplies n] [--row name] [--rack name]` lists the gaps that hold a device of that height, the same as [Find rack space](features.md#find-rack-space). `--weight` is in the rack elevation's own unit. The smallest gap that fits is first, and racks over a limit are last with the reason. It adds nothing, and exits 0 when no gap fits.
 
 `nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]` compares a device configuration with an IP and VLAN plan, the same as [Check against an IP plan](features.md#check-against-an-ip-plan). Without a file, or with `-`, it reads standard input. It detects the format unless `--format` names one. Each difference prints with its line, and it exits 1 when there is one, so a CI job can fail on it. The text goes to your NerdGram server, which does not save or log it. The limit is 5 MB.
 
@@ -378,6 +384,8 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | none | `GET /api/v1/racks/templates` |
 | none | `GET /api/v1/racks/elevation` |
 | none | `GET /api/v1/racks/ports` |
+| `nerdgram free-ports` | `GET /api/v1/racks/free-ports` |
+| `nerdgram rack-space` | `GET /api/v1/racks/space` |
 | `nerdgram impact` | `GET /api/v1/impact` |
 | `nerdgram impact --runbook` | `POST /api/v1/impact/runbook` |
 | none | `GET /api/v1/racks/usage` |
