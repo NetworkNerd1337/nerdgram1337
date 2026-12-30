@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { createCommand, DEFAULT_KEY_SIZE, GUIDE_FOLDER, KEY_SIZES, openFolderCommand, parseGuideNames, trustCommands, type GuideSystem, type KeySize } from "../lib/httpsGuide";
+import { createCommand, DEFAULT_KEY_SIZE, GUIDE_FOLDER, KEY_SIZES, openFolderCommand, parseGuideNames, parseNames, requestCommand, trustCommands, type GuideSystem, type KeySize } from "../lib/httpsGuide";
 import { detectPlatform } from "../lib/shortcut";
 import { CommandBlock } from "./CommandBlock";
 import { DialogHeader } from "./DialogHeader";
@@ -70,11 +70,12 @@ function Overview({ windows }: { windows: boolean }) {
   );
 }
 
-export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onClose: () => void }) {
+export function HttpsGuide({ docker = false, byHand = docker, onClose }: { docker?: boolean; /** Settings cannot keep a key here, so a signing request is made in a terminal. */ byHand?: boolean; onClose: () => void }) {
   const ids = useId();
   const [system, setSystem] = useState<GuideSystem>(currentSystem);
   const [typed, setTyped] = useState(currentName);
   const { names, invalid } = useMemo(() => parseGuideNames(typed), [typed]);
+  const wanted = useMemo(() => parseNames(typed).names, [typed]);
   const [bits, setBits] = useState<KeySize>(DEFAULT_KEY_SIZE);
   const windows = system === "windows";
   useCloseOnEscape(onClose);
@@ -98,6 +99,7 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
           <p>
             Does your company issue certificates? Ask for a server certificate for this machine, its private key, and the
             CA certificate, and skip to step 4. Otherwise make your own here. Nothing has to be installed on macOS or Windows.
+            {byHand ? " To have an authority sign one, see the end of this guide." : " To have an authority sign one, close this and choose Create a signing request (CSR)."}
             {docker ? "" : " To skip all of this and accept a browser warning instead, close this and choose Let NerdGram make one."}
           </p>
           <Overview windows={windows} />
@@ -199,8 +201,22 @@ export function HttpsGuide({ docker = false, onClose }: { docker?: boolean; onCl
               </Step>
             </ol>
             <p className="https-help">
-              The certificate lasts two years. To renew it, run step 2 again and upload the new files. It reuses the same CA, so devices keep trusting it.
+              This certificate lasts two years. To renew it, run step 2 again and upload the new files. It reuses the same CA, so devices keep trusting it.
             </p>
+            {byHand ? (
+              <section className="https-by-hand" aria-labelledby={`${ids}-by-hand`}>
+                <h4 id={`${ids}-by-hand`}>Have an authority sign it instead</h4>
+                <p>
+                  This makes a private key and a signing request (CSR) for the names in step 1. Public authorities refuse localhost, private addresses, and
+                  internal names, so nothing is added to them.{windows ? " On Windows, run it in Git Bash or WSL, because it uses openssl." : ""}
+                </p>
+                <CommandBlock key={`csr-${bits}-${wanted.join()}`} {...requestCommand(wanted, bits)} />
+                <p>
+                  Send <code>request.csr</code> to the authority. Keep <code>request.key</code>, because the certificate only works with it. When the certificate comes
+                  back, use it for <code>NERDGRAM_TLS_CERT</code>, <code>request.key</code> for <code>NERDGRAM_TLS_KEY</code>, and the CA chain for <code>NERDGRAM_TLS_CA</code>.
+                </p>
+              </section>
+            ) : null}
           </div>
         </div>
         <div className="modal-actions">

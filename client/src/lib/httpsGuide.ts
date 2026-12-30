@@ -22,7 +22,7 @@ function isIpv6(value: string): boolean {
   }
 }
 
-function isAddress(name: string): boolean {
+export function isAddress(name: string): boolean {
   return IPV4.test(name) || isIpv6(name);
 }
 
@@ -30,7 +30,7 @@ function isAddress(name: string): boolean {
  * Names typed by a person go into a command, so anything that is not a plain
  * name or address is reported and left out.
  */
-export function parseGuideNames(text: string): { names: string[]; invalid: string[] } {
+export function parseNames(text: string): { names: string[]; invalid: string[] } {
   const names: string[] = [];
   const invalid: string[] = [];
   for (const raw of text.split(/[\s,;]+/)) {
@@ -41,6 +41,12 @@ export function parseGuideNames(text: string): { names: string[]; invalid: strin
     if (numbers || (!DNS_NAME.test(value) && !isAddress(value))) invalid.push(raw);
     else if (!names.includes(value)) names.push(value);
   }
+  return { names, invalid };
+}
+
+/** The same, with the names of this machine itself. A public authority refuses those, so a signing request does without. */
+export function parseGuideNames(text: string): { names: string[]; invalid: string[] } {
+  const { names, invalid } = parseNames(text);
   for (const name of LOCAL_NAMES) if (!names.includes(name)) names.push(name);
   return { names, invalid };
 }
@@ -105,6 +111,36 @@ Write-Host "Done. The files are in $dir"`;
 export function createCommand(system: GuideSystem, names: readonly string[], bits: KeySize = DEFAULT_KEY_SIZE): GuideCommand {
   if (system === "windows") return { title: "PowerShell", command: powershellCommand(names, bits) };
   return { title: "Terminal", command: opensslCommand(names, bits) };
+}
+
+/** A key and a signing request made by hand, for Docker and for files named by variables. The request asks only for the names a person typed. */
+export function requestCommand(names: readonly string[], bits: KeySize = DEFAULT_KEY_SIZE): GuideCommand {
+  const wanted = names.length > 0 ? names : ["nerdgram.example"];
+  const san = wanted.map((name) => `${isAddress(name) ? "IP" : "DNS"}:${name}`).join(",");
+  return {
+    title: "Terminal",
+    command: `(
+set -e
+umask 077
+mkdir -p ~/${GUIDE_FOLDER}
+cd ~/${GUIDE_FOLDER}
+cat > request.cnf <<'EOF'
+[req]
+prompt = no
+distinguished_name = dn
+req_extensions = ext
+[dn]
+CN = ${wanted.find((name) => name.length <= 64) ?? "NerdGram"}
+[ext]
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = ${san}
+EOF
+[ ! -e request.key ] || { echo "request.key is already there. Move it away to start over."; exit 1; }
+openssl req -new -newkey rsa:${bits} -nodes -sha256 -config request.cnf -keyout request.key -out request.csr
+echo "Done. Send request.csr to your authority, and keep request.key"
+)`,
+  };
 }
 
 export function openFolderCommand(system: GuideSystem): GuideCommand {

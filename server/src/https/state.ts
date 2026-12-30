@@ -315,7 +315,7 @@ export async function setAutoRenew(enabled: boolean): Promise<void> {
   void renewIfDue();
 }
 
-function assertSettingsMayChange(): void {
+export function assertSettingsMayChange(): void {
   if (disabled === "development") throw httpFail(409, "HTTPS is not used by the development server.", "https_unavailable");
   if (disabled === "environment") throw httpFail(409, "NERDGRAM_HTTPS=off is set. Remove it and start NerdGram again first.", "https_unavailable");
   if (active?.source === "environment") {
@@ -352,8 +352,13 @@ export function previewCertificate(material: CertificateMaterial): CertificateIn
   return checked(material).info;
 }
 
-function assertFolderIsPrivate(): void {
-  if (insideLibrary(path.dirname(path.dirname(savedCertificateFile())))) {
+/** False when the settings folder is in the library, where a private key would be shared. */
+export function folderIsPrivate(): boolean {
+  return !insideLibrary(path.dirname(path.dirname(savedCertificateFile())));
+}
+
+export function assertFolderIsPrivate(): void {
+  if (!folderIsPrivate()) {
     throw httpFail(
       409,
       "This install keeps its own settings inside the diagram folder, so the private key would be shared and backed up with the diagrams. Set the NERDGRAM_TLS_ variables instead.",
@@ -384,9 +389,8 @@ export async function generateAndSave(request: GenerateRequest, unchanged: () =>
   }
 }
 
-/** Replace the saved file in one step. Nothing is written when `unchanged` says the certificate in use is another one by now. */
-async function writeSaved(text: string, unchanged: () => boolean): Promise<void> {
-  const file = savedCertificateFile();
+/** Write a file that holds a private key in one step, readable only by this account. Nothing is written when `unchanged` says it is out of date by now. */
+export async function writePrivate(file: string, text: string, unchanged: () => boolean, failed: string): Promise<void> {
   const folder = path.dirname(file);
   const temporary = path.join(folder, `.certificate-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
   try {
@@ -404,8 +408,12 @@ async function writeSaved(text: string, unchanged: () => boolean): Promise<void>
   } catch (err) {
     await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
     if (err instanceof Error && "status" in err) throw err;
-    throw httpFail(500, `The certificate could not be saved (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
+    throw httpFail(500, `${failed} (${(err as NodeJS.ErrnoException).code ?? "error"}). HTTPS did not change.`, "storage");
   }
+}
+
+function writeSaved(text: string, unchanged: () => boolean): Promise<void> {
+  return writePrivate(savedCertificateFile(), text, unchanged, "The certificate could not be saved");
 }
 
 /** Save the certificate, then refuse clear text from here on. No restart. */

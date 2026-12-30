@@ -238,9 +238,31 @@ export type HttpsStatus = {
   needsAllowing: string[];
   /** How the container was started. Null outside a container. */
   dockerStart: "compose" | "run" | "podman" | "unknown" | null;
+  /** A signing request that waits for its certificate. */
+  request: HttpsSigningRequest | null;
+  /** False when this install keeps its settings in the diagram folder, where a key cannot be saved. */
+  canRequest: boolean;
   /** Addresses other than this machine's own that NerdGram already answers to. */
   suggestedNames: string[];
 };
+
+/** `csr` is null on another computer. */
+export type HttpsSigningRequest =
+  | {
+      id: string;
+      createdAt: string;
+      names: string[];
+      keySize: number;
+      subject: { organization?: string; city?: string; state?: string; country?: string };
+      csr: string | null;
+      damaged: false;
+    }
+  | { id: string; damaged: true };
+
+export type HttpsRequestDetails = { names: string[]; keySize: number; organization: string; city: string; state: string; country: string };
+
+/** The last two are only for a certificate made from a signing request. */
+export type CheckedCertificate = { certificate: HttpsCertificate; needsAllowing: string[]; missingNames?: string[]; chainMissing?: boolean };
 
 export type HttpsExpiry = {
   /** When the server last checked. Its answer is kept for 12 hours. */
@@ -271,7 +293,7 @@ export type TrustedStatus = {
 };
 
 /** Files as base64. */
-export type CertificateUpload = { certificate?: string; key?: string; ca?: string; pfx?: string; passphrase?: string };
+export type CertificateUpload = { certificate?: string; key?: string; ca?: string; pfx?: string; passphrase?: string; /** The key is the one from the signing request. */ request?: true };
 
 export type BackupStatus = {
   folder: string | null;

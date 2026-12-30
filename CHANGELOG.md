@@ -7,6 +7,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 ## Unreleased
 
 - **Added:** **Warn when a teammate has a file open** for Git sync, in **Settings** under **Pull automatically**, or with `nerdgram sync open-warnings on`. The editor names the person who has the same diagram or tool document open in another NerdGram on the repository. It is a warning, not a lock. It is off by default, needs automatic pull, and each teammate turns it on. Nothing is added to the library or to the branch. See [Open file warnings](docs/github-sync.md#open-file-warnings). (#1074)
+- **Added:** **Settings**, **HTTPS** can create a certificate signing request (CSR) for a public authority or a company CA. Download or copy it, then add the signed certificate in the same place. NerdGram keeps the private key, checks that the certificate was made from that request, installs it without a restart, and deletes the request. For Docker, **How to get a certificate** has the command. See [Have an authority sign one](docs/https.md#have-an-authority-sign-one). (#1075)
 
 ## 3.5.8 "Lodestar" - 2026-12-30
 

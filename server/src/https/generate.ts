@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 const MAX_NAMES = 50;
 const DNS_NAME = /^(?:\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
-const makeKeyPair = promisify(generateKeyPair);
+export const makeKeyPair = promisify(generateKeyPair);
 
 export type GenerateRequest = { names?: string[]; keySize?: KeySize; autoRenew?: boolean };
 
@@ -47,15 +47,15 @@ export function readGenerateRequest(body: Record<string, unknown>): GenerateRequ
   return request;
 }
 
-function der(tag: number, ...parts: Buffer[]): Buffer {
+export function der(tag: number, ...parts: Buffer[]): Buffer {
   const content = Buffer.concat(parts);
   const size = content.length;
   const length = size < 0x80 ? [size] : size < 0x100 ? [0x81, size] : size < 0x10000 ? [0x82, size >> 8, size & 0xff] : [0x83, size >> 16, (size >> 8) & 0xff, size & 0xff];
   return Buffer.concat([Buffer.from([tag, ...length]), content]);
 }
 
-const sequence = (...parts: Buffer[]) => der(0x30, ...parts);
-const oid = (hex: string) => der(0x06, Buffer.from(hex, "hex"));
+export const sequence = (...parts: Buffer[]) => der(0x30, ...parts);
+export const oid = (hex: string) => der(0x06, Buffer.from(hex, "hex"));
 const extension = (id: string, critical: boolean, value: Buffer) =>
   sequence(oid(id), ...(critical ? [der(0x01, Buffer.from([0xff]))] : []), der(0x04, value));
 
@@ -75,7 +75,21 @@ function addressBytes(address: string): Buffer {
   return Buffer.from(all.map((group) => group.padStart(4, "0")).join(""), "hex");
 }
 
-const SHA256_WITH_RSA = sequence(oid("2a864886f70d01010b"), der(0x05));
+export const SHA256_WITH_RSA = sequence(oid("2a864886f70d01010b"), der(0x05));
+
+/** What a server certificate is for and the names it covers. A signing request asks for the same ones. */
+export function serverExtensions(names: readonly string[]): Buffer[] {
+  return [
+    // Digital signature and key encipherment.
+    extension("551d0f", true, der(0x03, Buffer.from([5, 0xa0]))),
+    extension("551d25", false, sequence(oid("2b06010505070301"))),
+    extension("551d11", false, sequence(...names.map((name) => (net.isIP(name) ? der(0x87, addressBytes(name)) : der(0x82, Buffer.from(name)))))),
+  ];
+}
+
+export function pem(label: string, bytes: Buffer): string {
+  return `-----BEGIN ${label}-----\n${bytes.toString("base64").replace(/(.{64})(?!$)/g, "$1\n")}\n-----END ${label}-----\n`;
+}
 
 function certificateFor(names: readonly string[], publicKey: KeyObject, privateKey: KeyObject, now: number): Buffer {
   const subject = sequence(der(0x31, sequence(oid("550403"), der(0x0c, Buffer.from("NerdGram")))));
@@ -97,10 +111,7 @@ function certificateFor(names: readonly string[], publicKey: KeyObject, privateK
       0xa3,
       sequence(
         extension("551d13", true, sequence()),
-        // Digital signature and key encipherment.
-        extension("551d0f", true, der(0x03, Buffer.from([5, 0xa0]))),
-        extension("551d25", false, sequence(oid("2b06010505070301"))),
-        extension("551d11", false, sequence(...names.map((name) => (net.isIP(name) ? der(0x87, addressBytes(name)) : der(0x82, Buffer.from(name)))))),
+        ...serverExtensions(names),
         extension("551d0e", false, der(0x04, keyId)),
         extension("551d23", false, sequence(der(0x80, keyId))),
       ),
@@ -113,9 +124,8 @@ function certificateFor(names: readonly string[], publicKey: KeyObject, privateK
 export async function generateCertificate(names: readonly string[], keySize: KeySize, now = Date.now()): Promise<CertificateMaterial> {
   const { publicKey, privateKey } = await makeKeyPair("rsa", { modulusLength: keySize });
   const all = [...new Set([...names, ...LOCAL_NAMES])];
-  const body = certificateFor(all, publicKey, privateKey, now).toString("base64").replace(/(.{64})(?!$)/g, "$1\n");
   return {
-    certificate: Buffer.from(`-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`),
+    certificate: Buffer.from(pem("CERTIFICATE", certificateFor(all, publicKey, privateKey, now))),
     key: Buffer.from(privateKey.export({ type: "pkcs8", format: "pem" }) as string),
   };
 }

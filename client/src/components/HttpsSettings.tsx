@@ -4,12 +4,13 @@ import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
 import { formatDateTime } from "../lib/formatTime";
-import { DEFAULT_KEY_SIZE, KEY_SIZES, LOCAL_NAMES, parseGuideNames } from "../lib/httpsGuide";
+import { DEFAULT_KEY_SIZE, isAddress, KEY_SIZES, LOCAL_NAMES, parseGuideNames } from "../lib/httpsGuide";
 import { certificateCovers, fileToBase64, switchedAddress } from "../lib/httpsSwitch";
 import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types";
 import { CertificateFile } from "./CertificateFile";
 import { DocsLink } from "./DocsLink";
 import { HttpsGuide } from "./HttpsGuide";
+import { EMPTY_DRAFT, readDraft, RequestForm, WaitingRequest, type RequestDraft } from "./HttpsRequest";
 import { RestartHelp } from "./RestartHelp";
 import { SettingsCard } from "./SettingsCard";
 
@@ -17,7 +18,7 @@ const DOCS = "/docs/docs/https.md";
 const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
 const MAX_FILE_BYTES = 256 * 1024;
 
-type Kind = "files" | "pfx" | "generate";
+type Kind = "files" | "pfx" | "generate" | "request";
 type Field = "certificate" | "key" | "ca" | "pfx";
 
 function messageOf(err: unknown): string {
@@ -95,6 +96,12 @@ function otherNames(names: readonly string[]): string {
   return names.filter((name) => !LOCAL_NAMES.includes(name)).join(", ");
 }
 
+/** The names of the certificate in use, or the names that already work. A public authority refuses the rest. */
+function requestNames(status: HttpsStatus | null): string {
+  if (!status?.certificate) return (status?.suggestedNames ?? []).filter((name) => !isAddress(name)).join(", ");
+  return status.generated ? otherNames(status.certificate.names) : status.certificate.names.join(", ");
+}
+
 export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) => void }) {
   const ids = useId();
   const format = useDateTimeFormat();
@@ -107,7 +114,8 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<string | null>(null);
+  const [draft, setDraft] = useState<RequestDraft | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [chosenSize, setChosenSize] = useState<number | null>(null);
   const [chosenRenew, setChosenRenew] = useState<boolean | null>(null);
@@ -139,17 +147,19 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       setError(messageOf(err));
     } finally {
       setBusy(false);
-      setMaking(false);
+      setMaking(null);
     }
   };
 
-  const choose = (field: Field, file: File | null) => {
+  const smallEnough = (file: File | null) => {
     setNotice(null);
-    if (file && file.size > MAX_FILE_BYTES) {
-      setError(`${file.name} is too large to be a certificate or key.`);
-      return;
-    }
-    setError(null);
+    const fits = !file || file.size <= MAX_FILE_BYTES;
+    setError(fits ? null : `${file.name} is too large to be a certificate or key.`);
+    return fits;
+  };
+
+  const choose = (field: Field, file: File | null) => {
+    if (!smallEnough(file)) return;
     setFiles((current) => ({ ...current, [field]: file ?? undefined }));
   };
 
@@ -160,16 +170,20 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
 
   const active = status?.active === true;
   const canChange = status !== null && status.local && !status.docker && !status.disabled && status.source !== "environment";
-  const showForm = canChange && (!active || replacing);
+  const request = status?.request ?? null;
+  const showForm = canChange && (replacing || (!active && !request));
+  const offerRequest = status?.canRequest === true && !request;
   const generated = active ? status.generated : null;
   const namesText = typed ?? otherNames(generated && status?.certificate ? status.certificate.names : (status?.suggestedNames ?? []));
   const { names, invalid } = parseGuideNames(namesText);
   const keySize = chosenSize ?? generated?.keySize ?? DEFAULT_KEY_SIZE;
   const autoRenew = chosenRenew ?? generated?.autoRenew ?? false;
-  const ready = kind === "generate" ? invalid.length === 0 : kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
+  const wantedDraft: RequestDraft = draft ?? { ...EMPTY_DRAFT, names: requestNames(status) };
+  const { details } = readDraft(wantedDraft);
+  const ready = kind === "request" ? details !== null : kind === "generate" ? invalid.length === 0 : kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
   const copy = status ? statusCopy(status, when) : null;
 
-  const turnOn = () =>
+  const uploadChosen = () =>
     run(async () => {
       const upload: CertificateUpload = {};
       const fields: Field[] = kind === "pfx" ? ["pfx", "ca"] : ["certificate", "key", "ca"];
@@ -178,39 +192,81 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         if (file) upload[field] = await fileToBase64(file);
       }
       if (password) upload.passphrase = password;
-      const checked = await api.checkCertificate(upload);
-      const covered = certificateCovers(checked.certificate.names, window.location.hostname);
+      await turnOn(upload);
+    });
+
+  const installSigned = (certificate: File, ca: File | null) =>
+    run(async () => {
+      const upload: CertificateUpload = { request: true, certificate: await fileToBase64(certificate) };
+      if (ca) upload.ca = await fileToBase64(ca);
+      await turnOn(upload);
+    });
+
+  const turnOn = async (upload: CertificateUpload) => {
+    const checked = await api.checkCertificate(upload);
+    const covered = certificateCovers(checked.certificate.names, window.location.hostname);
+    const confirmed = await confirmChoice({
+      title: active ? "Use this certificate?" : "Turn on HTTPS?",
+      confirmLabel: active ? "Use certificate" : "Turn on HTTPS",
+      message: (
+        <>
+          <CertificateDetails certificate={checked.certificate} when={when} />
+          {covered ? null : (
+            <div className="https-note" role="note">
+              The certificate does not list <code>{window.location.hostname}</code>, the address you are using now. The browser will warn about it here.
+            </div>
+          )}
+          {checked.missingNames?.length ? (
+            <div className="https-note" role="note">You asked for {checked.missingNames.join(", ")}, and the certificate does not list {checked.missingNames.length === 1 ? "it" : "them"}.</div>
+          ) : null}
+          {checked.chainMissing ? (
+            <div className="https-note" role="note">No CA certificate came with it. If your authority also sent a chain or intermediate file, cancel and add it, or some browsers and tools will refuse the connection.</div>
+          ) : null}
+          <NamesToAllow names={checked.needsAllowing} />
+          {active ? null : (
+            <ul className="https-points">
+              <li>It takes effect at once. NerdGram does not restart.</li>
+              <li>The web UI, the API, and MCP stop accepting <code>http://</code> right away.</li>
+              <li>Save your work in other NerdGram tabs first. They have to be opened again.</li>
+              <li>This page moves to <code>https://</code>. The browser treats that as a new site, so Appearance and other choices it remembers start fresh.</li>
+            </ul>
+          )}
+        </>
+      ),
+    });
+    if (!confirmed) return;
+    const next = await api.saveCertificate(upload);
+    setFiles({});
+    setPassword("");
+    setReplacing(false);
+    setStatus(next);
+    if (active && !next.certificate?.selfSigned) setNotice("NerdGram is using the new certificate.");
+    else goTo(switchedAddress(window.location.href, true));
+  };
+
+  const createRequest = () =>
+    run(async () => {
+      if (!details) return;
+      setMaking("Making the private key and the signing request. Keep this page open.");
+      setStatus(await api.createSigningRequest(details));
+      setDraft(null);
+      setKind("files");
+      setReplacing(false);
+      setNotice("The signing request is ready. Download it and send it to your authority.");
+    });
+
+  const deleteRequest = () =>
+    run(async () => {
+      if (!request) return;
       const confirmed = await confirmChoice({
-        title: active ? "Use this certificate?" : "Turn on HTTPS?",
-        confirmLabel: active ? "Use certificate" : "Turn on HTTPS",
-        message: (
-          <>
-            <CertificateDetails certificate={checked.certificate} when={when} />
-            {covered ? null : (
-              <div className="https-note" role="note">
-                The certificate does not list <code>{window.location.hostname}</code>, the address you are using now. The browser will warn about it here.
-              </div>
-            )}
-            <NamesToAllow names={checked.needsAllowing} />
-            {active ? null : (
-              <ul className="https-points">
-                <li>It takes effect at once. NerdGram does not restart.</li>
-                <li>The web UI, the API, and MCP stop accepting <code>http://</code> right away.</li>
-                <li>Save your work in other NerdGram tabs first. They have to be opened again.</li>
-                <li>This page moves to <code>https://</code>. The browser treats that as a new site, so Appearance and other choices it remembers start fresh.</li>
-              </ul>
-            )}
-          </>
-        ),
+        title: "Delete the signing request?",
+        message: "NerdGram deletes the request and its private key for good. A certificate made from this request can then never be installed, even if your authority has already issued it.",
+        confirmLabel: "Delete request",
+        danger: true,
       });
       if (!confirmed) return;
-      const next = await api.saveCertificate(upload);
-      setFiles({});
-      setPassword("");
-      setReplacing(false);
-      setStatus(next);
-      if (active && !next.certificate?.selfSigned) setNotice("NerdGram is using the new certificate.");
-      else goTo(switchedAddress(window.location.href, true));
+      setStatus(await api.deleteSigningRequest(request.id));
+      setNotice("The signing request and its private key are deleted.");
     });
 
   /** With `renew`, the same names and key size as the certificate in use. */
@@ -242,7 +298,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         ),
       });
       if (!confirmed) return;
-      setMaking(true);
+      setMaking("Making the certificate. Keep this page open.");
       await api.generateCertificate(wanted.filter((name) => !LOCAL_NAMES.includes(name)), size, automatic);
       goTo(switchedAddress(window.location.href, true));
     });
@@ -300,6 +356,21 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       {generated && canChange && !replacing ? <AutoRenew id={`${ids}-renew-help`} checked={generated.autoRenew} disabled={busy} onChange={(enabled) => void changeAutoRenew(enabled)} /> : null}
       {status ? <NamesToAllow names={status.needsAllowing} /> : null}
 
+      {request && status ? (
+        <WaitingRequest
+          key={request.id}
+          request={request}
+          local={status.local}
+          canInstall={canChange}
+          active={active}
+          busy={busy}
+          when={when}
+          onChoose={smallEnough}
+          onInstall={(certificate, ca) => void installSigned(certificate, ca)}
+          onDelete={() => void deleteRequest()}
+        />
+      ) : null}
+
       {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and restart NerdGram to use a certificate.</p> : null}
       {status?.disabled === "development" ? <p>The development server does not use HTTPS.</p> : null}
       {status?.source === "environment" ? <p>The <code>NERDGRAM_TLS_</code> variables name the certificate files. Replace the files in place to renew, and NerdGram uses them within a minute.</p> : null}
@@ -334,8 +405,16 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               <input type="radio" name={`${ids}-kind`} checked={kind === "generate"} disabled={busy} onChange={() => setKind("generate")} />
               <span>Nothing. Let NerdGram make one</span>
             </label>
+            {offerRequest ? (
+              <label className="sync-check">
+                <input type="radio" name={`${ids}-kind`} checked={kind === "request"} disabled={busy} onChange={() => setKind("request")} />
+                <span>Nothing yet. Create a signing request (CSR)</span>
+              </label>
+            ) : null}
           </fieldset>
-          {kind === "generate" ? (
+          {kind === "request" ? (
+            <RequestForm draft={wantedDraft} disabled={busy} onChange={setDraft} />
+          ) : kind === "generate" ? (
             <div className="https-generate">
               <p>NerdGram makes a self-signed certificate, with nothing to upload. Each browser warns the first time, and you accept it.</p>
               <label htmlFor={`${ids}-names`}>Names and addresses people use to open NerdGram, separated by commas</label>
@@ -393,13 +472,16 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         </>
       ) : null}
 
-      {canChange && (active || showForm) ? <p className="https-help">Changes here take effect at once. NerdGram does not restart.</p> : null}
-      {making ? <div className="status-banner" role="status">Making the certificate. Keep this page open.</div> : null}
+      {canChange && (active || showForm) && !(showForm && kind === "request") ? <p className="https-help">Changes here take effect at once. NerdGram does not restart.</p> : null}
+      {making ? <div className="status-banner" role="status">{making}</div> : null}
       <div className="modal-actions https-actions">
         {status && !status.disabled && (!generated || replacing) ? (
           <button ref={guideButton} type="button" className="btn btn-ghost https-guide-button" onClick={() => setGuide(true)}>
             How to get a certificate
           </button>
+        ) : null}
+        {canChange && !active && request && !replacing ? (
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(true)}>Use another certificate</button>
         ) : null}
         {canChange && active && !replacing ? (
           <>
@@ -421,14 +503,14 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         ) : null}
         {showForm ? (
           <>
-            {active ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(false)}>Cancel</button> : null}
-            <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void (kind === "generate" ? generate(false) : turnOn())}>
-              {kind === "generate" ? (active ? "Make certificate" : "Make and turn on") : active ? "Check and use" : "Check and turn on"}
+            {active || request ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(false)}>Cancel</button> : null}
+            <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void (kind === "request" ? createRequest() : kind === "generate" ? generate(false) : uploadChosen())}>
+              {kind === "request" ? "Create signing request" : kind === "generate" ? (active ? "Make certificate" : "Make and turn on") : active ? "Check and use" : "Check and turn on"}
             </button>
           </>
         ) : null}
       </div>
-      {guide ? <HttpsGuide docker={status?.docker === true} onClose={closeGuide} /> : null}
+      {guide ? <HttpsGuide docker={status?.docker === true} byHand={status?.docker === true || status?.source === "environment" || status?.canRequest === false} onClose={closeGuide} /> : null}
     </SettingsCard>
   );
 }

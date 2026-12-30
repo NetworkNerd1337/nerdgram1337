@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -9,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { dateProblem, expiresSoon, loadCertificate, namesCover } from "../src/https/certificate.js";
 import { localCertificatePath, localFetch } from "../src/https/localFetch.js";
 import { generateCertificate, readGenerateRequest } from "../src/https/generate.js";
+import { createRequest, deleteRequest, readRequestDetails } from "../src/https/request.js";
 import { AUTO_RENEW_RETRY_MS, checkRenewal, EXPIRY_CHECK_MS, httpsExpiry, httpsStatus, removeCertificate, renewIfDue, setAutoRenew, stopHttps } from "../src/https/state.js";
 import { closeServers, startServer } from "../src/listen.js";
 import { buildAllowedOrigins } from "../src/security.js";
@@ -143,6 +145,15 @@ describe("certificate checks", () => {
     expect(readGenerateRequest({})).toEqual({});
     for (const body of [{ keySize: 1024 }, { keySize: "4096" }, { names: "a" }, { names: ["300.1.1.1"] }, { names: ["a b"] }, { names: [""] }, { names: [5] }, { names: ["fe80::1%eth0"] }, { names: Array(51).fill("a") }]) {
       expect(() => readGenerateRequest(body), JSON.stringify(body)).toThrow();
+    }
+  });
+
+  it("refuses signing request details it cannot use, and adds no names", () => {
+    expect(readRequestDetails({ names: ["A.example", "a.example"], organization: " Lab & Söhne ", city: "", country: "us" })).toEqual({
+      names: ["a.example"], keySize: 4096, subject: { organization: "Lab & Söhne", country: "US" },
+    });
+    for (const body of [{}, { names: [] }, { names: ["a b"] }, { names: ["a"], country: "USA" }, { names: ["a"], organization: "x".repeat(65) }, { names: ["a"], city: "a\nb" }, { names: ["a"], state: 5 }, { names: ["a"], keySize: 1024 }]) {
+      expect(() => readRequestDetails(body), JSON.stringify(body)).toThrow();
     }
   });
 
@@ -480,6 +491,161 @@ describe("HTTPS server", () => {
       expect((await ask(port, "POST", "/api/https", files())).status).toBe(200);
       expect((await put({ enabled: true })).status).toBe(409);
     }, 60_000);
+
+    describe("signing request", () => {
+      const pending = () => path.join(own, "https", "request.json");
+      type Waiting = { id: string; csr: string | null; names: string[] };
+      const make = async (port: number, body: Record<string, unknown> = {}) => {
+        const made = await call(httpsStatus().active ? "https" : "http", port, "POST", "/api/https/request", { names: ["nerdgram.example", "10.0.0.5", "fd00:0::1:2"], keySize: 2048, ...body });
+        expect(made.status, made.text).toBe(201);
+        return { ...made, waiting: made.body.request as Waiting };
+      };
+      /** What an authority does: it reads only the CSR. */
+      const signIt = (csr: string, name: string, names?: string) => {
+        fs.writeFileSync(certs.file(`${name}.csr`), csr);
+        const more = names ? ["-extfile", `${name}.ext`] : ["-copy_extensions", "copy"];
+        if (names) fs.writeFileSync(certs.file(`${name}.ext`), `extendedKeyUsage=serverAuth\nsubjectAltName=${names}\n`);
+        certs.openssl("x509", "-req", "-in", `${name}.csr`, "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-sha256", "-days", "20", ...more, "-out", `${name}.crt`);
+        return { request: true, certificate: b64(`${name}.crt`), ca: b64("ca.crt") };
+      };
+      const said = () => [...output.logs, ...output.errors].join("\n");
+
+      it("makes one that OpenSSL accepts, for each key size", async () => {
+        await start();
+        for (const keySize of [2048, 3072, 4096] as const) {
+          await createRequest(readRequestDetails({ names: ["nerdgram.example", "10.0.0.5"], keySize, organization: "Söhne", city: "Lab City", state: "Lab", country: "US" }));
+          const { id, csr } = JSON.parse(fs.readFileSync(pending(), "utf8")) as { id: string; csr: string };
+          fs.writeFileSync(certs.file("ask.csr"), csr);
+          const shown = execFileSync("openssl", ["req", "-in", certs.file("ask.csr"), "-verify", "-noout", "-text", "-nameopt", "utf8,sep_comma_plus"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+          expect(shown).toContain(`(${keySize} bit)`);
+          expect(shown).toContain("C=US,ST=Lab,L=Lab City,O=Söhne,CN=nerdgram.example");
+          expect(shown).toContain("DNS:nerdgram.example, IP Address:10.0.0.5");
+          expect(shown).not.toContain("localhost");
+          await deleteRequest(id);
+        }
+      }, 60_000);
+
+      it("waits through a restart, then installs the signed certificate and deletes itself", async () => {
+        let port = await start();
+        const { waiting, text } = await make(port);
+        expect(httpsStatus().active).toBe(false);
+        if (process.platform !== "win32") expect(fs.statSync(pending()).mode & 0o777).toBe(0o600);
+        expect((await call("http", port, "POST", "/api/https/request", { names: ["b.example"], keySize: 2048 })).body).toMatchObject({ code: "request_waiting" });
+
+        await closeServers(servers);
+        port = await start();
+        const file = await send("http", port, { path: "/api/https/request" });
+        expect(file.headers["content-disposition"]).toContain("nerdgram.csr");
+        expect(file.body).toBe(waiting.csr);
+        const key = (JSON.parse(fs.readFileSync(pending(), "utf8")) as { key: string }).key;
+
+        const signed = signIt(file.body, "signed");
+        const checked = await call("http", port, "POST", "/api/https/check", signed);
+        expect(checked.body).toMatchObject({ certificate: { subject: "nerdgram.example", issuer: "Lab ca" }, missingNames: [], chainMissing: false });
+        expect(fs.existsSync(saved())).toBe(false);
+        const on = await call("http", port, "POST", "/api/https", signed);
+        expect(on.body).toMatchObject({ active: true, source: "settings", generated: null, request: null });
+        expect(fs.readdirSync(path.dirname(saved()))).toEqual(["certificate.json"]);
+        expect((await localFetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+        expect((await localFetch(`http://127.0.0.1:${port}/api/https/request`)).status).toBe(404);
+
+        const all = [said(), text, file.body, checked.text, on.text].join("\n");
+        expect(all).not.toContain("PRIVATE");
+        expect(all).not.toContain(key);
+        await closeServers(servers);
+        await start();
+        expect(httpsStatus().active).toBe(true);
+      }, 30_000);
+
+      it("refuses a certificate from another request, and keeps waiting", async () => {
+        const port = await start();
+        const first = await make(port);
+        const old = signIt(first.waiting.csr!, "older");
+        const gone = await call("http", port, "DELETE", `/api/https/request/${first.waiting.id}`);
+        expect(gone.body).toMatchObject({ request: null, active: false });
+        expect(fs.existsSync(pending())).toBe(false);
+        expect((await call("http", port, "POST", "/api/https", old)).status).toBe(404);
+
+        const { waiting } = await make(port);
+        const before = fs.readFileSync(pending(), "utf8");
+        expect((await call("http", port, "DELETE", `/api/https/request/${first.waiting.id}`)).status).toBe(409);
+        const good = signIt(waiting.csr!, "good");
+        for (const [body, message] of [
+          [old, /not made from the signing request/],
+          [{ ...good, certificate: b64("good.csr") }, /signing request/],
+          [{ ...good, ca: b64("other.crt") }, /did not sign/],
+          [{ ...good, key: b64("server.key") }, /already has the private key/],
+          [{ request: true }, /Choose the identity certificate/],
+        ] as const) {
+          for (const target of ["/api/https/check", "/api/https"]) {
+            const answer = await call("http", port, "POST", target, body);
+            expect(answer.status, String(message)).toBe(400);
+            expect(answer.body.error).toMatch(message);
+          }
+        }
+        expect(fs.readFileSync(pending(), "utf8")).toBe(before);
+        expect(httpsStatus().active).toBe(false);
+
+        // An authority may leave names out, and may send no chain.
+        const { ca: _ca, ...fewer } = signIt(waiting.csr!, "fewer", "DNS:*.example");
+        expect((await call("http", port, "POST", "/api/https/check", fewer)).body).toMatchObject({ missingNames: ["10.0.0.5", "fd00:0::1:2"], chainMissing: true });
+      }, 30_000);
+
+      it("does not touch the certificate in use, and finishes an interrupted install at the next start", async () => {
+        let port = await start();
+        await call("http", port, "POST", "/api/https", files());
+        const used = fs.readFileSync(saved(), "utf8");
+        const { waiting } = await make(port);
+        await call("https", port, "DELETE", `/api/https/request/${waiting.id}`);
+        expect(fs.readFileSync(saved(), "utf8")).toBe(used);
+
+        const next = await make(port);
+        const kept = fs.readFileSync(pending(), "utf8");
+        expect((await call("https", port, "POST", "/api/https", signIt(next.waiting.csr!, "swap"))).status).toBe(200);
+        expect(httpsStatus().certificate!.subject).toBe("nerdgram.example");
+        // As if NerdGram stopped after it saved the certificate.
+        await closeServers(servers);
+        fs.writeFileSync(pending(), kept);
+        port = await start();
+        expect(fs.existsSync(pending())).toBe(false);
+        expect(httpsStatus().active).toBe(true);
+
+        // Turning HTTPS off leaves a waiting request alone.
+        const ask = (method: string, target: string, body?: unknown) =>
+          localFetch(`http://127.0.0.1:${port}${target}`, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+        expect((await ask("POST", "/api/https/request", { names: ["a.example"], keySize: 2048 })).status).toBe(201);
+        expect(await (await ask("DELETE", "/api/https")).json()).toMatchObject({ active: false, request: { names: ["a.example"] } });
+      }, 30_000);
+
+      it("can be deleted when it is damaged, and never quotes the file", async () => {
+        const port = await start();
+        await make(port);
+        fs.writeFileSync(pending(), '{"key":"SECRET');
+        const status = await call("http", port, "GET", "/api/https");
+        expect(status.body.request).toEqual({ id: "damaged", damaged: true });
+        expect((await call("http", port, "GET", "/api/https/request")).status).toBe(409);
+        expect(`${status.text}${said()}`).not.toContain("SECRET");
+        expect((await call("http", port, "DELETE", "/api/https/request/damaged")).body.request).toBeNull();
+      });
+
+      it("is only for a person on this machine, and not where a key cannot be kept", async () => {
+        const port = await start();
+        const { waiting } = await make(port);
+        const far = { "X-Forwarded-For": "10.0.0.9" };
+        for (const [method, target] of [["POST", "/api/https/request"], ["GET", "/api/https/request"], ["DELETE", `/api/https/request/${waiting.id}`]] as const) {
+          expect((await call("http", port, method, target, method === "POST" ? {} : undefined, far)).body, method).toMatchObject({ code: "local_only" });
+        }
+        expect((await call("http", port, "GET", "/api/https", undefined, far)).body.request).toMatchObject({ id: waiting.id, csr: null });
+
+        process.env.NERDGRAM_INSTANCE_FILE = path.join(process.env.NERDGRAM_DATA_DIR!, "own", "instance.json");
+        expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ canRequest: false, request: null });
+        expect((await call("http", port, "POST", "/api/https/request", { names: ["a.example"], keySize: 2048 })).status).toBe(409);
+        await closeServers(servers);
+        useFiles();
+        const second = await start();
+        expect((await call("https", second, "POST", "/api/https/request", { names: ["a.example"], keySize: 2048 })).body.error).toMatch(/NERDGRAM_TLS_/);
+      });
+    });
 
     it("renews when it starts after the end, and does not undo a change made meanwhile", async () => {
       await saveAging(-3, true);

@@ -38,7 +38,8 @@ import * as ipPlanUserTemplates from "./ipplans/userTemplates.js";
 import * as circuitInventories from "./circuits/store.js";
 import { requireHttps } from "./https/gate.js";
 import { readGenerateRequest } from "./https/generate.js";
-import { generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate, setAutoRenew } from "./https/state.js";
+import { createRequest, deleteRequest, installFromRequest, previewFromRequest, readRequestDetails, requestFile, requestStatus } from "./https/request.js";
+import { folderIsPrivate, generateAndSave, httpsActive, httpsExpiry, httpsStatus, previewCertificate, publicCertificate, removeCertificate, saveCertificate, setAutoRenew } from "./https/state.js";
 import { addTrusted, previewTrusted, readTrustedUpload, removeTrusted, trustedStatus } from "./https/trusted.js";
 import { readCertificateUpload } from "./https/upload.js";
 import {
@@ -351,6 +352,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const status = httpsStatus();
     return {
       ...status,
+      request: requestStatus(isLocalRequest(req)),
+      canRequest: folderIsPrivate(),
       local: isLocalRequest(req),
       docker: detectInstallKind() === "docker",
       dockerStart: detectInstallKind() === "docker" ? readDockerRunFacts().start : null,
@@ -413,10 +416,48 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.post("/api/https/request", async (req, res) => {
+    try {
+      if (!localOnly(req, res) || !jsonObject(req, res)) return;
+      await createRequest(readRequestDetails(req.body));
+      res.status(201).json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  /** The signing request as a file for the authority. The private key stays here. */
+  app.get("/api/https/request", (req, res) => {
+    try {
+      if (!localOnly(req, res)) return;
+      const text = requestFile();
+      res.setHeader("Content-Disposition", 'attachment; filename="nerdgram.csr"');
+      res.type("application/pkcs10").send(text);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.delete("/api/https/request/:id", async (req, res) => {
+    try {
+      if (!localOnly(req, res)) return;
+      await deleteRequest(req.params.id);
+      res.json(httpsAnswer(req));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/https/check", (req, res) => {
     try {
       if (!localOnly(req, res) || !jsonObject(req, res)) return;
-      const certificate = previewCertificate(readCertificateUpload(req.body));
+      const upload = readCertificateUpload(req.body);
+      if ((req.body as Record<string, unknown>).request === true) {
+        const checked = previewFromRequest(upload);
+        res.json({ ...checked, needsAllowing: namesToAllow(checked.certificate.names) });
+        return;
+      }
+      const certificate = previewCertificate(upload);
       res.json({ certificate, needsAllowing: namesToAllow(certificate.names) });
     } catch (err) {
       sendError(res, err);
@@ -426,7 +467,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.post("/api/https", async (req, res) => {
     try {
       if (!localOnly(req, res) || !jsonObject(req, res)) return;
-      await saveCertificate(readCertificateUpload(req.body));
+      const upload = readCertificateUpload(req.body);
+      if ((req.body as Record<string, unknown>).request === true) await installFromRequest(upload);
+      else await saveCertificate(upload);
       res.set("Connection", "close");
       res.json(httpsAnswer(req));
     } catch (err) {

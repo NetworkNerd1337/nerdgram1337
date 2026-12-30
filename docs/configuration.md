@@ -85,7 +85,7 @@ The Docker image sets `HOST=0.0.0.0`, so the Host box is read-only. Change the p
 
 ### Instance file
 
-A certificate added in Settings is kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md). The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are in `trusted-servers.json` beside it, or in the data folder in Docker.
+A certificate added in Settings, and a signing request that waits for its certificate, are kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md). The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are in `trusted-servers.json` beside it, or in the data folder in Docker.
 
 `NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved Host, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 

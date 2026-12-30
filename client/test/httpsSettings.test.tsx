@@ -10,18 +10,18 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpsSettings } from "../src/components/HttpsSettings";
 import { SettingsCardsProvider } from "../src/components/SettingsCard";
-import { createCommand, parseGuideNames, trustCommands } from "../src/lib/httpsGuide";
+import { createCommand, parseGuideNames, requestCommand, trustCommands } from "../src/lib/httpsGuide";
 import { certificateCovers, switchedAddress } from "../src/lib/httpsSwitch";
 import type { HttpsStatus } from "../src/types";
 
-const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn(), generateCertificate: vi.fn(), setAutoRenew: vi.fn() }));
+const calls = vi.hoisted(() => ({ https: vi.fn(), checkCertificate: vi.fn(), saveCertificate: vi.fn(), removeCertificate: vi.fn(), generateCertificate: vi.fn(), setAutoRenew: vi.fn(), createSigningRequest: vi.fn(), deleteSigningRequest: vi.fn() }));
 vi.mock("../src/api", () => ({ api: calls }));
 
 const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
   validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
-const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, autoRenewProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [] };
+const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, autoRenewProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [], request: null, canRequest: true };
 const manual = { autoRenew: false, renewsAt: "2027-12-22T12:00:00.000Z" };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
 
@@ -219,6 +219,88 @@ describe("HTTPS in Settings", () => {
     expect(calls.generateCertificate).toHaveBeenCalledWith([], 4096, true);
   });
 
+  const request = {
+    id: "r1", createdAt: "2026-12-30T12:00:00.000Z", names: ["nerdgram.example"], keySize: 4096, subject: { organization: "Lab" }, csr: "CSR TEXT", damaged: false as const,
+  };
+  const panel = () => document.querySelector('[data-testid="https-request"]');
+
+  it("creates a signing request from the names a person typed, and nothing else", async () => {
+    calls.createSigningRequest.mockResolvedValue({ ...off, request });
+    await show({ ...off, suggestedNames: ["10.0.0.5", "nerdgram.example"] });
+    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][3]);
+    const inputs = [...document.querySelectorAll<HTMLInputElement>('[data-testid="https-request-form"] input')];
+    expect(inputs[0]!.value).toBe("nerdgram.example");
+    const type = (input: HTMLInputElement, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await type(inputs[0]!, "");
+    expect(button("Create signing request")!.disabled).toBe(true);
+    await type(inputs[0]!, "a.example, b.example");
+    await type(inputs[4]!, "1");
+    expect(button("Create signing request")!.disabled).toBe(true);
+    await type(inputs[4]!, "US");
+    await click(button("Create signing request"));
+    await settle();
+    expect(calls.createSigningRequest).toHaveBeenCalledWith({ names: ["a.example", "b.example"], keySize: 4096, organization: "", city: "", state: "", country: "US" });
+    expect(panel()!.textContent).toContain("Waiting for a signed certificate");
+    expect(document.querySelector('[data-testid="https-request-form"]')).toBeNull();
+  });
+
+  it("installs the signed certificate without a key, and says what the authority left out", async () => {
+    calls.checkCertificate.mockResolvedValueOnce({ certificate, needsAllowing: [], missingNames: ["b.example"], chainMissing: true });
+    await show({ ...off, request });
+    expect(panel()!.querySelector('a[href="/api/https/request"]')).not.toBeNull();
+    expect(document.querySelector('input[aria-label="Private key"]')).toBeNull();
+    expect(button("Check and install")!.disabled).toBe(true);
+    await choose("Signed certificate", "signed.crt");
+    await click(button("Check and install"));
+    await settle();
+    const upload = { request: true, certificate: btoa("data") };
+    expect(calls.checkCertificate).toHaveBeenCalledWith(upload);
+    const dialog = document.querySelector(".modal")!.textContent;
+    expect(dialog).toContain("You asked for b.example");
+    expect(dialog).toContain("No CA certificate came with it");
+    await click(button("Turn on HTTPS"));
+    await settle();
+    expect(calls.saveCertificate).toHaveBeenCalledWith(upload);
+    expect(goTo).toHaveBeenCalledOnce();
+  });
+
+  it("asks before it deletes a request, and still takes another certificate", async () => {
+    calls.deleteSigningRequest.mockResolvedValue(off);
+    await show({ ...off, request });
+    await click(button("Use another certificate"));
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(3);
+    await click(button("Cancel"));
+    await click(button("Delete request"));
+    await settle();
+    expect(document.querySelector(".modal")!.textContent).toContain("never be installed");
+    expect(calls.deleteSigningRequest).not.toHaveBeenCalled();
+    await click(button("Delete request"));
+    await settle();
+    expect(calls.deleteSigningRequest).toHaveBeenCalledWith("r1");
+    expect(panel()).toBeNull();
+  });
+
+  it("shows a request elsewhere without its actions, and offers none where a key cannot be kept", async () => {
+    await show({ ...off, local: false, request: { ...request, csr: null } });
+    expect(panel()!.textContent).toContain("only on the NerdGram machine");
+    expect(panel()!.querySelector("button, a, input")).toBeNull();
+    await again();
+    await show({ ...off, request: { id: "damaged", damaged: true } });
+    expect(panel()!.textContent).toContain("cannot be read");
+    expect(button("Delete request")).toBeDefined();
+    await again();
+    await show({ ...off, canRequest: false });
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(3);
+    await again();
+    await show({ ...off, docker: true });
+    await click(button("How to get a certificate"));
+    expect(document.querySelector(".https-by-hand")!.textContent).toContain("request.csr");
+  });
+
   const again = async () => {
     await act(async () => root.unmount());
     root = createRoot(host);
@@ -293,6 +375,7 @@ describe("guide commands", () => {
     const docs = readFileSync(resolve("../docs/https.md"), "utf8");
     const { names } = parseGuideNames("nerdgram.example, 192.168.1.10");
     for (const system of ["mac", "windows"] as const) expect(docs).toContain(createCommand(system, names).command);
+    expect(docs).toContain(requestCommand(["nerdgram.example"]).command);
     for (const system of ["mac", "windows", "linux"] as const) {
       for (const item of trustCommands(system)) expect(docs).toContain(item.command);
     }
