@@ -56,7 +56,7 @@ import { RepairLinksDialog } from "../components/RepairLinksDialog";
 import { PresentationView } from "../components/PresentationView";
 import { actionForClickTarget, clickTargetOnElement, openExternalLink } from "../lib/diagramClicks";
 import { setCableLeaveGuard } from "../lib/cableLeave";
-import { guardDirtyClick } from "../lib/unsavedLeave";
+import { guardBack, guardDirtyClick } from "../lib/unsavedLeave";
 import { EditorDivider } from "../components/EditorDivider";
 import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { useEditorSplit } from "../hooks/useEditorSplit";
@@ -1785,18 +1785,12 @@ export function EditorPage() {
     };
     window.addEventListener("click", onClick, true);
     window.addEventListener("beforeunload", onLeave);
-    window.history.pushState({ editorGuard: true }, "");
-    const onPop = () => {
-      window.history.pushState({ editorGuard: true }, "");
-      setLeaveHref("__back__");
-    };
-    window.addEventListener("popstate", onPop);
+    const dropBackGuard = guardBack(() => setLeaveHref("__back__"), () => allowLeave.current);
     return () => {
       setCableLeaveGuard(null);
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onLeave);
-      window.removeEventListener("popstate", onPop);
-      if (!allowLeave.current && window.history.state?.editorGuard) window.history.back();
+      dropBackGuard();
     };
   }, [dirty]);
   const saveLabel = saveStatusLabel(saveState, access === "readonly");

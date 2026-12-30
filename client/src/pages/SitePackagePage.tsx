@@ -26,7 +26,7 @@ import { NO_SITES, SITES_HOME } from "../lib/sitePaths";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
-import { guardDirtyClick } from "../lib/unsavedLeave";
+import { guardBack, guardDirtyClick } from "../lib/unsavedLeave";
 import { EMPTY_BOOKMARKS } from "../lib/bookmarks";
 import { editorExitHref } from "../lib/editorBreadcrumb";
 import { parentPath } from "../lib/paths";
@@ -194,17 +194,11 @@ export function SitePackagePage() {
     setCableLeaveGuard(leave);
     const onClick = (event: MouseEvent) => guardDirtyClick(event, leave);
     window.addEventListener("click", onClick, true);
-    window.history.pushState({ cableGuard: true }, "");
-    const onPop = () => {
-      window.history.pushState({ cableGuard: true }, "");
-      leave("__back__");
-    };
-    window.addEventListener("popstate", onPop);
+    const dropBackGuard = guardBack(() => leave("__back__"), () => allowBack.current);
     return () => {
       setCableLeaveGuard(null);
       window.removeEventListener("click", onClick, true);
-      window.removeEventListener("popstate", onPop);
-      if (!allowBack.current && window.history.state?.cableGuard) window.history.back();
+      dropBackGuard();
     };
   }, [dirty, location.pathname, location.search, navigate]);
 

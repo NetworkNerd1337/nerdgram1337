@@ -195,7 +195,9 @@ export function CircuitEditor({
   const refreshUsage = linkedUse.refresh;
   const usageRef = linkedUse.usageRef;
   const applyEditRef = useRef<(proposed: CircuitInventoryDocument) => void>(() => undefined);
-  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(linkedUse.settled, () => {
+  /** This page has its edit lock, or an answer that it cannot. An ID change saved before then would be skipped. */
+  const lockSettled = !path || lockHeld || readOnly || presence !== null;
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(linkedUse.settled && lockSettled, () => {
     pendingCell.current = null;
     setPendingEdit(null);
   });
