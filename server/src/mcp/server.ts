@@ -5,6 +5,7 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mc
 import { ErrorCode, ListResourcesRequestSchema, McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { CONFIG_FORMATS } from "../configText.js";
+import { MAX_RACK_UNITS } from "../racks/model.js";
 import { IMPACT_KINDS, MAX_IMPACT_ITEMS } from "../impact.js";
 import type { TokenScope } from "../tokens.js";
 import type { GenerateArgs, ImpactItem, McpBackend, RefreshArgs } from "./backend.js";
@@ -1029,6 +1030,43 @@ const TOOLS: ToolDef[] = [
     },
     run: (backend, args) =>
       toolCall(() => backend.portUsage({ path: String(args.path), device: typeof args.device === "string" ? args.device : undefined })),
+  },
+  {
+    name: "nerdgram_free_ports",
+    scope: "read",
+    title: "Free ports in a rack elevation",
+    annotations: readHints,
+    description:
+      "Device ports whose status is Free or blank with no cable in use and no active circuit on them. checks lists ports marked Free that something is on. inUse, leftOut (a count for each other status), and unchecked say why other ports are missing. A result is what is recorded, not what is plugged in. It does not reserve anything: set a port's status with nerdgram_document_put.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      device: z.string().optional().describe("Only devices with this name. Case is ignored."),
+      rack: z.string().optional().describe("Only this rack, by name."),
+      type: z.string().optional().describe("Port type as recorded, such as RJ45 or SFP+."),
+      speed: z.string().optional().describe("Port speed, such as 10G."),
+      poe: z.enum(["Off", "PoE", "PoE+", "PoE++"]).optional().describe("PoE level needed. A higher level matches too. Off keeps ports without PoE."),
+    },
+    run: (backend, args) => toolCall(() => backend.freePorts(args as Parameters<McpBackend["freePorts"]>[0])),
+  },
+  {
+    name: "nerdgram_rack_space",
+    scope: "read",
+    title: "Find rack space for a device",
+    annotations: readHints,
+    description:
+      "Gaps in a rack elevation that hold a device of this height, best fit first. position is the value for the device's Position (U) in that rack's own numbering. power, feeds, weight, and outlets each say what the rack has left with the device added: left is null when the elevation does not record enough to say, so do not read it as room to spare. Racks that would go over a limit come last, with the reason in over. unplaced names devices with no readable position, which may be in the gap. Retired and Decommissioning racks are in leftOut. It adds nothing.",
+    inputSchema: {
+      path: z.string().describe("Rack elevation path ending in .racks.json."),
+      height: z.number().int().min(1).max(MAX_RACK_UNITS).describe("Device height in rack units."),
+      face: z.enum(["front", "rear"]).optional().describe("Where it mounts. Defaults to front."),
+      fullDepth: z.boolean().optional().describe("True when it takes both faces. Defaults to false."),
+      power: z.number().min(0).optional().describe("Expected draw in watts."),
+      weight: z.number().min(0).optional().describe("Weight in the elevation's own unit, which weightUnit returns."),
+      supplies: z.number().int().min(0).optional().describe("Number of power supplies."),
+      row: z.string().optional().describe("Only this row, by name."),
+      rack: z.string().optional().describe("Only this rack, by name."),
+    },
+    run: (backend, args) => toolCall(() => backend.rackSpace(args as Parameters<McpBackend["rackSpace"]>[0])),
   },
   {
     name: "nerdgram_device_rename",

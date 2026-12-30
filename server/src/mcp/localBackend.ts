@@ -24,6 +24,7 @@ import {
   updateDiagramTags,
 } from "../diagramTagsStore.js";
 import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ipplans/usage.js";
+import { readFreePorts, readRackSpace } from "../rackFinders.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "../cableMap/neighborCheckStore.js";
@@ -357,6 +358,12 @@ export function createLocalBackend(options: {
     },
     impactRunbook(input) {
       return createImpactRunbook(input);
+    },
+    freePorts(input) {
+      return readFreePorts(toolDocuments.requireToolPath(input.path, "racks").path, input);
+    },
+    rackSpace(input) {
+      return readRackSpace(toolDocuments.requireToolPath(input.path, "racks").path, input);
     },
     portUsage(input) {
       return readPortUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);

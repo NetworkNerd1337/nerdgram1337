@@ -129,6 +129,8 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Site](#site)
   - [Racks, devices, and power](#racks-devices-and-power)
   - [Device ports](#device-ports)
+  - [Find a free port](#find-a-free-port)
+  - [Find rack space](#find-rack-space)
   - [Elevation](#elevation)
   - [Rack elevation editor](#rack-elevation-editor)
   - [Import a rack table](#import-a-rack-table)
@@ -1977,12 +1979,50 @@ Ports stay with their device. Renaming a device, moving it to another rack, or r
 These warnings cover only devices that have ports recorded:
 
 - A cable map or circuit inventory uses a port the device does not list. The ports are listed once per device and document.
+- A port is marked **Free**, and a cable in use or an active circuit is on it.
 - A port has more than one cable. A patch panel port may have one on the front and one on the rear. Strands of one fiber cable count as one cable. Abandoned runs are not counted.
 - A port's VLAN is in no IP and VLAN plan that links this rack elevation. VLAN 1 is not checked. A tagged range passes when a plan has any VLAN in it.
 
-`GET /api/v1/racks/ports` and the MCP tool `nerdgram_port_usage` return each port's connections and the first two kinds of warning. The document check returns all three.
+`GET /api/v1/racks/ports` and the MCP tool `nerdgram_port_usage` return each port's connections and every kind of warning except the VLAN one. The document check returns them all.
 
 A NerdGram release from before device ports drops them when it saves the file. If several installs share one folder, upgrade them all before you record ports.
+
+### Find a free port
+
+**Find a free port** on the Ports tab, or in the command palette while a rack elevation is open, lists the ports nothing recorded uses, by device. Narrow it with **Device**, **Rack**, **Type**, **Speed**, and **PoE**. A port with a higher PoE level than you choose matches too.
+
+A port is offered when its **Status** is **Free** or blank, no cable in use names it, and no active circuit names it. Common spellings match, so a cable on `GigabitEthernet1/0/1` keeps `Gi1/0/1` out of the list. An abandoned run or a disconnected circuit does not hold a port.
+
+- **Reserve** sets the ports you check to **Reserved**. A description is optional, and leaving it blank keeps what each port has. The change saves like any other edit, and **History** has it.
+- **Open** goes to the port's row.
+- **Check these** lists ports marked Free that a cable or circuit is on, with that cable or circuit. The Ports tab warns about them too.
+- Under the list, a count says how many ports were left out for each other status, such as Reserved, Planned, Disabled, Failed, or Active. A new port starts as **Active**, so set its status to **Free**, or clear it, when nothing uses it.
+
+The search includes edits that are not saved yet. The cables and circuits come from the saved files, so a new or renamed port is not offered until the rack elevation saves. Results are what is recorded, not what is plugged in. Look at the device before you patch.
+
+### Find rack space
+
+**Find rack space** on the Devices and Elevation tabs, or in the command palette while a rack elevation is open, finds where a device fits. Enter its height in rack units. The rest is optional: the face, full depth, power, weight, number of power supplies, and a row or rack.
+
+Each result is one gap, such as **R3 · U20 to U25 · 6U free**, in that rack's own numbering. The units are next to each other and free on every face the device needs. A rack-mounted PDU counts as used. The smallest gap that fits is first.
+
+Each result also says what the rack would have left with the device added, using the limits in [Space and power by rack](#racks-devices-and-power):
+
+| Value | Compared with |
+| --- | --- |
+| **Power budget** | The rack's power budget, against the typical power of its devices |
+| **PDU feeds** | 80% of the feed's rating when another feed is lost. A device with two supplies needs room on two feeds |
+| **Weight** | The rack's max weight |
+| **Outlets** | The outlets on its PDUs that no power supply is connected to |
+
+**Not recorded** means the budget, rating, max weight, or outlet count is blank, so NerdGram cannot say. It is not a sign that there is room. A rack that would go over a limit is listed last, with the reason. Planned and Reserved racks are marked. Retired and Decommissioning racks are left out and named under the list. A device with no readable position is named on each result in its rack, because it may be in that gap.
+
+- **Add device here** adds a Planned device at the lowest unit number of the gap, with the values you entered, and opens its row so you can name it.
+- **Show in elevation** outlines the gap in the picture. Dismiss the message above it to clear the outline. It is not in exports.
+
+Nothing changes until you choose **Add device here** or **Reserve**. Someone with a read-only copy can still search. Both searches cover the open rack elevation, not several at once, and do not check cooling or cable length.
+
+The same searches are `GET /api/v1/racks/free-ports` and `GET /api/v1/racks/space` in the [automation API](api.md#tool-documents), `nerdgram free-ports` and `nerdgram rack-space` in the [CLI](cli.md), and `nerdgram_free_ports` and `nerdgram_rack_space` in [MCP](mcp.md). They read the saved files and change nothing.
 
 ### Elevation
 

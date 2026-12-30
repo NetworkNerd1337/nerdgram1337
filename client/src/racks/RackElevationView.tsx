@@ -1,6 +1,6 @@
 import { CheckWarnings } from "../components/CheckWarnings";
 import { useId, useMemo, type MouseEvent } from "react";
-import { ELEVATION_FACE_CHOICES, elevationRows, rackElevationSvg, type ElevationFace } from "../../../server/src/racks/elevation.ts";
+import { ELEVATION_FACE_CHOICES, elevationRows, rackElevationSvg, type ElevationFace, type ElevationOptions } from "../../../server/src/racks/elevation.ts";
 import { rackElevationSummary, validateRackElevation } from "../../../server/src/racks/grid.ts";
 import { formatWatts, formatWeight, rackRows, rackTotals, weightUnit } from "../../../server/src/racks/layout.ts";
 import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
@@ -46,6 +46,8 @@ export function RackElevationView({
   presenting = false,
   menuFor,
   onChange,
+  highlight = null,
+  onFindSpace,
 }: {
   doc: RackElevationDocument;
   view: ElevationView;
@@ -53,6 +55,9 @@ export function RackElevationView({
   presenting?: boolean;
   /** Saves a mute of the check warnings. Left out when the document is read-only. */
   onChange?: (next: RackElevationDocument) => void;
+  /** A gap Find rack space chose. It is not in exports. */
+  highlight?: ElevationOptions["highlight"] | null;
+  onFindSpace?: () => void;
   /** The right-click menu of a rack, device, or PDU in the picture. Left out in Present. */
   menuFor?: (item: RackDrawingItem) => { title: string; items: LibraryMenuItem[] };
 }) {
@@ -68,8 +73,9 @@ export function RackElevationView({
         background: null,
         ink: "var(--ink)",
         inkSoft: "var(--ink-soft)",
+        highlight: highlight ?? undefined,
       }),
-    [doc, view.face, view.rackId, view.row],
+    [doc, highlight, view.face, view.rackId, view.row],
   );
   const warnings = useMemo(() => validateRackElevation(doc), [doc]);
   const empty = doc.racks.length === 0;
@@ -124,6 +130,11 @@ export function RackElevationView({
               ))}
             </select>
           </label>
+          {onFindSpace ? (
+            <button type="button" className="btn" onClick={onFindSpace}>
+              Find rack space
+            </button>
+          ) : null}
         </div>
       )}
       {empty ? (

@@ -345,3 +345,56 @@ test("T12 Impact view takes several things as one outage and drafts a change run
   expect(saved.fields.riskAnalysis).toContain("Lose power:\n- lab-dual, rack R1");
   expect(saved.steps.map((step) => [step.phase, step.target])).toEqual([["Pre-check", "lab-dual"], ["Validation", "lab-dual"]]);
 });
+
+test("T13 a free port is found and reserved, and a device is placed in a gap that fits", async ({ page, app, context }) => {
+  const port = (id: string, name: string, status: string) => ({ id, rack: "R1", device: "lab-sw", name, status, type: "RJ45", speed: "1G" });
+  await app.api("PUT", "/api/racks/file", {
+    path: "Hall.racks.json",
+    document: {
+      kind: "nerdgram.racks", version: 1, name: "Hall", fields: {}, racks: [{ id: "r1", name: "R1", heightU: "10", powerBudget: "500" }],
+      devices: [{ id: "d1", rack: "R1", name: "lab-sw", role: "Switch", position: "3", heightU: "1", powerTypical: "100" }],
+      ports: [port("p1", "Gi1/0/1", "Free"), port("p2", "Gi1/0/2", "Free"), port("p3", "Gi1/0/3", "Reserved")],
+    },
+  });
+  await app.api("PUT", "/api/cablemaps/file", {
+    path: "Campus.cablemap.json",
+    document: {
+      kind: "nerdgram.cablemap", version: 1, name: "Campus",
+      runs: [{ id: "c1", label: "C-1", source: { rack: "R1", panel: "lab-sw", port: "GigabitEthernet1/0/1" }, destination: { rack: "R9", panel: "PP-9", port: "1" } }],
+    },
+  });
+  type Hall = { devices: Record<string, string>[]; ports: Record<string, string>[] };
+  const hall = async () => JSON.parse(await app.read("Hall.racks.json")) as Hall;
+  await page.goto("/tools/racks/edit/Hall.racks.json");
+  await page.getByRole("tab", { name: "Ports" }).click();
+  await expect(page.getByText("lab-sw Gi1/0/1 is marked Free, but Cable C-1 in Campus is on it.")).toBeVisible();
+  await page.getByRole("button", { name: "Find a free port" }).click();
+  const ports = dialog(page, "Find a free port");
+  await expect(ports.getByRole("status")).toHaveText("1 free port");
+  await expect(ports.getByRole("heading", { name: "Check these" })).toBeVisible();
+  // The section ships with the app.
+  const [guide] = await Promise.all([context.waitForEvent("page"), ports.getByRole("link", { name: "How ports are found" }).click()]);
+  await expect(guide.getByRole("heading", { name: "Find a free port" })).toBeInViewport();
+  await guide.close();
+  await ports.getByRole("checkbox", { name: /Gi1\/0\/2/ }).check();
+  await ports.getByLabel("Description for the reserved ports").fill("Camera uplink");
+  await ports.getByRole("button", { name: "Reserve 1 port" }).click();
+  await expect.poll(async () => (await hall()).ports.map((item) => `${item.status} ${item.description ?? ""}`.trim())).toEqual(["Free", "Reserved Camera uplink", "Reserved"]);
+
+  await page.getByRole("tab", { name: "Elevation" }).click();
+  await page.getByRole("button", { name: "Find rack space" }).click();
+  const space = dialog(page, "Find rack space");
+  await space.getByLabel("Height (U)").fill("2");
+  await space.getByLabel("Power (W)").fill("150");
+  await expect(space.getByRole("status")).toHaveText("2 gaps fit");
+  await space.getByRole("radio", { name: /U4 to U10/ }).check();
+  await expect(space.getByText("Power budget: 250 W left").first()).toBeVisible();
+  await space.getByRole("button", { name: "Show in elevation" }).click();
+  await expect(page.locator("[data-gap]")).toBeVisible();
+  await page.getByRole("button", { name: "Find rack space" }).click();
+  await space.getByLabel("Height (U)").fill("2");
+  await space.getByLabel("Power (W)").fill("150");
+  await space.getByRole("button", { name: "Add device here" }).click();
+  await expect(page.getByText("Added a Planned device in R1 at U1.")).toBeVisible();
+  await expect.poll(async () => (await hall()).devices[1]).toMatchObject({ rack: "R1", position: "1", heightU: "2", status: "Planned", powerTypical: "150" });
+});

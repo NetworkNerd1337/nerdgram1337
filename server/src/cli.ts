@@ -13,6 +13,8 @@ import { StrictInstanceConflict, heartbeatAgeSeconds, lockHolderKind, readInstan
 import { REVISION_RETENTION } from "./storage.js";
 import type { StrandTrace } from "./cableMap/fiber.js";
 import type { ImpactReport } from "./impact.js";
+import type { FoundPort, FreePorts } from "./racks/freePorts.js";
+import { gapLabel, gapRoomText, type RackSpace } from "./racks/freeSpace.js";
 import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
 import { toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
 import { isLoopbackBindHost } from "./security.js";
@@ -80,6 +82,7 @@ const BOOL_FLAGS = new Set([
   "all",
   "in-place",
   "no-originals",
+  "full-depth",
 ]);
 
 /** Flags every command accepts. `-q` is stored as `quiet` and `-v` as `version`. */
@@ -96,6 +99,8 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   impact: ["runbook"],
   trace: ["strand"],
   "next-free": ["vrf", "count"],
+  "free-ports": ["device", "rack", "type", "speed", "poe"],
+  "rack-space": ["face", "full-depth", "power", "weight", "supplies", "row", "rack"],
   "check-config": ["format"],
   "check-neighbors": ["local-device"],
   get: ["output", "bake-labels"],
@@ -134,6 +139,8 @@ const MAX_POSITIONALS: Record<string, number> = {
   impact: 160,
   trace: 32,
   "next-free": 3,
+  "free-ports": 1,
+  "rack-space": 2,
   "check-config": 2,
   "check-neighbors": 2,
   get: 1,
@@ -174,6 +181,8 @@ Usage
   nerdgram impact device|pdu|cable|fiber|circuit <document> <name> [+ <kind> <document> <name>] [--runbook <path>]
   nerdgram trace <cable map> <cable> [--strand n]
   nerdgram next-free <plan> <block> <length> [--vrf name] [--count n]
+  nerdgram free-ports <rack elevation> [--device name] [--rack name] [--type type] [--speed speed] [--poe level]
+  nerdgram rack-space <rack elevation> <height> [--face front|rear] [--full-depth] [--power watts] [--weight n] [--supplies n] [--row name] [--rack name]
   nerdgram check-config <plan> [config file] [--format ios|nxos|eos|junos|junos-set]
   nerdgram check-neighbors <cable map> [output file] [--local-device name]
   nerdgram get <path> [-o file] [--bake-labels]
@@ -241,7 +250,10 @@ adds another item, and all of them are worked out as one outage. --runbook write
 a change runbook draft from the result to a new path. trace follows
 a cable or a port through the patch panels. With --strand, it follows that
 strand of a fiber cable through its splices. next-free lists the lowest free
-prefixes in a block, and does not write the plan. check-config compares a
+prefixes in a block, and does not write the plan. free-ports lists device ports
+with nothing recorded on them. rack-space lists the gaps that hold a device of a
+height, best fit first, and racks over a limit last. Neither changes the rack
+elevation. check-config compares a
 device configuration, from a file or stdin, with an IP and VLAN plan.
 check-neighbors compares CDP or LLDP detail with a cable map. The server does
 not save or log either one, and nothing connects to a device.
@@ -290,6 +302,15 @@ Flags
   --strand        trace. The strand number in the fiber cable you name.
   --vrf           next-free. The VRF to look in. Omit it for the global table.
   --count         next-free. How many prefixes to list, from 1 to 64.
+  --device, --type, --speed, --poe
+                  free-ports. Only ports like this. A higher PoE level matches.
+  --rack, --row   free-ports and rack-space. Only this rack. --row is for
+                  rack-space.
+  --face          rack-space. front (the default) or rear.
+  --full-depth    rack-space. The device takes both faces.
+  --power, --weight, --supplies
+                  rack-space. Watts, weight in the elevation's unit, and how
+                  many power supplies.
   --direction     generate. Flowchart direction: TD, TB, LR, RL, or BT.
   --title         generate. Title stored on the diagram.
   --no-update-links
@@ -1597,6 +1618,53 @@ async function nextFreeCommand(parsed: Parsed, io: Io): Promise<void> {
   writeOut(io, isJson(parsed.flags), body, lines.join("\n") || "(no free prefix)");
 }
 
+/** The flags a finder was given, as query text. */
+function finderParams(parsed: Parsed, itemPath: string, names: readonly string[]): URLSearchParams {
+  if (toolKindOfPath(itemPath) !== "racks") throw usageError(`${parsed.command} needs a rack elevation, a path that ends in .racks.json.`);
+  const params = new URLSearchParams({ path: itemPath });
+  for (const name of names) {
+    const value = flagString(parsed.flags, name);
+    if (value) params.set(name, value);
+  }
+  return params;
+}
+
+async function freePortsCommand(parsed: Parsed, io: Io): Promise<void> {
+  const [itemPath] = parsed.positionals;
+  if (!itemPath) throw usageError("free-ports needs a rack elevation path.");
+  const params = finderParams(parsed, itemPath, ["device", "rack", "type", "speed", "poe"]);
+  const { base, token } = configOf(parsed.flags, io.env);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/racks/free-ports?${params.toString()}`);
+  const body = result.json as { path: string; notes: string[] } & FreePorts;
+  const line = (port: FoundPort) => joined([port.rack, port.device, port.name].filter(Boolean).join(" "), [port.type, port.speed, port.poe && port.poe !== "Off" ? port.poe : ""].filter(Boolean).join(", "));
+  const lines = body.ports.map(line);
+  if (body.total > body.ports.length) lines.push(`${body.total - body.ports.length} more are not listed.`);
+  if (body.total === 0) lines.push("(no free port)");
+  for (const port of body.checks) lines.push(`check: ${line(port)} is marked Free, but ${port.link.where} in ${port.link.name} is on it.`);
+  writeOut(io, isJson(parsed.flags), body, [...lines, ...body.notes].join("\n"));
+}
+
+async function rackSpaceCommand(parsed: Parsed, io: Io): Promise<void> {
+  const [itemPath, height] = parsed.positionals;
+  if (!itemPath || !height) throw usageError("rack-space needs a rack elevation path and a height in rack units, such as 2.");
+  const params = finderParams(parsed, itemPath, ["face", "power", "weight", "supplies", "row", "rack"]);
+  params.set("height", height);
+  if (parsed.flags.get("full-depth") === true) params.set("fullDepth", "true");
+  const { base, token } = configOf(parsed.flags, io.env);
+  const result = await callApi(base, requireToken(token), "GET", `/api/v1/racks/space?${params.toString()}`);
+  const body = result.json as { path: string } & RackSpace;
+  const lines = body.gaps.flatMap((gap) => [
+    `${gap.rack} · ${gapLabel(gap)} · ${gap.units}U free${gap.mark ? ` · ${gap.mark}` : ""}`,
+    `  ${gapRoomText(gap, body.weightUnit).join(" · ")}`,
+    ...(gap.over.length > 0 ? [`  over a limit: ${gap.over.join(", ")}`] : []),
+    ...(gap.unplaced.length > 0 ? [`  position not recorded, so it may be here: ${gap.unplaced.join(", ")}`] : []),
+  ]);
+  if (body.total > body.gaps.length) lines.push(`${body.total - body.gaps.length} more are not listed.`);
+  if (body.total === 0) lines.push("(no gap that size)");
+  if (body.leftOut.length > 0) lines.push(`Left out, Retired or Decommissioning: ${body.leftOut.join(", ")}.`);
+  writeOut(io, isJson(parsed.flags), body, lines.join("\n"));
+}
+
 /** Any difference exits 1, so a job can fail on it. The configuration goes to the NerdGram server only. */
 async function checkConfigCommand(parsed: Parsed, io: Io): Promise<number> {
   const [itemPath, file] = parsed.positionals;
@@ -2721,6 +2789,12 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return await traceCommand(parsed, streams);
       case "next-free":
         await nextFreeCommand(parsed, streams);
+        return 0;
+      case "free-ports":
+        await freePortsCommand(parsed, streams);
+        return 0;
+      case "rack-space":
+        await rackSpaceCommand(parsed, streams);
         return 0;
       case "check-neighbors":
         return await checkNeighborsCommand(parsed, streams);

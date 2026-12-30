@@ -67,6 +67,8 @@ const EXPECTED_ARGUMENTS: Record<string, readonly string[]> = {
   nerdgram_impact: ["kind", "path", "id", "also"],
   nerdgram_impact_runbook: ["path", "items"],
   nerdgram_port_usage: ["path", "device"],
+  nerdgram_free_ports: ["path", "device", "rack", "type", "speed", "poe"],
+  nerdgram_rack_space: ["path", "height", "face", "fullDepth", "power", "weight", "supplies", "row", "rack"],
   nerdgram_device_rename: ["path", "changes"],
   nerdgram_tags: ["path"],
   nerdgram_tags_update: ["path", "changes", "expectedHash"],

@@ -602,6 +602,8 @@ describe("MCP server", () => {
       await call("nerdgram_rack_elevation", { path: "Sites/Hall.racks.json" });
       const used = JSON.parse(textOf(await call("nerdgram_device_usage", { path: "Sites/Hall.racks.json" }))) as { devices: { name: string; rack: string }[] };
       await call("nerdgram_port_usage", { path: "Sites/Hall.racks.json" });
+      await call("nerdgram_free_ports", { path: "Sites/Hall.racks.json", poe: "PoE" });
+      await call("nerdgram_rack_space", { path: "Sites/Hall.racks.json", height: 1, face: "rear", fullDepth: true, power: 100 });
       const device = used.devices[0]!;
       await call("nerdgram_impact", { kind: "device", path: "Sites/Hall.racks.json", id: used.devices.find((item) => used.devices.filter((other) => other.name === item.name).length === 1)!.name });
       const planned = JSON.parse(textOf(await call("nerdgram_impact_runbook", { path: "Sites/Change.runbook.json", items: [{ kind: "device", path: "Sites/Hall.racks.json", id: used.devices.find((item) => used.devices.filter((other) => other.name === item.name).length === 1)!.name }] }))) as { path: string; steps: number };

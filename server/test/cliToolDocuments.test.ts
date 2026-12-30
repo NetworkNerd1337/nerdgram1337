@@ -171,4 +171,23 @@ describe("tool documents from the CLI", () => {
     expect((await run("next-free", "Plan.ipplan.json", "10.20.0.0/16")).code).toBe(2);
     expect(await fs.readFile(path.join(dir, "Plan.ipplan.json"), "utf8")).toBe(before);
   });
+
+  it("free-ports and rack-space list what the rack elevation has room for", async () => {
+    const { blankRow, emptyRackElevation } = await import("../src/racks/model.js");
+    const port = (name: string, status: string) => ({ ...blankRow("ports", name), rack: "R1", device: "sw1", name, status, type: "RJ45", speed: "1G" });
+    await save("Hall.racks.json", {
+      ...emptyRackElevation("Hall"),
+      racks: [{ ...blankRow("racks", "r1"), name: "R1", heightU: "4", powerBudget: "500" }],
+      devices: [{ ...blankRow("devices", "d1"), rack: "R1", name: "sw1", position: "1", role: "Switch", powerTypical: "100" }],
+      ports: [port("Gi1/0/1", "Free"), port("Gi1/0/2", "Reserved")],
+    });
+    expect((await run("free-ports", "Hall.racks.json", "--device", "sw1")).stdout).toBe("R1 sw1 Gi1/0/1 · RJ45, 1G\nLeft out by status, with nothing recorded on them: 1 Reserved.\n");
+    expect((await run("rack-space", "Hall.racks.json", "2", "--full-depth", "--power", "300")).stdout).toBe(
+      "R1 · U2 to U4 · 3U free\n  Power budget: 100 W left · PDU feeds: Not recorded · Weight: Not recorded · Outlets: Not recorded\n",
+    );
+    expect((await run("rack-space", "Hall.racks.json", "4")).stdout).toBe("(no gap that size)\n");
+    expect(JSON.parse((await run("rack-space", "Hall.racks.json", "1", "--json")).stdout)).toMatchObject({ ok: true, total: 1 });
+    expect((await run("rack-space", "Hall.racks.json")).code).toBe(2);
+    expect((await run("free-ports", "Plan.ipplan.json")).code).toBe(2);
+  });
 });

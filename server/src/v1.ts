@@ -26,6 +26,7 @@ import {
 } from "./diagramTagsStore.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
 import { createImpactRunbook, readImpact } from "./impactStore.js";
+import { readFreePorts, readRackSpace } from "./rackFinders.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
@@ -768,6 +769,14 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   handlers.getRackPortUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "racks");
     res.json(await readPortUsage(target.path, req.query.device));
+  });
+  handlers.getRackFreePorts = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "racks");
+    res.json(await readFreePorts(target.path, req.query));
+  });
+  handlers.getRackSpace = asyncHandler(async (req, res) => {
+    const target = toolDocuments.requireToolPath(req.query.path, "racks");
+    res.json(await readRackSpace(target.path, req.query));
   });
   handlers.renameRackDevices = asyncHandler(async (req, res) => {
     if (!jsonObject(req, res)) return;

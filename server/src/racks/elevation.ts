@@ -54,6 +54,8 @@ export type ElevationOptions = {
   unitHeight?: number;
   /** Racks on one line before the row wraps. */
   perLine?: number;
+  /** A free gap to point out in one rack, by physical slot from the bottom. */
+  highlight?: { rackId: string; bottomSlot: number; topSlot: number };
   /** A small card picture: no text, no rails numbers. */
   compact?: boolean;
 };
@@ -76,6 +78,7 @@ const HW = {
   floor: "#9aa3ab",
   floorSeam: "#848d96",
   overlap: "#ff5a52",
+  gap: "#3ccf6e",
 };
 
 const ROLE_FACE: Record<string, string> = {
@@ -418,6 +421,17 @@ function drawRack(
   const counts = geo.compact || doc.ports.length === 0 ? new Map<string, number>() : portCounts(doc);
   const clashing = new Set(overlaps(items).filter((overlap) => overlap.face === face).flatMap((overlap) => overlap.ids));
   for (const item of items) drawItem(out, geo, item, bayX, bayW, bayTop, units, face, clashing.has(item.id), item.device ? (counts.get(portDeviceKey(rack.name, item.device.name)) ?? 0) : 0);
+  const gap = options.highlight;
+  if (gap && gap.rackId === rack.id && gap.topSlot <= units) {
+    const gapTop = bayTop + (units - gap.topSlot) * geo.h;
+    const gapHeight = (gap.topSlot - gap.bottomSlot + 1) * geo.h;
+    out.push(`<g data-gap="${gap.bottomSlot}-${gap.topSlot}">`);
+    rect(out, bayX + 1.5, gapTop + 1.5, bayW - 3, gapHeight - 3, HW.gap, ` fill-opacity="0.18" stroke="${HW.gap}" stroke-width="2" rx="2"`);
+    if (!geo.compact) {
+      text(out, bayX + bayW / 2, gapTop + gapHeight / 2 + 4, `${gap.topSlot - gap.bottomSlot + 1}U free`, `fill="${HW.faceText}" font-family="${FONT}" font-size="11" font-weight="600" text-anchor="middle"`);
+    }
+    out.push("</g>");
+  }
   // 0U PDUs in the side channels, seen from the rear. Viewed from the rear, left and right swap.
   if (face === "rear") {
     const strips = pdusInRack(doc, rack).filter((pdu) => !isRackMountedPdu(pdu));

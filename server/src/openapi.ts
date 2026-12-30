@@ -119,6 +119,22 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     tag: "Rack elevations",
   },
   {
+    method: "get",
+    path: "/racks/free-ports",
+    scope: "read",
+    operationId: "getRackFreePorts",
+    summary: "Device ports in a rack elevation with no cable and no active circuit whose status is Free or blank.",
+    tag: "Rack elevations",
+  },
+  {
+    method: "get",
+    path: "/racks/space",
+    scope: "read",
+    operationId: "getRackSpace",
+    summary: "Gaps in a rack elevation that hold a device of a height, with the power, weight, and outlets left in each rack.",
+    tag: "Rack elevations",
+  },
+  {
     method: "post",
     path: "/racks/rename-devices",
     scope: "write",

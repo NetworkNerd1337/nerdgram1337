@@ -40,6 +40,7 @@ import {
   type RackElevationDocument,
   type RackTable,
 } from "../../../server/src/racks/model.ts";
+import { gapLabel, type RackGap } from "../../../server/src/racks/freeSpace.ts";
 import { portCounts, portDeviceKey, roleHasPorts } from "../../../server/src/racks/ports.ts";
 import type { LibraryMenuItem } from "../lib/libraryMenu";
 import { useCommandHost } from "../components/commandPaletteContext";
@@ -76,6 +77,10 @@ import {
   type ElevationView,
 } from "./download";
 import { AddPortsDialog } from "./AddPortsDialog";
+import { addDeviceInGap, reservePorts } from "./finderEdits";
+import { FindPortDialog } from "./FindPortDialog";
+import { FindSpaceDialog } from "./FindSpaceDialog";
+import { plural } from "./finderText";
 import { PrintSheet } from "../components/PrintSheet";
 import { useOpenAt } from "../lib/openAt";
 
@@ -165,6 +170,7 @@ export function RackEditor({
   }, [portsPath, refreshPorts]);
   const [renamePrompt, setRenamePrompt] = useState<{ next: RackElevationDocument; renames: UsedDeviceRename[] } | null>(null);
   const [renameNotice, setRenameNotice] = useState("");
+  const [finderNotice, setFinderNotice] = useState("");
   const linkingPlans = useRackPlans(path);
   const planWarnings = useMemo(() => (doc && linkingPlans.length > 0 ? [...rackPlanAddressWarnings(doc.devices, linkingPlans), ...rackPlanVlanWarnings(doc.ports, linkingPlans)] : []), [doc, linkingPlans]);
   const [printing, setPrinting] = useState(false);
@@ -174,6 +180,10 @@ export function RackEditor({
   const [portDevice, setPortDevice] = useState("");
   /** The device Add ports opens for. Blank lets the dialog choose, and null is closed. */
   const [addPortsTo, setAddPortsTo] = useState<string | null>(null);
+  /** Which finder is open. */
+  const [finder, setFinder] = useState<"" | "port" | "space">("");
+  /** The gap Find rack space showed in the elevation, until it is dismissed or the document changes. */
+  const [shownGap, setShownGap] = useState<{ doc: RackElevationDocument; gap: RackGap } | null>(null);
   const { openAt, linkKey, clearOpenAt, goTo } = useOpenAt((place) => {
     setPortDevice("");
     setView(viewFromParam(place.view));
@@ -212,6 +222,7 @@ export function RackEditor({
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const openImpact = useOpenImpact(path, setError);
+  const gapShown = shownGap && shownGap.doc === doc ? shownGap.gap : null;
   /** Right-click in the elevation picture: the item's row, its ports, and what depends on it. */
   const drawingMenu = ({ table, id }: RackDrawingItem) => {
     const row = doc ? tableRows(doc, table).find((item) => item.id === id) : undefined;
@@ -973,6 +984,12 @@ export function RackEditor({
           if (!doc || readOnly) return;
           setAddPortsTo(view === "ports" ? portDevice : "");
         },
+        onFindPort: () => {
+          if (doc) setFinder("port");
+        },
+        onFindSpace: () => {
+          if (doc) setFinder("space");
+        },
       }),
     );
   });
@@ -1070,6 +1087,24 @@ export function RackEditor({
           <div className="status-banner banner-row" role="status">
             <p>{renameNotice}</p>
             <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setRenameNotice("")}>
+              ×
+            </button>
+          </div>
+        ) : null}
+        {finderNotice ? (
+          <div className="status-banner banner-row" role="status">
+            <p>{finderNotice}</p>
+            <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setFinderNotice("")}>
+              ×
+            </button>
+          </div>
+        ) : null}
+        {gapShown && view === "elevation" && !presenting ? (
+          <div className="status-banner banner-row" role="status">
+            <p>
+              {gapShown.rack} has {gapShown.units}U free, {gapLabel(gapShown)}. It is outlined in green below.
+            </p>
+            <button type="button" className="banner-dismiss" aria-label="Stop showing the gap" onClick={() => setShownGap(null)}>
               ×
             </button>
           </div>
@@ -1177,7 +1212,7 @@ export function RackEditor({
             aria-labelledby={`racks-tab-${view}`}
           >
             {view === "elevation" ? (
-              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} menuFor={drawingMenu} onChange={readOnly ? undefined : setDoc} />
+              <RackElevationView doc={doc} view={elevationView} onView={setElevationView} menuFor={drawingMenu} onChange={readOnly ? undefined : setDoc} highlight={gapShown} onFindSpace={() => setFinder("space")} />
             ) : view === "site" ? (
               <RackSite
                 key={linkKey}
@@ -1208,6 +1243,8 @@ export function RackEditor({
                     setView("ports");
                   }}
                   onAddPorts={setAddPortsTo}
+                  onFindPort={() => setFinder("port")}
+                  onFindSpace={() => setFinder("space")}
                 />
                 {view === "pdus" ? <RackTotalsTable doc={doc} /> : null}
               </>
@@ -1233,6 +1270,46 @@ export function RackEditor({
               setAddPortsTo(null);
             }}
             onClose={() => setAddPortsTo(null)}
+          />
+        ) : null}
+        {doc && finder === "port" ? (
+          <FindPortDialog
+            doc={doc}
+            usage={portUse.usage}
+            usageError={portUse.error}
+            initialDevice={view === "ports" ? portDevice : ""}
+            readOnly={readOnly}
+            onReserve={(ids, description) => {
+              applyEdit(reservePorts(doc, ids, description));
+              setFinderNotice(`Reserved ${plural(ids.length, "port")}.`);
+              setFinder("");
+              setView("ports");
+            }}
+            onOpen={(row) => {
+              setFinder("");
+              goTo({ view: "ports", row, field: "status" });
+            }}
+            onClose={() => setFinder("")}
+          />
+        ) : null}
+        {doc && finder === "space" ? (
+          <FindSpaceDialog
+            doc={doc}
+            readOnly={readOnly}
+            onShow={(gap, face) => {
+              setFinder("");
+              setShownGap({ doc, gap });
+              setElevationView({ face, row: "", rackId: gap.rackId });
+              setView("elevation");
+            }}
+            onAdd={(gap, query) => {
+              const added = addDeviceInGap(doc, gap, query);
+              applyEdit(added.document);
+              setFinderNotice(`Added a Planned device in ${gap.rack} at U${gap.position}. Give it a name and a role.`);
+              setFinder("");
+              goTo({ view: "devices", row: added.id, field: "name" });
+            }}
+            onClose={() => setFinder("")}
           />
         ) : null}
         {heldDialog}
