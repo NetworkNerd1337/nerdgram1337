@@ -5,6 +5,7 @@
  * of library paths. Its elements carry `vlan:<id>` and `subnet:<prefix>`
  * layer tags. These functions read and rewrite that text. They touch no disk.
  */
+import type { IdDocumentUse } from "../idDocuments.js";
 import type { RunbookTargetUse } from "../runbooks/targets.js";
 import { mapLayerTags, parseElementTags, subnetTagPrefix, vlanIds } from "../diagramLayers.js";
 import { normalizeWorkspacePath } from "../diagramLinks.js";
@@ -41,13 +42,21 @@ export type IpPlanUsage = {
   vlans: Record<string, string[]>;
   /** Canonical prefix to the diagrams that use it. */
   subnets: Record<string, string[]>;
+  /** The linked rack elevations a changed VLAN ID can be carried into, one entry for each ID. */
+  documents?: IdDocumentUse[];
   /** Change runbooks with a step that targets this plan. */
   runbooks?: RunbookTargetUse[];
 };
 
-export type IpPlanRetag =
+/**
+ * One value a plan changed. `paths` limits the change to those documents, and
+ * is the only way to reach a rack elevation. Without it, the change covers
+ * every linked diagram and nothing else.
+ */
+export type IpPlanRetag = (
   | { kind: "vlan"; from: number; to: number }
-  | { kind: "subnet"; from: string; to: string };
+  | { kind: "subnet"; from: string; to: string }
+) & { paths?: string[] };
 
 export type IpPlanLinkRewrite = { path: string; nextPath: string; content: string };
 

@@ -31,20 +31,21 @@ import { setCableLeaveFlush } from "../lib/cableLeave";
 import { lockStatusNote, releaseEditorLock, stillHeldNote } from "../lib/editorLock";
 import { isFormField, keyEventFrom, presentationAction } from "../lib/presentationKeys";
 import { touchRecent, readRecent, rewriteRecent, writeRecent } from "../lib/recent";
-import { canonicalPrefix } from "../../../server/src/ipplans/address.ts";
 import {
   addRow,
   approveOverlaps,
   newUnapprovedOverlaps,
   overlapSentence,
   pruneApprovals,
-  readVlanId,
   revokeOverlap,
   unapprovedOverlaps,
   updateRow,
   type SubnetOverlap,
 } from "../../../server/src/ipplans/grid.ts";
-import type { IpPlanRetag, IpPlanUsage } from "../../../server/src/ipplans/links.ts";
+import type { IpPlanUsage } from "../../../server/src/ipplans/links.ts";
+import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
+import { pickedRetags, retagSummary } from "../lib/linkedIdChanges";
+import { usedValueChanges, type UsedPlanChange } from "./usedValueChanges";
 import {
   DEFAULT_IPPLAN_NAME,
   normalizeIpPlan,
@@ -127,45 +128,7 @@ function documentIsUnsaved(current: IpPlanDocument | null, pending: PendingCell 
 
 type OverlapPrompt = { before: IpPlanDocument; next: IpPlanDocument; overlaps: SubnetOverlap[] };
 
-/** One used value the edit changes, with the diagrams that use it. */
-type UsedChange = { retag: IpPlanRetag; label: string; paths: string[] };
-type UsedPrompt = { next: IpPlanDocument; changes: UsedChange[] };
-
-/**
- * VLAN IDs and prefixes that diagrams use and that this edit changes, matched
- * by row. A blank or unreadable new value is not offered as a rewrite.
- */
-function usedValueChanges(before: IpPlanDocument, after: IpPlanDocument, usage: IpPlanUsage | null): UsedChange[] {
-  if (!usage || usage.diagrams.length === 0) return [];
-  const out: UsedChange[] = [];
-  const vlansAfter = new Map(after.vlans.map((row) => [row.id, row]));
-  for (const row of before.vlans) {
-    const from = readVlanId(row.vlanId);
-    const next = vlansAfter.get(row.id);
-    if (from === null || !next) continue;
-    const to = readVlanId(next.vlanId);
-    if (to === null || to === from) continue;
-    const paths = usage.vlans[String(from)] ?? [];
-    if (paths.length === 0) continue;
-    out.push({ retag: { kind: "vlan", from, to }, label: `VLAN ${from}`, paths });
-  }
-  const subnetsAfter = new Map(after.subnets.map((row) => [row.id, row]));
-  for (const row of before.subnets) {
-    const from = canonicalPrefix(row.prefix);
-    const next = subnetsAfter.get(row.id);
-    if (!from || !next) continue;
-    const to = canonicalPrefix(next.prefix);
-    if (!to || to === from) continue;
-    const paths = usage.subnets[from] ?? [];
-    if (paths.length === 0) continue;
-    out.push({ retag: { kind: "subnet", from, to }, label: from, paths });
-  }
-  return out;
-}
-
-function changeTarget(change: UsedChange): string {
-  return change.retag.kind === "vlan" ? `VLAN ${change.retag.to}` : change.retag.to;
-}
+type UsedPrompt = { next: IpPlanDocument; changes: UsedPlanChange[] };
 
 function copyDisplayName(name: string): string {
   const trimmed = name.trim() || DEFAULT_IPPLAN_NAME;
@@ -335,7 +298,7 @@ export function IpPlanEditor({
   /**
    * Every edit from the grids, the plan fields, and the commands comes through
    * here. A new overlap asks for approval first. A VLAN ID or prefix that
-   * diagrams use asks whether to update those diagrams.
+   * other documents use asks whether to update them.
    */
   const applyEdit = useCallback((proposed: IpPlanDocument) => {
     const before = docRef.current;
@@ -851,7 +814,7 @@ export function IpPlanEditor({
     setPendingEdit(null);
   };
 
-  const updateDiagrams = async () => {
+  const updateDocuments = async (picked: Set<string>[]) => {
     if (!usedPrompt) return;
     const { next, changes } = usedPrompt;
     setUsedPrompt(null);
@@ -861,31 +824,16 @@ export function IpPlanEditor({
     if (!target) return;
     await flushRef.current();
     if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
-      setError("The plan was not saved, so the diagrams were not changed. Save the plan, then change the value again.");
+      setError("The plan was not saved, so no other document was changed. Save the plan, then change the value again.");
       return;
     }
     try {
-      const result = await api.retagIpPlan(
-        target,
-        changes.map((change) => change.retag),
-      );
-      const parts: string[] = [];
-      parts.push(
-        result.updated.length > 0
-          ? `Updated ${result.updated.length === 1 ? "1 diagram" : `${result.updated.length} diagrams`}: ${result.updated.join(", ")}.`
-          : "No diagram needed a change.",
-      );
-      if (result.skippedLocked.length > 0) {
-        parts.push(`Skipped because someone is editing: ${result.skippedLocked.join(", ")}.`);
-      }
-      if (result.skippedChanged.length > 0) {
-        parts.push(`Skipped because they changed while this ran: ${result.skippedChanged.join(", ")}.`);
-      }
-      setRetagNotice(parts.join(" "));
+      const result = await api.retagIpPlan(target, pickedRetags(changes, picked));
+      setRetagNotice(retagSummary(result));
       refreshUsage(target);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+      setError(err instanceof Error ? err.message : "Could not update the other documents.");
     }
   };
 
@@ -1295,38 +1243,13 @@ export function IpPlanEditor({
           </Modal>
         ) : null}
         {usedPrompt ? (
-          <Modal
-            title={
-              usedPrompt.changes.length === 1
-                ? `${usedPrompt.changes[0]!.label} is used in ${usedPrompt.changes[0]!.paths.length === 1 ? "1 diagram" : `${usedPrompt.changes[0]!.paths.length} diagrams`}`
-                : "These values are used in diagrams"
-            }
-            confirmLabel="Update diagrams"
-            secondaryAction={{ label: "Change plan only", onClick: changePlanOnly }}
-            className="ipplan-used-dialog"
-            onClose={cancelUsed}
-            onConfirm={() => void updateDiagrams()}
-          >
-            <p className="dialog-note">
-              Update diagrams saves the plan, then changes the <code>vlan:</code> and <code>subnet:</code> tags in these
-              diagrams. A diagram someone is editing is skipped. Change plan only leaves the diagrams as they are.
-            </p>
-            {usedPrompt.changes.map((change) => (
-              <div key={change.label} className="ipplan-used-change">
-                <p className="ipplan-used-title">
-                  <span className="ipplan-mono">{change.label}</span> to <span className="ipplan-mono">{changeTarget(change)}</span>,
-                  used in {change.paths.length === 1 ? "1 diagram" : `${change.paths.length} diagrams`}
-                </p>
-                <ul className="ipplan-overlap-list">
-                  {change.paths.map((item) => (
-                    <li key={item} className="cable-path">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </Modal>
+          <LinkedIdRetagDialog
+            document="plan"
+            changes={usedPrompt.changes}
+            onUpdate={(picked) => void updateDocuments(picked)}
+            onDocumentOnly={changePlanOnly}
+            onCancel={cancelUsed}
+          />
         ) : null}
         {revokePrompt ? (
           <Modal

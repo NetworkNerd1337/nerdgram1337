@@ -712,7 +712,7 @@ const TOOLS: ToolDef[] = [
     title: "Where an IP plan is used",
     annotations: readHints,
     description:
-      "The diagrams that link an IP and VLAN plan in nerdgram.ipPlans, and for each VLAN ID and subnet the diagrams that tag it. Use it before changing or deleting a VLAN or a prefix.",
+      "The diagrams that link an IP and VLAN plan in nerdgram.ipPlans, and for each VLAN ID and subnet the diagrams that tag it. documents lists the linked rack elevations with a VLAN on their ports. Use it before changing or deleting a VLAN or a prefix.",
     inputSchema: { path: z.string().describe("IP and VLAN plan path ending in .ipplan.json.") },
     run: (backend, args) => toolCall(() => backend.ipPlanUsage(String(args.path))),
   },
@@ -882,7 +882,7 @@ const TOOLS: ToolDef[] = [
     title: "Retag diagrams for an IP plan",
     annotations: writeHints,
     description:
-      "After a VLAN ID or a subnet prefix changes in an IP and VLAN plan, rewrite the matching tags in every diagram that links the plan, as the editor offers to. Each change is {kind: vlan, from, to} with integer IDs, or {kind: subnet, from, to} with prefixes. A locked diagram, or one that changed during the call, is skipped and listed.",
+      "After a VLAN ID or a subnet prefix changes in an IP and VLAN plan, rewrite the matching tags in every diagram that links the plan, as the editor offers to. Each change is {kind: vlan, from, to} with integer IDs, or {kind: subnet, from, to} with prefixes. Add paths to a change to limit it to those documents. A rack elevation the plan links is changed only when paths names it: nerdgram_ipplan_usage lists them in documents, with suggested false when the VLAN could be another plan's. A locked document, or one that changed during the call, is skipped and listed.",
     inputSchema: {
       path: z.string().describe("IP and VLAN plan path ending in .ipplan.json."),
       changes: z
@@ -891,6 +891,7 @@ const TOOLS: ToolDef[] = [
             kind: z.enum(["vlan", "subnet"]),
             from: z.union([z.number().int(), z.string()]),
             to: z.union([z.number().int(), z.string()]),
+            paths: z.array(z.string()).optional(),
           }),
         )
         .describe("VLAN or subnet changes."),
@@ -913,10 +914,10 @@ const TOOLS: ToolDef[] = [
     title: "Retag diagrams for a cable map",
     annotations: writeHints,
     description:
-      "After a Cable ID changes in a cable map, rewrite the matching cable: tags in every diagram that links the map, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. A locked diagram, or one that changed during the call, is skipped and listed.",
+      "After a Cable ID changes in a cable map, rewrite the matching cable: tags in every diagram that links the map, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. Add paths to a change to limit it to those diagrams. A locked diagram, or one that changed during the call, is skipped and listed.",
     inputSchema: {
       path: z.string().describe("Cable map path ending in .cablemap.json."),
-      changes: z.array(z.object({ from: z.string(), to: z.string() })).describe("Cable ID changes."),
+      changes: z.array(z.object({ from: z.string(), to: z.string(), paths: z.array(z.string()).optional() })).describe("Cable ID changes."),
     },
     run: (backend, args) => toolCall(() => backend.linkedIdRetag("cable", { path: String(args.path), changes: args.changes })),
   },
@@ -936,10 +937,10 @@ const TOOLS: ToolDef[] = [
     title: "Retag diagrams for a circuit inventory",
     annotations: writeHints,
     description:
-      "After a circuit ID changes in a circuit inventory, rewrite the matching circuit: tags in every diagram that links the inventory, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. A locked diagram, or one that changed during the call, is skipped and listed.",
+      "After a circuit ID changes in a circuit inventory, rewrite the matching circuit: tags in every diagram that links the inventory, as the editor offers to. Each change is {from, to}; the old ID matches with case ignored. Add paths to a change to limit it to those documents. The ID on a cable map's runs and strands is changed only when paths names that map: nerdgram_circuit_usage lists them in documents, with suggested false when another inventory lists the ID too. A locked document, or one that changed during the call, is skipped and listed.",
     inputSchema: {
       path: z.string().describe("Circuit inventory path ending in .circuits.json."),
-      changes: z.array(z.object({ from: z.string(), to: z.string() })).describe("Circuit ID changes."),
+      changes: z.array(z.object({ from: z.string(), to: z.string(), paths: z.array(z.string()).optional() })).describe("Circuit ID changes."),
     },
     run: (backend, args) => toolCall(() => backend.linkedIdRetag("circuit", { path: String(args.path), changes: args.changes })),
   },

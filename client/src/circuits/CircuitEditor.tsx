@@ -12,7 +12,7 @@ import { Modal } from "../components/Modal";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
-import { circuitIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
+import { circuitIdRows, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
@@ -266,7 +266,7 @@ export function CircuitEditor({
     setPendingEdit(kept);
   }, []);
 
-  /** Grid edits come through here. A circuit ID that diagrams use asks whether to update those diagrams first. */
+  /** Grid edits come through here. A circuit ID that other documents use asks whether to update them first. */
   const applyEdit = useCallback(
     (proposed: CircuitInventoryDocument) => {
       const before = docRef.current;
@@ -624,8 +624,8 @@ export function CircuitEditor({
     setPendingEdit(null);
   };
 
-  /** Save the inventory with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
-  const updateDiagrams = async () => {
+  /** Save the inventory with the new IDs, then rewrite the old ones in the checked documents. */
+  const updateDocuments = async (picked: Set<string>[]) => {
     if (!usedPrompt) return;
     const { next, changes } = usedPrompt;
     setUsedPrompt(null);
@@ -637,16 +637,16 @@ export function CircuitEditor({
     if (!target) return;
     await flushRef.current();
     if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
-      setError("The circuit inventory was not saved, so the diagrams were not changed. Save the inventory, then change the circuit ID again.");
+      setError("The circuit inventory was not saved, so no other document was changed. Save the inventory, then change the circuit ID again.");
       return;
     }
     try {
-      const result = await api.retagLinkedIds("circuit", target, changes.map((change) => change.retag));
+      const result = await api.retagLinkedIds("circuit", target, pickedRetags(changes, picked));
       setRetagNotice(retagSummary(result));
       refreshUsage(target);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+      setError(err instanceof Error ? err.message : "Could not update the other documents.");
     }
   };
 
@@ -1085,9 +1085,9 @@ export function CircuitEditor({
         ) : null}
         {usedPrompt ? (
           <LinkedIdRetagDialog
-            kind="circuit"
+            document="circuit inventory"
             changes={usedPrompt.changes}
-            onUpdate={() => void updateDiagrams()}
+            onUpdate={(picked) => void updateDocuments(picked)}
             onDocumentOnly={changeDocumentOnly}
             onCancel={cancelUsed}
           />

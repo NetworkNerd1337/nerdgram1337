@@ -168,3 +168,35 @@ test("T8 an exported site package opens without NerdGram, and holds only the sit
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test("T9 a changed circuit ID or VLAN reaches the cable maps and racks that use it", async ({ page, app }) => {
+  const run = { id: "r1", label: "LAB-001", circuit: "CKT-1001", source: {}, destination: {} };
+  await app.api("PUT", "/api/cablemaps/file", { path: "Lab cables.cablemap.json", document: { kind: "nerdgram.cablemap", version: 1, name: "Lab cables", runs: [run] } });
+  const circuits = (name: string) => ({ kind: "nerdgram.circuits", version: 1, name, circuits: [{ id: "c1", circuitId: "CKT-1001" }] });
+  await app.api("PUT", "/api/circuits/file", { path: "Lab circuits.circuits.json", document: circuits("Lab circuits") });
+  await page.goto("/tools/circuits/edit/Lab%20circuits.circuits.json");
+  await cell(page, "Circuit ID", "CKT-2002");
+  const ask = dialog(page, "CKT-1001 is used in 1 document");
+  await expect(ask).toContainText("Cable map · 1 cable run");
+  await ask.getByRole("button", { name: "Update 1 document" }).click();
+  await expect(page.getByText("Updated 1 document: Lab cables.cablemap.json.")).toBeVisible();
+  expect(await app.read("Lab cables.cablemap.json")).toContain("CKT-2002");
+
+  // Two plans link the rack elevation, so it starts unchecked and says why.
+  const port = { id: "p1", rack: "R01", device: "lab-sw-1", name: "Gi1/0/1", taggedVlans: "20-30" };
+  await app.api("PUT", "/api/racks/file", { path: "Lab racks.racks.json", document: { kind: "nerdgram.racks", version: 1, name: "Lab racks", ports: [port] } });
+  for (const name of ["Lab plan", "Other plan"]) {
+    const document = { kind: "nerdgram.ipplan", version: 1, name, rackElevations: ["Lab racks.racks.json"], vlans: [{ id: "v1", vlanId: "25" }] };
+    await app.api("PUT", "/api/ipplans/file", { path: `${name}.ipplan.json`, document });
+  }
+  await page.goto("/tools/ipplans/edit/Lab%20plan.ipplan.json");
+  await page.getByRole("tab", { name: "VLANs" }).click();
+  await cell(page, "VLAN ID", "125");
+  const vlan = dialog(page, "VLAN 25 is used in 1 document");
+  await expect(vlan).toContainText("Rack elevation · 1 port · Also linked by Other plan");
+  await expect(vlan.getByRole("button", { name: "Update documents" })).toBeDisabled();
+  await vlan.getByRole("checkbox", { name: /^Lab racks/ }).check();
+  await vlan.getByRole("button", { name: "Update 1 document" }).click();
+  await expect(page.getByText("Updated 1 document: Lab racks.racks.json.")).toBeVisible();
+  expect(await app.read("Lab racks.racks.json")).toContain("20-24,26-30,125");
+});

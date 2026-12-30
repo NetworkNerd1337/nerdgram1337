@@ -29,7 +29,7 @@ const RISKY = [
   [/^\.github\/workflows\/(ci|browser-tests)\.yml$/, "the browser tests"],
   [/^server\/src\/(security|tokens|listen|listenHost|forbiddenHostPage|app)\.ts$/, "security"],
   [/^server\/src\/https\//, "security"],
-  [/^server\/src\/(storage|fsStore|paths|locks|instanceLock|dataDir|dataHealth|history|trash|stateSchema|boot)\.ts$/, "how files are stored"],
+  [/^server\/src\/(storage|fsStore|paths|locks|instanceLock|dataDir|dataHealth|history|trash|stateSchema|boot|libraryWrites)\.ts$/, "how files are stored"],
   [/^server\/src\/(sync|backup)\//, "how files are stored"],
   [/^client\/(index\.html|vite\.config\.ts|tsconfig[\w.]*\.json)$/, "code shared by every page"],
   [/^server\/tsconfig\.json$/, "code shared by every page"],

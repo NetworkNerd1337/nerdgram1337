@@ -163,7 +163,7 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     path: "/ipplans/retag",
     scope: "write",
     operationId: "retagIpPlanDiagrams",
-    summary: "Rewrite VLAN and subnet tags in the diagrams that link a plan, after a VLAN ID or prefix changed.",
+    summary: "Rewrite VLAN and subnet tags in the diagrams that link a plan, after a VLAN ID or prefix changed. A change can also name rack elevations.",
     tag: "IP and VLAN plans",
   },
   {
@@ -219,7 +219,7 @@ const TOOL_EXTRA_ROUTES: readonly V1Route[] = [
     path: "/circuits/retag",
     scope: "write",
     operationId: "retagCircuitInventoryDiagrams",
-    summary: "Rewrite circuit tags in the diagrams that link a circuit inventory, after a circuit ID changed.",
+    summary: "Rewrite circuit tags in the diagrams that link a circuit inventory, after a circuit ID changed. A change can also name cable maps.",
     tag: "Circuit inventories",
   },
 ];
@@ -954,7 +954,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
         [],
       );
     case "retagIpPlanDiagrams":
-      return jsonBody("Rewrite tags in every diagram that links this plan. A locked diagram, or one that changed while the call ran, is skipped and listed.", {
+      return jsonBody("Rewrite tags in every diagram that links this plan. With paths, also VLAN IDs on the ports of rack elevations. A locked document, or one that changed while the call ran, is skipped and listed.", {
         path: { type: "string", description: "IP and VLAN plan path ending in .ipplan.json." },
         changes: {
           type: "array",
@@ -965,6 +965,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
               kind: { type: "string", enum: ["vlan", "subnet"] },
               from: { oneOf: [{ type: "integer" }, { type: "string" }] },
               to: { oneOf: [{ type: "integer" }, { type: "string" }] },
+              paths: retagPathsField("Name a rack elevation the plan links to change a VLAN ID on its ports too."),
             },
             required: ["kind", "from", "to"],
           },
@@ -975,7 +976,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
       const cable = operationId === "retagCableMapDiagrams";
       const one = cable ? "cable map" : "circuit inventory";
       const id = cable ? "Cable ID" : "circuit ID";
-      return jsonBody(`Rewrite tags in every diagram that links this ${one}. The old ID matches with case ignored. A locked diagram, or one that changed while the call ran, is skipped and listed.`, {
+      return jsonBody(`Rewrite tags in every diagram that links this ${one}.${cable ? "" : " With paths, also circuit IDs in cable maps."} The old ID matches with case ignored. A locked document, or one that changed while the call ran, is skipped and listed.`, {
         path: { type: "string", description: cable ? "Cable map path ending in .cablemap.json." : "Circuit inventory path ending in .circuits.json." },
         changes: {
           type: "array",
@@ -985,6 +986,7 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
             properties: {
               from: { type: "string", description: `The ${id} the diagrams use now.` },
               to: { type: "string", description: `The new ${id}.` },
+              paths: retagPathsField(cable ? "" : "Name a cable map to change the ID on its cable runs and fiber strands too."),
             },
             required: ["from", "to"],
           },
@@ -1016,6 +1018,14 @@ function operationBody(operationId: string): Record<string, unknown> | undefined
     default:
       return toolOperationBody(operationId);
   }
+}
+
+function retagPathsField(more: string): Record<string, unknown> {
+  return {
+    type: "array",
+    items: { type: "string" },
+    description: `Change only these documents.${more ? ` ${more}` : ""} Omit it to change every linked diagram and nothing else.`,
+  };
 }
 
 function toolPathField(kind: ToolKind): Record<string, unknown> {

@@ -1,7 +1,9 @@
 /**
  * Fiber strand and cable run circuits checked against the circuit inventories
  * in the library. A strand's or a run's Circuit field is free text: these
- * functions read it, they never rewrite it. They touch no disk.
+ * functions read it, they never rewrite it. `idDocuments.ts` rewrites it when
+ * an inventory changes an ID and someone chooses the cable map. They touch no
+ * disk.
  */
 import { traceStrand } from "./cableMap/fiber.js";
 import { endpointText, type CableMapDocument, type CableRun } from "./cableMap/model.js";

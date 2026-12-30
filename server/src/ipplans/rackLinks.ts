@@ -4,7 +4,7 @@
  * in the plans that link it.
  */
 import { listIpPlans, readIpPlan, writeIpPlan } from "./store.js";
-import { isRackElevationPath, normalizeRackPath, type IpPlanDocument } from "./model.js";
+import { isRackElevationPath, normalizeRackPath, planLinksElevation, type IpPlanDocument } from "./model.js";
 import type { PlanForRack } from "./rackAddresses.js";
 
 /** One plan whose rack links change. `nextPath` is where the plan is after the rename. */
@@ -67,12 +67,6 @@ export async function applyPlanRackRewrites(rewrites: readonly PlanRackRewrite[]
     }
   }
   return written;
-}
-
-/** Whether the plan links this rack elevation. Paths compare with case ignored. */
-export function planLinksElevation(doc: Pick<IpPlanDocument, "rackElevations">, elevationPath: string): boolean {
-  const wanted = normalizeRackPath(elevationPath).toLowerCase();
-  return doc.rackElevations.some((link) => normalizeRackPath(link).toLowerCase() === wanted);
 }
 
 /** The plans that link a rack elevation, sorted by path. A plan that cannot be read is skipped. */

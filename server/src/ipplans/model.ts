@@ -613,3 +613,9 @@ export function planPlace(doc: Pick<IpPlanDocument, "fields">): string {
   const owner = doc.fields.owner.trim();
   return [site, owner ? `Owner: ${owner}` : ""].filter(Boolean).join(" · ");
 }
+
+/** Whether the plan links this rack elevation. Paths compare with case ignored. */
+export function planLinksElevation(doc: Pick<IpPlanDocument, "rackElevations">, elevationPath: string): boolean {
+  const wanted = normalizeRackPath(elevationPath).toLowerCase();
+  return doc.rackElevations.some((link) => normalizeRackPath(link).toLowerCase() === wanted);
+}

@@ -268,9 +268,9 @@ Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VL
 | `nerdgram_document_create` | `path`, `document` or `template`, optional `name` | `kind`, `path`, `hash`, `mtimeMs` |
 | `nerdgram_document_put` | `path`, `document`, optional `expectedHash` | `kind`, `path`, `hash`, `mtimeMs` |
 | `nerdgram_document_import` | `path`, `text`, optional `name`, `format`, `overlapNote`, `force` | `kind`, `path`, `hash`, `mtimeMs`, `ignored`, `warnings` |
-| `nerdgram_ipplan_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged` |
-| `nerdgram_cablemap_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged` |
-| `nerdgram_circuit_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged` |
+| `nerdgram_ipplan_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged`, and `skippedInvalid` with `paths` |
+| `nerdgram_cablemap_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged`, and `skippedInvalid` with `paths` |
+| `nerdgram_circuit_retag` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged`, and `skippedInvalid` with `paths` |
 | `nerdgram_device_rename` | `path`, `changes` | `updated`, `skippedLocked`, `skippedChanged`, `skippedInvalid` |
 
 `nerdgram_document_create` fails when the path exists. With `template`, the copy is named after the file unless `name` is set. `nerdgram_document_put` works like `nerdgram_put`. Pass `expectedHash` from `nerdgram_document_get`. A hash that does not match is a conflict and nothing is written. Omitting it replaces the current file. To change one field, read the document, edit it, and send the whole document back.
@@ -284,6 +284,8 @@ To add a document to a site package, put the package back with the path in `link
 `nerdgram_ipplan_usage` shows which diagrams tag a VLAN or subnet before you change it. After a VLAN ID or prefix changes in the plan, `nerdgram_ipplan_retag` rewrites those tags. Each change is `{"kind":"vlan","from":10,"to":110}` or `{"kind":"subnet","from":"10.20.10.0/24","to":"10.20.110.0/24"}`. A locked diagram, or one that changed during the call, is skipped and listed.
 
 `nerdgram_cablemap_usage` and `nerdgram_circuit_usage` show which diagrams tag a Cable ID or circuit ID. After an ID changes in the document, `nerdgram_cablemap_retag` and `nerdgram_circuit_retag` rewrite the `cable:` or `circuit:` tags in each diagram that links it. Each change is `{"from":"B1-01","to":"B2-01"}`, and the old ID matches with case ignored. A locked diagram, or one that changed during the call, is skipped and listed.
+
+A retag changes linked diagrams and nothing else, unless a change has `paths`. Then it covers only the documents named there, and it can also reach a cable map, for a circuit ID on its runs and strands, or a rack elevation the plan links, for a VLAN on its ports. `nerdgram_circuit_usage` and `nerdgram_ipplan_usage` list those in `documents`. `suggested` is `false`, with a `reason`, when the ID could be another document's.
 
 `nerdgram_device_usage` shows which documents name a rack elevation's devices. `nerdgram_device_rename` renames a device in the rack elevation and in those documents. Each change is `{"from":"core-sw1","to":"core-sw9"}`, with `rack` when more than one rack holds the name. Without `paths` it covers the rack elevation and every document marked `suggested`. With `paths` it covers only those. Notes, node labels, and hostnames are not changed. See [Where a rack device is used](features.md#where-a-rack-device-is-used).
 

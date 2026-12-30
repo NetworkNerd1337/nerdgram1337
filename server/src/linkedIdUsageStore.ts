@@ -1,14 +1,18 @@
 /**
  * Where used and retag for cable maps and circuit inventories, on disk. The
- * usage scan reads diagrams only. A retag writes only the diagrams that link
- * the document and carry a changed ID, and skips any that someone is editing
- * or that changed while it ran.
+ * usage scan changes nothing. A retag writes the diagrams that link the
+ * document and carry a changed ID, and the cable maps a changed circuit ID is
+ * asked to reach. It skips any that someone is editing or that changed while
+ * it ran.
  */
 import { readRunbooksTargeting } from "./runbooks/targetLinks.js";
 import type { CableMapDocument } from "./cableMap/model.js";
+import { isCableMapPath } from "./cableMap/model.js";
 import { listCableMaps, readCableMap } from "./cableMap/store.js";
 import { readCircuitInventory } from "./circuits/store.js";
-import { readDiagramSourcesWithHash, writeFile } from "./fsStore.js";
+import { readDiagramSourcesWithHash } from "./fsStore.js";
+import { circuitDocumentUses, rewriteMapCircuits, type IdDocumentUse } from "./idDocuments.js";
+import { emptyWriteResult, readChangePaths, writeChanged, type LibraryWriteResult } from "./libraryWrites.js";
 import {
   cableMapIds,
   circuitInventoryIds,
@@ -18,16 +22,15 @@ import {
   type LinkedIdKind,
   type LinkedIdRetag,
   type LinkedIdUsage,
+  type RetagResult,
 } from "./linkedIdUsage.js";
-import { isPathLocked } from "./locks.js";
 import { warnUnreadable, type UnreadableDiagram } from "./readError.js";
 import { httpFail } from "./storage.js";
-import { runCircuitUses, strandCircuitUses } from "./strandCircuits.js";
+import { circuitKey, runCircuitUses, strandCircuitUses } from "./strandCircuits.js";
+import { readLibrarySources } from "./valueFindStore.js";
 
 const MAX_CHANGES = 500;
 const MAX_ID_LENGTH = 200;
-
-export type RetagResult = { updated: string[]; skippedLocked: string[]; skippedChanged: string[] };
 
 async function readDocumentIds(kind: LinkedIdKind, documentPath: string): Promise<{ path: string; ids: Map<string, string> }> {
   if (kind === "cable") {
@@ -49,9 +52,24 @@ export async function readLinkedIdUsage(kind: LinkedIdKind, documentPath: string
     const maps = await readCableMapsWithCircuits();
     usage.strands = strandCircuitUses(maps, ids);
     usage.runs = runCircuitUses(maps, ids);
+    usage.documents = await readCircuitDocuments(path, maps);
   }
   usage.runbooks = await readRunbooksTargeting(path);
   return usage;
+}
+
+/** The cable maps that carry this inventory's circuits, with the other inventories that list the same IDs. */
+async function readCircuitDocuments(path: string, maps: readonly { path: string; document: CableMapDocument }[]): Promise<IdDocumentUse[]> {
+  if (maps.length === 0) return [];
+  let own: string[] = [];
+  const others: { name: string; circuitIds: string[] }[] = [];
+  for (const source of await readLibrarySources(["circuits"])) {
+    if (source.kind !== "circuits") continue;
+    const circuitIds = source.document.circuits.map((circuit) => circuit.circuitId);
+    if (source.path === path) own = circuitIds;
+    else others.push({ name: source.name.trim() || source.path, circuitIds });
+  }
+  return circuitDocumentUses(own, others, maps.map((map) => ({ ...map, name: map.document.name.trim() || map.path })));
 }
 
 /** Every cable map with strand records or a run circuit. A map that cannot be read is skipped. */
@@ -89,15 +107,23 @@ export function parseLinkedIdChanges(value: unknown, label: "Cable ID" | "circui
     const key = from.toLowerCase();
     if (seen.has(key)) throw httpFail(400, `${from} is changed more than once.`, "invalid");
     seen.add(key);
-    if (from !== to) changes.push({ from, to });
+    const paths = readChangePaths(record.paths);
+    if (from !== to) changes.push({ from, to, ...(paths ? { paths } : {}) });
   }
   return changes;
 }
 
+/** The changes that reach a document at `path`. A change with no `paths` reaches diagrams only. */
+export function changesFor<T extends { paths?: string[] }>(changes: readonly T[], path: string, diagram: boolean): T[] {
+  return changes.filter((change) => (change.paths ? change.paths.includes(path) : diagram));
+}
+
 /**
  * Rewrite `cable:` or `circuit:` tags in every diagram that links the
- * document. Each write keeps a revision. A diagram someone is editing is
- * skipped and listed, and so is one that changed while this ran.
+ * document, or in the ones a change names in `paths`. A changed circuit ID is
+ * also rewritten on the runs and strands of a cable map that `paths` names.
+ * Each write keeps a revision. A document someone is editing is skipped and
+ * listed, and so is one that changed while this ran.
  */
 export async function retagLinkedIdDiagrams(
   kind: LinkedIdKind,
@@ -105,32 +131,30 @@ export async function retagLinkedIdDiagrams(
   changes: readonly LinkedIdRetag[],
 ): Promise<RetagResult> {
   const { path } = await readDocumentIds(kind, documentPath);
-  const updated: string[] = [];
-  const skippedLocked: string[] = [];
-  const skippedChanged: string[] = [];
-  if (changes.length === 0) return { updated, skippedLocked, skippedChanged };
+  const result = emptyWriteResult();
+  if (changes.length === 0) return retagResult(result, changes);
   const unreadable: UnreadableDiagram[] = [];
   const sources = await readDiagramSourcesWithHash(unreadable);
   warnUnreadable(unreadable);
   for (const file of sources) {
     if (!diagramLinksDocument(file.content, kind, path)) continue;
-    const next = retagLinkedIds(kind, file.content, changes);
+    const next = retagLinkedIds(kind, file.content, changesFor(changes, file.path, true));
     if (next.changed === 0 || next.source === file.content) continue;
-    if (await isPathLocked(file.path, false)) {
-      skippedLocked.push(file.path);
-      continue;
-    }
-    try {
-      const written = await writeFile(file.path, next.source, { expectedHash: file.hash });
-      updated.push(written.path);
-    } catch (err) {
-      const code = (err as { code?: string }).code;
-      if (code === "conflict" || code === "missing" || code === "locked") {
-        skippedChanged.push(file.path);
-        continue;
-      }
-      throw err;
+    await writeChanged({ kind: "diagram", path: file.path, name: file.path, source: next.source }, file.hash, result);
+  }
+  if (kind === "circuit" && changes.some((change) => change.paths?.some(isCableMapPath))) {
+    for (const source of await readLibrarySources(["cablemap"])) {
+      if (source.kind !== "cablemap") continue;
+      const moves = new Map(changesFor(changes, source.path, false).map((change) => [circuitKey(change.from), change.to]));
+      const document = rewriteMapCircuits(source.document, moves);
+      if (document) await writeChanged({ ...source, document }, source.hash, result);
     }
   }
-  return { updated, skippedLocked, skippedChanged };
+  return retagResult(result, changes);
+}
+
+/** A call that names no `paths` keeps the three lists it has always had, unless a document could not be saved. */
+export function retagResult(result: LibraryWriteResult, changes: readonly { paths?: string[] }[]): RetagResult {
+  const { skippedInvalid, ...rest } = result;
+  return skippedInvalid.length > 0 || changes.some((change) => change.paths) ? { ...rest, skippedInvalid } : rest;
 }

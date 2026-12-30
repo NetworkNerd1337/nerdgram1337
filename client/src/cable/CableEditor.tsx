@@ -43,7 +43,7 @@ import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { CableNeighborCheck } from "./CableNeighborCheck";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
-import { cableIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
+import { cableIdRows, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
 import { cableEditorCommands, type CableViewId } from "../lib/cableCommands";
@@ -835,8 +835,8 @@ export function CableEditor({
     setPendingEdit(null);
   };
 
-  /** Save the map with the new IDs, then rewrite the tags in the diagrams that use the old ones. */
-  const updateDiagrams = async () => {
+  /** Save the map with the new IDs, then rewrite the old ones in the checked documents. */
+  const updateDocuments = async (picked: Set<string>[]) => {
     if (!usedPrompt) return;
     const { next, changes } = usedPrompt;
     setUsedPrompt(null);
@@ -848,16 +848,16 @@ export function CableEditor({
     if (!target) return;
     await flushRef.current();
     if (pathRef.current !== target || savedJsonRef.current !== JSON.stringify(docRef.current)) {
-      setError("The cable map was not saved, so the diagrams were not changed. Save the map, then change the Cable ID again.");
+      setError("The cable map was not saved, so no other document was changed. Save the map, then change the Cable ID again.");
       return;
     }
     try {
-      const result = await api.retagLinkedIds("cable", target, changes.map((change) => change.retag));
+      const result = await api.retagLinkedIds("cable", target, pickedRetags(changes, picked));
       setRetagNotice(retagSummary(result));
       refreshUsage(target);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the diagrams.");
+      setError(err instanceof Error ? err.message : "Could not update the other documents.");
     }
   };
 
@@ -1389,9 +1389,9 @@ export function CableEditor({
       ) : null}
       {usedPrompt ? (
         <LinkedIdRetagDialog
-          kind="cable"
+          document="cable map"
           changes={usedPrompt.changes}
-          onUpdate={() => void updateDiagrams()}
+          onUpdate={(picked) => void updateDocuments(picked)}
           onDocumentOnly={changeDocumentOnly}
           onCancel={cancelUsed}
         />

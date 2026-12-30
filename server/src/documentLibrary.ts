@@ -14,7 +14,7 @@ import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { readCircuitInventory } from "./circuits/store.js";
 import type { IpPlanDocument } from "./ipplans/model.js";
 import type { PlanForRack } from "./ipplans/rackAddresses.js";
-import { planLinksElevation } from "./ipplans/rackLinks.js";
+import { planLinksElevation } from "./ipplans/model.js";
 import { readIpPlan } from "./ipplans/store.js";
 import { ensureDataRoot } from "./paths.js";
 import type { RackElevationDocument } from "./racks/model.js";
