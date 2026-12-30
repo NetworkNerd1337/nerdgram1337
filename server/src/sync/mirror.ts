@@ -285,6 +285,8 @@ export async function copyDataToMirror(dataRoot: string, dir: string, synced: Sy
   const desired = listed.files;
   const preserve = new Set(listed.unreadable.map((item) => item.path));
   await addStarterFiles(dir);
+  // Old files go first. Where `Core.mmd` and `core.mmd` are one file, removing the old spelling later would remove the new one.
+  await deleteExtra(dir, dir, desired, preserve);
   const changed: string[] = [];
   for (const [rel, content] of desired) {
     const abs = path.join(dir, ...rel.split("/"));
@@ -294,7 +296,6 @@ export async function copyDataToMirror(dataRoot: string, dir: string, synced: Sy
     await fsp.writeFile(abs, content, "utf8");
     changed.push(rel);
   }
-  await deleteExtra(dir, dir, desired, preserve);
   return changed;
 }
 

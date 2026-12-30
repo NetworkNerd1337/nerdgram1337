@@ -247,6 +247,8 @@ What a pull does to your files:
 - A changed file is replaced, and the previous text of a diagram or tool document is kept in **History**.
 - A diagram or tool document deleted on GitHub goes to **Trash**.
 - A data file has no history or Trash here. Its earlier versions are in the GitHub history.
+- Changes that are still waiting on this computer are sent too. If GitHub refuses them, the reason stays in Settings.
+- A name that differs only in capitals, such as `core.mmd` here and `Core.mmd` on GitHub, takes GitHub's spelling on macOS and Windows, where both are one file. Different contents are a [conflict](#conflicts).
 - A file that is open in an editor is not replaced. It is listed as a conflict. With automatic pull on, the pull waits for it instead.
 
 ## Automatic pull
@@ -450,6 +452,8 @@ If you connect again, a file you deleted while disconnected comes back from GitH
 | --- | --- |
 | GitHub has changes that are not on this computer yet | Select **Pull**, or turn on [automatic pull](#automatic-pull). |
 | Changes from GitHub come in after a file is closed | Close that file in every browser. Automatic pull goes on within about a minute. |
+| GitHub has both of two names that differ only in capitals | macOS and Windows treat them as one file. Rename one on GitHub or on another computer, then pull again. |
+| A file could not be renamed | Close any program that uses it, then pull again. |
 | A file changed on this computer during the pull | Nothing is lost. Pull again. Automatic pull tries again by itself. |
 | NerdGram cannot tell whether someone else has this file open | The server cannot be reached. You can keep editing. See [Open file warnings](#open-file-warnings). |
 | GitHub did not accept the note that lists your open files | Sync is not affected. The server does not allow the [hidden ref](#where-the-open-file-list-is-kept). |
