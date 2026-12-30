@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayeredTag } from "./LayeredTag";
 import { MoreButton } from "./MoreButton";
@@ -273,12 +273,13 @@ function FolderLevel({
 }) {
   const library = useLibraryActions();
   const navigate = useNavigate();
+  const levelId = useId();
   const folders = nodes.filter((node) => node.type === "folder");
   const files = nodes.filter((node) => node.type === "file");
 
   return (
     <div className={depth === 0 ? "tree-level" : "tree tree-children"}>
-      {folders.map((folder) => {
+      {folders.map((folder, index) => {
         const expandable = (folder.children ?? []).length > 0;
         const cables = cableCounts?.get(folder.path) ?? 0;
         const circuits = circuitCounts?.get(folder.path) ?? 0;
@@ -286,7 +287,7 @@ function FolderLevel({
         const racks = rackCounts?.get(folder.path) ?? 0;
         const plans = ipPlanCounts?.get(folder.path) ?? 0;
         const sites = siteCounts?.get(folder.path) ?? 0;
-        const counted = cables > 0 || circuits > 0 || runbooks > 0 || racks > 0 || plans > 0 || sites > 0;
+        const countId = `${levelId}-count-${index}`;
         const expanded = expandable && !collapsed.has(folder.path);
         const active = currentPath === folder.path;
         const highlighted = dropHighlight?.path === folder.path;
@@ -320,8 +321,10 @@ function FolderLevel({
               )}
               <button
                 type="button"
-                className={`tree-item${active ? " active" : ""}${dropClass}${counted ? " has-count" : ""}`}
+                className={`tree-item has-count${active ? " active" : ""}${dropClass}`}
                 data-testid={`folder-link-${folder.path}`}
+                aria-label={folder.name}
+                aria-describedby={countId}
                 title={folder.name}
                 onClick={() => onSelectFolder(folder.path)}
                 onKeyDown={onArrow}
@@ -339,7 +342,7 @@ function FolderLevel({
               >
                 <span className="folder-glyph" aria-hidden="true" />
                 <span className="tree-label">{folder.name}</span>
-                {counted ? <span className="tree-count">{folderCountLabel(folder, cables, circuits, runbooks, racks, plans)}</span> : null}
+                <span className="tree-count" id={countId}>{folderCountLabel(folder, cables, circuits, runbooks, racks, plans, sites)}</span>
               </button>
               {library ? <MoreButton label={folder.name} items={menuItems} /> : null}
             </div>

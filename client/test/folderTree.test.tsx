@@ -24,6 +24,8 @@ const tree: TreeNode[] = [
   folder("Loose"),
 ];
 
+type CountProp = "cableCounts" | "circuitCounts" | "runbookCounts" | "rackCounts" | "ipPlanCounts" | "siteCounts";
+
 describe("sidebar folder tree", () => {
   let root: Root | null = null;
   let container: HTMLDivElement | null = null;
@@ -71,7 +73,7 @@ describe("sidebar folder tree", () => {
     return element;
   }
 
-  async function renderNodes(nodes: TreeNode[], extras: { onNewFolder?: () => void; cableCounts?: ReadonlyMap<string, number> } = {}) {
+  async function renderNodes(nodes: TreeNode[], extras: { onNewFolder?: () => void } & Partial<Record<CountProp, ReadonlyMap<string, number>>> = {}) {
     await act(async () => {
       root?.render(
         createElement(
@@ -83,8 +85,7 @@ describe("sidebar folder tree", () => {
             onSelectFolder: (path: string) => {
               selected.push(path);
             },
-            onNewFolder: extras.onNewFolder,
-            cableCounts: extras.cableCounts,
+            ...extras,
           }),
         ),
       );
@@ -374,5 +375,49 @@ describe("sidebar folder tree", () => {
     expect(document.querySelector('[data-testid="folder-link-Sites"] .tree-count')?.textContent).toBe(
       "2 diagrams · 1 cable map",
     );
+  });
+
+  it.each<[CountProp, string]>([
+    ["cableCounts", "1 cable map"],
+    ["circuitCounts", "1 circuit inventory"],
+    ["runbookCounts", "1 change runbook"],
+    ["rackCounts", "1 rack elevation"],
+    ["ipPlanCounts", "1 IP plan"],
+    ["siteCounts", "1 site package"],
+  ])("counts a folder that holds only what %s has", async (prop, label) => {
+    await renderNodes([folder("Sites")], { [prop]: new Map([["Sites", 1]]) });
+    expect(document.querySelector('[data-testid="folder-link-Sites"] .tree-count')?.textContent).toBe(`0 diagrams · ${label}`);
+  });
+
+  it("counts every document type in one folder", async () => {
+    const one = new Map([["Sites", 1]]);
+    await renderNodes([folder("Sites", [{ name: "A.mmd", path: "Sites/A.mmd", type: "file", mtimeMs: 0 }])], {
+      cableCounts: one,
+      circuitCounts: one,
+      runbookCounts: one,
+      rackCounts: one,
+      ipPlanCounts: one,
+      siteCounts: one,
+    });
+    expect(document.querySelector('[data-testid="folder-link-Sites"] .tree-count')?.textContent).toBe(
+      "1 diagram · 1 cable map · 1 circuit inventory · 1 change runbook · 1 rack elevation · 1 IP plan · 1 site package",
+    );
+  });
+
+  it("shows the line under every folder, and not under Root", async () => {
+    await renderNodes([
+      folder("Diagrams", [{ name: "A.mmd", path: "Diagrams/A.mmd", type: "file", mtimeMs: 0 }]),
+      folder("Empty"),
+      folder("Nested", [folder("Nested/Lab")]),
+    ]);
+    const line = (path: string) => document.querySelector(`[data-testid="folder-link-${path}"] .tree-count`)?.textContent;
+    expect(line("Diagrams")).toBe("1 diagram");
+    const button = document.querySelector('[data-testid="folder-link-Diagrams"]');
+    expect(button?.getAttribute("aria-label")).toBe("Diagrams");
+    expect(document.getElementById(button?.getAttribute("aria-describedby") ?? "")?.textContent).toBe("1 diagram");
+    expect(line("Empty")).toBe("0 diagrams");
+    expect(line("Nested")).toBe("0 diagrams · 1 folder");
+    expect(line("Nested/Lab")).toBe("0 diagrams");
+    expect(document.querySelector('[data-testid="library-root"] .tree-count')).toBeNull();
   });
 });
