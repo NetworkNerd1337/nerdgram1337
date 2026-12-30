@@ -157,7 +157,7 @@ function ServerStart({
         <div>
           <dt>Repository</dt>
           <dd>
-            <a href={status.repo?.htmlUrl ?? server.url}>{server.url}</a>
+            <DocsLink href={status.repo?.htmlUrl ?? server.url}>{server.url}</DocsLink>
           </dd>
         </div>
         <div>
@@ -573,7 +573,7 @@ export function SettingsPage() {
               <ol className="sync-steps">
                 <li>
                   Create an OAuth app. Use{" "}
-                  <a href="https://github.com/settings/applications/new">GitHub's new OAuth app page</a>.
+                  <DocsLink href="https://github.com/settings/applications/new">GitHub's new OAuth app page</DocsLink>.
                   Homepage URL and callback URL can both be <code>http://127.0.0.1:8787</code>.
                 </li>
                 <li>Turn on Device Flow.</li>
@@ -644,7 +644,7 @@ export function SettingsPage() {
           <section className="sync-card">
             <h2>Confirm on {place}</h2>
             <p>
-              Open <a href={status.device.verificationUri}>{status.device.verificationUri}</a> and
+              Open <DocsLink href={status.device.verificationUri}>{status.device.verificationUri}</DocsLink> and
               enter this code. NerdGram never sends the code to the page as a token.
             </p>
             <p className="sync-code">{status.device.userCode}</p>
@@ -787,7 +787,7 @@ export function SettingsPage() {
                 <dt>Repository</dt>
                 <dd>
                   {status.repo ? (
-                    <a href={status.repo.htmlUrl}>{onServer ? status.repo.htmlUrl : syncRepoName(status.repo)}</a>
+                    <DocsLink href={status.repo.htmlUrl}>{onServer ? status.repo.htmlUrl : syncRepoName(status.repo)}</DocsLink>
                   ) : (
                     "Not set"
                   )}
