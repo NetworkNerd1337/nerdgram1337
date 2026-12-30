@@ -119,3 +119,22 @@ test("P9 an unfinished Git sync setup is named in the sidebar, and its link open
   await expect(card).toHaveCount(0);
   await expect(notice).toHaveCount(0);
 });
+
+test("P10 the card where a repository is chosen has a guide for sharing one, and it fits a phone", async ({ page, app }) => {
+  // What a finished sign-in leaves behind. The token is made up, and nothing here contacts GitHub.
+  await app.write(".meta/github-token", "made-up-token");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings#sync-finish");
+  const card = page.getByRole("region", { name: "Choose the repository" });
+  const help = card.getByRole("button", { name: "How to share" });
+  await help.click();
+  const guide = page.getByRole("dialog", { name: "Share a repository" });
+  await expect(guide.getByRole("heading", { name: "Invite the teammate on GitHub" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Connect with the owner in the name" })).toBeVisible();
+  expect(await guide.locator(".modal-scroll").evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await card.getByLabel("Repository name").fill("casey/network");
+  await expect(card.getByRole("button", { name: "Use repository and sync" })).toBeVisible();
+});
