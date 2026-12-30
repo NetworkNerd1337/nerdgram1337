@@ -4,8 +4,10 @@ import { blankCircuit, emptyCircuitInventory } from "../../server/src/circuits/m
 import type { IpPlanUsage } from "../../server/src/ipplans/links.ts";
 import { emptyIpPlan, type IpPlanVlan } from "../../server/src/ipplans/model.ts";
 import type { LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
-import { cableIdRows, circuitIdRows, pathsForId, pickedRetags, retagSummary, usedIdChanges } from "../src/lib/linkedIdChanges";
-import { usedValueChanges } from "../src/ipplans/usedValueChanges";
+import { cableIdRows, changedId, circuitIdRows, pathsForId, pickedRetags, retagSummary, usedIdChanges } from "../src/lib/linkedIdChanges";
+import { emptyRackElevation } from "../../server/src/racks/model.ts";
+import { renamedDevice } from "../src/racks/deviceRenames";
+import { changedValue, usedValueChanges } from "../src/ipplans/usedValueChanges";
 
 const USAGE: LinkedIdUsage = {
   path: "Campus.cablemap.json",
@@ -104,5 +106,23 @@ describe("usedIdChanges", () => {
       "Updated 1 document: A.mmd. Skipped because someone is editing: B.mmd. Skipped because they changed while this ran: C.mmd, D.mmd.",
     );
     expect(retagSummary({ updated: [], skippedLocked: [], skippedChanged: [] })).toBe("No other document needed a change.");
+  });
+});
+
+describe("what an edit changes, before anyone knows where it is used", () => {
+  it("names a changed Cable ID, and ignores case, blanks, and new rows", () => {
+    expect(changedId(cableIdRows(map(["B1-01"])), cableIdRows(map(["B2-01"])))).toBe("B1-01");
+    expect(changedId(cableIdRows(map(["B1-01"])), cableIdRows(map(["b1-01", "NEW"])))).toBe("");
+    expect(changedId(cableIdRows(map(["B1-01"])), cableIdRows(map([""])))).toBe("");
+  });
+
+  it("names a changed VLAN or prefix, and a renamed device", () => {
+    const plan = (vlanId: string, prefix: string) => ({ ...emptyIpPlan("P"), vlans: [{ id: "v", vlanId }] as IpPlanVlan[], subnets: [{ id: "s", prefix }] as ReturnType<typeof emptyIpPlan>["subnets"] });
+    expect(changedValue(plan("10", "192.0.2.0/25"), plan("20", "192.0.2.0/25"))).toBe("VLAN 10");
+    expect(changedValue(plan("10", "192.0.2.0/25"), plan("10", "192.0.2.0/24"))).toBe("192.0.2.0/25");
+    expect(changedValue(plan("10", "192.0.2.0/25"), plan("", "x"))).toBe("");
+    const racks = (name: string) => ({ ...emptyRackElevation("R"), devices: [{ id: "d", name }] as ReturnType<typeof emptyRackElevation>["devices"] });
+    expect(renamedDevice(racks("sw1"), racks("sw2"))).toBe("sw1");
+    expect(renamedDevice(racks("sw1"), racks("SW1"))).toBe("");
   });
 });

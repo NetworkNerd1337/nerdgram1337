@@ -80,6 +80,12 @@ export function pathsForId(usage: LinkedIdUsage | null, id: string): string[] {
   return [...paths].sort();
 }
 
+/** The first ID this edit changes, used or not, or blank. Blanks and case are treated as in {@link usedIdChanges}. */
+export function changedId(before: readonly IdRow[], after: readonly IdRow[]): string {
+  const next = new Map(after.map((item) => [item.row, item.id.trim().toLowerCase()]));
+  return before.find((item) => item.id.trim() && next.get(item.row) && next.get(item.row) !== item.id.trim().toLowerCase())?.id.trim() ?? "";
+}
+
 /**
  * IDs that diagrams or cable maps use and that this edit changes, matched by row. A blank
  * new ID is a removal, not a rename, so it is not offered. A change of case

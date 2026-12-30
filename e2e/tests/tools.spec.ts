@@ -199,4 +199,18 @@ test("T9 a changed circuit ID or VLAN reaches the cable maps and racks that use 
   await vlan.getByRole("button", { name: "Update 1 document" }).click();
   await expect(page.getByText("Updated 1 document: Lab racks.racks.json.")).toBeVisible();
   expect(await app.read("Lab racks.racks.json")).toContain("20-24,26-30,125");
+
+  // An ID changed before the library has been read waits for the answer, and is then asked about.
+  let answer = () => {};
+  const reading = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/circuits/usage?*", async (route) => {
+    await reading;
+    await route.continue();
+  });
+  await page.goto("/tools/circuits/edit/Lab%20circuits.circuits.json");
+  await cell(page, "Circuit ID", "CKT-3003");
+  await expect(dialog(page, "Checking where CKT-2002 is used")).toBeVisible();
+  expect(await app.read("Lab circuits.circuits.json")).toContain("CKT-2002");
+  answer();
+  await expect(dialog(page, "CKT-2002 is used in 1 document")).toBeVisible();
 });

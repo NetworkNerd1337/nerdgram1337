@@ -18,6 +18,13 @@ function same(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+/** The first device this edit renames, used elsewhere or not, or blank. */
+export function renamedDevice(before: RackElevationDocument, after: RackElevationDocument): string {
+  if (before.devices === after.devices) return "";
+  const next = new Map(after.devices.map((device) => [device.id, device.name.trim()]));
+  return before.devices.find((device) => device.name.trim() && next.get(device.id) && !same(device.name.trim(), next.get(device.id)!))?.name.trim() ?? "";
+}
+
 /**
  * The devices this edit renames, matched by row, that a rename would change
  * elsewhere. A blank name is a removal and a change of case alone still

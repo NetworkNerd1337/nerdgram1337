@@ -1705,7 +1705,7 @@ Changing a circuit ID that another document uses opens the same dialog as a cabl
 
 A cable map starts unchecked, and the dialog says why, when another circuit inventory lists the old ID too, or this one lists it in more than one row. A cable map does not say which inventory it means.
 
-A document that someone is editing, or that changed since it was read, is skipped and named. Each document that changes keeps a revision in **History**. A blank ID, a change of case alone, and a deleted row do not ask.
+A document that someone is editing, or that changed since it was read, is skipped and named. Each document that changes keeps a revision in **History**. A blank ID, a change of case alone, and a deleted row do not ask. An ID changed right after the inventory opens can wait a moment, while NerdGram reads which documents use it. **Change without checking** goes on without the answer. A cable map, a rack elevation, and an IP and VLAN plan do the same.
 
 Renaming or moving an inventory rewrites `nerdgram.circuitInventories` in each diagram that links it, after the same confirmation as a renamed link target.
 

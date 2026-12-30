@@ -6,6 +6,23 @@ import { usedDiagram, usedDocument, type UsedChange, type UsedDocument } from ".
 
 export type UsedPlanChange = UsedChange<IpPlanRetag>;
 
+/** The first VLAN ID or prefix this edit changes, used or not, or blank. */
+export function changedValue(before: IpPlanDocument, after: IpPlanDocument): string {
+  const vlans = new Map(after.vlans.map((row) => [row.id, readVlanId(row.vlanId)]));
+  for (const row of before.vlans) {
+    const from = readVlanId(row.vlanId);
+    const to = vlans.get(row.id) ?? null;
+    if (from !== null && to !== null && to !== from) return `VLAN ${from}`;
+  }
+  const subnets = new Map(after.subnets.map((row) => [row.id, canonicalPrefix(row.prefix)]));
+  for (const row of before.subnets) {
+    const from = canonicalPrefix(row.prefix);
+    const to = subnets.get(row.id);
+    if (from && to && to !== from) return from;
+  }
+  return "";
+}
+
 /**
  * VLAN IDs and prefixes that other documents use and that this edit changes,
  * matched by row. A blank or unreadable new value is not offered as a rewrite.

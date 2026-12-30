@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { currentFullscreen, requestElementFullscreen } from "../lib/presentationFullscreen";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEscalateToRunbook } from "../hooks/useEscalateToRunbook";
+import { useHeldEdit } from "../hooks/useHeldEdit";
 import { ApiError, api } from "../api";
 import { Brand } from "../components/Brand";
 import { EditorBreadcrumb } from "../components/EditorBreadcrumb";
@@ -45,7 +46,7 @@ import {
 import type { IpPlanUsage } from "../../../server/src/ipplans/links.ts";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { pickedRetags, retagSummary } from "../lib/linkedIdChanges";
-import { usedValueChanges, type UsedPlanChange } from "./usedValueChanges";
+import { changedValue, usedValueChanges, type UsedPlanChange } from "./usedValueChanges";
 import {
   DEFAULT_IPPLAN_NAME,
   normalizeIpPlan,
@@ -254,6 +255,13 @@ export function IpPlanEditor({
   const [usageError, setUsageError] = useState("");
   const usageRef = useRef<IpPlanUsage | null>(null);
   const usageTicket = useRef(0);
+  /** The first read of where the plan is used has answered or failed. */
+  const usageSettled = !path || usage !== null || usageError !== "";
+  const applyEditRef = useRef<(proposed: IpPlanDocument) => void>(() => undefined);
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(usageSettled, () => {
+    pendingCell.current = null;
+    setPendingEdit(null);
+  });
   const [overlapPrompt, setOverlapPrompt] = useState<OverlapPrompt | null>(null);
   const [overlapNote, setOverlapNote] = useState("");
   const [usedPrompt, setUsedPrompt] = useState<UsedPrompt | null>(null);
@@ -310,6 +318,11 @@ export function IpPlanEditor({
       setOverlapPrompt({ before, next, overlaps: added });
       return;
     }
+    const changed = changedValue(before, next);
+    if (mustWait(changed !== "")) {
+      hold(changed, () => applyEditRef.current(next));
+      return;
+    }
     const changes = usedValueChanges(before, next, usageRef.current);
     if (changes.length > 0) {
       setUsedPrompt({ next, changes });
@@ -317,7 +330,10 @@ export function IpPlanEditor({
     }
     docRef.current = next;
     setDoc(next);
-  }, []);
+  }, [hold, mustWait]);
+  useEffect(() => {
+    applyEditRef.current = applyEdit;
+  }, [applyEdit]);
 
   useEffect(() => {
     if (presenting || searchParams.get("present") !== "1") return;
@@ -625,6 +641,7 @@ export function IpPlanEditor({
         // A typed value that needs a question waits in its cell; the question opens when the cell is left.
         const asks =
           newUnapprovedOverlaps(current, candidate).length > 0 ||
+          mustWait(changedValue(current, candidate) !== "") ||
           usedValueChanges(current, candidate, usageRef.current).length > 0;
         if (!asks) {
           current = candidate;
@@ -702,7 +719,7 @@ export function IpPlanEditor({
         }
       }
     }
-  }, [onSaved, refreshUsage]);
+  }, [mustWait, onSaved, refreshUsage]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -730,7 +747,7 @@ export function IpPlanEditor({
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [blocked, busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+  }, [blocked, busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly, usageSettled]);
 
   useEffect(() => {
     if (path) refreshUsage(path);
@@ -775,13 +792,7 @@ export function IpPlanEditor({
     setOverlapPrompt(null);
     setOverlapNote("");
     setServerOverlap("");
-    const changes = usedValueChanges(overlapPrompt.before, approved, usageRef.current);
-    if (changes.length > 0) {
-      setUsedPrompt({ next: approved, changes });
-      return;
-    }
-    docRef.current = approved;
-    setDoc(approved);
+    applyEdit(approved);
   };
 
   const cancelOverlap = () => {
@@ -1242,6 +1253,7 @@ export function IpPlanEditor({
             <p className="file-name-hint">Cancel keeps the plan as it was.</p>
           </Modal>
         ) : null}
+        {heldDialog}
         {usedPrompt ? (
           <LinkedIdRetagDialog
             document="plan"

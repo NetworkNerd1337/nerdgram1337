@@ -52,5 +52,7 @@ export function useDocumentUsage<T>(read: (path: string) => Promise<T>, path: st
   // A result for another path, such as before a rename, is not shown. Until the
   // first answer for this path arrives, the panel says it is looking.
   const current = state.path === path ? state : { usage: null, loading: Boolean(path), error: "" };
-  return { usage: current.usage, loading: current.loading, error: current.error, refresh, usageRef };
+  /** The first read for this path has answered or failed. A document with no file yet is used nowhere. */
+  const settled = !path || current.usage !== null || current.error !== "";
+  return { usage: current.usage, loading: current.loading, error: current.error, settled, refresh, usageRef };
 }

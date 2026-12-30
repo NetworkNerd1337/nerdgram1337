@@ -11,8 +11,9 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Modal } from "../components/Modal";
 import { LinkedIdRetagDialog } from "../components/LinkedIdRetagDialog";
 import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
+import { useHeldEdit } from "../hooks/useHeldEdit";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
-import { circuitIdRows, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
+import { circuitIdRows, changedId, pickedRetags, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
 import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
@@ -193,6 +194,11 @@ export function CircuitEditor({
   const linkedUse = useLinkedIdUsage("circuit", path);
   const refreshUsage = linkedUse.refresh;
   const usageRef = linkedUse.usageRef;
+  const applyEditRef = useRef<(proposed: CircuitInventoryDocument) => void>(() => undefined);
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(linkedUse.settled, () => {
+    pendingCell.current = null;
+    setPendingEdit(null);
+  });
   const [usageOpen, setUsageOpen] = useState(false);
   const [usedPrompt, setUsedPrompt] = useState<{ next: CircuitInventoryDocument; changes: UsedIdChange[] } | null>(null);
   const [retagNotice, setRetagNotice] = useState("");
@@ -271,6 +277,11 @@ export function CircuitEditor({
     (proposed: CircuitInventoryDocument) => {
       const before = docRef.current;
       if (!before || readOnlyRef.current) return;
+      const changed = changedId(circuitIdRows(before), circuitIdRows(proposed));
+      if (mustWait(changed !== "")) {
+        hold(changed, () => applyEditRef.current(proposed));
+        return;
+      }
       const changes = usedIdChanges(circuitIdRows(before), circuitIdRows(proposed), usageRef.current);
       if (changes.length > 0) {
         setUsedPrompt({ next: proposed, changes });
@@ -279,8 +290,11 @@ export function CircuitEditor({
       docRef.current = proposed;
       setDoc(proposed);
     },
-    [usageRef],
+    [hold, mustWait, usageRef],
   );
+  useEffect(() => {
+    applyEditRef.current = applyEdit;
+  }, [applyEdit]);
 
   const docBytes = doc ? new TextEncoder().encode(JSON.stringify(doc)).length : 0;
 
@@ -513,7 +527,7 @@ export function CircuitEditor({
       if (current && pending) {
         const candidate = updateCircuit(current, pending.circuitId, pending.column, pending.value);
         // A typed circuit ID that diagrams use waits in its cell; the question opens when the cell is left.
-        if (usedIdChanges(circuitIdRows(current), circuitIdRows(candidate), usageRef.current).length === 0) {
+        if (!mustWait(changedId(circuitIdRows(current), circuitIdRows(candidate)) !== "") && usedIdChanges(circuitIdRows(current), circuitIdRows(candidate), usageRef.current).length === 0) {
           current = candidate;
           pendingCell.current = null;
           setPendingEdit(null);
@@ -579,7 +593,7 @@ export function CircuitEditor({
         }
       }
     }
-  }, [onSaved, refreshUsage, usageRef]);
+  }, [mustWait, onSaved, refreshUsage, usageRef]);
 
   useEffect(() => {
     docRef.current = doc;
@@ -607,7 +621,7 @@ export function CircuitEditor({
       void flushAutosave();
     }, CABLE_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [busy, conflict, dirty, flushAutosave, hash, lockHeld, nameClash, path, readOnly]);
+  }, [busy, conflict, dirty, flushAutosave, hash, linkedUse.settled, lockHeld, nameClash, path, readOnly]);
 
   const changeDocumentOnly = () => {
     if (!usedPrompt) return;
@@ -1083,6 +1097,7 @@ export function CircuitEditor({
             onDone={endPrint}
           />
         ) : null}
+        {heldDialog}
         {usedPrompt ? (
           <LinkedIdRetagDialog
             document="circuit inventory"
