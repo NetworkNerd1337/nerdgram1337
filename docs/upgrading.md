@@ -6,6 +6,7 @@ Stop the app before you replace it.
 
 ## Contents
 
+- [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar)
 - [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar)
 - [Upgrading to 3.5.6 Lodestar](#upgrading-to-356-lodestar)
 - [Upgrading to 3.5.5 Lodestar](#upgrading-to-355-lodestar)
@@ -35,6 +36,17 @@ Stop the app before you replace it.
 Paths in this document use two placeholders, always in code formatting so GitHub does not treat the angle brackets as HTML tags. `<data>` is the data directory: `NERDGRAM_DATA_DIR` when that variable is set, and `diagrams/` inside the project when it is not. `<repo>` is the project folder, the git clone or the extracted ZIP.
 
 Stop the app before you replace it. Diagrams stay where they are when you keep the same data directory or the same volume. Do not run `docker volume rm` on a volume you still want. There is no updater inside the container.
+
+## Upgrading to 3.5.8 Lodestar
+
+3.5.8 Lodestar shipped on 2026-12-30. It is a maintenance release on the 3.5 line, after 3.5.7. It adds optional [automatic pull](github-sync.md#automatic-pull) for Git sync, and sync with a repository that belongs to an organization or a teammate. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.6 or earlier, read [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar) too.
+
+- **License.** From this release, NerdGram1337 is under the [MIT + No Capture License (MITNC-1.1)](../LICENSE), a source-available license. Releases through 3.5.7 were published under MIT. It excludes some parties, so read it before you upgrade.
+- **Automatic pull is off.** Turn it on in **Settings**, or with `nerdgram sync auto-pull on`. Git sync works as before until you do.
+- **Commit author.** New Git sync commits on GitHub name the signed-in account and its no-reply address, also on an existing connection. Earlier commits are not changed. See [Who commits name](github-sync.md#who-commits-name).
+- **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder).
+- **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. Existing commands and `/api/v1` routes work as before.
+- **Support.** 3.5.7 is deprecated on 2026-12-30, with grace through 2027-01-28. See [Supported versions](releases.md#supported-versions).
 
 ## Upgrading to 3.5.7 Lodestar
 
@@ -329,7 +341,7 @@ npm run build
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.7 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, and the license. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.8 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, and the license. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 
