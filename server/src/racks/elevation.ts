@@ -5,8 +5,8 @@
  * as real equipment in any theme. Page text uses the colors the caller passes.
  */
 import { escapeXml } from "../cableMap/svg.js";
-import { portCounts, portDeviceKey } from "./ports.js";
-import { DEFAULT_RACKS_NAME, sitePlace, type Rack, type RackDevice, type RackElevationDocument, type RackPdu } from "./model.js";
+import { portDeviceKey, portsByDevice } from "./ports.js";
+import { DEFAULT_RACKS_NAME, sitePlace, type Rack, type RackDevice, type RackElevationDocument, type RackPdu, type RackPort } from "./model.js";
 import {
   deviceFaces,
   devicesInRack,
@@ -108,6 +108,28 @@ const STATUS_LIGHT: Record<string, string> = {
   offline: "#9aa3ad",
 };
 
+type PortMark = "active" | "free" | "reserved" | "failed" | "other";
+
+/** Port marks sit on a dark panel, so each color reads on every device color. The shapes differ too. */
+const PORT_PANEL = "#0b0d10";
+const GENERIC_PORT = { fill: "#ffffff", group: ` data-ports="generic" fill-opacity="0.16"` };
+
+const PORT_MARKS: { id: PortMark; label: string; color: string }[] = [
+  { id: "active", label: "Active", color: "#3ccf6e" },
+  { id: "free", label: "Free", color: "#f5f7f9" },
+  { id: "reserved", label: "Reserved or planned", color: "#f2b233" },
+  { id: "failed", label: "Failed", color: "#ff5a52" },
+  { id: "other", label: "Other or no status", color: "#9aa3ad" },
+];
+
+const PORT_STATUS_MARK: Record<string, PortMark> = { active: "active", free: "free", reserved: "reserved", planned: "reserved", failed: "failed" };
+
+/** Ports drawn faintly on a device of this role that has none recorded. */
+const GENERIC_PORTS: Record<string, number> = { switch: 24, "patch panel": 24, router: 8, optical: 8, "kvm or console": 8 };
+
+/** Space between a device's edge and its text. */
+const FACE_PAD = 6;
+
 const PASSIVE = new Set(["patch panel", "cable manager", "blank panel", "shelf"]);
 
 const FEED_COLOR: Record<string, string> = { A: "#b83430", B: "#2b5fae", Single: "#4b5560" };
@@ -130,7 +152,8 @@ export function rolesInUse(doc: RackElevationDocument, devices: RackDevice[] = d
 }
 
 function fmt(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  // Two decimals: a port mark is only a few pixels wide.
+  return String(Math.round(value * 100) / 100);
 }
 
 /** Text clipped to a width, by an average character width for the font size. */
@@ -183,19 +206,102 @@ function text(out: Out, x: number, y: number, value: string, attrs: string): voi
   out.push(`<text x="${fmt(x)}" y="${fmt(y)}" ${attrs}>${escapeXml(value)}</text>`);
 }
 
-/** Port blocks for a switch, router, or patch panel face. */
-function ports(out: Out, x: number, y: number, width: number, height: number, count: number, color: string): void {
-  const rows = height >= 16 ? 2 : 1;
-  const perRow = Math.ceil(count / rows);
-  const size = Math.max(2, Math.min(5, (height - 6) / rows - 1));
-  const gap = Math.max(1, (width - perRow * size) / Math.max(1, perRow));
-  if (gap < 0.8) return;
-  for (let row = 0; row < rows; row += 1) {
-    const top = y + (height - rows * (size + 2)) / 2 + row * (size + 2);
-    for (let index = 0; index < perRow; index += 1) {
-      rect(out, x + gap / 2 + index * (size + gap), top, size, size, color);
-    }
+function portMark(port: RackPort): PortMark {
+  return PORT_STATUS_MARK[port.status.trim().toLowerCase()] ?? "other";
+}
+
+/** The labels and port area of a device face, from its left edge. Ports stop short of the unit label. */
+function faceSpace(bayW: number, item: PlacedItem): { unitText: string; unitW: number; height: (unit: number) => number; left: number; width: number } {
+  const unitText = spanLabel(item.span);
+  const unitW = unitText.length * 9 * 0.56 + 4;
+  // A patch panel is mostly ports, so they take more of its face.
+  const share = (item.device?.role ?? "").trim().toLowerCase() === "patch panel" ? 0.62 : 0.45;
+  return { unitText, unitW, height: (unit) => item.span.height * unit - 1, left: bayW * (1 - share), width: bayW * share - unitW - 2 * FACE_PAD };
+}
+
+/** The back of a front-mounted full-depth device, seen from the rear. */
+function showsBack(item: PlacedItem, face: "front" | "rear"): boolean {
+  return face === "rear" && item.device !== undefined && item.faces.length > 1 && !/^r/i.test(item.device.face.trim());
+}
+
+type PortGrid = { perRow: number; pitch: number; x: number; y: number; width: number; height: number };
+
+/** Largest and smallest distance between port centers, and the distance worth adding a row for. */
+const PORT_PITCH = { max: 6.5, good: 4.5, min: 3.5 };
+
+/**
+ * Rows of ports that stay inside the space, centered top to bottom. The fewest
+ * rows that keep the ports easy to see win. Null when they would be too small.
+ */
+function portGrid(x: number, y: number, width: number, height: number, count: number): PortGrid | null {
+  const inner = { width: width - 2, height: height - 4 };
+  let best: { rows: number; perRow: number; pitch: number } | null = null;
+  for (let rows = 1; rows * PORT_PITCH.min <= inner.height && rows <= count; rows += 1) {
+    const perRow = Math.ceil(count / rows);
+    const pitch = Math.min(PORT_PITCH.max, inner.width / perRow, inner.height / rows);
+    if (!best || pitch > best.pitch) best = { rows, perRow, pitch };
+    if (pitch >= PORT_PITCH.good) break;
   }
+  if (!best || best.pitch < PORT_PITCH.min) return null;
+  const gridHeight = best.rows * best.pitch;
+  return { perRow: best.perRow, pitch: best.pitch, x: x + 1, y: y + (height - gridHeight) / 2, width: best.perRow * best.pitch, height: gridHeight };
+}
+
+/** One recorded port. The shape and the color both say its status. */
+function drawPortMark(out: Out, mark: PortMark, x: number, y: number, size: number, extra = ""): void {
+  const color = PORT_MARKS.find((item) => item.id === mark)!.color;
+  const line = Math.max(0.6, size * 0.18);
+  out.push(`<g${extra}>`);
+  // Fills the whole cell, so the hover text does not need an exact aim.
+  rect(out, x, y, size, size, PORT_PANEL);
+  if (mark === "active") {
+    rect(out, x, y, size, size, color);
+  } else if (mark === "failed") {
+    out.push(`<path d="M${fmt(x)} ${fmt(y)}L${fmt(x + size)} ${fmt(y + size)}M${fmt(x + size)} ${fmt(y)}L${fmt(x)} ${fmt(y + size)}" stroke="${color}" stroke-width="${fmt(line * 1.5)}" fill="none"/>`);
+  } else if (mark === "other") {
+    rect(out, x + size * 0.25, y + size * 0.25, size * 0.5, size * 0.5, color);
+  } else {
+    rect(out, x + line / 2, y + line / 2, size - line, size - line, "none", ` stroke="${color}" stroke-width="${fmt(line)}"`);
+    if (mark === "reserved") rect(out, x, y + size / 2, size, size / 2, color);
+  }
+}
+
+/** The recorded ports of a device in table order, or a count when they do not fit. */
+function recordedPorts(out: Out, x: number, y: number, width: number, height: number, list: readonly RackPort[]): void {
+  const grid = portGrid(x, y, width, height, list.length);
+  if (!grid) {
+    const label = portCountText(list.length);
+    const size = Math.min(9, width / (label.length * 0.56));
+    text(out, x, y + height / 2 + size * 0.36, label, `data-port-count="${list.length}" fill="${HW.faceText}" font-family="${FONT}" font-size="${fmt(size)}"`);
+    return;
+  }
+  rect(out, grid.x - 1, grid.y - 1, grid.width + 2, grid.height + 2, PORT_PANEL, ` rx="1"`);
+  const size = grid.pitch * 0.76;
+  const inset = (grid.pitch - size) / 2;
+  list.forEach((port, index) => {
+    const mark = portMark(port);
+    const left = grid.x + (index % grid.perRow) * grid.pitch + inset;
+    const top = grid.y + Math.floor(index / grid.perRow) * grid.pitch + inset;
+    drawPortMark(out, mark, left, top, size, ` data-port="${mark}"`);
+    out.push(`<title>${escapeXml(`${port.name.trim() || "Unnamed port"}, ${port.status.trim() || "no status"}`)}</title></g>`);
+  });
+}
+
+/** A faint pattern for gear that has ports, with none recorded. */
+function genericPorts(out: Out, x: number, y: number, width: number, height: number, count: number): void {
+  const grid = portGrid(x, y, width, height, count);
+  if (!grid) return;
+  const size = grid.pitch * 0.76;
+  const inset = (grid.pitch - size) / 2;
+  out.push(`<g${GENERIC_PORT.group}>`);
+  for (let index = 0; index < count; index += 1) {
+    rect(out, grid.x + (index % grid.perRow) * grid.pitch + inset, grid.y + Math.floor(index / grid.perRow) * grid.pitch + inset, size, size, GENERIC_PORT.fill);
+  }
+  out.push("</g>");
+}
+
+function portCountText(count: number): string {
+  return `${count} ${count === 1 ? "port" : "ports"}`;
 }
 
 /** Drive bays or vents on the right part of a server or storage face. */
@@ -217,7 +323,7 @@ function deviceTitle(item: PlacedItem, rearView: boolean, portCount: number): st
     if (device.status.trim()) parts.push(device.status.trim());
     if (device.powerTypical.trim()) parts.push(`${device.powerTypical.trim()} W`);
   }
-  if (portCount > 0) parts.push(`${portCount} ${portCount === 1 ? "port" : "ports"}`);
+  if (portCount > 0) parts.push(portCountText(portCount));
   parts.push(spanLabel(item.span));
   if (rearView && item.device && item.faces.length > 1) parts.push("full depth");
   return parts.join(", ");
@@ -234,19 +340,19 @@ function drawItem(
   units: number,
   face: "front" | "rear",
   clash: boolean,
-  portCount: number,
+  portList: readonly RackPort[],
 ): void {
   const { h } = geo;
   const y = bayTop + (units - item.span.topSlot) * h + 0.5;
-  const height = item.span.height * h - 1;
+  const space = faceSpace(bayW, item);
+  const height = space.height(h);
   const device = item.device;
   const role = item.kind === "pdu" ? "pdu" : (device?.role ?? "");
   const key = role.trim().toLowerCase();
   const fill = roleFace(role);
   const status = (device?.status ?? "").trim().toLowerCase();
   const planned = status === "planned" || status === "staged";
-  // The back of a front-mounted full-depth device, seen from the rear.
-  const backOfDevice = Boolean(device) && face === "rear" && item.faces.length > 1 && !/^r/i.test(device!.face.trim());
+  const backOfDevice = showsBack(item, face);
   const earW = geo.compact ? 0 : 8;
   const groupAttrs = [
     item.kind === "device" ? `data-device-id="${escapeXml(item.id)}"` : `data-pdu-id="${escapeXml(item.id)}"`,
@@ -255,7 +361,7 @@ function drawItem(
     .filter(Boolean)
     .join(" ");
   out.push(`<g ${groupAttrs}>`);
-  if (!geo.compact) out.push(`<title>${escapeXml(deviceTitle(item, face === "rear", portCount))}</title>`);
+  if (!geo.compact) out.push(`<title>${escapeXml(deviceTitle(item, face === "rear", portList.length))}</title>`);
   // Ears on the rails.
   if (earW > 0) {
     rect(out, bayX - earW, y, earW, height, fill, ` stroke="${HW.frameEdge}" stroke-width="0.6"`);
@@ -285,7 +391,7 @@ function drawItem(
     out.push("</g>");
     return;
   }
-  const pad = 6;
+  const pad = FACE_PAD;
   // Passive gear has no status light.
   const light = PASSIVE.has(key) ? undefined : STATUS_LIGHT[status];
   let labelX = bayX + pad;
@@ -293,27 +399,24 @@ function drawItem(
     out.push(`<circle cx="${fmt(bayX + pad + 2.5)}" cy="${fmt(y + Math.min(height / 2, 9))}" r="2.5" fill="${light}"/>`);
     labelX += 9;
   }
-  const unitText = spanLabel(item.span);
-  const unitW = unitText.length * 9 * 0.56 + 4;
+  const { unitText, unitW } = space;
   // Hardware detail on the right of the face, leaving the left for the label.
-  const detailX = bayX + bayW * 0.55;
-  const detailW = bayW * 0.45 - unitW - pad;
-  if (!backOfDevice && detailW > 20) {
-    if (key === "switch" || key === "router" || key === "optical" || key === "kvm or console") {
-      ports(out, detailX, y, detailW, Math.min(height, 2 * h - 1), key === "switch" ? 24 : 8, "#0b0d10");
-    } else if ((key === "server" || key === "storage") && item.span.height >= 1) {
-      bays(out, detailX, y, detailW, height);
-    }
-  }
-  if (key === "patch panel" && !backOfDevice) {
-    ports(out, bayX + bayW * 0.38, y, bayW * 0.62 - unitW - pad, height, 24, "#0a0c0e");
-  } else if (key === "cable manager" && !backOfDevice) {
-    const fingers = Math.floor(bayW / 10);
+  const portX = bayX + space.left;
+  const portW = space.width;
+  const genericCount = GENERIC_PORTS[key] ?? 0;
+  const showsPorts = !backOfDevice && portW > 20 && (portList.length > 0 || genericCount > 0);
+  if (showsPorts && portList.length > 0) recordedPorts(out, portX, y, portW, height, portList);
+  else if (showsPorts) genericPorts(out, portX, y, portW, height, genericCount);
+  else if (!backOfDevice && portW > 20 && (key === "server" || key === "storage")) bays(out, portX, y, portW, height);
+  // Fingers and ribs stop at the ports or the unit label too.
+  const plainW = showsPorts ? space.left : bayW - unitW - pad;
+  if (key === "cable manager" && !backOfDevice) {
+    const fingers = Math.floor(plainW / 10);
     for (let index = 1; index < fingers; index += 1) {
-      rect(out, bayX + index * (bayW / fingers), y + 2, 2, height - 4, "#3a4047");
+      rect(out, bayX + index * (plainW / fingers), y + 2, 2, height - 4, "#3a4047");
     }
   } else if (key === "blank panel") {
-    for (let rib = y + 4; rib < y + height - 2; rib += 4) rect(out, bayX + 4, rib, bayW - 8, 0.8, "#2a2f35");
+    for (let rib = y + 4; rib < y + height - 2; rib += 4) rect(out, bayX + 4, rib, plainW - 8, 0.8, "#2a2f35");
   } else if (backOfDevice) {
     // Power supplies at the rear right.
     const psuW = Math.min(26, bayW * 0.14);
@@ -322,7 +425,7 @@ function drawItem(
     }
   }
   const showLabel = key !== "blank panel" && key !== "cable manager";
-  const labelZone = (key === "patch panel" ? bayW * 0.38 : detailW > 20 && !backOfDevice ? bayW * 0.55 : bayW - unitW) - (labelX - bayX) - 4;
+  const labelZone = (key === "patch panel" || (portW > 20 && !backOfDevice) ? space.left : bayW - unitW) - (labelX - bayX) - 4;
   if (showLabel) {
     const name = item.name.trim() || (item.kind === "pdu" ? "PDU" : "Unnamed device");
     const model = device ? [device.manufacturer.trim(), device.model.trim()].filter(Boolean).join(" ") : "";
@@ -366,6 +469,57 @@ function drawZeroUPdu(out: Out, geo: Geometry, pdu: RackPdu, x: number, y: numbe
     text(out, x + width / 2, y + 14, feed === "Single" ? "•" : feed, `fill="#ffffff" font-family="${FONT}" font-size="10" font-weight="700" text-anchor="middle"`);
   }
   out.push("</g>");
+}
+
+/** What the port key lists: the statuses drawn, and whether a faint pattern is. */
+function portKeyFor(doc: RackElevationDocument, geo: Geometry, list: readonly Section[]): { marks: Set<PortMark>; generic: boolean } {
+  const ports = portsByDevice(doc);
+  const marks = new Set<PortMark>();
+  let generic = false;
+  for (const { racks, face } of list) {
+    for (const rack of racks) {
+      for (const item of placedItems(doc, rack)) {
+        if (!item.device || !item.faces.includes(face) || showsBack(item, face)) continue;
+        const space = faceSpace(bayWidth(geo, rack), item);
+        if (space.width <= 20) continue;
+        const recorded = ports.get(portDeviceKey(rack.name, item.device.name)) ?? [];
+        const count = recorded.length || (GENERIC_PORTS[item.device.role.trim().toLowerCase()] ?? 0);
+        if (count === 0 || !portGrid(0, 0, space.width, space.height(geo.h), count)) continue;
+        if (recorded.length === 0) generic = true;
+        for (const port of recorded) marks.add(portMark(port));
+      }
+    }
+  }
+  return { marks, generic };
+}
+
+/** The port key under the role legend. Returns its right edge, or 0 when no ports are drawn. */
+function drawPortKey(out: Out, key: ReturnType<typeof portKeyFor>, x: number, y: number, soft: string): number {
+  const label = (left: number, value: string) => text(out, left, y + 12, value, `fill="${soft}" font-family="${FONT}" font-size="11"`);
+  if (key.marks.size === 0 && !key.generic) return 0;
+  label(x, "Ports");
+  let left = x + 40;
+  const swatch = (value: string, fill: string, draw: () => void) => {
+    rect(out, left, y + 2, 12, 12, fill, ` rx="2" stroke="${soft}" stroke-width="0.8"`);
+    draw();
+    label(left + 17, value);
+    left += 18 + value.length * 6.6 + 14;
+  };
+  for (const { id, label: name } of PORT_MARKS) {
+    if (!key.marks.has(id)) continue;
+    swatch(name, PORT_PANEL, () => {
+      drawPortMark(out, id, left + 3, y + 5, 6);
+      out.push("</g>");
+    });
+  }
+  if (key.generic) {
+    swatch("None recorded", ROLE_FACE.other!, () => {
+      out.push(`<g${GENERIC_PORT.group}>`);
+      rect(out, left + 3, y + 5, 6, 6, GENERIC_PORT.fill);
+      out.push("</g>");
+    });
+  }
+  return left;
 }
 
 /** One rack, standing on the floor at `floorY`, seen from one face. Returns its width. */
@@ -418,9 +572,9 @@ function drawRack(
   }
   // Devices on this face. Items that share a unit are drawn and outlined.
   const items = placedItems(doc, rack).filter((item) => item.faces.includes(face));
-  const counts = geo.compact || doc.ports.length === 0 ? new Map<string, number>() : portCounts(doc);
+  const ports = geo.compact || doc.ports.length === 0 ? new Map<string, RackPort[]>() : portsByDevice(doc);
   const clashing = new Set(overlaps(items).filter((overlap) => overlap.face === face).flatMap((overlap) => overlap.ids));
-  for (const item of items) drawItem(out, geo, item, bayX, bayW, bayTop, units, face, clashing.has(item.id), item.device ? (counts.get(portDeviceKey(rack.name, item.device.name)) ?? 0) : 0);
+  for (const item of items) drawItem(out, geo, item, bayX, bayW, bayTop, units, face, clashing.has(item.id), item.device ? (ports.get(portDeviceKey(rack.name, item.device.name)) ?? []) : []);
   const gap = options.highlight;
   if (gap && gap.rackId === rack.id && gap.topSlot <= units) {
     const gapTop = bayTop + (units - gap.topSlot) * geo.h;
@@ -549,6 +703,11 @@ export function rackElevationSvg(doc: RackElevationDocument, options: ElevationO
     }
     width = Math.max(width, legendX + margin, margin * 2 + title.length * 12);
     if (roles.length > 0) y += 24;
+    const keyRight = drawPortKey(body, portKeyFor(doc, geo, sections(doc, options)), margin, y, soft);
+    if (keyRight > 0) {
+      width = Math.max(width, keyRight + margin);
+      y += 24;
+    }
     y += 6;
   }
   const list = sections(doc, options);

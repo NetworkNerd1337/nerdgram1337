@@ -2026,7 +2026,20 @@ The same searches are `GET /api/v1/racks/free-ports` and `GET /api/v1/racks/spac
 
 ### Elevation
 
-**Elevation** draws each row of racks side by side, as you would see them standing in the cold aisle. Each rack has its rails, a unit number on both sides of every unit, and each device drawn at its units and height, colored by role, with its name, model, and units. Patch panels show ports, cable managers show their fingers, and empty units stay open so free space is easy to see. A Planned or Staged device has a dashed outline, a Failed device has a red status light, and two devices that share a unit are outlined in red. Under each rack are its units used, power by feed, and weight.
+**Elevation** draws each row of racks side by side, as you would see them standing in the cold aisle. Each rack has its rails, a unit number on both sides of every unit, and each device drawn at its units and height, colored by role, with its name, model, and units. Cable managers show their fingers, and empty units stay open so free space is easy to see. A Planned or Staged device has a dashed outline, a Failed device has a red status light, and two devices that share a unit are outlined in red. Under each rack are its units used, power by feed, and weight.
+
+A device with rows on the **Ports** tab shows one mark for each port, in the order of that tab. That is not always where the ports are on the hardware. Hover over a mark for the port's name and status. The key above the racks lists the marks in the picture:
+
+| Mark | Port status |
+| --- | --- |
+| Solid green square | Active |
+| White outline | Free |
+| Amber outline, lower half filled | Reserved or Planned |
+| Red cross | Failed |
+| Small gray square | Any other status, such as Disabled, or none |
+| Faint squares with no dark panel | No ports are recorded. Switches, patch panels, routers, consoles, and optical devices show this pattern, and its count means nothing. |
+
+A mark shows the **Status** column only. A cable or circuit on the port does not change it. When the ports do not fit on the device, it shows a count, such as **96 ports**. The rear of a full-depth device shows its power supplies, not its ports.
 
 **Face** chooses **Front**, **Rear**, or **Front and rear**. The rear view is drawn from the hot aisle, so the racks in a row are in reverse order, and the 0U PDUs show as vertical strips in the side channels, red for feed A and blue for feed B. **Row** and **Rack** limit the picture to one row or one rack. The legend lists only the roles in the racks shown. The racks use a fixed hardware palette, so they look the same in light and dark mode. The page around them follows the theme.
 

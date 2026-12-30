@@ -46,6 +46,18 @@ export function portCounts(doc: Pick<RackElevationDocument, "ports">): Map<strin
   return counts;
 }
 
+/** The ports on each device in table order, keyed by `portDeviceKey`. */
+export function portsByDevice(doc: Pick<RackElevationDocument, "ports">): Map<string, RackPort[]> {
+  const found = new Map<string, RackPort[]>();
+  for (const port of doc.ports) {
+    const key = portDeviceKey(port.rack, port.device);
+    const list = found.get(key);
+    if (list) list.push(port);
+    else found.set(key, [port]);
+  }
+  return found;
+}
+
 /** Split on commas, semicolons, and line breaks that are not inside brackets. */
 function splitPattern(text: string): string[] {
   const parts: string[] = [];
