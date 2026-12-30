@@ -21,7 +21,8 @@ import { rememberSecret, scrubError } from "./redact.js";
 
 const nodeFs = fs;
 
-const gitHttp = {
+/** Every Git request goes through this. It adds the sign-in and a time limit. */
+export const gitHttp = {
   async request(request: GitHttpRequest) {
     try {
       return await gitRequest(request, true);

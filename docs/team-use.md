@@ -30,7 +30,7 @@ Opening the port to a network is a choice. NerdGram is then the only thing in fr
 | Setup | Use it when | Who controls access |
 | --- | --- | --- |
 | [Git sync](#recommended-git-sync), recommended | The team can use a Git server, in the cloud or in your company | The Git server: accounts, permissions, and history |
-| [A shared folder](#mode-b-several-instances-on-one-library) (Mode B) | You cannot use a Git server, or you need to see who has a file open | The SMB or NFS share |
+| [A shared folder](#mode-b-several-instances-on-one-library) (Mode B) | You cannot use a Git server, or a file must be locked while someone edits it | The SMB or NFS share |
 | [One instance on the LAN](#mode-a-one-instance-on-the-lan) (Mode A) | The network is trusted | Nobody. Anyone who can reach the port can change the library. |
 
 ## Recommended: Git sync
@@ -43,7 +43,7 @@ Everyone runs NerdGram on their own computer, bound to localhost, and connects i
 What Git sync does not do:
 
 - **Receiving is manual until you turn it on.** Sending is automatic. Each person turns on [automatic pull](github-sync.md#automatic-pull), or selects **Pull**, to get the others' changes.
-- **There are no locks.** Nothing shows that a teammate has the same file open.
+- **There are no locks.** With [open file warnings](github-sync.md#open-file-warnings) on, NerdGram tells you when a teammate has the same file open. Both of you can still edit it.
 - **It does not merge lines.** When two people change the same file, the second one keeps one whole copy, or both as two files.
 
 Every install must run the same release. See [Use the same release](github-sync.md#use-the-same-release).

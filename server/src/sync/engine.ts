@@ -49,6 +49,7 @@ import {
   type IssuedToken,
   type SignInApp,
 } from "./github.js";
+import { openElsewhere, openFilesChanged, resetOpenNotesForTests, startOpenNotes, stopOpenNotes, withdrawOpenNote, type OpenElsewhere } from "./openNotes.js";
 import { holdPlace, place } from "./place.js";
 import { clearRememberedSecrets, redactText } from "./redact.js";
 import {
@@ -120,6 +121,9 @@ export type SyncStatus = {
   documentsLeftOut: number;
   /** Whether changes from the server come in on their own. */
   autoPull: boolean;
+  /** Whether to warn when a teammate has a file open. It does nothing while `autoPull` is off. */
+  openWarnings: boolean;
+  openElsewhere: OpenElsewhere;
   /** Open files an automatic pull is waiting for. They have no edits here, so they are not conflicts. */
   waiting: string[];
   lastSyncAt: string | null;
@@ -152,6 +156,7 @@ export type SyncSummary = {
   behind: number;
   conflicts: number;
   waiting: string[];
+  openElsewhere: OpenElsewhere;
   error: { code: string; message: string } | null;
   lastSyncAt: string | null;
   lastPullAt: string | null;
@@ -248,7 +253,7 @@ export async function stopSyncForShutdown(): Promise<void> {
   device = null;
   cancelDevicePoll();
   stopLoops();
-  await chain;
+  await Promise.all([withdrawOpenNote(), chain]);
 }
 
 export function setSyncTestHook(hook: (() => Promise<void>) | null): void {
@@ -278,6 +283,7 @@ export async function resetSyncForTests(): Promise<void> {
   clearRememberedSecrets();
   setGithubFetch(null);
   resetTokenRefreshForTests();
+  resetOpenNotesForTests();
   chain = Promise.resolve();
 }
 
@@ -351,6 +357,7 @@ export async function getSyncSummary(): Promise<SyncSummary> {
     behind: config.behind,
     conflicts: config.enabled ? ((await loadConflicts())?.conflicts.length ?? 0) : 0,
     waiting: waitingFor,
+    openElsewhere: openElsewhere(config),
     error: error ? { code: error.code, message: error.message } : null,
     lastSyncAt: config.lastSyncAt,
     lastPullAt: config.lastPullAt,
@@ -918,6 +925,8 @@ export async function disableSync(confirm: boolean): Promise<SyncStatus & {
     device = null;
     holdPlace(null);
     stopLoops();
+    // Before the token goes, so the server still accepts it.
+    await withdrawOpenNote(true);
     const config = await loadConfig();
     const mirror = mirrorPath();
     const dataRoot = path.resolve(ensureDataRoot());
@@ -967,10 +976,33 @@ export async function setAutoPull(on: boolean): Promise<SyncStatus> {
     await saveConfig(config);
     if (on) {
       await pushLocal(config, true);
+      openFilesChanged();
       return publicStatus();
     }
+    await withdrawOpenNote();
     waitingFor = [];
     if (config.behind > 0 && !memoryError) memoryError = await behindFailure();
+    return publicStatus();
+  });
+}
+
+/**
+ * Turn open file warnings on or off. They need automatic pull: without it, a
+ * file that a teammate has closed looks safe while this computer still has the
+ * old copy.
+ */
+export async function setOpenWarnings(on: boolean): Promise<SyncStatus> {
+  return exclusive(async () => {
+    const config = await loadConfig();
+    if (!config.enabled) throw httpFail(409, "Sync is not on.", "invalid");
+    if (on && !config.autoPull) {
+      throw httpFail(409, "Turn on automatic pull first. Without it, this computer can have an old copy of a file that a teammate has closed.", "invalid");
+    }
+    if (config.openWarnings === on) return publicStatus();
+    config.openWarnings = on;
+    await saveConfig(config);
+    if (on) openFilesChanged();
+    else await withdrawOpenNote();
     return publicStatus();
   });
 }
@@ -995,6 +1027,7 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
     if (!include) {
       config.documents = false;
       await saveConfig(config);
+      openFilesChanged();
       const mirror = mirrorPath();
       const local = await headOid(mirror);
       if (config.remoteUrl && local !== (await remoteOid(mirror))) {
@@ -1016,6 +1049,7 @@ export async function setDocuments(include: boolean, local = true): Promise<Sync
     const next = await loadConfig();
     next.documents = true;
     await saveConfig(next);
+    openFilesChanged();
     const mirror = mirrorPath();
     const head = await remoteOid(mirror);
     const onGithub = head ? await readUserFilesAt(mirror, head, syncFilter(true)) : new Map<string, string>();
@@ -1497,6 +1531,8 @@ async function publicStatus(): Promise<SyncStatus> {
     documents: config.documents,
     documentsLeftOut: config.enabled && config.documents !== true ? await countToolDocuments(ensureDataRoot()) : 0,
     autoPull: config.autoPull,
+    openWarnings: config.openWarnings,
+    openElsewhere: openElsewhere(config),
     waiting: waitingFor,
     lastSyncAt: config.lastSyncAt,
     lastPullAt: config.lastPullAt,
@@ -1785,6 +1821,7 @@ function ensureLoops(): void {
   if (watchedRoot === root && (reconcileTimer || retryTimer || watcher)) return;
   stopLoops();
   watchedRoot = root;
+  startOpenNotes();
   const reconcileEvery = reconcileMs();
   if (reconcileEvery > 0) {
     reconcileTimer = setInterval(() => {
@@ -1835,6 +1872,7 @@ function stopLoops(): void {
   reconcileTimer = null;
   if (retryTimer) clearInterval(retryTimer);
   retryTimer = null;
+  stopOpenNotes();
   watcher?.close();
   watcher = null;
   watchedRoot = null;
@@ -1930,4 +1968,4 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export { setGithubFetch };
+export { openFilesChanged, setGithubFetch };

@@ -195,6 +195,7 @@ Usage
   nerdgram sync resolve [path] --keep local|remote|both
   nerdgram sync documents on|off
   nerdgram sync auto-pull on|off
+  nerdgram sync open-warnings on|off
   nerdgram backup status
   nerdgram backup now
   nerdgram backup set [--folder <path>] [--every daily|weekly|off] [--keep n]
@@ -335,7 +336,9 @@ changes from the server. When the same file changed in both places, sync resolve
 picks a copy for one path, or for every conflict when no path is given. sync
 documents turns cable maps, circuit inventories, change runbooks, rack
 elevations, and IP and VLAN plans on or off. sync auto-pull brings in changes
-from the server about once a minute, and pauses while a conflict is open. login, server, author, and disconnect accept only a connection from this
+from the server about once a minute, and pauses while a conflict is open. sync
+open-warnings warns when a teammate has a file open, and shows them yours. It
+needs auto-pull. login, server, author, and disconnect accept only a connection from this
 machine. In Docker, run them with docker exec. sync connect does not take or
 return a token, so the settings page can create the repository too.
 trust keeps the certificates of other servers that NerdGram connects to, such as
@@ -443,6 +446,8 @@ type SyncStatusBody = {
   error?: { code?: string; message?: string } | null;
   conflicts?: { path: string; reason: string }[];
   autoPull?: boolean;
+  openWarnings?: boolean;
+  openElsewhere?: { state?: string; refused?: boolean };
   waiting?: string[];
   device?: { userCode?: string; verificationUri?: string } | null;
 };
@@ -466,6 +471,14 @@ function conflictText(reason: string, place: string): string {
   }
 }
 
+function openWarningsText(body: SyncStatusBody): string {
+  if (!body.openWarnings) return "off";
+  const place = body.place ?? "GitHub";
+  if (body.openElsewhere?.refused) return `on, but ${place} did not accept the note, so others cannot see your open files`;
+  if (body.openElsewhere?.state === "unknown") return `on, but ${place} cannot be reached`;
+  return "on";
+}
+
 function syncStatusText(body: SyncStatusBody): string {
   const conflicts = body.conflicts ?? [];
   const lines = [
@@ -477,6 +490,7 @@ function syncStatusText(body: SyncStatusBody): string {
     body.enabled ? `Copies: ${body.documents ? "diagrams and tool documents" : "diagrams only"}` : "",
     body.documentsLeftOut ? `${body.documentsLeftOut} tool documents are not copied. Run nerdgram sync documents on to include them.` : "",
     body.enabled ? `Automatic pull: ${!body.autoPull ? "off" : conflicts.length > 0 ? "on, paused until the conflicts are settled" : "on"}` : "",
+    body.enabled && body.autoPull ? `Open file warnings: ${openWarningsText(body)}` : "",
     body.waiting?.length ? `Waiting for these files to be closed: ${body.waiting.join(", ")}` : "",
     body.enabled ? `Last sync: ${body.lastSyncAt ?? "not yet"}` : "",
     body.enabled && body.pending ? "Local changes are waiting to be sent." : "",
@@ -631,6 +645,12 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     const result = await callApi(base, "", "POST", "/api/sync/auto-pull", { enabled: value === "on" });
     return finishSync(io, parsed, result.json as SyncStatusBody);
   }
+  if (sub === "open-warnings") {
+    const value = parsed.positionals[1];
+    if (value !== "on" && value !== "off") throw new CliError("Usage: nerdgram sync open-warnings on|off");
+    const result = await callApi(base, "", "POST", "/api/sync/open-warnings", { enabled: value === "on" });
+    return finishSync(io, parsed, result.json as SyncStatusBody);
+  }
   if (sub === "login") {
     const clientId = flagString(parsed.flags, "client-id")?.trim();
     if (clientId) await callApi(base, "", "POST", "/api/sync/client-id", { clientId });
@@ -664,7 +684,7 @@ async function syncCommand(parsed: Parsed, io: Io): Promise<number> {
     writeOut(io, isJson(parsed.flags), { disconnected: true }, `Disconnected. ${kept}\n`);
     return 0;
   }
-  throw new CliError("Usage: nerdgram sync status|login|server|author|connect|now|pull|resolve|documents|auto-pull|disconnect. Run nerdgram help for the options.");
+  throw new CliError("Usage: nerdgram sync status|login|server|author|connect|now|pull|resolve|documents|auto-pull|open-warnings|disconnect. Run nerdgram help for the options.");
 }
 
 type BackupStatusBody = {

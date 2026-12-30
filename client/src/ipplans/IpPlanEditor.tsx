@@ -9,6 +9,7 @@ import { EditorMoreMenu } from "../components/EditorMoreMenu";
 import { HeaderActions } from "../components/HeaderActions";
 import { Modal } from "../components/Modal";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
+import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { CableExportMenu, type CableExportId } from "../cable/CableExportMenu";
 import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "../cable/autosave";
@@ -1190,6 +1191,7 @@ export function IpPlanEditor({
                 onSaveCopy={() => void save("copy")}
               />
             ) : null}
+            {path ? <SyncOpenBanner path={path} hidden={readOnly} /> : null}
             {docBytes > 7_000_000 ? (
               <p className="cable-note" role="status">
                 This IP and VLAN plan is close to the 8 MB save limit.

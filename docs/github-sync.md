@@ -18,6 +18,7 @@ Sync copies documents. For a full copy with history, Trash, bookmarks, and prese
 - [Another Git server](#another-git-server)
 - [Everyday use](#everyday-use)
 - [Automatic pull](#automatic-pull)
+- [Open file warnings](#open-file-warnings)
 - [Conflicts](#conflicts)
 - [Share a repository with a team](#share-a-repository-with-a-team)
 - [Who commits name](#who-commits-name)
@@ -35,7 +36,7 @@ Everything works the same on every server. This page says GitHub where another s
 | This computer to GitHub | On its own. An edit is sent after 20 seconds without a change. A rename, move, delete, import, or restore is sent after about 1 second. |
 | GitHub to this computer | When you select **Pull**, or on its own with [automatic pull](#automatic-pull). |
 
-- NerdGram **never force-pushes**. When GitHub has changes this computer does not, sending stops until they are brought in.
+- NerdGram **never force-pushes** a branch. When GitHub has changes this computer does not, sending stops until they are brought in.
 - A file changed by another program is noticed within about a minute.
 - If the network is down, changes wait on this computer and are sent when it returns.
 - Sync starts again by itself after a restart.
@@ -221,10 +222,11 @@ For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on sta
 | Send changes now | **Sync now** | `nerdgram sync now` |
 | Bring in changes from GitHub | **Pull**, or **Pull now** in the sidebar | `nerdgram sync pull` |
 | Turn [automatic pull](#automatic-pull) on or off | **Pull automatically** under **Status**, or in the sidebar | `nerdgram sync auto-pull on\|off` |
+| Turn [open file warnings](#open-file-warnings) on or off | **Warn when a teammate has a file open** under **Status** | `nerdgram sync open-warnings on\|off` |
 | Settle a conflict | **Keep local**, **Keep both**, or **Use GitHub copy** | `nerdgram sync resolve [path] --keep local\|both\|remote` |
 | Include or leave out tool documents | The check box under **Status** | `nerdgram sync documents on\|off` |
 
-- `sync now`, `sync pull`, `sync resolve`, `sync documents`, and `sync auto-pull` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
+- `sync now`, `sync pull`, `sync resolve`, `sync documents`, `sync auto-pull`, and `sync open-warnings` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
 - `sync resolve` without a path applies to every open conflict.
 - **Sync now** is also in the command palette.
 - While Git sync is connected, the sidebar has a **Git sync** section under the folder tree. It shows the state, **Pull now**, and the **Pull automatically** switch.
@@ -257,6 +259,44 @@ docker exec nerdgram1337 nerdgram sync auto-pull on
 ```
 
 The setting is kept in `<data>/.meta`, so it survives an update of the container. Disconnecting turns it off. A shared folder has one setting, and the install that syncs follows it.
+
+## Open file warnings
+
+Git sync can warn you when a teammate has the same file open, so you can talk before you both change it. It works for diagrams and every tool document.
+
+1. Turn on [automatic pull](#automatic-pull). The switch below it appears only then. Without automatic pull, a file that a teammate has just closed looks safe while you still have the old copy.
+2. Turn on **Warn when a teammate has a file open**, or run `nerdgram sync open-warnings on`.
+3. Each teammate does the same in their own NerdGram, on a release that has this switch.
+
+It is off until you turn it on. The warning is above the editor, such as "Casey has this diagram open". It usually appears within a minute or two of the file being opened.
+
+**It is a warning, not a lock.** You can keep editing. If the file changes in both places, you settle a [conflict](#conflicts) as before. That is also what happens when two people open a file at nearly the same time, before the warning can appear.
+
+| What happens | What your teammates see |
+| --- | --- |
+| You close the file, stop NerdGram, disconnect, or turn the switch or automatic pull off | The warning goes away at their next check, within about a minute. |
+| Your computer sleeps, crashes, or loses the network | The warning goes away after about 5 minutes. |
+| You leave a file open in a tab | The warning stays while NerdGram runs. |
+
+While you cannot reach GitHub, the editor says that it cannot tell whether someone else has the file open. When the connection returns, the warnings and automatic pull start again by themselves.
+
+[Locks](team-use.md#locks) on your own computer or shared folder work as before. When one keeps a file read-only, you see that message and not this one.
+
+### Where the open file list is kept
+
+Each connected library keeps one small note in the repository, in a hidden Git ref named `refs/nerdgram/open/` and a random id. It is not a file, so nothing is added to your library, to the branch, or to its history. A normal clone or pull does not download it.
+
+- **What it says.** Your [commit name](#who-commits-name), the time, and the paths of the files you have open. A file that you do not sync is never named.
+- **Who can read it.** Anyone who can read the repository. On a public repository, that is everyone.
+- **How it is replaced.** NerdGram overwrites its own note, so there is no old copy to look through. This is the only ref it ever replaces.
+- **How it is removed.** NerdGram deletes its note when nothing is open. If a computer never comes back, any other NerdGram with the switch on deletes its note after about an hour.
+
+To see the notes, run `git ls-remote origin 'refs/nerdgram/*'`. You can delete one at any time.
+
+A few limits:
+
+- On a shared folder that also uses Git sync, one note covers everyone on the folder. Only the browser of the install that syncs shows the warnings.
+- Some servers can refuse a ref like this. Sync keeps working, and Settings says that your teammates are not warned.
 
 ## Conflicts
 
@@ -333,7 +373,7 @@ An empty value goes back to the default.
 Connect each computer to the same repository. This is also how you restore a library: connect a new install and confirm that the repository has files.
 
 - Turn on [automatic pull](#automatic-pull), or pull before you start and after others have made changes.
-- Sync does not show who has a file open. A shared folder does. See [Team use](team-use.md).
+- To see when someone else has a file open, turn on [open file warnings](#open-file-warnings).
 
 ### Use the same release
 
@@ -373,7 +413,7 @@ If a refresh fails, the status says the authorization expired. Sign in again. A 
 
 A browser on another computer, and any browser when NerdGram runs in Docker, can:
 
-- See the status, sync, pull, turn automatic pull on or off, and settle conflicts
+- See the status, sync, pull, turn automatic pull and open file warnings on or off, and settle conflicts
 - Create or choose the first private repository, or reconnect the one already set, with the same owner and name
 - Include tool documents, when the repository is private
 
@@ -400,6 +440,8 @@ If you connect again, a file you deleted while disconnected comes back from GitH
 | GitHub has changes that are not on this computer yet | Select **Pull**, or turn on [automatic pull](#automatic-pull). |
 | Changes from GitHub come in after a file is closed | Close that file in every browser. Automatic pull goes on within about a minute. |
 | A file changed on this computer during the pull | Nothing is lost. Pull again. Automatic pull tries again by itself. |
+| NerdGram cannot tell whether someone else has this file open | The server cannot be reached. You can keep editing. See [Open file warnings](#open-file-warnings). |
+| GitHub did not accept the note that lists your open files | Sync is not affected. The server does not allow the [hidden ref](#where-the-open-file-list-is-kept). |
 | The same file changed on GitHub and on this computer | Settle the [conflicts](#conflicts). |
 | The network is unavailable | Nothing. Changes are sent when the connection returns. Behind a company proxy, see [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). |
 | GitHub authorization expired, or GitHub rejected the saved authorization | Sign in again. |

@@ -12,6 +12,7 @@ import { HeaderActions } from "../components/HeaderActions";
 
 const HistoryDialog = lazy(() => import("../components/HistoryDialog").then((mod) => ({ default: mod.HistoryDialog })));
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
+import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { FolderPicker } from "../components/FolderPicker";
 import type { TreeNode } from "../types";
@@ -1269,6 +1270,7 @@ export function CableEditor({
               onSaveCopy={() => void save("copy")}
             />
           ) : null}
+          {path ? <SyncOpenBanner path={path} hidden={readOnly} /> : null}
           {docBytes > 7_000_000 ? <p className="cable-note" role="status">This map is close to the 8 MB save limit.</p> : null}
         </>
       ) : null}

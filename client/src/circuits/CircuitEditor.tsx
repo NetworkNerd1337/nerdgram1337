@@ -14,6 +14,7 @@ import { LinkedIdWhereUsed } from "../components/LinkedIdWhereUsed";
 import { useLinkedIdUsage } from "../hooks/useLinkedIdUsage";
 import { circuitIdRows, retagSummary, usedIdChanges, type UsedIdChange } from "../lib/linkedIdChanges";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
+import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { TagCombobox } from "../components/TagCombobox";
 import { CableExportMenu, type CableExportId } from "../cable/CableExportMenu";
 import { CABLE_AUTOSAVE_MS, CABLE_AUTOSAVE_PAUSED, cableSaveShouldRetry } from "../cable/autosave";
@@ -936,6 +937,7 @@ export function CircuitEditor({
                 onSaveCopy={() => void save("copy")}
               />
             ) : null}
+            {path ? <SyncOpenBanner path={path} hidden={readOnly} /> : null}
             {docBytes > 7_000_000 ? (
               <p className="cable-note" role="status">
                 This inventory is close to the 8 MB save limit.

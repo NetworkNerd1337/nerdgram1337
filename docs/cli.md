@@ -141,6 +141,7 @@ nerdgram sync pull
 nerdgram sync resolve Sites/Campus.mmd --keep local
 nerdgram sync documents on
 nerdgram sync auto-pull on
+nerdgram sync open-warnings on
 nerdgram sync disconnect
 nerdgram trust list
 nerdgram trust add company-ca.pem
@@ -221,9 +222,10 @@ The `sync` commands do not use `NERDGRAM_TOKEN` either. [Git sync](github-sync.m
 | `sync resolve [path] --keep local\|remote\|both` | Settles one conflict, or all of them without a path. |
 | `sync documents on\|off` | Includes tool documents, or leaves them out. |
 | `sync auto-pull on\|off` | Brings in changes from the server about once a minute, or only with `sync pull`. See [Automatic pull](github-sync.md#automatic-pull). |
+| `sync open-warnings on\|off` | Warns when a teammate has a file open, and shows them yours. It needs automatic pull. See [Open file warnings](github-sync.md#open-file-warnings). |
 | `sync disconnect` | Deletes the saved token and the sync settings. Runs only on the NerdGram machine. |
 
-`author`, `connect`, `now`, `pull`, `resolve`, `documents`, and `auto-pull` exit with 1 when there is a problem or an open conflict. `--json` prints the whole status. In it, `docsUrl` is the guide's address inside the running app, and `docsGuide` is its file in a checkout.
+`author`, `connect`, `now`, `pull`, `resolve`, `documents`, `auto-pull`, and `open-warnings` exit with 1 when there is a problem or an open conflict. `--json` prints the whole status. In it, `docsUrl` is the guide's address inside the running app, and `docsGuide` is its file in a checkout.
 
 Every other command needs the server and a token. `nerdgram token create --name <name> --scope read|read-write` prints the token once. `nerdgram token list` prints the id, the scope, the state (`active` or `revoked`), the token prefix, and the name. `nerdgram token revoke <id>` revokes that token. In Docker, run token commands and `sync login`, `sync author`, and `sync disconnect` with `docker exec nerdgram1337` so the connection is loopback inside the container.
 
