@@ -304,7 +304,17 @@ export type BackupRestoreResult = {
   safetyBackup: string | null;
 };
 
-/** The small answer the sidebar and the dashboard ask for. */
+/** Files that are open in another NerdGram on the same repository. */
+export type SyncOpenElsewhere = {
+  /** `unknown`: the server cannot be reached, so nobody can say who has a file open. */
+  state: "off" | "ok" | "unknown";
+  /** The server did not accept this install's note, so the others are not warned. */
+  refused: boolean;
+  /** An empty name is a person who has not entered one. */
+  files: { path: string; people: string[]; you: boolean }[];
+};
+
+/** The small answer the sidebar, the dashboard, and the editors ask for. */
 export type SyncSummary = {
   enabled: boolean;
   place: string;
@@ -313,6 +323,7 @@ export type SyncSummary = {
   behind: number;
   conflicts: number;
   waiting: string[];
+  openElsewhere?: SyncOpenElsewhere;
   error: { code: string; message: string } | null;
   lastSyncAt: string | null;
   lastPullAt: string | null;
@@ -345,6 +356,9 @@ export type SyncStatus = {
   documentsLeftOut: number;
   /** Whether changes from the server come in on their own. */
   autoPull?: boolean;
+  /** Whether to warn when a teammate has a file open. It does nothing while `autoPull` is off. */
+  openWarnings?: boolean;
+  openElsewhere?: SyncOpenElsewhere;
   /** Open files an automatic pull is waiting for. */
   waiting?: string[];
   /** When a pull last changed files here. */

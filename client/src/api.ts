@@ -1014,6 +1014,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ enabled }),
     }),
+  setOpenWarnings: (enabled: boolean) =>
+    request<SyncStatus>("/api/sync/open-warnings", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }),
   syncNow: () =>
     request<SyncStatus>("/api/sync/now", {
       method: "POST",

@@ -59,6 +59,7 @@ vi.mock("../src/api", () => ({
     setSyncDocuments: vi.fn(),
     resolveGithub: vi.fn(),
     setAutoPull: vi.fn(),
+    setOpenWarnings: vi.fn(),
     tree: vi.fn(async () => ({ tree: [] })),
     bookmarks: vi.fn(async () => ({ folders: [], items: [] })),
     tokens: vi.fn(async () => ({ tokens: [] })),
@@ -183,6 +184,25 @@ describe("Docker GitHub sync settings", () => {
     await act(async () => [...document.querySelectorAll("button")].find((item) => item.textContent === "Keep local")!.click());
     expect(document.querySelector("#sync-conflicts")).toBeNull();
     expect(document.querySelector(".status-banner")?.textContent).toContain("Automatic pull is running again");
+  });
+
+  it("offers open file warnings only while automatic pull is on", async () => {
+    const { api } = await import("../src/api");
+    sync.status = { ...signedIn(), enabled: true, place: "GitHub", autoPull: false, openWarnings: true };
+    vi.mocked(api.setAutoPull).mockImplementation(async (on) => (sync.status = { ...sync.status, autoPull: on, openWarnings: false }));
+    vi.mocked(api.setOpenWarnings).mockImplementation(
+      async (on) => (sync.status = { ...sync.status, openWarnings: on, openElsewhere: { state: "ok", refused: on, files: [] } }),
+    );
+    await render(<SettingsPage />);
+    const toggle = () => document.querySelector<HTMLInputElement>("[data-testid='sync-open-warnings']");
+    expect(toggle()).toBeNull();
+    await act(async () => document.querySelector<HTMLInputElement>("[data-testid='sync-auto-pull']")!.click());
+    expect(toggle()?.checked).toBe(false);
+    expect(document.querySelector("[data-testid='sync-open-refused']")).toBeNull();
+    await act(async () => toggle()!.click());
+    expect(api.setOpenWarnings).toHaveBeenCalledWith(true);
+    expect(toggle()?.checked).toBe(true);
+    expect(document.querySelector("[data-testid='sync-open-refused']")?.textContent).toContain("GitHub did not accept");
   });
 
   it("asks before it combines a repository that has files", async () => {

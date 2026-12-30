@@ -4749,7 +4749,8 @@ button.status-pill {
 }
 
 .error-banner.banner-row,
-.status-banner.banner-row {
+.status-banner.banner-row,
+.editor-banner.banner-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -4795,6 +4796,11 @@ button.status-pill {
 .status-banner .banner-dismiss {
   color: var(--banner-ok-ink);
   border-color: var(--banner-ok-line);
+}
+
+.editor-banner .banner-dismiss {
+  color: var(--banner-warn-ink);
+  border-color: var(--banner-warn-line);
 }
 
 @keyframes rise-in {

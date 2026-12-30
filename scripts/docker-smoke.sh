@@ -219,6 +219,11 @@ test "$(code_of -X POST "http://127.0.0.1:${PORT}/api/sync/auto-pull" \
   -H "Origin: http://127.0.0.1:${PORT}" \
   -H "Content-Type: application/json" \
   -d '{"enabled":true}')" = "409"
+test "$(code_of -X POST "http://127.0.0.1:${PORT}/api/sync/open-warnings" \
+  -H "Host: 127.0.0.1:${PORT}" \
+  -H "Origin: http://127.0.0.1:${PORT}" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled":true}')" = "409"
 
 docker exec "$NAME" node --input-type=module -e 'import { writeToken } from "./server/dist/sync/secrets.js"; await writeToken("smoke-token-not-a-real-github-token");'
 test "$(docker exec "$NAME" stat -c %a /data/.meta/github-token)" = "600"

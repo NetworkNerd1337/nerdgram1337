@@ -35,7 +35,7 @@ Creating the repository does not take or return a credential. A browser that is 
 
 That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass. A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies). `GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
-`GET /api/sync/status` and the shorter `GET /api/sync/summary` stay readable. Neither one includes the access token. A browser on another machine can pull and turn automatic pull on or off, as it can save a diagram. `GET /api/sync/status` does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
+`GET /api/sync/status` and the shorter `GET /api/sync/summary` stay readable. Neither one includes the access token. A browser on another machine can pull and turn automatic pull and open file warnings on or off, as it can save a diagram. `GET /api/sync/status` does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
 
 In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
 
@@ -139,6 +139,8 @@ Paths stay inside the data directory. The server rejects null bytes, hidden path
 ### GitHub and updates
 
 **Another Git server.** [Git sync](github-sync.md#another-git-server) can use a server other than GitHub. Each kind of server has its own token file and variable, so a token is never sent to the wrong one. A redirect to another server is refused while signing in. An `http://` address is refused unless you accept it. Certificates are always checked.
+
+**Open file warnings.** This Git sync option is off by default. While it is on, anyone who can read the repository can see your commit name and which synced files you have open. See [Where the open file list is kept](github-sync.md#where-the-open-file-list-is-kept).
 
 The sync token is stored as described in [Token storage](github-sync.md#token-storage). Sync and **Update now** use the same Host, Origin, and JSON checks as other changes. Update checks call the public Releases API with no token. Treat the data directory, `.meta`, and `.nerdgram-git` as personal documents: use your OS permissions, and do not share that folder casually.
 

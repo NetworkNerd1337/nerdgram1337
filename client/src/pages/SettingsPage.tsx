@@ -450,6 +450,16 @@ export function SettingsPage() {
       );
     });
 
+  const chooseOpenWarnings = (on: boolean) =>
+    run(async () => {
+      await api.setOpenWarnings(on);
+      setNotice(
+        on
+          ? "Open file warnings are on. Each teammate turns this on in their own NerdGram."
+          : "Open file warnings are off. Your teammates no longer see which files you have open.",
+      );
+    });
+
   const resolve = (path: string, choice: "local" | "both" | "remote") =>
     run(async () => {
       const next = await api.resolveGithub([{ path, choice }]);
@@ -831,6 +841,29 @@ export function SettingsPage() {
                 waits while a changed file is open in an editor.
               </p>
             </div>
+            {status.autoPull ? (
+              <div className="sync-auto-pull">
+                <ToggleSwitch
+                  checked={status.openWarnings === true}
+                  disabled={busy}
+                  testId="sync-open-warnings"
+                  describedBy="sync-open-warnings-help"
+                  onChange={(next) => void chooseOpenWarnings(next)}
+                >
+                  Warn when a teammate has a file open
+                </ToggleSwitch>
+                <p id="sync-open-warnings-help">
+                  Works between people who both turn this on. Anyone who can read the repository can see your
+                  name and which files you have open. It is a warning, not a lock.
+                </p>
+                {status.openWarnings && status.openElsewhere?.refused ? (
+                  <p data-testid="sync-open-refused">
+                    {place} did not accept the note that lists your open files, so your teammates are not
+                    warned. Git sync itself is not affected.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {status.server && localPeer === true ? (
               <CommitAuthorForm
                 server={status.server}

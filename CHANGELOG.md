@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Added:** **Warn when a teammate has a file open** for Git sync, in **Settings** under **Pull automatically**, or with `nerdgram sync open-warnings on`. The editor names the person who has the same diagram or tool document open in another NerdGram on the repository. It is a warning, not a lock. It is off by default, needs automatic pull, and each teammate turns it on. Nothing is added to the library or to the branch. See [Open file warnings](docs/github-sync.md#open-file-warnings). (#1074)
 
 ## 3.5.8 "Lodestar" - 2026-12-30
 

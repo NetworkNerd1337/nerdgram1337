@@ -28,6 +28,8 @@ export type SyncConfig = {
   documents: boolean | null;
   /** Bring in changes from the server on every sync. Off until someone turns it on. */
   autoPull: boolean;
+  /** Tell teammates which files are open here, and warn about theirs. Works only with `autoPull`. */
+  openWarnings: boolean;
   htmlUrl: string | null;
   remoteUrl: string | null;
   branch: string;
@@ -56,6 +58,7 @@ export function emptyConfig(provider: SyncProvider = "github"): SyncConfig {
     private: true,
     documents: null,
     autoPull: false,
+    openWarnings: false,
     htmlUrl: null,
     remoteUrl: null,
     branch: BRANCH,
@@ -94,6 +97,7 @@ export async function loadConfig(): Promise<SyncConfig> {
       config.private = parsed.private !== false;
       config.documents = typeof parsed.documents === "boolean" ? parsed.documents : null;
       config.autoPull = parsed.autoPull === true;
+      config.openWarnings = parsed.openWarnings === true;
       config.htmlUrl = typeof parsed.htmlUrl === "string" ? parsed.htmlUrl : null;
       config.remoteUrl = typeof parsed.remoteUrl === "string" ? parsed.remoteUrl : null;
       config.branch = typeof parsed.branch === "string" && parsed.branch ? parsed.branch : BRANCH;

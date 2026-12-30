@@ -41,7 +41,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_GITHUB_API` | `https://api.github.com` | GitHub API. Leave unset for github.com. |
 | `NERDGRAM_GITHUB_TIMEOUT_MS` | `20000` | Timeout for a request to GitHub or another Git server, clamped from 100 to 120000. |
 | `NERDGRAM_SYNC_IDLE_MS` | `20000` | Quiet time before an edit becomes a commit, clamped from 0 to 600000. |
-| `NERDGRAM_SYNC_RECONCILE_MS` | `60000` | How often a change from another program is picked up, and how often [automatic pull](github-sync.md#automatic-pull) checks the server. `0` turns the timer off, so automatic pull runs only when an edit is sent. Clamped to 86400000. |
+| `NERDGRAM_SYNC_RECONCILE_MS` | `60000` | How often a change from another program is picked up, and how often [automatic pull](github-sync.md#automatic-pull) checks the server. `0` turns the timer off, so automatic pull runs only when an edit is sent, and [open file warnings](github-sync.md#open-file-warnings) stop. Clamped to 86400000. |
 | `NERDGRAM_SYNC_RETRY_MS` | `30000` | Retry delay, clamped from 5000 to 600000. |
 | `NERDGRAM_SYNC_WATCH` | on | `0` turns the file watcher off. |
 | `NERDGRAM_SYNC_MIRROR` | `<data>/.nerdgram-git` | Absolute path of the git working copy. It cannot be the data directory itself. |

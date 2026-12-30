@@ -37,6 +37,7 @@ export function publishSyncStatus(status: SyncStatus): void {
     behind: status.behind,
     conflicts: status.conflicts.length,
     waiting: status.waiting ?? [],
+    openElsewhere: status.openElsewhere,
     error: status.error ? { code: status.error.code, message: status.error.message } : null,
     lastSyncAt: status.lastSyncAt,
     lastPullAt: status.lastPullAt ?? null,

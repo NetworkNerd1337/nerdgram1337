@@ -63,6 +63,7 @@ const LEFT_OUT = new Set([
   "github-conflicts.json",
   "git-token",
   "git-sync.json",
+  "git-open-note-id",
   "api-tokens.json",
   "listen-host.json",
   "instance.json",

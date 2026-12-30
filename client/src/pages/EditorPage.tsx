@@ -47,6 +47,7 @@ import { bakeDiagramLabels } from "../../../server/src/diagramLabels.ts";
 import { AffectedLinksDialog } from "../components/AffectedLinksDialog";
 import { RefreshDiffDialog, type RefreshDiff } from "../components/RefreshDiffDialog";
 import { EditorLockBanner, TakeoverDialog } from "../components/EditorLockBanner";
+import { SyncOpenBanner } from "../components/SyncOpenBanner";
 import { HistoryDialog } from "../components/HistoryDialog";
 import { Modal } from "../components/Modal";
 import { MermaidCodeEditor } from "../components/MermaidCodeEditor";
@@ -2025,6 +2026,7 @@ export function EditorPage() {
           onSaveCopy={() => void saveCopy()}
         />
       )}
+      {filePath ? <SyncOpenBanner path={filePath} hidden={access !== "edit"} /> : null}
       {takeoverOpen && (
         <TakeoverDialog
           onClose={() => setTakeoverOpen(false)}

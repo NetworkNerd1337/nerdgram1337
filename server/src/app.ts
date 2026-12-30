@@ -2137,6 +2137,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       const lock = await locks.acquireLock(relative, sessionId, lockRequestId(req));
+      sync.openFilesChanged();
       res.json(lock);
     } catch (err) {
       if (req.body?.poll === true) {
@@ -2452,6 +2453,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const requestId = lockRequestId(req);
       if (!token && requestId) {
         await locks.cancelLockRequest(relative, requestId);
+        sync.openFilesChanged();
         res.status(204).send();
         return;
       }
@@ -2460,6 +2462,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       await locks.releaseLock(relative, token);
+      sync.openFilesChanged();
       res.status(204).send();
     } catch (err) {
       sendError(res, err);
@@ -2471,6 +2474,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const relative = diagramPath(req.body?.path);
       const sessionId = String(req.body?.sessionId || "");
       const lock = await locks.takeoverLock(relative, sessionId, lockRequestId(req));
+      sync.openFilesChanged();
       res.json(lock);
     } catch (err) {
       sendError(res, err);
@@ -2618,6 +2622,18 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         return;
       }
       res.json(await sync.setAutoPull(req.body.enabled));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/sync/open-warnings", async (req, res) => {
+    try {
+      if (typeof req.body?.enabled !== "boolean") {
+        res.status(400).json({ error: "enabled must be a boolean", code: "invalid" });
+        return;
+      }
+      res.json(await sync.setOpenWarnings(req.body.enabled));
     } catch (err) {
       sendError(res, err);
     }

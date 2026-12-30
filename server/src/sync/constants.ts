@@ -36,6 +36,8 @@ export const CONFIG_FILE_NAME = "github-sync.json";
 export const SERVER_TOKEN_FILE_NAME = "git-token";
 export const SERVER_CONFIG_FILE_NAME = "git-sync.json";
 export const CONFLICTS_FILE_NAME = "github-conflicts.json";
+/** Names this library's open file note on the server. */
+export const OPEN_NOTE_ID_FILE_NAME = "git-open-note-id";
 
 export const BRANCH = "main";
 
