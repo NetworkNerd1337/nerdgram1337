@@ -35,6 +35,9 @@ jobs:
       - name: Check supply-chain pins
         run: node scripts/check-supply-chain.mjs
 
+      - name: Check that every acceptance row has a browser test
+        run: node scripts/check-acceptance.mjs
+
       - name: Install
         run: |
           npm ci
@@ -66,11 +69,45 @@ jobs:
       - name: Pack the CLI and smoke-test --help
         run: bash scripts/pack-cli-smoke.sh
 
+  # Which browser tests this pull request needs: none, quick, or full. A push to
+  # main runs none, because the pull request already ran them.
+  browser-scope:
+    name: browser scope
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      # The merge commit and its parents. HEAD^1 is main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Choose none, quick, or full
+        id: scope
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/browser-scope.mjs HEAD^1 HEAD
+
+  browser-tests:
+    name: browser acceptance
+    needs: browser-scope
+    if: needs.browser-scope.outputs.scope != 'none'
+    uses: ./.github/workflows/browser-tests.yml
+    with:
+      set: ${{ needs.browser-scope.outputs.scope }}
+
   # The ruleset requires a check named exactly verify. The matrix legs are
   # verify (node 22) and verify (node 24), so this job is that name.
   verify:
     name: verify
-    needs: verify-node
+    needs: [verify-node, browser-scope, browser-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -79,6 +116,22 @@ jobs:
           result="${{ needs.verify-node.result }}"
           echo "verify-node result: $result"
           test "$result" = "success"
+
+      # Skipped is fine only when no browser test was needed.
+      - name: Require the browser tests that this change needs
+        if: github.event_name == 'pull_request'
+        env:
+          SCOPE_RESULT: ${{ needs.browser-scope.result }}
+          SCOPE: ${{ needs.browser-scope.outputs.scope }}
+          TESTS_RESULT: ${{ needs.browser-tests.result }}
+        run: |
+          echo "browser scope: $SCOPE_RESULT, $SCOPE. browser tests: $TESTS_RESULT"
+          test "$SCOPE_RESULT" = "success"
+          if [ "$SCOPE" = "none" ]; then
+            test "$TESTS_RESULT" = "skipped"
+          else
+            test "$TESTS_RESULT" = "success"
+          fi
 
   docker:
     runs-on: ubuntu-latest

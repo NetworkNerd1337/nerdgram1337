@@ -41,6 +41,7 @@ docs/images/social-preview.png
 
 server/test
 client/test
+e2e
 *.log
 .DS_Store
 **/Thumbs.db

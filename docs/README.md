@@ -28,6 +28,7 @@ Guides for installing NerdGram1337, using it, and working on it. These pages shi
 - [Roadmap](roadmap.md). 3.5.8 Lodestar is the current release, a maintenance release on the 3.5 line. 3.5.0 moved the diagram engine to Mermaid 13. 3.5.7 is the previous release. Future ideas at the end are not committed.
 - [Troubleshooting](troubleshooting.md). If the API port is taken, the server exits and prints the listen error.
 - [Developing](developing.md). The project folders, the npm scripts, and what CI runs.
+- [Acceptance checklist](acceptance.md). What must work in the app, and the browser test for each row.
 
 ## Adding documentation
 
