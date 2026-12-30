@@ -33,6 +33,8 @@ export type CertificateInfo = {
 export type LoadedCertificate = {
   options: tls.SecureContextOptions;
   info: CertificateInfo;
+  /** The certificate's issuer is another one, and no other certificate came with it. */
+  alone: boolean;
   /** Public certificates only, leaf first. Local clients on this machine trust these. */
   publicChain: string;
 };
@@ -374,5 +376,5 @@ export function loadCertificate(material: CertificateMaterial): LoadedCertificat
     minVersion: "TLSv1.2",
   };
   checkContext(options);
-  return { options, info: infoOf(leaf), publicChain: chain.map((item) => item.toString()).join("") };
+  return { options, info: infoOf(leaf), alone: chain.length === 1 && !signsItself(leaf), publicChain: chain.map((item) => item.toString()).join("") };
 }

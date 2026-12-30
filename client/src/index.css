@@ -13771,6 +13771,59 @@ button.ipplan-map-cell:focus-visible {
   overflow-y: auto;
   margin-bottom: var(--dialog-gap);
 }
+/* A signing request, from the form until its certificate is installed. */
+.https-request {
+  margin: 0 0 0.9rem;
+  padding: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+.https-request h4 {
+  margin: 0 0 var(--dialog-gap);
+}
+.https-request h5 {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+/* The names can be long and the card is narrow. */
+.https-request .https-details > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
+}
+.sync-card .https-request a.btn {
+  color: var(--ink);
+  text-decoration: none;
+}
+.https-request > p {
+  margin: 0 0 var(--dialog-gap);
+}
+.https-request .https-request-actions {
+  justify-content: flex-start;
+}
+.https-subject {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.https-subject legend {
+  padding: 0;
+  color: var(--ink);
+  font-weight: 650;
+}
+.https-subject .https-help {
+  margin: 0.35rem 0 0.7rem;
+}
+.https-by-hand {
+  margin-top: calc(var(--dialog-gap) * 1.5);
+  padding-top: var(--dialog-gap);
+  border-top: 1px solid var(--line);
+}
+.https-by-hand h4 {
+  margin: 0 0 0.45rem;
+}
 .https-auto-renew {
   margin: 0.4rem 0 0.9rem;
 }

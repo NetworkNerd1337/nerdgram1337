@@ -25,6 +25,9 @@ export function readCertificateUpload(body: Record<string, unknown>): Certificat
   if (material.pfx && (material.certificate || material.key)) {
     throw httpFail(400, "Send a PFX file, or a certificate with its key, not both.", "invalid");
   }
+  if (body.request === true && (material.pfx || material.key)) {
+    throw httpFail(400, "Send only the signed certificate and its CA chain. NerdGram already has the private key.", "invalid");
+  }
   if (!material.pfx && !material.certificate) throw httpFail(400, "Choose the identity certificate, or a PFX file.", "invalid");
   return material;
 }

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { closeHttpsOn, serveHttpsOn } from "./https/gate.js";
+import { clearInstalledRequest } from "./https/request.js";
 import { announceHttps, httpsActive, httpsScheme, httpsStatus, startHttps, stopHttps } from "./https/state.js";
 import { loadTrusted, unloadTrusted } from "./https/trusted.js";
 import { createApp, type CreateAppOptions, type ListenPort } from "./app.js";
@@ -114,6 +115,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
   const portRef: ListenPort = options.portRef ?? { port };
   ensureDataRoot();
   startHttps({ development: mode === "development" });
+  clearInstalledRequest();
   loadTrusted();
   const saved = await readSavedListenHost();
   if (saved.invalid) {

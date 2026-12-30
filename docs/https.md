@@ -12,6 +12,7 @@ Encrypt everything NerdGram sends over the network, and choose which other serve
 - [Certificates and keys that work](#certificates-and-keys-that-work)
 - [Turn it on in Settings](#turn-it-on-in-settings)
 - [Let NerdGram make one](#let-nerdgram-make-one)
+- [Have an authority sign one](#have-an-authority-sign-one)
 - [Make a certificate](#make-a-certificate)
 - [Trust the CA on each device](#trust-the-ca-on-each-device)
 - [Use a DNS name](#use-a-dns-name)
@@ -59,7 +60,7 @@ The quickest way needs none of this. [Let NerdGram make one](#let-nerdgram-make-
 - Its **private key**.
 - The **CA certificate** that signed it, with any intermediates. NerdGram checks that the CA signed the certificate, and sends the intermediates to browsers.
 
-The certificate can come from a public authority or from your company's own. [Make a certificate](#make-a-certificate) says how the operating system can make one with a CA of your own.
+The certificate can come from a public authority or from your company's own. NerdGram can make the signing request they ask for, and then you need no private key file. See [Have an authority sign one](#have-an-authority-sign-one). [Make a certificate](#make-a-certificate) says how the operating system can make one with a CA of your own.
 
 There are two ways to give NerdGram the files. Use Settings on a Node install. Use files in Docker, on a server with no browser, or when a tool renews the certificate for you.
 
@@ -126,9 +127,74 @@ Scripts, `nerdgram` on another machine, and MCP clients cannot accept a warning.
 
 In Docker, make the certificate on the host. See [Docker](#docker).
 
+## Have an authority sign one
+
+A public authority, or your company's CA, signs a certificate from a **certificate signing request** (CSR). NerdGram can make the request, keep its private key, and install the certificate that comes back.
+
+![The HTTPS card with a signing request that waits for its certificate, buttons to download, copy, and delete it, and boxes for the signed certificate and the CA chain.](images/https-request.png)
+
+1. On the NerdGram machine, open **Settings**, **HTTPS**, and choose **Nothing yet. Create a signing request (CSR)**. When HTTPS is already on, select **Replace certificate** first.
+2. Type the names and addresses people use to open NerdGram. Nothing is added for you. Public authorities refuse `localhost`, private addresses such as `192.168.1.10`, and internal names. A company CA may accept them.
+3. Choose the key size. RSA 4096 is the default. Many public authorities refuse 8192. Fill in the organization, city, state, and country only when your authority asks for them.
+4. Select **Create signing request**. Then select **Download CSR**, or **Copy CSR**, and give it to your authority. It holds no secret.
+5. When the certificate comes back, open the same card. Add it as **Signed certificate**, and add the **CA chain** if your authority sent one as a separate file.
+6. Select **Check and install**, read the summary, and confirm. HTTPS starts, or the certificate is swapped, without a restart.
+
+The request waits as long as it has to, also through a restart. Until its certificate is installed, nothing else changes: HTTPS stays off, or the current certificate keeps serving. One request can wait at a time.
+
+The summary says when the authority left out a name you asked for, and when no CA certificate came with the file. If the name people use is new to NerdGram, also see [Use a DNS name](#use-a-dns-name). When the certificate does not list `localhost`, the browser on the NerdGram machine warns there, so open NerdGram by its name.
+
+### What is kept and deleted
+
+The private key is what makes the signed certificate usable. NerdGram checks that the certificate was made from the waiting request by comparing it with that key.
+
+| What happens | Request | Its private key |
+| --- | --- | --- |
+| You create, download, or copy the request | Kept | Kept on the NerdGram machine. It is never in the file |
+| The certificate fails a check | Kept, so you can try again | Kept |
+| The certificate is installed | Deleted | Saved with the certificate, and the waiting copy is deleted |
+| You turn HTTPS off, or use another certificate | Kept | Kept |
+| You select **Delete request** | Deleted | **Deleted for good** |
+
+**Deleting a request cannot be undone.** A certificate made from it can then never be installed, even if your authority has already issued it. Ask the authority to issue it again from a new request.
+
+The request is in the same `https` folder as the certificate, readable only by the account that runs NerdGram. Git sync and backups do not carry it.
+
+To renew, select **Replace certificate** and create a new request. Each request has a new key.
+
+### In Docker, or with files
+
+Settings cannot keep a key in Docker, when the `NERDGRAM_TLS_` variables name the files, or when this install keeps its settings inside the diagram folder. Make the key and the request with `openssl` instead. On Windows, use Git Bash or WSL. Change the names in the `CN` and `subjectAltName` lines first.
+
+```bash
+(
+set -e
+umask 077
+mkdir -p ~/nerdgram-https
+cd ~/nerdgram-https
+cat > request.cnf <<'EOF'
+[req]
+prompt = no
+distinguished_name = dn
+req_extensions = ext
+[dn]
+CN = nerdgram.example
+[ext]
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:nerdgram.example
+EOF
+[ ! -e request.key ] || { echo "request.key is already there. Move it away to start over."; exit 1; }
+openssl req -new -newkey rsa:4096 -nodes -sha256 -config request.cnf -keyout request.key -out request.csr
+echo "Done. Send request.csr to your authority, and keep request.key"
+)
+```
+
+Send `request.csr` to the authority, and keep `request.key`. Use the certificate that comes back for `NERDGRAM_TLS_CERT`, `request.key` for `NERDGRAM_TLS_KEY`, and the CA chain for `NERDGRAM_TLS_CA`. See [Set it up with files](#set-it-up-with-files).
+
 ## Make a certificate
 
-If your company issues certificates, ask for a server certificate for this machine, its private key, and the CA certificate. Then go to [Turn it on in Settings](#turn-it-on-in-settings).
+If your company issues certificates, send it a [signing request](#have-an-authority-sign-one). Or ask for a server certificate for this machine, its private key, and the CA certificate, and go to [Turn it on in Settings](#turn-it-on-in-settings).
 
 Otherwise the operating system can make one. Select **How to get a certificate** in the HTTPS card. The guide puts your own names and the key size in the command, and has a button to copy it.
 
@@ -388,7 +454,7 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. That turns off the check that makes
 
 **One that NerdGram made.** Select **Renew certificate**. NerdGram makes a new one with the same names and key size, for two more years, and uses it without a restart. Every browser warns once more, because the certificate is new. NerdGram does this by itself only when [Automatic renewal](#automatic-renewal) is on. To change the names or the key size, select **Replace certificate**.
 
-**One that you uploaded.** Select **Replace certificate**, and choose the new files.
+**One that you uploaded, or that an authority signed.** Select **Replace certificate**, and choose the new files or create a new [signing request](#have-an-authority-sign-one).
 
 **Files named by variables.** NerdGram checks once a minute. Replace them in place and the new certificate is used without a restart. When the new files cannot be used, for example because the key has not been replaced yet, the earlier certificate keeps serving and the log says why.
 
@@ -534,13 +600,16 @@ The two cards use these browser routes. They are not part of `/api/v1`, so MCP d
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/https` | Whether HTTPS is on, who the certificate is for, when it ends, and any renewal problem. It never includes the key |
+| `GET /api/https` | Whether HTTPS is on, who the certificate is for, when it ends, any renewal problem, and a waiting signing request. It never includes the key |
 | `GET /api/https/expiry` | The kept answer of the last expiry check, and when it was made |
 | `GET /api/https/certificate` | The certificate as a file, with its CA when there is one. Never the key |
 | `POST /api/https/generate` | Makes a self-signed certificate and turns HTTPS on. `names`, `keySize`, and `autoRenew` are optional, and a renewal keeps the ones in use |
+| `POST /api/https/request` | Makes a private key and a signing request. `names` is needed. `keySize`, `organization`, `city`, `state`, and `country` are optional |
+| `GET /api/https/request` | The waiting signing request as a file. Never the key. Only on the NerdGram machine |
+| `DELETE /api/https/request/<id>` | Deletes the waiting request and its private key |
 | `PUT /api/https/auto-renew` | Turns automatic renewal on or off with `enabled`, for a certificate that NerdGram made |
-| `POST /api/https/check` | Checks files and changes nothing |
-| `POST /api/https` | Checks files, keeps them, and turns HTTPS on |
+| `POST /api/https/check` | Checks files and changes nothing. With `request` set to true, the key is the one from the waiting request |
+| `POST /api/https` | Checks files, keeps them, and turns HTTPS on. With `request` set to true, it then deletes the waiting request |
 | `DELETE /api/https` | Deletes NerdGram's copy and turns HTTPS off |
 | `GET /api/trusted-servers` | The certificates of other servers that were added |
 | `POST /api/trusted-servers/check` | Says what a file holds and changes nothing |
@@ -562,6 +631,8 @@ Use that only to find out which CA to ask for. A file taken over the connection 
 **It is trusted and still fails.** The name in the address is not in the server's certificate, the certificate has expired, or the server does not send its intermediates. For the last one, add a file that holds the root and the intermediates.
 
 **NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`. Then start without the variable and add the certificate again.
+
+**The certificate was not made from the signing request that is waiting.** The authority signed another request, or this one was made after the first was deleted. Send the waiting request, and use the certificate made from it.
 
 **The browser warns about the certificate.** For one that NerdGram made, this is expected the first time and after each renewal, including an automatic one. See [Let NerdGram make one](#let-nerdgram-make-one). Otherwise the device does not trust the CA, the address is not one of the names in the certificate, or the certificate has expired. See [Trust the CA on each device](#trust-the-ca-on-each-device).
 
