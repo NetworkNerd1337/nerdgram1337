@@ -35,7 +35,7 @@ Creating the repository does not take or return a credential. A browser that is 
 
 That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass. A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies). `GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
-`GET /api/sync/status` stays readable. It does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
+`GET /api/sync/status` and the shorter `GET /api/sync/summary` stay readable. Neither one includes the access token. A browser on another machine can pull and turn automatic pull on or off, as it can save a diagram. `GET /api/sync/status` does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
 
 In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
 

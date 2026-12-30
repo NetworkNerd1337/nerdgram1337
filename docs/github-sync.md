@@ -17,6 +17,7 @@ Sync copies documents. For a full copy with history, Trash, bookmarks, and prese
 - [Set up](#set-up)
 - [Another Git server](#another-git-server)
 - [Everyday use](#everyday-use)
+- [Automatic pull](#automatic-pull)
 - [Conflicts](#conflicts)
 - [Share a repository with a team](#share-a-repository-with-a-team)
 - [Who commits name](#who-commits-name)
@@ -32,9 +33,9 @@ Everything works the same on every server. This page says GitHub where another s
 | Direction | When it happens |
 | --- | --- |
 | This computer to GitHub | On its own. An edit is sent after 20 seconds without a change. A rename, move, delete, import, or restore is sent after about 1 second. |
-| GitHub to this computer | Only when you select **Pull**. |
+| GitHub to this computer | When you select **Pull**, or on its own with [automatic pull](#automatic-pull). |
 
-- NerdGram **never force-pushes**. When GitHub has changes this computer does not, sending stops until you pull.
+- NerdGram **never force-pushes**. When GitHub has changes this computer does not, sending stops until they are brought in.
 - A file changed by another program is noticed within about a minute.
 - If the network is down, changes wait on this computer and are sent when it returns.
 - Sync starts again by itself after a restart.
@@ -218,24 +219,50 @@ For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on sta
 | --- | --- | --- |
 | See the state | The **Git sync** card | `nerdgram sync status` |
 | Send changes now | **Sync now** | `nerdgram sync now` |
-| Bring in changes from GitHub | **Pull** | `nerdgram sync pull` |
+| Bring in changes from GitHub | **Pull**, or **Pull now** in the sidebar | `nerdgram sync pull` |
+| Turn [automatic pull](#automatic-pull) on or off | **Pull automatically** under **Status**, or in the sidebar | `nerdgram sync auto-pull on\|off` |
 | Settle a conflict | **Keep local**, **Keep both**, or **Use GitHub copy** | `nerdgram sync resolve [path] --keep local\|both\|remote` |
 | Include or leave out tool documents | The check box under **Status** | `nerdgram sync documents on\|off` |
 
-- `sync now`, `sync pull`, `sync resolve`, and `sync documents` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
+- `sync now`, `sync pull`, `sync resolve`, `sync documents`, and `sync auto-pull` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
 - `sync resolve` without a path applies to every open conflict.
 - **Sync now** is also in the command palette.
+- While Git sync is connected, the sidebar has a **Git sync** section under the folder tree. It shows the state, **Pull now**, and the **Pull automatically** switch.
 
 What a pull does to your files:
 
 - A changed file is replaced, and the previous text of a diagram or tool document is kept in **History**.
 - A diagram or tool document deleted on GitHub goes to **Trash**.
 - A data file has no history or Trash here. Its earlier versions are in the GitHub history.
-- A file that is open in an editor is not replaced. It is listed as a conflict.
+- A file that is open in an editor is not replaced. It is listed as a conflict. With automatic pull on, the pull waits for it instead.
+
+## Automatic pull
+
+**Pull automatically** brings in changes from GitHub about once a minute, soon after NerdGram starts, and right after you turn it on. It is off until you turn it on, for this install and everyone who opens it. There is no interval to choose.
+
+It brings in deletions too, the same way **Pull** does. Leave it off when you use the repository only as a backup.
+
+| What it finds | What it does |
+| --- | --- |
+| Changes only on GitHub | Brings them in. An open dashboard updates its list. |
+| A file changed in both places | Pauses. Nothing from that pull is applied, and nothing is sent, until you settle the [conflicts](#conflicts). Then it starts again by itself. |
+| A changed file that is open in an editor, with no edits here | Waits until it is closed, without a conflict. The other changes wait with it, and so does sending. The sidebar names the file. |
+
+While it is paused it still checks GitHub, so the conflict list shows the latest version. A choice you made stays, unless GitHub changes that file again.
+
+In Docker, or from another computer, turn it on in the browser as usual, or run:
+
+```bash
+docker exec nerdgram1337 nerdgram sync auto-pull on
+```
+
+The setting is kept in `<data>/.meta`, so it survives an update of the container. Disconnecting turns it off. A shared folder has one setting, and the install that syncs follows it.
 
 ## Conflicts
 
 A conflict is a file that needs your choice. **Nothing from that pull is applied until every conflict has an answer.** Then the rest of the pull comes in too.
+
+While a conflict is open, the dashboard shows **Git sync is paused** above the toolbar. Select it to go to the conflicts in Settings. It goes away after the last choice.
 
 | Settings says | What happened |
 | --- | --- |
@@ -277,7 +304,7 @@ The first person to connect sends their library. Everyone after that is asked to
 
 On another Git server, give each person access to the project there. Each one [signs in](#another-git-server) with the same address.
 
-Then each person works as usual, and selects **Pull** to get the others' changes. What sync does and does not do for a team is in [Team use](team-use.md#recommended-git-sync).
+Then each person works as usual. To get the others' changes, turn on [automatic pull](#automatic-pull), or select **Pull**. What sync does and does not do for a team is in [Team use](team-use.md#recommended-git-sync).
 
 ## Who commits name
 
@@ -305,7 +332,7 @@ An empty value goes back to the default.
 
 Connect each computer to the same repository. This is also how you restore a library: connect a new install and confirm that the repository has files.
 
-- Pull before you start and after others have made changes. Nothing comes in by itself.
+- Turn on [automatic pull](#automatic-pull), or pull before you start and after others have made changes.
 - Sync does not show who has a file open. A shared folder does. See [Team use](team-use.md).
 
 ### Use the same release
@@ -346,7 +373,7 @@ If a refresh fails, the status says the authorization expired. Sign in again. A 
 
 A browser on another computer, and any browser when NerdGram runs in Docker, can:
 
-- See the status, sync, pull, and settle conflicts
+- See the status, sync, pull, turn automatic pull on or off, and settle conflicts
 - Create or choose the first private repository, or reconnect the one already set, with the same owner and name
 - Include tool documents, when the repository is private
 
@@ -370,7 +397,9 @@ If you connect again, a file you deleted while disconnected comes back from GitH
 
 | Message | What to do |
 | --- | --- |
-| GitHub has changes that are not on this computer yet | Select **Pull**. |
+| GitHub has changes that are not on this computer yet | Select **Pull**, or turn on [automatic pull](#automatic-pull). |
+| Changes from GitHub come in after a file is closed | Close that file in every browser. Automatic pull goes on within about a minute. |
+| A file changed on this computer during the pull | Nothing is lost. Pull again. Automatic pull tries again by itself. |
 | The same file changed on GitHub and on this computer | Settle the [conflicts](#conflicts). |
 | The network is unavailable | Nothing. Changes are sent when the connection returns. Behind a company proxy, see [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). |
 | GitHub authorization expired, or GitHub rejected the saved authorization | Sign in again. |

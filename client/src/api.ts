@@ -39,6 +39,7 @@ import type {
   TrustedCertificate,
   TrustedStatus,
   SyncStatus,
+  SyncSummary,
   TemplateSummary,
   ThumbnailPayload,
   FolderListing,
@@ -1006,6 +1007,12 @@ export const api = {
     request<SyncStatus>("/api/sync/documents", {
       method: "POST",
       body: JSON.stringify({ include }),
+    }),
+  syncSummary: () => request<SyncSummary>("/api/sync/summary"),
+  setAutoPull: (enabled: boolean) =>
+    request<SyncStatus>("/api/sync/auto-pull", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
     }),
   syncNow: () =>
     request<SyncStatus>("/api/sync/now", {

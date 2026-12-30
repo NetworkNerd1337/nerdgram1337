@@ -13902,3 +13902,198 @@ button.ipplan-map-cell:focus-visible {
   padding-top: var(--dialog-gap);
   border-top: 1px solid var(--line);
 }
+
+/* An on/off switch. The edge and the knob keep 3:1 against the track in both themes. */
+.toggle-switch,
+.sync-card label.toggle-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.toggle-switch:has(input:disabled) {
+  cursor: progress;
+}
+.toggle-switch input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.3rem;
+  margin: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  cursor: inherit;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.toggle-switch input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.18rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--field-line);
+  transform: translateY(-50%);
+  transition: transform 160ms ease, background 160ms ease;
+}
+.toggle-switch input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.toggle-switch input[type="checkbox"]:checked::before {
+  background: var(--bg-elevated);
+  transform: translate(0.92rem, -50%);
+}
+.toggle-switch input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.toggle-switch input[type="checkbox"]:disabled {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle-switch input[type="checkbox"],
+  .toggle-switch input[type="checkbox"]::before {
+    transition: none;
+  }
+}
+
+/* Git sync under the folder tree. The box matches the tree above it. */
+.sync-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: none;
+}
+.sync-panel .sidebar-section-title {
+  flex: none;
+}
+.sync-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--bg-muted);
+}
+.sync-panel-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.sync-panel-state > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sync-panel-state a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.sync-panel-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  background: var(--checks-ok);
+}
+.sync-panel-state[data-tone="wait"] .sync-panel-dot {
+  background: var(--accent);
+}
+.sync-panel-state[data-tone="warn"] .sync-panel-dot {
+  background: var(--checks-warn);
+}
+.sync-panel-pull {
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border-color: var(--field-line);
+  background: var(--bg-elevated);
+  font-size: 0.88rem;
+}
+.sync-panel-pull .nav-icon {
+  color: inherit;
+}
+
+.sync-auto-pull {
+  margin: 1.1rem 0 1.25rem;
+}
+/* The commit name form ends in its own button. Keep it apart from the buttons below. */
+.sync-card .modal-actions + .modal-actions,
+.sync-card form + .modal-actions {
+  margin-top: 1rem;
+}
+.sync-card .sync-auto-pull .toggle-switch {
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+  width: fit-content;
+}
+.sync-card .sync-auto-pull p {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+}
+
+/* Open Git conflicts, above the dashboard toolbar. */
+.sync-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--banner-warn-line);
+  border-radius: 12px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.sync-alert:hover {
+  border-color: var(--banner-warn-ink);
+}
+.sync-alert:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sync-alert-icon {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sync-alert-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sync-alert-action {
+  flex: none;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--banner-warn-line);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+@media (pointer: coarse) {
+  .sync-panel-pull,
+  .sync-panel .toggle-switch,
+  .sync-alert {
+    min-height: 2.75rem;
+  }
+}

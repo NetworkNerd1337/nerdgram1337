@@ -26,10 +26,14 @@ export type SyncConfig = {
   private: boolean;
   /** Sync tool documents too. Null when sync was turned on by a release that did not have the choice. */
   documents: boolean | null;
+  /** Bring in changes from the server on every sync. Off until someone turns it on. */
+  autoPull: boolean;
   htmlUrl: string | null;
   remoteUrl: string | null;
   branch: string;
   lastSyncAt: string | null;
+  /** When a pull last changed files here. */
+  lastPullAt: string | null;
   lastPushedOid: string | null;
   ahead: number;
   behind: number;
@@ -51,10 +55,12 @@ export function emptyConfig(provider: SyncProvider = "github"): SyncConfig {
     repo: null,
     private: true,
     documents: null,
+    autoPull: false,
     htmlUrl: null,
     remoteUrl: null,
     branch: BRANCH,
     lastSyncAt: null,
+    lastPullAt: null,
     lastPushedOid: null,
     ahead: 0,
     behind: 0,
@@ -87,10 +93,12 @@ export async function loadConfig(): Promise<SyncConfig> {
       config.repo = typeof parsed.repo === "string" ? parsed.repo : null;
       config.private = parsed.private !== false;
       config.documents = typeof parsed.documents === "boolean" ? parsed.documents : null;
+      config.autoPull = parsed.autoPull === true;
       config.htmlUrl = typeof parsed.htmlUrl === "string" ? parsed.htmlUrl : null;
       config.remoteUrl = typeof parsed.remoteUrl === "string" ? parsed.remoteUrl : null;
       config.branch = typeof parsed.branch === "string" && parsed.branch ? parsed.branch : BRANCH;
       config.lastSyncAt = typeof parsed.lastSyncAt === "string" ? parsed.lastSyncAt : null;
+      config.lastPullAt = typeof parsed.lastPullAt === "string" ? parsed.lastPullAt : null;
       config.lastPushedOid = typeof parsed.lastPushedOid === "string" ? parsed.lastPushedOid : null;
       config.ahead = typeof parsed.ahead === "number" ? parsed.ahead : 0;
       config.behind = typeof parsed.behind === "number" ? parsed.behind : 0;

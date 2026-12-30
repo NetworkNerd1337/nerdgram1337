@@ -42,7 +42,7 @@ Everyone runs NerdGram on their own computer, bound to localhost, and connects i
 
 What Git sync does not do:
 
-- **Receiving is manual.** Sending is automatic, but each person selects **Pull** to get the others' changes.
+- **Receiving is manual until you turn it on.** Sending is automatic. Each person turns on [automatic pull](github-sync.md#automatic-pull), or selects **Pull**, to get the others' changes.
 - **There are no locks.** Nothing shows that a teammate has the same file open.
 - **It does not merge lines.** When two people change the same file, the second one keeps one whole copy, or both as two files.
 

@@ -2603,6 +2603,26 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
+  app.get("/api/sync/summary", async (_req, res) => {
+    try {
+      res.json(await sync.getSyncSummary());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  app.post("/api/sync/auto-pull", async (req, res) => {
+    try {
+      if (typeof req.body?.enabled !== "boolean") {
+        res.status(400).json({ error: "enabled must be a boolean", code: "invalid" });
+        return;
+      }
+      res.json(await sync.setAutoPull(req.body.enabled));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   app.post("/api/sync/now", async (_req, res) => {
     try {
       res.json(await sync.syncNow());
